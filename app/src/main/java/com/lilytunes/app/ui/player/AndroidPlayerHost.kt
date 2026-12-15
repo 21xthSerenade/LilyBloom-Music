@@ -167,6 +167,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override val musicVideoUnavailable: StateFlow<Set<String>> get() = MusicVideoEngine.unavailable
 
+    override val musicVideoDiagnostics get() = MusicVideoEngine.diagnostics
+
     override fun setMusicVideoQuality(height: Int?) = MusicVideoEngine.setQuality(height)
 
     @Composable

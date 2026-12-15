@@ -1228,11 +1228,17 @@ fun NowPlayingScreen(
     // competing with the song change. Opening a panel early bypasses its wait.
     var playerPrewarmStage by remember(song.videoId) { mutableIntStateOf(0) }
     LaunchedEffect(song.videoId) {
-        delay(600)
+        // The player only mounts when the mini bar expands, so these stages
+        // used to land mid-transition: backdrop decode/blur at 600ms and
+        // lyrics/queue composition right after, while the sheet spring was
+        // still moving. Minimising never paid it (already composed), which
+        // is why expand felt laggy and minimise did not. Start after the
+        // expand has settled; opening a panel early still bypasses its wait.
+        delay(1_100)
         playerPrewarmStage = 1 // 128px backdrop decode + CPU blur
-        delay(650)
+        delay(700)
         playerPrewarmStage = 2 // lyrics layout
-        delay(650)
+        delay(700)
         playerPrewarmStage = 3 // queue layout and initial scroll
     }
     // Whether the lyrics or queue list is actively mid-scroll. The player's own
@@ -3551,29 +3557,63 @@ fun NowPlayingScreen(
                         // the pair sits centred while the queue is closed — in whatever
                         // the controls couldn't take, which on all but the tallest
                         // screens is nothing.
-                        // No lyrics preview: anchor the block to the bottom so
-                        // the title/artist/play-pause row stays exactly where
-                        // it sits with lyrics, and only the artwork grows
-                        // (upward into the freed band). Centring lifted the
-                        // whole credits row whenever lyrics were unavailable.
-                        val groupTop = if (lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation) {
-                            (maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT - 28.dp)
+                        val groupTop = (
+                            maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
+                            ).coerceAtLeast(0.dp) / 2
+                        // No lyrics preview: the title/artist/play-pause row is
+                        // locked to the exact top it has WITH the lyrics preview
+                        // (recomputed from the with-lyrics sleeve size), and the
+                        // enlarged artwork is centred in the space above that
+                        // locked row. Anchoring the whole block to the bottom
+                        // (beta7/8) still moved the credits whenever the sleeve
+                        // grew, and left the vinyl sitting low with dead space
+                        // above it.
+                        val noLyrics = lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation
+                        var refArtTop: Dp? = null
+                        val lockedTitleTop = if (noLyrics) {
+                            val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
+                            val refArt = minOf(
+                                maxWidth,
+                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
+                                maxHeight - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
+                            ).coerceAtLeast(THUMB_SIZE)
+                            val refSlack = (roomy - refArt - ART_TITLE_GAP - refBase - HEADER_HEIGHT)
                                 .coerceAtLeast(0.dp)
-                        } else {
-                            (
-                                maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
+                            val refBlock = LYRICS_PREVIEW_HEIGHT +
+                                refSlack.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX) + ART_TITLE_GAP
+                            val refGroupTop = (
+                                maxHeight - refArt - ART_TITLE_GAP - refBlock - HEADER_HEIGHT
                                 ).coerceAtLeast(0.dp) / 2
+                            refArtTop = refGroupTop + SLEEVE_DROP
+                            refGroupTop + refArt + ART_TITLE_GAP + refBlock
+                        } else {
+                            null
+                        }
+                        // Final layout spec: with lyrics the sleeve top is
+                        // fixed where it is; without lyrics the sleeve top is
+                        // also fixed, exactly three lyric lines (3 x 29dp)
+                        // below the with-lyrics top. Neither state moves, so
+                        // switching songs never makes the player jump. The
+                        // credits row stays locked in both states and Best
+                        // Part still hangs off the sleeve's foot.
+                        val expandedArtTop = if (lockedTitleTop != null && refArtTop != null) {
+                            refArtTop!! + 87.dp
+                        } else {
+                            groupTop + SLEEVE_DROP
                         }
                         // Functions of the collapse, called at placement and measure
                         // — see [p]. Composition never reads them.
                         fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
-                        fun artTop(): Dp = lerp(groupTop + SLEEVE_DROP, 0.dp, p())
+                        fun artTop(): Dp = lerp(expandedArtTop, 0.dp, p())
                         // Expanded and height-bound, the sleeve is narrower than the
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
-                        fun regularTitleTop(): Dp =
-                            lerp(groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock, 0.dp, p())
+                        fun regularTitleTop(): Dp = lerp(
+                            lockedTitleTop
+                                ?: (groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock),
+                            0.dp, p(),
+                        )
                         fun lyricsPreviewTop(): Dp =
                             lerp(groupTop + fullArt + ART_TITLE_GAP + LYRICS_DROP, 0.dp, p())
                         // Once Spotify's control deck has left, keep the only remaining
@@ -3608,7 +3648,7 @@ fun NowPlayingScreen(
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
                         val bannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                            groupTop + SLEEVE_DROP + fullArt + ART_TITLE_GAP / 2
+                            expandedArtTop + fullArt + ART_TITLE_GAP / 2
                         // Frozen while lyrics are up. The controls now retain their full
                         // footprint across the transition, so this answer is identical
                         // on both sides; avoiding writes during the panel keeps the
@@ -3654,7 +3694,7 @@ fun NowPlayingScreen(
                             val start = ((maxWidth - fullArt) / 2).roundToPx()
                             val left = if (rtl) boxWidthPx - start - side else start
                             val x = ((playerBounds.width - boxWidthPx) / 2f).roundToInt() + left
-                            val y = (groupTop + SLEEVE_DROP).roundToPx() - bannerTopPx
+                            val y = expandedArtTop.roundToPx() - bannerTopPx
                             Rect(Offset(x.toFloat(), y.toFloat()), Size(side.toFloat(), side.toFloat()))
                         }
                         if (square != expandedSquare) SideEffect { expandedSquare = square }

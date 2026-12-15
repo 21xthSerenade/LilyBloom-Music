@@ -101,6 +101,9 @@ interface PlayerHost {
      */
     val musicVideoUnavailable: StateFlow<Set<String>> get() = NoVideoUnavailable
 
+    /** Last music-video loading verdict, drawn in the player so it can be screenshotted. */
+    val musicVideoDiagnostics: StateFlow<MusicVideoDiagnosticsUi?> get() = NoVideoDiagnostics
+
     /** Holds the picture at [height] from now on, or lets it choose with null. Remembered. */
     fun setMusicVideoQuality(height: Int?) = Unit
 
@@ -200,6 +203,15 @@ private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 
 private val NoVideoUnavailable = MutableStateFlow<Set<String>>(emptySet())
+
+private val NoVideoDiagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
+
+/** One music-video load's stage and failure reason, for the in-player debug readout. */
+data class MusicVideoDiagnosticsUi(
+    val videoId: String,
+    val stage: String,
+    val detail: String,
+)
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

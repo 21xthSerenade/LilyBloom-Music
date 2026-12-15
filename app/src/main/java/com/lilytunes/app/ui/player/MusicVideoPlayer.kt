@@ -33,8 +33,12 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
+import com.lilytunes.app.BuildConfig
 import com.lilytunes.app.data.Http
 import com.lilytunes.app.data.TrackLog
 import com.lilytunes.app.data.innertube.InnerTubeXResolver
@@ -43,6 +47,7 @@ import com.lilytunes.app.data.settings.AppSettings
 import com.lilytunes.app.playback.ChunkedDataSource
 import com.lilytunes.app.playback.MusicOnlyPlayback
 import com.lilytunes.app.playback.toSong
+import com.lilytunes.app.ui.player.MusicVideoDiagnosticsUi
 import com.lilytunes.app.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -181,6 +186,56 @@ object MusicVideoEngine {
     /** The video given up on, so the player shows artwork instead of loading forever. */
     val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
 
+    private val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
+
+    /** Last load stage/failure, drawn in the player for a screenshot verdict. */
+    val diagnostics: StateFlow<MusicVideoDiagnosticsUi?> = _diagnostics.asStateFlow()
+
+    /** Stage the current load last reached, so the watchdog can name where it hung. */
+    private var loadStage = "idle"
+
+    /** Caps and resolver profiles tried for the current video, for the log. */
+    private val triedFormats = LinkedHashSet<String>()
+    private var triedForId: String? = null
+
+    /**
+     * Full failure log for a screenshot/copy verdict: app version, video,
+     * stage, error, formats/clients tried, watchdog, decoder/surface state
+     * and both video toggles. Never stream URLs, headers, tokens or cookies.
+     */
+    private fun diag(videoId: String, stage: String, detail: String) {
+        loadStage = stage
+        if (triedForId != videoId) {
+            triedForId = videoId
+            triedFormats.clear()
+        }
+        val exo = player
+        val title = controller?.currentMediaItem?.mediaMetadata?.title
+        val text = buildString {
+            append(detail)
+            append("\napp=").append(BuildConfig.VERSION_NAME)
+            append(" (").append(BuildConfig.VERSION_CODE).append(")")
+            append(" time=").append(java.time.Instant.now().toString())
+            append("\nvideoId=").append(videoId).append(" title=").append(title)
+            append("\nstage=").append(stage)
+            append(" cap=").append(loadedCap).append("p")
+            append(" tried=").append(triedFormats.toString())
+            append("\nwatchdogTimeoutMs=").append(FIRST_FRAME_TIMEOUT_MS)
+            append(" surfaces=").append(surfaces.map { it.priority }.toString())
+            append(" frameOnSurface=").append(_frameOn.value != null)
+            append("\ndecoderState=").append(exo?.playbackState ?: -1)
+            append(" playWhenReady=").append(exo?.playWhenReady)
+            append(" bufferedMs=").append(exo?.bufferedPosition ?: -1L)
+            append(" videoSize=").append(exo?.videoSize?.width).append("x")
+            append(exo?.videoSize?.height)
+            append("\nreplaceVideo=").append(AppSettings.preferMusicOnly.value)
+            append(" disableArtistVideo=").append(AppSettings.disableArtistVideo.value)
+        }
+        val next = MusicVideoDiagnosticsUi(videoId, stage, text)
+        if (_diagnostics.value != next) _diagnostics.value = next
+        TrackLog.w(TAG, "video diag [$stage] $detail", about = videoId)
+    }
+
     private val _quality = MutableStateFlow(MusicVideoQualityUi())
 
     /** The heights the loaded video offers, the held one, and the one on screen. */
@@ -226,6 +281,7 @@ object MusicVideoEngine {
         override fun onRenderedFirstFrame() {
             _frameOn.value = top()
             _shownVideoId.value = loadedId
+            loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
             loadedId?.let { watchdogRetried.remove(it) }
             watchdogJob?.cancel()
         }
@@ -249,6 +305,12 @@ object MusicVideoEngine {
         override fun onPlayerError(error: PlaybackException) {
             val id = loadedId ?: return
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
+            diag(
+                id, "player-error",
+                "${error.errorCodeName} ${error.message} cause=" +
+                    generateSequence<Throwable>(error) { it.cause }.drop(1)
+                        .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
+            )
             streams.remove(id)
             // googlevideo turned this client's URL away: the next client in
             // InnerTubeX's catalog gets a turn, as the audio's probe does.
@@ -279,6 +341,8 @@ object MusicVideoEngine {
 
     /** No picture for [id]: remember it and tell the player to show artwork. */
     private fun giveUp(id: String) {
+        val prior = _diagnostics.value?.takeIf { it.videoId == id }
+        diag(id, "give-up", "artwork fallback after [${prior?.stage}] ${prior?.detail}")
         noPicture += id
         _unavailable.value = _unavailable.value + id
         unload()
@@ -399,9 +463,18 @@ object MusicVideoEngine {
     /** The track the picture should be of: the controller's, when it is a music video. */
     private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
-        return song.takeIf {
-            it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
+        if (!song.isVideo) return null
+        if (!MusicOnlyPlayback.showsPicture(song.videoId)) {
+            diag(song.videoId, "blocked-toggle", "Replace videos with tracks is holding this video as audio")
+            return null
         }
+        if (song.videoId in noPicture) {
+            if (_diagnostics.value?.videoId != song.videoId) {
+                diag(song.videoId, "blocked-cache", "earlier verdict cached as no-picture this session")
+            }
+            return null
+        }
+        return song
     }
 
     private fun refresh() {
@@ -484,6 +557,8 @@ object MusicVideoEngine {
         loadedId = videoId
         val cap = capFor(videoId)
         loadedCap = cap
+        triedFormats += "cap=${cap}p"
+        diag(videoId, "resolving", "asking InnerTubeX for a video stream")
         // The watchdog covers resolve as well as decode: a resolve that
         // hangs otherwise left the player fetching forever, with no
         // fallback, while the audio played on.
@@ -496,6 +571,18 @@ object MusicVideoEngine {
                 throw e
             } catch (e: StreamResolveException) {
                 TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
+                // InnerTubeX's message is generic; what each client was told
+                // is only in its diagnostics, and it is what says why.
+                val attempts = e.diagnostics?.attempts.orEmpty()
+                attempts.forEach { a ->
+                    TrackLog.w(TAG, "video: ${a.profileId} (${a.clientName}): ${a.outcome}", about = videoId)
+                }
+                diag(
+                    videoId, "resolve-failed",
+                    "${e.reason}: ${e.message}" +
+                        if (attempts.isEmpty()) "\nno client attempts recorded"
+                        else attempts.joinToString("") { "\n${it.profileId} (${it.clientName}): ${it.outcome}" },
+                )
                 if (loadedId != videoId) return@launch
                 loadedId = null
                 // Settled until something changes it: the age gate by a sign-in
@@ -518,6 +605,7 @@ object MusicVideoEngine {
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
+                diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
                 if (loadedId == videoId) {
                     loadedId = null
                     _unavailable.value = _unavailable.value + videoId
@@ -527,6 +615,7 @@ object MusicVideoEngine {
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+                diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
                 noPicture += videoId
                 _unavailable.value = _unavailable.value + videoId
                 loadedId = null
@@ -535,16 +624,32 @@ object MusicVideoEngine {
             val exo = player ?: return@launch
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
-            val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
-                .createMediaSource(
-                    MediaItem.Builder().setUri(stream.url)
-                        .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
-                        .build(),
-                )
+            val mediaItem = MediaItem.Builder().setUri(stream.url)
+                .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
+                .build()
+            // The HLS fallback ask can hand back a manifest instead of a
+            // progressive file; each shape needs its own source factory.
+            val source: MediaSource = when {
+                stream.mimeType.contains("mpegurl", ignoreCase = true) ||
+                    stream.url.contains(".m3u8") ->
+                    HlsMediaSource.Factory(upstream).createMediaSource(mediaItem)
+                stream.mimeType.contains("dash", ignoreCase = true) ||
+                    stream.url.contains(".mpd") ->
+                    DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
+                else -> ProgressiveMediaSource.Factory(
+                    ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
+                ).createMediaSource(mediaItem)
+            }
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
+            diag(
+                videoId, "decoding",
+                "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
+                    "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms",
+            )
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
@@ -566,6 +671,11 @@ object MusicVideoEngine {
             delay(FIRST_FRAME_TIMEOUT_MS)
             if (loadedId != videoId || _shownVideoId.value == videoId) return@launch
             if (surfaces.isEmpty()) return@launch
+            diag(
+                videoId, "watchdog-timeout",
+                "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; hung at stage=$loadStage " +
+                    "exoState=${player?.playbackState} buffered=${player?.bufferedPosition}",
+            )
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             if (retries < LADDER.size && nextCap != null) {

@@ -11,6 +11,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 
@@ -318,17 +319,31 @@ object InnerTubeXResolver {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
-        val stream = extractor.extract(
+        suspend fun ask(allowHls: Boolean) = extractor.extract(
             videoId = videoId,
             hints = ContentHints(
                 isAgeRestricted = true.takeIf { ageRestricted },
                 wantVideo = true,
                 maxVideoHeight = maxHeight,
-            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+            ).withStreamCapabilities(allowHls = allowHls, allowSabr = false, allowBoundedRange = true),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
-        ) ?: return null
+        )
+        // The progressive video-only clients can all answer unavailable
+        // (TV/WEB_REMIX/WEB_CREATOR refused, PO token rejected) while an
+        // HLS picture from another client is still playable: the picture
+        // player has ExoPlayer's HLS source, so ask again allowing HLS
+        // before giving up. A missing signature timestamp in the embedded
+        // config also asks the cipher service to refresh for the retry.
+        val stream = try {
+            ask(allowHls = false)?.takeIf { it.videoUrl != null } ?: ask(allowHls = true)
+        } catch (e: StreamResolveException) {
+            if (e.reason == StreamResolveException.Reason.NETWORK) throw e
+            TrackLog.w(TAG, "video: progressive ask failed (${e.reason}); retrying allowing HLS", about = videoId)
+            scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
+            ask(allowHls = true)
+        } ?: return null
         // A live broadcast's video-only URL is a window that ends in seconds,
         // like its audio one; no picture beats a frozen one.
         val url = stream.videoUrl?.takeUnless(StreamResolver::isLiveUrl) ?: return null

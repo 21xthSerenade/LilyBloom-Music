@@ -101,6 +101,12 @@ class PoTokenGenerator(
 
     private companion object {
         const val POTOKEN_TIMEOUT_MS = 8_000L
+
+        /** Decoded byte size of a base64url token, or -1 when it is not one. */
+        fun decodedSize(token: String): Int = runCatching {
+            val padded = token.padEnd((token.length + 3) / 4 * 4, '=')
+            java.util.Base64.getUrlDecoder().decode(padded).size
+        }.getOrDefault(-1)
     }
 
     private suspend fun getWebClientPoToken(videoId: String, sessionId: String, forceRecreate: Boolean): PoTokenResult {
@@ -140,7 +146,19 @@ class PoTokenGenerator(
                 return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
             }
         }
-        TrackLog.d(TAG, "PO token generated successfully")
+        // A minted token outside the expected decoded size is rejected by
+        // the web clients as unavailable (seen at 92 bytes against an
+        // expected 110-128): remint once on a fresh BotGuard page rather
+        // than handing InnerTubeX a token it will refuse. Sizes only in
+        // the log, never token values.
+        val sizes = listOf(streamingPot, playerPot).map { decodedSize(it) }
+        if (sizes.any { it !in 110..128 }) {
+            TrackLog.w(TAG, "PO token size outside expected 110-128: $sizes")
+            if (!hasBeenRecreated) {
+                return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
+            }
+        }
+        TrackLog.d(TAG, "PO token generated successfully sizes=$sizes")
         return PoTokenResult(
             playerRequestPoToken = streamingPot,
             streamingDataPoToken = playerPot,
