@@ -2628,6 +2628,8 @@ fun NowPlayingScreen(
                                 null
                             },
                             scrubber = {
+                                Column {
+                                StreamStatsLine(song)
                                 PlayerScrubber(
                                     shown = shown,
                                     durationMs = durationMs,
@@ -2648,6 +2650,7 @@ fun NowPlayingScreen(
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
                                     )
+                                }
                                 }
                             },
                             transport = {
@@ -4184,7 +4187,8 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            // Measured stats stay on the sleeve's bottom centre. They
+                            // Best Part stays on the sleeve's bottom centre; the measured
+                            // stream stats moved over the progress bar. They
                             // fade away with Spotify's lower control deck rather than
                             // following the compact credits to the bottom edge.
                             WhileShown({ !collapsePastHalf }) {
@@ -4707,6 +4711,8 @@ fun NowPlayingScreen(
                     // row: the weighted box's bottom padding, plus half the
                     // tall-screen spread.
                     Spacer(Modifier.height(2.dp + controlSpread / 2))
+                    // The stream stats, centred over the progress bar.
+                    StreamStatsLine(song)
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
                     ProgressTransportRow(
                         previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),

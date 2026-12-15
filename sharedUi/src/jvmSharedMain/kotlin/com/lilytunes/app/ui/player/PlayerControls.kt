@@ -402,9 +402,9 @@ internal fun PlaybackQualityLabel(
 }
 
 /**
- * The foot of the sleeve: stats for nerds while that setting is on, and under
- * them the Best Part button while there is one to offer. Either can be there
- * without the other; with neither, nothing is drawn.
+ * The foot of the sleeve: the Best Part button while there is one to offer.
+ * The stream stats used to sit above it on the artwork; they now live over
+ * the progress bar instead (see [StreamStatsLine]).
  */
 @Composable
 internal fun SleeveNerdStats(
@@ -413,13 +413,26 @@ internal fun SleeveNerdStats(
     /** The button under the stats; nothing where the player offers none. */
     bestPart: @Composable () -> Unit = {},
 ) {
-    val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier,
     ) {
-        if (showNerdStats) NerdStatsLines(song)
         bestPart()
+    }
+}
+
+/**
+ * The measured stream line ("Opus · 48.0 kHz · 162 kbps · Stereo"), centred
+ * over the progress bar rather than printed on the artwork. Shown only
+ * while the nerd-stats setting is on, as it was on the sleeve.
+ */
+@Composable
+internal fun StreamStatsLine(song: Song, modifier: Modifier = Modifier) {
+    val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
+    if (showNerdStats) {
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            NerdStatsLines(song)
+        }
     }
 }
 
