@@ -4,17 +4,17 @@ import com.lilytunes.app.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -40,10 +40,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.lilytunes.app.data.model.HomeShelf
+import com.lilytunes.app.data.model.ROW_ART_PX
+import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.data.model.MoodGenre
 import com.lilytunes.app.data.model.MoodGenreSection
 import com.lilytunes.app.data.model.ShelfItem
@@ -75,8 +77,7 @@ fun ExploreScreen(
         state = pullState,
         modifier = modifier,
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val columns = moodColumns(maxWidth)
+        Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
                 contentPadding = contentPadding,
@@ -111,18 +112,41 @@ fun ExploreScreen(
                     }
                 }
                 when (state) {
-                    UiState.Loading -> item { ExploreSkeletonRows(columns) }
+                    UiState.Loading -> item { ExploreSkeletonRows() }
                     is UiState.Error -> item {
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
-                        // Moods and genres read as one grid; the server's
-                        // grouping only decides the order.
-                        val rows = state.data.flatMap(MoodGenreSection::items)
-                            .distinctBy { it.browseId to it.params }
-                            .chunked(columns)
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        // Moods and genres as large editorial text rows, in
+                        // the server's own grouping; a category listed under
+                        // two headings appears under the first only.
+                        val seen = mutableSetOf<Pair<String, String?>>()
+                        state.data.forEach { section ->
+                            val categories = section.items.filter { seen.add(it.browseId to it.params) }
+                            if (categories.isEmpty()) return@forEach
+                            item(key = "explore-section:${section.title}") {
+                                Text(
+                                    text = section.title.uppercase(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(
+                                        start = PAGE_GUTTER,
+                                        end = PAGE_GUTTER,
+                                        top = 22.dp,
+                                        bottom = 4.dp,
+                                    ),
+                                )
+                            }
+                            items(
+                                categories,
+                                key = { "${it.browseId}|${it.params}" },
+                            ) { category ->
+                                MoodGenreEditorialRow(
+                                    item = category,
+                                    onClick = { onCategoryClick(category) },
+                                )
+                            }
                         }
                     }
                 }
@@ -131,43 +155,60 @@ fun ExploreScreen(
     }
 }
 
+/**
+ * One mood or genre as an editorial row: the name set large in neutral ink,
+ * its cover small at the trailing edge, a hairline underneath. No tinted
+ * sleeve and no pastel: the type carries the row, the artwork just signs it.
+ */
 @Composable
-private fun MoodGenreRow(
-    row: List<MoodGenre>,
-    columns: Int,
-    onCategoryClick: (MoodGenre) -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
-        modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = MOOD_SPACING),
-    ) {
-        row.forEach { item ->
-            MoodGenreCard(
-                item = item,
-                onClick = { onCategoryClick(item) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        // Short rows keep their cards the size of a full row's.
-        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-private fun MoodGenreCard(
+private fun MoodGenreEditorialRow(
     item: MoodGenre,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    MoodGenreSleeve(
-        item = item,
-        modifier = modifier
-            .aspectRatio(MOOD_CARD_ASPECT)
-            .clip(MOOD_CARD_SHAPE)
-            .clickable(onClick = onClick),
-    )
+    Column(Modifier.padding(horizontal = PAGE_GUTTER)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 30.sp,
+                    lineHeight = 34.sp,
+                ),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(16.dp))
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                item.thumbnailUrl?.let { artwork ->
+                    AsyncImage(
+                        model = artwork.artworkAt(ROW_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+        )
+    }
 }
 
 /**
@@ -273,44 +314,29 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
     else -> Color(0xFF86B890)
 }
 
-/** Gap between mood cards, in both directions. */
-private val MOOD_SPACING = 12.dp
-
-private val MOOD_CARD_SHAPE = RoundedCornerShape(32.dp)
-
-/** Width over height; a two-column phone row lands at about 100dp tall. */
+/** Width over height of a mood sleeve; the TV app still lays sleeves out. */
 const val MOOD_CARD_ASPECT = 1.25f
 
 /** How much of the card the solid stripe covers before the artwork starts. */
 private const val MOOD_STRIPE_FRACTION = .28f
 
-/**
- * The narrowest a mood card is let get before the row drops a column.
- *
- * Pitched so every phone still gets its two (the widest, 448dp, has room for
- * 1.8 of these), while a tablet or a window lays out as many as fit rather
- * than two cards each half a screen wide.
- */
-private val MOOD_MIN_CARD_WIDTH = 220.dp
-
-private const val MOOD_MAX_COLUMNS = 6
-
-private fun moodColumns(available: Dp): Int {
-    val row = available - PAGE_GUTTER * 2
-    return ((row + MOOD_SPACING) / (MOOD_MIN_CARD_WIDTH + MOOD_SPACING)).toInt().coerceIn(2, MOOD_MAX_COLUMNS)
-}
-
+/** The editorial rows' placeholder: a title bar and its trailing cover. */
 @Composable
-private fun ExploreSkeletonRows(columns: Int) {
+private fun ExploreSkeletonRows() {
     Column(Modifier.padding(horizontal = PAGE_GUTTER)) {
-        repeat(6) {
+        repeat(8) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
-                modifier = Modifier.padding(bottom = MOOD_SPACING),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                repeat(columns) {
-                    ShimmerBox(Modifier.weight(1f).aspectRatio(MOOD_CARD_ASPECT), MOOD_CARD_SHAPE)
-                }
+                ShimmerBox(
+                    Modifier.weight(1f).height(30.dp),
+                    RoundedCornerShape(8.dp),
+                )
+                Spacer(Modifier.width(16.dp))
+                ShimmerBox(Modifier.size(56.dp), RoundedCornerShape(16.dp))
             }
         }
     }

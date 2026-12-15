@@ -12,7 +12,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import com.lilytunes.app.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +51,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,7 +64,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -290,7 +299,10 @@ fun HomeScreen(
                     // A chip's feed is YouTube's category page: the page's own
                     // rows step aside, and the listener's Home order is not
                     // imposed on shelves it was never arranged for.
-                    if (!chipFeed) {
+                    // The Continue Listening pyramid is Home's hero when the
+                    // feed carries that shelf; the featured card only stands
+                    // in for a feed without one (signed out, empty history).
+                    if (!chipFeed && state.data.none { isContinueListeningShelf(it.title) && it.items.isNotEmpty() }) {
                         state.data.firstOrNull { it.items.isNotEmpty() }?.let { heroShelf ->
                             item(key = "home-hero") {
                                 HomeHero(heroShelf.items.first()) { onItemClick(heroShelf.items.first(), heroShelf.title) }
@@ -380,7 +392,7 @@ private fun HomeChipRow(
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val fill by animateColorAsState(if (selected) androidx.compose.ui.graphics.Color.White else ink.copy(alpha = CHIP_FILL_ALPHA), label = "chipFill")
-    val label by animateColorAsState(if (selected) androidx.compose.ui.graphics.Color(0xFF062A2E) else ink, label = "chipLabel")
+    val label by animateColorAsState(if (selected) androidx.compose.ui.graphics.Color.Black else ink, label = "chipLabel")
     Box(
         modifier = Modifier
             .clip(ChipShape)
@@ -455,6 +467,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     // reach the lazy list: two items with one key would crash on scroll.
     val shelfByKey = shelves.distinctBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
         .associateBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
+    // Continue Listening: the first history-flavoured shelf (Recents, Listen
+    // again, Speed dial) is drawn as the pyramid carousel, whichever of the
+    // list/grid treatments it would otherwise get. Later ones keep theirs.
+    val continueKey = shelves.firstOrNull { isContinueListeningShelf(it.title) && it.items.isNotEmpty() }
+        ?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
     layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
         when (section.key) {
             HomeLayout.TOP_PICKS -> when {
@@ -474,7 +491,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             else -> shelfByKey[section.key]?.let { shelf ->
                 item(key = section.key) {
                     val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
-                    if (section.key == speedDialKey) {
+                    if (section.key == continueKey) {
+                        PyramidCarouselShelf(
+                            shelf = shelf,
+                            title = "Continue Listening",
+                            onItemClick = openItem,
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            large = true,
+                        )
+                    } else if (section.key == speedDialKey) {
                         val title = stringResource(Res.string.speed_dial)
                         SpeedDialShelf(
                             shelf = shelf,
@@ -844,16 +871,13 @@ internal fun SectionHeader(
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // LilyTunes accent bar beside every section title.
+        // Neutral accent bar beside every section title: white on the dark
+        // page, ink on the light one, never a colour of its own.
         Box(
             Modifier
                 .size(width = 4.dp, height = 22.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
-                    ),
-                ),
+                .background(MaterialTheme.colorScheme.onBackground),
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -1095,6 +1119,34 @@ internal fun Shelf(
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        // Editorial treatments by shelf kind, wherever the shelf surfaces
+        // (Home's explore supplements, an Explore category page): Charts as
+        // a numbered list, New Releases as the small pyramid. A leading
+        // card (Library's New playlist tile) keeps the plain row.
+        if (leadingCard == null && shelf.layout != ShelfLayout.VIDEO && isChartsShelf(shelf.title)) {
+            ChartsList(
+                items = shelf.items,
+                onItemClick = onItemClick,
+                onItemLongPress = onItemLongPress,
+                isCurrentItem = isCurrentItem,
+                isPlaying = isPlaying,
+            )
+            return@Column
+        }
+        if (leadingCard == null && shelf.layout != ShelfLayout.VIDEO && isNewReleasesShelf(shelf.title)) {
+            PyramidCarousel(
+                items = shelf.items,
+                onItemClick = onItemClick,
+                onItemLongPress = onItemLongPress,
+                isCurrentItem = isCurrentItem,
+                isPlaying = isPlaying,
+                cardFraction = PYRAMID_SMALL_CARD_FRACTION,
+                maxCardWidth = PYRAMID_SMALL_MAX_CARD,
+                artPx = PYRAMID_SMALL_ART_PX,
+                dropPerStep = PYRAMID_SMALL_DROP,
+            )
+            return@Column
+        }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1391,5 +1443,334 @@ internal fun ShelfCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * The shelves Continue Listening is drawn from: the history shelf and
+ * YouTube's own replays of it, by the titles they arrive under.
+ */
+internal fun isContinueListeningShelf(title: String): Boolean =
+    title.trim().lowercase(Locale.ROOT) in setOf(
+        "recents", "recently played", "listen again", "speed dial",
+    )
+
+/** A Charts shelf, by the titles YouTube gives it in the explore supplements. */
+internal fun isChartsShelf(title: String): Boolean {
+    val t = title.trim().lowercase(Locale.ROOT)
+    return t == "charts" || t == "top songs" || t.endsWith(" charts")
+}
+
+/** A New Releases shelf, under any of its supplement headings. */
+internal fun isNewReleasesShelf(title: String): Boolean =
+    title.trim().lowercase(Locale.ROOT) in setOf(
+        "new releases", "new albums & singles", "albums & singles",
+        "new albums and singles", "albums and singles",
+    )
+
+/** Continue Listening's centre card against the page width, and its cap. */
+private const val PYRAMID_CARD_FRACTION = 0.48f
+private val PYRAMID_MAX_CARD = 232.dp
+
+/** New Releases runs the same pyramid a size down. */
+private const val PYRAMID_SMALL_CARD_FRACTION = 0.40f
+private val PYRAMID_SMALL_MAX_CARD = 188.dp
+
+/**
+ * How far apart neighbouring card centres sit, against the centre card's
+ * width. At 0.49 the immediate neighbours (drawn at 0.80 scale) sit half
+ * behind the centre card, and the next pair (0.62) peeks out behind them:
+ * five cards, layered like a gacha reveal.
+ */
+private const val PYRAMID_STEP_FRACTION = 0.49f
+
+/** How far each step out from the centre drops, so the row reads as a pyramid. */
+private val PYRAMID_DROP = 12.dp
+private val PYRAMID_SMALL_DROP = 9.dp
+
+/**
+ * Artwork for pyramid cards. The centre card is near half the screen wide, so
+ * it asks for a larger rendition than a shelf card; every card asks for the
+ * same size so a card sliding into the centre reuses its cache entry instead
+ * of refetching at a new size.
+ */
+private const val PYRAMID_ART_PX = 800
+private const val PYRAMID_SMALL_ART_PX = 640
+
+/** A shelf drawn as the pyramid carousel under its own heading. */
+@Composable
+internal fun PyramidCarouselShelf(
+    shelf: HomeShelf,
+    title: String,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    large: Boolean,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(title, shelf.subtitle, large = large)
+        PyramidCarousel(
+            items = shelf.items,
+            onItemClick = onItemClick,
+            onItemLongPress = onItemLongPress,
+            isCurrentItem = shelf.items.playingItemMatcher(currentSong),
+            isPlaying = isPlaying,
+            cardFraction = PYRAMID_CARD_FRACTION,
+            maxCardWidth = PYRAMID_MAX_CARD,
+            artPx = PYRAMID_ART_PX,
+            dropPerStep = PYRAMID_DROP,
+        )
+    }
+}
+
+/**
+ * The five-card pyramid: the centre card largest and in front, its immediate
+ * neighbours half behind it, the next pair smaller and further back, each
+ * step dropped a little lower. Swiping moves the centre with the scroll, the
+ * transforms interpolating continuously off the pager offset.
+ *
+ * The pager lays pages a full card apart and each card is translated back
+ * toward the centre by a share of its offset, which is what overlaps them;
+ * scale, drop and dimming are read inside [graphicsLayer] so a scroll frame
+ * redraws layers without recomposing the cards. No blur anywhere: depth is
+ * scale, dimming and z-order only, which a weak phone draws for free.
+ *
+ * With five or more items the pager loops (a long virtual page count, started
+ * in the middle) so the pyramid is full at both ends and swiping either way
+ * never runs out; fewer items start centred and stop at their ends.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun PyramidCarousel(
+    items: List<ShelfItem>,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    isCurrentItem: (ShelfItem) -> Boolean,
+    isPlaying: Boolean,
+    cardFraction: Float,
+    maxCardWidth: Dp,
+    artPx: Int,
+    dropPerStep: Dp,
+) {
+    if (items.isEmpty()) return
+    val loops = items.size >= 5
+    val pageCount = if (loops) items.size * PYRAMID_LOOP_REPEATS else items.size
+    val initialPage = if (loops) items.size * (PYRAMID_LOOP_REPEATS / 2) else items.size / 2
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = minOf(maxWidth * cardFraction, maxCardWidth)
+        val step = cardWidth * PYRAMID_STEP_FRACTION
+        val density = LocalDensity.current
+        val pullPx = with(density) { (step - cardWidth).toPx() }
+        val dropPx = with(density) { dropPerStep.toPx() }
+        Column {
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = (maxWidth - cardWidth) / 2),
+                beyondViewportPageCount = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(cardWidth + dropPerStep * 2 + 6.dp),
+            ) { page ->
+                val item = items[page % items.size]
+                // Signed distance from the centre, in pages: positive right.
+                // Read in the layer blocks below, not in composition.
+                fun offset(): Float =
+                    page - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Flips only when the centre page does, which is the
+                        // moment the front card should change.
+                        .zIndex(-abs(page - pagerState.currentPage).toFloat()),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(cardWidth)
+                            .graphicsLayer {
+                                val o = offset()
+                                val d = abs(o)
+                                val scale = pyramidScale(d)
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = o * pullPx
+                                translationY = minOf(d, 2.5f) * dropPx
+                            }
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                            )
+                            .contextClick(onItemLongPress?.let { { it(item) } }),
+                    ) {
+                        AsyncImage(
+                            model = item.thumbnailUrl.artworkAt(artPx),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // Cards behind the centre dim rather than blur.
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = (abs(offset()) * 0.22f).coerceAtMost(0.5f)
+                                }
+                                .background(Color.Black),
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.55f to Color.Transparent,
+                                        1f to Color.Black.copy(alpha = 0.72f),
+                                    ),
+                                ),
+                        )
+                        if (isCurrentItem(item) && isPlaying) {
+                            SearchPlayingBars(Modifier.align(Alignment.Center))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(14.dp)
+                                .graphicsLayer {
+                                    alpha = (1f - abs(offset())).coerceIn(0f, 1f)
+                                },
+                        ) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val subtitle = localizeCardSubtitle(item.subtitle)
+                            if (subtitle.isNotBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            // Position in the shelf, neutral and quiet under the pyramid.
+            val position by remember(pagerState, items.size) {
+                derivedStateOf { pagerState.currentPage % items.size + 1 }
+            }
+            Text(
+                text = "$position / ${items.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/** Virtual repeats behind the looping pyramid; far more than a thumb reaches. */
+private const val PYRAMID_LOOP_REPEATS = 200
+
+/** Card scale by distance from the centre: 1, then 0.80, then 0.62, easing out. */
+private fun pyramidScale(distance: Float): Float = when {
+    distance <= 1f -> 1f - 0.20f * distance
+    distance <= 2f -> 0.80f - 0.18f * (distance - 1f)
+    else -> (0.62f - 0.10f * (distance - 2f)).coerceAtLeast(0.45f)
+}
+
+/**
+ * Charts as a numbered editorial list: rank, cover, title and credit, a
+ * hairline between rows. Every item the shelf carries is listed, in order,
+ * with the same tap and long-press the cards had.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChartsList(
+    items: List<ShelfItem>,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    isCurrentItem: (ShelfItem) -> Boolean,
+    isPlaying: Boolean,
+) {
+    Column(Modifier.padding(horizontal = PAGE_GUTTER)) {
+        items.forEachIndexed { index, item ->
+            if (index > 0) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .longPressMenuClickable(
+                        onClick = { onItemClick(item) },
+                        onLongClick = onItemLongPress?.let { { it(item) } },
+                    )
+                    .contextClick(onItemLongPress?.let { { it(item) } })
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = (index + 1).toString().padStart(2, '0'),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                    modifier = Modifier.width(44.dp),
+                )
+                Box(Modifier.size(52.dp)) {
+                    AsyncImage(
+                        model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .thumbnailBorder(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    if (isCurrentItem(item) && isPlaying) {
+                        SearchPlayingBars(Modifier.align(Alignment.Center))
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subtitle = localizeCardSubtitle(item.subtitle)
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (onItemLongPress != null) {
+                    RowMoreButton(onClick = { onItemLongPress(item) })
+                }
+            }
+        }
     }
 }
