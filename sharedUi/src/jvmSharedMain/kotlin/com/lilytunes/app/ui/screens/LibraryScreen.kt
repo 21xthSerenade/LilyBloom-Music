@@ -553,7 +553,7 @@ internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.
         )
         Box(
             Modifier
-                .size(size * 0.14f)
+                .size(size * 0.09f)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.background, CircleShape)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),

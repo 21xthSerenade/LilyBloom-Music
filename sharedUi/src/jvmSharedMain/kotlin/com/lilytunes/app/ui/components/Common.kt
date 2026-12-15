@@ -552,7 +552,7 @@ private fun SongRowContent(
         } else {
             Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
                 AsyncImage(
-                    model = com.lilytunes.app.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
+                    model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else com.lilytunes.app.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

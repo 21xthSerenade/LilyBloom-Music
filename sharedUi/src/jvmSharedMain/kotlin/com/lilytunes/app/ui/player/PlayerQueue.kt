@@ -114,6 +114,8 @@ import coil3.compose.AsyncImage
 import com.lilytunes.app.ui.components.thumbnailBorder
 import com.lilytunes.app.ui.icons.LilyTunesIcons
 import com.lilytunes.app.data.model.PlaybackSourceType
+import com.lilytunes.app.data.model.ROW_ART_PX
+import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.data.model.QueueEntryIdentity
 import com.lilytunes.app.data.model.QueueTier
 import com.lilytunes.app.data.model.Song
@@ -1546,7 +1548,7 @@ private fun InlineQueueRow(
             handle()
         }
         AsyncImage(
-            model = rememberRemoteArtworkUrl(song),
+            model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else rememberRemoteArtworkUrl(song),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

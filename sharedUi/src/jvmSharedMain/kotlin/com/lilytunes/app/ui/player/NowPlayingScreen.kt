@@ -256,7 +256,7 @@ private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 private val BANNER_FOOT_DROP = 26.dp
 
 /** How far Best Part hangs below the artwork's foot instead of on it. */
-private val BEST_PART_DROP = 18.dp
+private val BEST_PART_DROP = 58.dp
 /**
  * How long the sleeve takes to travel the whole way between the full player and
  * the queue's header.
@@ -4116,20 +4116,13 @@ fun NowPlayingScreen(
                                         .fillMaxSize()
                                         .graphicsLayer { alpha = (1f - p()).coerceIn(0f, 1f) },
                                 ) {
+                                    // Clean disc: no groove rings over the cover,
+                                    // only the small centre hole.
                                     val radius = size.minDimension / 2f
-                                    listOf(0.92f, 0.78f, 0.64f, 0.50f).forEach { fraction ->
-                                        drawCircle(
-                                            color = Color.Black.copy(alpha = 0.32f),
-                                            radius = radius * fraction,
-                                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                                width = radius * 0.035f,
-                                            ),
-                                        )
-                                    }
-                                    drawCircle(color = Color.Black, radius = radius * 0.15f)
+                                    drawCircle(color = Color.Black, radius = radius * 0.07f)
                                     drawCircle(
-                                        color = Color.White.copy(alpha = 0.85f),
-                                        radius = radius * 0.05f,
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        radius = radius * 0.025f,
                                     )
                                 }
                                 Box(

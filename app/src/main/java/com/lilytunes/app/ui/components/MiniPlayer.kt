@@ -569,7 +569,7 @@ fun MiniPlayer(
 
 @Composable
 internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?) {
-    val model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+    val model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
     val modifier = Modifier.fillMaxSize()
     if (autoMixArtwork != null) {
         autoMixArtwork(model, modifier)
@@ -642,20 +642,12 @@ internal fun MiniPlayerVinylArt(
             // Grooves and the centre hole, drawn over the sleeve so the
             // turning reads even on a plain cover.
             Canvas(Modifier.fillMaxSize()) {
+                // Clean disc: no groove rings, only the small centre hole.
                 val radius = size.minDimension / 2f
-                listOf(0.92f, 0.78f, 0.64f).forEach { fraction ->
-                    drawCircle(
-                        color = Color.Black.copy(alpha = 0.35f),
-                        radius = radius * fraction,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = radius * 0.045f,
-                        ),
-                    )
-                }
-                drawCircle(color = Color.Black, radius = radius * 0.16f)
+                drawCircle(color = Color.Black, radius = radius * 0.09f)
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.85f),
-                    radius = radius * 0.055f,
+                    color = Color.White.copy(alpha = 0.9f),
+                    radius = radius * 0.035f,
                 )
             }
         }

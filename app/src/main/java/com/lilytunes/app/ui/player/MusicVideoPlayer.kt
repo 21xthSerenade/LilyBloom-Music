@@ -629,10 +629,10 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 20_000L
+    private const val FIRST_FRAME_TIMEOUT_MS = 6_000L
 
     /** Heights to walk down when a picture will not decode or land. */
-    private val LADDER = listOf(720, 480)
+    private val LADDER = listOf(720)
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080

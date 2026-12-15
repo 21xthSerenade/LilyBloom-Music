@@ -228,7 +228,21 @@ data class Song(
  *
  * Video thumbnails carry no hint and are returned unchanged.
  */
-fun Song.artworkAt(px: Int): String? = thumbnailUrl.artworkAt(px)
+fun Song.artworkAt(px: Int): String? {
+    // A video row's signed thumbnail URL (sqp/rs query) expires and then
+    // every wide thumbnail in a list loads as an empty box, while the
+    // square song covers beside it still show. The canonical rendition
+    // for the video id never expires: hqdefault exists for every video,
+    // maxresdefault is asked for only at card size and up, where the
+    // image loader falls back to hqdefault on a 404.
+    if (isVideo && YOUTUBE_VIDEO_ID.matches(videoId)) {
+        val rendition = if (px >= 480) "maxresdefault" else "hqdefault"
+        return "https://i.ytimg.com/vi/$videoId/$rendition.jpg"
+    }
+    return thumbnailUrl.artworkAt(px)
+}
+
+private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 
 /**
  * Whether a row is the track the player is on, for the now-playing highlight.
