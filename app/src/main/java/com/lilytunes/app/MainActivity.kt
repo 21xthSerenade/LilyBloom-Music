@@ -24,6 +24,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -630,6 +632,9 @@ private fun LilyTunesApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // A tab switch starts from the full bar: the fold belongs to the page
+    // that was scrolled, not to the one being opened.
+    LaunchedEffect(selectedTab) { navBarScroll.expand() }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -3115,25 +3120,26 @@ private fun LilyTunesApp(
                     // A route's entry is copied when the release pages under it
                     // change, which is not a different page.
                     contentKey = { it.key },
-                    // Tabs swap outright; everything else crossfades.
+                    // Tabs slide and fade in the direction of travel along
+                    // the bar, a pushed release page (playlist, album,
+                    // artist) slides in over the tab it came from and back
+                    // out the same way, and everything else crossfades — all
+                    // on the one 250ms curve, so the bar's indicator and
+                    // the page under it arrive together. The slide is a
+                    // tenth of the width, not a full page travel: neither
+                    // page paints a background, so a full-width slide would
+                    // drag the gradient's stillness with it and read as the
+                    // whole screen moving rather than the content changing.
                     //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
-                    //
-                    // "Show all" swapping with the Library tab underneath it is
-                    // the same case as a tab swap, not a pushed page: it's still
-                    // that tab, just laid out as a grid instead of a row, sharing
-                    // its background rather than painting its own — so this one
-                    // pair gets the tab's no-fade swap too, in both directions, or
-                    // the dip through a dim frame shows up on every hold of a
-                    // card there. A card opened *from* the grid is a real page
-                    // and keeps the fade, same as one opened from the row.
+                    // "Show all" swapping with the Library tab underneath it
+                    // is the same case as a tab swap, not a pushed page: it
+                    // is still that tab, just laid out as a grid instead of
+                    // a row, sharing its background rather than painting its
+                    // own — so this one pair keeps the plain swap in both
+                    // directions, or the dip through a dim frame shows up on
+                    // every hold of a card there. A card opened *from* the
+                    // grid is a real page and keeps the slide, same as one
+                    // opened from the row.
                     transitionSpec = {
                         val initial = initialState
                         val target = targetState
@@ -3143,10 +3149,27 @@ private fun LilyTunesApp(
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
-                        if (tabSwap || libraryShowAllSwap) {
+                        // +1 travelling right along the bar or into a page,
+                        // -1 back out of one; 0 is a plain crossfade.
+                        val direction = when {
+                            tabSwap -> (target as AppDestination.Tab).index
+                                .compareTo((initial as AppDestination.Tab).index)
+                            target is AppDestination.Release -> 1
+                            initial is AppDestination.Release -> -1
+                            else -> 0
+                        }
+                        if (reducePlayerMotion || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
+                        } else if (direction == 0) {
+                            fadeIn(tween(250)) togetherWith fadeOut(tween(250))
                         } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                            (fadeIn(tween(250)) + slideInHorizontally(
+                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                initialOffsetX = { direction * it / 10 },
+                            )) togetherWith (fadeOut(tween(200)) + slideOutHorizontally(
+                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                targetOffsetX = { -direction * it / 10 },
+                            ))
                         }
                     },
                     modifier = Modifier
@@ -3184,11 +3207,15 @@ private fun LilyTunesApp(
                         // pages still wash over it in their sleeve's colour.
                         .lilyGradientBackground(
                             darkTheme = darkTheme,
-                            // Parked while the player covers the page or
-                            // the app is backgrounded: nobody sees the drift
-                            // then, and under liquid glass each step would
-                            // re-record the whole page for nothing.
-                            animated = !reducePlayerMotion && !coveredByPlayer && appForeground,
+                            // Parked from the moment the player starts up,
+                            // not only once it covers the page: through the
+                            // expand the page is behind a rising sheet and a
+                            // dim, and under liquid glass each drift step
+                            // re-recorded the whole page into the backdrop
+                            // the glass bar samples — frames taken from the
+                            // sheet's own travel for a background nobody can
+                            // see moving. It resumes as the player leaves.
+                            animated = !reducePlayerMotion && !showNowPlaying && appForeground,
                         ),
                     label = "content",
                 ) { destination ->
@@ -3230,7 +3257,7 @@ private fun LilyTunesApp(
                                     .fillMaxSize()
                                     .lilyGradientBackground(
                                         darkTheme = darkTheme,
-                                        animated = !reducePlayerMotion && !coveredByPlayer && appForeground,
+                                        animated = !reducePlayerMotion && !showNowPlaying && appForeground,
                                     ),
                             ) {
                             HistoryScreen(

@@ -290,7 +290,12 @@ interface PlayerSettingsSource {
     val canvasOverCellular: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
     /** Sleeve as a rotating vinyl disc instead of a square. Off where unimplemented. */
-    val vinylArtwork: StateFlow<Boolean> get() = defaultVinylArtwork
+    val vinylArtwork: StateFlow<Boolean> get() = defaultVinylOff
+    /** Optional vinyl disc effects, each off by default. Off where unimplemented. */
+    val vinylBeatPulse: StateFlow<Boolean> get() = defaultVinylOff
+    val vinylRingShine: StateFlow<Boolean> get() = defaultVinylOff
+    val vinylArtworkGlow: StateFlow<Boolean> get() = defaultVinylOff
+    val vinylRippleRings: StateFlow<Boolean> get() = defaultVinylOff
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
@@ -370,7 +375,7 @@ interface PlayerSettingsSource {
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
-private val defaultVinylArtwork: StateFlow<Boolean> = MutableStateFlow(false)
+private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 

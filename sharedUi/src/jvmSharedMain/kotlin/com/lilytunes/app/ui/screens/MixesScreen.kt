@@ -295,6 +295,12 @@ private fun StationGrid(
  * One named mix, as a station card: a vinyl of its artwork on a neutral
  * card, its name and credit along the foot. No blurred wash and no colour
  * veil — flat neutrals only, so the grid costs nothing to draw.
+ *
+ * Only the top six stations stand at full size. Below them the tile steps
+ * down in proportion — smaller square artwork, tighter padding, a step
+ * smaller type — so the vinyl six keep the page's lead and the rest reads
+ * as the supporting shelf it is. The station name stays SemiBold and a
+ * full line, so it reads at the smaller size.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -305,7 +311,7 @@ private fun StationTile(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(TILE_CORNER)
+    val shape = RoundedCornerShape(if (vinyl) TILE_CORNER else COMPACT_TILE_CORNER)
     Column(
         modifier = modifier
             .clip(shape)
@@ -313,7 +319,10 @@ private fun StationTile(
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = 14.dp, vertical = 16.dp),
+            .padding(
+                horizontal = if (vinyl) 14.dp else 12.dp,
+                vertical = if (vinyl) 16.dp else 12.dp,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (vinyl) {
@@ -324,15 +333,19 @@ private fun StationTile(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(104.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .size(COMPACT_TILE_ART)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (vinyl) 12.dp else 8.dp))
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (vinyl) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
@@ -343,7 +356,11 @@ private fun StationTile(
         if (item.subtitle.isNotBlank()) {
             Text(
                 text = localizeCardSubtitle(item.subtitle),
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (vinyl) {
+                    MaterialTheme.typography.bodyMedium
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -356,7 +373,8 @@ private fun StationTile(
 
 /**
  * Station cards at a fixed width, so a tablet shows more of them rather than
- * the same few blown up.
+ * the same few blown up. These rows sit under the six vinyl stations, so
+ * the cards stand a step smaller than they once did, in proportion.
  */
 @Composable
 private fun FeatureCarousel(
@@ -365,11 +383,11 @@ private fun FeatureCarousel(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
-    Column(Modifier.padding(bottom = 30.dp)) {
+    Column(Modifier.padding(bottom = 24.dp)) {
         NeutralSectionHeader(title)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(items, key = { it.browseId ?: it.title }) { item ->
                 FeatureCard(
@@ -385,7 +403,9 @@ private fun FeatureCarousel(
 
 /**
  * One mix as a station card: square artwork on a glass card, name and
- * credit under it, the original BitChord card shape.
+ * credit under it, the original BitChord card shape at the smaller size
+ * the rows below the vinyl six now stand at. The name keeps a SemiBold
+ * full line so the station still reads at a glance.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -403,7 +423,7 @@ private fun FeatureCard(
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Below the top six stations the cards go back to the original
@@ -415,13 +435,14 @@ private fun FeatureCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -430,7 +451,7 @@ private fun FeatureCard(
         )
         Text(
             text = localizeCardSubtitle(item.subtitle),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             // Two lines held even when the credit is short, so every card
@@ -580,6 +601,14 @@ private val TILE_SPACING = 14.dp
 private val TILE_CORNER = 24.dp
 private val WIDE_GRID_WIDTH = 600.dp
 
-/** One fixed width on every screen; about one and a half Home cards. */
-private val FEATURE_CARD_WIDTH = 240.dp
-private val FEATURE_CORNER = 24.dp
+/** Below the vinyl six: the tile's artwork and corner, a step down. */
+private val COMPACT_TILE_ART = 76.dp
+private val COMPACT_TILE_CORNER = 20.dp
+
+/**
+ * One fixed width on every screen, for the rows under the vinyl six: about
+ * three quarters of the width these cards once stood at, artwork and type
+ * shrunk in proportion with it.
+ */
+private val FEATURE_CARD_WIDTH = 176.dp
+private val FEATURE_CORNER = 20.dp

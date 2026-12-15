@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +117,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import coil3.compose.LocalPlatformContext
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
@@ -947,6 +949,19 @@ private fun ReleaseHeader(
     // own long-press "Open artist" already reads from.
     val artist = songs.firstOrNull()
     var artFailed by remember(page.thumbnailUrl) { mutableStateOf(false) }
+    // The sleeve the card that opened this page was already showing, at card
+    // size, stands in while the header size loads: the artwork is simply
+    // there on entry and sharpens in place, instead of the header opening on
+    // the palette's empty square and the cover arriving a beat later. A miss
+    // (opened from somewhere that never drew the card) is just the old load.
+    val headerContext = LocalContext.current
+    val headerArt = remember(page.thumbnailUrl) {
+        ImageRequest.Builder(headerContext)
+            .data(page.thumbnailUrl.artworkAt(HEADER_ART_PX))
+            .placeholderMemoryCacheKey(page.thumbnailUrl.artworkAt(CARD_ART_PX))
+            .crossfade(200)
+            .build()
+    }
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
@@ -974,7 +989,7 @@ private fun ReleaseHeader(
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
                 AsyncImage(
-                    model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                    model = headerArt,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     onState = { artFailed = it is AsyncImagePainter.State.Error },
@@ -1039,7 +1054,7 @@ private fun ReleaseHeader(
                 )
             }
             AsyncImage(
-                model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                model = headerArt,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onState = { artFailed = it is AsyncImagePainter.State.Error },

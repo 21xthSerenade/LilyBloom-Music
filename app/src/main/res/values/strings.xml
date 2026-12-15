@@ -390,6 +390,14 @@
     <string name="full_screen_cover_art">Full-screen cover art</string>
     <string name="vinyl_artwork">Vinyl artwork</string>
     <string name="vinyl_artwork_subtitle">Shows the player cover as a round record that turns while the song plays</string>
+    <string name="vinyl_beat_pulse">Beat pulse</string>
+    <string name="vinyl_beat_pulse_subtitle">The record pulses gently while the song plays</string>
+    <string name="vinyl_ring_shine">Ring shine</string>
+    <string name="vinyl_ring_shine_subtitle">A highlight travels around the glossy outer ring</string>
+    <string name="vinyl_artwork_glow">Artwork glow</string>
+    <string name="vinyl_artwork_glow_subtitle">A soft glow in the cover\'s dominant colour behind the record</string>
+    <string name="vinyl_ripple_rings">Ripple rings</string>
+    <string name="vinyl_ripple_rings_subtitle">Rings ripple out from the record\'s edge while the song plays</string>
     <string name="player_theme">Player theme</string>
     <string name="player_theme_default">Default</string>
     <string name="player_theme_legacy">Legacy</string>

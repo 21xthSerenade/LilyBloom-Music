@@ -1,5 +1,10 @@
 package com.lilytunes.app.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -26,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,7 +65,15 @@ import com.lilytunes.app.ui.player.PlayerSettings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -133,6 +147,12 @@ import kotlin.math.sin
  * Canvas whose phase is read only in the draw pass, so the animation repaints
  * the card without recomposing it, and stops when the row scrolls away and the
  * card leaves composition.
+ *
+ * Every card also wears a laminated-glass skin over its artwork — a clear
+ * frame, a faint diagonal reflection, and one soft shine that sweeps across
+ * when the card appears or the row comes to rest — and tilts a little toward
+ * the finger while it is pressed. The skin is drawn under the caption, so
+ * the words stay as clear as they were without it.
  */
 
 /** Width over height: Apple's cards are a 3:4 portrait. */
@@ -167,6 +187,14 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
+    // One shine sweep per rest: the counter steps when the row first appears
+    // and each time a swipe settles, and the cards in view answer it. Mid-
+    // swipe nothing sweeps, so a fling past ten cards costs no animation.
+    var shineEpoch by remember { mutableIntStateOf(0) }
+    LaunchedEffect(rowState) {
+        snapshotFlow { rowState.isScrollInProgress }
+            .collect { scrolling -> if (!scrolling) shineEpoch++ }
+    }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
@@ -189,6 +217,9 @@ internal fun TopPicksShelf(
                                 listenerName = listenerName,
                                 onClick = onClick,
                                 onLongPress = onLongPress?.takeIf { pick.kind == TopPickKind.LATEST_RELEASE },
+                                index = index,
+                                rowState = rowState,
+                                shineEpoch = shineEpoch,
                                 modifier = Modifier.width(cardWidth),
                             )
                         }
@@ -280,16 +311,104 @@ private fun TopPickCard(
     listenerName: String?,
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
+    /** The card's place in the row, for the shine's stagger and visibility. */
+    index: Int,
+    rowState: LazyListState,
+    /** Steps each time the row comes to rest; see [TopPicksShelf]. */
+    shineEpoch: Int,
     modifier: Modifier,
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
+    val shine = rememberLaminatedShine(index, rowState, shineEpoch)
+    // Where the finger landed, while it is down: the card tilts toward it a
+    // few degrees, the way a laminated card catches the light in the hand.
+    var pressAt by remember { mutableStateOf<Offset?>(null) }
+    // A hold long enough to open the menu may never deliver its release to
+    // the card under it; the tilt lets go on its own rather than stick.
+    LaunchedEffect(pressAt) {
+        if (pressAt != null) {
+            delay(PRESS_TILT_HOLD_MS)
+            pressAt = null
+        }
+    }
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
+    val pressed = pressAt
+    val tiltY by animateFloatAsState(
+        targetValue = if (pressed != null && cardSize.width > 0) {
+            (pressed.x / cardSize.width - 0.5f) * 2f * MAX_TILT_Y_DEGREES
+        } else {
+            0f
+        },
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
+        label = "topPickTiltY",
+    )
+    val tiltX by animateFloatAsState(
+        targetValue = if (pressed != null && cardSize.height > 0) {
+            -(pressed.y / cardSize.height - 0.5f) * 2f * MAX_TILT_X_DEGREES
+        } else {
+            0f
+        },
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
+        label = "topPickTiltX",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed != null) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 380f),
+        label = "topPickPressScale",
+    )
+    val density = LocalDensity.current.density
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)
+            .onSizeChanged { cardSize = it }
+            .graphicsLayer {
+                rotationX = tiltX
+                rotationY = tiltY
+                scaleX = pressScale
+                scaleY = pressScale
+                cameraDistance = 14f * density
+            }
             .clip(TopPickShape)
             .thumbnailBorder(TopPickShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            // Watched, never consumed: the tap, the hold and the row's own
+            // scroll all still get the gesture exactly as before. A drag
+            // past touch slop is a scroll, so the tilt lets go.
+            .pointerInput(Unit) {
+                var downAt: Offset? = null
+                var downId: PointerId? = null
+                awaitPointerEventScope {
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial)
+                            .changes.firstOrNull() ?: continue
+                        when {
+                            // A new finger is a new press, even if the last
+                            // one's release never reached the card.
+                            change.pressed && change.id != downId -> {
+                                downAt = change.position
+                                downId = change.id
+                                pressAt = change.position
+                            }
+                            change.pressed -> {
+                                val start = downAt
+                                if (start != null &&
+                                    (change.position - start).getDistance() >
+                                    viewConfiguration.touchSlop
+                                ) {
+                                    downAt = null
+                                    pressAt = null
+                                }
+                            }
+                            else -> {
+                                downAt = null
+                                downId = null
+                                pressAt = null
+                            }
+                        }
+                    }
+                }
+            }
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
     ) {
@@ -358,6 +477,8 @@ private fun TopPickCard(
                 branded = false
             }
         }
+        // The laminated skin, over the artwork and under the words.
+        LaminatedGlass(shine, Modifier.fillMaxSize())
         if (branded) {
             Icon(
                 painter = painterResource(Res.drawable.ic_lily_white),
@@ -413,6 +534,137 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 
 /** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
 private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+
+/** How far a pressed card tips toward the finger, at its very edge. */
+private const val MAX_TILT_Y_DEGREES = 5f
+private const val MAX_TILT_X_DEGREES = 4f
+
+/** Past this, a press is a hold for the menu and the tilt stands down. */
+private const val PRESS_TILT_HOLD_MS = 650L
+
+/**
+ * One shine sweep across the laminated skin: 0 at the card's left edge, 1
+ * once the band has left on the right, where it rests.
+ *
+ * A sweep runs when the row comes to rest ([shineEpoch] steps, the first
+ * step being the row's appearance) and this card is mostly in view, after
+ * any scroll of the page itself has settled, staggered a little by place so
+ * the row glints card by card rather than all at once. With artwork motion
+ * off the skin is still glass and never sweeps. Leaving composition cancels
+ * the effect, so a card scrolled away animates nothing.
+ */
+@Composable
+private fun rememberLaminatedShine(
+    index: Int,
+    rowState: LazyListState,
+    shineEpoch: Int,
+): State<Float> {
+    val shine = remember { Animatable(1f) }
+    val motion = LocalArtworkMotion.current
+    val scrolling = LocalArtworkScrolling.current
+    LaunchedEffect(shineEpoch, motion) {
+        if (!motion) {
+            shine.snapTo(1f)
+            return@LaunchedEffect
+        }
+        // The first rest can land before the row has laid out; wait for the
+        // layout rather than guessing whether this card is in view.
+        snapshotFlow { rowState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+        val info = rowState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+            ?: return@LaunchedEffect
+        val inView = minOf(item.offset + item.size, info.viewportEndOffset) -
+            maxOf(item.offset, info.viewportStartOffset)
+        if (inView < item.size * 0.55f) return@LaunchedEffect
+        snapshotFlow { scrolling() }.first { !it }
+        delay(minOf(index, 4) * 70L)
+        shine.snapTo(0f)
+        shine.animateTo(1f, tween(SHINE_SWEEP_MS, easing = FastOutSlowInEasing))
+    }
+    return shine.asState()
+}
+
+private const val SHINE_SWEEP_MS = 950
+
+/**
+ * The laminated skin itself: a clear frame, a faint diagonal reflection and
+ * the travelling shine, drawn in one pass that reads [shine] only while
+ * drawing, so a sweep repaints this layer and recomposes nothing. Every
+ * alpha is kept low enough that the artwork under it stays itself.
+ */
+@Composable
+private fun LaminatedGlass(shine: State<Float>, modifier: Modifier = Modifier) {
+    Box(modifier.drawBehind { drawLaminatedGlass(shine.value) })
+}
+
+private fun DrawScope.drawLaminatedGlass(progress: Float) {
+    val w = size.width
+    val h = size.height
+    // The still reflection: light lying diagonally across the laminate,
+    // brightest at the top-left corner and gone by the caption.
+    drawRect(
+        Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.10f),
+            0.35f to Color.White.copy(alpha = 0.03f),
+            0.6f to Color.Transparent,
+            start = Offset.Zero,
+            end = Offset(w, h),
+        ),
+    )
+    // A whisper of the foil's iridescence, crossing the other way.
+    drawRect(
+        Brush.linearGradient(
+            0f to Color(0xFF7DE8FF).copy(alpha = 0.045f),
+            0.5f to Color.Transparent,
+            1f to Color(0xFFFF9DE2).copy(alpha = 0.04f),
+            start = Offset(w, 0f),
+            end = Offset(0f, h),
+        ),
+    )
+    // The shine: one soft diagonal band travelling left to right, with a
+    // brighter core, like light sliding over a sleeved card.
+    if (progress < 1f) {
+        val center = -0.55f * w + progress * 2.1f * w
+        drawRect(
+            Brush.linearGradient(
+                0f to Color.Transparent,
+                0.38f to Color.White.copy(alpha = 0.05f),
+                0.5f to Color.White.copy(alpha = 0.16f),
+                0.56f to Color.White.copy(alpha = 0.07f),
+                0.72f to Color.Transparent,
+                start = Offset(center - 0.5f * w, h),
+                end = Offset(center + 0.5f * w, 0f),
+            ),
+        )
+    }
+    // The frame: a bright outer edge where the laminate is cut, and a
+    // quieter inner line where the sleeve's window begins.
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.42f),
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.22f),
+            ),
+        ),
+        topLeft = Offset(0.75.dp.toPx(), 0.75.dp.toPx()),
+        size = Size(w - 1.5.dp.toPx(), h - 1.5.dp.toPx()),
+        cornerRadius = CornerRadius(11.dp.toPx()),
+        style = Stroke(width = 1.5.dp.toPx()),
+    )
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.26f),
+                Color.White.copy(alpha = 0.05f),
+            ),
+        ),
+        topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
+        size = Size(w - 12.dp.toPx(), h - 12.dp.toPx()),
+        cornerRadius = CornerRadius(7.dp.toPx()),
+        style = Stroke(width = 1.dp.toPx()),
+    )
+}
 
 /**
  * A release's card, as Apple Music draws one: the cover whole, as a square at

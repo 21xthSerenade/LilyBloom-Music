@@ -164,9 +164,10 @@ fun HomeScreen(
     currentSong: Song? = null,
     isPlaying: Boolean = false,
     /**
-     * The "Top Picks for You" row above Recents. Null while it has not been
-     * built yet, empty when there is nothing to pick from. The row is only
-     * drawn by a caller that can act on it, i.e. passes [onTopPickClick].
+     * The "Top Picks for You" row, drawn under Continue Listening. Null while
+     * it has not been built yet, empty when there is nothing to pick from.
+     * The row is only drawn by a caller that can act on it, i.e. passes
+     * [onTopPickClick].
      */
     topPicks: List<TopPick>? = null,
     topPicksLoading: Boolean = false,
@@ -256,14 +257,16 @@ fun HomeScreen(
                     HomeChipRow(chips, selectedChip, onChipSelect)
                 }
             }
-            // Speed dial leads Home once the feed lands (see
-            // [withSpeedDialLeading]), so its grid holds that place meanwhile.
-            if (state is UiState.Loading && speedDialOn && !chipFeed) {
-                speedDialSkeleton()
+            // Continue Listening leads Home, Top Picks under it (see
+            // [withContinueAndTopPicksLeading]), so the placeholders hold
+            // those places while the feed is still on its way: the Recents
+            // skeleton first, then Top Picks, then the Speed dial grid.
+            if (state is UiState.Loading && recentlyPlayedLoading && !chipFeed) {
+                recentlyPlayedSkeleton()
             }
             // Top Picks can paint before the feed lands. Once it has, every
-            // row — Top Picks, moods and shelves alike — is drawn in the
-            // listener's own order by [homeRows].
+            // row — Continue Listening, Top Picks, moods and shelves alike —
+            // is drawn by [homeRows], with the two lead rows pinned.
             if (state !is UiState.Success && onTopPickClick != null && !chipFeed &&
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
@@ -279,13 +282,11 @@ fun HomeScreen(
                     topPicks == null && topPicksLoading -> topPicksSkeleton()
                 }
             }
+            if (state is UiState.Loading && speedDialOn && !chipFeed) {
+                speedDialSkeleton()
+            }
             when (state) {
-                is UiState.Loading -> {
-                    if (recentlyPlayedLoading && !chipFeed) {
-                        recentlyPlayedSkeleton()
-                    }
-                    feedSkeleton()
-                }
+                is UiState.Loading -> feedSkeleton()
                 is UiState.Error -> item {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
@@ -326,6 +327,7 @@ fun HomeScreen(
                         isPlaying = isPlaying,
                         // A chip's feed is YouTube's page, not the listener's Home.
                         speedDialGrid = speedDialOn && !chipFeed,
+                        pinLeadRows = !chipFeed,
                     )
                     if (loadingMore) feedMoreSkeleton()
                 }
@@ -416,7 +418,7 @@ private val CHIP_SPACING = 8.dp
 private const val CHIP_FILL_ALPHA = 0.1f
 
 /**
- * Home's rows in the listener's order.
+ * Home's rows in the listener's order, under its two lead rows.
  *
  * [shelves] is the feed as it arrived; the layout is an arrangement of keys,
  * so this builds the feed's own order first (Top Picks, the lead shelf, Find
@@ -424,6 +426,10 @@ private const val CHIP_FILL_ALPHA = 0.1f
  * row the layout has never seen stays at the end, in feed order, which is how
  * a shelf YouTube has just added, or a built-in added in a later version,
  * appears without the listener having to opt in.
+ *
+ * Continue Listening and Top Picks for You are the exception when
+ * [pinLeadRows] is set: they open Home, in that order, whatever order the
+ * layout holds them in. Hiding either one in the layout still hides it.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     shelves: List<HomeShelf>,
@@ -441,6 +447,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     currentSong: Song?,
     isPlaying: Boolean,
     speedDialGrid: Boolean,
+    /** Continue Listening first, Top Picks second; off for a chip's feed. */
+    pinLeadRows: Boolean,
 ) {
     val speedDialKey = if (speedDialGrid) {
         shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
@@ -472,7 +480,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     // list/grid treatments it would otherwise get. Later ones keep theirs.
     val continueKey = shelves.firstOrNull { isContinueListeningShelf(it.title) && it.items.isNotEmpty() }
         ?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-    layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
+    val arranged = layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout)
+    val ordered = if (pinLeadRows) {
+        arranged.withContinueAndTopPicksLeading(continueKey)
+    } else {
+        arranged
+    }
+    ordered.forEach { section ->
         when (section.key) {
             HomeLayout.TOP_PICKS -> when {
                 !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
@@ -540,11 +554,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
 }
 
 /**
- * Speed dial at the head of Home, unless the listener has placed its shelf.
+ * Continue Listening at the head of Home, Top Picks for You under it.
  *
- * Switched on, it is the row meant to be at hand, so it leads. A listener who
- * has moved that shelf in the Home editor has said where they want it, and
- * that place stands.
+ * The two rows the listener comes back to open the page, ahead of whatever
+ * order the layout holds the rest in. A row the layout has hidden is not in
+ * the list to begin with, so hiding one still hides it; a feed with no
+ * history shelf simply opens with Top Picks.
+ */
+private fun List<HomeSectionPref>.withContinueAndTopPicksLeading(
+    continueKey: String?,
+): List<HomeSectionPref> {
+    val leadKeys = listOfNotNull(continueKey, HomeLayout.TOP_PICKS)
+    val lead = leadKeys.mapNotNull { key -> firstOrNull { it.key == key } }
+    if (lead.isEmpty()) return this
+    return lead + filter { it.key !in leadKeys }
+}
+
+/**
+ * Speed dial at the head of the rows under Home's lead pair, unless the
+ * listener has placed its shelf.
+ *
+ * Switched on, it is the row meant to be at hand, so it leads the rest. A
+ * listener who has moved that shelf in the Home editor has said where they
+ * want it, and that place stands.
  */
 private fun List<HomeSectionPref>.withSpeedDialLeading(key: String?, layout: HomeLayout): List<HomeSectionPref> {
     if (key == null || layout.sections.any { it.key == key }) return this

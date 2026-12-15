@@ -1698,4 +1698,12 @@
     <string name="spotify_import_language_preference">言語の好み</string>
     <string name="vinyl_artwork">レコード風アートワーク</string>
     <string name="vinyl_artwork_subtitle">再生画面のカバーを、曲の再生中に回転する丸いレコードとして表示します</string>
+    <string name="vinyl_beat_pulse">ビートパルス</string>
+    <string name="vinyl_beat_pulse_subtitle">再生中、レコードがリズムに合わせてそっと脈打ちます</string>
+    <string name="vinyl_ring_shine">リングの輝き</string>
+    <string name="vinyl_ring_shine_subtitle">光沢のある外周リングをハイライトが巡ります</string>
+    <string name="vinyl_artwork_glow">アートワークのグロー</string>
+    <string name="vinyl_artwork_glow_subtitle">カバーの代表色の柔らかな光がレコードの後ろに広がります</string>
+    <string name="vinyl_ripple_rings">波紋リング</string>
+    <string name="vinyl_ripple_rings_subtitle">再生中、レコードの縁から波紋のリングが広がります</string>
 </resources>

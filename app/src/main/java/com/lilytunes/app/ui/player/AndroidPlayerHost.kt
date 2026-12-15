@@ -83,6 +83,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
         override val vinylArtwork get() = AppSettings.vinylArtwork
+        override val vinylBeatPulse get() = AppSettings.vinylBeatPulse
+        override val vinylRingShine get() = AppSettings.vinylRingShine
+        override val vinylArtworkGlow get() = AppSettings.vinylArtworkGlow
+        override val vinylRippleRings get() = AppSettings.vinylRippleRings
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview

@@ -125,8 +125,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -1082,6 +1084,10 @@ fun NowPlayingScreen(
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val vinylArtwork by PlayerSettings.vinylArtwork.collectAsStateWithLifecycle()
+    val vinylBeatPulse by PlayerSettings.vinylBeatPulse.collectAsStateWithLifecycle()
+    val vinylRingShine by PlayerSettings.vinylRingShine.collectAsStateWithLifecycle()
+    val vinylArtworkGlow by PlayerSettings.vinylArtworkGlow.collectAsStateWithLifecycle()
+    val vinylRippleRings by PlayerSettings.vinylRippleRings.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -1542,6 +1548,61 @@ fun NowPlayingScreen(
             }
         }
     }
+    // The optional vinyl effects follow the disc's own rules: they run only
+    // on the still-sleeve disc (never over a music video or an animated
+    // cover, where [vinylSleeve] is false), only while playing, and not
+    // under reduce-animation. Pausing settles the pulse back to rest,
+    // holds the shine where it stands, and fades the ripples out; the glow
+    // is still light, so it simply stays. All four are read only inside
+    // graphics layers and draw scopes, so none of them recomposes the
+    // player per frame.
+    val vinylEffectsRunning = vinylSleeve && isPlaying && !reduceAnimationForVinyl
+    val vinylPulse = remember { Animatable(1f) }
+    LaunchedEffect(vinylEffectsRunning && vinylBeatPulse) {
+        if (vinylEffectsRunning && vinylBeatPulse) {
+            while (true) {
+                vinylPulse.animateTo(
+                    targetValue = 1.035f,
+                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                )
+                vinylPulse.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+                )
+                delay(120)
+            }
+        } else {
+            vinylPulse.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+        }
+    }
+    val vinylShineAngle = remember { Animatable(0f) }
+    LaunchedEffect(vinylEffectsRunning && vinylRingShine) {
+        if (vinylEffectsRunning && vinylRingShine) {
+            while (true) {
+                vinylShineAngle.animateTo(
+                    targetValue = vinylShineAngle.value + 360f,
+                    animationSpec = tween(durationMillis = 6_000, easing = LinearEasing),
+                )
+            }
+        }
+    }
+    val vinylRipplePhase = remember { Animatable(0f) }
+    LaunchedEffect(vinylEffectsRunning && vinylRippleRings) {
+        if (vinylEffectsRunning && vinylRippleRings) {
+            while (true) {
+                vinylRipplePhase.snapTo(0f)
+                vinylRipplePhase.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 2_400, easing = LinearEasing),
+                )
+            }
+        }
+    }
+    val vinylRippleAlpha by animateFloatAsState(
+        targetValue = if (vinylEffectsRunning && vinylRippleRings) 1f else 0f,
+        animationSpec = tween(durationMillis = 300),
+        label = "vinylRippleAlpha",
+    )
     // Present when you arrive, out of the way once you are actually reading.
     //
     // The panel opens with the player under it so the scrubber and transport
@@ -3523,12 +3584,38 @@ fun NowPlayingScreen(
                         // recording it here inflated both transport gaps when a queue swipe
                         // brought the deck back. Only measure while the deck is actually present.
                         val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
+                        // The spread is always the with-lyrics answer, even when
+                        // there is no lyrics preview to reserve. Without lyrics
+                        // the sleeve grows into the preview band, so the raw
+                        // [slack] grows by roughly that whole band and the
+                        // spread ran to its cap: the deck below grew taller,
+                        // and previous / progress / next lifted up against the
+                        // artist and play-pause row, which stayed locked.
+                        // Recomputing the slack as if the preview were reserved
+                        // (the same reference [refTitleTop] below locks the
+                        // credits to) keeps the deck's height, and so the
+                        // transport row's place, identical with and without
+                        // lyrics. Spotify Canvas keeps its own deck rules.
+                        val spreadSlack = if (lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation) {
+                            val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
+                            val refWantArt = minOf(
+                                maxWidth,
+                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
+                            )
+                            val refSlackRaw = (
+                                roomy - refWantArt - ART_TITLE_GAP - refBase - HEADER_HEIGHT
+                                ).coerceAtLeast(0.dp)
+                            (refSlackRaw - refSlackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX))
+                                .coerceAtLeast(0.dp)
+                        } else {
+                            slack
+                        }
                         // The panels asked about first, so a collapse on its way in
                         // — whose sleeve leaves rest on its first frame — isn't
                         // listened for here at all.
                         if (!lyricsOpen && !queueOpen && !queueDragging && collapseAtRest && controlDeckIsMeasured) {
                             val target = with(density) {
-                                val half = slack
+                                val half = spreadSlack
                                     .coerceAtMost(CONTROL_GAP_SPREAD_MAX * 2)
                                     .toPx()
                                     .div(2f)
@@ -3862,6 +3949,37 @@ fun NowPlayingScreen(
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
                         }
 
+                        // The vinyl glow, behind the sleeve: a soft wash of the
+                        // artwork's dominant colour, wider than the disc so it
+                        // spills past its edge. Drawn on a canvas half again
+                        // the sleeve's size, centred on the sleeve's slot, and
+                        // faded out with the collapse and the dock like the
+                        // disc's own ring. Still light: it stays while paused.
+                        if (vinylSleeve && vinylArtworkGlow && coverLoaded()) {
+                            VinylGlow(
+                                artworkUrl = remoteArt,
+                                modifier = Modifier
+                                    .offset {
+                                        IntOffset(
+                                            (artStart() - artSize() / 4).roundToPx(),
+                                            (artTop() - artSize() / 4).roundToPx(),
+                                        )
+                                    }
+                                    .layout { measurable, constraints ->
+                                        val side = (artSize() * 3 / 2).roundToPx()
+                                        val placeable = measurable.measure(
+                                            Constraints.fixed(side, side),
+                                        )
+                                        layout(constraints.maxWidth, 0) {
+                                            placeable.place(0, 0)
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        alpha = (1f - p()).coerceIn(0f, 1f) * dockFade()
+                                    },
+                            )
+                        }
+
                         // The sleeve proper — card, banner and thumbnail in turn, see
                         // [sleeveRect]. Separate from the slot below, which keeps the
                         // card's place for the stats line and the gestures: a banner
@@ -3920,8 +4038,15 @@ fun NowPlayingScreen(
                                     val t = dockT()
                                     val open = idle + (1f - idle) * share
                                     val scale = if (t >= 1f) open else 1f + (open - 1f) * t
-                                    scaleX = scale
-                                    scaleY = scale
+                                    // The beat pulse, let go of as the sleeve
+                                    // collapses or docks, like the turn below.
+                                    val pulse = if (vinylSleeve) {
+                                        1f + (vinylPulse.value - 1f) * (1f - p()) * t
+                                    } else {
+                                        1f
+                                    }
+                                    scaleX = scale * pulse
+                                    scaleY = scale * pulse
                                     translationX = swipeSettle.value * (1f - p()) * (1f - share) * t
                                     // The disc turns with the cover inside its
                                     // circular clip; let go of as it collapses to
@@ -4243,6 +4368,43 @@ fun NowPlayingScreen(
                                         .border(0.5.dp, Color.White.copy(alpha = 0.18f), CircleShape),
                                 )
                             }
+                        }
+
+                        // The vinyl ring effects, over the sleeve: the shine
+                        // travelling the glossy outer ring and the ripples
+                        // leaving the disc's edge. Outside the sleeve's own
+                        // rotating layer, so the shine's travel is its own
+                        // rather than the disc's turn added to it, and on the
+                        // same oversized canvas as the glow so the ripples
+                        // have somewhere to go. No touch handling of its own:
+                        // gestures still land on the card's slot below.
+                        if (vinylSleeve && (vinylRingShine || vinylRippleRings)) {
+                            VinylRingEffects(
+                                shine = vinylRingShine,
+                                shineAngle = { vinylShineAngle.value },
+                                ripple = vinylRippleRings,
+                                ripplePhase = { vinylRipplePhase.value },
+                                rippleAlpha = { vinylRippleAlpha },
+                                modifier = Modifier
+                                    .offset {
+                                        IntOffset(
+                                            (artStart() - artSize() / 4).roundToPx(),
+                                            (artTop() - artSize() / 4).roundToPx(),
+                                        )
+                                    }
+                                    .layout { measurable, constraints ->
+                                        val side = (artSize() * 3 / 2).roundToPx()
+                                        val placeable = measurable.measure(
+                                            Constraints.fixed(side, side),
+                                        )
+                                        layout(constraints.maxWidth, 0) {
+                                            placeable.place(0, 0)
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        alpha = (1f - p()).coerceIn(0f, 1f) * dockFade()
+                                    },
+                            )
                         }
 
                         // The card's slot: where the sleeve sits as a card, whether or
@@ -4953,6 +5115,94 @@ fun NowPlayingScreen(
                             }
                     }
 
+            }
+        }
+    }
+}
+
+/**
+ * The vinyl glow: the artwork's dominant colour as a soft radial wash
+ * behind the disc. The caller sizes this half again the sleeve, centred on
+ * it, so the wash's radius is one and a half times the disc's and its edge
+ * dissolves before it reaches the canvas's. The palette's first colour is
+ * its most populous swatch — the dominant one. Only composed while the
+ * glow switch is on, so the palette load costs nothing while it is off.
+ */
+@Composable
+private fun VinylGlow(artworkUrl: String?, modifier: Modifier = Modifier) {
+    val color = rememberArtworkColors(artworkUrl).colors.firstOrNull() ?: return
+    Canvas(modifier.fillMaxSize()) {
+        val radius = size.minDimension / 2f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    color.copy(alpha = 0.50f),
+                    color.copy(alpha = 0.22f),
+                    Color.Transparent,
+                ),
+                center = center,
+                radius = radius,
+            ),
+            radius = radius,
+            center = center,
+        )
+    }
+}
+
+/**
+ * The vinyl ring effects over the disc, on the same oversized canvas as
+ * [VinylGlow]: the disc occupies the middle two thirds, so its diameter is
+ * two thirds of the canvas and its glossy ring is the band the sleeve
+ * itself draws — centred at 85% of the disc's radius, 15% of its diameter
+ * wide. The shine is a bright arc of that band travelling around it; the
+ * ripples are two rings leaving the disc's edge in turn, expanding and
+ * fading. Angles and phases arrive as lambdas read in the draw scope, so
+ * the animation redraws this canvas alone.
+ */
+@Composable
+private fun VinylRingEffects(
+    shine: Boolean,
+    shineAngle: () -> Float,
+    ripple: Boolean,
+    ripplePhase: () -> Float,
+    rippleAlpha: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier.fillMaxSize()) {
+        val diameter = size.minDimension * 2f / 3f
+        val radius = diameter / 2f
+        if (ripple) {
+            val fade = rippleAlpha()
+            if (fade > 0f) {
+                for (ring in 0..1) {
+                    val phase = (ripplePhase() + ring / 2f) % 1f
+                    drawCircle(
+                        color = Color.White.copy(alpha = (1f - phase) * 0.35f * fade),
+                        radius = radius * (1f + 0.30f * phase),
+                        center = center,
+                        style = Stroke(width = diameter * 0.012f * (1f - phase) + 1f),
+                    )
+                }
+            }
+        }
+        if (shine) {
+            val ringRadius = radius * 0.85f
+            rotate(degrees = shineAngle(), pivot = center) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        0f to Color.White.copy(alpha = 0.60f),
+                        0.14f to Color.Transparent,
+                        0.86f to Color.Transparent,
+                        1f to Color.White.copy(alpha = 0.60f),
+                        center = center,
+                    ),
+                    startAngle = -45f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                    size = Size(ringRadius * 2f, ringRadius * 2f),
+                    style = Stroke(width = diameter * 0.15f, cap = StrokeCap.Round),
+                )
             }
         }
     }

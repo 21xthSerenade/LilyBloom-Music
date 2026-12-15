@@ -728,6 +728,25 @@ object AppSettings {
     val vinylArtwork = MutableStateFlow(false)
 
     /**
+     * Optional effects for the vinyl sleeve, each its own switch and all off
+     * by default. They only ever draw on the still-sleeve disc: a music
+     * video or an animated cover replaces the disc, and with it every
+     * effect. Motion stops while paused and under reduce-animation, the
+     * same rule the disc's own turn follows.
+     */
+    /** The disc pulses gently, like a beat, while the track plays. */
+    val vinylBeatPulse = MutableStateFlow(false)
+
+    /** A highlight travels around the disc's glossy outer ring. */
+    val vinylRingShine = MutableStateFlow(false)
+
+    /** A soft glow in the artwork's dominant colour sits behind the disc. */
+    val vinylArtworkGlow = MutableStateFlow(false)
+
+    /** Rings ripple out from the disc's edge while the track plays. */
+    val vinylRippleRings = MutableStateFlow(false)
+
+    /**
      * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
      * runs edge to edge off the top of the screen and dissolves into the page
      * colour, instead of sitting framed in the middle. Everything under it —
@@ -1333,6 +1352,10 @@ object AppSettings {
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
         vinylArtwork.value = prefs.getBoolean(KEY_VINYL_ARTWORK, false)
+        vinylBeatPulse.value = prefs.getBoolean(KEY_VINYL_BEAT_PULSE, false)
+        vinylRingShine.value = prefs.getBoolean(KEY_VINYL_RING_SHINE, false)
+        vinylArtworkGlow.value = prefs.getBoolean(KEY_VINYL_ARTWORK_GLOW, false)
+        vinylRippleRings.value = prefs.getBoolean(KEY_VINYL_RIPPLE_RINGS, false)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
         // The old legacy mesh switch answers until a theme has been picked.
@@ -2107,6 +2130,26 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_VINYL_ARTWORK, value).apply()
     }
 
+    fun setVinylBeatPulse(value: Boolean) {
+        vinylBeatPulse.value = value
+        prefs.edit().putBoolean(KEY_VINYL_BEAT_PULSE, value).apply()
+    }
+
+    fun setVinylRingShine(value: Boolean) {
+        vinylRingShine.value = value
+        prefs.edit().putBoolean(KEY_VINYL_RING_SHINE, value).apply()
+    }
+
+    fun setVinylArtworkGlow(value: Boolean) {
+        vinylArtworkGlow.value = value
+        prefs.edit().putBoolean(KEY_VINYL_ARTWORK_GLOW, value).apply()
+    }
+
+    fun setVinylRippleRings(value: Boolean) {
+        vinylRippleRings.value = value
+        prefs.edit().putBoolean(KEY_VINYL_RIPPLE_RINGS, value).apply()
+    }
+
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
@@ -2804,6 +2847,10 @@ object AppSettings {
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_VINYL_ARTWORK = "vinyl_artwork"
+    private const val KEY_VINYL_BEAT_PULSE = "vinyl_beat_pulse"
+    private const val KEY_VINYL_RING_SHINE = "vinyl_ring_shine"
+    private const val KEY_VINYL_ARTWORK_GLOW = "vinyl_artwork_glow"
+    private const val KEY_VINYL_RIPPLE_RINGS = "vinyl_ripple_rings"
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"

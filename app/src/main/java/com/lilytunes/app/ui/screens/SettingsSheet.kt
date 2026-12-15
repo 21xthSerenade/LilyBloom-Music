@@ -284,6 +284,10 @@ fun SettingsScreen(
     val proxyPort by AppSettings.proxyPort.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val vinylArtwork by AppSettings.vinylArtwork.collectAsStateWithLifecycle()
+    val vinylBeatPulse by AppSettings.vinylBeatPulse.collectAsStateWithLifecycle()
+    val vinylRingShine by AppSettings.vinylRingShine.collectAsStateWithLifecycle()
+    val vinylArtworkGlow by AppSettings.vinylArtworkGlow.collectAsStateWithLifecycle()
+    val vinylRippleRings by AppSettings.vinylRippleRings.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
@@ -625,7 +629,10 @@ fun SettingsScreen(
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
-        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
+        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(
+            search, header = "Quality and connection",
+            category = stringResource(R.string.downloads), subgroup = true,
+        ) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
                 SettingsRow(
@@ -648,6 +655,12 @@ fun SettingsScreen(
                     badge = stringResource(R.string.blocking).takeIf { wifiOnlyDownloads && metered == true },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(
+            search, header = "Library sync",
+            category = stringResource(R.string.downloads), subgroup = true,
+        ) {
             val exportDownloadsTitle = stringResource(R.string.export_compatible_downloads)
             row(exportDownloadsTitle, "music folder") {
                 SettingsSubRow(
@@ -678,8 +691,8 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
-            search,
-            header = stringResource(R.string.playback),
+            search, header = "Output",
+            category = stringResource(R.string.playback), subgroup = true,
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
             val outputPrecisionTitle = stringResource(R.string.output_precision)
@@ -782,6 +795,12 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search, header = "Loudness",
+            category = stringResource(R.string.playback), subgroup = true,
+        ) {
             val loudnessTitle = stringResource(R.string.loudness_normalization)
             row(loudnessTitle, "loudness", "volume", "normalize", "replaygain", "lufs") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -809,6 +828,12 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search, header = "Transitions",
+            category = stringResource(R.string.playback), subgroup = true,
+        ) {
             // Automix decides its own length from each pair of tracks —
             // tempo, key, structure — so it replaces the manual slider rather
             // than needing it set to anything first.
@@ -874,6 +899,12 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search, header = "Karaoke and models",
+            category = stringResource(R.string.playback), subgroup = true,
+        ) {
             // Karaoke is opt-in while in beta: it works every song out on the phone as it
             // plays, which only a fast one keeps up with, and it runs hot doing it. Turning
             // it on says so first; turning it off needs no warning.
@@ -966,6 +997,12 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search, header = "Behaviour",
+            category = stringResource(R.string.playback), subgroup = true,
+        ) {
             val skipSilenceTitle = stringResource(R.string.skip_silence)
             row(skipSilenceTitle, "silence") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -1039,6 +1076,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setAutoPlayOnBluetoothConnection(!autoPlayOnBluetoothConnection) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search, header = "Sound",
+            category = stringResource(R.string.playback), subgroup = true,
+        ) {
             val spatialAudioTitle = stringResource(R.string.spatial_audio)
             row(spatialAudioTitle, "surround", "3d") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -1085,7 +1128,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(
+            search, header = "Home layout",
+            category = stringResource(R.string.content_preferences), subgroup = true,
+        ) {
             val customizeHomeTitle = stringResource(R.string.customize_home)
             row(customizeHomeTitle, "home", "feed", "sections", "reorder", "layout") {
                 SettingsRow(
@@ -1110,6 +1156,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHomeSpeedDial(!homeSpeedDial) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(
+            search, header = "Video versions",
+            category = stringResource(R.string.content_preferences), subgroup = true,
+        ) {
             val replaceVideosTitle = stringResource(R.string.prefer_music_only)
             row(replaceVideosTitle, "video", "audio", "music video", "convert", "song", "replace", "track") {
                 SettingsRow(
@@ -1125,6 +1177,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(
+            search, header = "Hide from Home",
+            category = stringResource(R.string.content_preferences), subgroup = true,
+        ) {
             val hideRecentsTitle = stringResource(R.string.hide_recents)
             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
                 SettingsRow(
@@ -1196,6 +1254,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideHomeChips(!hideHomeChips) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(
+            search, header = "Thumbnails",
+            category = stringResource(R.string.content_preferences), subgroup = true,
+        ) {
             val squareVideoThumbnailsTitle = stringResource(R.string.square_video_thumbnails)
             row(squareVideoThumbnailsTitle, "video", "thumbnail", "cover", "artwork", "player") {
                 SettingsRow(
@@ -1213,7 +1277,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = "Theme and font",
+            category = stringResource(R.string.appearance), subgroup = true,
+        ) {
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -1234,6 +1301,12 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = "Motion and glass",
+            category = stringResource(R.string.appearance), subgroup = true,
+        ) {
             val reduceAnimationTitle = stringResource(R.string.reduce_animation)
             row(reduceAnimationTitle, "motion") {
                 SettingsRow(
@@ -1324,6 +1397,12 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = "Vinyl",
+            category = stringResource(R.string.appearance), subgroup = true,
+        ) {
             val vinylArtworkTitle = stringResource(R.string.vinyl_artwork)
             row(vinylArtworkTitle, "vinyl", "record", "disc", "artwork", "player", "cover") {
                 SettingsRow(
@@ -1339,6 +1418,52 @@ fun SettingsScreen(
                     onClick = { AppSettings.setVinylArtwork(!vinylArtwork) },
                 )
             }
+            // The disc's optional effects, one switch each and all off by
+            // default. Listed whether or not vinyl artwork is on, so they
+            // can be set up before the disc itself is; they draw only on
+            // the disc, never over a music video or an animated cover.
+            val vinylBeatPulseTitle = stringResource(R.string.vinyl_beat_pulse)
+            row(vinylBeatPulseTitle, "vinyl", "beat", "pulse", "record", divided = false) {
+                SettingsSubRow(
+                    title = vinylBeatPulseTitle,
+                    subtitle = stringResource(R.string.vinyl_beat_pulse_subtitle),
+                    checked = vinylBeatPulse,
+                    onCheckedChange = AppSettings::setVinylBeatPulse,
+                )
+            }
+            val vinylRingShineTitle = stringResource(R.string.vinyl_ring_shine)
+            row(vinylRingShineTitle, "vinyl", "shine", "ring", "glossy", "record", divided = false) {
+                SettingsSubRow(
+                    title = vinylRingShineTitle,
+                    subtitle = stringResource(R.string.vinyl_ring_shine_subtitle),
+                    checked = vinylRingShine,
+                    onCheckedChange = AppSettings::setVinylRingShine,
+                )
+            }
+            val vinylArtworkGlowTitle = stringResource(R.string.vinyl_artwork_glow)
+            row(vinylArtworkGlowTitle, "vinyl", "glow", "colour", "color", "record", divided = false) {
+                SettingsSubRow(
+                    title = vinylArtworkGlowTitle,
+                    subtitle = stringResource(R.string.vinyl_artwork_glow_subtitle),
+                    checked = vinylArtworkGlow,
+                    onCheckedChange = AppSettings::setVinylArtworkGlow,
+                )
+            }
+            val vinylRippleRingsTitle = stringResource(R.string.vinyl_ripple_rings)
+            row(vinylRippleRingsTitle, "vinyl", "ripple", "rings", "record", divided = false) {
+                SettingsSubRow(
+                    title = vinylRippleRingsTitle,
+                    subtitle = stringResource(R.string.vinyl_ripple_rings_subtitle),
+                    checked = vinylRippleRings,
+                    onCheckedChange = AppSettings::setVinylRippleRings,
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = "Player artwork",
+            category = stringResource(R.string.appearance), subgroup = true,
+        ) {
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
             // the sleeve either way. A docked pane is a phone's width, so it does
@@ -1407,6 +1532,12 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = "Animated artwork",
+            category = stringResource(R.string.appearance), subgroup = true,
+        ) {
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
             // Carries the keywords of the rows that only appear once it is on,
             // so searching "spotify" with animated covers switched off turns up
@@ -1516,6 +1647,12 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = "Lyrics",
+            category = stringResource(R.string.appearance), subgroup = true,
+        ) {
             // This row replaced the old "Synced lyrics" switch, which is still
             // the setting that turns the lookup itself off. Someone who switched
             // that off before the change would be left without lyrics and no
@@ -1593,7 +1730,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
+        if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(
+            search, header = "Frame rate",
+            category = stringResource(R.string.performance), subgroup = true,
+        ) {
             val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
             row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
                 SettingsRow(
@@ -1648,7 +1788,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
+        if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(
+            search, header = "Folders",
+            category = stringResource(R.string.local_music), subgroup = true,
+        ) {
             val localMusicFolderTitle = stringResource(R.string.local_music_folder)
             row(localMusicFolderTitle, "folder", "offline", "files") {
                 SettingsRow(
@@ -1670,6 +1813,12 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(
+            search, header = "Filtering",
+            category = stringResource(R.string.local_music), subgroup = true,
+        ) {
             val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
             row(filterNonMusicAudioTitle, "podcast", "recording") {
                 SettingsRow(
@@ -1693,7 +1842,10 @@ fun SettingsScreen(
         val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
         val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
         val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
-        if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
+        if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(
+            search, header = "Cache",
+            category = stringResource(R.string.storage), subgroup = true,
+        ) {
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
                 SettingsRow(
@@ -1759,14 +1911,20 @@ fun SettingsScreen(
         // On the main page it is listed with the categories; here it answers
         // a search.
         if (searching && watchAvailable) {
-            SearchableSettingsGroup(search) {
+            SearchableSettingsGroup(
+                search, header = "Wear OS",
+                category = stringResource(R.string.storage), subgroup = true,
+            ) {
                 row(stringResource(R.string.wear_os_section), "watch", "wear os", "galaxy watch", "pixel watch", "install") {
                     WearOsSettingsRow(onClick = onWearOs)
                 }
             }
         }
 
-        if (shows(SettingsCategory.NETWORK)) SearchableSettingsGroup(search, header = stringResource(R.string.network)) {
+        if (shows(SettingsCategory.NETWORK)) SearchableSettingsGroup(
+            search, header = "Connection",
+            category = stringResource(R.string.network), subgroup = true,
+        ) {
             val proxyTitle = stringResource(R.string.proxy)
             row(proxyTitle, "proxy", "http", "https", "socks5", "network", "connection") {
                 SettingsRow(
@@ -1786,7 +1944,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
+        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(
+            search, header = "Replay",
+            category = stringResource(R.string.your_data), subgroup = true,
+        ) {
             val replayTitle = stringResource(R.string.replay)
             row(replayTitle, "stats", "history", "wrapped") {
                 SettingsRow(
@@ -1815,6 +1976,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setReplayGenres(!replayGenres) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(
+            search, header = "Backup and restore",
+            category = stringResource(R.string.your_data), subgroup = true,
+        ) {
             val exportDataTitle = stringResource(R.string.export_data)
             row(exportDataTitle, "backup") {
                 SettingsRow(
@@ -1841,7 +2008,10 @@ fun SettingsScreen(
 
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
-        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = "Queue and radio",
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {
                 SettingsRow(
@@ -1876,6 +2046,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = "App behaviour",
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
             val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
             row(stopMusicOnCloseTitle, "notification", "background") {
                 SettingsRow(
@@ -1891,6 +2067,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = "Player chrome",
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
             val hideVolumeBarTitle = stringResource(R.string.hide_volume_bar)
             row(hideVolumeBarTitle, "volume", "player") {
                 SettingsRow(
@@ -1966,6 +2148,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = "Player extras",
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
             val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
             row(showQueueHistoryTitle, "player", "queue", "history", "previously played") {
                 SettingsRow(
@@ -2041,6 +2229,12 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = "App icon",
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
             val appIconTitle = stringResource(R.string.app_icon)
             row(appIconTitle, "icon", "launcher", "logo") {
                 var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
@@ -2105,7 +2299,10 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+        if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(
+            search, header = "App",
+            category = stringResource(R.string.language), subgroup = true,
+        ) {
             val appLanguageTitle = stringResource(R.string.app_language)
             row(appLanguageTitle, "locale", "translate") {
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
@@ -2680,6 +2877,8 @@ private class SettingsSearch(
 private class SettingsGroupScope(
     private val search: SettingsSearch,
     private val header: String?,
+    /** The category this group sits in, so searching its name finds the group whole. */
+    private val category: String? = null,
 ) {
     class Entry(val divided: Boolean, val content: @Composable () -> Unit)
 
@@ -2701,8 +2900,10 @@ private class SettingsGroupScope(
         content: @Composable () -> Unit,
     ) {
         // The header counts for every row beneath it: searching "playback"
-        // should turn up the playback group entire, not nothing at all.
-        if (search.matches(header, *keywords)) entries += Entry(divided, content)
+        // should turn up the playback group entire, not nothing at all. The
+        // category counts the same way, so a category split into small
+        // titled groups still answers to its own name as a whole.
+        if (search.matches(header, category, *keywords)) entries += Entry(divided, content)
     }
 }
 
@@ -2724,19 +2925,29 @@ private inline fun SearchableSettingsGroup(
     header: String? = null,
     footer: String? = null,
     topSpacing: Dp = 26.dp,
+    /** The category this group sits in, matched by search like [header]. */
+    category: String? = null,
+    /**
+     * One of the small titled groups a category page is split into. Its
+     * header names the group rather than the page, so it stays on the
+     * category's own page instead of giving way to the page title.
+     */
+    subgroup: Boolean = false,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
-    val scope = SettingsGroupScope(search, header)
+    val scope = SettingsGroupScope(search, header, category)
     scope.content()
     if (scope.entries.isEmpty()) return
     // A category's page is titled by its large heading; the header over its
     // first card would only say the same word again. The card takes the
-    // header's place, straight under the heading, as on Account's page.
-    val inPageHeader = header != null && search.inPage
+    // header's place, straight under the heading, as on Account's page. A
+    // subgroup's header says something the page title doesn't, so it stays.
+    val inPageHeader = header != null && search.inPage && !subgroup
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
         topSpacing = if (inPageHeader) 0.dp else topSpacing,
+        headerTopSpacing = if (subgroup) 18.dp else 26.dp,
     ) {
         scope.entries.forEachIndexed { index, entry ->
             when {
@@ -2970,6 +3181,8 @@ internal fun SettingsGroup(
     footer: String? = null,
     /** Room above the card, where there is no [header] to provide it. */
     topSpacing: Dp = 26.dp,
+    /** Room above the [header] itself; subgroups sit closer together. */
+    headerTopSpacing: Dp = 26.dp,
     content: @Composable () -> Unit,
 ) {
     if (header != null) {
@@ -2977,7 +3190,7 @@ internal fun SettingsGroup(
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
-                top = 26.dp,
+                top = headerTopSpacing,
                 bottom = 8.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
