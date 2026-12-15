@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.lilytunes.app.R
 import com.lilytunes.app.sharedui.resources.Res
 import com.lilytunes.app.sharedui.resources.ic_google_g
-import com.lilytunes.app.sharedui.resources.ic_logo
+import com.lilytunes.app.sharedui.resources.ic_lily_white
 import org.jetbrains.compose.resources.painterResource
 import com.lilytunes.app.ui.icons.LilyTunesIcons
 import com.lilytunes.app.ui.player.MeshGradientBackground
@@ -220,7 +220,7 @@ private fun ColumnScope.NamePage(
         Column {
             Spacer(Modifier.height(56.dp))
             Image(
-                painter = painterResource(Res.drawable.ic_logo),
+                painter = painterResource(Res.drawable.ic_lily_white),
                 contentDescription = null,
                 modifier = Modifier.size(width = 46.dp, height = 30.dp),
             )

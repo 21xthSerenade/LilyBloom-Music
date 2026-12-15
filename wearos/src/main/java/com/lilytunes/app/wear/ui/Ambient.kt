@@ -103,7 +103,7 @@ fun AmbientPlayer(np: NowPlaying, ambient: Ambient) {
         }
         // The Home page's mark, as Spotify keeps its own at the foot of the AOD.
         Icon(
-            painter = painterResource(R.drawable.ic_logo),
+            painter = painterResource(R.drawable.ic_lily_white),
             contentDescription = null,
             tint = secondary,
             modifier = Modifier
@@ -115,5 +115,5 @@ fun AmbientPlayer(np: NowPlaying, ambient: Ambient) {
     }
 }
 
-/** ic_logo's viewport, 730 x 484 — as the phone's Home draws it. */
+/** ic_lily_white's viewport, 730 x 484 — as the phone's Home draws it. */
 private const val LOGO_ASPECT = 730f / 484f

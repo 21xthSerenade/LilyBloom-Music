@@ -360,7 +360,7 @@ private fun TopPickCard(
         }
         if (branded) {
             Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+                painter = painterResource(Res.drawable.ic_lily_white),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier
@@ -1632,7 +1632,7 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             // Picks' own, one card at a time.
             MoodArt(mood, mood.style(), Modifier.fillMaxSize(), square = true, still = true)
             Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+                painter = painterResource(Res.drawable.ic_lily_white),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier

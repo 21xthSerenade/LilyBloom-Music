@@ -48,7 +48,7 @@ import com.lilytunes.app.data.model.ShelfItem
 import com.lilytunes.app.data.model.UiState
 import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.sharedui.resources.Res
-import com.lilytunes.app.sharedui.resources.ic_logo
+import com.lilytunes.app.sharedui.resources.ic_lily_white
 import com.lilytunes.app.sharedui.resources.mixes_none
 import com.lilytunes.app.sharedui.resources.mixes_yours
 import com.lilytunes.app.sharedui.resources.retry
@@ -530,7 +530,7 @@ private const val TILE_VEIL_ALPHA = 0.38f
 /** The mark's width against the tile's. */
 private const val TILE_LOGO_FRACTION = 0.42f
 
-/** ic_logo's viewport, 730 x 484 — see HomeTitle. */
+/** ic_lily_white's viewport, 730 x 484 — see HomeTitle. */
 private const val LOGO_ASPECT = 730f / 484f
 
 /** One fixed width on every screen; about one and a half Home cards. */
