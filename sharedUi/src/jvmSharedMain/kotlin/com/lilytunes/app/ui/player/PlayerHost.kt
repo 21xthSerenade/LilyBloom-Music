@@ -268,6 +268,8 @@ interface PlayerSettingsSource {
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
+    /** Sleeve as a rotating vinyl disc instead of a square. Off where unimplemented. */
+    val vinylArtwork: StateFlow<Boolean> get() = defaultVinylArtwork
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
@@ -346,6 +348,8 @@ interface PlayerSettingsSource {
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
+
+private val defaultVinylArtwork: StateFlow<Boolean> = MutableStateFlow(false)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 

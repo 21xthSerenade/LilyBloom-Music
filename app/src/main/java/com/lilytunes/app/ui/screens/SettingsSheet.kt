@@ -283,6 +283,7 @@ fun SettingsScreen(
     val proxyHost by AppSettings.proxyHost.collectAsStateWithLifecycle()
     val proxyPort by AppSettings.proxyPort.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val vinylArtwork by AppSettings.vinylArtwork.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
@@ -1320,6 +1321,21 @@ fun SettingsScreen(
                         onCheckedChange = AppSettings::setProgressiveBlur,
                     )
                 }
+            }
+            val vinylArtworkTitle = stringResource(R.string.vinyl_artwork)
+            row(vinylArtworkTitle, "vinyl", "record", "disc", "artwork", "player", "cover") {
+                SettingsRow(
+                    icon = SfIcons.Album,
+                    title = vinylArtworkTitle,
+                    subtitle = stringResource(R.string.vinyl_artwork_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = vinylArtwork,
+                            onCheckedChange = AppSettings::setVinylArtwork,
+                        )
+                    },
+                    onClick = { AppSettings.setVinylArtwork(!vinylArtwork) },
+                )
             }
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps

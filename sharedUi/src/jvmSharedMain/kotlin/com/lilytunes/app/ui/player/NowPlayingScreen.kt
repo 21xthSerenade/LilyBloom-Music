@@ -33,7 +33,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -63,6 +65,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -240,6 +243,14 @@ internal const val SEEK_SETTLE_TIMEOUT_MS = 4_000L
 private val THUMB_SIZE = 54.dp
 private val HEADER_HEIGHT = 60.dp
 private val ART_TITLE_GAP = 20.dp
+
+/**
+ * The expanded lyrics preview's reserved height between sleeve and title, and
+ * how much taller a tall screen may stretch it before the spare height goes
+ * back to the controls' gaps instead.
+ */
+private val LYRICS_PREVIEW_HEIGHT = 148.dp
+private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 
 /** How much lower the sleeve's foot (stats, Best Part) sits over full-screen art than on the card. */
 private val BANNER_FOOT_DROP = 26.dp
@@ -1038,7 +1049,6 @@ fun NowPlayingScreen(
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
     }
-    val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
@@ -1062,6 +1072,7 @@ fun NowPlayingScreen(
     val squareVideo = videoMode && VideoThumbnails.square
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val vinylArtwork by PlayerSettings.vinylArtwork.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -1102,6 +1113,9 @@ fun NowPlayingScreen(
         pair.pinnedClip ?: retiringCanvas.takeIf { canvasRetiring }
     } else promotedCanvas?.incomingClip ?: sessionCanvas
     val staticCanvasMix = pair?.started == true && !pair.liveOutgoing
+    // The sleeve drawn as a turning vinyl disc. A clip or a music video is
+    // its own picture and keeps its shape; the disc is for still sleeves.
+    val vinylSleeve = vinylArtwork && !videoMode && canvas == null
     // A non-Spotify outgoing clip stops on its frame as the reveal begins.
     val freezeOutgoingCanvas = pair?.liveOutgoing == true && pair.freezeOutgoing
     val incomingFullWindow = !sideways && fullCanvasWindow && pair?.incomingClip?.source == CanvasSource.SPOTIFY
@@ -1494,7 +1508,24 @@ fun NowPlayingScreen(
         label = "artScale",
     )
 
-    val volume = rememberPlayerVolume()
+    // The vinyl sleeve's turn, the mini player's way: one revolution every
+    // eight seconds while playing, holding its angle the moment it pauses.
+    // Read only inside the sleeve's graphics layer, so turning never
+    // recomposes the player. No volume bar any more: the level itself is
+    // still the system/cast/DAC one, reached by hardware keys and the
+    // output sheet, just not drawn here.
+    val reduceAnimationForVinyl by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val vinylRotation = remember { Animatable(0f) }
+    LaunchedEffect(vinylSleeve, isPlaying, reduceAnimationForVinyl) {
+        if (vinylSleeve && isPlaying && !reduceAnimationForVinyl) {
+            while (true) {
+                vinylRotation.animateTo(
+                    targetValue = vinylRotation.value + 360f,
+                    animationSpec = tween(durationMillis = 8_000, easing = LinearEasing),
+                )
+            }
+        }
+    }
     // Present when you arrive, out of the way once you are actually reading.
     //
     // The panel opens with the player under it so the scrubber and transport
@@ -1513,9 +1544,9 @@ fun NowPlayingScreen(
     val karaokeStatus by PlayerSettings.karaokeStatus.collectAsStateWithLifecycle()
     val karaokePreparing = karaokeOn && karaokeStatus == KaraokeStatus.Preparing
     LaunchedEffect(
-        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging, karaokePreparing, lyricsControlsTouches,
+        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, karaokePreparing, lyricsControlsTouches,
     ) {
-        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging && !karaokePreparing) {
+        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !karaokePreparing) {
             delay(LYRICS_CONTROLS_IDLE_MS)
             lyricsControlsOpen = false
         }
@@ -1608,7 +1639,12 @@ fun NowPlayingScreen(
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
     // A music video sits in the card's place at its own 16:9, never full bleed.
-    val heroMode = !videoMode && (
+    // A vinyl disc is a square slot drawn round: never the banner. Animated
+    // artwork and music video are untouched by the toggle: [vinylSleeve] is
+    // already false whenever a canvas clip or a video is the picture, so a
+    // Spotify Canvas still takes the screen and a video still plays exactly
+    // as with the toggle off. The disc only replaces a still sleeve.
+    val heroMode = !videoMode && !vinylSleeve && (
         spotifyCanvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
@@ -1699,13 +1735,12 @@ fun NowPlayingScreen(
         spotifyCanvasAutoHide,
         isPlaying,
         scrub.scrubbing,
-        volume.dragging,
         lyricsOpen,
         queueOpen,
         mixing,
     ) {
         if (!spotifyCanvasPresentation || !spotifyCanvasControlsOpen ||
-            !spotifyCanvasAutoHide || !isPlaying || scrub.scrubbing || volume.dragging ||
+            !spotifyCanvasAutoHide || !isPlaying || scrub.scrubbing ||
             lyricsOpen || queueOpen || mixing
         ) return@LaunchedEffect
         delay(SPOTIFY_CANVAS_CONTROLS_IDLE_MS)
@@ -1907,8 +1942,6 @@ fun NowPlayingScreen(
         haptics.play(Haptic.Select)
         scrub.release(onSeekFraction)
     }
-    val onVolumeChange: (Float) -> Unit = volume::drag
-    val onVolumeChangeFinished: () -> Unit = volume::release
 
     val queuePlaybackControls: @Composable () -> Unit = {
         QueuePlaybackControls(
@@ -2402,7 +2435,9 @@ fun NowPlayingScreen(
             // radius that comes out right once it has been scaled.
             val landscapeArtShape: () -> Shape = {
                 val t = dockT()
-                if (dock == null || t >= 1f) {
+                if (vinylSleeve && (dock == null || t >= 1f)) {
+                    CircleShape
+                } else if (dock == null || t >= 1f) {
                     dockFrame.cornerShape(LANDSCAPE_ART_CORNER)
                 } else {
                     val scale = landscapeDockPose()?.scale?.takeIf { it > 0f } ?: 1f
@@ -2603,6 +2638,8 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+                                    wavy = true,
+                                    isPlaying = isPlaying,
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -2627,17 +2664,8 @@ fun NowPlayingScreen(
                                     animationsActive = !panelOpen,
                                 )
                             },
-                            volume = if (hideVolumeBar) {
-                                null
-                            } else {
-                                {
-                                    VolumeRow(
-                                        value = { volume.level.value },
-                                        onValueChange = onVolumeChange,
-                                        onValueChangeFinished = onVolumeChangeFinished,
-                                    )
-                                }
-                            },
+                            // No volume bar in any layout; hardware keys and the output sheet own the level.
+                            volume = null,
                         )
                     },
                     lyricsPane = {
@@ -3387,19 +3415,56 @@ fun NowPlayingScreen(
                         // over once the credits row and the gap above it have had
                         // theirs. Sizing it off the width alone is what pushed the
                         // credits down across the scrubber on anything but a phone.
-                        val wantArt = minOf(maxWidth, roomy - ART_TITLE_GAP - HEADER_HEIGHT)
+                        // The expanded lyrics preview lives between the sleeve and
+                        // the title, expanded by default. Its base height is
+                        // reserved before the sleeve is sized, so the sleeve gives
+                        // up the room rather than the words being squeezed under
+                        // it. Off with synced lyrics or the preview switch, and
+                        // never over a full-screen Spotify Canvas, whose deck is
+                        // the lower section there.
+                        val lyricsPreviewBase = if (
+                            syncedLyricsEnabled && !hideLyricsPreview && !spotifyCanvasPresentation
+                        ) {
+                            LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
+                        } else {
+                            0.dp
+                        }
+                        val wantArt = minOf(
+                            maxWidth,
+                            roomy - ART_TITLE_GAP - lyricsPreviewBase - HEADER_HEIGHT,
+                        )
                         // Held to what the box has actually got, for the single frame it
                         // takes the gaps below to catch up with a change in their own
                         // height: a sleeve a few dp under for one frame is a better
                         // failure than a credits row overhanging the lyric strip.
-                        val fullArt = minOf(wantArt, maxHeight - ART_TITLE_GAP - HEADER_HEIGHT)
-                            .coerceAtLeast(THUMB_SIZE)
+                        val fullArt = minOf(
+                            wantArt,
+                            maxHeight - ART_TITLE_GAP - lyricsPreviewBase - HEADER_HEIGHT,
+                        ).coerceAtLeast(THUMB_SIZE)
                         // What's left over once the sleeve, the gap and the credits have
                         // had theirs. A few dp on a phone; the better part of a
                         // centimetre on anything taller, and since the group is centred,
                         // half of it used to land between the credits and the lyric strip
                         // as one wide hole in the middle of the controls.
-                        val slack = (roomy - wantArt - ART_TITLE_GAP - HEADER_HEIGHT)
+                        val slackRaw = (roomy - wantArt - ART_TITLE_GAP - lyricsPreviewBase - HEADER_HEIGHT)
+                            .coerceAtLeast(0.dp)
+                        // A tall screen's spare height first stretches the lyrics
+                        // preview — more air between sleeve and title, which is
+                        // what the expanded preview is for — and only what is
+                        // left past that goes to the controls' gaps. That also
+                        // keeps the title a small gap above the progress row
+                        // instead of stranded mid-screen.
+                        val lyricsPreviewHeight = if (lyricsPreviewBase > 0.dp) {
+                            LYRICS_PREVIEW_HEIGHT + slackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX)
+                        } else {
+                            0.dp
+                        }
+                        val lyricsPreviewBlock = if (lyricsPreviewBase > 0.dp) {
+                            lyricsPreviewHeight + ART_TITLE_GAP
+                        } else {
+                            0.dp
+                        }
+                        val slack = (slackRaw - (lyricsPreviewBlock - lyricsPreviewBase))
                             .coerceAtLeast(0.dp)
                         // Handed to the two gaps around the transport row instead, which
                         // is where a tall screen should be doing its breathing.
@@ -3468,8 +3533,9 @@ fun NowPlayingScreen(
                         // the pair sits centred while the queue is closed — in whatever
                         // the controls couldn't take, which on all but the tallest
                         // screens is nothing.
-                        val groupTop = (maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT)
-                            .coerceAtLeast(0.dp) / 2
+                        val groupTop = (
+                            maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
+                            ).coerceAtLeast(0.dp) / 2
                         // Functions of the collapse, called at placement and measure
                         // — see [p]. Composition never reads them.
                         fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
@@ -3478,7 +3544,10 @@ fun NowPlayingScreen(
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
-                        fun regularTitleTop(): Dp = lerp(groupTop + fullArt + ART_TITLE_GAP, 0.dp, p())
+                        fun regularTitleTop(): Dp =
+                            lerp(groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock, 0.dp, p())
+                        fun lyricsPreviewTop(): Dp =
+                            lerp(groupTop + fullArt + ART_TITLE_GAP, 0.dp, p())
                         // Once Spotify's control deck has left, keep the only remaining
                         // player chrome against the bottom edge instead of stranding it
                         // where the artwork's title normally sits near mid-screen.
@@ -3579,7 +3648,9 @@ fun NowPlayingScreen(
                         fun bannerShown(): Float = bannerShare() * (1f - p())
                         // The card's paused shrink, let go of as it collapses.
                         // None for a music video: a video doesn't breathe.
-                        fun cardScale(): Float = if (videoMode) 1f else artScale + (1f - artScale) * p()
+                        fun cardScale(): Float =
+                            // A vinyl disc doesn't shrink when paused; it stops turning.
+                            if (videoMode || vinylSleeve) 1f else artScale + (1f - artScale) * p()
                         fun cardRect(): Rect = with(density) {
                             val side = artSize().roundToPx().toFloat()
                             val square = Rect(
@@ -3676,7 +3747,14 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
-                            val corner = 8.dp * (1f - sleeveShown())
+                            // Vinyl: a disc while expanded, rounding back to the
+                            // thumbnail's corners as the sleeve collapses into a
+                            // panel header, and to the mini cover's as it docks.
+                            val corner = if (vinylSleeve) {
+                                lerp(fullArt / 2, 8.dp, p())
+                            } else {
+                                8.dp * (1f - sleeveShown())
+                            }
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
                         }
@@ -3742,6 +3820,15 @@ fun NowPlayingScreen(
                                     scaleX = scale
                                     scaleY = scale
                                     translationX = swipeSettle.value * (1f - p()) * (1f - share) * t
+                                    // The disc turns with the cover inside its
+                                    // circular clip; let go of as it collapses to
+                                    // the header thumbnail or docks to the mini
+                                    // player, neither of which is a disc here.
+                                    rotationZ = if (vinylSleeve) {
+                                        vinylRotation.value * (1f - p()) * t
+                                    } else {
+                                        0f
+                                    }
                                 }
                                 // Haze must observe the drawable layer itself, the
                                 // banner included — a source on the surrounding layout
@@ -4011,6 +4098,39 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
+                            // The vinyl disc's grooves and centre hole, over the
+                            // cover and turning with it — the mini player's disc,
+                            // at sleeve size. Faded out with the collapse, where
+                            // the sleeve is a thumbnail again.
+                            if (vinylSleeve) {
+                                Canvas(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { alpha = (1f - p()).coerceIn(0f, 1f) },
+                                ) {
+                                    val radius = size.minDimension / 2f
+                                    listOf(0.92f, 0.78f, 0.64f, 0.50f).forEach { fraction ->
+                                        drawCircle(
+                                            color = Color.Black.copy(alpha = 0.32f),
+                                            radius = radius * fraction,
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                                width = radius * 0.035f,
+                                            ),
+                                        )
+                                    }
+                                    drawCircle(color = Color.Black, radius = radius * 0.15f)
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        radius = radius * 0.05f,
+                                    )
+                                }
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { alpha = (1f - p()).coerceIn(0f, 1f) }
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                                )
+                            }
                         }
 
                         // The card's slot: where the sleeve sits as a card, whether or
@@ -4160,6 +4280,33 @@ fun NowPlayingScreen(
                         }
 
 
+                        // ---- Expanded lyrics preview ----
+                        // Between the sleeve and the title, expanded by default.
+                        // Tapping it opens the full lyrics panel (the existing
+                        // collapse into the header); back, the thumbnail, or the
+                        // lyrics glyph shrinks it back to here.
+                        if (lyricsPreviewHeight > 0.dp) {
+                            WhileShown({ !collapsePastHalf }) {
+                                ExpandedLyricsPreview(
+                                    lines = lyricsTranslation.displayedLyrics,
+                                    subLines = lyricsTranslation.subLines,
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    isPlaying = isPlaying && position.advancing,
+                                    lyricsUnavailable = lyricsUnavailable,
+                                    loadingText = lyricsLoadingText,
+                                    onClick = openLyrics,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(lyricsPreviewHeight)
+                                        .offset { IntOffset(0, lyricsPreviewTop().roundToPx()) }
+                                        .graphicsLayer {
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) * spotifyChromeAlpha
+                                        },
+                                )
+                            }
+                        }
+
                         // ---- Title + menu ----
                         Row(
                             modifier = Modifier
@@ -4279,72 +4426,16 @@ fun NowPlayingScreen(
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
-                            // Beside the credits rather than down in the toggle row:
-                            // liking is about *this song*, and the row below is about
-                            // how the queue plays. Guests get nothing to tap, since
-                            // there's no account to record it against — except on a
-                            // local file or a finished download, whose star is the
-                            // device's own Liked playlist and needs no account.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (signedIn || song.localUri != null) {
-                                    val liked = likeStatus == LikeStatus.LIKE
-                                    CircleGlyph(
-                                        icon = if (liked) LilyTunesIcons.StarFilled else LilyTunesIcons.Star,
-                                        contentDescription = stringResource(
-                                            if (liked) Res.string.remove_from_liked else Res.string.like,
-                                        ),
-                                        onClick = onToggleLike,
-                                        active = liked,
-                                        haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                                        showDisc = false,
-                                        iconSize = 25.dp,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                // While the lyrics are up the menu glyph becomes the share
-                                // entry: the same pick mode a long-press on a line opens,
-                                // only on phones where a card can actually be made. While
-                                // picking it is the way back out again — the bar below
-                                // already holds Share.
-                                // Only once the sleeve has fully collapsed: the moment it starts
-                                // coming back the glyph is the menu again.
-                                // And only while the half player under the lyrics is tucked
-                                // away: with it up, the screen is the player again and the
-                                // glyph is its menu. A pick in progress keeps its Close
-                                // whichever way the controls are.
-                                val lyricsShareGlyphVisible = lyricsOpen && collapseDone && lyricsShareEnabled &&
-                                    !lyrics.isNullOrEmpty() && (!lyricsControlsOpen || lyricPicker.picking)
-                                CircleGlyph(
-                                    icon = when {
-                                        showRevertCue -> Icons.AutoMirrored.Rounded.Undo
-                                        lyricsShareGlyphVisible && lyricPicker.picking -> Icons.Rounded.Close
-                                        lyricsShareGlyphVisible -> Icons.Rounded.IosShare
-                                        else -> Icons.Rounded.MoreHoriz
-                                    },
-                                    contentDescription = stringResource(
-                                        when {
-                                            showRevertCue -> Res.string.more
-                                            lyricsShareGlyphVisible && lyricPicker.picking -> Res.string.cancel
-                                            lyricsShareGlyphVisible -> Res.string.share
-                                            else -> Res.string.more
-                                        },
-                                    ),
-                                    onClick = when {
-                                        showRevertCue -> onOpenMenu
-                                        lyricsShareGlyphVisible && lyricPicker.picking -> lyricPicker.cancel
-                                        lyricsShareGlyphVisible -> lyricPicker.beginPicking
-                                        else -> onOpenMenu
-                                    },
-                                    haptic = if (lyricsShareGlyphVisible && !showRevertCue) {
-                                        Haptic.Select
-                                    } else {
-                                        Haptic.Tap
-                                    },
-                                    modifier = Modifier.menuAnchor(),
-                                    showDisc = false,
-                                    iconSize = 25.dp,
-                                )
-                            }
+                            // Play/pause at the far right of the title/artist row.
+                            // Star and ⋯ moved to the top-right corner (below,
+                            // over the sleeve); previous/next flank the progress
+                            // bar at the foot.
+                            PlayerPlayPauseButton(
+                                isPlaying = isPlaying,
+                                isLoading = isLoading || audioVersionSwitching,
+                                onPlayPause = onPlayPause,
+                                animationsActive = !lyricPicker.picking,
+                            )
                         }
 
                         // [lyricsOpen] asked first: a close has already hidden the
@@ -4542,7 +4633,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // ---- Bottom: lyric strip, scrubber, transport, volume, toggles ----
+                    // ---- Bottom: previous, wavy progress, next, then toggles ----
                     // One block, measured at its natural height and pinned to the foot
                     // of the player. Whatever is left over above it is the artwork's,
                     // which is what keeps this row of controls in the same place on
@@ -4581,143 +4672,79 @@ fun NowPlayingScreen(
                             .fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                    // Current lyric, one line, directly above the scrubber. It stays in
-                    // the layout — and stays fully visible — whether or not the queue
-                    // is open: dropping it would shorten this block and the controls
-                    // under it would jump the moment the queue started sliding in, and
-                    // fading it away behind the queue left this the one place in the
-                    // player where the current line simply vanished.
-                    //
-                    // Switched off in Settings it goes entirely, rather than sitting
-                    // there saying no lyrics were found: none were looked for. It is
-                    // accompanied by a dedicated lyrics button in the bottom row. The
-                    // settings switch counts synced lyrics being off as hidden too,
-                    // so the slot collapses in either case and the scrubber sits where
-                    // the line was; opening the lyrics panel grows the deck back to
-                    // make room for the source label.
-                    // One fixed slot for whichever line fills it. They were each
-                    // left to their own height — the sung line a 20sp box, the
-                    // loading, "not available", status and blank lines titleMedium's
-                    // 24sp, taller again in Devanagari or Thai — so every track change
-                    // (sung line → loading line) grew the deck and shrank the sleeve.
-                    val lyricsPreviewHidden = hideLyricsPreview || !syncedLyricsEnabled
-                    // Animated, so opening the lyrics panel eases the controls down
-                    // to make room for the source label rather than snapping them.
+                    // The lyrics source label, only while the full panel is up:
+                    // on the main player the expanded preview above the title
+                    // is the lyrics, so no one-line strip sits here any more.
+                    // Animated, so opening the panel eases the controls down
+                    // to make room for the label rather than snapping them.
                     val lyricSlot by animateDpAsState(
-                        targetValue = if (lyricsPreviewHidden && !lyricsOpen) 0.dp else lyricSlotHeight,
+                        targetValue = if (lyricsOpen) lyricSlotHeight else 0.dp,
                         label = "lyricSlot",
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // When there is no preview to show, collapse the slot
-                            // rather than leave an empty gap where the line would be.
                             .height(lyricSlot)
-                            // Clipped only mid-animation: at rest the lines sit 6dp
-                            // low and are meant to overhang the slot.
                             .then(if (lyricSlot < lyricSlotHeight) Modifier.clipToBounds() else Modifier),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                    if (!lyricsOpen && !lyricsPreviewHidden) {
-                        CurrentLyricStrip(
-                            lines = lyricsTranslation.displayedLyrics,
-                            trackKey = song.videoId,
-                            playhead = lyricsPlayhead,
-                            isPlaying = isPlaying && position.advancing,
-                            durationMs = durationMs,
-                            lyricsUnavailable = lyricsUnavailable,
-                            loadingText = lyricsLoadingText,
-                            // Still visible over the queue, so still a valid way in:
-                            // opens the same full lyrics panel it always has, closing
-                            // the queue behind it the same way the "Up next" glyph
-                            // closes lyrics behind the queue.
-                            onClick = openLyrics,
-                        )
+                        if (lyricsOpen) {
+                            LyricsStatusWithChange(
+                                status = lyricsTranslation.status,
+                                onStatusClick = { showLyricsProviders = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = 6.dp)
+                                    .padding(vertical = 4.dp),
+                            )
+                        }
                     }
-                    if (lyricsOpen) {
-                        LyricsStatusWithChange(
-                            status = lyricsTranslation.status,
-                            onStatusClick = { showLyricsProviders = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = 6.dp)
-                                .padding(vertical = 4.dp),
-                        )
-                    }
-                    }
+                    // Previous, the wavy progress bar, next — at the foot of
+                    // the player, where the volume bar used to be. No volume
+                    // bar in any layout now; the level is hardware keys, the
+                    // system panel and the output sheet. Play/pause is up in
+                    // the title row. The title sits a small gap above this
+                    // row: the weighted box's bottom padding, plus half the
+                    // tall-screen spread.
+                    Spacer(Modifier.height(2.dp + controlSpread / 2))
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
-                    PlayerScrubber(
-                        shown = shown,
-                        durationMs = durationMs,
-                        loading = versionSwitching,
-                        mixing = mixing && !scrub.scrubbing,
-                        // Hidden while scrubbing: the planner is still describing
-                        // where the transition *would* be, and a marker sitting under
-                        // a finger that is moving the playhead invites reading it as
-                        // a drag target.
-                        transitionWindow = transitionWindow
-                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                            ?.let { it.start..it.end },
-                        onScrub = onScrub,
-                        onScrubFinished = onScrubFinished,
+                    ProgressTransportRow(
+                        previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
+                        nextEnabled = !controlsLocked && hasNext,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        animationsActive = !lyricPicker.picking &&
+                            (!lyricsOpen || lyricsControlsOpen) &&
+                            (!queueOpen || queueControlsOpen) &&
+                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                     ) {
-                        PlaybackQualityLabel(
-                            song = song,
-                            isLoading = isLoading,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 8.dp),
-                        )
-                    }
-
-                    val transport: @Composable () -> Unit = {
-                        TransportRow(
+                        PlayerScrubber(
+                            shown = shown,
+                            durationMs = durationMs,
+                            loading = versionSwitching,
+                            mixing = mixing && !scrub.scrubbing,
+                            // Hidden while scrubbing: the planner is still
+                            // describing where the transition *would* be, and a
+                            // marker under a finger moving the playhead invites
+                            // reading it as a drag target.
+                            transitionWindow = transitionWindow
+                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                                ?.let { it.start..it.end },
+                            onScrub = onScrub,
+                            onScrubFinished = onScrubFinished,
+                            wavy = true,
                             isPlaying = isPlaying,
-                            isLoading = isLoading || audioVersionSwitching,
-                            previousEnabled = !controlsLocked &&
-                                (hasPrevious || pastRestartPoint),
-                            nextEnabled = !controlsLocked && hasNext,
-                            onPrevious = onPrevious,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            animationsActive = !lyricPicker.picking &&
-                                (!lyricsOpen || lyricsControlsOpen) &&
-                                (!queueOpen || queueControlsOpen) &&
-                                (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
-                        )
+                        ) {
+                            PlaybackQualityLabel(
+                                song = song,
+                                isLoading = isLoading,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 8.dp),
+                            )
+                        }
                     }
-                    if (!hideVolumeBar) {
-                        // The transport rides midway between the two blocks it
-                        // separates: the scrubber above it, and the volume bar and
-                        // toggle row below, which sit close enough together to read
-                        // as one. Both of its own gaps take half the spread, so on a
-                        // tall screen it holds the centre rather than drifting up
-                        // under the seek bar.
-                        Spacer(Modifier.height(8.dp + controlSpread / 2))
-                        transport()
-                        Spacer(Modifier.height(12.dp + controlSpread / 2))
-                        VolumeRow(
-                            value = { volume.level.value },
-                            onValueChange = onVolumeChange,
-                            onValueChangeFinished = onVolumeChangeFinished,
-                        )
-                        // The volume slider already has 13dp below its drawn track.
-                        // Balance that invisible inset with the caption gap below the icons.
-                        Spacer(Modifier.height(6.dp))
-                    } else {
-                        // No volume bar: the transport centres itself in the whole run
-                        // between the scrubber and the bottom row instead. The run is
-                        // exactly as tall as with the bar, so the half-player's height
-                        // never depends on the setting — only where the transport sits.
-                        // The scrubber draws its times 9dp above their slot, which
-                        // leaves that much more visible room above; half of it moves
-                        // from the top gap to the bottom one.
-                        val run = 8.dp + 12.dp + 6.dp + controlSpread + VOLUME_ROW_HEIGHT
-                        val lift = SCRUBBER_LABEL_LIFT / 2
-                        Spacer(Modifier.height(run / 2 - lift))
-                        transport()
-                        Spacer(Modifier.height(run / 2 + lift))
-                    }
+                    Spacer(Modifier.height(10.dp + controlSpread / 2))
 
                     playerActions()
                     Spacer(Modifier.height(18.dp))
@@ -4727,6 +4754,86 @@ fun NowPlayingScreen(
                     }
                     }
                 }
+                // Star + ⋯, top-right corner over the sleeve's corner.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .zIndex(2f)
+                            .padding(
+                                top = statusBarTop + topStrip + 6.dp,
+                                end = PLAYER_GUTTER - 8.dp,
+                            )
+                            .graphicsLayer { alpha = spotifyChromeAlpha },
+                    ) {
+                        // Star and ⋯ in the top-right corner, slightly larger
+                            // than they were beside the credits. Guests get no
+                            // star, since there's no account to record it
+                            // against — except on a local file or a finished
+                            // download, whose star is the device's own Liked
+                            // playlist and needs no account.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (signedIn || song.localUri != null) {
+                                    val liked = likeStatus == LikeStatus.LIKE
+                                    CircleGlyph(
+                                        icon = if (liked) LilyTunesIcons.StarFilled else LilyTunesIcons.Star,
+                                        contentDescription = stringResource(
+                                            if (liked) Res.string.remove_from_liked else Res.string.like,
+                                        ),
+                                        onClick = onToggleLike,
+                                        active = liked,
+                                        haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
+                                        showDisc = true,
+                                        iconSize = 28.dp,
+                                        modifier = Modifier.size(44.dp),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                // While the lyrics are up the menu glyph becomes the share
+                                // entry: the same pick mode a long-press on a line opens,
+                                // only on phones where a card can actually be made. While
+                                // picking it is the way back out again — the bar below
+                                // already holds Share.
+                                // Only once the sleeve has fully collapsed: the moment it starts
+                                // coming back the glyph is the menu again.
+                                // And only while the half player under the lyrics is tucked
+                                // away: with it up, the screen is the player again and the
+                                // glyph is its menu. A pick in progress keeps its Close
+                                // whichever way the controls are.
+                                val lyricsShareGlyphVisible = lyricsOpen && collapseDone && lyricsShareEnabled &&
+                                    !lyrics.isNullOrEmpty() && (!lyricsControlsOpen || lyricPicker.picking)
+                                CircleGlyph(
+                                    icon = when {
+                                        showRevertCue -> Icons.AutoMirrored.Rounded.Undo
+                                        lyricsShareGlyphVisible && lyricPicker.picking -> Icons.Rounded.Close
+                                        lyricsShareGlyphVisible -> Icons.Rounded.IosShare
+                                        else -> Icons.Rounded.MoreHoriz
+                                    },
+                                    contentDescription = stringResource(
+                                        when {
+                                            showRevertCue -> Res.string.more
+                                            lyricsShareGlyphVisible && lyricPicker.picking -> Res.string.cancel
+                                            lyricsShareGlyphVisible -> Res.string.share
+                                            else -> Res.string.more
+                                        },
+                                    ),
+                                    onClick = when {
+                                        showRevertCue -> onOpenMenu
+                                        lyricsShareGlyphVisible && lyricPicker.picking -> lyricPicker.cancel
+                                        lyricsShareGlyphVisible -> lyricPicker.beginPicking
+                                        else -> onOpenMenu
+                                    },
+                                    haptic = if (lyricsShareGlyphVisible && !showRevertCue) {
+                                        Haptic.Select
+                                    } else {
+                                        Haptic.Tap
+                                    },
+                                    modifier = Modifier.size(44.dp).menuAnchor(),
+                                    showDisc = true,
+                                    iconSize = 28.dp,
+                                )
+                            }
+                    }
+
             }
         }
     }

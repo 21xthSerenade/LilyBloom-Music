@@ -38,6 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Apple Music's scrubber: a hairline capsule with no thumb knob, which
@@ -104,6 +108,14 @@ fun ThinSlider(
      * are — see [vibrantChrome]. The colours are then the dodge's ink.
      */
     vibrant: Boolean = false,
+    /**
+     * The played stretch as a travelling sine wave, the way the system media
+     * notification draws it, over a straight unplayed track. The wave only
+     * travels while [wavyPlaying]; paused it holds still and flattens a
+     * little, so the bar still reads as progress rather than decoration.
+     */
+    wavy: Boolean = false,
+    wavyPlaying: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -113,6 +125,25 @@ fun ThinSlider(
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "sliderHeight",
+    )
+    // One travelling phase for the wave, composed only while it is both
+    // asked for and playing: a paused or plain bar costs no frames.
+    val wavePhase = if (wavy && wavyPlaying && !dragging) {
+        rememberInfiniteTransition(label = "seekWave").animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = WAVE_PERIOD_MS, easing = LinearEasing),
+            ),
+            label = "seekWavePhase",
+        ).value
+    } else {
+        0f
+    }
+    val waveAmplitude by animateFloatAsState(
+        targetValue = if (wavyPlaying && !dragging) 1f else 0.45f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "seekWaveAmplitude",
     )
     // The sheen gets a minimum beat even when the switch resolves instantly —
     // a cached offset can land in a few hundred milliseconds — so its entry,
@@ -249,14 +280,34 @@ fun ThinSlider(
             val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
-                drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
-                    size = Size(
-                        filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
-                        size.height,
-                    ),
-                    cornerRadius = radius,
-                )
+                val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
+                if (wavy) {
+                    // A stroked sine over the straight track, sampled every
+                    // few pixels: one small path a frame, no blur, no layer.
+                    val stroke = size.height * 0.52f
+                    val amplitude = ((size.height - stroke) / 2f) * waveAmplitude
+                    val wavelength = WAVE_LENGTH.toPx()
+                    val centreY = size.height / 2f
+                    val endX = played.coerceAtLeast(stroke)
+                    val path = Path()
+                    var x = stroke / 2f
+                    path.moveTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - wavePhase))
+                    while (x < endX) {
+                        x = (x + WAVE_STEP_PX).coerceAtMost(endX)
+                        path.lineTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - wavePhase))
+                    }
+                    drawPath(
+                        path = path,
+                        color = activeColor.copy(alpha = alpha),
+                        style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    )
+                } else {
+                    drawRoundRect(
+                        color = activeColor.copy(alpha = alpha),
+                        size = Size(played, size.height),
+                        cornerRadius = radius,
+                    )
+                }
             }
         }
         // Composed only while switching or mixing. The infinite animation therefore costs no
@@ -283,6 +334,13 @@ fun ThinSlider(
 }
 
 private const val SHEEN_BAND_FRACTION = 0.34f
+
+/** One full travel of the seek wave, and the wave's length along the bar. */
+private const val WAVE_PERIOD_MS = 1_400
+private val WAVE_LENGTH = 30.dp
+
+/** Sampling step for the wave path, in pixels: smooth at any density, still a short path. */
+private const val WAVE_STEP_PX = 6f
 
 /** Share of the Automix window each feathered end takes, before the limits below. */
 private const val WINDOW_FEATHER_SHARE = 0.4f

@@ -68,8 +68,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
@@ -232,6 +230,9 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    /** The media-notification wave on the played stretch; see [ThinSlider.wavy]. */
+    wavy: Boolean = false,
+    isPlaying: Boolean = false,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -259,6 +260,10 @@ internal fun PlayerScrubber(
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
+            idleHeight = if (wavy) 11.dp else 7.dp,
+            activeHeight = if (wavy) 14.dp else 12.dp,
+            wavy = wavy,
+            wavyPlaying = isPlaying,
         )
         Box(
             modifier = Modifier
@@ -730,50 +735,87 @@ internal fun TransportRow(
     }
 }
 
-/** ThinSlider's fixed touch target at the volume bar's size: 10dp + 22dp. */
-internal val VOLUME_ROW_HEIGHT = 32.dp
-
-/** The volume bar between its two speaker glyphs. */
+/**
+ * Play/pause on its own, for the title row's far end. The same glyph, motion
+ * and loading spinner as [TransportRow]'s centre, at title-row size.
+ */
 @Composable
-internal fun VolumeRow(
-    /**
-     * Read inside the row, so the level's tween recomposes the row alone rather
-     * than the whole player around it.
-     */
-    value: () -> Float,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit,
+internal fun PlayerPlayPauseButton(
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    onPlayPause: () -> Unit,
+    animationsActive: Boolean = true,
 ) {
-    val chrome = LocalPlayerChrome.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val playVector = vectorResource(Res.drawable.ic_player_play)
+    val pauseVector = vectorResource(Res.drawable.ic_player_pause)
+    val playPauseMotion = rememberExpandedPlayPauseMotion(
+        isPlaying = isPlaying,
+        active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
+        reduceMotion = reduceAnimation,
+    )
+    if (isLoading) {
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+        }
+    } else {
+        TransportGlyph(
+            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+            size = 40.dp,
+            touchSize = 52.dp,
+            onClick = onPlayPause,
+            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+            playPauseMotion = playPauseMotion,
+        )
+    }
+}
+
+/**
+ * Previous, the seek bar, next: one row at the foot of the player, where the
+ * volume bar used to sit. The skip glyphs are smaller than [TransportRow]'s
+ * because the bar between them is the row's main object now; play/pause lives
+ * up in the title row.
+ */
+@Composable
+internal fun ProgressTransportRow(
+    previousEnabled: Boolean,
+    nextEnabled: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    animationsActive: Boolean = true,
+    scrubber: @Composable () -> Unit,
+) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.AutoMirrored.Rounded.VolumeDown,
-            contentDescription = null,
-            tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
-            modifier = Modifier.size(20.dp).brightRowChrome(chrome),
+        TransportGlyph(
+            icon = Res.drawable.ic_player_previous,
+            contentDescription = stringResource(Res.string.widget_previous),
+            size = 34.dp,
+            touchSize = 46.dp,
+            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+            onClick = onPrevious,
+            enabled = previousEnabled,
+            haptic = Haptic.SkipPrevious,
+            skipMotion = previousMotion,
+            skipPrevious = true,
         )
-        Spacer(Modifier.width(10.dp))
-        val ink = sliderInk()
-        ThinSlider(
-            value = value(),
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
-            modifier = Modifier.weight(1f),
-            vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
-        )
-        Spacer(Modifier.width(10.dp))
-        Icon(
-            Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = null,
-            tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
-            modifier = Modifier.size(20.dp).brightRowChrome(chrome),
+        Box(Modifier.weight(1f)) { scrubber() }
+        TransportGlyph(
+            icon = Res.drawable.ic_player_next,
+            contentDescription = stringResource(Res.string.widget_next),
+            size = 34.dp,
+            touchSize = 46.dp,
+            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+            onClick = onNext,
+            enabled = nextEnabled,
+            haptic = Haptic.SkipNext,
+            skipMotion = nextMotion,
         )
     }
 }

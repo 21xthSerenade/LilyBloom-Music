@@ -674,6 +674,125 @@ internal fun CurrentLyricStrip(
 }
 
 /**
+ * The expanded lyrics preview between the sleeve and the title: the line
+ * being sung, lit, with its neighbours held back above and below it — the
+ * full panel's hierarchy at a glance, without its list, blur or scroll.
+ * Three text rows and a clock read through [derivedStateOf], so it costs a
+ * recomposition per line change and nothing per frame. Tapping anywhere on
+ * it opens the full lyrics panel; back from there returns here.
+ */
+@Composable
+internal fun ExpandedLyricsPreview(
+    lines: List<LyricLine>,
+    subLines: List<LyricLine>? = null,
+    trackKey: String,
+    playhead: LyricPlayhead,
+    isPlaying: Boolean,
+    lyricsUnavailable: Boolean,
+    loadingText: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val openDescription = stringResource(Res.string.open_lyrics)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptics.play(Haptic.Select)
+                onClick()
+            }
+            .semantics { contentDescription = openDescription }
+            .additiveChrome(LocalPlayerChrome.current),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (lines.isEmpty()) {
+            Text(
+                text = if (lyricsUnavailable) {
+                    stringResource(Res.string.lyrics_not_available)
+                } else {
+                    loadingText
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = chromeWhite(0.55f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            return@Box
+        }
+        val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
+        val clock = rememberLyricClock(trackKey, playhead, isPlaying)
+        // The sung line, or the next one up during an instrumental stretch.
+        val currentIndex by remember(lines, isSynced) {
+            derivedStateOf {
+                if (!isSynced) {
+                    lines.indexOfFirst { !it.isGap }.coerceAtLeast(0)
+                } else {
+                    val sung = lines.indexOfLast { it.timeMs <= clock.longValue && !it.isGap }
+                    if (sung >= 0 && lines.getOrNull(sung + 1)?.isGap != true) {
+                        sung
+                    } else {
+                        // In a gap (or before the first line): look ahead.
+                        val next = lines.indexOfFirst { it.timeMs > clock.longValue && !it.isGap }
+                        if (next >= 0 && (sung < 0 || lines.getOrNull(sung + 1)?.isGap == true)) next else sung.coerceAtLeast(0)
+                    }
+                }
+            }
+        }
+        AnimatedContent(
+            targetState = currentIndex,
+            transitionSpec = {
+                (slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(320)))
+                    .togetherWith(
+                        slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(220)),
+                    )
+            },
+            label = "expandedLyricsPreview",
+        ) { index ->
+            val prev = (index - 1 downTo 0).firstOrNull { !lines[it].isGap } ?: -1
+            val next = (index + 1 until lines.size).firstOrNull { !lines[it].isGap } ?: -1
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PreviewLyricLine(lines.getOrNull(prev)?.text, current = false)
+                PreviewLyricLine(lines.getOrNull(index)?.text, current = true)
+                subLines?.getOrNull(index)?.text?.takeIf { it.isNotBlank() }?.let { sub ->
+                    Text(
+                        text = sub,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = chromeWhite(0.6f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PreviewLyricLine(lines.getOrNull(next)?.text, current = false)
+            }
+        }
+    }
+}
+
+/** One preview row; a missing neighbour keeps its slot so the block never jumps. */
+@Composable
+private fun PreviewLyricLine(text: String?, current: Boolean) {
+    Text(
+        text = text.orEmpty(),
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = if (current) 23.sp else 19.sp,
+            lineHeight = if (current) 29.sp else 25.sp,
+            fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
+        ),
+        color = if (current) Color.White else chromeWhite(0.42f),
+        maxLines = if (current) 2 else 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().height(if (current) 58.dp else 25.dp),
+    )
+}
+
+/**
  * What the lyrics read the playhead through: the player's latest reading,
  * shifted by the lyrics offset, together with when it was taken and whether the
  * player has jumped since — see [LyricClock] for why all three are needed.
