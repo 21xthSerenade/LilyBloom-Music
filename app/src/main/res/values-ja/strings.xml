@@ -228,8 +228,6 @@
     <string name="dont_repeat_songs">今回のセッションでは曲を繰り返さない</string>
     <string name="stop_music_on_close">最近のアプリから終了したら音楽を停止</string>
     <string name="stop_music_on_close_subtitle">アプリを最近のアプリから消すと再生を停止します</string>
-    <string name="hide_volume_bar">音量バーを隠す</string>
-    <string name="hide_volume_bar_subtitle">メインプレイヤーから音量スライダーを削除します</string>
     <string name="hide_player_handle">プレイヤーのハンドルを隠す</string>
     <string name="hide_player_handle_subtitle">メインプレイヤー上部のバーを削除します</string>
     <string name="hide_status_bar_in_player">プレイヤーでステータスバーを隠す</string>

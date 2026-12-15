@@ -117,6 +117,38 @@ object MusicVideoEngine {
     private var loadJob: Job? = null
     private var watchdogJob: Job? = null
 
+    /**
+     * Which load attempt is current, bumped by every [load] and [unload].
+     * Async work captures it and stands down when it moves: a resolve or a
+     * watchdog belonging to the previous track — or to an earlier attempt at
+     * this same video, at another cap — must not write its verdict, its
+     * stream or its failure onto the track that replaced it.
+     */
+    private var loadGeneration = 0
+
+    /**
+     * The [loadGeneration] whose media source is actually set on [player],
+     * or -1 while the current load is still resolving. The player's listener
+     * callbacks carry no identity of their own, so without this an error or
+     * a first frame left over from the previous track's source, delivered
+     * after [loadedId] already names the next video, was read as that
+     * video's own: it stepped the new video down, or gave up on it outright
+     * and left it on its vinyl sleeve.
+     */
+    private var sourceGeneration = -1
+
+    /** Whether [player]'s callbacks right now belong to the current load. */
+    private fun sourceIsCurrent(): Boolean =
+        loadedId != null && sourceGeneration == loadGeneration
+
+    /**
+     * The video the controller last wanted a picture of, so a change of
+     * track is told apart from the same track asking again (a surface
+     * claimed, the player expanded). A new play of a video is owed a fresh
+     * ask; see [forgetVerdict].
+     */
+    private var lastWantedId: String? = null
+
     /** Videos the first-frame watchdog has already retried, by retry count. */
     private val watchdogRetried = HashMap<String, Int>()
 
@@ -134,8 +166,11 @@ object MusicVideoEngine {
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
 
     /**
-     * Tracks with no picture to show, so a track change back to one doesn't ask
-     * again — until the session changes, which can open an age gate.
+     * Tracks with no picture to show on this play of them, so the player
+     * settles on the artwork instead of asking again and again. The verdict
+     * belongs to the play, not to the video: a later play of the same video
+     * asks afresh (see [forgetVerdict]), as does a session change, which can
+     * open an age gate.
      */
     private val noPicture = HashSet<String>()
 
@@ -155,6 +190,7 @@ object MusicVideoEngine {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
                 noPicture.clear()
                 watchdogRetried.clear()
+                networkRetried.clear()
                 _unavailable.value = emptySet()
                 streams.clear()
                 refused.clear()
@@ -260,7 +296,10 @@ object MusicVideoEngine {
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
     private val controllerListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
+        // A transition is a new play of whatever landed — the next video, a
+        // repeat of this one, a version swap — so its picture is asked for
+        // afresh rather than inheriting an earlier play's fallback verdict.
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh(newPlay = true)
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
             sync()
@@ -278,7 +317,12 @@ object MusicVideoEngine {
     }
 
     private val playerListener = object : Player.Listener {
+        // Every callback here is gated on [sourceIsCurrent]: none of them
+        // names the video it belongs to, and one left over from the previous
+        // track's source must not mark the next video shown, cancel its
+        // watchdog, lend it the old picture's shape, or fail it.
         override fun onRenderedFirstFrame() {
+            if (!sourceIsCurrent()) return
             _frameOn.value = top()
             _shownVideoId.value = loadedId
             loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
@@ -287,6 +331,7 @@ object MusicVideoEngine {
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (!sourceIsCurrent()) return
             val width = videoSize.width * videoSize.pixelWidthHeightRatio
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
@@ -295,6 +340,7 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (!sourceIsCurrent()) return
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
@@ -303,6 +349,11 @@ object MusicVideoEngine {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // An error from the previous track's source, delivered while the
+            // next video is still resolving, is not the next video failing:
+            // stepping it down or giving up on it here is what left a fresh
+            // music video sitting on its artwork.
+            if (!sourceIsCurrent()) return
             val id = loadedId ?: return
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
             diag(
@@ -339,12 +390,33 @@ object MusicVideoEngine {
         }
     }
 
+    /**
+     * No picture for [id] on this play: remember it and tell the player to
+     * show artwork instead of the video.
+     */
+    private fun rememberNoPicture(id: String) {
+        noPicture += id
+        _unavailable.value = _unavailable.value + id
+    }
+
+    /**
+     * [id] is owed a fresh ask: its fallback verdict and the retry budgets
+     * spent reaching it belong to an earlier play. What was learned about
+     * the video itself — a cap it could not decode, a client googlevideo
+     * refused, an age gate — is kept, as it only helps the new ask.
+     */
+    private fun forgetVerdict(id: String) {
+        noPicture -= id
+        watchdogRetried.remove(id)
+        networkRetried.remove(id)
+        if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
+    }
+
     /** No picture for [id]: remember it and tell the player to show artwork. */
     private fun giveUp(id: String) {
         val prior = _diagnostics.value?.takeIf { it.videoId == id }
         diag(id, "give-up", "artwork fallback after [${prior?.stage}] ${prior?.detail}")
-        noPicture += id
-        _unavailable.value = _unavailable.value + id
+        rememberNoPicture(id)
         unload()
     }
 
@@ -410,13 +482,20 @@ object MusicVideoEngine {
      * mark the frame once the player is plainly ready with a sized video.
      */
     private fun markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
+        // The load this hand-off belongs to. If the track moves on while
+        // polling, the ready decoder is the old video's, and marking the new
+        // one shown here would cancel its watchdog before its own first
+        // frame had a chance to land.
+        val id = loadedId ?: return
+        val generation = loadGeneration
         scope.launch {
             repeat(20) {
                 delay(300L)
-                if (top() !== view || _frameOn.value === view || loadedId == null) return@launch
+                if (top() !== view || _frameOn.value === view) return@launch
+                if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) return@launch
                 if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
                     _frameOn.value = view
-                    _shownVideoId.value = loadedId
+                    _shownVideoId.value = id
                     watchdogJob?.cancel()
                     return@launch
                 }
@@ -460,29 +539,48 @@ object MusicVideoEngine {
         }
     }
 
-    /** The track the picture should be of: the controller's, when it is a music video. */
-    private fun wanted(): Song? {
+    /**
+     * The track the picture should be of, before this play's verdict: the
+     * controller's, when it is a music video showing its picture.
+     */
+    private fun rawWanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
         if (!song.isVideo) return null
         if (!MusicOnlyPlayback.showsPicture(song.videoId)) {
             diag(song.videoId, "blocked-toggle", "Replace videos with tracks is holding this video as audio")
             return null
         }
-        if (song.videoId in noPicture) {
-            if (_diagnostics.value?.videoId != song.videoId) {
-                diag(song.videoId, "blocked-cache", "earlier verdict cached as no-picture this session")
-            }
-            return null
-        }
         return song
     }
 
-    private fun refresh() {
-        val song = if (surfaces.isEmpty()) null else wanted()
+    /** [raw], unless this play of it already settled on the artwork. */
+    private fun wanted(raw: Song?): Song? {
+        if (raw != null && raw.videoId in noPicture) {
+            if (_diagnostics.value?.videoId != raw.videoId) {
+                diag(raw.videoId, "blocked-cache", "no-picture verdict for this play of the video")
+            }
+            return null
+        }
+        return raw
+    }
+
+    private fun refresh(newPlay: Boolean = false) {
+        val raw = rawWanted()
+        if (newPlay || raw?.videoId != lastWantedId) {
+            // A different video than the one last wanted, or a new play of
+            // the same one: neither inherits the fallback verdict an earlier
+            // play reached, so moving from one music video to the next asks
+            // for the next one's picture instead of standing on artwork.
+            // Within one play the verdict stands, so a pictureless video is
+            // not asked for over and over.
+            lastWantedId = raw?.videoId
+            raw?.let { forgetVerdict(it.videoId) }
+        }
+        val song = if (surfaces.isEmpty()) null else wanted(raw)
         if (song == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
-            if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
+            if (surfaces.isNotEmpty() || raw?.videoId != loadedId) unload()
             return
         }
         if (song.videoId == loadedId) {
@@ -553,6 +651,10 @@ object MusicVideoEngine {
 
     private fun load(videoId: String) {
         unload()
+        // This attempt's identity: everything async below stands down if a
+        // later load or unload moves the generation on, even when the later
+        // load is this same video at another cap.
+        val generation = loadGeneration
         if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
         loadedId = videoId
         val cap = capFor(videoId)
@@ -562,7 +664,7 @@ object MusicVideoEngine {
         // The watchdog covers resolve as well as decode: a resolve that
         // hangs otherwise left the player fetching forever, with no
         // fallback, while the audio played on.
-        startWatchdog(videoId)
+        startWatchdog(videoId, generation)
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
@@ -570,6 +672,9 @@ object MusicVideoEngine {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
+                // A resolve that outlived its track writes nothing onto the
+                // one that replaced it: no verdict, no diagnostics.
+                if (generation != loadGeneration) return@launch
                 TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
                 // InnerTubeX's message is generic; what each client was told
                 // is only in its diagnostics, and it is what says why.
@@ -583,41 +688,44 @@ object MusicVideoEngine {
                         if (attempts.isEmpty()) "\nno client attempts recorded"
                         else attempts.joinToString("") { "\n${it.profileId} (${it.clientName}): ${it.outcome}" },
                 )
-                if (loadedId != videoId) return@launch
                 loadedId = null
-                // Settled until something changes it: the age gate by a sign-in
-                // (which clears [noPicture]), the rest not at all. A network
-                // failure is asked again on the next surface or track change.
+                // Settled for this play: the age gate by a sign-in (which
+                // clears [noPicture]), the rest by the next play of the
+                // video. A network failure is asked again on the next
+                // surface or track change.
                 if (e.reason != StreamResolveException.Reason.NETWORK) {
-                    noPicture += videoId
-                    _unavailable.value = _unavailable.value + videoId
+                    rememberNoPicture(videoId)
                 } else if (networkRetried.add(videoId)) {
                     // A transient network failure is not a pictureless
-                    // video: ask once more before falling back to artwork.
+                    // video: ask once more before falling back to artwork —
+                    // but only if this video is still the one playing, never
+                    // resurrecting the previous track over the current one.
                     TrackLog.w(TAG, "video: resolve hit the network; retrying once", about = videoId)
                     delay(1_500L)
-                    if (loadedId == null && surfaces.isNotEmpty()) load(videoId)
+                    if (generation == loadGeneration && loadedId == null &&
+                        surfaces.isNotEmpty() && rawWanted()?.videoId == videoId
+                    ) {
+                        load(videoId)
+                    }
                 } else {
                     _unavailable.value = _unavailable.value + videoId
                 }
                 return@launch
             } catch (e: Exception) {
+                if (generation != loadGeneration) return@launch
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
-                if (loadedId == videoId) {
-                    loadedId = null
-                    _unavailable.value = _unavailable.value + videoId
-                }
+                loadedId = null
+                _unavailable.value = _unavailable.value + videoId
                 return@launch
             }
-            if (loadedId != videoId) return@launch
+            if (generation != loadGeneration) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
-                noPicture += videoId
-                _unavailable.value = _unavailable.value + videoId
+                rememberNoPicture(videoId)
                 loadedId = null
                 return@launch
             }
@@ -650,6 +758,9 @@ object MusicVideoEngine {
                 "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
                     "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms",
             )
+            // From here the player's callbacks are this load's own; before
+            // it they belonged to whatever source was there last.
+            sourceGeneration = generation
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
@@ -665,11 +776,18 @@ object MusicVideoEngine {
      * usual cause), then given up on so the artwork comes back instead of
      * a black loading box for the whole song.
      */
-    private fun startWatchdog(videoId: String) {
+    private fun startWatchdog(videoId: String, generation: Int) {
         watchdogJob?.cancel()
         watchdogJob = scope.launch {
             delay(FIRST_FRAME_TIMEOUT_MS)
-            if (loadedId != videoId || _shownVideoId.value == videoId) return@launch
+            // Only the load that armed it: a watchdog left over from the
+            // previous track, or from an earlier attempt at this video,
+            // must not step down or give up on the attempt now running.
+            if (generation != loadGeneration || loadedId != videoId ||
+                _shownVideoId.value == videoId
+            ) {
+                return@launch
+            }
             if (surfaces.isEmpty()) return@launch
             diag(
                 videoId, "watchdog-timeout",
@@ -707,6 +825,11 @@ object MusicVideoEngine {
     }
 
     private fun unload() {
+        // Whatever was loading or playing is no longer current: its resolve,
+        // its watchdog and its player's callbacks all stand down from here,
+        // so none of them can land on the next track.
+        loadGeneration++
+        sourceGeneration = -1
         watchdogJob?.cancel()
         watchdogJob = null
         loadJob?.cancel()
@@ -715,8 +838,12 @@ object MusicVideoEngine {
         syncJob = null
         loadedId = null
         loadedProfile = null
+        loadedCap = 0
         _shownVideoId.value = null
         _frameOn.value = null
+        // The next video lays out at the plain 16:9 until its own stream
+        // says otherwise, not at the shape of the one before it.
+        _aspect.value = 16f / 9f
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
         player?.let {
             it.stop()
@@ -739,7 +866,7 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
-        if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+        if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
         val now = System.currentTimeMillis()

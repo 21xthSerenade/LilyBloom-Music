@@ -377,8 +377,6 @@
     <string name="dont_repeat_songs">Upprepa inte låtar i aktuell session</string>
     <string name="stop_music_on_close">Stoppa musik vid stängning från senaste appar</string>
     <string name="stop_music_on_close_subtitle">Stoppar uppspelning när appen svepts bort från senaste appar</string>
-    <string name="hide_volume_bar">Dölj volymreglage</string>
-    <string name="hide_volume_bar_subtitle">Tar bort volymreglaget från huvudspelaren</string>
     <string name="hide_status_bar_in_player">Dölj statusfält i spelaren</string>
     <string name="hide_status_bar_in_player_subtitle">Döljer klocka, batteri och notisikoner medan huvudspelaren är öppen</string>
     <string name="hide_song_status">Dölj låtstatus</string>
