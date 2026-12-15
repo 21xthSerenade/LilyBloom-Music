@@ -35,8 +35,9 @@ import com.lilytunes.app.ui.haptics.Haptic
 import com.lilytunes.app.ui.haptics.rememberHaptics
 
 /**
- * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
- * stretches a little toward where it is going while pressed.
+ * The iOS switch, copied at its real proportions: a 51x31 green capsule
+ * and a round white thumb, which stretches a little toward where it is
+ * going while pressed.
  *
  * Plain drawing only — a track, a thumb, a shadow. Every settings page has a
  * column of these, and anything heavier per switch is paid that many times
@@ -82,10 +83,8 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            // White when on in dark theme, black in light: monochrome,
-            // like the selected tab, in place of the iOS green.
-            checked && dark -> Color.White
-            checked -> Color.Black
+            // iOS green when on, in both themes, with a white thumb.
+            checked -> Color(0xFF34C759)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
         label = "iosSwitchTrack",
@@ -135,16 +134,13 @@ fun IosSwitch(
                 }
                 .size(ThumbWidth, ThumbHeight)
                 .shadow(2.dp, CircleShape)
-                .background(
-                    if (checked && dark) Color.Black else Color.White,
-                    CircleShape,
-                ),
+                .background(Color.White, CircleShape),
         )
     }
 }
 
-private val TrackWidth = 64.dp
-private val TrackHeight = 28.dp
-private val ThumbWidth = 40.dp
-private val ThumbHeight = 24.dp
+private val TrackWidth = 51.dp
+private val TrackHeight = 31.dp
+private val ThumbWidth = 27.dp
+private val ThumbHeight = 27.dp
 private val ThumbPadding = 2.dp

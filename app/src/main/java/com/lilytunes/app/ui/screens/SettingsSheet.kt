@@ -478,63 +478,38 @@ fun SettingsScreen(
     ) {
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
-            SettingsProfileCard(
-                signedIn = signedIn,
-                account = account,
-                onClick = onAccountScrobbling,
-            )
-            SettingsAiAssistantCard()
-
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp),
+                modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET),
                 neutral = true,
             )
-
-            SearchableSettingsGroup(search) {
-                val accountTitle = stringResource(R.string.account_integrations)
-                // What the row opens is the scrobbling screen, so the services it
-                // signs into are worth typing at this field even though none of
-                // them is named on the row itself.
-                row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
-                    val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
-                    SettingsRow(
-                        icon = SfIcons.Person,
-                        iconContent = avatarUrl?.let { url ->
-                            {
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(ICON_TILE).clip(CircleShape),
-                                )
-                            }
-                        },
-                        title = accountTitle,
-                        subtitle = account?.email?.takeIf { it.isNotBlank() }
-                            ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
-                        onClick = onAccountScrobbling,
-                    )
-                }
-                // Sits with the account rather than with Playback: a party is up to
-                // five signed-in people, and being signed in is the whole of what
-                // the row needs before it will do anything.
-                val listenTogetherTitle = stringResource(R.string.listen_together)
-                row(listenTogetherTitle, "jam", "party", "sync", "friends") {
-                    SettingsRow(
-                        icon = SfIcons.Groups,
-                        title = listenTogetherTitle,
-                        subtitle = party.code?.let {
-                            stringResource(R.string.listen_together_in_party, it)
-                        } ?: stringResource(R.string.listen_together_subtitle),
-                        badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
-                        onClick = onListenTogether,
-                    )
-                }
-            }
+            Spacer(Modifier.height(12.dp))
+            // The profile card is the account entry point, so there is no
+            // separate Account & integrations row below it. Listen Together
+            // shares the same card, under a divider. Their old search terms
+            // still count as matches, so searching for them does not also
+            // claim nothing was found.
+            search.matches(
+                stringResource(R.string.account_integrations),
+                "scrobbling", "last.fm", "listenbrainz",
+                stringResource(R.string.listen_together),
+                "jam", "party", "sync", "friends",
+            )
+            SettingsProfileCard(
+                signedIn = signedIn,
+                account = account,
+                onClick = onAccountScrobbling,
+                listenTogetherSubtitle = party.code?.let {
+                    stringResource(R.string.listen_together_in_party, it)
+                } ?: stringResource(R.string.listen_together_subtitle),
+                listenTogetherBadge = party.members.size
+                    .takeIf { party.inParty && it > 1 }?.toString(),
+                onListenTogether = onListenTogether,
+            )
+            SettingsAiAssistantCard()
 
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
@@ -2141,21 +2116,16 @@ fun SettingsScreen(
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/21xthSerenade/LilyTunes", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://github.com/21xthSerenade", linkStyles)) {
                     append("GitHub")
                 }
                 append("  ")
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://21xthserenade.github.io/", linkStyles)) {
                     append("Developer")
                 }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://discord.gg/pDdKfrdHY6", linkStyles)) {
-                    append("Discord")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://lilytunes.kushagrasingh.in/", linkStyles)) {
-                    append("Website")
-                }
+                // Discord and Website are placeholders for now: plain text,
+                // no navigation and no popup when tapped.
+                append("  Discord  Website")
                 append("\nYour sound, in bloom · Based on BitChord (GPL-3.0)")
             },
             style = MaterialTheme.typography.labelSmall,
@@ -2792,15 +2762,22 @@ private fun SettingsProfileCard(
     signedIn: Boolean,
     account: Account?,
     onClick: () -> Unit,
+    listenTogetherSubtitle: String,
+    listenTogetherBadge: String?,
+    onListenTogether: () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET, vertical = 8.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
+    ) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2861,6 +2838,15 @@ private fun SettingsProfileCard(
             )
         }
         Chevron()
+    }
+    RowDivider()
+    SettingsRow(
+        icon = SfIcons.Groups,
+        title = stringResource(R.string.listen_together),
+        subtitle = listenTogetherSubtitle,
+        badge = listenTogetherBadge,
+        onClick = onListenTogether,
+    )
     }
 }
 
@@ -2973,8 +2959,8 @@ private fun SettingsAboutCard(version: String) {
             SettingsRow(
                 icon = SfIcons.Person,
                 title = "Developer",
-                subtitle = "21xthSerenade",
-                onClick = { open("https://github.com/21xthSerenade") },
+                subtitle = "21xthserenade.github.io",
+                onClick = { open("https://21xthserenade.github.io/") },
             )
             RowDivider()
             SettingsRow(
@@ -3484,21 +3470,6 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
 }
 
-/** Pastel tile colour per category, so the groups read at a glance. */
-private fun SettingsCategory.pastel(): Color = when (this) {
-    SettingsCategory.PLAYBACK -> Color(0xFFBFE8E2)
-    SettingsCategory.CONTENT_PREFERENCES -> Color(0xFFF6D8E8)
-    SettingsCategory.PERFORMANCE -> Color(0xFFFBE3B9)
-    SettingsCategory.APPEARANCE -> Color(0xFFDCD2FF)
-    SettingsCategory.LANGUAGE -> Color(0xFFCDE7FF)
-    SettingsCategory.LOCAL_MUSIC -> Color(0xFFD6F2D0)
-    SettingsCategory.STORAGE -> Color(0xFFE8E3D5)
-    SettingsCategory.DOWNLOADS -> Color(0xFFC9EDE6)
-    SettingsCategory.YOUR_DATA -> Color(0xFFFFD9D2)
-    SettingsCategory.NETWORK -> Color(0xFFD2E4FF)
-    SettingsCategory.MISCELLANEOUS -> Color(0xFFE6E6F2)
-}
-
 private fun SettingsCategory.subtitle(): String = when (this) {
     SettingsCategory.PLAYBACK -> "Crossfade, quality and playback behaviour"
     SettingsCategory.CONTENT_PREFERENCES -> "What Home shows and hides"
@@ -3516,7 +3487,8 @@ private fun SettingsCategory.subtitle(): String = when (this) {
 /**
  * The main page's categories, grouped the way people look for them:
  * Playback, Appearance, Library, Downloads, Privacy, About. Each row is a
- * pastel icon tile, a title, a one-line description and a chevron.
+ * neutral icon tile matching every other settings row, a title, a one-line
+ * description and a chevron.
  */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
@@ -3555,16 +3527,21 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(category.pastel()),
+                            .size(ICON_TILE)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                RoundedCornerShape(12.dp),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = category.icon,
                             contentDescription = null,
-                            tint = Color(0xFF1C1C1E),
-                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(ICON_SIZE),
                         )
                     }
                     Spacer(Modifier.width(ICON_GAP))

@@ -3208,6 +3208,20 @@ private fun LilyTunesApp(
                     }
                     val pageContent: @Composable () -> Unit = {
                         if (pageRoute == AppRoute.History) {
+                            // History paints no background of its own, but its
+                            // rows cover most of the page, so the shared
+                            // drifting gradients only showed at the very
+                            // edges and the page read as solid black. Give
+                            // it the same drifting layer directly, under
+                            // the transparent list, so it shows through.
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .lilyGradientBackground(
+                                        darkTheme = darkTheme,
+                                        animated = !reducePlayerMotion && !coveredByPlayer && appForeground,
+                                    ),
+                            ) {
                             HistoryScreen(
                                 state = historyState,
                                 listState = historyListState,
@@ -3224,6 +3238,7 @@ private fun LilyTunesApp(
                                 onRetry = viewModel::loadHistory,
                                 contentPadding = listPadding,
                             )
+                            }
                         } else if (pageRoute is AppRoute.LibraryShowAll) {
                             pageRoute.shelf.let { shelf ->
                                 LibraryGridPage(
