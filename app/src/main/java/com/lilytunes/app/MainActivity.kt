@@ -203,6 +203,7 @@ import com.lilytunes.app.ui.screens.PartyServerEditor
 import com.lilytunes.app.ui.screens.SignatureApiEditor
 import com.lilytunes.app.ui.components.GlobalProxyEditorAlert
 import com.lilytunes.app.ui.components.SourceProxyEditorAlert
+import com.lilytunes.app.ui.screens.AiAssistantScreen
 import com.lilytunes.app.ui.screens.SettingsScreen
 import com.lilytunes.app.ui.screens.SourceEditorAlert
 import com.lilytunes.app.ui.screens.SourcesScreen
@@ -3382,6 +3383,8 @@ private fun LilyTunesApp(
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
                             )
+                        } else if (pageRoute == AppRoute.AiAssistant) {
+                            AiAssistantScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
                                 contentPadding = listPadding,
@@ -3426,6 +3429,7 @@ private fun LilyTunesApp(
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
+                                onAiAssistant = { navigator.push(AppRoute.AiAssistant) },
                                 onWearOs = { navigator.push(AppRoute.WearOs) },
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
@@ -4134,6 +4138,7 @@ private fun LilyTunesApp(
                         AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
                         AppRoute.Sources -> stringResource(R.string.sources)
                         AppRoute.ListenTogether -> stringResource(R.string.listen_together)
+                        AppRoute.AiAssistant -> "AI Assistant"
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)

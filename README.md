@@ -80,8 +80,8 @@ LilyTunes carries an in-app AI assistant command endpoint. An assistant can star
 
 - Token-guarded local HTTP endpoint on port `8766`
 - Endpoints: `/ping`, `/play?url=`, `/search?q=`, `/pause`, `/resume`, `/next`, `/prev`, `/stop`
-- **Muse** connects through MCP to the in-app endpoint. Say the song in chat, or by voice from the corner gesture, and it plays.
-- **Gemini** and other default assistants reach LilyTunes through the standard Android media play intent, for example by holding the navigation bar and asking for a song.
+- **Connect Muse (MCP, full control):** open **Settings → AI Assistant → Connect Muse**. LilyTunes hands Muse a ready-made setup instruction with the pairing token and phone addresses, and Muse installs the bundled MCP server ([`tools/mcp/lilytunes_mcp.py`](tools/mcp/lilytunes_mcp.py)) and pairs itself — no manual setup. After that, say the song in chat, or by voice from the corner gesture, and it plays: play by name, search, pause, resume, next, previous, stop.
+- **Gemini / Ok Google (media session, standard control):** Gemini cannot use MCP, and full search-and-play by title on the phone is locked to official Connected Apps partners. What works out of the box is the standard Android media session: play, pause, next, previous, and seek by voice or chat while LilyTunes is the active player.
 
 The endpoint only listens on the local network and every request needs the token generated on first run, so random devices cannot control your music.
 

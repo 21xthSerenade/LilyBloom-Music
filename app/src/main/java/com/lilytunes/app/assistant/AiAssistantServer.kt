@@ -8,6 +8,8 @@ import android.view.KeyEvent
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.URLDecoder
 import java.security.SecureRandom
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,18 @@ object AiAssistantServer {
     /** Whether the command server is actually listening on [PORT]. */
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running
+
+    /** IPv4 addresses Muse can reach this phone on (LAN, Tailscale). */
+    fun localAddresses(): List<String> = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>()
+            .mapNotNull { it.hostAddress }
+            .distinct()
+            // Tailscale first: it survives leaving the house Wi-Fi.
+            .sortedByDescending { it.startsWith("100.") }
+    }.getOrDefault(emptyList())
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
@@ -90,6 +104,7 @@ object AiAssistantServer {
 
     private fun handle(context: Context, action: String, params: Map<String, String>) {
         when (action) {
+            "ping" -> Unit
             "play" -> params["url"]?.let { url ->
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                     setPackage(context.packageName)
