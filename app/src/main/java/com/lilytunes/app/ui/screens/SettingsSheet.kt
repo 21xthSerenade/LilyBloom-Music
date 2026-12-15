@@ -216,8 +216,6 @@ fun SettingsScreen(
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
-    /** Opens the full-screen AI Assistant setup page. */
-    onAiAssistant: () -> Unit = {},
     onWearOs: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
@@ -516,7 +514,6 @@ fun SettingsScreen(
                     .takeIf { party.inParty && it > 1 }?.toString(),
                 onListenTogether = onListenTogether,
             )
-            SettingsAiAssistantCard(onClick = onAiAssistant)
 
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
@@ -2855,66 +2852,6 @@ private fun SettingsProfileCard(
         badge = listenTogetherBadge,
         onClick = onListenTogether,
     )
-    }
-}
-
-/** AI assistant card: Muse and Gemini can drive playback by voice. */
-@Composable
-private fun SettingsAiAssistantCard(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = GROUP_INSET, vertical = 4.dp)
-            .lightweightLiquidGlass(
-                shape = RoundedCornerShape(28.dp),
-                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                    CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(
-                    if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black
-                ),
-                contentDescription = null,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "AI Assistant",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Connect Muse via MCP, or control playback with Gemini by voice",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant),
-        )
-        Spacer(Modifier.width(8.dp))
-        Chevron()
     }
 }
 

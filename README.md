@@ -4,7 +4,7 @@
 
 # LilyTunes
 
-**A beautiful, lightweight, and modern YouTube Music client for Android, with an AI assistant built in.**
+**A beautiful, lightweight, and modern YouTube Music client for Android.**
 
 [![Latest release](https://img.shields.io/github/v/release/21xthSerenade/LilyTunes?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/21xthSerenade/LilyTunes/total?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases)
@@ -20,7 +20,7 @@
   <img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
 </p>
 
-[**Download**](#download) · [**Features**](#features) · [**AI Assistant**](#ai-assistant) · [**Screenshots**](#screenshots) · [**Building**](#building-from-source) · [**Contributing**](#contributing)
+[**Download**](#download) · [**Features**](#features) · [**Screenshots**](#screenshots) · [**Building**](#building-from-source) · [**Contributing**](#contributing)
 
 </div>
 
@@ -31,7 +31,6 @@
 
 - [About](#about)
 - [Features](#features)
-- [AI Assistant](#ai-assistant)
 - [Architecture](#architecture)
 - [Screenshots](#screenshots)
 - [Download](#download)
@@ -45,9 +44,9 @@
 
 ## About
 
-LilyTunes is a native Android client for YouTube Music, built for people who want the full catalogue without the clutter. It keeps everything that makes a music player feel alive: synced lyrics, a real queue, mixes and radio, downloads, and artwork-driven colour. On top of that, it adds something other clients do not have: a built-in AI assistant endpoint, so your assistant can play music for you in the background while you keep doing whatever you were doing.
+LilyTunes is a native Android client for YouTube Music, built for people who want the full catalogue without the clutter. It keeps everything that makes a music player feel alive: synced lyrics, a real queue, mixes and radio, downloads, and artwork-driven colour.
 
-LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord), rebranded and extended with its own identity: a dynamic animated gradient theme in teal and purple, eleven interchangeable app icons, light and dark modes, and the AI assistant integration. The YouTube Music endpoints are unchanged from upstream.
+LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord), rebranded and extended with its own identity: a dynamic animated gradient theme in teal and purple, eleven interchangeable app icons, and light and dark modes. The YouTube Music endpoints are unchanged from upstream.
 
 ## Features
 
@@ -71,35 +70,22 @@ LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord), r
 
 - Native Kotlin and Jetpack Compose, no WebView
 - Background playback with media session, notification controls, and standard media keys
-- Digital assistant role declared, so LilyTunes can answer play requests from the phone's default assistant
+- Standard Android media session, so Gemini / Ok Google can play, pause, skip, and seek while LilyTunes is the active player
 - 19 interface languages, including Indonesian
-
-## AI Assistant
-
-LilyTunes carries an in-app AI assistant command endpoint. An assistant can start, pause, and skip music in the background, without throwing you into the app and interrupting what you are doing.
-
-- Token-guarded local HTTP endpoint on port `8766`
-- Endpoints: `/ping`, `/play?url=`, `/search?q=`, `/pause`, `/resume`, `/next`, `/prev`, `/stop`
-- **Connect Muse (MCP, full control):** open **Settings → AI Assistant → Connect Muse**. LilyTunes hands Muse a ready-made setup instruction with the pairing token and phone addresses, and Muse installs the bundled MCP server ([`tools/mcp/lilytunes_mcp.py`](tools/mcp/lilytunes_mcp.py)) and pairs itself — no manual setup. After that, say the song in chat, or by voice from the corner gesture, and it plays: play by name, search, pause, resume, next, previous, stop.
-- **Gemini / Ok Google (media session, standard control):** Gemini cannot use MCP, and full search-and-play by title on the phone is locked to official Connected Apps partners. What works out of the box is the standard Android media session: play, pause, next, previous, and seek by voice or chat while LilyTunes is the active player.
-
-The endpoint only listens on the local network and every request needs the token generated on first run, so random devices cannot control your music.
-
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     User["Listener"] --> UI["Compose UI<br/>sharedUi"]
-    Assistant["AI assistant<br/>Muse / Gemini"] --> Endpoint["In-app endpoint<br/>port 8766"]
-    Endpoint --> Player["Playback service<br/>Media3"]
+    Player["Playback service<br/>Media3"]
     UI --> Player
     UI --> Catalogue["Catalogue layer<br/>shared"]
     Catalogue --> YTM["YouTube Music<br/>InnerTube"]
     Player --> YTM
 ```
 
-The Compose interface in `sharedUi` drives the catalogue layer in `shared`, which talks to YouTube Music over the same InnerTube endpoints as upstream. Playback runs in a Media3 service, and the AI assistant endpoint controls that same service, which is why assistant playback works in the background without opening the interface.
+The Compose interface in `sharedUi` drives the catalogue layer in `shared`, which talks to YouTube Music over the same InnerTube endpoints as upstream. Playback runs in a Media3 service.
 
 ## Screenshots
 
@@ -177,7 +163,7 @@ For security issues, see [SECURITY.md](SECURITY.md).
 
 ## Credits
 
-LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by [kushagrasinghx](https://github.com/kushagrasinghx). The catalogue integration, player, lyrics engine, and most of the interface originate there. LilyTunes adds its own branding, theme, icon set, and AI assistant integration. See [NOTICE.md](NOTICE.md) for full attribution.
+LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by [kushagrasinghx](https://github.com/kushagrasinghx). The catalogue integration, player, lyrics engine, and most of the interface originate there. LilyTunes adds its own branding, theme, and icon set. See [NOTICE.md](NOTICE.md) for full attribution.
 
 ## License
 
