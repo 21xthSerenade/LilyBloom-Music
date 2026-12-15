@@ -4771,13 +4771,12 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .zIndex(2f)
-                            // Centred on the "Playing from" caption's line
-                            // in the top strip, clear of the artwork below
-                            // it. The 38dp discs centre 19dp down, the
-                            // caption sits at the strip's foot, so the row
-                            // starts just under the status bar.
+                            // On the "Playing from" caption's line, clear
+                            // of the artwork: 34dp discs starting at the
+                            // status bar's foot end above the sleeve,
+                            // which starts a top strip plus pad lower.
                             .padding(
-                                top = statusBarTop + 5.dp,
+                                top = statusBarTop,
                                 end = PLAYER_GUTTER - 8.dp,
                             )
                             .graphicsLayer { alpha = spotifyChromeAlpha },
@@ -4799,8 +4798,8 @@ fun NowPlayingScreen(
                                         active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                         showDisc = true,
-                                        iconSize = 24.dp,
-                                        modifier = Modifier.size(38.dp),
+                                        iconSize = 22.dp,
+                                        modifier = Modifier.size(34.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }
@@ -4843,9 +4842,9 @@ fun NowPlayingScreen(
                                     } else {
                                         Haptic.Tap
                                     },
-                                    modifier = Modifier.size(38.dp).menuAnchor(),
+                                    modifier = Modifier.size(34.dp).menuAnchor(),
                                     showDisc = true,
-                                    iconSize = 24.dp,
+                                    iconSize = 22.dp,
                                 )
                             }
                     }

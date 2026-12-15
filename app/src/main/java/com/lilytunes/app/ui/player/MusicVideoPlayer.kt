@@ -110,8 +110,11 @@ object MusicVideoEngine {
     private var loadJob: Job? = null
     private var watchdogJob: Job? = null
 
-    /** Videos already retried once by the first-frame watchdog. */
-    private val watchdogRetried = HashSet<String>()
+    /** Videos the first-frame watchdog has already retried, by retry count. */
+    private val watchdogRetried = HashMap<String, Int>()
+
+    /** Videos whose resolve already got its one network retry. */
+    private val networkRetried = HashSet<String>()
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
     private var lastSeekAt = 0L
@@ -186,8 +189,8 @@ object MusicVideoEngine {
     /** What the loaded stream was asked for, so a failed high one can step down once. */
     private var loadedCap = 0
 
-    /** Videos whose held height wouldn't decode here, played at [AUTO_HEIGHT] instead. */
-    private val stepDown = HashSet<String>()
+    /** Videos stepped down after a decode/stream failure: the cap to stay at or under. */
+    private val stepDown = HashMap<String, Int>()
 
     private val _playing = MutableStateFlow(false)
 
@@ -258,8 +261,13 @@ object MusicVideoEngine {
                 }
             }
             // Above 1080p YouTube serves VP9 and AV1, which not every phone
-            // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
+            // decodes, and a modest phone can fail a 1080p picture outright
+            // while the audio plays on. Walk down the ladder (1080, 720,
+            // 480) before giving up, rather than one try at the top height.
+            val nextCap = LADDER.firstOrNull { it < loadedCap }
+            if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
+                stepDown[id] = nextCap
+                TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
                 load(id)
                 return
             }
@@ -402,8 +410,9 @@ object MusicVideoEngine {
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val held = _quality.value.held ?: return auto
-        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
+        val ceiling = stepDown[videoId]
+        val held = _quality.value.held ?: return if (ceiling != null) minOf(auto, ceiling) else auto
+        return if (ceiling != null) minOf(held, ceiling) else held
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -439,7 +448,6 @@ object MusicVideoEngine {
         unload()
         if (_unavailable.value == videoId) _unavailable.value = null
         loadedId = videoId
-        startWatchdog(videoId)
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
@@ -458,9 +466,13 @@ object MusicVideoEngine {
                 if (e.reason != StreamResolveException.Reason.NETWORK) {
                     noPicture += videoId
                     _unavailable.value = videoId
+                } else if (networkRetried.add(videoId)) {
+                    // A transient network failure is not a pictureless
+                    // video: ask once more before falling back to artwork.
+                    TrackLog.w(TAG, "video: resolve hit the network; retrying once", about = videoId)
+                    delay(1_500L)
+                    if (loadedId == null && surfaces.isNotEmpty()) load(videoId)
                 } else {
-                    // Artwork now rather than a spinner; the next surface
-                    // or track change asks again and clears this on load.
                     _unavailable.value = videoId
                 }
                 return@launch
@@ -494,6 +506,10 @@ object MusicVideoEngine {
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
+            // The first-frame clock starts at prepare, not at resolve:
+            // resolving on a slow connection is not a stuck picture, and
+            // timing it discarded a stream that was about to land.
+            startWatchdog(videoId)
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
             startSync()
@@ -512,7 +528,16 @@ object MusicVideoEngine {
             delay(FIRST_FRAME_TIMEOUT_MS)
             if (loadedId != videoId || _shownVideoId.value == videoId) return@launch
             if (surfaces.isEmpty()) return@launch
-            if (watchdogRetried.add(videoId)) {
+            val retries = watchdogRetried[videoId] ?: 0
+            val nextCap = LADDER.firstOrNull { it < loadedCap }
+            if (retries < LADDER.size && nextCap != null) {
+                watchdogRetried[videoId] = retries + 1
+                stepDown[videoId] = nextCap
+                TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
+                streams.remove(videoId)
+                load(videoId)
+            } else if (retries == 0) {
+                watchdogRetried[videoId] = 1
                 TrackLog.w(TAG, "video: no first frame; retrying with a fresh stream", about = videoId)
                 streams.remove(videoId)
                 load(videoId)
@@ -604,7 +629,10 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 15_000L
+    private const val FIRST_FRAME_TIMEOUT_MS = 20_000L
+
+    /** Heights to walk down when a picture will not decode or land. */
+    private val LADDER = listOf(720, 480)
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080
