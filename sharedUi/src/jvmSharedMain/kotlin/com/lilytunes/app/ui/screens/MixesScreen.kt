@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,12 +37,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.lilytunes.app.data.model.HEADER_ART_PX
 import com.lilytunes.app.data.model.KeyedMix
+import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.data.model.ShelfItem
 import com.lilytunes.app.data.model.UiState
 import com.lilytunes.app.sharedui.resources.Res
@@ -170,7 +176,7 @@ fun MixesScreen(
                                 )
                             }
                         }
-                        // A row of vinyl station cards per mood, its Supermix
+                        // A row of glass station cards per mood, its Supermix
                         // first — narrowed to the one mood when a genre chip
                         // is in force.
                         sections.moods
@@ -263,11 +269,15 @@ private fun StationGrid(
     ) {
         val columns = if (maxWidth >= WIDE_GRID_WIDTH) 4 else 2
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-            items.chunked(columns).forEach { row ->
+            // Only the top six stations are vinyl; everything below
+            // them is a plain square-artwork glass card, the original
+            // BitChord shape.
+            items.chunked(columns).forEachIndexed { rowIndex, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-                    row.forEach { item ->
+                    row.forEachIndexed { columnIndex, item ->
                         StationTile(
                             item = item,
+                            vinyl = rowIndex * columns + columnIndex < 6,
                             onClick = { onItemClick(item) },
                             onLongPress = onItemLongPress?.let { { it(item) } },
                             modifier = Modifier.weight(1f),
@@ -290,6 +300,7 @@ private fun StationGrid(
 @Composable
 private fun StationTile(
     item: ShelfItem,
+    vinyl: Boolean,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -298,14 +309,26 @@ private fun StationTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .background(glassCardBrush(), shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
             .padding(horizontal = 14.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        VinylArtwork(item.thumbnailUrl, 104.dp)
+        if (vinyl) {
+            VinylArtwork(item.thumbnailUrl, 104.dp)
+        } else {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Text(
             text = item.title,
@@ -361,9 +384,8 @@ private fun FeatureCarousel(
 }
 
 /**
- * One mix as a station card: vinyl artwork centred on a neutral card, name
- * and credit under it. The artwork's own colours stay inside the vinyl
- * label; the card itself carries no wash.
+ * One mix as a station card: square artwork on a glass card, name and
+ * credit under it, the original BitChord card shape.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -377,14 +399,25 @@ private fun FeatureCard(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .background(glassCardBrush(), shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        VinylArtwork(item.thumbnailUrl, 132.dp)
+        // Below the top six stations the cards go back to the original
+        // square artwork on a glass card; no vinyl down here.
+        AsyncImage(
+            model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
         Spacer(Modifier.height(14.dp))
         Text(
             text = item.title,
@@ -408,6 +441,24 @@ private fun FeatureCard(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/**
+ * The liquid-glass card fill below the vinyl stations: a translucent
+ * neutral with a bright top edge settling to a deeper foot, over the
+ * drifting background. A brush, not a backdrop capture, so a shelf of
+ * these costs nothing extra to draw.
+ */
+@Composable
+private fun glassCardBrush(): Brush {
+    val scheme = MaterialTheme.colorScheme
+    return Brush.verticalGradient(
+        listOf(
+            scheme.onBackground.copy(alpha = 0.10f),
+            scheme.surfaceVariant.copy(alpha = 0.42f),
+            scheme.surfaceVariant.copy(alpha = 0.30f),
+        ),
+    )
 }
 
 /**

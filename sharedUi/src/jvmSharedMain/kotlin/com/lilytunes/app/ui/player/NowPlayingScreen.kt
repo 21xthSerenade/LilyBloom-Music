@@ -2638,7 +2638,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
-                                    wavy = true,
+                                    wavy = false,
                                     isPlaying = isPlaying,
                                 ) {
                                     PlaybackQualityLabel(
@@ -4633,7 +4633,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // ---- Bottom: previous, wavy progress, next, then toggles ----
+                    // ---- Bottom: previous, progress, next, then toggles ----
                     // One block, measured at its natural height and pinned to the foot
                     // of the player. Whatever is left over above it is the artwork's,
                     // which is what keeps this row of controls in the same place on
@@ -4699,7 +4699,7 @@ fun NowPlayingScreen(
                             )
                         }
                     }
-                    // Previous, the wavy progress bar, next — at the foot of
+                    // Previous, the progress bar, next — at the foot of
                     // the player, where the volume bar used to be. No volume
                     // bar in any layout now; the level is hardware keys, the
                     // system panel and the output sheet. Play/pause is up in
@@ -4732,7 +4732,7 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
-                            wavy = true,
+                            wavy = false,
                             isPlaying = isPlaying,
                         ) {
                             PlaybackQualityLabel(
@@ -4754,19 +4754,23 @@ fun NowPlayingScreen(
                     }
                     }
                 }
-                // Star + ⋯, top-right corner over the sleeve's corner.
+                // Star + ⋯, top-right, on the caption line above the sleeve.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .zIndex(2f)
+                            // Centred on the "Playing from" caption's line
+                            // in the top strip, clear of the artwork below
+                            // it. The 38dp discs centre 19dp down, the
+                            // caption sits at the strip's foot, so the row
+                            // starts just under the status bar.
                             .padding(
-                                top = statusBarTop + topStrip + 6.dp,
+                                top = statusBarTop + 5.dp,
                                 end = PLAYER_GUTTER - 8.dp,
                             )
                             .graphicsLayer { alpha = spotifyChromeAlpha },
                     ) {
-                        // Star and ⋯ in the top-right corner, slightly larger
-                            // than they were beside the credits. Guests get no
+                        // Star and ⋯ in the top-right corner, on the caption line. Guests get no
                             // star, since there's no account to record it
                             // against — except on a local file or a finished
                             // download, whose star is the device's own Liked
@@ -4783,10 +4787,10 @@ fun NowPlayingScreen(
                                         active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                         showDisc = true,
-                                        iconSize = 28.dp,
-                                        modifier = Modifier.size(44.dp),
+                                        iconSize = 24.dp,
+                                        modifier = Modifier.size(38.dp),
                                     )
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(8.dp))
                                 }
                                 // While the lyrics are up the menu glyph becomes the share
                                 // entry: the same pick mode a long-press on a line opens,
@@ -4827,9 +4831,9 @@ fun NowPlayingScreen(
                                     } else {
                                         Haptic.Tap
                                     },
-                                    modifier = Modifier.size(44.dp).menuAnchor(),
+                                    modifier = Modifier.size(38.dp).menuAnchor(),
                                     showDisc = true,
-                                    iconSize = 28.dp,
+                                    iconSize = 24.dp,
                                 )
                             }
                     }

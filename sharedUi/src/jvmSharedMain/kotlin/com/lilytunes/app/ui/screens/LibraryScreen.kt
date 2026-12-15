@@ -385,7 +385,9 @@ private val PRIMARY_LINK_IDS = setOf("local:downloads", "local:all", "local:cach
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
     val tiles = links.filter { it.item.browseId in PRIMARY_LINK_IDS }
     val rows = links.filter { it.item.browseId !in PRIMARY_LINK_IDS }
-    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 24.dp)) {
+    // Breathing room under the stats strip and Replay cards above, so
+    // the tiles do not sit stuck to them.
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 18.dp, bottom = 24.dp)) {
         tiles.chunked(2).forEach { rowLinks ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),

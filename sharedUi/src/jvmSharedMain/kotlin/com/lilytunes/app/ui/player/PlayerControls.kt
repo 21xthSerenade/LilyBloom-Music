@@ -755,15 +755,23 @@ internal fun PlayerPlayPauseButton(
         reduceMotion = reduceAnimation,
     )
     if (isLoading) {
-        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.16f), CircleShape)
+                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
         }
     } else {
         TransportGlyph(
             icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
             contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-            size = 40.dp,
+            size = 30.dp,
             touchSize = 52.dp,
+            disc = true,
             onClick = onPlayPause,
             haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
             playPauseMotion = playPauseMotion,
@@ -791,8 +799,14 @@ internal fun ProgressTransportRow(
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        // Top, not centre: the scrubber column carries its time labels
+        // under the bar, so centring on the column sat the glyphs below
+        // the bar's own line. Each glyph is lifted so its centre lands
+        // on the bar (the bar's touch box is 34dp, centred at 17dp; the
+        // 46dp glyph box centres at 23dp, hence the 6dp lift).
+        verticalAlignment = Alignment.Top,
     ) {
+        Box(Modifier.offset(y = (-6).dp)) {
         TransportGlyph(
             icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
@@ -805,7 +819,11 @@ internal fun ProgressTransportRow(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
+        }
+        Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) { scrubber() }
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.offset(y = (-6).dp)) {
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
@@ -817,6 +835,7 @@ internal fun ProgressTransportRow(
             haptic = Haptic.SkipNext,
             skipMotion = nextMotion,
         )
+        }
     }
 }
 
@@ -1330,6 +1349,8 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    /** A visible circle behind the glyph, the title-row play/pause. */
+    disc: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -1341,6 +1362,13 @@ private fun TransportGlyph(
     Box(
         modifier = Modifier
             .size(touchSize)
+            .then(
+                if (disc) Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                else Modifier,
+            )
             .then(
                 if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
