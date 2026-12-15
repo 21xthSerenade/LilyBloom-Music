@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="banner.webp" alt="LilyTunes" width="720" />
+<img src="banner.jpg" alt="LilyTunes" width="720" />
 
 ### Aesthetic YouTube Music client with an AI assistant built in
 
