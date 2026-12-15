@@ -1679,4 +1679,23 @@
     <string name="disable_artist_video_subtitle">アーティストページとホームのトップピックで、ループ動画の代わりに静止画を表示します</string>
     <string name="keep_screen_on">画面をオンのままにする</string>
     <string name="keep_screen_on_subtitle">再生画面を開いている間は画面をオンのままにします。端末のスリープ設定は変わりません</string>
+    <string name="app_icon_lily_1">リリー ティール</string>
+    <string name="app_icon_lily_2">リリー ピンク</string>
+    <string name="app_icon_lily_3">リリー ブルー</string>
+    <string name="app_icon_lily_4">リリー サンセット</string>
+    <string name="app_icon_lily_5">リリー エメラルド</string>
+    <string name="app_icon_lily_6">リリー ラベンダー</string>
+    <string name="app_icon_lily_7">リリー ブラック</string>
+    <string name="app_icon_lily_8">リリー ゴールド</string>
+    <string name="app_icon_lily_9">リリー レッド</string>
+    <string name="app_icon_lily_10">リリー ミント</string>
+    <string name="app_icon_lily_11">リリー インディゴ</string>
+    <string name="lyrics_share_apple_canvas">Apple</string>
+    <string name="lyrics_share_spotify_canvas">Spotify</string>
+    <string name="pipeline_pcm_data_rate">PCMデータレート</string>
+    <string name="search_source_youtube">YouTube</string>
+    <string name="spotify_import_language_hint">例：パンジャブ語、マラーティー語、韓国語…</string>
+    <string name="spotify_import_language_preference">言語の好み</string>
+    <string name="vinyl_artwork">レコード風アートワーク</string>
+    <string name="vinyl_artwork_subtitle">再生画面のカバーを、曲の再生中に回転する丸いレコードとして表示します</string>
 </resources>
