@@ -1075,7 +1075,7 @@ fun NowPlayingScreen(
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
     val videoUnavailable by PlayerPlatform.host.musicVideoUnavailable.collectAsStateWithLifecycle()
-    val videoMode = showsMusicVideo(song) && videoUnavailable != song.videoId
+    val videoMode = showsMusicVideo(song) && song.videoId !in videoUnavailable
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
@@ -1524,7 +1524,8 @@ fun NowPlayingScreen(
     // still the system/cast/DAC one, reached by hardware keys and the
     // output sheet, just not drawn here.
     val reduceAnimationForVinyl by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val vinylRotation = remember { Animatable(0f) }
+    val vinylDock = LocalPlayerDock.current
+    val vinylRotation = remember { Animatable(vinylDock?.vinylAngle ?: 0f) }
     LaunchedEffect(vinylSleeve, isPlaying, reduceAnimationForVinyl) {
         if (vinylSleeve && isPlaying && !reduceAnimationForVinyl) {
             while (true) {
@@ -3550,9 +3551,19 @@ fun NowPlayingScreen(
                         // the pair sits centred while the queue is closed — in whatever
                         // the controls couldn't take, which on all but the tallest
                         // screens is nothing.
-                        val groupTop = (
-                            maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
-                            ).coerceAtLeast(0.dp) / 2
+                        // No lyrics preview: anchor the block to the bottom so
+                        // the title/artist/play-pause row stays exactly where
+                        // it sits with lyrics, and only the artwork grows
+                        // (upward into the freed band). Centring lifted the
+                        // whole credits row whenever lyrics were unavailable.
+                        val groupTop = if (lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation) {
+                            (maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT)
+                                .coerceAtLeast(0.dp)
+                        } else {
+                            (
+                                maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
+                                ).coerceAtLeast(0.dp) / 2
+                        }
                         // Functions of the collapse, called at placement and measure
                         // — see [p]. Composition never reads them.
                         fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
@@ -3839,10 +3850,15 @@ fun NowPlayingScreen(
                                     translationX = swipeSettle.value * (1f - p()) * (1f - share) * t
                                     // The disc turns with the cover inside its
                                     // circular clip; let go of as it collapses to
-                                    // the header thumbnail or docks to the mini
-                                    // player, neither of which is a disc here.
+                                    // the header thumbnail. Docking keeps the
+                                    // angle (the mini cover is the same disc):
+                                    // unwinding it to zero on the way down and
+                                    // handing over to the mini player's own
+                                    // frozen angle was the flash on minimise.
                                     rotationZ = if (vinylSleeve) {
-                                        vinylRotation.value * (1f - p()) * t
+                                        val angle = vinylRotation.value * (1f - p())
+                                        dock?.vinylAngle = angle
+                                        angle
                                     } else {
                                         0f
                                     }

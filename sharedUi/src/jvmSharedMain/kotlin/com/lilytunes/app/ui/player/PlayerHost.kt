@@ -99,7 +99,7 @@ interface PlayerHost {
      * so the player falls back to the still artwork instead of a black
      * loading box forever. Null while nothing has been given up on.
      */
-    val musicVideoUnavailable: StateFlow<String?> get() = NoVideoUnavailable
+    val musicVideoUnavailable: StateFlow<Set<String>> get() = NoVideoUnavailable
 
     /** Holds the picture at [height] from now on, or lets it choose with null. Remembered. */
     fun setMusicVideoQuality(height: Int?) = Unit
@@ -199,7 +199,7 @@ private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 
-private val NoVideoUnavailable = MutableStateFlow<String?>(null)
+private val NoVideoUnavailable = MutableStateFlow<Set<String>>(emptySet())
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

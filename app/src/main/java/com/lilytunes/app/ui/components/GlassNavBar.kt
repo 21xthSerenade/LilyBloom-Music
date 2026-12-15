@@ -431,6 +431,7 @@ private fun GlassNowPlaying(
                         isPlaying = isPlaying,
                         animationsActive = animationsActive,
                         reduceMotion = reduceAnimation,
+                        dock = dock,
                     )
                 }
                 if (showsPicture) {

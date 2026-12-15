@@ -30,6 +30,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
@@ -148,7 +150,7 @@ object MusicVideoEngine {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
                 noPicture.clear()
                 watchdogRetried.clear()
-                _unavailable.value = null
+                _unavailable.value = emptySet()
                 streams.clear()
                 refused.clear()
                 refresh()
@@ -174,10 +176,10 @@ object MusicVideoEngine {
     /** The surface the last frame was drawn to. */
     internal val frameOn: StateFlow<TextureView?> = _frameOn.asStateFlow()
 
-    private val _unavailable = MutableStateFlow<String?>(null)
+    private val _unavailable = MutableStateFlow<Set<String>>(emptySet())
 
     /** The video given up on, so the player shows artwork instead of loading forever. */
-    val unavailable: StateFlow<String?> = _unavailable.asStateFlow()
+    val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
 
     private val _quality = MutableStateFlow(MusicVideoQualityUi())
 
@@ -278,7 +280,7 @@ object MusicVideoEngine {
     /** No picture for [id]: remember it and tell the player to show artwork. */
     private fun giveUp(id: String) {
         noPicture += id
-        _unavailable.value = id
+        _unavailable.value = _unavailable.value + id
         unload()
     }
 
@@ -313,20 +315,7 @@ object MusicVideoEngine {
             _frameOn.value = null
             exo.setVideoTextureView(view)
             repaint()
-            // A decoder already playing may not re-fire onRenderedFirstFrame
-            // for a surface it was handed mid-stream; without this the new
-            // surface stays alpha 0 behind the loading backdrop forever
-            // while frames land on it. If it is plainly playing a sized
-            // video a beat later, the frame is on this view.
-            scope.launch {
-                delay(900L)
-                if (top() === view && _frameOn.value == null && loadedId != null &&
-                    exo.isPlaying && exo.videoSize.width > 0
-                ) {
-                    _frameOn.value = view
-                    _shownVideoId.value = loadedId
-                }
-            }
+            markFrameWhenReady(view, exo)
         }
         refresh()
         return release@{
@@ -338,6 +327,7 @@ object MusicVideoEngine {
             if (next != null) {
                 exo.setVideoTextureView(next)
                 repaint()
+                markFrameWhenReady(next, exo)
             } else {
                 exo.clearVideoTextureView(view)
                 releaseJob = scope.launch {
@@ -348,7 +338,44 @@ object MusicVideoEngine {
         }
     }
 
-    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+    /**
+     * A decoder handed a new surface mid-stream may not re-fire
+     * onRenderedFirstFrame; without this the new surface stays alpha 0
+     * behind the loading backdrop while frames land on it. Poll briefly
+     * (buffering at hand-off is normal, so one 900ms guess missed it) and
+     * mark the frame once the player is plainly ready with a sized video.
+     */
+    private fun markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
+        scope.launch {
+            repeat(20) {
+                delay(300L)
+                if (top() !== view || _frameOn.value === view || loadedId == null) return@launch
+                if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
+                    _frameOn.value = view
+                    _shownVideoId.value = loadedId
+                    watchdogJob?.cancel()
+                    return@launch
+                }
+            }
+        }
+    }
+
+    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(
+        context,
+        // Decoder fallback: a hardware VP9 decoder that fails to initialise
+        // on a modest phone otherwise leaves a black fetching box while the
+        // audio plays; falling back to software at 720p lands a frame.
+        DefaultRenderersFactory(context).setEnableDecoderFallback(true),
+    )
+        // Small buffers: this is a silent picture following the audio clock,
+        // not a standalone video. The default 50s buffer target keeps it
+        // fetching long before the first frame is allowed out.
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build(),
+        )
         .build()
         .apply {
             volume = 0f
@@ -362,7 +389,9 @@ object MusicVideoEngine {
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
         val exo = player ?: return
-        if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE) {
+        if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE &&
+            _shownVideoId.value == loadedId
+        ) {
             exo.seekTo(exo.currentPosition)
         }
     }
@@ -446,10 +475,14 @@ object MusicVideoEngine {
 
     private fun load(videoId: String) {
         unload()
-        if (_unavailable.value == videoId) _unavailable.value = null
+        if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
         loadedId = videoId
         val cap = capFor(videoId)
         loadedCap = cap
+        // The watchdog covers resolve as well as decode: a resolve that
+        // hangs otherwise left the player fetching forever, with no
+        // fallback, while the audio played on.
+        startWatchdog(videoId)
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
@@ -465,7 +498,7 @@ object MusicVideoEngine {
                 // failure is asked again on the next surface or track change.
                 if (e.reason != StreamResolveException.Reason.NETWORK) {
                     noPicture += videoId
-                    _unavailable.value = videoId
+                    _unavailable.value = _unavailable.value + videoId
                 } else if (networkRetried.add(videoId)) {
                     // A transient network failure is not a pictureless
                     // video: ask once more before falling back to artwork.
@@ -473,7 +506,7 @@ object MusicVideoEngine {
                     delay(1_500L)
                     if (loadedId == null && surfaces.isNotEmpty()) load(videoId)
                 } else {
-                    _unavailable.value = videoId
+                    _unavailable.value = _unavailable.value + videoId
                 }
                 return@launch
             } catch (e: Exception) {
@@ -482,7 +515,7 @@ object MusicVideoEngine {
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 if (loadedId == videoId) {
                     loadedId = null
-                    _unavailable.value = videoId
+                    _unavailable.value = _unavailable.value + videoId
                 }
                 return@launch
             }
@@ -490,7 +523,7 @@ object MusicVideoEngine {
             // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 noPicture += videoId
-                _unavailable.value = videoId
+                _unavailable.value = _unavailable.value + videoId
                 loadedId = null
                 return@launch
             }
@@ -510,10 +543,6 @@ object MusicVideoEngine {
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
-            // The first-frame clock starts at prepare, not at resolve:
-            // resolving on a slow connection is not a stuck picture, and
-            // timing it discarded a stream that was about to land.
-            startWatchdog(videoId)
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
             startSync()
@@ -536,6 +565,7 @@ object MusicVideoEngine {
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             if (retries < LADDER.size && nextCap != null) {
                 watchdogRetried[videoId] = retries + 1
+                loadedProfile?.let { refused.getOrPut(videoId) { HashSet() } += it }
                 stepDown[videoId] = nextCap
                 TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
                 streams.remove(videoId)
@@ -642,7 +672,7 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 15_000L
+    private const val FIRST_FRAME_TIMEOUT_MS = 20_000L
 
     /** Heights to walk down when a picture will not decode or land. */
     private val LADDER = listOf(720, 480)

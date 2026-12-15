@@ -57,6 +57,14 @@ class PlayerDock {
     var attached by mutableStateOf(false)
         internal set
 
+    /**
+     * The vinyl disc's angle, shared by the sleeve and the mini cover so the
+     * hand-off between them does not snap the artwork to a different turn
+     * (the flash on minimise). Written from the sleeve's layer, read by the
+     * mini cover when it takes over.
+     */
+    var vinylAngle by mutableFloatStateOf(0f)
+
     /** Reported by the mini player's cover whenever it is placed. */
     fun reportMiniArt(coordinates: LayoutCoordinates, corner: Dp) {
         miniArt = coordinates

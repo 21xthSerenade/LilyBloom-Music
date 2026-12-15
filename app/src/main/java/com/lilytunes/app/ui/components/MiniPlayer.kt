@@ -470,6 +470,7 @@ fun MiniPlayer(
                         isPlaying = isPlaying,
                         animationsActive = animationsActive,
                         reduceMotion = reduceAnimation,
+                        dock = dock,
                     )
                 }
                 // A music video keeps playing in the cover's place, cropped to
@@ -616,9 +617,13 @@ internal fun MiniPlayerVinylArt(
     isPlaying: Boolean,
     animationsActive: Boolean,
     reduceMotion: Boolean,
+    dock: PlayerDock? = null,
 ) {
-    val rotation = remember { Animatable(0f) }
+    val rotation = remember { Animatable(dock?.vinylAngle ?: 0f) }
     LaunchedEffect(isPlaying, animationsActive, reduceMotion) {
+        // Taking over from the full player's sleeve: continue at its angle
+        // instead of this disc's frozen one, or the artwork snaps on landing.
+        if (animationsActive && dock != null) rotation.snapTo(dock.vinylAngle)
         if (isPlaying && animationsActive && !reduceMotion) {
             // One revolution every eight seconds, continuing from whatever
             // angle a pause left it at.
@@ -639,7 +644,10 @@ internal fun MiniPlayerVinylArt(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = rotation.value },
+                .graphicsLayer {
+                    rotationZ = rotation.value
+                    dock?.vinylAngle = rotation.value
+                },
         ) {
             MiniPlayerArtwork(song, autoMixArtwork)
             Canvas(Modifier.fillMaxSize()) {
