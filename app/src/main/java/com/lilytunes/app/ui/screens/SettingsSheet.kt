@@ -152,7 +152,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.lilytunes.app.ui.components.PillSegmentedControl
-import com.lilytunes.app.assistant.AiAssistantServer
 import com.lilytunes.app.ui.components.isGlassSupported
 import com.lilytunes.app.ui.components.lightweightLiquidGlass
 import com.lilytunes.app.ui.components.liquidGlassRim
@@ -217,6 +216,8 @@ fun SettingsScreen(
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
+    /** Opens the full-screen AI Assistant setup page. */
+    onAiAssistant: () -> Unit = {},
     onWearOs: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
@@ -515,11 +516,7 @@ fun SettingsScreen(
                     .takeIf { party.inParty && it > 1 }?.toString(),
                 onListenTogether = onListenTogether,
             )
-            var showAiSetup by remember { mutableStateOf(false) }
-            SettingsAiAssistantCard(onClick = { showAiSetup = true })
-            if (showAiSetup) {
-                SettingsAiAssistantDialog(onDismiss = { showAiSetup = false })
-            }
+            SettingsAiAssistantCard(onClick = onAiAssistant)
 
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
@@ -2850,7 +2847,7 @@ private fun SettingsProfileCard(
         }
         Chevron()
     }
-    RowDivider()
+    RowDivider(fullWidth = true)
     SettingsRow(
         icon = SfIcons.Groups,
         title = stringResource(R.string.listen_together),
@@ -2868,30 +2865,31 @@ private fun SettingsAiAssistantCard(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET, vertical = 4.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .liquidGlassRim(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF39C5BB).copy(alpha = 0.22f),
-                        Color(0xFF7C4DFF).copy(alpha = 0.22f),
-                    ),
-                ),
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(28.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
             )
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+            .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         Box(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                    CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_lily_black),
+                painter = painterResource(
+                    if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(36.dp),
             )
@@ -2904,7 +2902,7 @@ private fun SettingsAiAssistantCard(onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = "Ask Muse or Gemini to play, pause and skip by voice",
+                text = "Connect Muse via MCP, or control playback with Gemini by voice",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2913,89 +2911,12 @@ private fun SettingsAiAssistantCard(onClick: () -> Unit) {
             modifier = Modifier
                 .size(10.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF39C5BB)),
+                .background(MaterialTheme.colorScheme.onSurfaceVariant),
         )
         Spacer(Modifier.width(8.dp))
         Chevron()
     }
 }
-
-/**
- * AI Assistant setup: pairing token with copy, server status on port 8766,
- * an on/off toggle, and how to drive playback by voice through Muse.
- */
-@Composable
-private fun SettingsAiAssistantDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val token = remember(context) { AiAssistantServer.token(context) }
-    var enabled by remember(context) { mutableStateOf(AiAssistantServer.isEnabled(context)) }
-    val running by AiAssistantServer.running.collectAsStateWithLifecycle()
-    var copied by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("AI Assistant") },
-        text = {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = if (running) "Server running" else "Server stopped",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = "Port ${AiAssistantServer.PORT} · token-guarded",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IosSwitch(
-                        checked = enabled,
-                        onCheckedChange = { value ->
-                            enabled = value
-                            AiAssistantServer.setEnabled(context, value)
-                        },
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "Pairing token",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = token,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                TextButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("LilyTunes AI token", token))
-                        copied = true
-                    },
-                ) {
-                    Text(if (copied) "Copied" else "Copy token")
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Give this token to Muse once to pair. Then swipe from " +
-                        "the bottom corner to open Muse and say, for example, " +
-                        "\"putar lagu berikutnya\", \"pause\", or \"putar Fujii Kaze\". " +
-                        "Commands reach LilyTunes on port ${AiAssistantServer.PORT} " +
-                        "over your Tailscale or local network.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
-        },
-    )
-}
-
 
 /** About LilyTunes: banner, developer, socials, license and credits. */
 @Composable
@@ -3158,9 +3079,9 @@ internal fun SettingsGroup(
 }
 
 @Composable
-internal fun RowDivider() {
+internal fun RowDivider(fullWidth: Boolean = false) {
     HorizontalDivider(
-        modifier = Modifier.padding(start = TEXT_INSET),
+        modifier = if (fullWidth) Modifier else Modifier.padding(start = TEXT_INSET),
         thickness = 0.5.dp,
         color = MaterialTheme.colorScheme.outline,
     )

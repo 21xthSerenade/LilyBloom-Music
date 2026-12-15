@@ -275,12 +275,13 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     .clickable { onClick(link.item) }
                     .padding(horizontal = 16.dp),
             ) {
-                // Each folder's glyph in its own pastel disc.
+                // Each folder's glyph in a neutral disc, same as Settings tiles.
                 Box(
                     modifier = Modifier
                         .size(LINK_ICON_DISC_SIZE)
                         .clip(CircleShape)
-                        .background(LINK_PASTELS[index % LINK_PASTELS.size], CircleShape),
+                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f), CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (link.logo != null) {
@@ -296,7 +297,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                         Icon(
                             imageVector = link.icon,
                             contentDescription = null,
-                            tint = Color(0xFF1C1C1E),
+                            tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(LINK_ICON_SIZE),
                         )
                     }
@@ -333,10 +334,6 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
 
 private val LINK_ICON_SIZE = 24.dp
 private val LINK_ICON_DISC_SIZE = 48.dp
-private val LINK_PASTELS = listOf(
-    Color(0xFFBFE8E2), Color(0xFFF6D8E8), Color(0xFFDCD2FF),
-    Color(0xFFFBE3B9), Color(0xFFD6F2D0), Color(0xFFCDE7FF),
-)
 private val LINK_ICON_GAP = 14.dp
 
 /** Every Library card's corner: shelves, grid and the folder list alike. */

@@ -323,10 +323,10 @@ fun SearchScreen(
                                 "Top hits", "New releases", "Chill",
                                 "Workout", "Focus", "Party",
                             )
-                            val pastels = listOf(
-                                Color(0xFFBFE8E2), Color(0xFFF6D8E8), Color(0xFFDCD2FF),
-                                Color(0xFFFBE3B9), Color(0xFFD6F2D0), Color(0xFFCDE7FF),
-                            )
+                            // Neutral glass, same family as every other card:
+                            // no pastel tiles.
+                            val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                            val cardBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
                             trending.chunked(2).forEachIndexed { rowIndex, rowTerms ->
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -338,7 +338,8 @@ fun SearchScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(24.dp))
-                                                .background(pastels[rank % pastels.size])
+                                                .background(cardColor)
+                                                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
                                                 .clickable { onSuggestionClick(term) }
                                                 .padding(horizontal = 16.dp, vertical = 18.dp),
                                         ) {
@@ -346,12 +347,12 @@ fun SearchScreen(
                                                 Text(
                                                     text = "${rank + 1}",
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = Color(0xFF1C1C1E).copy(alpha = 0.55f),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                                 Text(
                                                     text = term,
                                                     style = MaterialTheme.typography.titleMedium,
-                                                    color = Color(0xFF1C1C1E),
+                                                    color = MaterialTheme.colorScheme.onBackground,
                                                 )
                                             }
                                         }
