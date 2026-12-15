@@ -413,7 +413,9 @@ object MusicVideoEngine {
             return
         }
         if (song.videoId == loadedId) {
-            startSync()
+            // Mini player caps at 144p; expanding to the full player
+            // reloads at the full cap, minimising drops back down.
+            if (capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
             return
         }
         load(song.videoId)
@@ -437,6 +439,9 @@ object MusicVideoEngine {
 
     /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
+        // Only the mini player (priority 0) is showing: 144p is plenty
+        // for a thumbnail-sized picture and decodes on any phone.
+        if (surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) return MINI_HEIGHT
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
         val ceiling = stepDown[videoId]
@@ -681,6 +686,7 @@ object MusicVideoEngine {
     // 720p by default: 1080p VP9 software-decodes too slowly on modest
     // phones to land a first frame; the quality picker can still raise it.
     private const val AUTO_HEIGHT = 720
+    private const val MINI_HEIGHT = 144
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 

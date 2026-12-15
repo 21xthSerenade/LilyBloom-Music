@@ -66,6 +66,7 @@ import com.lilytunes.app.ui.components.thumbnailBorder
 import com.lilytunes.app.ui.haptics.Haptic
 import com.lilytunes.app.ui.haptics.rememberHaptics
 import com.lilytunes.app.playback.MusicOnlyPlayback
+import com.lilytunes.app.ui.player.MusicVideoEngine
 import com.lilytunes.app.ui.player.PlayerDock
 import com.lilytunes.app.ui.player.PlayerSkipGlyph
 import com.lilytunes.app.ui.player.PlayerSkipMotion
@@ -449,7 +450,8 @@ fun MiniPlayer(
         ) {
             // A music video plays here at its own 16:9, as the web player's
             // mini player does, rather than cropped into the square cover.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId) && song.videoId !in videoUnavailable
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
                 label = "miniArtWidth",

@@ -64,6 +64,7 @@ import com.lilytunes.app.ui.components.floatingtabbar.FloatingTabBarScrollConnec
 import com.lilytunes.app.ui.haptics.Haptic
 import com.lilytunes.app.ui.haptics.rememberHaptics
 import com.lilytunes.app.playback.MusicOnlyPlayback
+import com.lilytunes.app.ui.player.MusicVideoEngine
 import com.lilytunes.app.ui.player.PlayerDock
 import com.lilytunes.app.ui.player.rememberPlayerSkipMotion
 import com.lilytunes.app.ui.player.PlayerPlayPauseGlyph
@@ -402,7 +403,8 @@ private fun GlassNowPlaying(
         ) {
             // A music video plays in the cover's place at its own 16:9, as in
             // the floating mini player; the full player takes it over when up.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId) && song.videoId !in videoUnavailable
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
                 label = "glassMiniArtWidth",

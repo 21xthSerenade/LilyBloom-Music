@@ -3557,7 +3557,7 @@ fun NowPlayingScreen(
                         // (upward into the freed band). Centring lifted the
                         // whole credits row whenever lyrics were unavailable.
                         val groupTop = if (lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation) {
-                            (maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT)
+                            (maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT - 28.dp)
                                 .coerceAtLeast(0.dp)
                         } else {
                             (
