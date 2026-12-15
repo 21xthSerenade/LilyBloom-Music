@@ -108,6 +108,10 @@ object MusicVideoEngine {
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
     private var loadJob: Job? = null
+    private var watchdogJob: Job? = null
+
+    /** Videos already retried once by the first-frame watchdog. */
+    private val watchdogRetried = HashSet<String>()
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
     private var lastSeekAt = 0L
@@ -140,6 +144,8 @@ object MusicVideoEngine {
         scope.launch {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
                 noPicture.clear()
+                watchdogRetried.clear()
+                _unavailable.value = null
                 streams.clear()
                 refused.clear()
                 refresh()
@@ -164,6 +170,11 @@ object MusicVideoEngine {
 
     /** The surface the last frame was drawn to. */
     internal val frameOn: StateFlow<TextureView?> = _frameOn.asStateFlow()
+
+    private val _unavailable = MutableStateFlow<String?>(null)
+
+    /** The video given up on, so the player shows artwork instead of loading forever. */
+    val unavailable: StateFlow<String?> = _unavailable.asStateFlow()
 
     private val _quality = MutableStateFlow(MusicVideoQualityUi())
 
@@ -210,6 +221,8 @@ object MusicVideoEngine {
         override fun onRenderedFirstFrame() {
             _frameOn.value = top()
             _shownVideoId.value = loadedId
+            loadedId?.let { watchdogRetried.remove(it) }
+            watchdogJob?.cancel()
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -250,9 +263,15 @@ object MusicVideoEngine {
                 load(id)
                 return
             }
-            noPicture += id
-            unload()
+            giveUp(id)
         }
+    }
+
+    /** No picture for [id]: remember it and tell the player to show artwork. */
+    private fun giveUp(id: String) {
+        noPicture += id
+        _unavailable.value = id
+        unload()
     }
 
     /** The app's MediaController, whose position the picture follows. Main thread. */
@@ -286,6 +305,20 @@ object MusicVideoEngine {
             _frameOn.value = null
             exo.setVideoTextureView(view)
             repaint()
+            // A decoder already playing may not re-fire onRenderedFirstFrame
+            // for a surface it was handed mid-stream; without this the new
+            // surface stays alpha 0 behind the loading backdrop forever
+            // while frames land on it. If it is plainly playing a sized
+            // video a beat later, the frame is on this view.
+            scope.launch {
+                delay(900L)
+                if (top() === view && _frameOn.value == null && loadedId != null &&
+                    exo.isPlaying && exo.videoSize.width > 0
+                ) {
+                    _frameOn.value = view
+                    _shownVideoId.value = loadedId
+                }
+            }
         }
         refresh()
         return release@{
@@ -404,7 +437,9 @@ object MusicVideoEngine {
 
     private fun load(videoId: String) {
         unload()
+        if (_unavailable.value == videoId) _unavailable.value = null
         loadedId = videoId
+        startWatchdog(videoId)
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
@@ -420,19 +455,30 @@ object MusicVideoEngine {
                 // Settled until something changes it: the age gate by a sign-in
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
-                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
+                if (e.reason != StreamResolveException.Reason.NETWORK) {
+                    noPicture += videoId
+                    _unavailable.value = videoId
+                } else {
+                    // Artwork now rather than a spinner; the next surface
+                    // or track change asks again and clears this on load.
+                    _unavailable.value = videoId
+                }
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                if (loadedId == videoId) loadedId = null
+                if (loadedId == videoId) {
+                    loadedId = null
+                    _unavailable.value = videoId
+                }
                 return@launch
             }
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 noPicture += videoId
+                _unavailable.value = videoId
                 loadedId = null
                 return@launch
             }
@@ -454,6 +500,29 @@ object MusicVideoEngine {
         }
     }
 
+    /**
+     * First-frame watchdog: a picture that has not landed in time is asked
+     * for once more with a fresh stream (a refused or stale URL is the
+     * usual cause), then given up on so the artwork comes back instead of
+     * a black loading box for the whole song.
+     */
+    private fun startWatchdog(videoId: String) {
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch {
+            delay(FIRST_FRAME_TIMEOUT_MS)
+            if (loadedId != videoId || _shownVideoId.value == videoId) return@launch
+            if (surfaces.isEmpty()) return@launch
+            if (watchdogRetried.add(videoId)) {
+                TrackLog.w(TAG, "video: no first frame; retrying with a fresh stream", about = videoId)
+                streams.remove(videoId)
+                load(videoId)
+            } else {
+                TrackLog.w(TAG, "video: no first frame after retry; showing artwork", about = videoId)
+                giveUp(videoId)
+            }
+        }
+    }
+
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val (stream, askedFor, at) = streams[videoId] ?: return null
         if (askedFor != cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
@@ -464,6 +533,8 @@ object MusicVideoEngine {
     }
 
     private fun unload() {
+        watchdogJob?.cancel()
+        watchdogJob = null
         loadJob?.cancel()
         loadJob = null
         syncJob?.cancel()
@@ -531,6 +602,9 @@ object MusicVideoEngine {
 
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
+
+    /** How long a picture gets to land its first frame before the watchdog acts. */
+    private const val FIRST_FRAME_TIMEOUT_MS = 15_000L
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080
