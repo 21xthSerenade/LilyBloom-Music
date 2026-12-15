@@ -146,18 +146,12 @@ class PoTokenGenerator(
                 return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
             }
         }
-        // A minted token outside the expected decoded size is rejected by
-        // the web clients as unavailable (seen at 92 bytes against an
-        // expected 110-128): remint once on a fresh BotGuard page rather
-        // than handing InnerTubeX a token it will refuse. Sizes only in
-        // the log, never token values.
+        // The two bindings legitimately differ in size: the visitor-bound
+        // player token is several hundred bytes and the video-bound
+        // streaming token around ninety. Beta9 treated both as if they
+        // should be 110-128 and reminted forever; log sizes only, never
+        // token values, and hand InnerTubeX what BotGuard minted.
         val sizes = listOf(streamingPot, playerPot).map { decodedSize(it) }
-        if (sizes.any { it !in 110..128 }) {
-            TrackLog.w(TAG, "PO token size outside expected 110-128: $sizes")
-            if (!hasBeenRecreated) {
-                return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
-            }
-        }
         TrackLog.d(TAG, "PO token generated successfully sizes=$sizes")
         return PoTokenResult(
             playerRequestPoToken = streamingPot,

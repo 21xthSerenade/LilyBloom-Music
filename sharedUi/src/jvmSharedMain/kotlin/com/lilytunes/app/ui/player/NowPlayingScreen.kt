@@ -3577,7 +3577,11 @@ fun NowPlayingScreen(
                                 roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
                                 maxHeight - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
                             ).coerceAtLeast(THUMB_SIZE)
-                            val refSlack = (roomy - refArt - ART_TITLE_GAP - refBase - HEADER_HEIGHT)
+                            val refWantArt = minOf(
+                                maxWidth,
+                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
+                            )
+                            val refSlack = (roomy - refWantArt - ART_TITLE_GAP - refBase - HEADER_HEIGHT)
                                 .coerceAtLeast(0.dp)
                             val refBlock = LYRICS_PREVIEW_HEIGHT +
                                 refSlack.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX) + ART_TITLE_GAP
@@ -3588,6 +3592,34 @@ fun NowPlayingScreen(
                             refGroupTop + refArt + ART_TITLE_GAP + refBlock
                         } else {
                             null
+                        }
+                        // Reference with-lyrics title top from roomy alone:
+                        // roomy is invariant under controlSpread, so this
+                        // never drifts while the spread steps between its
+                        // lyrics and no-lyrics targets after a song switch.
+                        // Settled positions are unchanged; only the drift
+                        // of title/artist/play-pause disappears.
+                        val refTitleTop = run {
+                            val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
+                            val refWant = minOf(
+                                maxWidth,
+                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
+                            )
+                            val refSlackRaw = (roomy - refWant - ART_TITLE_GAP - refBase - HEADER_HEIGHT)
+                                .coerceAtLeast(0.dp)
+                            val refBlock = LYRICS_PREVIEW_HEIGHT +
+                                refSlackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX) + ART_TITLE_GAP
+                            val refSpread = (refSlackRaw - refSlackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX))
+                                .coerceIn(0.dp, CONTROL_GAP_SPREAD_MAX * 2)
+                            val refMaxHeight = roomy - refSpread
+                            val refArt = minOf(
+                                refWant,
+                                refMaxHeight - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
+                            ).coerceAtLeast(THUMB_SIZE)
+                            val refGroupTop = (
+                                refMaxHeight - refArt - ART_TITLE_GAP - refBlock - HEADER_HEIGHT
+                                ).coerceAtLeast(0.dp) / 2
+                            refGroupTop + refArt + ART_TITLE_GAP + refBlock
                         }
                         // Final layout spec: with lyrics the sleeve top is
                         // fixed where it is; without lyrics the sleeve top is
@@ -3610,8 +3642,11 @@ fun NowPlayingScreen(
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
                         fun regularTitleTop(): Dp = lerp(
-                            lockedTitleTop
-                                ?: (groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock),
+                            if (spotifyCanvasPresentation) {
+                                groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock
+                            } else {
+                                refTitleTop
+                            },
                             0.dp, p(),
                         )
                         fun lyricsPreviewTop(): Dp =

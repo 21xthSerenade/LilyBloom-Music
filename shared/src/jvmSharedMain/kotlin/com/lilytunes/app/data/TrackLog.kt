@@ -76,6 +76,7 @@ private val REDACTIONS = listOf(
     Regex("""(?i)(authorization:\s*(?:bearer|token|basic)\s+)[^\s,]+"""),
     Regex("""(?i)(x-lilytunes-(?:token|proof):\s*)[^\s,]+"""),
     Regex("""(?i)((?:set-)?cookie:\s*)[^\r\n]+"""),
+    Regex("""(?i)((?:botguardResponse|integrityToken|poToken|playerRequestToken|streamingDataToken)\s*[:=]\s*)[^\s,\]]+"""),
 )
 
 object TrackLog {

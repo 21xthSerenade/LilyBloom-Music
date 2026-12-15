@@ -195,7 +195,7 @@ object InnerTubeXResolver {
     private val remoteStore = RemotePlayerConfigStore(http, repository, logger)
     private val cipherService = YouTubeCipherService(http, remoteStore, logger)
     private val extractor = InnerTubeExtractor(
-        configParser = YtConfigParserImpl(http, innerTube, remoteStore, logger),
+        configParser = YtConfigParserImpl(http, innerTube, remoteStore, logger, cipherService),
         cipherService = cipherService,
         innerTube = innerTube,
         tokenProvider = tokenProvider,
@@ -325,7 +325,15 @@ object InnerTubeXResolver {
                 isAgeRestricted = true.takeIf { ageRestricted },
                 wantVideo = true,
                 maxVideoHeight = maxHeight,
-            ).withStreamCapabilities(allowHls = allowHls, allowSabr = false, allowBoundedRange = true),
+            ).withStreamCapabilities(
+                allowHls = allowHls,
+                allowSabr = false,
+                allowBoundedRange = true,
+                // The picture player is silent and ExoPlayer plays muxed
+                // progressive files fine; leaving this off closed the one
+                // transport several video clients can still serve.
+                allowProgressive = true,
+            ),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
