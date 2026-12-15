@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="Logo.png" alt="LilyTunes app icon" width="160" />
-
-# LilyTunes
+<img src="banner.webp" alt="LilyTunes" width="720" />
 
 ### Aesthetic YouTube Music client with an AI assistant built in
 
