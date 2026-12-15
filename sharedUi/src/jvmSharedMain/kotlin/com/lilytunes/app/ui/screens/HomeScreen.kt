@@ -290,6 +290,13 @@ fun HomeScreen(
                     // A chip's feed is YouTube's category page: the page's own
                     // rows step aside, and the listener's Home order is not
                     // imposed on shelves it was never arranged for.
+                    if (!chipFeed) {
+                        state.data.firstOrNull { it.items.isNotEmpty() }?.let { heroShelf ->
+                            item(key = "home-hero") {
+                                HomeHero(heroShelf.items.first()) { onItemClick(heroShelf.items.first(), heroShelf.title) }
+                            }
+                        }
+                    }
                     homeRows(
                         shelves = state.data,
                         layout = if (chipFeed) HomeLayout.Default else homeLayout,
@@ -531,6 +538,30 @@ private fun RecentShelf(
     Column(Modifier.padding(bottom = 26.dp)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        if (shelf.title.contains("quick picks", ignoreCase = true)) {
+            Column(
+                Modifier.padding(horizontal = PAGE_GUTTER),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                shelf.items.take(8).chunked(2).forEach { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        rowItems.forEach { item ->
+                            Box(Modifier.weight(1f)) {
+                                RecentTrackRow(
+                                    item = item,
+                                    onClick = { onItemClick(item) },
+                                    onLongPress = onItemLongPress?.let { { it(item) } },
+                                    isCurrent = isCurrentItem(item),
+                                    isPlaying = isCurrentItem(item) && isPlaying,
+                                )
+                            }
+                        }
+                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            return@Column
+        }
         BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
@@ -658,6 +689,41 @@ fun CompactTrackRow(
         }
         if (onLongPress != null) {
             RowMoreButton(onClick = onLongPress)
+        }
+    }
+}
+
+/** Featured hero card at the head of Home, from the lead shelf's first item. */
+@Composable
+private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+    ) {
+        AsyncImage(
+            model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                ),
+            ),
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text("FEATURED", style = MaterialTheme.typography.labelMedium, color = Color(0xFF39C5BB))
+            Text(item.title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.subtitle.isNotBlank()) {
+                Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -273,14 +275,24 @@ private fun StationTile(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = null,
-                    tint = Color.White,
+                // Vinyl disc: black record, artwork label, centre hole.
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(LOGO_ASPECT),
-                )
+                        .fillMaxWidth(0.72f)
+                        .aspectRatio(1f)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.88f))
+                        .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth(0.52f).aspectRatio(1f).clip(CircleShape),
+                    )
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+                }
             }
             Text(
                 text = item.title,

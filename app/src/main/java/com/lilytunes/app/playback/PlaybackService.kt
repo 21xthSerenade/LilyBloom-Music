@@ -9265,6 +9265,12 @@ class PlaybackService : MediaLibraryService() {
      * music continues past the swipe, which is the default Android behaviour for
      * a foreground-service-backed media session.
      */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        // Sticky: a swipe from recents must not take the music with it.
+        return START_STICKY
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (AppSettings.stopOnTaskRemoved.value) {

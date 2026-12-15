@@ -311,7 +311,48 @@ fun SearchScreen(
                     }
                 }
                 results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
+                    item(key = "search:trending") {
+                        Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 12.dp)) {
+                            Text(
+                                text = "Trending",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                            listOf("Top hits", "New releases", "Chill", "Workout", "Focus", "Party").chunked(3).forEach { rowTerms ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                ) {
+                                    rowTerms.forEach { term ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            Color(0xFF39C5BB).copy(alpha = 0.22f),
+                                                            Color(0xFF7C4DFF).copy(alpha = 0.22f),
+                                                        ),
+                                                    ),
+                                                )
+                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                                .clickable { onSuggestionClick(term) }
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        ) {
+                                            Text(term, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = stringResource(Res.string.search_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
                 } else {
                     recentSearches(
                         history = history,

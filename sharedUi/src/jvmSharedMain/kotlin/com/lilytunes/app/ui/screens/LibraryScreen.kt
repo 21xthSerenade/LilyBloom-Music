@@ -413,7 +413,7 @@ private fun PlaylistShelf(
 }
 
 /** A Library shelf's preview row never swipes past this many cards. */
-private const val LIBRARY_ROW_MAX_ITEMS = 5
+private const val LIBRARY_ROW_MAX_ITEMS = 6
 
 /**
  * A Library shelf: a sideways-scrolling row of [SHELF_CARD_WIDTH] cards, the
@@ -444,24 +444,30 @@ internal fun LibraryGridShelf(
             subtitle = shelf.subtitle,
             onShowAll = onShowAll.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
         )
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-            flingBehavior = ScrollableDefaults.flingBehavior(),
+        // Beautified BitChord-style grid running down the page, not a
+        // horizontal shelf.
+        Column(
+            Modifier.padding(horizontal = PAGE_GUTTER),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(visibleItems.size, key = { cardKeys[it] }) { index ->
-                val item = visibleItems[index]
-                LibraryCardFrame {
-                    ShelfCard(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        onLongPress = { onItemLongPress(item) },
-                        isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
-                    )
+            leadingCard?.let { card -> card() }
+            visibleItems.chunked(3).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING)) {
+                    rowItems.forEach { item ->
+                        LibraryCardFrame(Modifier.weight(1f)) {
+                            ShelfCard(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onLongPress = { onItemLongPress(item) },
+                                modifier = Modifier.fillMaxWidth(),
+                                isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
+                            )
+                        }
+                    }
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            trailingCard?.let { card -> item(key = "trailing") { card() } }
+            trailingCard?.let { card -> card() }
         }
     }
 }
