@@ -249,11 +249,14 @@ private val ART_TITLE_GAP = 20.dp
  * how much taller a tall screen may stretch it before the spare height goes
  * back to the controls' gaps instead.
  */
-private val LYRICS_PREVIEW_HEIGHT = 148.dp
+private val LYRICS_PREVIEW_HEIGHT = 198.dp
 private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 
-/** How much lower the sleeve's foot (stats, Best Part) sits over full-screen art than on the card. */
+/** How much lower the sleeve's foot (Best Part) sits over full-screen art than on the card. */
 private val BANNER_FOOT_DROP = 26.dp
+
+/** How far Best Part hangs below the artwork's foot instead of on it. */
+private val BEST_PART_DROP = 18.dp
 /**
  * How long the sleeve takes to travel the whole way between the full player and
  * the queue's header.
@@ -2583,6 +2586,7 @@ fun NowPlayingScreen(
                                 song = song,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
+                                    .offset(y = BEST_PART_DROP)
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                                     // Faded with the player rather than flown with
                                     // the sleeve: the cover in the bar has none.
@@ -4203,11 +4207,12 @@ fun NowPlayingScreen(
                                             // card's foot (the banner dissolving there,
                                             // or a Canvas to the screen's edges), so
                                             // the foot sits lower, nearer the title.
-                                            translationY = BANNER_FOOT_DROP.toPx() * if (spotifyCanvasPresentation) {
-                                                1f - p()
-                                            } else {
-                                                bannerShown()
-                                            }
+                                            translationY = BEST_PART_DROP.toPx() * (1f - p()) +
+                                                BANNER_FOOT_DROP.toPx() * if (spotifyCanvasPresentation) {
+                                                    1f - p()
+                                                } else {
+                                                    bannerShown()
+                                                }
                                         },
                                     // Under the stats, or in their place with them off.
                                     bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
