@@ -485,7 +485,8 @@ fun SettingsScreen(
                 onQueryChange = { searchQuery = it },
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp),
+                neutral = true,
             )
 
             SearchableSettingsGroup(search) {
@@ -503,7 +504,7 @@ fun SettingsScreen(
                                     model = url,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
+                                    modifier = Modifier.size(ICON_TILE).clip(CircleShape),
                                 )
                             }
                         },
@@ -2640,8 +2641,11 @@ internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
 internal val ICON_GAP = 14.dp
 
+/** The rounded tile a row's glyph sits in. */
+internal val ICON_TILE = 38.dp
+
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
-internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
+internal val TEXT_INSET = ROW_INSET + ICON_TILE + ICON_GAP
 
 /**
  * What is typed into the field under the Settings title, and whether anything
@@ -2757,12 +2761,23 @@ private inline fun SearchableSettingsGroup(
  */
 @Composable
 internal fun SettingsPageTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.onBackground,
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Row(
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black),
+            contentDescription = null,
+            modifier = Modifier.size(34.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.displayLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
 }
 
 /** LilyTunes identity card at the top of Settings. Features below are unchanged. */
@@ -2774,23 +2789,28 @@ private fun LilySettingsHeader(version: String) {
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET, vertical = 8.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF39C5BB).copy(alpha = if (dark) 0.28f else 0.20f),
-                        Color(0xFF7C4DFF).copy(alpha = if (dark) 0.30f else 0.18f),
-                    ),
-                ),
-            )
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black),
-            contentDescription = null,
-            modifier = Modifier.size(52.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
+                    ),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_lily_white),
+                contentDescription = null,
+                modifier = Modifier.size(42.dp),
+            )
+        }
         Spacer(Modifier.width(16.dp))
         Column {
             Text(
@@ -2803,10 +2823,15 @@ private fun LilySettingsHeader(version: String) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "Version $version",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (dark) Color.Black else Color.White,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (dark) Color.White else Color.Black)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
     }
@@ -2825,17 +2850,32 @@ internal fun SettingsGroup(
     content: @Composable () -> Unit,
 ) {
     if (header != null) {
-        Text(
-            text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
                 top = 26.dp,
                 bottom = 8.dp,
             ),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
+                        ),
+                    ),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = header.uppercase(Locale.ROOT),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     } else {
         Spacer(Modifier.height(topSpacing))
     }
@@ -2844,8 +2884,8 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), GroupShape),
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), GroupShape),
     ) {
         content()
     }
@@ -2933,21 +2973,39 @@ internal fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconContent != null) {
-            iconContent()
-        } else if (iconPainter != null) {
-            Icon(
-                painter = iconPainter,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
-            )
-        } else if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
-            )
+            Box(
+                modifier = Modifier.size(ICON_TILE),
+                contentAlignment = Alignment.Center,
+            ) { iconContent() }
+        } else if (iconPainter != null || icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(ICON_TILE)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                        RoundedCornerShape(12.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (iconPainter != null) {
+                    Icon(
+                        painter = iconPainter,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(ICON_SIZE),
+                    )
+                } else if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(ICON_SIZE),
+                    )
+                }
+            }
         }
         Spacer(Modifier.width(ICON_GAP))
         Column(Modifier.weight(1f)) {
@@ -3071,11 +3129,11 @@ internal fun Badge(text: String) {
     Text(
         text = text.uppercase(Locale.ROOT),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.background,
         modifier = Modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onBackground)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 
@@ -3109,12 +3167,25 @@ internal fun SliderRow(
     )
     Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
-            )
+            Box(
+                modifier = Modifier
+                    .size(ICON_TILE)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                        RoundedCornerShape(12.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(ICON_SIZE),
+                )
+            }
             Spacer(Modifier.width(ICON_GAP))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -3153,7 +3224,7 @@ internal fun SliderRow(
                     drawTick = { _, _ -> },
                 )
             },
-            modifier = Modifier.padding(start = ICON_SIZE + ICON_GAP),
+            modifier = Modifier.padding(start = ICON_TILE + ICON_GAP),
         )
     }
 }
@@ -3411,6 +3482,13 @@ internal fun <T> ChoiceGroup(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(
+                        if (option == selected) {
+                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
+                        } else {
+                            Color.Transparent
+                        },
+                    )
                     .clickable(enabled = available) {
                         if (HapticsSettings.enabled) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -3438,12 +3516,20 @@ internal fun <T> ChoiceGroup(
                 }
                 if (option == selected) {
                     Spacer(Modifier.width(12.dp))
-                    Icon(
-                        SfIcons.Check,
-                        contentDescription = stringResource(R.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onBackground),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            SfIcons.Check,
+                            contentDescription = stringResource(R.string.selected),
+                            tint = MaterialTheme.colorScheme.background,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }

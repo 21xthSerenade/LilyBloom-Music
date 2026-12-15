@@ -82,8 +82,9 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
+            // LilyTunes teal when on, in place of the iOS green.
+            checked && dark -> Color(0xFF39C5BB)
+            checked -> Color(0xFF2AA79E)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
         label = "iosSwitchTrack",

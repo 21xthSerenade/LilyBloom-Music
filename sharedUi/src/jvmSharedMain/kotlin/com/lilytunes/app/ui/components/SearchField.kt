@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -68,6 +69,13 @@ fun SearchField(
     /** What the empty field says it is for — the one part that changes per screen. */
     placeholder: String = stringResource(Res.string.search_hint),
     modifier: Modifier = Modifier,
+    /**
+     * Plain surfaceVariant field in the settings cards' own material, with a
+     * plain magnifier: no gradient wash, no coloured disc. For Settings,
+     * where the field sits among neutral rows and a coloured pill stood out
+     * against every one of them.
+     */
+    neutral: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -86,6 +94,10 @@ fun SearchField(
             .then(
                 if (onSurface) {
                     Modifier.fillMaxHeight()
+                } else if (neutral) {
+                    Modifier
+                        .height(46.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(11.dp))
                 } else {
                     // LilyTunes' big glass pill: a translucent surface washed
                     // teal to purple, fully round, its rim lighting up teal
@@ -115,7 +127,7 @@ fun SearchField(
                         )
                 },
             )
-            .padding(start = 10.dp, end = 10.dp),
+            .padding(start = if (neutral) 8.dp else 10.dp, end = if (neutral) 12.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The search button. It reads as one — a magnifier at the head of a
@@ -127,18 +139,32 @@ fun SearchField(
             contentDescription = stringResource(Res.string.search),
             // The magnifier sits in its own disc, teal-washed while the field
             // is empty and solid teal once there is something to submit.
-            tint = if (query.isBlank()) scheme.secondary else Color.Black,
+            tint = when {
+                neutral -> scheme.onSurfaceVariant
+                query.isBlank() -> scheme.secondary
+                else -> Color.Black
+            },
             modifier = Modifier
-                .size(38.dp)
+                .size(if (neutral) 32.dp else 38.dp)
                 .clip(CircleShape)
-                .background(
-                    if (query.isBlank()) scheme.secondary.copy(alpha = 0.14f) else scheme.secondary,
-                    CircleShape,
+                .then(
+                    if (neutral) {
+                        Modifier
+                    } else {
+                        Modifier.background(
+                            if (query.isBlank()) {
+                                scheme.secondary.copy(alpha = 0.14f)
+                            } else {
+                                scheme.secondary
+                            },
+                            CircleShape,
+                        )
+                    },
                 )
                 .clickable(enabled = query.isNotBlank(), onClick = submit)
-                .padding(9.dp),
+                .padding(if (neutral) 6.dp else 9.dp),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(if (neutral) 4.dp else 10.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(

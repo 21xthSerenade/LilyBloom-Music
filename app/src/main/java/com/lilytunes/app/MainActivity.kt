@@ -489,11 +489,15 @@ class MainActivity : AppCompatActivity() {
                 // the floor the pages have always been drawn against, so it is
                 // laid down here too and the recording is opaque like the screen.
                 val windowBackground = MaterialTheme.colorScheme.background
-                // The floor is the same teal-to-purple gradient the page
-                // itself drifts over (see lilyGradientBackground on the root
-                // box), held still: the glass samples this layer, and a
-                // static floor in the backdrop's own colours blurs into the
-                // page instead of against it.
+                // The floor is the plain page colour. The drifting
+                // gradients are drawn inside the recorded content itself
+                // (see lilyGradientBackground on the AnimatedContent), so
+                // they are part of what the glass samples and part of what
+                // reaches the screen, with liquid glass on or off and under
+                // reduce dynamic blur alike. Painting them on the root box
+                // instead put them under this opaque floor: liquid glass
+                // turned the whole background plain black, and only reduce
+                // dynamic blur, which stops the recording, let them show.
                 val paintBackdrop: ContentDrawScope.() -> Unit =
                     remember(windowBackground, darkTheme) {
                         {
@@ -3032,14 +3036,11 @@ private fun LilyTunesApp(
     Box(
         Modifier
             .fillMaxSize()
-            // The chrome's backdrop: brand teal into purple, drifting slowly
-            // (parked, not removed, under reduce-animation). Pages paint no
-            // background of their own, so this is what shows through them;
-            // detail pages still wash over it in their sleeve's colour.
-            .lilyGradientBackground(
-                darkTheme = darkTheme,
-                animated = !reducePlayerMotion,
-            )
+            // Plain base under everything. The drifting gradients live
+            // inside the page content below, not here: the liquid-glass
+            // backdrop recording paints an opaque floor over this box, so
+            // a gradient here vanished whenever liquid glass sampled it.
+            .background(MaterialTheme.colorScheme.background)
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the
@@ -3138,6 +3139,7 @@ private fun LilyTunesApp(
                         }
                     },
                     modifier = Modifier
+                        .fillMaxSize()
                         .hazeSource(hazeState)
                         .then(
                             if (glassActive) {
@@ -3160,6 +3162,18 @@ private fun LilyTunesApp(
                             } else {
                                 Modifier
                             },
+                        )
+                        // Inside both recordings above, on purpose: the
+                        // drifting gradients are then drawn into the
+                        // liquid-glass backdrop and the haze source as well
+                        // as onto the screen, so the background is the same
+                        // with liquid glass on, off, or under reduce
+                        // dynamic blur. Pages paint no background of their
+                        // own, so this is what shows through them; detail
+                        // pages still wash over it in their sleeve's colour.
+                        .lilyGradientBackground(
+                            darkTheme = darkTheme,
+                            animated = !reducePlayerMotion,
                         ),
                     label = "content",
                 ) { destination ->
