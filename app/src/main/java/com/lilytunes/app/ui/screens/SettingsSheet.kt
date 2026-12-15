@@ -2131,6 +2131,7 @@ fun SettingsScreen(
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
+        SettingsAboutCard(version)
         Text(
             text = buildAnnotatedString {
                 append("LilyTunes $version  ")
@@ -2915,6 +2916,82 @@ private fun SettingsAiAssistantCard() {
                 .clip(CircleShape)
                 .background(Color(0xFF39C5BB)),
         )
+    }
+}
+
+
+/** About LilyTunes: banner, developer, socials, license and credits. */
+@Composable
+private fun SettingsAboutCard(version: String) {
+    val context = LocalContext.current
+    fun open(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+    SettingsGroup(header = "About") {
+        Column {
+            Image(
+                painter = painterResource(R.drawable.lilytunes_banner),
+                contentDescription = "LilyTunes",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp),
+            )
+            Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
+                Text(
+                    text = "LilyTunes",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "A beautiful, lightweight, and modern music player",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Version $version",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Person,
+                title = "Developer",
+                subtitle = "21xthSerenade",
+                onClick = { open("https://github.com/21xthSerenade") },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Extension,
+                title = "GitHub",
+                subtitle = "github.com/21xthSerenade/LilyTunes",
+                onClick = { open("https://github.com/21xthSerenade/LilyTunes") },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Info,
+                title = "License",
+                subtitle = "GNU General Public License v3.0",
+                onClick = { open("https://www.gnu.org/licenses/gpl-3.0.html") },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.LibraryMusic,
+                title = "Credits",
+                subtitle = "Based on BitChord by kushagrasinghx",
+                onClick = { open("https://github.com/kushagrasinghx/BitChord") },
+            )
+            Text(
+                text = "Copyright © 2026 21xthSerenade. LilyTunes is free software under the GPL-3.0 license, based on BitChord.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp),
+            )
+        }
     }
 }
 
