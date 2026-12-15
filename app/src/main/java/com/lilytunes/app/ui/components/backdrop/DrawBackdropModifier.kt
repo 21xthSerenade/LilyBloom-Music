@@ -28,11 +28,13 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
@@ -48,6 +50,8 @@ import com.lilytunes.app.ui.components.backdrop.shadow.InnerShadow
 import com.lilytunes.app.ui.components.backdrop.shadow.InnerShadowElement
 import com.lilytunes.app.ui.components.backdrop.shadow.Shadow
 import com.lilytunes.app.ui.components.backdrop.shadow.ShadowElement
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val DefaultHighlight = { Highlight.Default }
 private val DefaultShadow = { Shadow.Default }
@@ -199,6 +203,7 @@ private class DrawBackdropElement(
         val effectsChanged = node.effects !== effects ||
             node.backdropScale != backdropScale ||
             node.shapeProvider !== shapeProvider
+        if (node.backdrop != backdrop) node.forceRecord = true
         node.backdrop = backdrop
         node.shapeProvider = shapeProvider
         node.effects = effects
@@ -282,6 +287,19 @@ private class DrawBackdropNode(
 
     private var graphicsLayer: GraphicsLayer? = null
 
+    // Cached blur: the recorded backdrop layer is reused between draws and
+    // only re-recorded on a slow cadence (or when size/effects/backdrop
+    // change), instead of re-running the capture and effect chain on every
+    // frame a glass surface draws. Every liquid-glass surface shares this
+    // node — bottom bar, mini player, top bar, tab pill, menus — so they
+    // all get the cache. A skipped record schedules one refresh draw, so
+    // the blur still settles on the current content shortly after.
+    internal var forceRecord = true
+    private var lastRecordNanos = 0L
+    private var recordedSize: IntSize? = null
+    private var recordedPosition: Offset? = null
+    private var refreshPending = false
+
     private val layoutLayerBlock: GraphicsLayerScope.() -> Unit = {
         clip = true
         shape = shapeProvider.shape
@@ -327,16 +345,44 @@ private class DrawBackdropNode(
         if (layer != null) {
             val padding = padding
             val scale = backdropScale
-
-            recordLayer(
-                this@DrawBackdropNode,
-                layer,
-                size = IntSize(
-                    ((size.width * scale).toInt() + padding.toInt() * 2).coerceAtLeast(1),
-                    ((size.height * scale).toInt() + padding.toInt() * 2).coerceAtLeast(1)
-                ),
-                block = recordBackdropBlock
+            val targetSize = IntSize(
+                ((size.width * scale).toInt() + padding.toInt() * 2).coerceAtLeast(1),
+                ((size.height * scale).toInt() + padding.toInt() * 2).coerceAtLeast(1)
             )
+            val now = System.nanoTime()
+            val elapsedMs = (now - lastRecordNanos) / 1_000_000
+            val position = layoutCoordinates
+                ?.takeIf { it.isAttached }
+                ?.let { runCatching { it.positionInWindowCompat() }.getOrNull() }
+            val movedFar = position != null && recordedPosition != null &&
+                (position - recordedPosition!!).getDistance() > CACHE_MOVE_PX
+            val shouldRecord = forceRecord ||
+                recordedSize != targetSize ||
+                lastRecordNanos == 0L ||
+                elapsedMs >= CACHE_REFRESH_MS ||
+                (movedFar && elapsedMs >= CACHE_MOVE_REFRESH_MS)
+            if (shouldRecord) {
+                recordLayer(
+                    this@DrawBackdropNode,
+                    layer,
+                    size = targetSize,
+                    block = recordBackdropBlock
+                )
+                lastRecordNanos = now
+                recordedSize = targetSize
+                recordedPosition = position
+                forceRecord = false
+            } else if (!refreshPending) {
+                // One delayed refresh so the cached blur catches up with
+                // the content behind it, without recording every frame.
+                refreshPending = true
+                val waitMs = (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
+                coroutineScope.launch {
+                    delay(waitMs)
+                    refreshPending = false
+                    if (isAttached) invalidateDraw()
+                }
+            }
 
             layer.topLeft =
                 if (padding != 0f) IntOffset(-padding.toInt(), -padding.toInt())
@@ -414,6 +460,7 @@ private class DrawBackdropNode(
     }
 
     fun invalidateDrawCache() {
+        forceRecord = true
         observeEffects()
     }
 
@@ -448,3 +495,12 @@ private class DrawBackdropNode(
         exportedBackdrop?.layerCoordinates = null
     }
 }
+
+/** Slow cadence for re-recording a cached glass blur. */
+private const val CACHE_REFRESH_MS = 180L
+
+/** A surface that moved this far may refresh sooner, still not per frame. */
+private const val CACHE_MOVE_PX = 240f
+private const val CACHE_MOVE_REFRESH_MS = 60L
+
+private fun LayoutCoordinates.positionInWindowCompat(): Offset = positionInWindow()

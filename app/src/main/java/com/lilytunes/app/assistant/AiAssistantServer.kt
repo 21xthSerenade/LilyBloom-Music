@@ -10,12 +10,36 @@ import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.URLDecoder
 import java.security.SecureRandom
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.concurrent.thread
 
 /** In-app command endpoint for Muse/Gemini: token-guarded HTTP on port 8766. */
 object AiAssistantServer {
     const val PORT = 8766
     @Volatile private var started = false
+    @Volatile private var serverSocket: ServerSocket? = null
+
+    /** Whether the command server is actually listening on [PORT]. */
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running
+
+    fun isEnabled(context: Context): Boolean =
+        context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
+            .getBoolean("enabled", true)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", enabled).apply()
+        if (enabled) start(context) else stop()
+    }
+
+    fun stop() {
+        started = false
+        _running.value = false
+        runCatching { serverSocket?.close() }
+        serverSocket = null
+    }
 
     fun token(context: Context): String {
         val prefs = context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
@@ -27,12 +51,14 @@ object AiAssistantServer {
     }
 
     fun start(context: Context) {
-        if (started) return; started = true
+        if (started || !isEnabled(context)) return; started = true
         val app = context.applicationContext
         thread(isDaemon = true, name = "lilytunes-ai") {
             runCatching {
                 ServerSocket(PORT).use { server ->
-                    while (true) {
+                    serverSocket = server
+                    _running.value = true
+                    while (started) {
                         val socket = server.accept()
                         thread(isDaemon = true) {
                             runCatching {
@@ -55,6 +81,10 @@ object AiAssistantServer {
                     }
                 }
             }
+            // Bind failed or stop() closed the socket: allow a later start.
+            started = false
+            _running.value = false
+            serverSocket = null
         }
     }
 
