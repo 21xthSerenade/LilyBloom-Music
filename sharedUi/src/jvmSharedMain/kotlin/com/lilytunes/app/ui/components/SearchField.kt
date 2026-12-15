@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -96,8 +95,9 @@ fun SearchField(
                     Modifier.fillMaxHeight()
                 } else if (neutral) {
                     Modifier
-                        .height(46.dp)
-                        .background(scheme.surfaceVariant, RoundedCornerShape(11.dp))
+                        .height(48.dp)
+                        .background(scheme.surfaceVariant, CircleShape)
+                        .border(1.dp, scheme.outline.copy(alpha = 0.35f), CircleShape)
                 } else {
                     // LilyTunes' big glass pill: a translucent surface washed
                     // teal to purple, fully round, its rim lighting up teal

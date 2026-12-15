@@ -7,6 +7,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -217,7 +220,7 @@ fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
  */
 @Composable
 fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true): Modifier {
-    val transition = rememberInfiniteTransition(label = "lilyBubbles")
+    val transition = rememberInfiniteTransition(label = "lilyDrift")
     val shift = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -225,31 +228,29 @@ fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true
             animation = tween(durationMillis = 36_000),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "lilyBubbleShift",
+        label = "lilyDriftShift",
     )
+    // Quantized drift: the blobs travel so slowly that 240 steps over the
+    // whole cycle is indistinguishable from continuous motion, but the draw
+    // phase (and, under liquid glass, the whole-page backdrop recording it
+    // sits inside) only invalidates when the step changes, not every frame.
+    val drift by remember(animated) {
+        derivedStateOf {
+            if (animated) (shift.value * DRIFT_STEPS).toInt() / DRIFT_STEPS else 0.5f
+        }
+    }
     return this.drawBehind {
         drawRect(if (darkTheme) Color.Black else Color.White)
-        val drift = if (animated) shift.value else 0.5f
-        // A handful of large, soft aurora blobs anchored near the edges, so
-        // only their faint tails drift across the plain base. x, y, radius
-        // (fractions of the smaller dimension), phase, travel.
-        val bubbles = listOf(
-            floatArrayOf(-0.08f, 0.04f, 0.62f, 0f, 0.035f),
-            floatArrayOf(1.06f, 0.22f, 0.58f, 1.7f, 0.03f),
-            floatArrayOf(0.96f, 0.86f, 0.66f, 3.1f, 0.035f),
-            floatArrayOf(0.02f, 0.94f, 0.54f, 4.4f, 0.03f),
-            floatArrayOf(0.52f, -0.14f, 0.48f, 2.3f, 0.025f),
-        )
-        val palette = listOf(LilyTeal, LilyPurple, Color(0xFFFF7AC6), LilyTeal, LilyPurple)
         val baseAlpha = if (darkTheme) 0.17f else 0.15f
-        bubbles.forEachIndexed { index, b ->
-            val angle = b[3] + drift * 6.28318f
+        var i = 0
+        while (i < DRIFT_BLOBS.size) {
+            val angle = DRIFT_BLOBS[i + 3] + drift * 6.28318f
             val center = Offset(
-                x = (b[0] + kotlin.math.cos(angle) * b[4]) * size.width,
-                y = (b[1] + kotlin.math.sin(angle) * b[4]) * size.height,
+                x = (DRIFT_BLOBS[i] + kotlin.math.cos(angle) * DRIFT_BLOBS[i + 4]) * size.width,
+                y = (DRIFT_BLOBS[i + 1] + kotlin.math.sin(angle) * DRIFT_BLOBS[i + 4]) * size.height,
             )
-            val radius = b[2] * size.minDimension
-            val color = palette[index % palette.size]
+            val radius = DRIFT_BLOBS[i + 2] * size.minDimension
+            val color = DRIFT_PALETTE[(i / 5) % DRIFT_PALETTE.size]
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
@@ -259,9 +260,30 @@ fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true
                 radius = radius,
                 center = center,
             )
+            i += 5
         }
     }
 }
+
+private const val DRIFT_STEPS = 240f
+
+/**
+ * A handful of large, soft aurora blobs anchored near the edges, so only
+ * their faint tails drift across the plain base. Flattened x, y, radius
+ * (fractions of the smaller dimension), phase, travel; hoisted so a draw
+ * allocates nothing but the gradient brushes themselves.
+ */
+private val DRIFT_BLOBS = floatArrayOf(
+    -0.08f, 0.04f, 0.62f, 0f, 0.035f,
+    1.06f, 0.22f, 0.58f, 1.7f, 0.03f,
+    0.96f, 0.86f, 0.66f, 3.1f, 0.035f,
+    0.02f, 0.94f, 0.54f, 4.4f, 0.03f,
+    0.52f, -0.14f, 0.48f, 2.3f, 0.025f,
+)
+
+private val DRIFT_PALETTE = arrayOf(
+    LilyTeal, LilyPurple, Color(0xFFFF7AC6), LilyTeal, LilyPurple,
+)
 
 /** Plain AMOLED black / white backdrop with subtle drifting gradients. */
 @Composable

@@ -74,6 +74,7 @@
     </queries>
 
     <application
+        android:hardwareAccelerated="true"
         android:name=".LilyTunesApplication"
         android:allowBackup="true"
         android:appCategory="audio"

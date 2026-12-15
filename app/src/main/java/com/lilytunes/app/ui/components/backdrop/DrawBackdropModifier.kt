@@ -193,6 +193,12 @@ private class DrawBackdropElement(
     }
 
     override fun update(node: DrawBackdropNode) {
+        // Only an input the effect chain actually reads earns a cache
+        // invalidation; rebuilding the RenderEffect chain on every
+        // recomposition was the glass surfaces' main cost.
+        val effectsChanged = node.effects !== effects ||
+            node.backdropScale != backdropScale ||
+            node.shapeProvider !== shapeProvider
         node.backdrop = backdrop
         node.shapeProvider = shapeProvider
         node.effects = effects
@@ -206,7 +212,7 @@ private class DrawBackdropElement(
         node.onDrawSurface = onDrawSurface
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
-        node.invalidateDrawCache()
+        if (effectsChanged) node.invalidateDrawCache()
     }
 
     override fun InspectorInfo.inspectableProperties() {

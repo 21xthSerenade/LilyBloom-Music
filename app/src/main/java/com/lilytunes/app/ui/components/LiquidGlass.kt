@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilytunes.app.data.settings.AppSettings
 import com.lilytunes.app.ui.components.backdrop.Backdrop
+import com.lilytunes.app.ui.components.backdrop.BackdropEffectScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.lilytunes.app.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilytunes.app.ui.components.backdrop.drawBackdrop
 import com.lilytunes.app.ui.components.backdrop.effects.blur
@@ -70,15 +72,12 @@ private const val SURFACE_OPACITY = 0.4f
 /**
  * Resolution fraction the glass surface records and processes its backdrop at.
  *
- * A third, which is what Echo's `glassResolutionScale` comes to at this blur
- * radius. It was briefly raised to a half while the sharp-text bug was being
- * chased — wrongly, as it turned out: the cause was a transparent backdrop, not
- * the resample (see MainActivity's `paintBackdrop`). A third is nine times fewer
- * pixels than full resolution through the colour matrix, the blur and the lens
- * shader, on as many as six surfaces at once in the middle of a fold, and the
- * blur is what hides the upscale.
+ * A quarter: sixteen times fewer pixels than full resolution through the
+ * colour matrix, the blur and the lens shader, on as many as six surfaces at
+ * once in the middle of a fold. The blur radius is pre-multiplied by the same
+ * factor, so the on-screen blur is unchanged and hides the upscale.
  */
-private const val GLASS_RESOLUTION_SCALE = 0.33f
+private const val GLASS_RESOLUTION_SCALE = 0.25f
 
 /**
  * The blur and resolution under [AppSettings.glassPerformance]. With no lens to
@@ -87,7 +86,7 @@ private const val GLASS_RESOLUTION_SCALE = 0.33f
  * takes the surface from about 11% of its pixels to about 6%.
  */
 private const val FROST_BLUR_RADIUS_DP = 16f
-private const val FROST_RESOLUTION_SCALE = 0.25f
+private const val FROST_RESOLUTION_SCALE = 0.2f
 
 /**
  * The hairline along a bar's edge, and what stands in for the glass rim
@@ -150,7 +149,7 @@ fun Modifier.lightweightLiquidGlass(
     } else {
         Color(0xFF121212)
     }
-    val shapeProvider = ShapeProvider { shape }
+    val shapeProvider = remember(shape) { ShapeProvider { shape } }
 
     return clip(shape)
         .background(
@@ -239,10 +238,14 @@ fun Modifier.liquidGlass(
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
 
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
+    // Every lambda handed to drawBackdrop is remembered. Fresh lambdas on
+    // each recomposition made the modifier element unequal, which invalidated
+    // the draw cache and rebuilt the whole RenderEffect chain (colour matrix,
+    // blur, lens shader) for a surface whose inputs had not changed.
+    val shapeLambda = remember(shape) { { shape } }
+    val effects: BackdropEffectScope.() -> Unit =
+        remember(blurPx, lensHeightPx, lensAmountPx, glassPerformance) {
+        {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
             blur(blurPx)
             if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -250,15 +253,25 @@ fun Modifier.liquidGlass(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
                     depthEffect = true,
-                    chromaticAberration = true,
+                    // Chromatic aberration is a second shader pass for a
+                    // fringe nobody sees at quarter resolution.
+                    chromaticAberration = false,
                 )
             }
-        },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
-        onDrawSurface = {
-            drawRect(color = surfaceTintColor, size = size)
-        },
+        }
+    val highlight = remember { { Highlight.Default } }
+    val shadow = remember { { Shadow.Default } }
+    val onDrawSurface: DrawScope.() -> Unit = remember(surfaceTintColor) {
+        { drawRect(color = surfaceTintColor, size = size) }
+    }
+
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = shapeLambda,
+        effects = effects,
+        highlight = highlight,
+        shadow = shadow,
+        onDrawSurface = onDrawSurface,
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
     )

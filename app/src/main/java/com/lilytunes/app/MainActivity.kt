@@ -3173,7 +3173,11 @@ private fun LilyTunesApp(
                         // pages still wash over it in their sleeve's colour.
                         .lilyGradientBackground(
                             darkTheme = darkTheme,
-                            animated = !reducePlayerMotion,
+                            // Parked while the player covers the page or
+                            // the app is backgrounded: nobody sees the drift
+                            // then, and under liquid glass each step would
+                            // re-record the whole page for nothing.
+                            animated = !reducePlayerMotion && !coveredByPlayer && appForeground,
                         ),
                     label = "content",
                 ) { destination ->

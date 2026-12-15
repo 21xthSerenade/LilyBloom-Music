@@ -478,7 +478,12 @@ fun SettingsScreen(
     ) {
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
-            LilySettingsHeader(version)
+            SettingsProfileCard(
+                signedIn = signedIn,
+                account = account,
+                onClick = onAccountScrobbling,
+            )
+            SettingsAiAssistantCard()
 
             SearchField(
                 query = searchQuery,
@@ -2128,14 +2133,14 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
-                append("lilytunes $version  ")
+                append("LilyTunes $version  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
                         color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/LilyTunes", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://github.com/21xthSerenade/LilyTunes", linkStyles)) {
                     append("GitHub")
                 }
                 append("  ")
@@ -2150,7 +2155,7 @@ fun SettingsScreen(
                 withLink(LinkAnnotation.Url("https://lilytunes.kushagrasingh.in/", linkStyles)) {
                     append("Website")
                 }
-                append("\n~YouTube Music & Listen Together Backend")
+                append("\nYour sound, in bloom · Based on BitChord (GPL-3.0)")
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2780,9 +2785,13 @@ internal fun SettingsPageTitle(text: String) {
     }
 }
 
-/** LilyTunes identity card at the top of Settings. Features below are unchanged. */
+/** Big profile card at the head of Settings: avatar, name, account line. */
 @Composable
-private fun LilySettingsHeader(version: String) {
+private fun SettingsProfileCard(
+    signedIn: Boolean,
+    account: Account?,
+    onClick: () -> Unit,
+) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Row(
         modifier = Modifier
@@ -2791,41 +2800,57 @@ private fun LilySettingsHeader(version: String) {
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f))
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+            .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
-                    ),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_lily_white),
+        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+        if (avatarUrl != null) {
+            AsyncImage(
+                model = avatarUrl,
                 contentDescription = null,
-                modifier = Modifier.size(42.dp),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(72.dp).clip(CircleShape),
             )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_lily_white),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
         }
         Spacer(Modifier.width(16.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
-                text = "LilyTunes",
+                text = account?.name?.takeIf { signedIn && it.isNotBlank() } ?: "LilyTunes",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Your sound, in bloom",
+                text = account?.email?.takeIf { signedIn && it.isNotBlank() }
+                    ?: if (signedIn) {
+                        stringResource(R.string.signed_in)
+                    } else {
+                        stringResource(R.string.not_signed_in)
+                    },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Version $version",
+                text = if (signedIn) "YouTube Music" else "Your sound, in bloom",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (dark) Color.Black else Color.White,
                 modifier = Modifier
@@ -2834,6 +2859,62 @@ private fun LilySettingsHeader(version: String) {
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
+        Chevron()
+    }
+}
+
+/** AI assistant card: Muse and Gemini can drive playback by voice. */
+@Composable
+private fun SettingsAiAssistantCard() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GROUP_INSET, vertical = 4.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF39C5BB).copy(alpha = 0.22f),
+                        Color(0xFF7C4DFF).copy(alpha = 0.22f),
+                    ),
+                ),
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_lily_black),
+                contentDescription = null,
+                modifier = Modifier.size(36.dp),
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "AI Assistant",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "Ask Muse or Gemini to play, pause and skip by voice",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF39C5BB)),
+        )
     }
 }
 
@@ -3314,17 +3395,110 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
 }
 
-/** The main page's list of categories: a glyph and a name each, and a chevron into it. */
+/** Pastel tile colour per category, so the groups read at a glance. */
+private fun SettingsCategory.pastel(): Color = when (this) {
+    SettingsCategory.PLAYBACK -> Color(0xFFBFE8E2)
+    SettingsCategory.CONTENT_PREFERENCES -> Color(0xFFF6D8E8)
+    SettingsCategory.PERFORMANCE -> Color(0xFFFBE3B9)
+    SettingsCategory.APPEARANCE -> Color(0xFFDCD2FF)
+    SettingsCategory.LANGUAGE -> Color(0xFFCDE7FF)
+    SettingsCategory.LOCAL_MUSIC -> Color(0xFFD6F2D0)
+    SettingsCategory.STORAGE -> Color(0xFFE8E3D5)
+    SettingsCategory.DOWNLOADS -> Color(0xFFC9EDE6)
+    SettingsCategory.YOUR_DATA -> Color(0xFFFFD9D2)
+    SettingsCategory.NETWORK -> Color(0xFFD2E4FF)
+    SettingsCategory.MISCELLANEOUS -> Color(0xFFE6E6F2)
+}
+
+private fun SettingsCategory.subtitle(): String = when (this) {
+    SettingsCategory.PLAYBACK -> "Crossfade, quality and playback behaviour"
+    SettingsCategory.CONTENT_PREFERENCES -> "What Home shows and hides"
+    SettingsCategory.PERFORMANCE -> "Blur, glass and refresh rate"
+    SettingsCategory.APPEARANCE -> "Theme, font and app icon"
+    SettingsCategory.LANGUAGE -> "App and lyrics language"
+    SettingsCategory.LOCAL_MUSIC -> "Music files on this device"
+    SettingsCategory.STORAGE -> "Cache and downloaded songs"
+    SettingsCategory.DOWNLOADS -> "Offline quality and storage"
+    SettingsCategory.YOUR_DATA -> "Backup, restore and your history"
+    SettingsCategory.NETWORK -> "Proxy and connection"
+    SettingsCategory.MISCELLANEOUS -> "App icon and everything else"
+}
+
+/**
+ * The main page's categories, grouped the way people look for them:
+ * Playback, Appearance, Library, Downloads, Privacy, About. Each row is a
+ * pastel icon tile, a title, a one-line description and a chevron.
+ */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
-    SettingsGroup {
-        SettingsCategory.entries.forEachIndexed { index, category ->
-            if (index > 0) RowDivider()
-            SettingsRow(
-                icon = category.icon,
-                title = stringResource(category.title),
-                onClick = { onOpen(category) },
-            )
+    val groups = listOf(
+        "Playback" to listOf(
+            SettingsCategory.PLAYBACK,
+            SettingsCategory.CONTENT_PREFERENCES,
+            SettingsCategory.PERFORMANCE,
+        ),
+        "Appearance" to listOf(
+            SettingsCategory.APPEARANCE,
+            SettingsCategory.LANGUAGE,
+        ),
+        "Library" to listOf(
+            SettingsCategory.LOCAL_MUSIC,
+            SettingsCategory.STORAGE,
+        ),
+        "Downloads" to listOf(SettingsCategory.DOWNLOADS),
+        "Privacy" to listOf(
+            SettingsCategory.YOUR_DATA,
+            SettingsCategory.NETWORK,
+        ),
+        "About" to listOf(SettingsCategory.MISCELLANEOUS),
+    )
+    groups.forEach { (header, categories) ->
+        SettingsGroup(header = header) {
+            categories.forEachIndexed { index, category ->
+                if (index > 0) RowDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpen(category) }
+                        .heightIn(min = 64.dp)
+                        .padding(horizontal = ROW_INSET, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(category.pastel()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = category.icon,
+                            contentDescription = null,
+                            tint = Color(0xFF1C1C1E),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(ICON_GAP))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(category.title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = category.subtitle(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Chevron()
+                }
+            }
         }
     }
 }

@@ -700,8 +700,8 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(28.dp))
+            .aspectRatio(4f / 3f)
+            .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
     ) {
@@ -719,7 +719,16 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
             ),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-            Text("FEATURED", style = MaterialTheme.typography.labelMedium, color = Color(0xFF39C5BB))
+            Text(
+                "FEATURED",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.Black,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(10.dp))
             Text(item.title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (item.subtitle.isNotBlank()) {
                 Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -835,6 +844,18 @@ internal fun SectionHeader(
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // LilyTunes accent bar beside every section title.
+        Box(
+            Modifier
+                .size(width = 4.dp, height = 22.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
+                    ),
+                ),
+        )
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             val chevron = large && onShowAll != null
             Row(

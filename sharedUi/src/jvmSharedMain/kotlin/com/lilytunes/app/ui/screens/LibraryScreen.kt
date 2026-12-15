@@ -138,12 +138,20 @@ fun LibraryScreen(
         ) {
             if (showTitle) {
                 item {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 6.dp),
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(Res.string.library),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp),
+                        )
+                        Text(
+                            text = "Your collection, in bloom",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),
+                        )
+                    }
                 }
             }
             item(key = "replay") { replay() }
@@ -267,20 +275,12 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     .clickable { onClick(link.item) }
                     .padding(horizontal = 16.dp),
             ) {
-                // Each folder's glyph in a teal-to-purple disc.
+                // Each folder's glyph in its own pastel disc.
                 Box(
                     modifier = Modifier
                         .size(LINK_ICON_DISC_SIZE)
                         .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
-                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f),
-                                ),
-                            ),
-                            CircleShape,
-                        ),
+                        .background(LINK_PASTELS[index % LINK_PASTELS.size], CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (link.logo != null) {
@@ -296,7 +296,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                         Icon(
                             imageVector = link.icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
+                            tint = Color(0xFF1C1C1E),
                             modifier = Modifier.size(LINK_ICON_SIZE),
                         )
                     }
@@ -331,8 +331,12 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     }
 }
 
-private val LINK_ICON_SIZE = 22.dp
-private val LINK_ICON_DISC_SIZE = 42.dp
+private val LINK_ICON_SIZE = 24.dp
+private val LINK_ICON_DISC_SIZE = 48.dp
+private val LINK_PASTELS = listOf(
+    Color(0xFFBFE8E2), Color(0xFFF6D8E8), Color(0xFFDCD2FF),
+    Color(0xFFFBE3B9), Color(0xFFD6F2D0), Color(0xFFCDE7FF),
+)
 private val LINK_ICON_GAP = 14.dp
 
 /** Every Library card's corner: shelves, grid and the folder list alike. */

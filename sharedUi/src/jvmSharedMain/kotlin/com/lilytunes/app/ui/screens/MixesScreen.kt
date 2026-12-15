@@ -108,6 +108,7 @@ fun MixesScreen(
         ) {
             if (title != null) {
                 item(key = "title") {
+                    Column {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.displayLarge,
@@ -118,9 +119,19 @@ fun MixesScreen(
                             start = PAGE_GUTTER,
                             end = PAGE_GUTTER,
                             top = 8.dp,
+                        ),
+                    )
+                    Text(
+                        text = "Stations made for you",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            start = PAGE_GUTTER,
+                            end = PAGE_GUTTER,
                             bottom = 18.dp,
                         ),
                     )
+                    }
                 }
             }
             // Every mix here is made from an account's listening; signed out
@@ -187,7 +198,7 @@ private fun StationGrid(
             .padding(horizontal = PAGE_GUTTER)
             .padding(bottom = 30.dp),
     ) {
-        val columns = if (maxWidth >= WIDE_GRID_WIDTH) 6 else 3
+        val columns = if (maxWidth >= WIDE_GRID_WIDTH) 4 else 2
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
             items.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {

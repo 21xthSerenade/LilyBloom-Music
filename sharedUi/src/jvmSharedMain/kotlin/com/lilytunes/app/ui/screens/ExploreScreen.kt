@@ -84,6 +84,7 @@ fun ExploreScreen(
             ) {
                 if (showTitle) {
                     item {
+                        Column {
                         Text(
                             text = "Explore in bloom",
                             style = MaterialTheme.typography.displayLarge,
@@ -94,9 +95,19 @@ fun ExploreScreen(
                                 start = PAGE_GUTTER,
                                 end = PAGE_GUTTER,
                                 top = 8.dp,
-                                bottom = 14.dp,
                             ),
                         )
+                        Text(
+                            text = "Moods, genres and moments",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = PAGE_GUTTER,
+                                end = PAGE_GUTTER,
+                                bottom = 18.dp,
+                            ),
+                        )
+                        }
                     }
                 }
                 when (state) {
@@ -209,8 +220,8 @@ fun MoodGenreSleeve(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         )
     }
 }
@@ -265,10 +276,10 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(28.dp)
+private val MOOD_CARD_SHAPE = RoundedCornerShape(32.dp)
 
 /** Width over height; a two-column phone row lands at about 100dp tall. */
-const val MOOD_CARD_ASPECT = 1.72f
+const val MOOD_CARD_ASPECT = 1.25f
 
 /** How much of the card the solid stripe covers before the artwork starts. */
 private const val MOOD_STRIPE_FRACTION = .28f

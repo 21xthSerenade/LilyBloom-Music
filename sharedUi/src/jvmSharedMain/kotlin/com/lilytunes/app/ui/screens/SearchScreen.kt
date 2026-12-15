@@ -319,30 +319,44 @@ fun SearchScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.padding(bottom = 12.dp),
                             )
-                            listOf("Top hits", "New releases", "Chill", "Workout", "Focus", "Party").chunked(3).forEach { rowTerms ->
+                            val trending = listOf(
+                                "Top hits", "New releases", "Chill",
+                                "Workout", "Focus", "Party",
+                            )
+                            val pastels = listOf(
+                                Color(0xFFBFE8E2), Color(0xFFF6D8E8), Color(0xFFDCD2FF),
+                                Color(0xFFFBE3B9), Color(0xFFD6F2D0), Color(0xFFCDE7FF),
+                            )
+                            trending.chunked(2).forEachIndexed { rowIndex, rowTerms ->
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(bottom = 10.dp),
                                 ) {
-                                    rowTerms.forEach { term ->
+                                    rowTerms.forEachIndexed { colIndex, term ->
+                                        val rank = rowIndex * 2 + colIndex
                                         Box(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            Color(0xFF39C5BB).copy(alpha = 0.22f),
-                                                            Color(0xFF7C4DFF).copy(alpha = 0.22f),
-                                                        ),
-                                                    ),
-                                                )
-                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(24.dp))
+                                                .background(pastels[rank % pastels.size])
                                                 .clickable { onSuggestionClick(term) }
-                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                                .padding(horizontal = 16.dp, vertical = 18.dp),
                                         ) {
-                                            Text(term, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+                                            Column {
+                                                Text(
+                                                    text = "${rank + 1}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = Color(0xFF1C1C1E).copy(alpha = 0.55f),
+                                                )
+                                                Text(
+                                                    text = term,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = Color(0xFF1C1C1E),
+                                                )
+                                            }
                                         }
                                     }
+                                    if (rowTerms.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                             Text(

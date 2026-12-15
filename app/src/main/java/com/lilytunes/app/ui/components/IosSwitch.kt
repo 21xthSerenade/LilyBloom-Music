@@ -82,9 +82,10 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            // LilyTunes teal when on, in place of the iOS green.
-            checked && dark -> Color(0xFF39C5BB)
-            checked -> Color(0xFF2AA79E)
+            // White when on in dark theme, black in light: monochrome,
+            // like the selected tab, in place of the iOS green.
+            checked && dark -> Color.White
+            checked -> Color.Black
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
         label = "iosSwitchTrack",
@@ -134,7 +135,10 @@ fun IosSwitch(
                 }
                 .size(ThumbWidth, ThumbHeight)
                 .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .background(
+                    if (checked && dark) Color.Black else Color.White,
+                    CircleShape,
+                ),
         )
     }
 }
