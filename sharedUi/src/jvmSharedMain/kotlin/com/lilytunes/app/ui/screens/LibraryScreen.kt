@@ -8,10 +8,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,13 +19,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import com.lilytunes.app.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -45,9 +43,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import com.lilytunes.app.data.model.ROW_ART_PX
+import com.lilytunes.app.data.model.artworkAt
+import com.lilytunes.app.ui.components.contextClick
+import com.lilytunes.app.ui.components.longPressMenuClickable
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilytunes.app.data.YtMusicRepository
@@ -125,6 +129,17 @@ fun LibraryScreen(
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
+    // The counts at the head of the page: playlists once the library has
+    // loaded, then whichever device folders know their size. A folder that
+    // cannot count itself yet (no permission, history not read) is left out
+    // rather than shown as a misleading zero.
+    val playlistCount = (state as? UiState.Success)?.data?.shelves
+        ?.firstOrNull { it.title == PLAYLISTS }?.items?.size
+    val stats = buildList {
+        playlistCount?.let { add(PLAYLISTS to it) }
+        links.forEach { link -> link.count?.let { add(link.item.title to it) } }
+        if (deviceItems.isNotEmpty()) add(onDevice to deviceItems.size)
+    }.take(4)
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -153,6 +168,9 @@ fun LibraryScreen(
                         )
                     }
                 }
+            }
+            if (stats.isNotEmpty()) {
+                item(key = "stats") { LibraryStats(stats) }
             }
             item(key = "replay") { replay() }
             if (links.isNotEmpty()) {
@@ -245,90 +263,299 @@ fun LibraryScreen(
 
 /** One of the Library's folder rows: the page [item] opens, behind [icon]. */
 /** [logo], when set, is drawn in place of [icon] — a service's own mark. */
-data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: DrawableResource? = null)
+data class LibraryLink(
+    val item: ShelfItem,
+    val icon: ImageVector,
+    val logo: DrawableResource? = null,
+    /** How many songs the folder holds, when the platform can count them cheaply. */
+    val count: Int? = null,
+)
 
 /**
- * The folders as a plain list — icon, name, chevron, hairlines between — the
- * way a music app's library has always opened, rather than as cards that all
- * look alike because none of them has artwork.
+ * A section heading for Library and Radio: title, optional subtitle, and a
+ * neutral "Show all" — no coloured accent bar.
  */
 @Composable
-private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
-    // The folders in one glass card, rounded like every other Library card,
-    // rather than a bare list floating on the page.
-    val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
-    Column(
-        Modifier
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 4.dp, bottom = 24.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
-            .padding(vertical = 6.dp),
+internal fun NeutralSectionHeader(
+    title: String,
+    subtitle: String = "",
+    onShowAll: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        links.forEachIndexed { index, link ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 62.dp)
-                    .clickable { onClick(link.item) }
-                    .padding(horizontal = 16.dp),
-            ) {
-                // Each folder's glyph in a neutral disc, same as Settings tiles.
-                Box(
-                    modifier = Modifier
-                        .size(LINK_ICON_DISC_SIZE)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f), CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (link.logo != null) {
-                        // A mark, not a glyph: white on dark, black on light, with
-                        // its cut-outs left clear.
-                        Icon(
-                            painter = painterResource(link.logo),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(LINK_ICON_SIZE),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = link.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(LINK_ICON_SIZE),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(LINK_ICON_GAP))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = localizeShelfTitle(title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val displaySubtitle = localizeShelfSubtitle(subtitle)
+            if (displaySubtitle.isNotBlank()) {
                 Text(
-                    text = link.item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    text = displaySubtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    imageVector = LilyTunesIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            if (index < links.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(
-                        start = 16.dp + LINK_ICON_DISC_SIZE + LINK_ICON_GAP,
-                        end = 16.dp,
-                    ),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
                 )
             }
         }
+        if (onShowAll != null) {
+            Text(
+                text = stringResource(Res.string.show_all),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onShowAll)
+                    .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The counts at the head of the page, in one neutral strip: a number over
+ * its label, hairlines between, no colour anywhere.
+ */
+@Composable
+private fun LibraryStats(stats: List<Pair<String, Int>>) {
+    val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        stats.forEachIndexed { index, (label, count) ->
+            if (index > 0) {
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(34.dp)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The folders that get a large tile; everything else stays a plain row. */
+private val PRIMARY_LINK_IDS = setOf("local:downloads", "local:all", "local:cache", "app:history")
+
+/**
+ * The device folders: Downloads, Local Music, Cached Songs and History as
+ * large neutral tiles with their counts, two across, and any further
+ * library (WebDAV, SMB, Spotify) as a plain row under them so nothing the
+ * page used to reach is lost.
+ */
+@Composable
+private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
+    val tiles = links.filter { it.item.browseId in PRIMARY_LINK_IDS }
+    val rows = links.filter { it.item.browseId !in PRIMARY_LINK_IDS }
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 24.dp)) {
+        tiles.chunked(2).forEach { rowLinks ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
+                modifier = Modifier.padding(bottom = LIBRARY_GRID_SPACING),
+            ) {
+                rowLinks.forEach { link ->
+                    LibraryLinkTile(link, onClick = { onClick(link.item) }, modifier = Modifier.weight(1f))
+                }
+                if (rowLinks.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (rows.isNotEmpty()) {
+            val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
+            Column(
+                Modifier
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
+                    .padding(vertical = 6.dp),
+            ) {
+                rows.forEachIndexed { index, link ->
+                    LibraryLinkRow(link, onClick = { onClick(link.item) })
+                    if (index < rows.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(
+                                start = 16.dp + LINK_ICON_DISC_SIZE + LINK_ICON_GAP,
+                                end = 16.dp,
+                            ),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One large folder tile: neutral glyph disc, name, and its count (or subtitle). */
+@Composable
+private fun LibraryLinkTile(link: LibraryLink, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
+    Column(
+        modifier = modifier
+            .heightIn(min = 118.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        LibraryLinkGlyph(link)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = link.item.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = link.count?.let { "$it songs" } ?: link.item.subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A secondary folder as a plain row: glyph disc, name, chevron. */
+@Composable
+private fun LibraryLinkRow(link: LibraryLink, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 62.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+    ) {
+        LibraryLinkGlyph(link)
+        Spacer(Modifier.width(LINK_ICON_GAP))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = link.item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (link.item.subtitle.isNotBlank()) {
+                Text(
+                    text = link.item.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(
+            imageVector = LilyTunesIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** A folder's glyph in a neutral disc; a service logo is tinted the same way. */
+@Composable
+private fun LibraryLinkGlyph(link: LibraryLink) {
+    Box(
+        modifier = Modifier
+            .size(LINK_ICON_DISC_SIZE)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (link.logo != null) {
+            Icon(
+                painter = painterResource(link.logo),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(LINK_ICON_SIZE),
+            )
+        } else {
+            Icon(
+                imageVector = link.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(LINK_ICON_SIZE),
+            )
+        }
+    }
+}
+
+/**
+ * Small vinyl artwork: a black record with the cover as its centre label and
+ * a pale hole. Drawn flat, no blur, so it costs nothing on a slow phone.
+ */
+@Composable
+internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.88f), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = thumbnailUrl.artworkAt(ROW_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(size * 0.58f)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+        )
+        Box(
+            Modifier
+                .size(size * 0.14f)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.background, CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),
+        )
     }
 }
 
@@ -362,9 +589,11 @@ private fun LibraryCardFrame(
 }
 
 /**
- * The one shelf on this page that can be written to: it leads with the tile
- * that creates a playlist, and holding a card gets rename and delete on top of
- * the queue actions every other shelf's menu offers.
+ * The one shelf on this page that can be written to, as rows rather than
+ * cards: a small vinyl of each playlist's cover, its name and credit, and a
+ * chevron. Creating (and importing) sit above the rows as two neutral
+ * buttons; holding a row gets rename and delete on top of the queue actions
+ * every other shelf's menu offers.
  */
 @Composable
 private fun PlaylistShelf(
@@ -376,41 +605,165 @@ private fun PlaylistShelf(
     onShowAll: () -> Unit,
     pinnedPlaylists: List<String> = emptyList(),
 ) {
-    val creationCards: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING)) {
-            LibraryCardFrame {
-                NewShelfCard(
-                    icon = LilyTunesIcons.Plus,
-                    label = stringResource(Res.string.new_playlist),
-                    subtitle = stringResource(Res.string.saved_to_youtube_music),
-                    onClick = onNewPlaylist,
+    val visibleItems = shelf.items.take(LIBRARY_ROW_MAX_ITEMS)
+    Column(Modifier.padding(bottom = 28.dp)) {
+        NeutralSectionHeader(
+            title = shelf.title,
+            subtitle = shelf.subtitle,
+            onShowAll = onShowAll.takeIf { shelf.items.size > LIBRARY_ROW_MAX_ITEMS },
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
+            modifier = Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 12.dp),
+        ) {
+            PlaylistActionButton(
+                icon = LilyTunesIcons.Plus,
+                label = stringResource(Res.string.new_playlist),
+                onClick = onNewPlaylist,
+                modifier = Modifier.weight(1f),
+            )
+            if (onImportSpotifyPlaylist != null) {
+                PlaylistActionButton(
+                    icon = LilyTunesIcons.Download,
+                    label = stringResource(Res.string.import_spotify),
+                    onClick = onImportSpotifyPlaylist,
+                    logo = Res.drawable.spotify_logo,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            if (onImportSpotifyPlaylist != null) {
-                LibraryCardFrame {
-                    NewShelfCard(
-                        icon = LilyTunesIcons.Download,
-                        label = stringResource(Res.string.import_spotify),
-                        subtitle = stringResource(Res.string.import_spotify_subtitle),
-                        onClick = onImportSpotifyPlaylist,
-                        logo = Res.drawable.spotify_logo,
+        }
+        if (visibleItems.isNotEmpty()) {
+            val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
+            Column(
+                Modifier
+                    .padding(horizontal = PAGE_GUTTER)
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
+                    .padding(vertical = 6.dp),
+            ) {
+                visibleItems.forEachIndexed { index, item ->
+                    PlaylistRow(
+                        item = item,
+                        isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
+                        onClick = { onItemClick(item) },
+                        onLongPress = { onItemLongPress(item) },
                     )
+                    if (index < visibleItems.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 16.dp + 52.dp + 14.dp, end = 16.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        )
+                    }
                 }
             }
         }
     }
+}
 
-    val hasPlaylists = shelf.items.isNotEmpty()
+/** New playlist / Import as a neutral pill button, glyph then label. */
+@Composable
+private fun PlaylistActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    logo: DrawableResource? = null,
+) {
+    val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+    ) {
+        if (logo != null) {
+            Icon(
+                painter = painterResource(logo),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
-    LibraryGridShelf(
-        shelf = shelf,
-        onItemClick = onItemClick,
-        onItemLongPress = onItemLongPress,
-        onShowAll = onShowAll,
-        pinnedPlaylists = pinnedPlaylists,
-        leadingCard = if (!hasPlaylists) creationCards else null,
-        trailingCard = if (hasPlaylists) creationCards else null,
-    )
+/** One playlist row: vinyl cover, name, credit, pin mark when pinned, chevron. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PlaylistRow(
+    item: ShelfItem,
+    isPinned: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        VinylArtwork(item.thumbnailUrl, 52.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    text = localizeCardSubtitle(item.subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (isPinned) {
+            Icon(
+                imageVector = LilyTunesIcons.Pin,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Icon(
+            imageVector = LilyTunesIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 /** A Library shelf's preview row never swipes past this many cards. */
@@ -440,7 +793,7 @@ internal fun LibraryGridShelf(
     val visibleItems = shelf.items.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
     val cardKeys = remember(visibleItems) { shelfCardKeys(visibleItems) }
     Column(Modifier.padding(bottom = 28.dp)) {
-        SectionHeader(
+        NeutralSectionHeader(
             title = shelf.title,
             subtitle = shelf.subtitle,
             onShowAll = onShowAll.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
@@ -513,6 +866,40 @@ fun LibraryGridPage(
     // more deliberate signal than a pin and is left to reorder the whole grid,
     // pinned cards included.
     val sortedShelf = shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
+    // Playlists read as vinyl rows here too, the same as on the Library page
+    // itself; every other shelf keeps its grid of covers.
+    if (onNewPlaylist != null) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            item(key = "leading") {
+                PlaylistActionButton(
+                    icon = LilyTunesIcons.Plus,
+                    label = stringResource(Res.string.new_playlist),
+                    onClick = onNewPlaylist,
+                    modifier = Modifier
+                        .padding(horizontal = PAGE_GUTTER)
+                        .padding(bottom = 12.dp)
+                        .fillMaxWidth(),
+                )
+            }
+            items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
+                PlaylistRow(
+                    item = item,
+                    isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
+                    onClick = { onItemClick(item) },
+                    onLongPress = { onItemLongPress(item) },
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = PAGE_GUTTER + 52.dp + 14.dp, end = PAGE_GUTTER),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                )
+            }
+        }
+        return
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         LazyVerticalGrid(

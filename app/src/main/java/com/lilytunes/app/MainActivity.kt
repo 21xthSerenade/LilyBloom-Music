@@ -198,6 +198,7 @@ import com.lilytunes.app.ui.screens.libraryDeviceItems
 import com.lilytunes.app.ui.screens.SPOTIFY_BROWSE_ID
 import com.lilytunes.app.ui.screens.libraryLinks
 import com.lilytunes.app.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.lilytunes.app.ui.screens.HISTORY_BROWSE_ID
 import com.lilytunes.app.ui.screens.ListenTogetherScreen
 import com.lilytunes.app.ui.screens.PartyServerEditor
 import com.lilytunes.app.ui.screens.SignatureApiEditor
@@ -2353,6 +2354,11 @@ private fun LilyTunesApp(
                 navigator.push(AppRoute.Spotify)
                 return@let
             }
+            if (id == HISTORY_BROWSE_ID) {
+                navigator.push(AppRoute.History)
+                viewModel.loadHistory()
+                return@let
+            }
             if ((id == "local:all" || id == "local:downloads") && !LocalMediaRepository.hasStoragePermission(context)) {
                 mediaPermissionLauncher.launch(mediaPermission)
             }
@@ -4033,7 +4039,9 @@ private fun LilyTunesApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
-                                links = libraryLinks(),
+                                links = libraryLinks(
+                                    historyCount = (historyState as? UiState.Success)?.data?.size,
+                                ),
                                 deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
                             )
                         }

@@ -3,6 +3,9 @@ package com.lilytunes.app.ui.screens
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,9 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,33 +25,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import com.lilytunes.app.data.model.HEADER_ART_PX
-import com.lilytunes.app.data.model.HomeShelf
 import com.lilytunes.app.data.model.KeyedMix
 import com.lilytunes.app.data.model.ShelfItem
 import com.lilytunes.app.data.model.UiState
-import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.sharedui.resources.Res
-import com.lilytunes.app.sharedui.resources.ic_lily_white
 import com.lilytunes.app.sharedui.resources.mixes_none
 import com.lilytunes.app.sharedui.resources.mixes_yours
 import com.lilytunes.app.sharedui.resources.retry
@@ -60,9 +56,6 @@ import com.lilytunes.app.ui.components.SignInBanner
 import com.lilytunes.app.ui.components.contextClick
 import com.lilytunes.app.ui.components.feedSkeleton
 import com.lilytunes.app.ui.components.longPressMenuClickable
-import com.lilytunes.app.ui.components.thumbnailBorder
-import com.lilytunes.app.ui.theme.rememberArtworkPalette
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -95,6 +88,10 @@ fun MixesScreen(
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
+    // The genre chip in force: null for All. A mood that a refresh took away
+    // falls back to All rather than leaving the page empty.
+    var selectedGenre by remember { mutableStateOf<String?>(null) }
+    val activeGenre = selectedGenre?.takeIf { genre -> sections?.moods?.any { it.key == genre } == true }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -149,12 +146,21 @@ fun MixesScreen(
                     if (sections == null || sections.isEmpty) {
                         item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
                     } else {
-                        if (sections.stations.isNotEmpty()) {
+                        if (sections.moods.isNotEmpty()) {
+                            item(key = "genres") {
+                                GenreChips(
+                                    moods = sections.moods,
+                                    selectedKey = activeGenre,
+                                    onSelect = { selectedGenre = it },
+                                )
+                            }
+                        }
+                        if (activeGenre == null && sections.stations.isNotEmpty()) {
                             item(key = "stations") {
                                 StationGrid(sections.stations, onItemClick, onItemLongPress)
                             }
                         }
-                        if (sections.yours.isNotEmpty()) {
+                        if (activeGenre == null && sections.yours.isNotEmpty()) {
                             item(key = "yours") {
                                 FeatureCarousel(
                                     title = stringResource(Res.string.mixes_yours),
@@ -164,21 +170,78 @@ fun MixesScreen(
                                 )
                             }
                         }
-                        // A shelf per mood, its Supermix first — Home's own shelf,
-                        // so these rows read exactly like the feed's.
-                        sections.moods.forEach { mood ->
-                            item(key = "mood:${mood.key}") {
-                                Shelf(
-                                    shelf = HomeShelf(title = mood.name, items = mood.items),
-                                    onItemClick = onItemClick,
-                                    onItemLongPress = onItemLongPress,
-                                )
+                        // A row of vinyl station cards per mood, its Supermix
+                        // first — narrowed to the one mood when a genre chip
+                        // is in force.
+                        sections.moods
+                            .filter { activeGenre == null || it.key == activeGenre }
+                            .forEach { mood ->
+                                item(key = "mood:${mood.key}") {
+                                    FeatureCarousel(
+                                        title = mood.name,
+                                        items = mood.items,
+                                        onItemClick = onItemClick,
+                                        onItemLongPress = onItemLongPress,
+                                    )
+                                }
                             }
-                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * The moods as neutral genre chips: All first, then one per mood. The chip
+ * in force is solid white with black text; the rest are plain glass.
+ */
+@Composable
+private fun GenreChips(
+    moods: List<MoodMixes>,
+    selectedKey: String?,
+    onSelect: (String?) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GenreChip(label = "All", selected = selectedKey == null) { onSelect(null) }
+        moods.forEach { mood ->
+            GenreChip(label = mood.name, selected = selectedKey == mood.key) { onSelect(mood.key) }
+        }
+    }
+}
+
+@Composable
+private fun GenreChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(
+                if (selected) Color.White
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                CircleShape,
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) Color.White
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                shape = CircleShape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -219,14 +282,9 @@ private fun StationGrid(
 }
 
 /**
- * One named mix, as a station: its artwork blurred down to colour alone, the
- * LilyTunes mark in the middle, and its name along the foot.
- *
- * The blur is had twice over. The artwork is loaded tiny, so stretching it to
- * the tile already loses every edge — which is the whole effect on Android
- * below 12, where [blur] draws nothing. On 12 and up the blur on top smooths
- * the stretched pixels into a wash. It is scaled past the tile so the blur's
- * soft rim falls outside the clip.
+ * One named mix, as a station card: a vinyl of its artwork on a neutral
+ * card, its name and credit along the foot. No blurred wash and no colour
+ * veil — flat neutrals only, so the grid costs nothing to draw.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -237,95 +295,45 @@ private fun StationTile(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(TILE_CORNER)
-    val scheme = MaterialTheme.colorScheme
-    Box(
+    Column(
         modifier = modifier
-            .aspectRatio(1f)
             .clip(shape)
-            .thumbnailBorder(shape)
-            // Teal to purple under the blurred artwork, so a tile still
-            // reads as a LilyTunes station before its art arrives.
-            .background(Brush.linearGradient(listOf(scheme.secondary, scheme.tertiary)))
-            .border(1.dp, Color.White.copy(alpha = 0.20f), shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress),
+            .contextClick(onLongPress)
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = TILE_BLUR_OVERSCAN
-                    scaleY = TILE_BLUR_OVERSCAN
-                }
-                .blur(TILE_BLUR_RADIUS),
+        VinylArtwork(item.thumbnailUrl, 104.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
-        // A teal-to-purple veil over the blurred art, deepening to black at
-        // the foot so a pale wash still carries the white mark and name.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            scheme.secondary.copy(alpha = 0.38f),
-                            scheme.tertiary.copy(alpha = 0.42f),
-                            Color.Black.copy(alpha = TILE_VEIL_ALPHA),
-                        ),
-                    ),
-                ),
-        )
-        // The mark is centred in the room the name leaves above it, not in the
-        // whole tile, so it sits in the middle of what is actually empty.
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Vinyl disc: black record, artwork label, centre hole.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.72f)
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.88f))
-                        .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth(0.52f).aspectRatio(1f).clip(CircleShape),
-                    )
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White))
-                }
-            }
+        if (item.subtitle.isNotBlank()) {
             Text(
-                text = item.title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                text = localizeCardSubtitle(item.subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
 /**
- * Cards a size up from Home's, each with its caption on a band tinted from its
- * own artwork — Apple Music's On Air Now, at a fixed width so a tablet shows
- * more of them rather than the same few blown up.
+ * Station cards at a fixed width, so a tablet shows more of them rather than
+ * the same few blown up.
  */
 @Composable
 private fun FeatureCarousel(
@@ -335,7 +343,7 @@ private fun FeatureCarousel(
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Column(Modifier.padding(bottom = 30.dp)) {
-        SectionHeader(title)
+        NeutralSectionHeader(title)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -352,6 +360,11 @@ private fun FeatureCarousel(
     }
 }
 
+/**
+ * One mix as a station card: vinyl artwork centred on a neutral card, name
+ * and credit under it. The artwork's own colours stay inside the vinyl
+ * label; the card itself carries no wash.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeatureCard(
@@ -360,54 +373,40 @@ private fun FeatureCard(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
     val shape = RoundedCornerShape(FEATURE_CORNER)
     Column(
         modifier = modifier
             .clip(shape)
-            .thumbnailBorder(shape)
-            // The artwork's own wash, settling into a purple tint at the foot.
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        palette.wash,
-                        palette.wash,
-                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.20f),
-                    ),
-                ),
-            )
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress),
+            .contextClick(onLongPress)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+        VinylArtwork(item.thumbnailUrl, 132.dp)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = localizeCardSubtitle(item.subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
-                // Two lines held even when the credit is short, so every card
-                // in the row stands the same height.
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = localizeCardSubtitle(item.subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            // Two lines held even when the credit is short, so every card
+            // in the row stands the same height.
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -529,20 +528,6 @@ private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE
 private val TILE_SPACING = 14.dp
 private val TILE_CORNER = 24.dp
 private val WIDE_GRID_WIDTH = 600.dp
-
-/** Small enough that stretching it to a tile leaves only colour. */
-private const val TILE_BLUR_ART_PX = 48
-private val TILE_BLUR_RADIUS = 24.dp
-
-/** How far past the tile the blurred art is drawn, so its soft rim is clipped off. */
-private const val TILE_BLUR_OVERSCAN = 1.5f
-private const val TILE_VEIL_ALPHA = 0.38f
-
-/** The mark's width against the tile's. */
-private const val TILE_LOGO_FRACTION = 0.42f
-
-/** ic_lily_white's viewport, 730 x 484 — see HomeTitle. */
-private const val LOGO_ASPECT = 730f / 484f
 
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp

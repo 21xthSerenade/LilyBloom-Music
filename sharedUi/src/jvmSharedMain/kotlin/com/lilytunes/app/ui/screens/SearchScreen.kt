@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -43,7 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -52,7 +52,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -68,7 +67,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -83,7 +81,6 @@ import com.lilytunes.app.data.model.Song
 import com.lilytunes.app.data.model.playingRowMatcher
 import com.lilytunes.app.data.model.UiState
 import com.lilytunes.app.data.model.SearchHistoryEntity
-import com.lilytunes.app.data.model.EntityType
 import com.lilytunes.app.ui.components.MessageState
 import com.lilytunes.app.ui.components.PAGE_GUTTER
 import com.lilytunes.app.ui.components.RowMoreButton
@@ -252,9 +249,10 @@ fun SearchScreen(
             // they stay up for an empty or failed search too, or picking a filter
             // that finds nothing would take away the control needed to leave it.
             // They are YouTube's categories, so the Library source has none.
-            // Filter chips: the chosen one solid white, the rest glass.
+            // Result tabs (All / Songs / Albums / Artists / ...): the chosen
+            // one carries a white underline, the rest sit quiet.
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
-                SearchFilterChips(
+                SearchFilterTabs(
                     options = SearchFilter.entries.map { it.label },
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
@@ -310,75 +308,19 @@ fun SearchScreen(
                         )
                     }
                 }
-                results == null -> if (history.isEmpty()) {
-                    item(key = "search:trending") {
-                        Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 12.dp)) {
-                            Text(
-                                text = "Trending",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.padding(bottom = 12.dp),
-                            )
-                            val trending = listOf(
-                                "Top hits", "New releases", "Chill",
-                                "Workout", "Focus", "Party",
-                            )
-                            // Neutral glass, same family as every other card:
-                            // no pastel tiles.
-                            val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-                            val cardBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-                            trending.chunked(2).forEachIndexed { rowIndex, rowTerms ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.padding(bottom = 10.dp),
-                                ) {
-                                    rowTerms.forEachIndexed { colIndex, term ->
-                                        val rank = rowIndex * 2 + colIndex
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(24.dp))
-                                                .background(cardColor)
-                                                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
-                                                .clickable { onSuggestionClick(term) }
-                                                .padding(horizontal = 16.dp, vertical = 18.dp),
-                                        ) {
-                                            Column {
-                                                Text(
-                                                    text = "${rank + 1}",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                                Text(
-                                                    text = term,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = MaterialTheme.colorScheme.onBackground,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (rowTerms.size == 1) Spacer(Modifier.weight(1f))
-                                }
-                            }
-                            Text(
-                                text = stringResource(Res.string.search_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
+                results == null -> {
+                    if (history.isNotEmpty()) {
+                        recentSearches(
+                            history = history,
+                            onClick = onHistoryClick,
+                            onSongLongPress = onSongLongPress,
+                            onRemove = onHistoryRemove,
+                            onClear = onHistoryClear,
+                        )
                     }
-                } else {
-                    recentSearches(
-                        history = history,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onClick = onHistoryClick,
-                        onSongLongPress = onSongLongPress,
-                        onRemove = onHistoryRemove,
-                        onClear = onHistoryClear,
-                        onSongSwipe = onSongSwipe,
-                    )
+                    item(key = "search:trending") {
+                        TrendingList(onClick = onSuggestionClick)
+                    }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
@@ -424,12 +366,7 @@ fun SearchScreen(
                                             .size(width = 4.dp, height = 18.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        MaterialTheme.colorScheme.secondary,
-                                                        MaterialTheme.colorScheme.tertiary,
-                                                    ),
-                                                ),
+                                                MaterialTheme.colorScheme.onBackground,
                                                 CircleShape,
                                             ),
                                     )
@@ -490,6 +427,71 @@ fun SearchScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Trending as a numbered neutral list — 01, 02, ... — each row a search for
+ * that term, hairlines between. No tiles, no colour.
+ */
+@Composable
+private fun TrendingList(onClick: (String) -> Unit) {
+    val trending = listOf(
+        "Top hits", "New releases", "Chill",
+        "Workout", "Focus", "Party",
+    )
+    Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 12.dp)) {
+        Text(
+            text = "Trending",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        trending.forEachIndexed { index, term ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onClick(term) }
+                    .padding(horizontal = 8.dp, vertical = 13.dp),
+            ) {
+                Text(
+                    text = (index + 1).toString().padStart(2, '0'),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(40.dp),
+                )
+                Text(
+                    text = term,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (index < trending.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 48.dp),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.search_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }
 
@@ -604,17 +606,8 @@ private fun TopResultCard(
             .fillMaxWidth()
             .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 14.dp, bottom = 10.dp)
             .clip(shape)
-            // A glass card washed teal to purple, like the radio tiles.
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        scheme.secondary.copy(alpha = 0.20f),
-                        scheme.tertiary.copy(alpha = 0.22f),
-                        scheme.surfaceVariant.copy(alpha = 0.45f),
-                    ),
-                ),
-                shape,
-            )
+            // A plain neutral glass card; the cover carries the colour.
+            .background(scheme.surfaceVariant.copy(alpha = 0.42f), shape)
             .border(1.dp, scheme.outline.copy(alpha = 0.55f), shape)
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
             .contextClick(onLongPress)
@@ -624,7 +617,7 @@ private fun TopResultCard(
             text = "Top result",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = scheme.secondary,
+            color = scheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -749,7 +742,7 @@ private fun SuggestionRow(
         Icon(
             Icons.Rounded.Search,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(16.dp))
@@ -909,19 +902,16 @@ private fun TypeaheadSongRow(
 }
 
 /**
- * What was searched for before, shown in place of the results while the field
- * is empty — the same spot Spotify and Apple Music put it, and the reason the
- * blank search page isn't just a sentence any more.
+ * What was searched for before, as chips above Trending while the field is
+ * empty: tap a chip to open or play it again, its cross to forget it, Clear
+ * to forget the lot. Holding a track chip still opens its menu.
  */
 private fun LazyListScope.recentSearches(
     history: List<SearchHistoryEntity>,
-    currentSong: Song?,
-    isPlaying: Boolean,
     onClick: (SearchHistoryEntity) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onRemove: (String) -> Unit,
     onClear: () -> Unit,
-    onSongSwipe: (Song) -> Unit,
 ) {
     item(key = "recent:header") {
         Row(
@@ -949,24 +939,82 @@ private fun LazyListScope.recentSearches(
             )
         }
     }
-    items(history, key = { "recent:${it.id}" }) { entity ->
-        // A recent track gets the same menu and swipe as a result row, so it can
-        // be queued without interrupting what's playing. The ids an old build
-        // saved as raw queries ("q:…") have no track behind them.
-        val song = entity.toSong()
-        RecentSearchEntityRow(
-            entity = entity,
-            isCurrent = entity.entityType == EntityType.TRACK && entity.id == currentSong?.videoId,
-            isPlaying = isPlaying,
-            onClick = { onClick(entity) },
-            onLongPress = song?.let { { onSongLongPress(it) } },
-            onRemove = { onRemove(entity.id) },
-            onSwipeToQueue = song?.let { { onSongSwipe(it) } },
-        )
+    item(key = "recent:chips") {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = PAGE_GUTTER)
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            history.forEach { entity ->
+                val song = entity.toSong()
+                RecentSearchChip(
+                    entity = entity,
+                    onClick = { onClick(entity) },
+                    onLongPress = song?.let { { onSongLongPress(it) } },
+                    onRemove = { onRemove(entity.id) },
+                )
+            }
+        }
     }
 }
 
-/** The Addons tab's recents: just the words that were searched, no song behind them. */
+/** One recent search as a neutral chip: small round cover, title, cross. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentSearchChip(
+    entity: SearchHistoryEntity,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    onRemove: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(start = 6.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+    ) {
+        AsyncImage(
+            model = entity.artworkUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = entity.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 160.dp),
+        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = stringResource(Res.string.recent_search_remove, entity.title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+/** The Addons tab's recents: the words searched, as the same neutral chips. */
 private fun LazyListScope.recentAddonSearches(
     history: List<String>,
     onClick: (String) -> Unit,
@@ -999,125 +1047,61 @@ private fun LazyListScope.recentAddonSearches(
             )
         }
     }
-    items(history, key = { "addon-recent:$it" }) { term ->
+    item(key = "addon-recent:chips") {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onClick(term) }
-                .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = PAGE_GUTTER)
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                Icons.Rounded.History,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                text = term,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable { onRemove(term) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.recent_search_remove, term),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Spotify-style entity row: square thumbnail, bold title, subtitle with type,
- * and a removal button. Tapping navigates to the entity or plays it directly;
- * holding a track opens its menu.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RecentSearchEntityRow(
-    entity: SearchHistoryEntity,
-    isCurrent: Boolean,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    onLongPress: (() -> Unit)?,
-    onRemove: () -> Unit,
-    onSwipeToQueue: (() -> Unit)? = null,
-) {
-    SwipeToQueueBox(
-        onSwipeToQueue = onSwipeToQueue,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
-                .longPressMenuClickable(
-                    onClick = onClick,
-                    onLongClick = onLongPress,
-                    liftPadding = PaddingValues(start = PAGE_GUTTER, end = 8.dp),
-                )
-                .contextClick(onLongPress)
-                .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(52.dp)) {
-                AsyncImage(
-                    model = entity.artworkUrl,
-                    contentDescription = null,
+            history.forEach { term ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .thumbnailBorder(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
-                if (isCurrent && isPlaying) {
-                    SearchPlayingBars(Modifier.align(Alignment.Center))
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                            CircleShape,
+                        )
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                            CircleShape,
+                        )
+                        .clickable { onClick(term) }
+                        .padding(start = 14.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = term,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable { onRemove(term) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(Res.string.recent_search_remove, term),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = entity.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.recent_search_remove, entity.title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
             }
         }
     }
@@ -1174,49 +1158,59 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
 }
 
 /**
- * The result filters as chips: the chosen one solid white with black text,
- * the rest glass pills, scrolling sideways when they outgrow the page.
+ * The result filters as tabs: plain labels in a scrolling row, the chosen
+ * one bold with a white underline (black on the light theme, where white
+ * would vanish), a hairline under the whole row.
  */
 @Composable
-private fun SearchFilterChips(
+private fun SearchFilterTabs(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) Color.White
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                        CircleShape,
+    Column(modifier) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 8.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (selected) MaterialTheme.colorScheme.onBackground
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
-                    .border(
-                        width = 1.dp,
-                        color = if (selected) Color.White
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                        shape = CircleShape,
+                    Spacer(Modifier.height(7.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.onBackground
+                                else Color.Transparent,
+                                CircleShape,
+                            ),
                     )
-                    .clickable { onSelect(index) }
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (selected) Color.Black
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                }
             }
         }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+        )
     }
 }
 
