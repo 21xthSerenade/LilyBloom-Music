@@ -257,7 +257,7 @@ private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 private val BANNER_FOOT_DROP = 26.dp
 
 /** How far Best Part hangs below the artwork's foot instead of on it. */
-private val BEST_PART_DROP = 70.dp
+private val BEST_PART_DROP = 62.dp
 
 /** Extra breathing room below the header for the sleeve and lyrics. */
 private val SLEEVE_DROP = 8.dp
@@ -3435,8 +3435,12 @@ fun NowPlayingScreen(
                         // it. Off with synced lyrics or the preview switch, and
                         // never over a full-screen Spotify Canvas, whose deck is
                         // the lower section there.
+                        // No lyrics at all: don't reserve the preview band,
+                        // the sleeve grows into it (Best Part hangs off the
+                        // sleeve's foot, so it follows the bigger artwork).
                         val lyricsPreviewBase = if (
-                            syncedLyricsEnabled && !hideLyricsPreview && !spotifyCanvasPresentation
+                            syncedLyricsEnabled && !hideLyricsPreview && !spotifyCanvasPresentation &&
+                            !lyricsUnavailable
                         ) {
                             LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
                         } else {

@@ -76,7 +76,7 @@ object AppUpdateChecker {
     private var activeCall: Call? = null
 
     private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/kushagrasinghx/LilyTunes/releases/latest"
+        "https://api.github.com/repos/21xthSerenade/LilyTunes/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -184,13 +184,29 @@ object AppUpdateChecker {
             }
             .orEmpty()
 
+        // LilyTunes releases name the arm64 build plainly
+        // (LilyTunes-v1.11-beta6.apk) and suffix the other ABIs with a dash
+        // (-armeabi-v7a, -x86_64, -universal). Upstream used _ABI suffixes.
+        fun stem(asset: UpdateAsset) = asset.name.substringBeforeLast('.')
         supportedAbis.forEach { abi ->
-            apks.firstOrNull { it.name.substringBeforeLast('.').endsWith("_$abi", ignoreCase = true) }
-                ?.let { return it }
+            apks.firstOrNull {
+                stem(it).endsWith("_$abi", ignoreCase = true) ||
+                    stem(it).endsWith("-$abi", ignoreCase = true)
+            }?.let { return it }
+            if (abi == "arm64-v8a") {
+                apks.firstOrNull { asset ->
+                    val rest = stem(asset).substringAfter(prefix)
+                    rest.none { it == '_' } &&
+                        !rest.endsWith("-armeabi-v7a", true) &&
+                        !rest.endsWith("-x86_64", true) &&
+                        !rest.endsWith("-universal", true)
+                }?.let { return it }
+            }
         }
-        return apks.firstOrNull { asset ->
-            asset.name.substringBeforeLast('.').substringAfter(prefix).none { it == '_' }
-        }
+        return apks.firstOrNull { stem(it).endsWith("-universal", ignoreCase = true) }
+            ?: apks.firstOrNull { asset ->
+                stem(asset).substringAfter(prefix).none { it == '_' }
+            }
     }
 
     /**
@@ -452,12 +468,17 @@ object AppUpdateChecker {
         archivePackage != null && archivePackage == ownPackage
 
     /** A version split into its numeric dotted parts and whether it carries a "-suffix" (e.g. "-beta2"). */
-    private data class ParsedVersion(val parts: List<Int>, val isPreRelease: Boolean)
+    private data class ParsedVersion(val parts: List<Int>, val beta: Int?)
 
     private fun parseVersion(raw: String): ParsedVersion {
         val dash = raw.indexOf('-')
         val base = if (dash >= 0) raw.substring(0, dash) else raw
-        return ParsedVersion(base.split(".").map { it.toIntOrNull() ?: 0 }, dash >= 0)
+        val beta = if (dash >= 0) {
+            raw.substring(dash + 1).removePrefix("beta").toIntOrNull() ?: 0
+        } else {
+            null
+        }
+        return ParsedVersion(base.split(".").map { it.toIntOrNull() ?: 0 }, beta)
     }
 
     /**
@@ -476,6 +497,11 @@ object AppUpdateChecker {
             val b = c.parts.getOrElse(i) { 0 }
             if (a != b) return a > b
         }
-        return c.isPreRelease && !l.isPreRelease
+        // beta6 over beta5 is an update; a clean release over any beta is too.
+        return when {
+            l.beta == null -> c.beta != null
+            c.beta == null -> false
+            else -> l.beta > c.beta
+        }
     }
 }

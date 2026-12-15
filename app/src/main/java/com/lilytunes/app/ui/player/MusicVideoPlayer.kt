@@ -498,7 +498,11 @@ object MusicVideoEngine {
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
             val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
-                .createMediaSource(MediaItem.fromUri(stream.url))
+                .createMediaSource(
+                    MediaItem.Builder().setUri(stream.url)
+                        .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
+                        .build(),
+                )
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
@@ -598,10 +602,19 @@ object MusicVideoEngine {
             exo.playWhenReady = false
             setSpeed(exo, speed)
             // Paused: the exact frame, so a scrub shows where it lands.
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            // Not before the first frame, for the same flush reason below.
+            if (_shownVideoId.value == loadedId &&
+                abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L
+            ) seek(exo, audioPos)
             return
         }
         exo.playWhenReady = true
+        // Before the first frame lands, never seek: each seek flushes the
+        // decoder, and on a slow phone the 1.5s cooldown re-seeked before
+        // any frame could render, so the picture stayed black until the
+        // watchdog gave up. The load already starts at the audio's
+        // position; drift correction begins once a frame is on screen.
+        if (_shownVideoId.value != loadedId) return
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
@@ -629,13 +642,15 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 6_000L
+    private const val FIRST_FRAME_TIMEOUT_MS = 15_000L
 
     /** Heights to walk down when a picture will not decode or land. */
-    private val LADDER = listOf(720)
+    private val LADDER = listOf(720, 480)
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 1080
+    // 720p by default: 1080p VP9 software-decodes too slowly on modest
+    // phones to land a first frame; the quality picker can still raise it.
+    private const val AUTO_HEIGHT = 720
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 
