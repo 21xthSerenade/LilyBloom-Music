@@ -609,12 +609,14 @@ fun SettingsScreen(
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
-                SettingsCategoryList(onOpen = onOpenSection)
-                if (watchAvailable) {
-                    SettingsGroup {
-                        WearOsSettingsRow(onClick = onWearOs)
-                    }
-                }
+                SettingsCategoryList(
+                    onOpen = onOpenSection,
+                    wearRow = if (watchAvailable) {
+                        { WearOsSettingsRow(onClick = onWearOs) }
+                    } else {
+                        null
+                    },
+                )
             }
         }
 
@@ -2880,9 +2882,7 @@ private fun SettingsAboutCard(version: String) {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
     }
-    // No header: the category list already has an About group above,
-    // and two ABOUT headers on one page read as a duplicate.
-    SettingsGroup {
+    SettingsGroup(header = "About") {
         Column {
             val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             Box(
@@ -3460,12 +3460,17 @@ private fun SettingsCategory.subtitle(): String = when (this) {
 
 /**
  * The main page's categories, grouped the way people look for them:
- * Playback, Appearance, Library, Downloads, Privacy, About. Each row is a
+ * Playback, Appearance, Library, Downloads, Privacy, More. Miscellaneous
+ * and Wear OS sit in More, not About; the About card below stands alone.
+ * Each row is a
  * neutral icon tile matching every other settings row, a title, a one-line
  * description and a chevron.
  */
 @Composable
-private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
+private fun SettingsCategoryList(
+    onOpen: (SettingsCategory) -> Unit,
+    wearRow: (@Composable () -> Unit)? = null,
+) {
     val groups = listOf(
         "Playback" to listOf(
             SettingsCategory.PLAYBACK,
@@ -3485,61 +3490,75 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
             SettingsCategory.YOUR_DATA,
             SettingsCategory.NETWORK,
         ),
-        "About" to listOf(SettingsCategory.MISCELLANEOUS),
     )
     groups.forEach { (header, categories) ->
         SettingsGroup(header = header) {
             categories.forEachIndexed { index, category ->
                 if (index > 0) RowDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpen(category) }
-                        .heightIn(min = 64.dp)
-                        .padding(horizontal = ROW_INSET, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(ICON_TILE)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                                RoundedCornerShape(12.dp),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = category.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(ICON_SIZE),
-                        )
-                    }
-                    Spacer(Modifier.width(ICON_GAP))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(category.title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = category.subtitle(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Chevron()
-                }
+                SettingsCategoryRow(category, onOpen)
             }
         }
+    }
+    SettingsGroup(header = "More") {
+        SettingsCategoryRow(SettingsCategory.MISCELLANEOUS, onOpen)
+        if (wearRow != null) {
+            RowDivider()
+            wearRow()
+        }
+    }
+}
+
+@Composable
+private fun SettingsCategoryRow(
+    category: SettingsCategory,
+    onOpen: (SettingsCategory) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpen(category) }
+            .heightIn(min = 64.dp)
+            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(ICON_TILE)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                    RoundedCornerShape(12.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = category.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(ICON_SIZE),
+            )
+        }
+        Spacer(Modifier.width(ICON_GAP))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(category.title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = category.subtitle(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Chevron()
     }
 }
 
