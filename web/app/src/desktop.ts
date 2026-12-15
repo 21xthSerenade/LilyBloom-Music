@@ -9,7 +9,7 @@ import { queryClient } from '@/lib/queryClient';
  * with the extension; this is just the app's window behaviour.
  */
 export interface DesktopSettings {
-  /** Closing the window keeps BitChord running in the system tray (the menu bar on macOS). */
+  /** Closing the window keeps LilyTunes running in the system tray (the menu bar on macOS). */
   closeToTray: boolean;
 }
 
@@ -54,7 +54,7 @@ interface DesktopApi {
     root(): Promise<string>;
   };
   downloads?: {
-    /** Saves into Music/BitChord/downloads; the full path, or null when refused. */
+    /** Saves into Music/LilyTunes/downloads; the full path, or null when refused. */
     save(name: string, extension: string, bytes: Uint8Array): Promise<string | null>;
     /** Shows a saved file in the file manager (the folder, given null). */
     reveal(path: string | null): Promise<boolean>;
@@ -75,7 +75,7 @@ interface DesktopApi {
 }
 
 export const desktop: DesktopApi | null =
-  typeof window !== 'undefined' ? ((window as { bitchordDesktop?: DesktopApi }).bitchordDesktop ?? null) : null;
+  typeof window !== 'undefined' ? ((window as { lilytunesDesktop?: DesktopApi }).lilytunesDesktop ?? null) : null;
 
 const settingsKey = ['desktop', 'settings'] as const;
 
