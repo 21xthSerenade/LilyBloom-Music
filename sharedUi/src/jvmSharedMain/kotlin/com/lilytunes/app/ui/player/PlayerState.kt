@@ -146,6 +146,15 @@ internal class PlayerArtwork(
     /** Latched on an error, and only upwards — cleared by the retry itself. */
     internal var failed by mutableStateOf(false)
 
+    /**
+     * The hold-over has been let go of: this cover failed for good, so the
+     * previous track's picture no longer stands in its place. Without this
+     * the placeholder outlived every retry — a video's artwork sitting in
+     * the next track's vinyl disc for the whole song, and nothing at all
+     * once the player remounted without a hold-over to inherit.
+     */
+    private var holdOverDropped by mutableStateOf(false)
+
     /** This cover's memory-cache entry, once it has been drawn. */
     private var shown: MemoryCache.Key? = null
     private var decodedCover: DecodedAutoMixCover? = null
@@ -168,7 +177,7 @@ internal class PlayerArtwork(
      * for as long as the decode took. That is longest for local files: a
      * MediaStore album-art URI has no disk cache to come from.
      */
-    val lastCover: MemoryCache.Key? get() = shown ?: holdOver
+    val lastCover: MemoryCache.Key? get() = shown ?: holdOver?.takeUnless { holdOverDropped }
 
     /**
      * The one request for this cover, built once.
@@ -189,7 +198,7 @@ internal class PlayerArtwork(
         val attempt = attempt
         playerCoverRequest(context, url)
             // Not part of the cache key, so the AutoMix prepared cover still shares it.
-            .placeholderMemoryCacheKey(holdOver)
+            .placeholderMemoryCacheKey(holdOver?.takeUnless { holdOverDropped })
             // What makes a retry a new request as far as Coil's model comparison
             // is concerned. Only from the second go onwards, so the ordinary
             // request keeps the memory-cache identity of the AutoMix prepared cover
@@ -211,7 +220,19 @@ internal class PlayerArtwork(
             decodedCover = state.result.decodedAutoMixCover()
             decodedDuringMix = PlayerPlatform.host.autoMixVisualState?.value?.takeIf { it.mixActive }?.generation
         }
-        if (state is AsyncImagePainter.State.Error) failed = true
+        if (state is AsyncImagePainter.State.Error) {
+            failed = true
+            // Only once the retries are spent: while another go is coming
+            // the hold-over is still doing its job, and dropping it early
+            // would also rebuild the request and reload at once, ahead of
+            // the retry's own spacing.
+            if (attempt >= ART_RETRIES) onLoadFailed()
+        }
+    }
+
+    /** This cover is not coming: stop standing the previous track's in its place. */
+    internal fun onLoadFailed() {
+        holdOverDropped = true
     }
 
     internal fun retry() {
@@ -221,12 +242,19 @@ internal class PlayerArtwork(
 }
 
 @Composable
-internal fun rememberPlayerArtwork(remoteArt: String?): PlayerArtwork {
+internal fun rememberPlayerArtwork(remoteArt: String?, trackKey: Any? = null): PlayerArtwork {
     val context = LocalPlatformContext.current
     val artUrl = remoteArt?.artworkAt(ART_PX)
     val last = remember { arrayOfNulls<PlayerArtwork>(1) }
     val art = remember(artUrl) {
         PlayerArtwork(artUrl, context, last[0]?.lastCover).also { last[0] = it }
+    }
+    // The artwork state is keyed on the cover, so two tracks sharing one
+    // share the state too — including a spent failure, which would leave
+    // the second track standing on a dead request until the player
+    // remounted. A new track is owed a fresh go at the same cover.
+    LaunchedEffect(trackKey) {
+        if (art.failed && art.attempt >= ART_RETRIES) art.retry()
     }
     LaunchedEffect(artUrl, art.failed) {
         // A track with no artwork at all fails immediately and would fail

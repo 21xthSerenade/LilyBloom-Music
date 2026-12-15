@@ -33,6 +33,15 @@ class PlayerArtworkHoldOverTest {
     }
 
     @Test
+    fun aCoverThatFailedForGoodStopsStandingOnTheLastOne() {
+        val art = PlayerArtwork("content://media/external/audio/albumart/2", PlatformContext.INSTANCE, previous)
+        assertEquals(previous, art.lastCover)
+        art.onLoadFailed()
+        // Neither drawn in this cover's place nor passed on to the next track.
+        assertNull(art.lastCover)
+    }
+
+    @Test
     fun theFirstCoverHasNothingToStandOn() {
         val art = PlayerArtwork("content://media/external/audio/albumart/1", PlatformContext.INSTANCE)
         assertNull(art.request.placeholderMemoryCacheKey)

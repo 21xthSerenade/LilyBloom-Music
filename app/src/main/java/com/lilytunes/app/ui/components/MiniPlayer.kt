@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -576,10 +577,15 @@ fun MiniPlayer(
 internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?) {
     val model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
     val modifier = Modifier.fillMaxSize()
-    if (autoMixArtwork != null) {
-        autoMixArtwork(model, modifier)
-    } else {
-        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    // Keyed on the track, so the painter that was drawing under a music
+    // video is never the one asked to become the next track's vinyl disc,
+    // and minimising back to this bar re-issues this track's own request.
+    key(song.videoId, song.queueEntryId, song.isVideo) {
+        if (autoMixArtwork != null) {
+            autoMixArtwork(model, modifier)
+        } else {
+            AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+        }
     }
 }
 

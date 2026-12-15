@@ -181,6 +181,7 @@ import com.lilytunes.app.data.model.PlaybackSourceType
 import com.lilytunes.app.data.model.PLAYER_ART_PX
 import com.lilytunes.app.data.model.QueueEntryIdentity
 import com.lilytunes.app.data.model.Song
+import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.playback.BACK_RESTARTS_AFTER_MS
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeInputScale
@@ -1737,7 +1738,14 @@ fun NowPlayingScreen(
     // had and never re-emits, so the `onState` that is the sole writer here
     // never fires again. Keyed on the cover there is nothing to reset: the
     // bitmap really is still loaded, so the state stays true.
-    val art = rememberPlayerArtwork(remoteArt)
+    // A video's sleeve is the canonical still for its id, as in the mini
+    // player, not the row's thumbnail URL: that one is signed and expires,
+    // and a dead URL here never replaced the previous track's hold-over
+    // cover in the vinyl disc — then, the player remounting on expand with
+    // no hold-over left, left the disc empty. The canonical rendition never
+    // expires and the loader falls back to the size every video has.
+    val sleeveArt = if (song.isVideo) song.artworkAt(ART_PX) ?: remoteArt else remoteArt
+    val art = rememberPlayerArtwork(sleeveArt, trackKey = coverEntry ?: song.videoId)
     val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)
     val autoMixFrames = autoMixCover.framesFor(coverEntry, artworkGate)
     val heroIncomingStill = autoMixFrames?.incoming.takeIf {
@@ -4210,7 +4218,15 @@ fun NowPlayingScreen(
                                 AutoMixIncomingStill(
                                     heroIncomingStill, pair::reveal, pair.generation, polish = !stillMoving,
                                 )
-                            } else AutoMixPlayerCover(
+                            // Keyed on the track and on how it is presented, so a
+                            // video giving way to the vinyl disc (or the next
+                            // track arriving) remounts the painter instead of
+                            // reusing the slot that was drawing under the video:
+                            // the request is re-issued and its state re-reported
+                            // for this track, rather than the previous picture
+                            // standing in the disc.
+                            } else key(song.videoId, song.queueEntryId, vinylSleeve, videoMode) {
+                                AutoMixPlayerCover(
                                 // Decode at the sleeve's *expanded* size, always.
                                 // Coil otherwise sizes the decode to however large
                                 // this is when the request goes out — and changing
@@ -4267,7 +4283,8 @@ fun NowPlayingScreen(
                                             }
                                         }
                                     },
-                            )
+                                )
+                            }
 
                             // Where the clip plays when it can't have the banner:
                             // inside the same clip as the still art, taking the
