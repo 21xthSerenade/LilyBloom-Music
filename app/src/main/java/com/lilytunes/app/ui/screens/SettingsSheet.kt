@@ -2880,7 +2880,9 @@ private fun SettingsAboutCard(version: String) {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
     }
-    SettingsGroup(header = "About") {
+    // No header: the category list already has an About group above,
+    // and two ABOUT headers on one page read as a duplicate.
+    SettingsGroup {
         Column {
             val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             Box(
