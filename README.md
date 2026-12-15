@@ -11,6 +11,15 @@
 [![License: GPL-3.0](https://img.shields.io/github/license/21xthSerenade/LilyTunes?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-39C5BB?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases/latest)
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Material%203-757575?style=for-the-badge&logo=materialdesign&logoColor=white" alt="Material 3" />
+  <img src="https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&logo=gradle&logoColor=white" alt="Gradle" />
+  <img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
+</p>
+
 [**Download**](#download) · [**Features**](#features) · [**AI Assistant**](#ai-assistant) · [**Screenshots**](#screenshots) · [**Building**](#building-from-source) · [**Contributing**](#contributing)
 
 </div>
@@ -23,6 +32,7 @@
 - [About](#about)
 - [Features](#features)
 - [AI Assistant](#ai-assistant)
+- [Architecture](#architecture)
 - [Screenshots](#screenshots)
 - [Download](#download)
 - [Building from Source](#building-from-source)
@@ -74,6 +84,22 @@ LilyTunes carries an in-app AI assistant command endpoint. An assistant can star
 - **Gemini** and other default assistants reach LilyTunes through the standard Android media play intent, for example by holding the navigation bar and asking for a song.
 
 The endpoint only listens on the local network and every request needs the token generated on first run, so random devices cannot control your music.
+
+
+## Architecture
+
+```mermaid
+flowchart LR
+    User["Listener"] --> UI["Compose UI<br/>sharedUi"]
+    Assistant["AI assistant<br/>Muse / Gemini"] --> Endpoint["In-app endpoint<br/>port 8766"]
+    Endpoint --> Player["Playback service<br/>Media3"]
+    UI --> Player
+    UI --> Catalogue["Catalogue layer<br/>shared"]
+    Catalogue --> YTM["YouTube Music<br/>InnerTube"]
+    Player --> YTM
+```
+
+The Compose interface in `sharedUi` drives the catalogue layer in `shared`, which talks to YouTube Music over the same InnerTube endpoints as upstream. Playback runs in a Media3 service, and the AI assistant endpoint controls that same service, which is why assistant playback works in the background without opening the interface.
 
 ## Screenshots
 
