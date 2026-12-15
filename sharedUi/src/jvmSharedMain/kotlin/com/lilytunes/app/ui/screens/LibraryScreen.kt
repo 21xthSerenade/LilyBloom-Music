@@ -3,6 +3,7 @@ package com.lilytunes.app.ui.screens
 import com.lilytunes.app.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -529,8 +530,9 @@ private fun LibraryLinkGlyph(link: LibraryLink) {
 }
 
 /**
- * Small vinyl artwork: a black record with the cover as its centre label and
- * a pale hole. Drawn flat, no blur, so it costs nothing on a slow phone.
+ * Small vinyl artwork: solid black centre (10% of the diameter), cover
+ * ring out to 70%, glossy black outer ring (30%). Drawn flat, no blur, so
+ * it costs nothing on a slow phone.
  */
 @Composable
 internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.Dp) {
@@ -538,7 +540,12 @@ internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.88f), CircleShape)
+            .background(
+                Brush.sweepGradient(
+                    listOf(Color.Black, Color(0xFF3A3A3A), Color.Black, Color(0xFF222222), Color.Black),
+                ),
+                CircleShape,
+            )
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -547,15 +554,15 @@ internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(size * 0.58f)
+                .size(size * 0.70f)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
         )
         Box(
             Modifier
-                .size(size * 0.09f)
+                .size(size * 0.10f)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.background, CircleShape)
+                .background(Color.Black, CircleShape)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),
         )
     }

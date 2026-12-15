@@ -126,6 +126,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -256,7 +257,11 @@ private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 private val BANNER_FOOT_DROP = 26.dp
 
 /** How far Best Part hangs below the artwork's foot instead of on it. */
-private val BEST_PART_DROP = 58.dp
+private val BEST_PART_DROP = 70.dp
+
+/** Extra breathing room below the header for the sleeve and lyrics. */
+private val SLEEVE_DROP = 8.dp
+private val LYRICS_DROP = 14.dp
 /**
  * How long the sleeve takes to travel the whole way between the full player and
  * the queue's header.
@@ -3547,7 +3552,7 @@ fun NowPlayingScreen(
                         // Functions of the collapse, called at placement and measure
                         // — see [p]. Composition never reads them.
                         fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
-                        fun artTop(): Dp = lerp(groupTop, 0.dp, p())
+                        fun artTop(): Dp = lerp(groupTop + SLEEVE_DROP, 0.dp, p())
                         // Expanded and height-bound, the sleeve is narrower than the
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
@@ -3555,7 +3560,7 @@ fun NowPlayingScreen(
                         fun regularTitleTop(): Dp =
                             lerp(groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock, 0.dp, p())
                         fun lyricsPreviewTop(): Dp =
-                            lerp(groupTop + fullArt + ART_TITLE_GAP, 0.dp, p())
+                            lerp(groupTop + fullArt + ART_TITLE_GAP + LYRICS_DROP, 0.dp, p())
                         // Once Spotify's control deck has left, keep the only remaining
                         // player chrome against the bottom edge instead of stranding it
                         // where the artwork's title normally sits near mid-screen.
@@ -3588,7 +3593,7 @@ fun NowPlayingScreen(
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
                         val bannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                            groupTop + fullArt + ART_TITLE_GAP / 2
+                            groupTop + SLEEVE_DROP + fullArt + ART_TITLE_GAP / 2
                         // Frozen while lyrics are up. The controls now retain their full
                         // footprint across the transition, so this answer is identical
                         // on both sides; avoiding writes during the panel keeps the
@@ -3634,7 +3639,7 @@ fun NowPlayingScreen(
                             val start = ((maxWidth - fullArt) / 2).roundToPx()
                             val left = if (rtl) boxWidthPx - start - side else start
                             val x = ((playerBounds.width - boxWidthPx) / 2f).roundToInt() + left
-                            val y = groupTop.roundToPx() - bannerTopPx
+                            val y = (groupTop + SLEEVE_DROP).roundToPx() - bannerTopPx
                             Rect(Offset(x.toFloat(), y.toFloat()), Size(side.toFloat(), side.toFloat()))
                         }
                         if (square != expandedSquare) SideEffect { expandedSquare = square }
@@ -4106,7 +4111,7 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
-                            // The vinyl disc's grooves and centre hole, over the
+                            // The vinyl disc's glossy outer ring and solid centre, over the
                             // cover and turning with it — the mini player's disc,
                             // at sleeve size. Faded out with the collapse, where
                             // the sleeve is a thumbnail again.
@@ -4116,14 +4121,25 @@ fun NowPlayingScreen(
                                         .fillMaxSize()
                                         .graphicsLayer { alpha = (1f - p()).coerceIn(0f, 1f) },
                                 ) {
-                                    // Clean disc: no groove rings over the cover,
-                                    // only the small centre hole.
-                                    val radius = size.minDimension / 2f
-                                    drawCircle(color = Color.Black, radius = radius * 0.07f)
+                                    // Vinyl proportions by diameter: solid black
+                                    // centre 10%, artwork ring out to 70%, then
+                                    // glossy black outer ring for the last 30%.
+                                    val diameter = size.minDimension
+                                    val radius = diameter / 2f
                                     drawCircle(
-                                        color = Color.White.copy(alpha = 0.9f),
-                                        radius = radius * 0.025f,
+                                        brush = Brush.sweepGradient(
+                                            listOf(
+                                                Color.Black,
+                                                Color(0xFF3A3A3A),
+                                                Color.Black,
+                                                Color(0xFF222222),
+                                                Color.Black,
+                                            ),
+                                        ),
+                                        radius = radius * 0.85f,
+                                        style = Stroke(width = diameter * 0.15f),
                                     )
+                                    drawCircle(color = Color.Black, radius = radius * 0.10f)
                                 }
                                 Box(
                                     Modifier
@@ -4301,7 +4317,7 @@ fun NowPlayingScreen(
                                     onClick = openLyrics,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(lyricsPreviewHeight)
+                                        .height((lyricsPreviewHeight - LYRICS_DROP).coerceAtLeast(0.dp))
                                         .offset { IntOffset(0, lyricsPreviewTop().roundToPx()) }
                                         .graphicsLayer {
                                             alpha = (1f - p() * 2f).coerceIn(0f, 1f) * spotifyChromeAlpha

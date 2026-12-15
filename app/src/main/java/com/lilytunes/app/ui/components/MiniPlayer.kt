@@ -42,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -601,8 +603,9 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 private val NEXT_GLYPH_SIZE = 25.dp
 
 /**
- * The mini player's cover as a vinyl record: the artwork itself is the full
- * circle, ringed and grooved like a disc, turning while the track plays and
+ * The mini player's cover as a vinyl record: solid black centre (10% of
+ * the diameter), artwork ring out to 70%, glossy black outer ring (30%),
+ * turning while the track plays and
  * holding its angle when paused. Rotation is read inside the graphics layer,
  * so a turning record never recomposes the bar.
  */
@@ -639,16 +642,23 @@ internal fun MiniPlayerVinylArt(
                 .graphicsLayer { rotationZ = rotation.value },
         ) {
             MiniPlayerArtwork(song, autoMixArtwork)
-            // Grooves and the centre hole, drawn over the sleeve so the
-            // turning reads even on a plain cover.
             Canvas(Modifier.fillMaxSize()) {
-                // Clean disc: no groove rings, only the small centre hole.
-                val radius = size.minDimension / 2f
-                drawCircle(color = Color.Black, radius = radius * 0.09f)
+                val diameter = size.minDimension
+                val radius = diameter / 2f
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.9f),
-                    radius = radius * 0.035f,
+                    brush = Brush.sweepGradient(
+                        listOf(
+                            Color.Black,
+                            Color(0xFF3A3A3A),
+                            Color.Black,
+                            Color(0xFF222222),
+                            Color.Black,
+                        ),
+                    ),
+                    radius = radius * 0.85f,
+                    style = Stroke(width = diameter * 0.15f),
                 )
+                drawCircle(color = Color.Black, radius = radius * 0.10f)
             }
         }
         Box(
