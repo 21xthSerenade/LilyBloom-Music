@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +73,10 @@ import com.lilytunes.app.ui.player.rememberPlayerPlayPauseMotion
 import com.lilytunes.app.ui.player.AndroidMusicVideo
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -376,6 +382,7 @@ fun MiniPlayer(
     val haptics = rememberHaptics()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
@@ -448,12 +455,21 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = 40.dp)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .playerDockArt(dock, if (showsPicture) ART_CORNER else 20.dp)
+                    .clip(if (showsPicture) RoundedCornerShape(ART_CORNER) else CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                if (showsPicture) {
+                    MiniPlayerArtwork(song, autoMixArtwork)
+                } else {
+                    MiniPlayerVinylArt(
+                        song = song,
+                        autoMixArtwork = autoMixArtwork,
+                        isPlaying = isPlaying,
+                        animationsActive = animationsActive,
+                        reduceMotion = reduceAnimation,
+                    )
+                }
                 // A music video keeps playing in the cover's place, cropped to
                 // it, as the web player's mini player does — the full player,
                 // when it is up, takes the picture over.
@@ -484,6 +500,22 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            IconButton(
+                onClick = {
+                    haptics.play(Haptic.SkipPrevious)
+                    previousMotion.onTap()
+                    onPrevious()
+                },
+                enabled = !controlsLocked,
+                modifier = Modifier.size(GLYPH_SLOT),
+            ) {
+                MiniPlayerPreviousGlyph(
+                    motion = previousMotion,
+                    tint = MaterialTheme.colorScheme.onSurface
+                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
+                )
+            }
+            Spacer(Modifier.width(TRANSPORT_GAP))
             if (isLoading) {
                 Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
@@ -567,3 +599,84 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+/**
+ * The mini player's cover as a vinyl record: the artwork itself is the full
+ * circle, ringed and grooved like a disc, turning while the track plays and
+ * holding its angle when paused. Rotation is read inside the graphics layer,
+ * so a turning record never recomposes the bar.
+ */
+@Composable
+internal fun MiniPlayerVinylArt(
+    song: Song,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    isPlaying: Boolean,
+    animationsActive: Boolean,
+    reduceMotion: Boolean,
+) {
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(isPlaying, animationsActive, reduceMotion) {
+        if (isPlaying && animationsActive && !reduceMotion) {
+            // One revolution every eight seconds, continuing from whatever
+            // angle a pause left it at.
+            while (true) {
+                rotation.animateTo(
+                    targetValue = rotation.value + 360f,
+                    animationSpec = tween(durationMillis = 8_000, easing = LinearEasing),
+                )
+            }
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(CircleShape)
+            .background(Color.Black),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = rotation.value },
+        ) {
+            MiniPlayerArtwork(song, autoMixArtwork)
+            // Grooves and the centre hole, drawn over the sleeve so the
+            // turning reads even on a plain cover.
+            Canvas(Modifier.fillMaxSize()) {
+                val radius = size.minDimension / 2f
+                listOf(0.92f, 0.78f, 0.64f).forEach { fraction ->
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.35f),
+                        radius = radius * fraction,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = radius * 0.045f,
+                        ),
+                    )
+                }
+                drawCircle(color = Color.Black, radius = radius * 0.16f)
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.85f),
+                    radius = radius * 0.055f,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(0.5.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+        )
+    }
+}
+
+/** The skip-back glyph, [MiniPlayerNextGlyph]'s mirror. */
+@Composable
+internal fun MiniPlayerPreviousGlyph(tint: Color, motion: PlayerSkipMotion) {
+    PlayerSkipGlyph(
+        motion = motion,
+        contentDescription = stringResource(R.string.widget_previous),
+        tint = tint,
+        previous = true,
+        modifier = Modifier
+            .size(NEXT_GLYPH_SIZE)
+            .graphicsLayer { scaleY = 0.85f },
+    )
+}

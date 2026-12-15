@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -320,6 +321,7 @@ private fun GlassNowPlaying(
     val pressSource = remember { MutableInteractionSource() }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
@@ -410,11 +412,27 @@ private fun GlassNowPlaying(
                     .size(width = artWidth, height = ACCESSORY_ART_SIZE)
                     // Whichever of the two densities is on screen is the one
                     // the player flies to: only one is composed at rest.
-                    .playerDockArt(dock, ACCESSORY_ART_CORNER)
-                    .clip(RoundedCornerShape(ACCESSORY_ART_CORNER))
+                    .playerDockArt(
+                        dock,
+                        if (showsPicture) ACCESSORY_ART_CORNER else ACCESSORY_ART_SIZE / 2,
+                    )
+                    .clip(
+                        if (showsPicture) RoundedCornerShape(ACCESSORY_ART_CORNER)
+                        else CircleShape
+                    )
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                if (showsPicture) {
+                    MiniPlayerArtwork(song, autoMixArtwork)
+                } else {
+                    MiniPlayerVinylArt(
+                        song = song,
+                        autoMixArtwork = autoMixArtwork,
+                        isPlaying = isPlaying,
+                        animationsActive = animationsActive,
+                        reduceMotion = reduceAnimation,
+                    )
+                }
                 if (showsPicture) {
                     AndroidMusicVideo(
                         videoId = song.videoId,
@@ -444,6 +462,23 @@ private fun GlassNowPlaying(
                     style = artistStyle,
                     color = secondary,
                 )
+            }
+            if (!isInline) {
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.SkipPrevious)
+                        previousMotion.onTap()
+                        onPrevious()
+                    },
+                    enabled = !controlsLocked,
+                    modifier = Modifier.size(glyphSlot),
+                ) {
+                    MiniPlayerPreviousGlyph(
+                        motion = previousMotion,
+                        tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
             }
             if (isLoading) {
                 Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
