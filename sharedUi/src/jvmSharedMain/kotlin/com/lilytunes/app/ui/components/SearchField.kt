@@ -3,6 +3,7 @@ package com.lilytunes.app.ui.components
 import com.lilytunes.app.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,10 +25,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -42,7 +48,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 /**
  * True where a search field sits on a surface its host draws — the top bar's
  * pill — so the field draws no fill of its own and takes that surface's height
- * rather than its own 46dp.
+ * rather than its own big glass pill.
  */
 val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }
 
@@ -65,6 +71,9 @@ fun SearchField(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val scheme = MaterialTheme.colorScheme
+    val onSurface = LocalSearchFieldOnSurface.current
+    var focused by remember { mutableStateOf(false) }
     // Both ways of saying "search this" do the same two things, so they're
     // written once here rather than twice.
     val submit = {
@@ -75,19 +84,38 @@ fun SearchField(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (LocalSearchFieldOnSurface.current) {
+                if (onSurface) {
                     Modifier.fillMaxHeight()
                 } else {
-                    // Fixed height prevents the row from growing when text is entered
+                    // LilyTunes' big glass pill: a translucent surface washed
+                    // teal to purple, fully round, its rim lighting up teal
+                    // while it holds focus. Fixed height prevents the row
+                    // from growing when text is entered.
                     Modifier
-                        .height(46.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                        .height(56.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    scheme.surfaceVariant.copy(alpha = 0.62f),
+                                    scheme.secondary.copy(alpha = 0.14f),
+                                    scheme.tertiary.copy(alpha = 0.16f),
+                                ),
+                            ),
+                            CircleShape,
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (focused) {
+                                scheme.secondary.copy(alpha = 0.75f)
+                            } else {
+                                scheme.outline.copy(alpha = 0.55f)
+                            },
+                            shape = CircleShape,
+                        )
                 },
             )
-            // Asymmetric: the magnifier is a button now and wants a real touch
-            // target, so it's given the room by pulling the field's own start
-            // padding in rather than by pushing the glyph and the text along.
-            .padding(start = 8.dp, end = 12.dp),
+            .padding(start = 10.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The search button. It reads as one — a magnifier at the head of a
@@ -97,20 +125,26 @@ fun SearchField(
         Icon(
             Icons.Rounded.Search,
             contentDescription = stringResource(Res.string.search),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            // The magnifier sits in its own disc, teal-washed while the field
+            // is empty and solid teal once there is something to submit.
+            tint = if (query.isBlank()) scheme.secondary else Color.Black,
             modifier = Modifier
-                .size(32.dp)
+                .size(38.dp)
                 .clip(CircleShape)
+                .background(
+                    if (query.isBlank()) scheme.secondary.copy(alpha = 0.14f) else scheme.secondary,
+                    CircleShape,
+                )
                 .clickable(enabled = query.isNotBlank(), onClick = submit)
-                .padding(6.dp),
+                .padding(9.dp),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
                     text = placeholder,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
                     // A narrow field (the phone's, beside the account photo)
                     // must cut the hint short, not wrap it out of the pill.
                     maxLines = 1,
@@ -129,6 +163,7 @@ fun SearchField(
                 keyboardActions = KeyboardActions(onSearch = { submit() }),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
                     .focusRequester(focusRequester),
             )
         }
@@ -137,8 +172,9 @@ fun SearchField(
         if (query.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
+                    .background(scheme.surfaceVariant.copy(alpha = 0.7f), CircleShape)
                     .clickable {
                         onQueryChange("")
                         // Clearing is an edit, not a dismissal: leave the user

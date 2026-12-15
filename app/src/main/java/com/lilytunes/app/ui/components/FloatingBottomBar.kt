@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilytunes.app.data.settings.AppSettings
 import com.lilytunes.app.ui.haptics.Haptic
+import com.lilytunes.app.ui.theme.LilyPurple
+import com.lilytunes.app.ui.theme.LilyTeal
 import com.lilytunes.app.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -254,6 +258,10 @@ fun FloatingBottomBar(
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth()
+            // A soft drop shadow is what makes the pill read as floating
+            // glass rather than a strip glued to the page; before the clip,
+            // so the shadow keeps the pill's own silhouette.
+            .shadow(elevation = 14.dp, shape = pillShape, clip = false)
             .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
@@ -267,7 +275,28 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+            // A whisper of the brand gradient over the glass, translucent
+            // enough that the blur still shows through it.
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        LilyTeal.copy(alpha = 0.14f),
+                        Color.Transparent,
+                        LilyPurple.copy(alpha = 0.14f),
+                    ),
+                ),
+            )
+            .border(
+                GLASS_EDGE_WIDTH,
+                Brush.horizontalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.38f),
+                        LilyTeal.copy(alpha = 0.30f),
+                        LilyPurple.copy(alpha = 0.30f),
+                    ),
+                ),
+                pillShape,
+            )
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
         if (tabWidthPx > 0f) {
@@ -286,7 +315,18 @@ fun FloatingBottomBar(
                         scaleY = 1f - lag * STRETCH * SQUASH
                     }
                     .clip(pillShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    // The selection is a solid brand pill — teal into purple
+                    // — carrying a white glyph, in both themes: a white pill
+                    // would swallow a white icon in dark theme and vanish
+                    // into the glass in light.
+                    .background(
+                        Brush.horizontalGradient(listOf(LilyTeal, LilyPurple)),
+                    )
+                    .border(
+                        GLASS_EDGE_WIDTH,
+                        Color.White.copy(alpha = 0.45f),
+                        pillShape,
+                    ),
             )
         }
 
@@ -350,7 +390,8 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = adaptiveTint,
+                    // White on the teal-to-purple selection pill, always.
+                    selectedTint = Color.White,
                     unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
                     onClick = { onTabSelected(index) },
                     onActiveTabTap = onActiveTabTap,

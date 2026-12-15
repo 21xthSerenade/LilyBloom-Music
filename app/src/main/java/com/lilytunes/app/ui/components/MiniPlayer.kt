@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -67,6 +69,7 @@ import com.lilytunes.app.ui.player.rememberPlayerSkipMotion
 import com.lilytunes.app.ui.player.PlayerPlayPauseGlyph
 import com.lilytunes.app.ui.player.rememberPlayerPlayPauseMotion
 import com.lilytunes.app.ui.player.AndroidMusicVideo
+import com.lilytunes.app.ui.theme.rememberArtworkPalette
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
@@ -385,6 +388,15 @@ fun MiniPlayer(
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
     // directly below it, so the two shapes are the same family.
     val shape = RoundedCornerShape(percent = 50)
+    // The bar is washed in the sleeve's own colours. For a music video the
+    // thumbnail is a frame of the video, so the same read gives the frame's
+    // colour; there is no live per-frame colour feed to sample instead, and
+    // the palette crossfades on a track change on its own. Read at the row
+    // artwork's size so it hits the cache the cover already warmed.
+    val palette = rememberArtworkPalette(
+        imageUrl = rememberRemoteArtworkUrl(song) ?: song.thumbnailUrl,
+        artPx = ROW_ART_PX,
+    )
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -402,6 +414,7 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .shadow(elevation = 12.dp, shape = shape, clip = false)
             .clip(shape)
             .then(
                 if (reduceDynamicBlur) {
@@ -413,7 +426,30 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            // The sleeve's gradient over the frost: wash at the artwork end,
+            // deepening through the palette background to a breath of its
+            // accent at the transport end. Kept a shade translucent so the
+            // blur underneath still reads as glass.
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        palette.wash.copy(alpha = 0.88f),
+                        palette.background.copy(alpha = 0.88f),
+                        palette.accent.copy(alpha = 0.38f),
+                    ),
+                ),
+            )
+            .border(
+                0.5.dp,
+                Brush.horizontalGradient(
+                    listOf(
+                        palette.accent.copy(alpha = 0.45f),
+                        Color.White.copy(alpha = 0.18f),
+                        palette.accent.copy(alpha = 0.28f),
+                    ),
+                ),
+                shape,
+            )
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -464,20 +500,20 @@ fun MiniPlayer(
                 ExplicitSongTitle(
                     song = song,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.onBackground,
+                    badgeColor = palette.onBackgroundVariant,
                     fadeOverflow = true,
                 )
                 FadingLine(
                     text = song.artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.onBackgroundVariant,
                 )
             }
             if (isLoading) {
                 Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = palette.onBackground,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(SPINNER_SIZE),
                     )
@@ -498,7 +534,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = palette.onBackground,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }
@@ -517,7 +553,7 @@ fun MiniPlayer(
             ) {
                 MiniPlayerNextGlyph(
                     motion = nextMotion,
-                    tint = MaterialTheme.colorScheme.onBackground
+                    tint = palette.onBackground
                         .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 )
             }

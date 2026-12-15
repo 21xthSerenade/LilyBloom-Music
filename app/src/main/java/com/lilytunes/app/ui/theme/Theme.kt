@@ -7,12 +7,18 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -190,26 +196,71 @@ fun SystemBarIcons(dark: Boolean) {
 
 
 
+/**
+ * The chrome backdrop's colours: brand teal [LilyTeal] (#39C5BB) into purple,
+ * deep in dark theme and pastel in light. Shared by the animated backdrop
+ * below and by the static floor the glass surfaces sample in MainActivity, so
+ * the blur and the page behind it never disagree about the hue.
+ */
+fun lilyBackdropColors(darkTheme: Boolean): List<Color> = if (darkTheme) {
+    listOf(
+        Color(0xFF062A2E),
+        LilyTeal.copy(alpha = 0.42f),
+        LilyPurple.copy(alpha = 0.48f),
+        Color(0xFF120A2E),
+    )
+} else {
+    listOf(
+        Color(0xFFE6FAF7),
+        LilyTeal.copy(alpha = 0.30f),
+        Color(0xFFE9E2FF),
+        Color.White,
+    )
+}
+
+/**
+ * Slowly drifting teal-to-purple gradient behind the chrome.
+ *
+ * The shift is read inside [drawBehind], never in composition: an 18-second
+ * reverse drift invalidates only the draw phase, so the page above it does
+ * not recompose per frame. [animated] off (reduce-animation) parks the
+ * gradient mid-drift instead of removing it, so the surface keeps its colour.
+ */
+@Composable
+fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true): Modifier {
+    val transition = rememberInfiniteTransition(label = "lilyGradient")
+    val shift = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 18_000),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "lilyGradientShift",
+    )
+    val colors = lilyBackdropColors(darkTheme)
+    return this.drawBehind {
+        val drift = if (animated) shift.value else 0.5f
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = colors,
+                start = Offset(drift * size.width * 0.6f, 0f),
+                end = Offset(size.width - drift * size.width * 0.6f, size.height),
+            ),
+        )
+    }
+}
+
 /** Animated teal to purple gradient backdrop, light pastel / dark deep. */
 @Composable
-fun LilyGradientBackground(darkTheme: Boolean, content: @Composable () -> Unit) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "lilyGradient")
-    val shift by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(12000),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ), label = "shift",
-    )
-    val colors = if (darkTheme) listOf(Color(0xFF062A2E), LilyTeal.copy(alpha = 0.55f), LilyPurple.copy(alpha = 0.65f), Color(0xFF120A2E))
-        else listOf(Color(0xFFE6FAF7), LilyTeal.copy(alpha = 0.35f), Color(0xFFE9E2FF), Color.White)
-    androidx.compose.foundation.layout.Box(
-        modifier = androidx.compose.ui.Modifier.fillMaxSize().background(
-            androidx.compose.ui.graphics.Brush.linearGradient(
-                colors = colors,
-                start = androidx.compose.ui.geometry.Offset(shift * 600f, 0f),
-                end = androidx.compose.ui.geometry.Offset(600f - shift * 600f, 1200f),
-            )
-        )
+fun LilyGradientBackground(
+    darkTheme: Boolean,
+    animated: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .lilyGradientBackground(darkTheme = darkTheme, animated = animated),
     ) { content() }
 }

@@ -393,6 +393,8 @@ import com.lilytunes.app.ui.replay.ReplayStories
 import com.lilytunes.app.ui.replay.ReplayStoryPage
 import com.lilytunes.app.ui.replay.rememberReplayState
 import com.lilytunes.app.ui.theme.LilyTunesTheme
+import com.lilytunes.app.ui.theme.lilyBackdropColors
+import com.lilytunes.app.ui.theme.lilyGradientBackground
 import com.lilytunes.app.ui.theme.rememberArtworkPalette
 import com.lilytunes.app.data.canvas.AppleArtistArtRepository
 import com.lilytunes.app.data.canvas.keyColors
@@ -487,12 +489,22 @@ class MainActivity : AppCompatActivity() {
                 // the floor the pages have always been drawn against, so it is
                 // laid down here too and the recording is opaque like the screen.
                 val windowBackground = MaterialTheme.colorScheme.background
-                val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground) {
-                    {
-                        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(if (darkTheme) androidx.compose.ui.graphics.Color(0xFF062A2E) else androidx.compose.ui.graphics.Color(0xFFE6FAF7), androidx.compose.ui.graphics.Color(0xFF39C5BB), androidx.compose.ui.graphics.Color(0xFF7C4DFF), windowBackground)))
-                        drawContent()
+                // The floor is the same teal-to-purple gradient the page
+                // itself drifts over (see lilyGradientBackground on the root
+                // box), held still: the glass samples this layer, and a
+                // static floor in the backdrop's own colours blurs into the
+                // page instead of against it.
+                val paintBackdrop: ContentDrawScope.() -> Unit =
+                    remember(windowBackground, darkTheme) {
+                        {
+                            drawRect(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    lilyBackdropColors(darkTheme),
+                                ),
+                            )
+                            drawContent()
+                        }
                     }
-                }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
@@ -3020,7 +3032,14 @@ private fun LilyTunesApp(
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            // The chrome's backdrop: brand teal into purple, drifting slowly
+            // (parked, not removed, under reduce-animation). Pages paint no
+            // background of their own, so this is what shows through them;
+            // detail pages still wash over it in their sleeve's colour.
+            .lilyGradientBackground(
+                darkTheme = darkTheme,
+                animated = !reducePlayerMotion,
+            )
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the

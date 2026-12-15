@@ -2,6 +2,7 @@ package com.lilytunes.app.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -114,7 +116,7 @@ fun MixesScreen(
                             start = PAGE_GUTTER,
                             end = PAGE_GUTTER,
                             top = 8.dp,
-                            bottom = 14.dp,
+                            bottom = 18.dp,
                         ),
                     )
                 }
@@ -181,7 +183,7 @@ private fun StationGrid(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = 26.dp),
+            .padding(bottom = 30.dp),
     ) {
         val columns = if (maxWidth >= WIDE_GRID_WIDTH) 6 else 3
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
@@ -222,12 +224,16 @@ private fun StationTile(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(TILE_CORNER)
+    val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(shape)
             .thumbnailBorder(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            // Teal to purple under the blurred artwork, so a tile still
+            // reads as a LilyTunes station before its art arrives.
+            .background(Brush.linearGradient(listOf(scheme.secondary, scheme.tertiary)))
+            .border(1.dp, Color.White.copy(alpha = 0.20f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -243,11 +249,20 @@ private fun StationTile(
                 }
                 .blur(TILE_BLUR_RADIUS),
         )
-        // A light veil, so a pale wash still carries the white mark and name.
+        // A teal-to-purple veil over the blurred art, deepening to black at
+        // the foot so a pale wash still carries the white mark and name.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            scheme.secondary.copy(alpha = 0.38f),
+                            scheme.tertiary.copy(alpha = 0.42f),
+                            Color.Black.copy(alpha = TILE_VEIL_ALPHA),
+                        ),
+                    ),
+                ),
         )
         // The mark is centred in the room the name leaves above it, not in the
         // whole tile, so it sits in the middle of what is actually empty.
@@ -269,7 +284,7 @@ private fun StationTile(
             }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
@@ -277,8 +292,8 @@ private fun StationTile(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 9.dp),
+                    .padding(horizontal = 10.dp)
+                    .padding(bottom = 12.dp),
             )
         }
     }
@@ -296,11 +311,11 @@ private fun FeatureCarousel(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 30.dp)) {
         SectionHeader(title)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(items, key = { it.browseId ?: it.title }) { item ->
                 FeatureCard(
@@ -328,7 +343,17 @@ private fun FeatureCard(
         modifier = modifier
             .clip(shape)
             .thumbnailBorder(shape)
-            .background(palette.wash)
+            // The artwork's own wash, settling into a purple tint at the foot.
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        palette.wash,
+                        palette.wash,
+                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.20f),
+                    ),
+                ),
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -341,7 +366,7 @@ private fun FeatureCard(
                 .aspectRatio(1f)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -478,8 +503,8 @@ private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_C
 /** "Feel Good Mix 2" → "Feel Good", 2. */
 private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
 
-private val TILE_SPACING = 12.dp
-private val TILE_CORNER = 12.dp
+private val TILE_SPACING = 14.dp
+private val TILE_CORNER = 24.dp
 private val WIDE_GRID_WIDTH = 600.dp
 
 /** Small enough that stretching it to a tile leaves only colour. */
@@ -488,7 +513,7 @@ private val TILE_BLUR_RADIUS = 24.dp
 
 /** How far past the tile the blurred art is drawn, so its soft rim is clipped off. */
 private const val TILE_BLUR_OVERSCAN = 1.5f
-private const val TILE_VEIL_ALPHA = 0.18f
+private const val TILE_VEIL_ALPHA = 0.38f
 
 /** The mark's width against the tile's. */
 private const val TILE_LOGO_FRACTION = 0.42f
@@ -498,4 +523,4 @@ private const val LOGO_ASPECT = 730f / 484f
 
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp
-private val FEATURE_CORNER = 14.dp
+private val FEATURE_CORNER = 24.dp
