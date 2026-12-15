@@ -3460,9 +3460,9 @@ private fun SettingsCategory.subtitle(): String = when (this) {
 
 /**
  * The main page's categories, grouped the way people look for them:
- * Playback, Appearance, Library, Downloads, Privacy, More. Miscellaneous
- * and Wear OS sit in More, not About; the About card below stands alone.
- * Each row is a
+ * Playback (with Wear OS), Appearance (with Miscellaneous), Library,
+ * Downloads, Privacy. Neither sits in About; the About card below stands
+ * alone. Each row is a
  * neutral icon tile matching every other settings row, a title, a one-line
  * description and a chevron.
  */
@@ -3480,6 +3480,7 @@ private fun SettingsCategoryList(
         "Appearance" to listOf(
             SettingsCategory.APPEARANCE,
             SettingsCategory.LANGUAGE,
+            SettingsCategory.MISCELLANEOUS,
         ),
         "Library" to listOf(
             SettingsCategory.LOCAL_MUSIC,
@@ -3497,13 +3498,10 @@ private fun SettingsCategoryList(
                 if (index > 0) RowDivider()
                 SettingsCategoryRow(category, onOpen)
             }
-        }
-    }
-    SettingsGroup(header = "More") {
-        SettingsCategoryRow(SettingsCategory.MISCELLANEOUS, onOpen)
-        if (wearRow != null) {
-            RowDivider()
-            wearRow()
+            if (header == "Playback" && wearRow != null) {
+                RowDivider()
+                wearRow()
+            }
         }
     }
 }
