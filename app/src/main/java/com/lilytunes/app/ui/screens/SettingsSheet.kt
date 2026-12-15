@@ -121,7 +121,9 @@ import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -476,6 +478,8 @@ fun SettingsScreen(
     ) {
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
+            LilySettingsHeader(version)
+
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -2630,7 +2634,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(24.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -2761,6 +2765,53 @@ internal fun SettingsPageTitle(text: String) {
     )
 }
 
+/** LilyTunes identity card at the top of Settings. Features below are unchanged. */
+@Composable
+private fun LilySettingsHeader(version: String) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GROUP_INSET, vertical = 8.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF39C5BB).copy(alpha = if (dark) 0.28f else 0.20f),
+                        Color(0xFF7C4DFF).copy(alpha = if (dark) 0.30f else 0.18f),
+                    ),
+                ),
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black),
+            contentDescription = null,
+            modifier = Modifier.size(52.dp),
+        )
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(
+                text = "LilyTunes",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "Your sound, in bloom",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "Version $version",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /**
  * One inset card of rows, with an uppercase header above and an optional
  * plain-language [footer] below. Rows are separated by [RowDivider].
@@ -2793,7 +2844,8 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), GroupShape),
     ) {
         content()
     }

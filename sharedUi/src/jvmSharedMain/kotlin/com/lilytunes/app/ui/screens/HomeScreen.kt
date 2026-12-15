@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -685,10 +686,15 @@ private fun HomeTitle(
             modifier = Modifier.padding(bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+            Image(
+                painter = painterResource(
+                    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+                        Res.drawable.ic_lily_white
+                    } else {
+                        Res.drawable.ic_lily_black
+                    },
+                ),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
                     .height(logoHeight)
                     .aspectRatio(LOGO_ASPECT),
@@ -715,8 +721,8 @@ private fun HomeTitle(
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
 
-/** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+/** Transparent lily mark, 512 x 440. */
+private const val LOGO_ASPECT = 512f / 440f
 
 /** Home's section headings, big and bold as on Apple Music's Home. */
 @Composable

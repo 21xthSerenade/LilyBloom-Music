@@ -41,9 +41,9 @@ private val DarkColors = darkColorScheme(
     onPrimary = Color.Black,
     secondary = LilyTeal,
     tertiary = LilyPurple,
-    background = Color(0xFF071014),
+    background = Color.Black,
     onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
+    surface = Color.Black,
     onSurface = Color.White,
     surfaceVariant = Color(0xFF1C1C1E),
     onSurfaceVariant = Color(0xFF8E8E93),
@@ -55,9 +55,9 @@ private val LightColors = lightColorScheme(
     onPrimary = Color.White,
     secondary = LilyTeal,
     tertiary = LilyPurple,
-    background = Color(0xFFF2FBFA),
+    background = Color.White,
     onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
+    surface = Color.White,
     onSurface = Color.Black,
     surfaceVariant = Color(0xFFF2F2F7),
     onSurfaceVariant = Color(0xFF6E6E73),
@@ -202,21 +202,8 @@ fun SystemBarIcons(dark: Boolean) {
  * below and by the static floor the glass surfaces sample in MainActivity, so
  * the blur and the page behind it never disagree about the hue.
  */
-fun lilyBackdropColors(darkTheme: Boolean): List<Color> = if (darkTheme) {
-    listOf(
-        Color(0xFF062A2E),
-        LilyTeal.copy(alpha = 0.42f),
-        LilyPurple.copy(alpha = 0.48f),
-        Color(0xFF120A2E),
-    )
-} else {
-    listOf(
-        Color(0xFFE6FAF7),
-        LilyTeal.copy(alpha = 0.30f),
-        Color(0xFFE9E2FF),
-        Color.White,
-    )
-}
+fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
+    if (darkTheme) listOf(Color.Black, Color.Black) else listOf(Color.White, Color.White)
 
 /**
  * Slowly drifting teal-to-purple gradient behind the chrome.
@@ -228,30 +215,63 @@ fun lilyBackdropColors(darkTheme: Boolean): List<Color> = if (darkTheme) {
  */
 @Composable
 fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true): Modifier {
-    val transition = rememberInfiniteTransition(label = "lilyGradient")
+    val transition = rememberInfiniteTransition(label = "lilyBubbles")
     val shift = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18_000),
+            animation = tween(durationMillis = 24_000),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "lilyGradientShift",
+        label = "lilyBubbleShift",
     )
-    val colors = lilyBackdropColors(darkTheme)
     return this.drawBehind {
+        drawRect(if (darkTheme) Color.Black else Color.White)
         val drift = if (animated) shift.value else 0.5f
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = colors,
-                start = Offset(drift * size.width * 0.6f, 0f),
-                end = Offset(size.width - drift * size.width * 0.6f, size.height),
-            ),
+        // Many soft gradient bubbles, small and large, drifting slowly over
+        // plain AMOLED black / plain white. x, y, radius (fractions of the
+        // smaller dimension), colour, phase, travel.
+        val bubbles = listOf(
+            floatArrayOf(0.12f, 0.10f, 0.42f, 0f, 0.05f),
+            floatArrayOf(0.88f, 0.16f, 0.34f, 1.7f, 0.07f),
+            floatArrayOf(0.72f, 0.48f, 0.52f, 3.1f, 0.04f),
+            floatArrayOf(0.18f, 0.62f, 0.38f, 4.4f, 0.06f),
+            floatArrayOf(0.48f, 0.88f, 0.46f, 2.3f, 0.05f),
+            floatArrayOf(0.95f, 0.82f, 0.26f, 5.2f, 0.08f),
+            floatArrayOf(0.35f, 0.30f, 0.16f, 0.9f, 0.10f),
+            floatArrayOf(0.62f, 0.08f, 0.13f, 2.8f, 0.11f),
+            floatArrayOf(0.08f, 0.38f, 0.12f, 3.9f, 0.12f),
+            floatArrayOf(0.90f, 0.62f, 0.15f, 1.2f, 0.09f),
+            floatArrayOf(0.28f, 0.82f, 0.14f, 5.7f, 0.10f),
+            floatArrayOf(0.58f, 0.68f, 0.11f, 4.9f, 0.13f),
+            floatArrayOf(0.42f, 0.52f, 0.09f, 0.4f, 0.14f),
+            floatArrayOf(0.78f, 0.32f, 0.08f, 3.4f, 0.15f),
+            floatArrayOf(0.16f, 0.92f, 0.10f, 2.0f, 0.12f),
         )
+        val palette = listOf(LilyTeal, LilyPurple, Color(0xFFFF7AC6), Color(0xFF4DA3FF), Color(0xFF7CFFCB))
+        val baseAlpha = if (darkTheme) 0.34f else 0.26f
+        bubbles.forEachIndexed { index, b ->
+            val angle = b[3] + drift * 6.28318f
+            val center = Offset(
+                x = (b[0] + kotlin.math.cos(angle) * b[4]) * size.width,
+                y = (b[1] + kotlin.math.sin(angle) * b[4]) * size.height,
+            )
+            val radius = b[2] * size.minDimension
+            val color = palette[index % palette.size]
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+        }
     }
 }
 
-/** Animated teal to purple gradient backdrop, light pastel / dark deep. */
+/** Plain AMOLED black / white backdrop with drifting gradient bubbles. */
 @Composable
 fun LilyGradientBackground(
     darkTheme: Boolean,
