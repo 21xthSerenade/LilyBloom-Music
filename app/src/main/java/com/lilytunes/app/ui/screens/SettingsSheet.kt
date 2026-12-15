@@ -2924,14 +2924,14 @@ private fun SettingsAboutCard(version: String) {
             SettingsRow(
                 icon = SfIcons.Person,
                 title = "Developer",
-                subtitle = "21xthserenade.github.io",
-                onClick = { open("https://21xthserenade.github.io/") },
+                subtitle = "Arief Rahmansyah (21xthSerenade)",
+                onClick = { open("https://github.com/21xthSerenade") },
             )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Extension,
-                title = "GitHub",
-                subtitle = "github.com/21xthSerenade/LilyTunes",
+                title = "Github Repositories",
+                subtitle = "LilyTunes • Your sound ~ in bloom",
                 onClick = { open("https://github.com/21xthSerenade/LilyTunes") },
             )
             RowDivider()
