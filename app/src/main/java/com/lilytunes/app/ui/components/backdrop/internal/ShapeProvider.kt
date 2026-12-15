@@ -19,6 +19,15 @@ import androidx.compose.ui.unit.LayoutDirection
 @Immutable
 internal class ShapeProvider(val shapeBlock: () -> Shape) {
 
+    // Two providers wrapping the same shape lambda are the same input.
+    // drawBackdrop constructs a fresh provider per recomposition, so identity
+    // equality here made every glass element unequal every frame and the
+    // backdrop record cache never survived a recomposition.
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is ShapeProvider && shapeBlock === other.shapeBlock)
+
+    override fun hashCode(): Int = System.identityHashCode(shapeBlock)
+
     private var _shape: Shape? = null
     private var _outline: Outline? = null
     private var _size: Size = Size.Unspecified

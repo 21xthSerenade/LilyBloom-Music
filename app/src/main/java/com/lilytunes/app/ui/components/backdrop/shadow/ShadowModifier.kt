@@ -79,6 +79,11 @@ internal class ShadowNode(
 
     private val paint = Paint()
 
+    // Same caching as the highlight rim: size, shape and parameters only.
+    private var recordedSize: IntSize? = null
+    private var recordedShadow: Shadow? = null
+    private var recordedShape: Any? = null
+
     override fun ContentDrawScope.draw() {
         val shadow = shadow() ?: return drawContent()
 
@@ -97,17 +102,23 @@ internal class ShadowNode(
             )
             val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
 
-            configurePaint(shadow)
-
             shadowLayer.alpha = shadow.alpha
             shadowLayer.blendMode = shadow.blendMode
-            shadowLayer.record(shadowSize) {
+            if (recordedSize != shadowSize || recordedShadow != shadow ||
+                recordedShape !== shapeProvider.shapeBlock
+            ) {
+                recordedSize = shadowSize
+                recordedShadow = shadow
+                recordedShape = shapeProvider.shapeBlock
+                configurePaint(shadow)
+                shadowLayer.record(shadowSize) {
                 translate(radius * 2f + offsetX, radius * 2f + offsetY) {
                     val canvas = drawContext.canvas
                     canvas.drawOutline(outline, paint)
                     canvas.translate(-offsetX, -offsetY)
                     canvas.drawOutline(outline, ShadowMaskPaint)
                     canvas.translate(offsetX, offsetY)
+                }
                 }
             }
 
@@ -133,6 +144,9 @@ internal class ShadowNode(
             graphicsContext.releaseGraphicsLayer(layer)
             shadowLayer = null
         }
+        recordedSize = null
+        recordedShadow = null
+        recordedShape = null
     }
 
     private fun DrawScope.configurePaint(shadow: Shadow) {

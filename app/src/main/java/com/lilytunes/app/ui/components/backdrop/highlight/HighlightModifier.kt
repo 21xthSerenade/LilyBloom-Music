@@ -93,6 +93,12 @@ internal class HighlightNode(
 
     private var prevStyle: HighlightStyle? = null
 
+    // The rim only changes with size, shape or highlight parameters;
+    // re-recording it every draw was pure waste on every glass surface.
+    private var recordedSize: IntSize? = null
+    private var recordedHighlight: Highlight? = null
+    private var recordedShape: Any? = null
+
     override fun ContentDrawScope.draw() {
         val highlight = highlight()
         if (highlight == null || highlight.width.value <= 0f) {
@@ -121,17 +127,23 @@ internal class HighlightNode(
                     null
                 }
 
-            configurePaint(highlight)
-
             highlightLayer.alpha = highlight.alpha
             highlightLayer.blendMode = highlight.style.blendMode
-            highlightLayer.record(safeSize) {
+            if (recordedSize != safeSize || recordedHighlight != highlight ||
+                recordedShape !== shapeProvider.shapeBlock
+            ) {
+                recordedSize = safeSize
+                recordedHighlight = highlight
+                recordedShape = shapeProvider.shapeBlock
+                configurePaint(highlight)
+                highlightLayer.record(safeSize) {
                 translate(1f, 1f) {
                     val canvas = drawContext.canvas
                     canvas.save()
                     canvas.clipOutline(outline, clipPath)
                     canvas.drawOutline(outline, paint)
                     canvas.restore()
+                }
                 }
             }
 
@@ -155,6 +167,9 @@ internal class HighlightNode(
         clipPath = null
         runtimeShaderCache.clear()
         prevStyle = null
+        recordedSize = null
+        recordedHighlight = null
+        recordedShape = null
     }
 
     private fun DrawScope.configurePaint(highlight: Highlight) {

@@ -77,7 +77,7 @@ private const val SURFACE_OPACITY = 0.4f
  * once in the middle of a fold. The blur radius is pre-multiplied by the same
  * factor, so the on-screen blur is unchanged and hides the upscale.
  */
-private const val GLASS_RESOLUTION_SCALE = 0.25f
+private const val GLASS_RESOLUTION_SCALE = 0.18f
 
 /**
  * The blur and resolution under [AppSettings.glassPerformance]. With no lens to
@@ -86,7 +86,7 @@ private const val GLASS_RESOLUTION_SCALE = 0.25f
  * takes the surface from about 11% of its pixels to about 6%.
  */
 private const val FROST_BLUR_RADIUS_DP = 16f
-private const val FROST_RESOLUTION_SCALE = 0.2f
+private const val FROST_RESOLUTION_SCALE = 0.15f
 
 /**
  * The hairline along a bar's edge, and what stands in for the glass rim
@@ -253,7 +253,7 @@ fun Modifier.liquidGlass(
                 lens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
-                    depthEffect = true,
+                    depthEffect = false,
                     // Chromatic aberration is a second shader pass for a
                     // fringe nobody sees at quarter resolution.
                     chromaticAberration = false,

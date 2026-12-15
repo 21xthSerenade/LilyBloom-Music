@@ -202,7 +202,7 @@ private class DrawBackdropElement(
         // recomposition was the glass surfaces' main cost.
         val effectsChanged = node.effects !== effects ||
             node.backdropScale != backdropScale ||
-            node.shapeProvider !== shapeProvider
+            node.shapeProvider.shapeBlock !== shapeProvider.shapeBlock
         if (node.backdrop != backdrop) node.forceRecord = true
         node.backdrop = backdrop
         node.shapeProvider = shapeProvider
@@ -300,6 +300,9 @@ private class DrawBackdropNode(
     private var recordedPosition: Offset? = null
     private var refreshPending = false
 
+    /** True only on the draw that actually re-recorded the backdrop. */
+    private var recordedThisDraw = false
+
     private val layoutLayerBlock: GraphicsLayerScope.() -> Unit = {
         clip = true
         shape = shapeProvider.shape
@@ -361,6 +364,7 @@ private class DrawBackdropNode(
                 lastRecordNanos == 0L ||
                 elapsedMs >= CACHE_REFRESH_MS ||
                 (movedFar && elapsedMs >= CACHE_MOVE_REFRESH_MS)
+            recordedThisDraw = shouldRecord
             if (shouldRecord) {
                 recordLayer(
                     this@DrawBackdropNode,
@@ -432,7 +436,9 @@ private class DrawBackdropNode(
         drawContent()
         onDrawFront?.invoke(this)
 
-        exportedBackdrop?.graphicsLayer?.let { layer ->
+        // The export only changes when the backdrop was re-recorded this
+        // draw; re-recording it every frame doubled the nav bar's cost.
+        if (recordedThisDraw) exportedBackdrop?.graphicsLayer?.let { layer ->
             recordLayer(this@DrawBackdropNode, layer) {
                 onDrawBehind?.invoke(this)
                 drawRecordedBackdrop()
@@ -497,10 +503,10 @@ private class DrawBackdropNode(
 }
 
 /** Slow cadence for re-recording a cached glass blur. */
-private const val CACHE_REFRESH_MS = 180L
+private const val CACHE_REFRESH_MS = 280L
 
 /** A surface that moved this far may refresh sooner, still not per frame. */
 private const val CACHE_MOVE_PX = 240f
-private const val CACHE_MOVE_REFRESH_MS = 60L
+private const val CACHE_MOVE_REFRESH_MS = 120L
 
 private fun LayoutCoordinates.positionInWindowCompat(): Offset = positionInWindow()
