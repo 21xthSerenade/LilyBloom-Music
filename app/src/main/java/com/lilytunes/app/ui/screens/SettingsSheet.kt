@@ -2931,15 +2931,27 @@ private fun SettingsAboutCard(version: String) {
     }
     SettingsGroup(header = "About") {
         Column {
-            Image(
-                painter = painterResource(R.drawable.lilytunes_banner),
-                contentDescription = "LilyTunes",
-                contentScale = ContentScale.Crop,
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp),
-            )
-            Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
+                    .padding(top = 28.dp, bottom = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(
+                        if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black
+                    ),
+                    contentDescription = "LilyTunes",
+                    modifier = Modifier.size(104.dp),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ROW_INSET, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(
                     text = "LilyTunes",
                     style = MaterialTheme.typography.headlineMedium,
