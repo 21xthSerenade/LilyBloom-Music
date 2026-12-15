@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-LilyTunes ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/kushagrasinghx/LilyTunes/releases) page before reporting.
+LilyTunes ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/21xthSerenade/LilyTunes/releases) page before reporting.
 
 | Version | Supported |
 |---|---|

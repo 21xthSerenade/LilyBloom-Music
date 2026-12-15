@@ -274,7 +274,7 @@ class LilyTunesApplication : Application(), SingletonImageLoader.Factory, Config
                     chain.request().newBuilder()
                         .header(
                             "User-Agent",
-                            "LilyTunes/${BuildConfig.VERSION_NAME} (Android; +https://github.com/kushagrasinghx/LilyTunes)",
+                            "LilyTunes/${BuildConfig.VERSION_NAME} (Android; +https://github.com/21xthSerenade/LilyTunes)",
                         )
                         .build(),
                 )

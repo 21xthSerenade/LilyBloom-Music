@@ -124,10 +124,7 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
-    // The active tab is a white pill with a black glyph in both themes, as
-    // the plain bar has it — expanded on the travelling indicator, collapsed
-    // on the inline slot's own fill (see FloatingTabBar's InlineTab).
-    val selectedColor = Color.Black
+    val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
 
@@ -206,7 +203,7 @@ fun GlassNavBar(
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = Color.White,
+            indicatorColor = glassIndicatorColor(),
         ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
@@ -347,10 +344,7 @@ private fun GlassNowPlaying(
         fontSize = ACCESSORY_ARTIST_SIZE,
         letterSpacing = ACCESSORY_ARTIST_TRACKING,
     )
-    // Inline the pause target stays 40dp: the collapsed row is the one place
-    // a thumb has to hit it between two other slots, and shrinking the target
-    // to fit the row made it the hardest button in the bar to land.
-    val glyphSlot = 40.dp
+    val glyphSlot = if (isInline) 32.dp else 40.dp
     val glyphSize = if (isInline) 24.dp else EXPANDED_GLYPH_SIZE
 
     Box(

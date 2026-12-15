@@ -632,9 +632,6 @@ private fun LilyTunesApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    // A tab switch starts from the full bar: the fold belongs to the page
-    // that was scrolled, not to the one being opened.
-    LaunchedEffect(selectedTab) { navBarScroll.expand() }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()

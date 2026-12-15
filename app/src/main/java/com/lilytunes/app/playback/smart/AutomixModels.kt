@@ -50,7 +50,7 @@ object AutomixModels {
      * disk they keep the plain names.
      */
     private const val RELEASE_URL =
-        "https://github.com/kushagrasinghx/LilyTunes/releases/latest/download/model_"
+        "https://github.com/21xthSerenade/LilyTunes/releases/latest/download/model_"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,

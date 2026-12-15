@@ -33,10 +33,6 @@
  * - `mergeStandaloneWhenExpanded` folds the standalone tab into the expanded
  *   tab pill as its last tab, with its title, so the two share one surface;
  *   collapsed, it is still the separate circle at the end of the row.
- * - The collapsed row is [active tab][accessory][standalone] even when the
- *   standalone tab is the active one, the active slot carries the indicator's
- *   solid fill, tapping it only expands, and scrolling against the top of a
- *   page expands too. Tab glyphs fade through the fold without a blur effect.
  * - The expanded tab group's selection pill is a lifted glass lens in motion
  *   (see [GlassSelectionPill]): a tap inflates it past the bar, carries it to
  *   the tab on a spring, squashes it with its acceleration, and sheds the glass
@@ -59,14 +55,12 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -105,6 +99,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
@@ -232,7 +227,7 @@ fun FloatingTabBar(
     SharedTransitionLayout(modifier = modifier) {
         AnimatedContent(
             targetState = scrollConnection.isInline,
-            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) },
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
             contentAlignment = Alignment.BottomCenter
         ) { isInline ->
             if (isInline) {
@@ -344,29 +339,6 @@ class FloatingTabBarScrollConnection(
         }
 
         return Offset.Zero // Don't consume the scroll, let it pass through
-    }
-
-    override fun onPostScroll(
-        consumed: Offset,
-        available: Offset,
-        source: NestedScrollSource
-    ): Offset {
-        // Upward scroll the page could not use means it is already at its
-        // top — the one place scrolling up produces no delta for onPreScroll
-        // to accumulate, so without this the bar stayed folded at the top of
-        // a page until the user scrolled down and back up again.
-        if (inlineBehavior == FloatingTabBarInlineBehavior.OnScrollDown &&
-            isInline && available.y > EXPAND_AT_TOP_PX
-        ) {
-            isInline = false
-            accumulatedScroll = 0f
-        }
-        return Offset.Zero
-    }
-
-    private companion object {
-        /** Leftover upward delta that counts as pulling against the top. */
-        const val EXPAND_AT_TOP_PX = 24f
     }
 }
 
@@ -502,7 +474,6 @@ private fun SharedTransitionScope.InlineBar(
         if (standaloneTab != null) {
             InlineStandaloneTab(
                 standaloneTab = standaloneTab,
-                isSelected = standaloneTab.key == selectedTabKey,
                 shapes = shapes,
                 colors = colors,
                 elevations = elevations,
@@ -545,18 +516,11 @@ private fun SharedTransitionScope.InlineTab(
             )
             .clip(shapes.tabBarShape)
             .then(tabBarContentModifier())
-            // The inline slot is always the active tab, so it carries the
-            // indicator's solid fill over its glass — white with a black
-            // glyph, as the expanded pill has it. The glass still draws
-            // first, so the slot keeps the bar's rim and shadow.
-            .background(colors.indicatorColor, shapes.tabBarShape)
-            .border(0.5.dp, Color.Black.copy(alpha = 0.10f), shapes.tabBarShape)
             .clickable(
-                // Expand only. This slot is the tab already showing, so its
-                // onClick would reselect it — clearing whatever page is
-                // pushed over it, or resetting Search — when the tap only
-                // meant to unfold the bar.
-                onClick = onInlineTabClick,
+                onClick = {
+                    onInlineTabClick()
+                    inlineTab.onClick()
+                },
                 indication = inlineTab.indication?.invoke(),
                 interactionSource = remember { MutableInteractionSource() }
             )
@@ -583,7 +547,6 @@ private fun SharedTransitionScope.InlineTab(
 @Composable
 private fun SharedTransitionScope.InlineStandaloneTab(
     standaloneTab: FloatingTabBarTab,
-    isSelected: Boolean,
     shapes: FloatingTabBarShapes,
     colors: FloatingTabBarColors,
     elevations: FloatingTabBarElevations,
@@ -612,18 +575,6 @@ private fun SharedTransitionScope.InlineStandaloneTab(
             )
             .clip(shapes.standaloneTabShape)
             .then(tabBarContentModifier())
-            // Selected, the circle takes the indicator's solid fill over its
-            // glass, the way the inline tab's slot does: the active tab reads
-            // white whichever end of the collapsed row it is standing at.
-            .then(
-                if (isSelected) {
-                    Modifier
-                        .background(colors.indicatorColor, shapes.standaloneTabShape)
-                        .border(0.5.dp, Color.Black.copy(alpha = 0.10f), shapes.standaloneTabShape)
-                } else {
-                    Modifier
-                }
-            )
             .clickable(
                 onClick = standaloneTab.onClick,
                 indication = standaloneTab.indication?.invoke(),
@@ -1177,13 +1128,40 @@ private fun Modifier.animateEnterExitTab(
             }
         }
 
-        // Fade only, no blur: six glyphs and labels each holding a blur
-        // render effect through the fold was offscreen compositing spent on
-        // a 28dp glyph dissolving — the alpha keyframes above already read
-        // as the tab melting into the slot, and the fold runs over glass
-        // that is sampling the page on the same frames.
+        // 12dp, down from the library's 50. A tab glyph is 28dp across, so a 50dp
+        // radius is twice the thing it is blurring — everything past about half
+        // the element's width has already dissolved it to nothing and is spent
+        // on a wider and wider sample of empty space. 12 reaches the same nothing
+        // over a quarter of the area, and there are six of these running at once
+        // in the middle of the fold, over glass that is sampling the screen.
+        val blurRadius = with(LocalDensity.current) { 12.dp.toPx() }
+        val animatedBlur by transition.animateFloat(
+            transitionSpec = {
+                keyframes {
+                    durationMillis = durationMs
+                    if (targetState == EnterExitState.Visible) {
+                        blurRadius atFraction enterStartFraction using FastOutSlowInEasing
+                        0f atFraction enterEndFraction
+                    }
+                }
+            }
+        ) { targetState ->
+            when (targetState) {
+                EnterExitState.Visible -> 0f
+                else -> blurRadius
+            }
+        }
+
         graphicsLayer {
             alpha = animatedAlpha
+            // Null at rest, rather than a zero-radius BlurEffect. A layer holding
+            // any render effect at all is composited offscreen for as long as it
+            // holds one, so the library's unconditional BlurEffect(0, 0) bought
+            // every tab glyph and every tab label a permanent offscreen buffer to
+            // pay for a blur of nothing — on a bar that is on screen the whole
+            // time the app is.
+            renderEffect =
+                if (animatedBlur > 0f) BlurEffect(animatedBlur, animatedBlur) else null
         }
     }
 }
@@ -1195,12 +1173,6 @@ private class FloatingTabBarScopeImpl : FloatingTabBarScope {
     private var inlineTab: FloatingTabBarTab? = null
 
     fun getInlineTab(selectedTabKey: Any?): FloatingTabBarTab? {
-        // The collapsed row is [active tab][accessory][standalone], so when
-        // the standalone tab itself is active it stands at both ends: the
-        // white active slot on the left, its own circle on the right. It is
-        // not cached as the inline tab, so the fallback below still finds
-        // the last regular tab if the selection ever goes missing.
-        if (selectedTabKey == standaloneTab?.key) return standaloneTab
         return if (selectedTabKey != standaloneTab?.key) {
             val selectedTab = tabs.find { it.key == selectedTabKey }
             if (selectedTab != null) {
