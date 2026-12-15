@@ -1559,7 +1559,8 @@ internal fun PyramidCarousel(
     val initialPage = if (loops) items.size * (PYRAMID_LOOP_REPEATS / 2) else items.size / 2
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = minOf(maxWidth * cardFraction, maxCardWidth)
+        val containerWidth = maxWidth
+        val cardWidth = minOf(containerWidth * cardFraction, maxCardWidth)
         val step = cardWidth * PYRAMID_STEP_FRACTION
         val density = LocalDensity.current
         val pullPx = with(density) { (step - cardWidth).toPx() }
@@ -1567,7 +1568,7 @@ internal fun PyramidCarousel(
         Column {
             HorizontalPager(
                 state = pagerState,
-                contentPadding = PaddingValues(horizontal = (maxWidth - cardWidth) / 2),
+                contentPadding = PaddingValues(horizontal = (containerWidth - cardWidth) / 2),
                 beyondViewportPageCount = 2,
                 modifier = Modifier
                     .fillMaxWidth()
