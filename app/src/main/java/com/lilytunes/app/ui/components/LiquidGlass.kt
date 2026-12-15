@@ -259,6 +259,7 @@ fun Modifier.liquidGlass(
                 )
             }
         }
+        }
     val highlight = remember { { Highlight.Default } }
     val shadow = remember { { Shadow.Default } }
     val onDrawSurface: DrawScope.() -> Unit = remember(surfaceTintColor) {
