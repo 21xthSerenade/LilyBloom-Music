@@ -89,10 +89,6 @@ The Compose interface in `sharedUi` drives the catalogue layer in `shared`, whic
 
 ## Screenshots
 
-<div align="center">
-<img src="Logo.png" alt="LilyTunes app icon" width="160" />
-</div>
-
 The interface follows the upstream layout: five tabs (Home, Explore, Radio, Library, Search) in a floating glass bottom bar, a mini player above it, and a full Now Playing screen with lyrics and queue. Screenshots from the current build are added with each public release.
 
 ## Download
