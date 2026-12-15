@@ -1,8 +1,11 @@
-name: Android Debug APK
+name: Android Release APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,9 +16,33 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: gradle
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.LILYTUNES_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > release.keystore; fi
+      - name: Write keystore.properties
+        env:
+          STORE_PASSWORD: ${{ secrets.LILYTUNES_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.LILYTUNES_KEY_PASSWORD }}
+        run: |
+          if [ -f release.keystore ]; then
+            printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=lilytunes\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_PASSWORD" > keystore.properties
+          fi
       - run: chmod +x gradlew
-      - run: ./gradlew :app:assembleDebug --stacktrace
+      - run: ./gradlew :app:assembleProdRelease --stacktrace
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/prod/release/*.apk out/LilyTunes-release.apk
+          ls -lh out/
       - uses: actions/upload-artifact@v4
         with:
-          name: LilyTunes-debug
-          path: app/build/outputs/apk/**/debug/*.apk
+          name: LilyTunes-release
+          path: out/LilyTunes-release.apk
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/LilyTunes-release.apk
+          generate_release_notes: true
