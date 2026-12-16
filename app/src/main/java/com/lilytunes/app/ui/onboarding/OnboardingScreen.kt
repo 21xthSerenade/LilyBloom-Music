@@ -78,6 +78,7 @@ import com.lilytunes.app.sharedui.resources.Res
 import com.lilytunes.app.sharedui.resources.ic_google_g
 import org.jetbrains.compose.resources.painterResource
 import com.lilytunes.app.ui.icons.LilyTunesIcons
+import com.lilytunes.app.ui.icons.SfIcons
 import com.lilytunes.app.ui.components.SUPPORTED_LANGUAGES
 import com.lilytunes.app.ui.components.applyAppLanguageAndRestart
 import com.lilytunes.app.ui.theme.lilyGradientBackground
@@ -185,7 +186,7 @@ fun OnboardingScreen(
                 onClick = { showLanguagePicker = true },
             ) {
                 Icon(
-                    imageVector = LilyTunesIcons.Language,
+                    imageVector = SfIcons.Language,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
