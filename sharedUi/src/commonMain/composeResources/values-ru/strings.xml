@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d с</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Нет предстоящего перехода Automix</string>
+    <string name="explore_in_bloom">Исследуйте в расцвете</string>
+    <string name="explore_subtitle">Настроения, жанры и моменты</string>
+    <string name="continue_listening">Продолжить прослушивание</string>
+    <string name="your_sound_in_bloom">Ваш звук в расцвете</string>
+    <string name="stations_made_for_you">Станции, созданные для вас</string>
+    <string name="all_filter">Все</string>
+    <string name="trending">В тренде</string>
+    <string name="top_result">Лучший результат</string>
+    <string name="your_collection_in_bloom">Ваша коллекция в расцвете</string>
+    <string name="search_songs">Песни</string>
+    <string name="search_artists">Исполнители</string>
+    <string name="search_albums">Альбомы</string>
+    <string name="search_playlists">Плейлисты</string>
+    <string name="search_more">Ещё</string>
+    <string name="auto_quality">Авто</string>
 </resources>

@@ -463,6 +463,10 @@ internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
 
 
 class MainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.lilytunes.app.AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d s</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Nessuna transizione Automix in arrivo</string>
+    <string name="explore_in_bloom">Esplora in fiore</string>
+    <string name="explore_subtitle">Stati d\'animo, generi e momenti</string>
+    <string name="continue_listening">Continua ad ascoltare</string>
+    <string name="your_sound_in_bloom">Il tuo suono, in fiore</string>
+    <string name="stations_made_for_you">Stazioni create per te</string>
+    <string name="all_filter">Tutti</string>
+    <string name="trending">Di tendenza</string>
+    <string name="top_result">Risultato principale</string>
+    <string name="your_collection_in_bloom">La tua collezione, in fiore</string>
+    <string name="search_songs">Brani</string>
+    <string name="search_artists">Artisti</string>
+    <string name="search_albums">Album</string>
+    <string name="search_playlists">Playlist</string>
+    <string name="search_more">Altro</string>
+    <string name="auto_quality">Automatica</string>
 </resources>

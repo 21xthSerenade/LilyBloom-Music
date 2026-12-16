@@ -316,4 +316,19 @@
     <string name="queue_selection_remove">Remove</string>
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
     <string name="home_chip_empty">Nothing here for this one right now.</string>
+    <string name="explore_in_bloom">Explore in bloom</string>
+    <string name="explore_subtitle">Moods, genres and moments</string>
+    <string name="continue_listening">Continue Listening</string>
+    <string name="your_sound_in_bloom">Your sound, in bloom</string>
+    <string name="stations_made_for_you">Stations made for you</string>
+    <string name="all_filter">All</string>
+    <string name="trending">Trending</string>
+    <string name="top_result">Top result</string>
+    <string name="your_collection_in_bloom">Your collection, in bloom</string>
+    <string name="search_songs">Songs</string>
+    <string name="search_artists">Artists</string>
+    <string name="search_albums">Albums</string>
+    <string name="search_playlists">Playlists</string>
+    <string name="search_more">More</string>
+    <string name="auto_quality">Auto</string>
 </resources>

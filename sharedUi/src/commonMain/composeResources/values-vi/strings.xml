@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d giây</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Không có chuyển đoạn Automix sắp tới</string>
+    <string name="explore_in_bloom">Khám phá nở rộ</string>
+    <string name="explore_subtitle">Tâm trạng, thể loại và khoảnh khắc</string>
+    <string name="continue_listening">Tiếp tục nghe</string>
+    <string name="your_sound_in_bloom">Âm thanh của bạn, nở rộ</string>
+    <string name="stations_made_for_you">Đài phát dành riêng cho bạn</string>
+    <string name="all_filter">Tất cả</string>
+    <string name="trending">Xu hướng</string>
+    <string name="top_result">Kết quả hàng đầu</string>
+    <string name="your_collection_in_bloom">Bộ sưu tập của bạn, nở rộ</string>
+    <string name="search_songs">Bài hát</string>
+    <string name="search_artists">Nghệ sĩ</string>
+    <string name="search_albums">Album</string>
+    <string name="search_playlists">Danh sách phát</string>
+    <string name="search_more">Thêm</string>
+    <string name="auto_quality">Tự động</string>
 </resources>

@@ -317,4 +317,19 @@
     <string name="queue_from_autoplay_repeat_all">AutoPlay에서 (대기열 반복 중, AutoPlay 일시 중지됨)</string>
     <string name="queue_from_autoplay_repeat_one">AutoPlay에서 (곡 반복 중, 비슷한 음악을 들으려면 건너뛰세요)</string>
     <string name="queue_is_empty">대기열이 비어 있습니다</string>
+    <string name="explore_in_bloom">활짝 피어난 탐색</string>
+    <string name="explore_subtitle">무드, 장르 및 순간</string>
+    <string name="continue_listening">계속 듣기</string>
+    <string name="your_sound_in_bloom">당신의 사운드, 활짝 피어나다</string>
+    <string name="stations_made_for_you">당신을 위해 만든 스테이션</string>
+    <string name="all_filter">전체</string>
+    <string name="trending">인기 급상승</string>
+    <string name="top_result">최상위 결과</string>
+    <string name="your_collection_in_bloom">당신의 컬렉션, 활짝 피어나다</string>
+    <string name="search_songs">곡</string>
+    <string name="search_artists">아티스트</string>
+    <string name="search_albums">앨범</string>
+    <string name="search_playlists">재생목록</string>
+    <string name="search_more">더보기</string>
+    <string name="auto_quality">자동</string>
 </resources>

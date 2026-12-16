@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d सेकंड</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">आगे कोई Automix ट्रांज़िशन नहीं है</string>
+    <string name="explore_in_bloom">खिली हुई दुनिया खोजें</string>
+    <string name="explore_subtitle">मूड, शैली और पल</string>
+    <string name="continue_listening">सुनना जारी रखें</string>
+    <string name="your_sound_in_bloom">आपकी ध्वनि, खिली हुई</string>
+    <string name="stations_made_for_you">आपके लिए बनाए गए स्टेशन</string>
+    <string name="all_filter">सभी</string>
+    <string name="trending">ट्रेंडिंग</string>
+    <string name="top_result">शीर्ष परिणाम</string>
+    <string name="your_collection_in_bloom">आपका संग्रह, खिला हुआ</string>
+    <string name="search_songs">गाने</string>
+    <string name="search_artists">कलाकार</string>
+    <string name="search_albums">एल्बम</string>
+    <string name="search_playlists">प्लेलिस्ट</string>
+    <string name="search_more">और</string>
+    <string name="auto_quality">स्वचालित</string>
 </resources>

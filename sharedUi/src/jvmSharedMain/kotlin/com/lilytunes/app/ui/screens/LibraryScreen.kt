@@ -162,7 +162,7 @@ fun LibraryScreen(
                             modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp),
                         )
                         Text(
-                            text = "Your collection, in bloom",
+                            text = stringResource(Res.string.your_collection_in_bloom),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),

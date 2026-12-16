@@ -106,6 +106,7 @@ fun languageDisplayNameRes(languageTag: String): Int {
  * and explicit, and a half-translated screen is worse.
  */
 private fun applyAppLanguageAndRestart(context: Context, tag: String) {
+    com.lilytunes.app.AppLocale.store(context, tag)
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
     var ctx: Context? = context
     while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
@@ -158,7 +159,8 @@ fun AppLanguageDialog(
     val shape = RoundedCornerShape(ALERT_CORNER)
     // Full script tag (zh-Hant / zh-Hans preserved); legacy bare "zh" reads as Simplified.
     val currentLanguage = com.lilytunes.app.data.LocaleTags.normalizeAppTag(
-        AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+        com.lilytunes.app.AppLocale.storedTag(context)
+            ?: AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
             ?: Locale.getDefault().toLanguageTag(),
     )
 

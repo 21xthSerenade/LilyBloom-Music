@@ -1,6 +1,7 @@
 package com.lilytunes.app
 
 import android.app.Application
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -52,6 +53,10 @@ import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 
 class LilyTunesApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocale.wrap(base))
+    }
 
     init {
         // SLF4J (through Ktor) has no provider here and says so on System.err, which

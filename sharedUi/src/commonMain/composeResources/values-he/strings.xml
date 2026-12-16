@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d שנ׳</string>
     <string name="mix_view_bpm">%1$d פעימות לדקה</string>
     <string name="automix_overview_unavailable">אין מעבר Automix קרוב</string>
+    <string name="explore_in_bloom">לגלות בפריחה</string>
+    <string name="explore_subtitle">מצבי רוח, ז׳אנרים ורגעים</string>
+    <string name="continue_listening">המשך האזנה</string>
+    <string name="your_sound_in_bloom">הצליל שלך, בפריחה</string>
+    <string name="stations_made_for_you">תחנות שנוצרו עבורך</string>
+    <string name="all_filter">הכול</string>
+    <string name="trending">במגמה</string>
+    <string name="top_result">התוצאה המובילה</string>
+    <string name="your_collection_in_bloom">האוסף שלך, בפריחה</string>
+    <string name="search_songs">שירים</string>
+    <string name="search_artists">אמנים</string>
+    <string name="search_albums">אלבומים</string>
+    <string name="search_playlists">רשימות השמעה</string>
+    <string name="search_more">עוד</string>
+    <string name="auto_quality">אוטומטי</string>
 </resources>

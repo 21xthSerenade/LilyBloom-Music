@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d sn</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Yaklaşan Automix geçişi yok</string>
+    <string name="explore_in_bloom">Çiçek açarken keşfedin</string>
+    <string name="explore_subtitle">Ruh hâlleri, türler ve anlar</string>
+    <string name="continue_listening">Dinlemeye Devam Et</string>
+    <string name="your_sound_in_bloom">Sesiniz, çiçek açıyor</string>
+    <string name="stations_made_for_you">Size özel istasyonlar</string>
+    <string name="all_filter">Tümü</string>
+    <string name="trending">Trendler</string>
+    <string name="top_result">En iyi sonuç</string>
+    <string name="your_collection_in_bloom">Koleksiyonunuz, çiçek açıyor</string>
+    <string name="search_songs">Şarkılar</string>
+    <string name="search_artists">Sanatçılar</string>
+    <string name="search_albums">Albümler</string>
+    <string name="search_playlists">Oynatma Listeleri</string>
+    <string name="search_more">Daha Fazla</string>
+    <string name="auto_quality">Otomatik</string>
 </resources>

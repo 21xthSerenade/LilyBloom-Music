@@ -508,7 +508,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                     if (section.key == continueKey) {
                         PyramidCarouselShelf(
                             shelf = shelf,
-                            title = "Continue Listening",
+                            title = stringResource(Res.string.continue_listening),
                             onItemClick = openItem,
                             onItemLongPress = onItemLongPress,
                             currentSong = currentSong,
@@ -836,7 +836,7 @@ private fun HomeTitle(
             Spacer(Modifier.width(12.dp))
             Column {
                 Text("LilyTunes", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text("Your sound, in bloom", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.your_sound_in_bloom), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (replayYear != null) {
                 Spacer(Modifier.width(14.dp))

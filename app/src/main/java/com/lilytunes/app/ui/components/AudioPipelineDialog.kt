@@ -374,15 +374,15 @@ fun AudioPipelineDialog(
                 dsdRateHz != null ->
                     "FIR decimation ×${dsdRateHz / DsdFormat.PCM_RATE}, ${DsdFormat.tapsFor(dsdRateHz)} taps"
                 inRate == null || outRate == null -> "—"
-                isPassthrough -> "None"
-                else -> "Resampler"
+                isPassthrough -> stringResource(R.string.pipeline_none)
+                else -> stringResource(R.string.pipeline_resampler_name)
             }
             val cutoffText = if (dsdRateHz != null) rateText(DsdFilter.CUTOFF_HZ) else "—"
             val qualityText = when {
                 dsdRateHz != null -> "DSD to PCM, full band below the cutoff"
                 inRate == null || outRate == null -> "—"
-                isPassthrough -> "Passthrough"
-                else -> "Resampled"
+                isPassthrough -> stringResource(R.string.pipeline_passthrough)
+                else -> stringResource(R.string.pipeline_resampled)
             }
 
             PipelineRule()
@@ -407,7 +407,7 @@ fun AudioPipelineDialog(
             val eqPresetText = if (eqEnabled) {
                 eqPreset.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
             } else {
-                "Flat"
+                stringResource(R.string.pipeline_flat)
             }
             val stereoExpandText = if (spatialAudio) "250%" else "100%"
             val buffersText = outputStatus.bufferSize?.let { size ->
@@ -482,7 +482,7 @@ fun AudioPipelineDialog(
             }
 
             // 5. Output Device Stage
-            val deviceName = outputStatus.deviceName.ifBlank { "System default" }
+            val deviceName = outputStatus.deviceName.ifBlank { stringResource(R.string.pipeline_system_default) }
             val audioTrackEncoding = when (outputStatus.actualEncoding) {
                 AudioFormat.ENCODING_PCM_FLOAT -> "Float32"
                 AudioFormat.ENCODING_PCM_24BIT_PACKED -> "PCM24"
@@ -509,8 +509,8 @@ fun AudioPipelineDialog(
                 onStageIconPositioned = onStageIconPositioned,
             ) {
                 PipelineRow(stringResource(R.string.pipeline_device_name), deviceName)
-                PipelineRow("Route", outputStatus.routeKind.name)
-                PipelineRow("Transport", bitPerfect.driver.takeIf { bitPerfect.active } ?: outputStatus.transportType.label)
+                PipelineRow(stringResource(R.string.pipeline_route), outputStatus.routeKind.name)
+                PipelineRow(stringResource(R.string.pipeline_transport), bitPerfect.driver.takeIf { bitPerfect.active } ?: outputStatus.transportType.label)
 
                 val directText = directStatusText(
                     bitPerfectDriver = bitPerfect.driver.takeIf { bitPerfect.active },
@@ -518,7 +518,7 @@ fun AudioPipelineDialog(
                     directPlaybackRejected = outputStatus.directPlaybackRejected,
                     directPlaybackSupported = outputStatus.directPlaybackSupported,
                 )
-                PipelineRow("Direct", directText)
+                PipelineRow(stringResource(R.string.pipeline_direct), directText)
                 PipelineRow(
                     if (bitPerfect.active) "Output" else "AudioTrack",
                     if (bitPerfect.active) "PCM${bitPerfect.outputBits} / ${rateText(bitPerfect.sampleRateHz)}" else audioTrackText,
@@ -541,35 +541,35 @@ fun AudioPipelineDialog(
                     else -> null
                 }
                 mixerText?.let {
-                    PipelineRow("System", it)
+                    PipelineRow(stringResource(R.string.pipeline_system), it)
                 }
 
                 outputStatus.usbEndpointFormat?.let {
-                    PipelineRow("USB Device Capability", formatUsbCapability(it))
+                    PipelineRow(stringResource(R.string.pipeline_usb_capability), formatUsbCapability(it))
                     PipelineNote("Reported by Android for the connected USB device. This describes device capabilities and may differ from the active playback format.")
                 }
 
                 if (outputStatus.routeKind == com.lilytunes.app.playback.AudioRouting.Kind.BLUETOOTH) {
                     val bt = outputStatus.bluetoothTelemetry
-                    outputStatus.bluetoothProfile?.let { PipelineRow("Bluetooth", it) }
+                    outputStatus.bluetoothProfile?.let { PipelineRow(stringResource(R.string.pipeline_bluetooth), it) }
                     if (bt != null && bt.isConnected) {
-                        PipelineRow("Codec", if (bt.hasNamedCodec) bt.codecName else "System Managed")
-                        bt.bitDepth?.let { PipelineRow("Codec Bits", "$it-bit") }
-                        bt.sampleRateHz?.let { PipelineRow("Codec Sample Rate", rateText(it)) }
-                        PipelineRow("Codec Bitrate", bt.bitrateLabel)
-                        bt.mode?.let { PipelineRow("Codec Mode", it) }
+                        PipelineRow(stringResource(R.string.pipeline_codec), if (bt.hasNamedCodec) bt.codecName else stringResource(R.string.pipeline_system_managed))
+                        bt.bitDepth?.let { PipelineRow(stringResource(R.string.pipeline_codec_bits), "$it-bit") }
+                        bt.sampleRateHz?.let { PipelineRow(stringResource(R.string.pipeline_codec_sample_rate), rateText(it)) }
+                        PipelineRow(stringResource(R.string.pipeline_codec_bitrate), bt.bitrateLabel)
+                        bt.mode?.let { PipelineRow(stringResource(R.string.pipeline_codec_mode), it) }
                         val better = losslessOutput.betterBluetoothCodec
                         if (better != null && bt.hasNamedCodec) {
                             CodecUpgradeNote(current = bt.codecName, better = better)
                         }
                     } else {
-                        PipelineRow("Codec", "System Managed")
+                        PipelineRow(stringResource(R.string.pipeline_codec), stringResource(R.string.pipeline_system_managed))
                     }
                 }
 
                 if (outputStatus.fallbackReason != com.lilytunes.app.playback.audio.FallbackReason.NONE) {
                     val fallbackText = outputStatus.fallbackDetail ?: outputStatus.fallbackReason.label
-                    PipelineRow("Fallback", fallbackText)
+                    PipelineRow(stringResource(R.string.pipeline_fallback), fallbackText)
                 }
             }
         }

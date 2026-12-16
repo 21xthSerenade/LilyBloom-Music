@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d dtk</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Tidak ada transisi Automix yang akan datang</string>
+    <string name="explore_in_bloom">Jelajahi yang sedang mekar</string>
+    <string name="explore_subtitle">Suasana, genre, dan momen</string>
+    <string name="continue_listening">Lanjutkan Mendengarkan</string>
+    <string name="your_sound_in_bloom">Suara Anda, sedang mekar</string>
+    <string name="stations_made_for_you">Stasiun yang dibuat untuk Anda</string>
+    <string name="all_filter">Semua</string>
+    <string name="trending">Sedang Tren</string>
+    <string name="top_result">Hasil teratas</string>
+    <string name="your_collection_in_bloom">Koleksi Anda, sedang mekar</string>
+    <string name="search_songs">Lagu</string>
+    <string name="search_artists">Artis</string>
+    <string name="search_albums">Album</string>
+    <string name="search_playlists">Daftar putar</string>
+    <string name="search_more">Lainnya</string>
+    <string name="auto_quality">Otomatis</string>
 </resources>

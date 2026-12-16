@@ -54,6 +54,8 @@ import com.lilytunes.app.sharedui.resources.Res
 import com.lilytunes.app.sharedui.resources.mixes_none
 import com.lilytunes.app.sharedui.resources.mixes_yours
 import com.lilytunes.app.sharedui.resources.retry
+import com.lilytunes.app.sharedui.resources.stations_made_for_you
+import com.lilytunes.app.sharedui.resources.all_filter
 import com.lilytunes.app.ui.components.MessageState
 import com.lilytunes.app.ui.components.PAGE_GUTTER
 import com.lilytunes.app.ui.components.PullToRefresh
@@ -125,7 +127,7 @@ fun MixesScreen(
                         ),
                     )
                     Text(
-                        text = "Stations made for you",
+                        text = stringResource(Res.string.stations_made_for_you),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(
@@ -215,7 +217,7 @@ private fun GenreChips(
             .padding(bottom = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GenreChip(label = "All", selected = selectedKey == null) { onSelect(null) }
+        GenreChip(label = stringResource(Res.string.all_filter), selected = selectedKey == null) { onSelect(null) }
         moods.forEach { mood ->
             GenreChip(label = mood.name, selected = selectedKey == mood.key) { onSelect(mood.key) }
         }

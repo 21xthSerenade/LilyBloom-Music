@@ -316,4 +316,19 @@
     <string name="video_quality_auto">自動</string>
     <string name="watch_output">ウォッチ</string>
     <string name="watch_output_subtitle">ウォッチのスピーカーまたはヘッドホンで再生</string>
+    <string name="explore_in_bloom">咲き誇る中で探検</string>
+    <string name="explore_subtitle">ムード、ジャンル、瞬間</string>
+    <string name="continue_listening">続きを聴く</string>
+    <string name="your_sound_in_bloom">あなたのサウンド、咲き誇る</string>
+    <string name="stations_made_for_you">あなたのために作られたステーション</string>
+    <string name="all_filter">すべて</string>
+    <string name="trending">急上昇</string>
+    <string name="top_result">トップの結果</string>
+    <string name="your_collection_in_bloom">あなたのコレクション、咲き誇る</string>
+    <string name="search_songs">曲</string>
+    <string name="search_artists">アーティスト</string>
+    <string name="search_albums">アルバム</string>
+    <string name="search_playlists">プレイリスト</string>
+    <string name="search_more">もっと見る</string>
+    <string name="auto_quality">自動</string>
 </resources>

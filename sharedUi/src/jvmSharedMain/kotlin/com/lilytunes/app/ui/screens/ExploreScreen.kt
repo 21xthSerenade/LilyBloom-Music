@@ -87,7 +87,7 @@ fun ExploreScreen(
                     item {
                         Column {
                         Text(
-                            text = "Explore in bloom",
+                            text = stringResource(Res.string.explore_in_bloom),
                             style = MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             // 14dp under the title, the same gap Library leaves
@@ -99,7 +99,7 @@ fun ExploreScreen(
                             ),
                         )
                         Text(
-                            text = "Moods, genres and moments",
+                            text = stringResource(Res.string.explore_subtitle),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(

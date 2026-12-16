@@ -316,4 +316,19 @@
     <string name="queue_selection_remove">Ta bort</string>
     <string name="queue_add_all_to_playlist">Lägg till alla i spellista</string>
     <string name="home_chip_empty">Inget här för den här just nu.</string>
+    <string name="explore_in_bloom">Utforska i blom</string>
+    <string name="explore_subtitle">Stämningar, genrer och ögonblick</string>
+    <string name="continue_listening">Fortsätt lyssna</string>
+    <string name="your_sound_in_bloom">Ditt ljud, i blom</string>
+    <string name="stations_made_for_you">Stationer skapade för dig</string>
+    <string name="all_filter">Alla</string>
+    <string name="trending">Trendar</string>
+    <string name="top_result">Bästa resultatet</string>
+    <string name="your_collection_in_bloom">Din samling, i blom</string>
+    <string name="search_songs">Låtar</string>
+    <string name="search_artists">Artister</string>
+    <string name="search_albums">Album</string>
+    <string name="search_playlists">Spellistor</string>
+    <string name="search_more">Mer</string>
+    <string name="auto_quality">Auto</string>
 </resources>

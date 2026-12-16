@@ -351,7 +351,7 @@ fun SearchScreen(
                     }
                     searchSections(results.data, filter).forEach { section ->
                         section.title?.let { title ->
-                            item(key = "search-section:$title") {
+                            item(key = "search-section:${title.key}") {
                                 Row(
                                     modifier = Modifier.padding(
                                         start = PAGE_GUTTER,
@@ -372,7 +372,7 @@ fun SearchScreen(
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Text(
-                                        text = title,
+                                        text = stringResource(title),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -442,7 +442,7 @@ private fun TrendingList(onClick: (String) -> Unit) {
     )
     Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 12.dp)) {
         Text(
-            text = "Trending",
+            text = stringResource(Res.string.trending),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(bottom = 6.dp),
@@ -495,17 +495,17 @@ private fun TrendingList(onClick: (String) -> Unit) {
     }
 }
 
-private data class SearchSection(val title: String?, val rows: List<SearchResult>)
+private data class SearchSection(val title: org.jetbrains.compose.resources.StringResource?, val rows: List<SearchResult>)
 
 /** The unfiltered page is useful only when its mixed result types are readable at a glance. */
 private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
     if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
     return listOf(
-        SearchSection("Songs", rows.filterIsInstance<SearchResult.Track>()),
-        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
-        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
-        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
+        SearchSection(Res.string.search_songs, rows.filterIsInstance<SearchResult.Track>()),
+        SearchSection(Res.string.search_artists, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
+        SearchSection(Res.string.search_albums, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
+        SearchSection(Res.string.search_playlists, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
+        SearchSection(Res.string.search_more, rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
     ).filter { it.rows.isNotEmpty() }
 }
 
@@ -614,7 +614,7 @@ private fun TopResultCard(
             .padding(18.dp),
     ) {
         Text(
-            text = "Top result",
+            text = stringResource(Res.string.top_result),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = scheme.onSurfaceVariant,

@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d วินาที</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">ไม่มีช่วงเปลี่ยนเพลง Automix ที่กำลังจะมาถึง</string>
+    <string name="explore_in_bloom">สำรวจความเบ่งบาน</string>
+    <string name="explore_subtitle">อารมณ์ แนวเพลง และช่วงเวลา</string>
+    <string name="continue_listening">ฟังต่อ</string>
+    <string name="your_sound_in_bloom">เสียงของคุณ เบ่งบาน</string>
+    <string name="stations_made_for_you">สถานีที่สร้างขึ้นเพื่อคุณ</string>
+    <string name="all_filter">ทั้งหมด</string>
+    <string name="trending">กำลังมาแรง</string>
+    <string name="top_result">ผลลัพธ์อันดับแรก</string>
+    <string name="your_collection_in_bloom">คอลเลกชันของคุณ เบ่งบาน</string>
+    <string name="search_songs">เพลง</string>
+    <string name="search_artists">ศิลปิน</string>
+    <string name="search_albums">อัลบั้ม</string>
+    <string name="search_playlists">เพลย์ลิสต์</string>
+    <string name="search_more">เพิ่มเติม</string>
+    <string name="auto_quality">อัตโนมัติ</string>
 </resources>

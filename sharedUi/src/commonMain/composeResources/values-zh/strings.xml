@@ -316,4 +316,19 @@
     <string name="mix_view_seconds">%1$d 秒</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">没有即将到来的 Automix 过渡</string>
+    <string name="explore_in_bloom">探索绽放</string>
+    <string name="explore_subtitle">心情、流派与时刻</string>
+    <string name="continue_listening">继续收听</string>
+    <string name="your_sound_in_bloom">您的声音，绽放如花</string>
+    <string name="stations_made_for_you">为您打造的电台</string>
+    <string name="all_filter">全部</string>
+    <string name="trending">热门趋势</string>
+    <string name="top_result">最佳结果</string>
+    <string name="your_collection_in_bloom">您的收藏，绽放如花</string>
+    <string name="search_songs">歌曲</string>
+    <string name="search_artists">艺人</string>
+    <string name="search_albums">专辑</string>
+    <string name="search_playlists">播放列表</string>
+    <string name="search_more">更多</string>
+    <string name="auto_quality">自动</string>
 </resources>
