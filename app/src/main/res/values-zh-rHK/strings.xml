@@ -1383,7 +1383,7 @@
     <string name="replay_period_lifetime">全部</string>
     <string name="remove_from_history">從歷史記錄中移除</string>
     <string name="remove_from_history_failed">無法從歷史記錄中移除</string>
-    <string name="onboarding_title">數百萬首歌曲，隨時為您暢聽。</string>
+    <string name="onboarding_title">LilyBloom Music 是您喜愛歌曲的安靜之所，您的音樂庫、歌詞和影片都匯聚在一個播放器中。</string>
     <string name="onboarding_name_prompt">我們該怎麼稱呼你？</string>
     <string name="onboarding_name_hint">你的名字</string>
     <string name="onboarding_name_footer">使用「一起聽」時，好友會看到這個名字。你可以稍後在「設定」中修改。</string>
@@ -1766,4 +1766,11 @@
     <string name="checking_interrupted_queue">正在檢查中斷的播放佇列</string>
     <string name="welcome_slogan">您的聲音，綻放如花</string>
     <string name="onboarding_skip">略過</string>
+    <string name="onboarding_welcome_heading">歡迎！</string>
+    <string name="welcome_faq_title">常見問題</string>
+    <string name="download_recovery_channel">下載恢復</string>
+    <string name="download_recovery_title">正在繼續下載</string>
+    <string name="download_recovery_text">正在檢查中斷的佇列</string>
+    <string name="download_recovery_description">繼續因重新啟動而中斷的下載</string>
+    <string name="welcome_faq_body">LilyBloom Music 是非官方的 YouTube Music 客戶端。您的音樂庫、歌詞和影片都在一個安靜的播放器中。\n\n使用 Google 登入是可選的。您可以跳過登入繼續收聽；登入會帶來您的音樂庫、播放清單和混音。\n\n您的名稱、設定和下載都保留在此裝置上。卡拉 OK 在手機上分離人聲，因此在某些裝置上可能無法啟動；您的音樂仍會繼續播放。\n\n更新會從專案的 GitHub 發布中檢查，並可在應用程式內安裝。</string>
 </resources>

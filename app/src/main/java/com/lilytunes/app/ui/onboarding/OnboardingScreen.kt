@@ -2,14 +2,12 @@ package com.lilytunes.app.ui.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -37,13 +35,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource as androidPainterResource
 import androidx.compose.ui.res.stringResource
@@ -75,7 +78,10 @@ import com.lilytunes.app.sharedui.resources.Res
 import com.lilytunes.app.sharedui.resources.ic_google_g
 import org.jetbrains.compose.resources.painterResource
 import com.lilytunes.app.ui.icons.LilyTunesIcons
+import com.lilytunes.app.ui.components.SUPPORTED_LANGUAGES
+import com.lilytunes.app.ui.components.applyAppLanguageAndRestart
 import com.lilytunes.app.ui.theme.lilyGradientBackground
+import java.util.Locale
 
 /**
  * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
@@ -102,6 +108,8 @@ fun OnboardingScreen(
     var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
+    var showLanguagePicker by remember { mutableStateOf(false) }
+    var showFaq by remember { mutableStateOf(false) }
 
     BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
@@ -162,7 +170,114 @@ fun OnboardingScreen(
                 }
             }
         }
+
+        // Language and FAQ, top right from the very first screen, so the
+        // language can be chosen before anything else renders in it.
+        Row(
+            Modifier
+                .align(Alignment.TopEnd)
+                .systemBarsPadding()
+                .padding(top = 12.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TopRoundButton(
+                contentDescription = stringResource(R.string.app_language),
+                onClick = { showLanguagePicker = true },
+            ) {
+                Icon(
+                    imageVector = LilyTunesIcons.Language,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            TopRoundButton(
+                contentDescription = stringResource(R.string.welcome_faq_title),
+                onClick = { showFaq = true },
+            ) {
+                Text(
+                    text = "?",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.W700,
+                    color = Color.White,
+                )
+            }
+        }
+
+        if (showLanguagePicker) {
+            WelcomeLanguageDialog(onDismiss = { showLanguagePicker = false })
+        }
+        if (showFaq) {
+            AlertDialog(
+                onDismissRequest = { showFaq = false },
+                title = { Text(stringResource(R.string.welcome_faq_title)) },
+                text = {
+                    Text(
+                        text = stringResource(R.string.welcome_faq_body),
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { showFaq = false }) {
+                        Text(stringResource(R.string.close))
+                    }
+                },
+            )
+        }
     }
+}
+
+@Composable
+private fun TopRoundButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/**
+ * Early language picker on the welcome screen. Names are endonyms (each
+ * language in itself) so the list is readable whatever is currently chosen.
+ * Picking one restarts the process, which lands back on this welcome screen
+ * in the chosen language.
+ */
+@Composable
+private fun WelcomeLanguageDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.app_language)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SUPPORTED_LANGUAGES.forEach { language ->
+                    val locale = Locale.forLanguageTag(language.tag)
+                    val endonym = locale.getDisplayLanguage(locale)
+                        .replaceFirstChar { it.titlecase(locale) }
+                    Text(
+                        text = endonym,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { applyAppLanguageAndRestart(context, language.tag) }
+                            .padding(vertical = 10.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /** The column every page is laid out in, capped so a tablet doesn't stretch it. */
@@ -187,25 +302,46 @@ private fun ColumnScope.NamePage(
     onSkip: () -> Unit,
     onNext: () -> Unit,
 ) {
-    // With the keyboard up there is room for the body text or the header,
-    // not both; the header returns when the keyboard goes away.
+    // The whole page is one column under imePadding, so header, text, field
+    // and buttons ride the keyboard together. The header only shrinks (same
+    // 250ms tween as the IME) instead of expanding/collapsing on its own
+    // spring, which used to land late behind everything else.
     val keyboardUp = WindowInsets.isImeVisible
-    AnimatedVisibility(
-        visible = !keyboardUp,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-    ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(48.dp))
-            WelcomeHeader()
-        }
+    val headerIcon by animateDpAsState(
+        targetValue = if (keyboardUp) 52.dp else 96.dp,
+        animationSpec = tween(250),
+        label = "welcomeHeaderIcon",
+    )
+    val topGap by animateDpAsState(
+        targetValue = if (keyboardUp) 8.dp else 48.dp,
+        animationSpec = tween(250),
+        label = "welcomeTopGap",
+    )
+    val bodyGap by animateDpAsState(
+        targetValue = if (keyboardUp) 18.dp else 44.dp,
+        animationSpec = tween(250),
+        label = "welcomeBodyGap",
+    )
+    Spacer(Modifier.height(topGap))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        WelcomeHeader(iconSize = headerIcon)
     }
-    Spacer(Modifier.height(56.dp))
+    Spacer(Modifier.height(bodyGap))
+    Text(
+        text = stringResource(R.string.onboarding_welcome_heading),
+        style = MaterialTheme.typography.headlineMedium,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.W700,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(10.dp))
     Text(
         text = stringResource(R.string.onboarding_title),
         style = MaterialTheme.typography.bodyLarge,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
         color = Color.White.copy(alpha = 0.82f),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
@@ -296,12 +432,12 @@ private fun ColumnScope.ConnectPage(
 
 /** Iconic lily icon, app name and slogan, centered at the top of both pages. */
 @Composable
-private fun WelcomeHeader() {
+private fun WelcomeHeader(iconSize: androidx.compose.ui.unit.Dp = 96.dp) {
     Image(
         painter = androidPainterResource(R.drawable.ic_lilybloom_icon),
         contentDescription = null,
         modifier = Modifier
-            .size(96.dp)
+            .size(iconSize)
             .clip(RoundedCornerShape(24.dp)),
     )
     Spacer(Modifier.height(16.dp))

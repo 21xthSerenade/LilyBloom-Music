@@ -3086,7 +3086,7 @@ private fun SettingsAboutCard(version: String) {
                     painter = painterResource(
                         if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black
                     ),
-                    contentDescription = "LilyTunes",
+                    contentDescription = stringResource(R.string.welcome_app_name),
                     modifier = Modifier.size(104.dp),
                 )
             }
@@ -3097,7 +3097,7 @@ private fun SettingsAboutCard(version: String) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "LilyTunes",
+                    text = stringResource(R.string.welcome_app_name),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -3124,7 +3124,7 @@ private fun SettingsAboutCard(version: String) {
             SettingsRow(
                 icon = SfIcons.Extension,
                 title = stringResource(R.string.about_github_repositories),
-                subtitle = "LilyTunes • Your sound ~ in bloom",
+                subtitle = stringResource(R.string.welcome_app_name) + " • " + stringResource(R.string.welcome_slogan),
                 onClick = { open("https://github.com/21xthSerenade/LilyTunes") },
             )
             RowDivider()

@@ -52,17 +52,17 @@ class DownloadRecoveryWorker(
         manager?.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Download recovery",
+                applicationContext.getString(R.string.download_recovery_channel),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Resuming downloads interrupted by a restart"
+                description = applicationContext.getString(R.string.download_recovery_description)
                 setShowBadge(false)
             },
         )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_logo)
-            .setContentTitle("Resuming downloads")
-            .setContentText("Checking the interrupted queue")
+            .setContentTitle(applicationContext.getString(R.string.download_recovery_title))
+            .setContentText(applicationContext.getString(R.string.download_recovery_text))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)

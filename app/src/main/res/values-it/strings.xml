@@ -1330,7 +1330,7 @@
     <string name="replay_period_monthly">Mensile</string>
     <string name="replay_period_yearly">Annuale</string>
     <string name="replay_period_lifetime">Di sempre</string>
-    <string name="onboarding_title">Milioni di brani, pronti per lo streaming in qualsiasi momento.</string>
+    <string name="onboarding_title">LilyBloom Music è un luogo tranquillo per le canzoni che ami, con la tua libreria, i testi e i video in un unico lettore.</string>
     <string name="onboarding_name_prompt">Come vuoi che ti chiamiamo?</string>
     <string name="onboarding_name_hint">Il tuo nome</string>
     <string name="onboarding_name_footer">Gli amici lo vedono quando usi Ascolto condiviso. Potrai cambiarlo più tardi in Impostazioni.</string>
@@ -1739,4 +1739,11 @@
     <string name="checking_interrupted_queue">Verifica della coda interrotta</string>
     <string name="welcome_slogan">Il suo suono in fiore</string>
     <string name="onboarding_skip">Salta</string>
+    <string name="onboarding_welcome_heading">Benvenuto!</string>
+    <string name="welcome_faq_title">Domande frequenti</string>
+    <string name="download_recovery_channel">Ripristino download</string>
+    <string name="download_recovery_title">Ripresa dei download</string>
+    <string name="download_recovery_text">Controllo della coda interrotta</string>
+    <string name="download_recovery_description">Riprendi i download interrotti da un riavvio</string>
+    <string name="welcome_faq_body">LilyBloom Music è un client non ufficiale di YouTube Music. Libreria, testi e video sono in un lettore tranquillo.\n\nL\'accesso con Google è facoltativo. Puoi saltarlo e ascoltare comunque; accedendo porti con te libreria, playlist e mix.\n\nNome, impostazioni e download restano su questo dispositivo. Il karaoke separa la voce sul telefono e su alcuni dispositivi potrebbe non avviarsi; la musica continua comunque.\n\nGli aggiornamenti sono verificati dalle release GitHub del progetto e possono essere installati nell\'app.</string>
 </resources>

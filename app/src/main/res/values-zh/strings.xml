@@ -1362,7 +1362,7 @@
     <string name="replay_period_monthly">每月</string>
     <string name="replay_period_yearly">每年</string>
     <string name="replay_period_lifetime">全部</string>
-    <string name="onboarding_title">数百万首歌曲，随时为您畅听。</string>
+    <string name="onboarding_title">LilyBloom Music 是您喜爱歌曲的安静之所，您的音乐库、歌词和视频都汇聚在一个播放器中。</string>
     <string name="onboarding_name_prompt">我们该怎么称呼你？</string>
     <string name="onboarding_name_hint">你的名字</string>
     <string name="onboarding_name_footer">使用“一起听”时，好友会看到这个名字。你可以稍后在“设置”中修改。</string>
@@ -1766,4 +1766,11 @@
     <string name="checking_interrupted_queue">正在检查中断的播放队列</string>
     <string name="welcome_slogan">您的声音，绽放如花</string>
     <string name="onboarding_skip">跳过</string>
+    <string name="onboarding_welcome_heading">欢迎！</string>
+    <string name="welcome_faq_title">常见问题</string>
+    <string name="download_recovery_channel">下载恢复</string>
+    <string name="download_recovery_title">正在继续下载</string>
+    <string name="download_recovery_text">正在检查中断的队列</string>
+    <string name="download_recovery_description">继续因重启而中断的下载</string>
+    <string name="welcome_faq_body">LilyBloom Music 是非官方的 YouTube Music 客户端。您的音乐库、歌词和视频都在一个安静的播放器中。\n\n使用 Google 登录是可选的。您可以跳过登录继续收听；登录会带来您的音乐库、播放列表和混音。\n\n您的名称、设置和下载都保留在此设备上。卡拉 OK 在手机上分离人声，因此在某些设备上可能无法启动；您的音乐仍会继续播放。\n\n更新会从项目的 GitHub 发布中检查，并可在应用内安装。</string>
 </resources>

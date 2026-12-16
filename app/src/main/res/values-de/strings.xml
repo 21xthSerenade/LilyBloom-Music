@@ -1391,7 +1391,7 @@
     <string name="replay_period_monthly">Monatlich</string>
     <string name="replay_period_yearly">Jährlich</string>
     <string name="replay_period_lifetime">Gesamt</string>
-    <string name="onboarding_title">Millionen von Songs, jederzeit bereit zum Streamen.</string>
+    <string name="onboarding_title">LilyBloom Music ist ein ruhiger Ort für die Songs, die Sie lieben – mit Ihrer Bibliothek, Songtexten und Videos in einem Player.</string>
     <string name="onboarding_name_prompt">Wie sollen wir dich nennen?</string>
     <string name="onboarding_name_hint">Dein Name</string>
     <string name="onboarding_name_footer">Freunde sehen das bei Gemeinsam hören. Du kannst es später in den Einstellungen ändern.</string>
@@ -1795,4 +1795,11 @@
     <string name="checking_interrupted_queue">Unterbrochene Warteschlange wird geprüft</string>
     <string name="welcome_slogan">Ihr Klang in voller Blüte</string>
     <string name="onboarding_skip">Überspringen</string>
+    <string name="onboarding_welcome_heading">Willkommen!</string>
+    <string name="welcome_faq_title">Häufig gestellte Fragen</string>
+    <string name="download_recovery_channel">Download-Wiederherstellung</string>
+    <string name="download_recovery_title">Downloads werden fortgesetzt</string>
+    <string name="download_recovery_text">Die unterbrochene Warteschlange wird geprüft</string>
+    <string name="download_recovery_description">Downloads fortsetzen, die durch einen Neustart unterbrochen wurden</string>
+    <string name="welcome_faq_body">LilyBloom Music ist ein inoffizieller YouTube-Music-Client. Ihre Bibliothek, Songtexte und Videos sind in einem ruhigen Player vereint.\n\nDie Anmeldung mit Google ist optional. Sie können sie überspringen und trotzdem hören; mit Anmeldung bringen Sie Ihre Bibliothek, Playlists und Mixes mit.\n\nIhr Name, Ihre Einstellungen und Downloads bleiben auf diesem Gerät. Karaoke trennt den Gesang auf Ihrem Telefon und kann daher auf manchen Geräten nicht starten; Ihre Musik spielt weiter.\n\nUpdates werden über die GitHub-Releases des Projekts geprüft und können in der App installiert werden.</string>
 </resources>

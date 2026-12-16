@@ -1308,7 +1308,7 @@
     <string name="replay_period_monthly">Tháng</string>
     <string name="replay_period_yearly">Năm</string>
     <string name="replay_period_lifetime">Mọi lúc</string>
-    <string name="onboarding_title">Hàng triệu bài hát, sẵn sàng phát trực tuyến bất cứ lúc nào bạn muốn.</string>
+    <string name="onboarding_title">LilyBloom Music là một nơi yên tĩnh dành cho những bài hát bạn yêu thích, với thư viện, lời bài hát và video trong cùng một trình phát.</string>
     <string name="onboarding_name_prompt">Chúng tôi nên gọi bạn là gì?</string>
     <string name="onboarding_name_hint">Tên của bạn</string>
     <string name="onboarding_name_footer">Bạn bè sẽ thấy tên này khi bạn dùng Nghe cùng nhau. Bạn có thể đổi sau trong Cài đặt.</string>
@@ -1706,4 +1706,11 @@
     <string name="checking_interrupted_queue">Đang kiểm tra hàng đợi bị gián đoạn</string>
     <string name="welcome_slogan">Âm thanh của bạn nở hoa</string>
     <string name="onboarding_skip">Bỏ qua</string>
+    <string name="onboarding_welcome_heading">Chào mừng bạn!</string>
+    <string name="welcome_faq_title">Câu hỏi thường gặp</string>
+    <string name="download_recovery_channel">Khôi phục tải xuống</string>
+    <string name="download_recovery_title">Đang tiếp tục tải xuống</string>
+    <string name="download_recovery_text">Đang kiểm tra hàng đợi bị gián đoạn</string>
+    <string name="download_recovery_description">Tiếp tục các lượt tải xuống bị gián đoạn do khởi động lại</string>
+    <string name="welcome_faq_body">LilyBloom Music là ứng dụng YouTube Music không chính thức. Thư viện, lời bài hát và video của bạn nằm trong một trình phát yên tĩnh.\n\nĐăng nhập bằng Google là tùy chọn. Bạn có thể bỏ qua và vẫn nghe; đăng nhập sẽ mang theo thư viện, danh sách phát và bản phối của bạn.\n\nTên, cài đặt và nội dung đã tải xuống ở lại trên thiết bị này. Karaoke tách giọng hát trên điện thoại nên có thể không bắt đầu trên một số thiết bị; nhạc của bạn vẫn phát.\n\nBản cập nhật được kiểm tra từ các bản phát hành GitHub của dự án và có thể cài đặt trong ứng dụng.</string>
 </resources>

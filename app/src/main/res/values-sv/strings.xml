@@ -1230,7 +1230,7 @@
     <string name="spotify_import_language_preference" translatable="false">Language preference</string>
     <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
     <string name="spotify_library_subtitle">Dina Spotify-spellistor</string>
-    <string name="onboarding_title">Miljontals låtar, redo att streamas när du vill.</string>
+    <string name="onboarding_title">LilyBloom Music är en lugn plats för låtarna du älskar, med ditt bibliotek, texter och videor i en enda spelare.</string>
     <string name="onboarding_name_prompt">Vad ska vi kalla dig?</string>
     <string name="onboarding_name_hint">Ditt namn</string>
     <string name="onboarding_name_footer">Vänner ser det här när du Lyssnar tillsammans. Du kan ändra det senare under Inställningar.</string>
@@ -1660,4 +1660,11 @@
     <string name="checking_interrupted_queue">Kontrollerar den avbrutna kön</string>
     <string name="welcome_slogan">Ditt ljud i blom</string>
     <string name="onboarding_skip">Hoppa över</string>
+    <string name="onboarding_welcome_heading">Välkommen!</string>
+    <string name="welcome_faq_title">Vanliga frågor</string>
+    <string name="download_recovery_channel">Återställning av nedladdningar</string>
+    <string name="download_recovery_title">Återupptar nedladdningar</string>
+    <string name="download_recovery_text">Kontrollerar den avbrutna kön</string>
+    <string name="download_recovery_description">Återuppta nedladdningar som avbröts av en omstart</string>
+    <string name="welcome_faq_body">LilyBloom Music är en inofficiell YouTube Music-klient. Ditt bibliotek, texter och videor finns i en lugn spelare.\n\nInloggning med Google är valfri. Du kan hoppa över den och ändå lyssna; inloggning tar med bibliotek, spellistor och mixar.\n\nDitt namn, dina inställningar och nedladdningar stannar på den här enheten. Karaoke separerar sången på telefonen och kan därför inte starta på vissa enheter; musiken fortsätter ändå.\n\nUppdateringar kontrolleras från projektets GitHub-utgåvor och kan installeras i appen.</string>
 </resources>

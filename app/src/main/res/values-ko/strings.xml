@@ -1233,7 +1233,7 @@
     <string name="local_playlist_subtitle">%1$d곡 · 이 기기</string>
     <string name="spotify_import_empty_playlist">이 재생목록에는 곡이 없습니다</string>
     <string name="spotify_library_subtitle">내 Spotify 재생목록</string>
-    <string name="onboarding_title">수많은 곡을 언제든지 스트리밍할 수 있습니다.</string>
+    <string name="onboarding_title">LilyBloom Music은 좋아하는 노래를 위한 조용한 공간으로, 라이브러리, 가사, 동영상이 하나의 플레이어에 모여 있습니다.</string>
     <string name="onboarding_name_prompt">어떻게 불러드릴까요?</string>
     <string name="onboarding_name_hint">내 이름</string>
     <string name="onboarding_name_footer">함께 듣기 시 친구들이 보게 될 이름입니다. 나중에 설정에서 바꿀 수 있습니다.</string>
@@ -1642,4 +1642,11 @@
     <string name="checking_interrupted_queue">중단된 대기열을 확인하는 중</string>
     <string name="welcome_slogan">꽃피는 당신의 사운드</string>
     <string name="onboarding_skip">건너뛰기</string>
+    <string name="onboarding_welcome_heading">환영합니다!</string>
+    <string name="welcome_faq_title">자주 묻는 질문</string>
+    <string name="download_recovery_channel">다운로드 복구</string>
+    <string name="download_recovery_title">다운로드 재개 중</string>
+    <string name="download_recovery_text">중단된 대기열 확인 중</string>
+    <string name="download_recovery_description">다시 시작으로 중단된 다운로드 재개</string>
+    <string name="welcome_faq_body">LilyBloom Music은 비공식 YouTube Music 클라이언트입니다. 라이브러리, 가사, 동영상이 하나의 차분한 플레이어에 있습니다.\n\nGoogle 로그인은 선택 사항입니다. 로그인을 건너뛰어도 들을 수 있으며, 로그인하면 라이브러리, 재생목록, 믹스를 가져옵니다.\n\n이름, 설정, 다운로드는 이 기기에 남습니다. 노래방은 휴대전화에서 보컬을 분리하므로 일부 기기에서는 시작되지 않을 수 있지만 음악은 계속 재생됩니다.\n\n업데이트는 프로젝트의 GitHub 릴리스에서 확인하며 앱 안에서 설치할 수 있습니다.</string>
 </resources>

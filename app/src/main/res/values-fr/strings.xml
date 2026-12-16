@@ -1392,7 +1392,7 @@
     <string name="replay_period_monthly">Mensuel</string>
     <string name="replay_period_yearly">Annuel</string>
     <string name="replay_period_lifetime">À vie</string>
-    <string name="onboarding_title">Des millions de titres, prêts à être écoutés à tout moment.</string>
+    <string name="onboarding_title">LilyBloom Music est un lieu paisible pour les chansons que vous aimez, avec votre bibliothèque, les paroles et les vidéos réunies dans un seul lecteur.</string>
     <string name="onboarding_name_prompt">Comment devons-nous vous appeler ?</string>
     <string name="onboarding_name_hint">Votre nom</string>
     <string name="onboarding_name_footer">Vos amis le voient quand vous utilisez Écoute partagée. Vous pourrez le modifier plus tard dans les Réglages.</string>
@@ -1801,4 +1801,11 @@
     <string name="checking_interrupted_queue">Vérification de la file d’attente interrompue</string>
     <string name="welcome_slogan">Votre son en fleurs</string>
     <string name="onboarding_skip">Passer</string>
+    <string name="onboarding_welcome_heading">Bienvenue !</string>
+    <string name="welcome_faq_title">Questions fréquentes</string>
+    <string name="download_recovery_channel">Récupération des téléchargements</string>
+    <string name="download_recovery_title">Reprise des téléchargements</string>
+    <string name="download_recovery_text">Vérification de la file interrompue</string>
+    <string name="download_recovery_description">Reprendre les téléchargements interrompus par un redémarrage</string>
+    <string name="welcome_faq_body">LilyBloom Music est un client YouTube Music non officiel. Votre bibliothèque, les paroles et les vidéos sont réunies dans un lecteur paisible.\n\nLa connexion avec Google est facultative. Vous pouvez l\'ignorer et écouter quand même ; la connexion apporte votre bibliothèque, vos playlists et vos mixes.\n\nVotre nom, vos réglages et vos téléchargements restent sur cet appareil. Le karaoké sépare la voix sur votre téléphone et peut ne pas démarrer sur certains appareils ; votre musique continue.\n\nLes mises à jour sont vérifiées depuis les versions GitHub du projet et peuvent être installées dans l\'application.</string>
 </resources>

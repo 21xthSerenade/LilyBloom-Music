@@ -1357,7 +1357,7 @@
     <string name="replay_period_monthly">Aylık</string>
     <string name="replay_period_yearly">Yıllık</string>
     <string name="replay_period_lifetime">Tüm zamanlar</string>
-    <string name="onboarding_title">Milyonlarca şarkı, istediğiniz zaman akışa hazır.</string>
+    <string name="onboarding_title">LilyBloom Music, sevdiğiniz şarkılar için sakin bir yerdir; kitaplığınız, şarkı sözleri ve videolar tek bir oynatıcıda bir aradadır.</string>
     <string name="onboarding_name_prompt">Size nasıl hitap edelim?</string>
     <string name="onboarding_name_hint">Adınız</string>
     <string name="onboarding_name_footer">Birlikte Dinle’yi kullandığınızda arkadaşlarınız bunu görür. Daha sonra Ayarlar’dan değiştirebilirsiniz.</string>
@@ -1752,4 +1752,11 @@
     <string name="checking_interrupted_queue">Kesintiye uğrayan sıra kontrol ediliyor</string>
     <string name="welcome_slogan">Sesiniz çiçek açıyor</string>
     <string name="onboarding_skip">Atla</string>
+    <string name="onboarding_welcome_heading">Hoş geldiniz!</string>
+    <string name="welcome_faq_title">Sık sorulan sorular</string>
+    <string name="download_recovery_channel">İndirme kurtarma</string>
+    <string name="download_recovery_title">İndirmeler sürdürülüyor</string>
+    <string name="download_recovery_text">Kesintiye uğrayan kuyruk denetleniyor</string>
+    <string name="download_recovery_description">Yeniden başlatmayla kesintiye uğrayan indirmeleri sürdürme</string>
+    <string name="welcome_faq_body">LilyBloom Music, resmi olmayan bir YouTube Music istemcisidir. Kitaplığınız, şarkı sözleri ve videolar sakin bir oynatıcıdadır.\n\nGoogle ile giriş isteğe bağlıdır. Girişi atlayıp dinlemeye devam edebilirsiniz; giriş, kitaplığınızı, çalma listelerinizi ve karışımlarınızı getirir.\n\nAdınız, ayarlarınız ve indirmeleriniz bu cihazda kalır. Karaoke vokali telefonunuzda ayırır, bu nedenle bazı cihazlarda başlamayabilir; müziğiniz çalmaya devam eder.\n\nGüncellemeler projenin GitHub sürümlerinden denetlenir ve uygulama içinden kurulabilir.</string>
 </resources>

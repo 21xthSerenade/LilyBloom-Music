@@ -1374,7 +1374,7 @@
     <string name="replay_period_monthly">รายเดือน</string>
     <string name="replay_period_yearly">รายปี</string>
     <string name="replay_period_lifetime">ตลอดกาล</string>
-    <string name="onboarding_title">เพลงนับล้าน พร้อมสตรีมได้ทุกเวลาที่คุณต้องการ</string>
+    <string name="onboarding_title">LilyBloom Music คือสถานที่อันเงียบสงบสำหรับเพลงที่คุณรัก พร้อมคลังเพลง เนื้อเพลง และวิดีโอในเครื่องเล่นเดียว</string>
     <string name="onboarding_name_prompt">ให้เราเรียกคุณว่าอะไรดี</string>
     <string name="onboarding_name_hint">ชื่อของคุณ</string>
     <string name="onboarding_name_footer">เพื่อน ๆ จะเห็นชื่อนี้เมื่อคุณฟังด้วยกัน คุณเปลี่ยนได้ภายหลังในการตั้งค่า</string>
@@ -1772,4 +1772,11 @@
     <string name="checking_interrupted_queue">กำลังตรวจสอบคิวที่ถูกขัดจังหวะ</string>
     <string name="welcome_slogan">เสียงของคุณที่เบ่งบาน</string>
     <string name="onboarding_skip">ข้าม</string>
+    <string name="onboarding_welcome_heading">ยินดีต้อนรับ!</string>
+    <string name="welcome_faq_title">คำถามที่พบบ่อย</string>
+    <string name="download_recovery_channel">การกู้คืนการดาวน์โหลด</string>
+    <string name="download_recovery_title">กำลังดำเนินการดาวน์โหลดต่อ</string>
+    <string name="download_recovery_text">กำลังตรวจสอบคิวที่ถูกขัดจังหวะ</string>
+    <string name="download_recovery_description">ดำเนินการดาวน์โหลดที่ถูกขัดจังหวะจากการเริ่มใหม่ต่อ</string>
+    <string name="welcome_faq_body">LilyBloom Music เป็นไคลเอนต์ YouTube Music อย่างไม่เป็นทางการ คลังเพลง เนื้อเพลง และวิดีโอของคุณอยู่ในเครื่องเล่นเดียวที่สงบ\n\nการลงชื่อเข้าใช้ด้วย Google เป็นทางเลือก คุณสามารถข้ามและฟังต่อได้ การลงชื่อเข้าใช้จะนำคลังเพลง เพลย์ลิสต์ และมิกซ์ของคุณมาด้วย\n\nชื่อ การตั้งค่า และการดาวน์โหลดของคุณอยู่บนอุปกรณ์นี้ คาราโอเกะแยกเสียงร้องบนโทรศัพท์ จึงอาจเริ่มไม่ได้ในบางอุปกรณ์ แต่เพลงของคุณจะเล่นต่อไป\n\nการอัปเดตจะตรวจสอบจากรุ่น GitHub ของโครงการและติดตั้งได้ภายในแอป</string>
 </resources>

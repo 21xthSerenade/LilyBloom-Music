@@ -1349,7 +1349,7 @@
     <string name="spotify_import_language_preference" translatable="false">Language preference</string>
     <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
     <string name="spotify_library_subtitle">Your Spotify playlists</string>
-    <string name="onboarding_title">Millions of songs, ready to stream whenever you are.</string>
+    <string name="onboarding_title">LilyBloom Music is a quiet place for the songs you love, with your library, lyrics, and videos together in one player.</string>
     <string name="onboarding_name_prompt">What should we call you?</string>
     <string name="onboarding_name_hint">Your name</string>
     <string name="onboarding_name_footer">Friends see this when you Listen Together. You can change it later in Settings.</string>
@@ -1664,4 +1664,11 @@
     <string name="welcome_slogan">Your sound in bloom</string>
     <string name="onboarding_skip">Skip</string>
     <string name="welcome_app_name" translatable="false">LilyBloom Music</string>
+    <string name="onboarding_welcome_heading">Welcome!</string>
+    <string name="welcome_faq_title">Frequently asked questions</string>
+    <string name="download_recovery_channel">Download recovery</string>
+    <string name="download_recovery_title">Resuming downloads</string>
+    <string name="download_recovery_text">Checking the interrupted queue</string>
+    <string name="download_recovery_description">Resuming downloads interrupted by a restart</string>
+    <string name="welcome_faq_body">LilyBloom Music is an unofficial YouTube Music client. Your library, lyrics and videos live together in one calm player.\n\nSigning in with Google is optional. You can skip sign-in and still listen; signing in brings your library, playlists and mixes with you.\n\nYour name, settings and downloads stay on this device. Karaoke separates vocals on your phone, so on some devices it may not start; your music keeps playing either way.\n\nUpdates are checked from the project\'s GitHub releases. You can install an update from inside the app when one is offered.</string>
 </resources>

@@ -1431,7 +1431,7 @@
     <string name="replay_period_monthly">Miesiąc</string>
     <string name="replay_period_yearly">Rok</string>
     <string name="replay_period_lifetime">Cały czas</string>
-    <string name="onboarding_title">Miliony utworów gotowych do odtwarzania w dowolnym momencie.</string>
+    <string name="onboarding_title">LilyBloom Music to spokojne miejsce na ulubione utwory, z biblioteką, tekstami i filmami w jednym odtwarzaczu.</string>
     <string name="onboarding_name_prompt">Jak mamy się do ciebie zwracać?</string>
     <string name="onboarding_name_hint">Twoje imię</string>
     <string name="onboarding_name_footer">Znajomi zobaczą je podczas Wspólnego słuchania. Możesz je później zmienić w Ustawieniach.</string>
@@ -1847,4 +1847,11 @@
     <string name="checking_interrupted_queue">Sprawdzanie przerwanej kolejki</string>
     <string name="welcome_slogan">Twój dźwięk w rozkwicie</string>
     <string name="onboarding_skip">Pomiń</string>
+    <string name="onboarding_welcome_heading">Witaj!</string>
+    <string name="welcome_faq_title">Najczęstsze pytania</string>
+    <string name="download_recovery_channel">Odzyskiwanie pobierania</string>
+    <string name="download_recovery_title">Wznawianie pobierania</string>
+    <string name="download_recovery_text">Sprawdzanie przerwanej kolejki</string>
+    <string name="download_recovery_description">Wznawianie pobierania przerwanego przez ponowne uruchomienie</string>
+    <string name="welcome_faq_body">LilyBloom Music to nieoficjalny klient YouTube Music. Biblioteka, teksty i filmy są w jednym spokojnym odtwarzaczu.\n\nLogowanie przez Google jest opcjonalne. Możesz je pominąć i nadal słuchać; logowanie przenosi bibliotekę, playlisty i miksy.\n\nNazwa, ustawienia i pobrania pozostają na tym urządzeniu. Karaoke oddziela wokal w telefonie, więc na niektórych urządzeniach może się nie uruchomić; muzyka będzie grać dalej.\n\nAktualizacje są sprawdzane w wydaniach GitHub projektu i można je instalować w aplikacji.</string>
 </resources>

@@ -105,7 +105,7 @@ fun languageDisplayNameRes(languageTag: String): Int {
  * is the only one that can render. Playback stops; a language change is rare
  * and explicit, and a half-translated screen is worse.
  */
-private fun applyAppLanguageAndRestart(context: Context, tag: String) {
+internal fun applyAppLanguageAndRestart(context: Context, tag: String) {
     com.lilytunes.app.AppLocale.store(context, tag)
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
     var ctx: Context? = context

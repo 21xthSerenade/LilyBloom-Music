@@ -1423,7 +1423,7 @@
     <string name="replay_period_monthly">Месяц</string>
     <string name="replay_period_yearly">Год</string>
     <string name="replay_period_lifetime">Всё время</string>
-    <string name="onboarding_title">Миллионы треков, готовых к прослушиванию в любое время.</string>
+    <string name="onboarding_title">LilyBloom Music — тихое место для ваших любимых песен: библиотека, тексты и видео в одном плеере.</string>
     <string name="onboarding_name_prompt">Как к вам обращаться?</string>
     <string name="onboarding_name_hint">Ваше имя</string>
     <string name="onboarding_name_footer">Друзья увидят его в режиме «Слушать вместе». Позже вы сможете изменить его в Настройках.</string>
@@ -1839,4 +1839,11 @@
     <string name="checking_interrupted_queue">Проверка прерванной очереди</string>
     <string name="welcome_slogan">Ваш звук в цвету</string>
     <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_welcome_heading">Добро пожаловать!</string>
+    <string name="welcome_faq_title">Частые вопросы</string>
+    <string name="download_recovery_channel">Восстановление загрузок</string>
+    <string name="download_recovery_title">Возобновление загрузок</string>
+    <string name="download_recovery_text">Проверка прерванной очереди</string>
+    <string name="download_recovery_description">Возобновление загрузок, прерванных перезапуском</string>
+    <string name="welcome_faq_body">LilyBloom Music — неофициальный клиент YouTube Music. Библиотека, тексты и видео собраны в одном спокойном плеере.\n\nВход через Google необязателен. Можно пропустить его и слушать дальше; вход переносит библиотеку, плейлисты и миксы.\n\nИмя, настройки и загрузки остаются на этом устройстве. Караоке отделяет вокал на телефоне и на некоторых устройствах может не запуститься; музыка продолжит играть.\n\nОбновления проверяются в релизах проекта на GitHub и устанавливаются внутри приложения.</string>
 </resources>

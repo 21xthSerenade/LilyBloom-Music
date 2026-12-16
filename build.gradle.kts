@@ -41,7 +41,7 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["lilytunesVersionCode"] = 60
+extra["lilytunesVersionCode"] = 61
 extra["lilytunesVersionName"] = "1.11"
 
 /*
@@ -63,7 +63,7 @@ extra["lilytunesVersionName"] = "1.11"
  * the phone compares the watch's installed APK with the one it carries, so a
  * beta watch app shows "Update available" as soon as the phone has the release.
  */
-extra["lilytunesBetaSuffix"] = "beta14.2"
+extra["lilytunesBetaSuffix"] = "beta14.3"
 
 plugins {
     id("com.android.application") version "8.10.1" apply false

@@ -1369,7 +1369,7 @@
     <string name="replay_period_monthly">月間</string>
     <string name="replay_period_yearly">年間</string>
     <string name="replay_period_lifetime">全期間</string>
-    <string name="onboarding_title">数百万曲を、いつでもストリーミングでお楽しみいただけます。</string>
+    <string name="onboarding_title">LilyBloom Musicは、あなたのお気に入りの曲のための静かな場所です。ライブラリ、歌詞、動画がひとつのプレーヤーにまとまっています。</string>
     <string name="onboarding_name_prompt">どうお呼びしましょうか?</string>
     <string name="onboarding_name_hint">あなたの名前</string>
     <string name="onboarding_name_footer">いっしょに聴くを使うと、友だちにこの名前が表示されます。あとから設定で変更できます。</string>
@@ -1784,4 +1784,11 @@
     <string name="checking_interrupted_queue">中断されたキューを確認しています</string>
     <string name="welcome_slogan">あなたの音が花開く</string>
     <string name="onboarding_skip">スキップ</string>
+    <string name="onboarding_welcome_heading">ようこそ！</string>
+    <string name="welcome_faq_title">よくある質問</string>
+    <string name="download_recovery_channel">ダウンロードの復旧</string>
+    <string name="download_recovery_title">ダウンロードを再開しています</string>
+    <string name="download_recovery_text">中断されたキューを確認しています</string>
+    <string name="download_recovery_description">再起動で中断されたダウンロードを再開します</string>
+    <string name="welcome_faq_body">LilyBloom Musicは非公式のYouTube Musicクライアントです。ライブラリ、歌詞、動画がひとつの落ち着いたプレーヤーにまとまっています。\n\nGoogleでのサインインは任意です。サインインをスキップしても聴くことができ、サインインするとライブラリ、プレイリスト、ミックスを引き継げます。\n\n名前、設定、ダウンロードはこの端末に保存されます。カラオケは端末上でボーカルを分離するため、一部の端末では開始できない場合がありますが、音楽はそのまま再生されます。\n\nアップデートはプロジェクトのGitHubリリースで確認されます。案内されたらアプリ内からインストールできます。</string>
 </resources>
