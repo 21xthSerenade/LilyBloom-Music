@@ -1,170 +1,98 @@
 <div align="center">
 
-<img src="banner.jpg" alt="LilyTunes" width="100%" />
+<img src="banner.jpg" alt="LilyBloom Music — Your sound in bloom" width="100%" />
 
-# LilyTunes
+# LilyBloom Music
 
-**A beautiful, lightweight, and modern YouTube Music client for Android.**
+**Your sound in bloom.**
+
+An elegant, unofficial YouTube Music client for Android.
 
 [![Latest release](https://img.shields.io/github/v/release/21xthSerenade/LilyTunes?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/21xthSerenade/LilyTunes/total?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases)
 [![License: GPL-3.0](https://img.shields.io/github/license/21xthSerenade/LilyTunes?style=for-the-badge&labelColor=0d1117)](LICENSE)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-39C5BB?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases/latest)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-39C5BB?style=for-the-badge&labelColor=0d1117)](#install)
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Material%203-757575?style=for-the-badge&logo=materialdesign&logoColor=white" alt="Material 3" />
-  <img src="https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&logo=gradle&logoColor=white" alt="Gradle" />
-  <img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
-</p>
-
-[**Download**](#download) · [**Features**](#features) · [**Screenshots**](#screenshots) · [**Building**](#building-from-source) · [**Contributing**](#contributing)
+[Download the latest release](https://github.com/21xthSerenade/LilyTunes/releases/latest) · [Documentation](https://github.com/21xthSerenade/LilyTunes/wiki) · [Report an issue](https://github.com/21xthSerenade/LilyTunes/issues)
 
 </div>
 
 > [!IMPORTANT]
-> LilyTunes is an independent, open-source client. It is not affiliated with, endorsed by, or connected to YouTube, YouTube Music, or Google in any way. Use it at your own discretion.
-
-## Table of Contents
-
-- [About](#about)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Screenshots](#screenshots)
-- [Download](#download)
-- [Building from Source](#building-from-source)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
-- [Credits](#credits)
-- [License](#license)
-- [Disclaimer](#disclaimer)
+> **Beta reinstall notice:** LilyBloom Music now uses a new package name. If you installed an earlier beta under the old package, please uninstall that old app first and then install the current release fresh. Local downloads and in-app settings from the old package may not carry over, so you may need to sign in and download your music again. Installing over the old beta will leave you with two separate apps.
 
 ## About
 
-LilyTunes is a native Android client for YouTube Music, built for people who want the full catalogue without the clutter. It keeps everything that makes a music player feel alive: synced lyrics, a real queue, mixes and radio, downloads, and artwork-driven colour.
-
-LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord), rebranded and extended with its own identity: a dynamic animated gradient theme in teal and purple, eleven interchangeable app icons, and light and dark modes. The YouTube Music endpoints are unchanged from upstream.
+LilyBloom Music is a free and open-source Android client for YouTube Music, built with Kotlin and Jetpack Compose. It focuses on a calm, polished listening experience: a refined player, thoughtful typography, and personalization that lets the app feel like yours — without giving up the depth of the YouTube Music catalogue, your library, and your recommendations.
 
 ## Features
 
-### Music
+- **Working video playback** — watch the video for a track, or switch back to audio-only playback whenever you prefer.
+- **Complete languages** — the interface is 100% translated across the supported languages, so nothing falls back to half-translated screens.
+- **Karaoke lyrics with a popup fallback** — sing along with karaoke-style synced lyrics; when karaoke timing is not available for a track, lyrics gracefully fall back to a popup view instead of disappearing.
+- **Two-pill mini player** — a distinctive two-pill mini bar keeps playback controls within easy reach while you browse.
+- **Aurora background** — a soft, living aurora backdrop that gives the player its signature glow.
+- **20 app icons** — choose from twenty launcher icons to match your home screen.
+- **Your library, everywhere** — sign in to sync your library, playlists, likes, and recommendations, or use the app as a guest.
+- **Downloads and offline playback** — save songs, albums, and playlists for listening without a connection.
+- **Background playback and picture-in-picture** — keep listening with the screen off or while using other apps.
+- **Built-in updater** — the app checks for new releases and helps you update without hunting for downloads yourself.
+- **Self-hosted models** — optional model-powered features can be pointed at a self-hosted model endpoint that you control.
+- **More essentials** — Android Auto support, synced lyrics, SponsorBlock, Return YouTube Dislike, Last.fm scrobbling, sleep timer, audio normalization, playback speed and pitch control, and Material You theming.
 
-- **Full YouTube Music catalogue**: Home, Explore, Radio, Library, and Search, with Speed Dial, Top Picks, mood and genre shelves, and station mixes
-- **Now Playing**: large artwork, synced lyrics with translation, queue with swipe actions, shuffle, repeat, and AutoMix crossfades
-- **Artwork mesh backdrop**: the player background is generated from the current artwork, so every song has its own atmosphere
-- **Downloads and local music**: save songs for offline listening and play files already on your device
-- **Listen Together**: shared listening sessions with friends
-- **Wear OS and Android TV companions** included in the same codebase
+## Platforms
 
-### Design
+LilyBloom Music is made for Android phones and tablets (Android 8.0 and above).
 
-- **Dynamic animated gradient** background, teal `#39C5BB` to purple, moving gently behind the interface
-- **Light and dark mode**, with pastel gradients in light mode and deep gradients in dark mode
-- **White selected accent** across tabs, chips, and controls, so the active state is always obvious
-- **11 app icons** to choose from in Settings, Miscellaneous, App icon, including the signature white lily
+Android TV and Wear OS support exists in the codebase, but it is **untested** at this time. Please treat those form factors as experimental: things may be rough, and feedback from real devices is very welcome.
 
-### Platform
+There is no iOS or desktop version, and none is promised.
 
-- Native Kotlin and Jetpack Compose, no WebView
-- Background playback with media session, notification controls, and standard media keys
-- Standard Android media session, so Gemini / Ok Google can play, pause, skip, and seek while LilyTunes is the active player
-- 19 interface languages, including Indonesian
+## Install
 
-## Architecture
+1. Download the latest APK from the [Releases page](https://github.com/21xthSerenade/LilyTunes/releases/latest).
+   - **arm64-v8a** — recommended for most modern phones.
+   - **universal** — works on any device, with a larger file size.
+   - **x86_64** — for emulators and x86_64 devices.
+2. If Android asks, allow your browser or file manager to install unknown apps.
+3. Open the downloaded APK and install it. If you are coming from an earlier beta, read the [beta reinstall notice](#lilybloom-music) above first.
+4. Open LilyBloom Music, sign in with your Google account if you like, or continue as a guest.
 
-```mermaid
-flowchart LR
-    User["Listener"] --> UI["Compose UI<br/>sharedUi"]
-    Player["Playback service<br/>Media3"]
-    UI --> Player
-    UI --> Catalogue["Catalogue layer<br/>shared"]
-    Catalogue --> YTM["YouTube Music<br/>InnerTube"]
-    Player --> YTM
-```
+**Requirements:** Android 8.0 (API 26) or above, and an internet connection for streaming.
 
-The Compose interface in `sharedUi` drives the catalogue layer in `shared`, which talks to YouTube Music over the same InnerTube endpoints as upstream. Playback runs in a Media3 service.
+### Updating
 
-## Screenshots
+Use the built-in updater in the app, or download a newer APK from Releases and install it over your current version — as long as it uses the same package name, your data stays in place.
 
-The interface follows the upstream layout: five tabs (Home, Explore, Radio, Library, Search) in a floating glass bottom bar, a mini player above it, and a full Now Playing screen with lyrics and queue. Screenshots from the current build are added with each public release.
+### Building from source
 
-## Download
-
-Get the latest release APK from [GitHub Releases](https://github.com/21xthSerenade/LilyTunes/releases/latest).
-
-1. Download the APK from the latest release.
-2. Open the file on your Android phone and allow installation from your browser or file manager when asked.
-3. Open LilyTunes, sign in with your YouTube Music account if you want your library, or just search and play.
-
-**Requirements:** Android 8.0 (API 26) or newer.
-
-## Building from Source
-
-### Prerequisites
-
-- JDK 17 or newer
-- Android SDK with platform 37
-- Git
-
-### Build
+You will need JDK 17 and the Android SDK (API 36).
 
 ```bash
 git clone https://github.com/21xthSerenade/LilyTunes.git
 cd LilyTunes
-./gradlew :app:assembleProdRelease
+./gradlew assembleGithubUniversalDebug
 ```
 
-The release APK is written to `app/build/outputs/apk/prod/release/`.
+The APK will be generated in `app/build/outputs/apk/githubUniversal/debug/`.
 
-Release builds are signed in CI. To sign locally, copy `keystore.properties.example` to `keystore.properties` and fill in your keystore details. Without a keystore the build still completes and produces an unsigned APK instead of failing.
+## Documentation
 
-## Tech Stack
+Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyTunes/wiki):
 
-| Layer | Technology |
-| --- | --- |
-| Language | Kotlin |
-| UI | Jetpack Compose, Material 3 |
-| Playback | Media3, media session |
-| Catalogue | YouTube Music InnerTube endpoints, unchanged from upstream |
-| Modules | `app`, `sharedUi`, `shared`, `tv`, `wearos`, `web` |
-| Build | Gradle, GitHub Actions |
-| License | GPL-3.0 |
-
-## Project Structure
-
-```text
-LilyTunes/
-├── app/          Android application: navigation, settings, playback
-├── sharedUi/     Shared Compose UI: screens, player, lyrics, theme
-├── shared/       Shared catalogue and data layer
-├── tv/           Android TV companion
-├── wearos/       Wear OS companion
-├── web/          Web companion
-├── docs/         Feature documentation
-└── banner.jpg    Project banner
-```
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request.
-
-- Report bugs and request features through [GitHub Issues](https://github.com/21xthSerenade/LilyTunes/issues).
-- Keep commits in conventional format: `feat:`, `fix:`, `docs:`, `ci:`, `refactor:`.
-- Do not change YouTube Music endpoints without discussing it first; they are intentionally kept identical to upstream.
-
-For security issues, see [SECURITY.md](SECURITY.md).
-
-## Credits
-
-LilyTunes is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by [kushagrasinghx](https://github.com/kushagrasinghx). The catalogue integration, player, lyrics engine, and most of the interface originate there. LilyTunes adds its own branding, theme, and icon set. See [NOTICE.md](NOTICE.md) for full attribution.
-
-## License
-
-LilyTunes is licensed under the [GNU General Public License v3.0](LICENSE), the same license as upstream BitChord.
+- [Home](https://github.com/21xthSerenade/LilyTunes/wiki)
+- [Install](https://github.com/21xthSerenade/LilyTunes/wiki/Install)
+- [Icons](https://github.com/21xthSerenade/LilyTunes/wiki/Icons)
+- [Languages](https://github.com/21xthSerenade/LilyTunes/wiki/Languages)
+- [Karaoke](https://github.com/21xthSerenade/LilyTunes/wiki/Karaoke)
+- [FAQ](https://github.com/21xthSerenade/LilyTunes/wiki/FAQ)
+- [Troubleshooting](https://github.com/21xthSerenade/LilyTunes/wiki/Troubleshooting)
 
 ## Disclaimer
 
-LilyTunes is an independent client and is not affiliated with YouTube, YouTube Music, or Google. All trademarks belong to their respective owners. Streaming availability depends on YouTube Music and your region.
+LilyBloom Music is an unofficial, community-made client. It is not affiliated with, endorsed by, or sponsored by Google or YouTube. YouTube and YouTube Music are trademarks of Google LLC. Please use the app in accordance with YouTube's Terms of Service.
+
+## Credits and license
+
+LilyBloom Music is forked from BitChord, itself a fork of Mornye.
+
+This project is licensed under the [GNU General Public License v3.0](LICENSE). You are free to use, study, share, and modify it under the terms of that license.
