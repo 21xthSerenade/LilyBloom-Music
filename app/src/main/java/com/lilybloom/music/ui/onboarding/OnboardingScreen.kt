@@ -2,7 +2,6 @@ package com.lilybloom.music.ui.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,6 +18,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,8 +28,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationSource
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -49,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource as androidPainterResource
 import androidx.compose.ui.res.stringResource
@@ -73,6 +76,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
+import kotlin.math.roundToInt
 import com.lilybloom.music.R
 import com.lilybloom.music.sharedui.resources.Res
 import com.lilybloom.music.sharedui.resources.ic_google_g
@@ -95,6 +101,7 @@ import java.util.Locale
  * Always drawn dark, whatever the theme, for the same reason Replay is: the
  * mesh is colour, and white type is what sits on colour.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     signedIn: Boolean,
@@ -119,7 +126,19 @@ fun OnboardingScreen(
         if (signedIn && page == PAGE_CONNECT) onFinish()
     }
 
-    Box(
+    // Keyboard fraction bound directly to the IME insets animation: 0 when
+    // closed, 1 when fully open, and every intermediate value is the
+    // keyboard's own progress, so the header folds and returns in step with
+    // the keyboard itself, never on a separate timer that lands late.
+    val density = LocalDensity.current
+    val imeCurrent = WindowInsets.ime.getBottom(density)
+    val imeSource = WindowInsets.imeAnimationSource.getBottom(density)
+    val imeTarget = WindowInsets.imeAnimationTarget.getBottom(density)
+    val imeMax = maxOf(imeSource, imeTarget, imeCurrent)
+    val imeFraction = if (imeMax > 0) (imeCurrent.toFloat() / imeMax).coerceIn(0f, 1f) else 0f
+    val imeBottomDp = with(density) { imeCurrent.toDp() }
+
+    BoxWithConstraints(
         modifier
             .fillMaxSize()
             // AMOLED black with the app aurora and fine grain, same as Home.
@@ -129,6 +148,19 @@ fun OnboardingScreen(
             // away, which is where a thumb goes to dismiss one.
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
+
+        // Some devices also resize the window for the keyboard; adding the
+        // full IME inset on top of that resize counted the keyboard twice
+        // and left the form floating far above it. Compensate by however
+        // much this root has actually shrunk from its tallest (closed)
+        // height, so the form ends up just above the keyboard either way,
+        // at any density and any keyboard size.
+        var tallestRoot by remember { mutableStateOf(maxHeight) }
+        if (maxHeight > tallestRoot) {
+            SideEffect { tallestRoot = maxHeight }
+        }
+        val resizedBy = (tallestRoot - maxHeight).coerceAtLeast(0.dp)
+        val effectiveImePadding = (imeBottomDp - resizedBy).coerceAtLeast(0.dp)
 
         AnimatedContent(
             targetState = page,
@@ -144,11 +176,12 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .imePadding(),
+                .padding(bottom = effectiveImePadding),
         ) { shown ->
             OnboardingPage {
                 when (shown) {
                     PAGE_NAME -> NamePage(
+                        imeFraction = imeFraction,
                         name = name,
                         onNameChange = { name = it.take(NAME_LIMIT) },
                         onSkip = {
@@ -298,36 +331,31 @@ private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.NamePage(
+    imeFraction: Float,
     name: String,
     onNameChange: (String) -> Unit,
     onSkip: () -> Unit,
     onNext: () -> Unit,
 ) {
-    // The whole page is one column under imePadding, so header, text, field
-    // and buttons ride the keyboard together. The header only shrinks (same
-    // 250ms tween as the IME) instead of expanding/collapsing on its own
-    // spring, which used to land late behind everything else.
-    val keyboardUp = WindowInsets.isImeVisible
-    val headerIcon by animateDpAsState(
-        targetValue = if (keyboardUp) 52.dp else 96.dp,
-        animationSpec = tween(250),
-        label = "welcomeHeaderIcon",
-    )
-    val topGap by animateDpAsState(
-        targetValue = if (keyboardUp) 8.dp else 48.dp,
-        animationSpec = tween(250),
-        label = "welcomeTopGap",
-    )
-    val bodyGap by animateDpAsState(
-        targetValue = if (keyboardUp) 18.dp else 44.dp,
-        animationSpec = tween(250),
-        label = "welcomeBodyGap",
-    )
-    Spacer(Modifier.height(topGap))
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        WelcomeHeader(iconSize = headerIcon)
+    // As the keyboard rises the iconic header (icon, app name, slogan) and
+    // the explanatory text fold away in exact step with the IME insets, and
+    // they return the same way as it falls: no delay, no jump. The Welcome
+    // heading stays, with safe distance below the status bar, above the
+    // form, and the form block below sits just above the keyboard.
+    val f = imeFraction
+    Spacer(Modifier.height((48f - 32f * f).dp))
+    if (f < 1f) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .collapseWithIme(f)
+                .graphicsLayer { alpha = 1f - f },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WelcomeHeader()
+            Spacer(Modifier.height(44.dp))
+        }
     }
-    Spacer(Modifier.height(bodyGap))
     Text(
         text = stringResource(R.string.onboarding_welcome_heading),
         style = MaterialTheme.typography.headlineMedium,
@@ -337,16 +365,25 @@ private fun ColumnScope.NamePage(
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(10.dp))
-    Text(
-        text = stringResource(R.string.onboarding_title),
-        style = MaterialTheme.typography.bodyLarge,
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        color = Color.White.copy(alpha = 0.82f),
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    if (f < 1f) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .collapseWithIme(f)
+                .graphicsLayer { alpha = 1f - f },
+        ) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.onboarding_title),
+                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
+                color = Color.White.copy(alpha = 0.82f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 
     Spacer(Modifier.weight(1f))
 
@@ -382,8 +419,21 @@ private fun ColumnScope.NamePage(
             modifier = Modifier.weight(1f),
         )
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(12.dp))
 }
+
+/**
+ * Shrinks this block's height by the keyboard fraction, sliding its content
+ * up as it folds, so it disappears and returns in step with the keyboard.
+ */
+private fun Modifier.collapseWithIme(fraction: Float): Modifier =
+    this.clipToBounds().layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val height = (placeable.height * (1f - fraction)).roundToInt().coerceAtLeast(0)
+        layout(placeable.width, height) {
+            placeable.placeRelative(0, -(placeable.height * fraction).roundToInt())
+        }
+    }
 
 @Composable
 private fun ColumnScope.ConnectPage(

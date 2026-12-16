@@ -22,6 +22,12 @@ class AppUpdateVersionTest {
         check("1.11-beta14.2", "1.11-beta14.2", false)
     }
 
+    @Test fun publicPointReleaseIsNewer() {
+        check("1.11.1", "1.11", true)
+        check("1.11", "1.11.1", false)
+        check("1.11.1", "1.11.1", false)
+    }
+
     @Test fun publicBeatsBeta() {
         check("1.11", "1.11-beta14.2", true)
         check("1.12", "1.11-beta14.2", true)
