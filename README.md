@@ -12,10 +12,16 @@
 
 An elegant, unofficial YouTube Music client for Android.
 
-[![Latest release](https://img.shields.io/github/v/release/21xthSerenade/LilyBloom-Music?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/21xthSerenade/LilyBloom-Music/total?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyBloom-Music/releases)
-[![License: GPL-3.0](https://img.shields.io/github/license/21xthSerenade/LilyBloom-Music?style=for-the-badge&labelColor=0d1117)](LICENSE)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-39C5BB?style=for-the-badge&labelColor=0d1117)](#install)
+[![Latest release](https://img.shields.io/github/v/release/21xthSerenade/LilyBloom-Music?style=flat-square&label=latest%20release&labelColor=24292f&color=6e7781)](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest)
+[![Downloads total](https://img.shields.io/github/downloads/21xthSerenade/LilyBloom-Music/total?style=flat-square&label=downloads%20total&labelColor=24292f&color=6e7781)](https://github.com/21xthSerenade/LilyBloom-Music/releases)
+[![License: GPL-3.0](https://img.shields.io/github/license/21xthSerenade/LilyBloom-Music?style=flat-square&label=license&labelColor=24292f&color=6e7781)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/21xthSerenade/LilyBloom-Music?style=flat-square&label=stars&labelColor=24292f&color=6e7781)](https://github.com/21xthSerenade/LilyBloom-Music/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/21xthSerenade/LilyBloom-Music?style=flat-square&label=last%20commit&labelColor=24292f&color=6e7781)](https://github.com/21xthSerenade/LilyBloom-Music/commits/main)
+
+[![Android](https://img.shields.io/badge/Android-8.0%2B-6e7781?style=flat-square&labelColor=24292f&logo=android&logoColor=white)](#install)
+[![Kotlin](https://img.shields.io/badge/Kotlin-6e7781?style=flat-square&labelColor=24292f&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-6e7781?style=flat-square&labelColor=24292f&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Material You](https://img.shields.io/badge/Material%20You-6e7781?style=flat-square&labelColor=24292f&logo=materialdesign&logoColor=white)](https://m3.material.io)
 
 [Download the latest release](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest) · [Documentation](https://github.com/21xthSerenade/LilyBloom-Music/wiki) · [Report an issue](https://github.com/21xthSerenade/LilyBloom-Music/issues)
 
