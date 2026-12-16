@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">Ansluter…</string>
+    <string name="no_phone_title">Telefonen är inte ansluten</string>
+    <string name="no_phone_body">Öppna LilyTunes på din telefon och håll den nära klockan.</string>
+    <string name="retry">Försök igen</string>
+    <string name="nothing_playing">Spelas inte</string>
+    <string name="nothing_playing_body">Spela något i LilyTunes på din telefon.</string>
+    <string name="resume">Återuppta</string>
+    <string name="up_next">Nästa</string>
+    <string name="queue_empty">Inget kommer härnäst</string>
+    <string name="loading">Laddar…</string>
+    <string name="playing_now">Spelas nu</string>
+    <string name="more">Mer</string>
+    <string name="shuffle">Blanda</string>
+    <string name="repeat">Upprepa</string>
+    <string name="repeat_off">Av</string>
+    <string name="repeat_all">Alla</string>
+    <string name="repeat_one">En</string>
+    <string name="on">På</string>
+    <string name="off">Av</string>
+    <string name="love">Älska</string>
+    <string name="loved">Älskad</string>
+    <string name="volume">Volym</string>
+    <string name="on_phone">På telefonen</string>
+    <string name="play">Spela</string>
+    <string name="pause">Pausa</string>
+    <string name="next">Nästa</string>
+    <string name="previous">Föregående</string>
+    <string name="output">Ljudutgång</string>
+    <string name="this_watch">Den här klockan</string>
+    <string name="watch_speaker">Klockans högtalare eller hörlurar</string>
+    <string name="on_phone_output">På telefonen</string>
+    <string name="phone_speaker">Telefonens högtalare</string>
+    <string name="wired_headphones">Trådbundna hörlurar</string>
+    <string name="usb_audio">USB-ljud</string>
+    <string name="hdmi">HDMI</string>
+    <string name="other_output">Annan ljudutgång</string>
+    <string name="moving_to_watch">Flyttar till klockan…</string>
+    <string name="update_channel">Uppdateringar</string>
+    <string name="update_ready">LilyTunes-uppdatering klar</string>
+    <string name="update_tap">Tryck för att installera uppdateringen från din telefon.</string>
+</resources>

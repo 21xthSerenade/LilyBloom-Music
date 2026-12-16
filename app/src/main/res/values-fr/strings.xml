@@ -645,7 +645,7 @@
     <string name="smb_not_configured">Connectez un partage dans Sources</string>
     <string name="smb_empty">Aucun fichier audio trouvé sur le partage SMB. Vérifiez le serveur dans Sources.</string>
     <string name="smb_description">Reliez LilyTunes à un dossier de musique partagé : un NAS ou un partage Windows via SMB.</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
+    <string name="smb_server_hint">nas.local ou 192.168.1.10:4445</string>
     <string name="smb_share_hint">Nom du partage, ex. Music</string>
     <string name="smb_folder_hint">Dossier (facultatif)</string>
     <string name="smb_disconnect">Déconnecter</string>
@@ -1119,22 +1119,22 @@
     <string name="settings_search_empty">Aucun paramètre ne correspond à « %1$s »</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">Préférences de contenu</string>
+    <string name="hide_recents">Masquer les éléments récents</string>
+    <string name="hide_home_videos">Masquer les vidéos de l\'accueil</string>
+    <string name="hide_home_videos_subtitle">Les rangées composées uniquement de vidéos disparaissent aussi. La recherche, les artistes et les playlists les affichent toujours</string>
+    <string name="hide_top_picks">Masquer les meilleures sélections pour vous</string>
     <string name="speed_dial">Numérotation rapide</string>
     <string name="speed_dial_subtitle">Affiche « À réécouter » de YouTube sous forme de grille en haut de l\'accueil</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">Masquer les catégories</string>
+    <string name="hide_home_moods">Masquer Trouvez votre ambiance</string>
     <string name="customize_home">Personnaliser l\'accueil</string>
     <string name="customize_home_subtitle">Afficher, masquer et réorganiser les sections</string>
     <string name="home_section_top_picks">Sélections du moment</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">Miniatures vidéo carrées</string>
+    <string name="square_video_thumbnails_subtitle">Afficher les clips musicaux en carrés partout, y compris dans le lecteur</string>
+    <string name="prefer_music_only">Remplacer les clips musicaux par des titres</string>
+    <string name="prefer_music_only_subtitle">Lire le titre audio au lieu de la vidéo. Les modules complémentaires installés sont essayés d\'abord, puis la version audio YouTube Music ; le titre suivant de la file est préparé à l\'avance.</string>
     <string name="smart_version_alignment">Alignement audio intelligent</string>
     <string name="smart_version_alignment_subtitle">Analyse les formes d\'onde pour retrouver le moment de lecture exactement correspondant</string>
 
@@ -1377,7 +1377,7 @@
     <string name="artist_signatures_url_hint">https://signatures.example.com</string>
     <string name="artist_signatures_unconfigured">Non configuré — touchez pour définir l\'URL de l\'API</string>
     <string name="artist_signatures_test_failed">Impossible de joindre l\'API à cette URL</string>
-    <string name="search_source_addons">Addons</string>
+    <string name="search_source_addons">Modules complémentaires</string>
     <string name="search_addons_none">Aucun addon n\'est activé. Ajoutez-en un dans Réglages → Sources.</string>
     <string name="app_icon">Icône de l\'app</string>
     <string name="app_icon_default">Par défaut</string>
@@ -1445,9 +1445,9 @@
     <string name="song_info_unavailable">Non disponible</string>
     <string name="song_info_error">Certaines informations n’ont pas pu être chargées.</string>
     <string name="song_info_retry">Réessayer</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">Aucune version audio trouvée pour cette vidéo</string>
+    <string name="no_video_version">Aucune version vidéo trouvée pour cette chanson</string>
+    <string name="version_switch_in_party">Tout le monde dans Écouter ensemble entend la même version</string>
     <string name="opened_file">Fichier ouvert</string>
     <string name="folders">Dossiers</string>
     <string name="folder">Dossier</string>
@@ -1710,4 +1710,17 @@
     <string name="disable_artist_video_subtitle">Affiche une photo fixe au lieu de la vidéo en boucle sur les pages d\'artiste et dans les meilleurs choix de l\'accueil</string>
     <string name="keep_screen_on">Garder l\'écran allumé</string>
     <string name="keep_screen_on_subtitle">Garde l\'écran allumé tant que la lecture en cours est ouverte ; la mise en veille de l\'appareil reste inchangée</string>
+    <string name="vinyl_artwork">Pochette vinyle</string>
+    <string name="vinyl_artwork_subtitle">Affiche la pochette du lecteur comme un disque rond qui tourne pendant la lecture</string>
+    <string name="vinyl_beat_pulse">Pulsation du rythme</string>
+    <string name="vinyl_beat_pulse_subtitle">Le disque pulse doucement pendant la lecture</string>
+    <string name="vinyl_ring_shine">Reflet de l\'anneau</string>
+    <string name="vinyl_ring_shine_subtitle">Un reflet parcourt l\'anneau extérieur brillant</string>
+    <string name="vinyl_artwork_glow">Lueur de la pochette</string>
+    <string name="vinyl_artwork_glow_subtitle">Une lueur douce aux couleurs dominantes de la pochette derrière le disque</string>
+    <string name="vinyl_ripple_rings">Anneaux ondulants</string>
+    <string name="vinyl_ripple_rings_subtitle">Des anneaux ondulent depuis le bord du disque pendant la lecture</string>
+    <string name="karaoke_failed_title">Le karaoké n\'a pas pu démarrer</string>
+    <string name="karaoke_failed_body">Le karaoké n\'a pas pu démarrer en toute sécurité sur cet appareil, il a donc été désactivé. Votre musique continue normalement. Vous pouvez réessayer sur une autre chanson.</string>
+    <string name="karaoke_failed_ok">OK</string>
 </resources>

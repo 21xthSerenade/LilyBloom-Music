@@ -204,7 +204,7 @@
     <string name="spatial_audio_subtitle">Breddar stereospår för en mer immersiv känsla</string>
     <string name="spatial_audio_atmos_subtitle">Pausad för det här spåret — Dolby Atmos är redan spatialt</string>
     <string name="animated_cover_cellular">Spela animerat omslag över mobilnät</string>
-    <string name="replay">Replay</string>
+    <string name="replay">Spela igen</string>
     <string name="replay_subtitle">Dina topplåtar, artister, album och genrer</string>
     <string name="work_out_genres">Räkna ut genrer</string>
     <string name="export_data">Exportera data</string>
@@ -472,7 +472,7 @@
     <string name="shuffle_on">Blanda på</string>
     <string name="shuffle_off">Blanda av</string>
     <string name="audio_pipeline">Ljudpipeline</string>
-    <string name="cast_dialog_title">Cast</string>
+    <string name="cast_dialog_title">Casta</string>
     <string name="cast_dialog_subtitle">Spela på en Chromecast eller Google Cast-högtalare</string>
     <string name="cast_searching">Letar efter enheter…</string>
     <string name="cast_searching_hint">Din telefon och mottagaren måste vara på samma Wi-Fi-nätverk.</string>
@@ -497,7 +497,7 @@
     <string name="pipeline_decoder_name">Avkodarnamn</string>
     <string name="pipeline_io_rate">I/O-hastighet</string>
     <string name="pipeline_type">Typ</string>
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">Gränsfrekvens</string>
     <string name="pipeline_quality">Kvalitet</string>
     <string name="pipeline_pcm_format">PCM-format</string>
     <string name="pipeline_eq_preset">EQ-förinställning</string>
@@ -1569,4 +1569,17 @@
     <string name="disable_artist_video_subtitle">Visar ett stillbildsfoto i stället för loopvideon på artistsidor och bland toppvalen på Hem</string>
     <string name="keep_screen_on">Håll skärmen på</string>
     <string name="keep_screen_on_subtitle">Håller skärmen vaken medan Spelas nu är öppen; enhetens skärmtimeout ändras inte</string>
+    <string name="vinyl_artwork">Vinylomslag</string>
+    <string name="vinyl_artwork_subtitle">Visar omslaget i spelaren som en rund skiva som snurrar medan låten spelas</string>
+    <string name="vinyl_beat_pulse">Beatpuls</string>
+    <string name="vinyl_beat_pulse_subtitle">Skivan pulserar mjukt medan låten spelas</string>
+    <string name="vinyl_ring_shine">Ringglans</string>
+    <string name="vinyl_ring_shine_subtitle">En ljusreflex rör sig runt den blanka ytterringen</string>
+    <string name="vinyl_artwork_glow">Omslagsglöd</string>
+    <string name="vinyl_artwork_glow_subtitle">Ett mjukt sken i omslagets dominerande färg bakom skivan</string>
+    <string name="vinyl_ripple_rings">Krusningsringar</string>
+    <string name="vinyl_ripple_rings_subtitle">Ringar sprider sig från skivans kant medan låten spelas</string>
+    <string name="karaoke_failed_title">Karaoke kunde inte starta</string>
+    <string name="karaoke_failed_body">Karaoke kunde inte starta säkert på den här enheten, så det har stängts av. Din musik fortsätter spelas som vanligt. Du kan försöka igen med en annan låt.</string>
+    <string name="karaoke_failed_ok">OK</string>
 </resources>

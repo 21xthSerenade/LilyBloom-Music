@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">Bağlanıyor…</string>
+    <string name="no_phone_title">Telefon bağlı değil</string>
+    <string name="no_phone_body">Telefonunuzda LilyTunes uygulamasını açın ve saatinize yakın tutun.</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="nothing_playing">Çalmıyor</string>
+    <string name="nothing_playing_body">Telefonunuzdaki LilyTunes içinde bir şey çalın.</string>
+    <string name="resume">Devam et</string>
+    <string name="up_next">Sıradaki</string>
+    <string name="queue_empty">Sırada bir şey yok</string>
+    <string name="loading">Yükleniyor…</string>
+    <string name="playing_now">Şimdi Çalıyor</string>
+    <string name="more">Diğer</string>
+    <string name="shuffle">Karıştır</string>
+    <string name="repeat">Tekrarla</string>
+    <string name="repeat_off">Kapalı</string>
+    <string name="repeat_all">Tümü</string>
+    <string name="repeat_one">Bir</string>
+    <string name="on">Açık</string>
+    <string name="off">Kapalı</string>
+    <string name="love">Beğen</string>
+    <string name="loved">Beğenildi</string>
+    <string name="volume">Ses</string>
+    <string name="on_phone">Telefonda</string>
+    <string name="play">Çal</string>
+    <string name="pause">Duraklat</string>
+    <string name="next">Sonraki</string>
+    <string name="previous">Önceki</string>
+    <string name="output">Çıkış</string>
+    <string name="this_watch">Bu saat</string>
+    <string name="watch_speaker">Saat hoparlörü veya kulaklıklar</string>
+    <string name="on_phone_output">Telefonda</string>
+    <string name="phone_speaker">Telefon hoparlörü</string>
+    <string name="wired_headphones">Kablolu kulaklıklar</string>
+    <string name="usb_audio">USB sesi</string>
+    <string name="hdmi">HDMI</string>
+    <string name="other_output">Diğer çıkış</string>
+    <string name="moving_to_watch">Saate taşınıyor…</string>
+    <string name="update_channel">Güncellemeler</string>
+    <string name="update_ready">LilyTunes güncellemesi hazır</string>
+    <string name="update_tap">Güncellemeyi telefonunuzdan yüklemek için dokunun.</string>
+</resources>

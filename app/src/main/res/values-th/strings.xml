@@ -158,7 +158,7 @@
     <string name="spatial_audio_subtitle">ขยายแทร็กสเตอริโอให้ดื่มด่ำยิ่งขึ้น</string>
     <string name="spatial_audio_atmos_subtitle">หยุดไว้สำหรับแทร็กนี้ — Dolby Atmos เป็นเสียงรอบทิศทางอยู่แล้ว</string>
     <string name="animated_cover_cellular">เล่นปกเคลื่อนไหวผ่านเน็ตมือถือ</string>
-    <string name="replay">Replay</string>
+    <string name="replay">เล่นซ้ำอีกครั้ง</string>
     <string name="replay_subtitle">เพลง ศิลปิน อัลบั้ม และแนวเพลงยอดนิยมของคุณ</string>
     <string name="work_out_genres">คำนวณแนวเพลง</string>
     <string name="export_data">ส่งออกข้อมูล</string>
@@ -653,7 +653,7 @@
     <string name="smb_not_configured">เชื่อมต่อโฟลเดอร์แชร์ในส่วนแหล่งข้อมูล</string>
     <string name="smb_empty">ไม่พบไฟล์เสียงในโฟลเดอร์แชร์ SMB ตรวจสอบเซิร์ฟเวอร์ในส่วนแหล่งข้อมูล</string>
     <string name="smb_description">เชื่อม LilyTunes กับโฟลเดอร์เพลงที่แชร์ — NAS หรือโฟลเดอร์แชร์ของ Windows ผ่าน SMB</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
+    <string name="smb_server_hint">nas.local หรือ 192.168.1.10:4445</string>
     <string name="smb_share_hint">ชื่อแชร์ เช่น Music</string>
     <string name="smb_folder_hint">โฟลเดอร์ (ไม่บังคับ)</string>
     <string name="smb_disconnect">ยกเลิกการเชื่อมต่อ</string>
@@ -842,7 +842,7 @@
     <string name="listen_together_status_all_offline">ทั้งเซิร์ฟเวอร์ที่กำหนดเองและเซิร์ฟเวอร์เริ่มต้นออฟไลน์อยู่</string>
     <string name="listen_together_top_bar_fallback">สำรอง · %1$s</string>
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">ค่าชดเชยเนื้อเพลง</string>
 
 
 
@@ -878,126 +878,126 @@
 
     <string name="auto_unavailable_subtitle">เปิดโฟลเดอร์อีกครั้งแล้วลองใหม่</string>
 
-    <string name="subscribe">Subscribe</string>
+    <string name="subscribe">ติดตาม</string>
 
-    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe">เลิกติดตาม</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">ค้นหาการตั้งค่า</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">ไม่มีการตั้งค่าที่ตรงกับ “%1$s”</string>
 
-    <string name="source_unrecognised">LilyTunes could not tell what that link is</string>
+    <string name="source_unrecognised">LilyTunes ไม่สามารถบอกได้ว่าลิงก์นั้นคืออะไร</string>
 
-    <string name="source_already_added">Already added as %1$s</string>
+    <string name="source_already_added">เพิ่มเป็น %1$s แล้ว</string>
 
-    <string name="source_skipped_by_quality">Not used on %1$s · quality is set to %2$s</string>
+    <string name="source_skipped_by_quality">ไม่ได้ใช้บน %1$s · คุณภาพตั้งไว้ที่ %2$s</string>
 
-    <string name="upgrade_quality">Upgrade quality</string>
+    <string name="upgrade_quality">อัปเกรดคุณภาพ</string>
 
     <string name="dolby_atmos">Dolby Atmos</string>
 
-    <string name="dolby_atmos_subtitle">Play the more immersive, surround version of a song when there is one.</string>
+    <string name="dolby_atmos_subtitle">เล่นเวอร์ชันเสียงรอบทิศทางที่สมจริงยิ่งขึ้นของเพลงเมื่อมีให้เลือก</string>
 
-    <string name="dolby_atmos_unavailable">This device can\'t play Atmos, so these songs play in their usual version</string>
+    <string name="dolby_atmos_unavailable">อุปกรณ์นี้เล่น Atmos ไม่ได้ เพลงเหล่านี้จึงเล่นในเวอร์ชันปกติ</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">การตั้งค่าเนื้อหา</string>
+    <string name="hide_recents">ซ่อนรายการล่าสุด</string>
+    <string name="hide_home_videos">ซ่อนวิดีโอจากหน้าแรก</string>
+    <string name="hide_home_videos_subtitle">ชั้นที่มีเฉพาะวิดีโอก็จะหายไปด้วย การค้นหา ศิลปิน และเพลย์ลิสต์ยังคงแสดงวิดีโอเหล่านั้น</string>
+    <string name="hide_top_picks">ซ่อนตัวเลือกยอดนิยมสำหรับคุณ</string>
     <string name="speed_dial">สปีดไดอัล</string>
     <string name="speed_dial_subtitle">แสดง ฟังอีกครั้ง ของ YouTube เป็นตารางที่ด้านบนของหน้าแรก</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">ซ่อนชิปหมวดหมู่</string>
+    <string name="hide_home_moods">ซ่อนค้นหาอารมณ์ของคุณ</string>
     <string name="customize_home">ปรับแต่งหน้าแรก</string>
     <string name="customize_home_subtitle">แสดง ซ่อน และจัดลำดับส่วนใหม่</string>
     <string name="home_section_top_picks">สุดยอดสำหรับคุณ</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">ภาพย่อวิดีโอสี่เหลี่ยมจัตุรัส</string>
+    <string name="square_video_thumbnails_subtitle">แสดงมิวสิกวิดีโอเป็นสี่เหลี่ยมจัตุรัสทุกที่ รวมถึงเครื่องเล่น</string>
+    <string name="prefer_music_only">แทนที่มิวสิกวิดีโอด้วยแทร็กเพลง</string>
+    <string name="prefer_music_only_subtitle">เล่นแทร็กเสียงแทนวิดีโอ จะลองแอดออนที่ติดตั้งไว้ก่อน จากนั้นจึงเป็นเวอร์ชันเสียงของ YouTube Music เพลงถัดไปในคิวจะถูกเตรียมไว้ล่วงหน้า</string>
     <string name="smart_version_alignment">จัดตำแหน่งเสียงอัจฉริยะ</string>
     <string name="smart_version_alignment_subtitle">วิเคราะห์รูปคลื่นเสียงเพื่อหาจุดเล่นที่ตรงกันพอดี</string>
 
-    <string name="equalizer_footer">Shapes the sound inside LilyTunes, before it reaches the system.</string>
+    <string name="equalizer_footer">ปรับแต่งเสียงภายใน LilyTunes ก่อนจะไปถึงระบบ</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">ไดนามิก</string>
 
-    <string name="equalizer_manual">Manual</string>
+    <string name="equalizer_manual">กำหนดเอง</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">โทนเสียง</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">ทิลต์</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">คอนทัวร์</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">กว้าง</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">โฟกัสเฉพาะจุด</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">ลากไปทางซ้ายเพื่อเสียงที่อบอุ่นขึ้น และทางขวาเพื่อเสียงที่สว่างขึ้น ลากลงจะกดเสียงกลางลง ลากขึ้นจะดึงเสียงกลางออกมา โหมดกว้างจะปรับช่วงสเปกตรัมกว้าง ๆ พร้อมกัน</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">ลากไปทางซ้ายเพื่อเสียงที่อบอุ่นขึ้น และทางขวาเพื่อเสียงที่สว่างขึ้น ลากลงจะกดเสียงกลางลง ลากขึ้นจะดึงเสียงกลางออกมา โหมดโฟกัสทำงานกับช่วงที่แคบกว่า จึงเปลี่ยนแปลงบริเวณรอบ ๆ น้อยกว่า</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">พรีเซ็ต</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">แบนด์</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">การเลื่อนแบนด์จะออกจากพรีเซ็ต และเส้นโค้งจะกลายเป็นของคุณเอง</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">รีเซ็ตทุกแบนด์</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">สมดุลเสียง</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">เลื่อนเสียงไปทางหูข้างหนึ่งโดยลดเสียงอีกข้างลง</string>
     <string name="equalizer_bitstream_title">ไม่ได้ทำงานในขณะนี้</string>
     <string name="equalizer_bitstream_subtitle">แทร็กนี้ถูกส่งไปยังเอาต์พุตโดยไม่ถอดรหัส</string>
     <string name="equalizer_bitstream_footer">อีควอไลเซอร์ทำงานกับเสียงที่ถอดรหัสแล้ว แทร็กนี้ถูกส่งผ่านเป็นบิตสตรีมให้อุปกรณ์ของคุณถอดรหัสเอง จึงไม่มีตัวอย่างเสียงให้กรองที่นี่</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">อีควอไลเซอร์ของระบบ</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">แผงของอุปกรณ์ของคุณเอง</string>
 
-    <string name="system_equalizer_footer">Runs after LilyTunes\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">ทำงานหลัง LilyTunes บนเซสชันเสียงทั้งหมด การใช้ทั้งสองอย่างจะใช้ทั้งสองอย่าง</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">แฟลต</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">อะคูสติก</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">เพิ่มเบส</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">ลดเบส</string>
 
-    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_vocal">เสียงร้อง</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">เพิ่มเสียงแหลม</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">ลดเสียงแหลม</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">ความดัง</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">เสียงพูด</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">อิเล็กทรอนิกส์</string>
 
-    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_rock">ร็อก</string>
 
-    <string name="eq_preset_hip_hop">Hip-hop</string>
+    <string name="eq_preset_hip_hop">ฮิปฮอป</string>
 
-    <string name="eq_preset_jazz">Jazz</string>
+    <string name="eq_preset_jazz">แจ๊ส</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">คลาสสิก</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">ลำโพงขนาดเล็ก</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">ดึก ๆ</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">กำหนดเอง</string>
 
     <string name="player_theme">ธีมเครื่องเล่น</string>
     <string name="player_theme_default">ค่าเริ่มต้น</string>
@@ -1006,89 +1006,89 @@
     <string name="player_theme_default_subtitle">สีของปกต่อเนื่องลงมาด้านล่าง</string>
     <string name="player_theme_simple_subtitle">ปกแบบเบลอด้านหลังเครื่องเล่นทั้งหมด</string>
 
-    <string name="player_theme_legacy_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
+    <string name="player_theme_legacy_subtitle">นำกลุ่มสีที่ลอยอยู่ด้านหลังเครื่องเล่นจาก v1.5 กลับมา</string>
 
-    <string name="add_addon">Add an addon</string>
+    <string name="add_addon">เพิ่มแอดออน</string>
 
-    <string name="add_addon_detail">Point LilyTunes at an addon server you host or were given a link to</string>
+    <string name="add_addon_detail">ชี้ LilyTunes ไปที่เซิร์ฟเวอร์แอดออนที่คุณโฮสต์หรือได้รับลิงก์มา</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">ภาษาสำหรับการแปล</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">ภาษาที่ปุ่มแปลจะแปลงเนื้อเพลงให้เป็น</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">ภาษาของแอป</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">ใช้ตามภาษาของแอป</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">ค้นหาภาษา</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">ไม่มีภาษาที่ตรงกัน</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">ไปป์ไลน์เสียง</string>
+    <string name="cast_dialog_title">แคสต์</string>
+    <string name="cast_dialog_subtitle">เล่นบน Chromecast หรือลำโพง Google Cast</string>
+    <string name="cast_searching">กำลังค้นหาอุปกรณ์…</string>
+    <string name="cast_searching_hint">โทรศัพท์และเครื่องรับของคุณต้องอยู่บนเครือข่าย Wi-Fi เดียวกัน</string>
+    <string name="cast_device_connecting">กำลังเชื่อมต่อ…</string>
+    <string name="cast_device_connected">กำลังแคสต์</string>
+    <string name="cast_stop">หยุดแคสต์</string>
+    <string name="cast_track_unsupported">แทร็กนี้แคสต์ไม่ได้</string>
+    <string name="cast_connect_failed">เชื่อมต่อกับเครื่องรับไม่ได้</string>
     <string name="audio_pipeline_subtitle">เส้นทางสัญญาณแบบเรียลไทม์ จากตัวถอดรหัสถึงเอาต์พุต</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">ข้อมูลแทร็ก</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">ตัวถอดรหัส</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">ตัวสุ่มตัวอย่างใหม่</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">อุปกรณ์เอาต์พุต</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">แหล่งที่มา</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">รูปแบบ</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">ความลึกบิต</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">อัตราการสุ่มตัวอย่าง</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">บิตเรต</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">ช่องสัญญาณ</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">ชื่อตัวถอดรหัส</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">อัตรา I/O</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">ประเภท</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">คัตออฟ</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">คุณภาพ</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">รูปแบบ PCM</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">พรีเซ็ต EQ</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">ขยายสเตอริโอ</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">บัฟเฟอร์</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">API เอาต์พุต</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">ชื่ออุปกรณ์</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">ลิงก์ที่แชร์</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">เพลงจะเล่นเป็นเพลงถัดไป</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">เพิ่มเพลงลงในคิวแล้ว</string>
     <string name="song_added_to_playlist">เพิ่มลงในเพลย์ลิสต์แล้ว</string>
     <string name="song_already_in_playlist">อยู่ในเพลย์ลิสต์แล้ว</string>
     <plurals name="add_to_playlists_count">
@@ -1099,20 +1099,18 @@
     </plurals>
     <string name="party_queue_full">คิวเต็มแล้ว (ปาร์ตี้มีได้สูงสุด %d เพลง)</string>
 
-    <string name="addon_url_description">Paste the addon’s URL — either its root or its manifest.json. LilyTunes reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
+    <string name="addon_url_description">วาง URL ของแอดออน ไม่ว่าจะเป็นรูทหรือ manifest.json LilyTunes จะอ่านว่าสามารถค้นหาและสตรีมอะไรได้บ้าง จากนั้นขอเพลงผ่าน HTTP ธรรมดา</string>
 
-    <string name="sort_date_added_oldest">Date added (oldest first)</string>
+    <string name="sort_date_added_oldest">วันที่เพิ่ม (เก่าสุดก่อน)</string>
 
-    <string name="sort_date_added_toggle">Date added</string>
+    <string name="sort_date_added_toggle">วันที่เพิ่ม</string>
 
-    <string name="sort_default">Default order</string>
-    <string name="sort_track_number">Track number</string>
+    <string name="sort_default">ลำดับเริ่มต้น</string>
+    <string name="sort_track_number">หมายเลขแทร็ก</string>
 
-    <string name="sort_library">Sort</string>
+    <string name="sort_library">เรียงลำดับ</string>
 
-    <string name="sort_songs">Sort songs</string>
-
-
+    <string name="sort_songs">เรียงลำดับเพลง</string>
 
 
 
@@ -1122,14 +1120,16 @@
 
 
 
-    <string name="vietnamese">Vietnamese</string>
+
+
+    <string name="vietnamese">ภาษาเวียดนาม</string>
     <string name="swedish">สวีเดน</string>
 
 
-    <string name="miscellaneous_footer">When enabled, closing the app from the recent apps screen will also stop music playback.</string>
+    <string name="miscellaneous_footer">เมื่อเปิดใช้งาน การปิดแอปจากหน้าจอแอปล่าสุดจะหยุดการเล่นเพลงด้วย</string>
 
 
-    <string name="export_compatible_downloads">Export compatible downloads</string>
+    <string name="export_compatible_downloads">ส่งออกไฟล์ดาวน์โหลดที่เข้ากันได้</string>
     <string name="sync_downloaded_playlists">อัปเดตเพลย์ลิสต์อยู่เสมอ</string>
     <string name="sync_downloaded_playlists_subtitle">ตรวจสอบวันละสองครั้งและดาวน์โหลดเพลงใหม่ในเพลย์ลิสต์ที่ดาวน์โหลดไว้</string>
     <string name="download_liked_songs">ดาวน์โหลดเพลงที่ชอบ</string>
@@ -1140,10 +1140,10 @@
     <string name="playlist_updates_channel">การอัปเดตเพลย์ลิสต์</string>
 
 
-    <string name="output_precision">Output precision</string>
+    <string name="output_precision">ความแม่นยำของเอาต์พุต</string>
 
 
-    <string name="prefer_usb_dac">Prefer USB DAC</string>
+    <string name="prefer_usb_dac">เลือก USB DAC ก่อน</string>
     <string name="loudness_normalization">ปรับระดับความดังให้เท่ากัน</string>
     <string name="loudness_normalization_subtitle">ปรับทุกแทร็กให้ดังเท่ากัน</string>
     <string name="loudness_off_on_speaker">ปิดบนลำโพงโทรศัพท์</string>
@@ -1159,133 +1159,133 @@
     <string name="loudness_lufs">%1$s LUFS</string>
 
 
-    <string name="blur_unfocused_lyrics">Blur unfocused lyrics</string>
+    <string name="blur_unfocused_lyrics">เบลอเนื้อเพลงที่ไม่โฟกัส</string>
 
 
-    <string name="blur_unfocused_lyrics_subtitle">Keeps the spotlight on the current line</string>
+    <string name="blur_unfocused_lyrics_subtitle">เน้นบรรทัดปัจจุบันให้เด่นอยู่เสมอ</string>
 
 
 
 
-    <string name="lyrics_debug_logs">Lyrics debug logs</string>
+    <string name="lyrics_debug_logs">บันทึกดีบักเนื้อเพลง</string>
 
 
-    <string name="lyrics_debug_logs_subtitle">Show live API queries and scraper activity in the lyrics panel</string>
+    <string name="lyrics_debug_logs_subtitle">แสดงคำค้น API แบบสดและกิจกรรมของตัวดึงข้อมูลในแผงเนื้อเพลง</string>
 
 
-    <string name="shelf_trending_community_playlists">Trending community playlists</string>
+    <string name="shelf_trending_community_playlists">เพลย์ลิสต์ชุมชนที่กำลังมาแรง</string>
 
 
-    <string name="shelf_featured_playlists_for_you">Featured playlists for you</string>
+    <string name="shelf_featured_playlists_for_you">เพลย์ลิสต์แนะนำสำหรับคุณ</string>
 
 
     <string name="shelf_quick_picks">ตัวเลือกด่วน</string>
 
 
-    <string name="shelf_listen_again">Listen again</string>
+    <string name="shelf_listen_again">ฟังอีกครั้ง</string>
 
 
-    <string name="shelf_mixed_for_you">Mixed for you</string>
+    <string name="shelf_mixed_for_you">มิกซ์สำหรับคุณ</string>
 
 
-    <string name="shelf_similar_to">Similar to %1$s</string>
+    <string name="shelf_similar_to">คล้ายกับ %1$s</string>
 
 
-    <string name="shelf_forgotten_favorites">Forgotten favorites</string>
+    <string name="shelf_forgotten_favorites">เพลงโปรดที่ถูกลืม</string>
 
 
-    <string name="shelf_recommended_music_videos">Recommended music videos</string>
+    <string name="shelf_recommended_music_videos">มิวสิกวิดีโอที่แนะนำ</string>
 
 
-    <string name="shelf_from_your_library">From your library</string>
+    <string name="shelf_from_your_library">จากคลังของคุณ</string>
 
 
-    <string name="shelf_charts">Charts</string>
+    <string name="shelf_charts">ชาร์ต</string>
 
 
-    <string name="shelf_new_releases">New releases</string>
+    <string name="shelf_new_releases">เพลงออกใหม่</string>
 
 
-    <string name="shelf_top_music_videos">Top music videos</string>
+    <string name="shelf_top_music_videos">มิวสิกวิดีโอยอดนิยม</string>
 
 
-    <string name="shelf_for_you">For you</string>
+    <string name="shelf_for_you">สำหรับคุณ</string>
 
 
-    <string name="shelf_energy_boosters">Energy boosters</string>
+    <string name="shelf_energy_boosters">เพลงเพิ่มพลัง</string>
 
 
-    <string name="shelf_feel_good">Feel good</string>
+    <string name="shelf_feel_good">รู้สึกดี</string>
 
 
-    <string name="shelf_commute">Commute</string>
+    <string name="shelf_commute">เดินทาง</string>
 
 
-    <string name="shelf_workout">Workout</string>
+    <string name="shelf_workout">ออกกำลังกาย</string>
 
 
-    <string name="shelf_focus">Focus</string>
+    <string name="shelf_focus">โฟกัส</string>
 
 
-    <string name="shelf_relax">Relax</string>
+    <string name="shelf_relax">ผ่อนคลาย</string>
 
 
-    <string name="shelf_sleep">Sleep</string>
+    <string name="shelf_sleep">นอนหลับ</string>
 
 
-    <string name="shelf_party">Party</string>
+    <string name="shelf_party">ปาร์ตี้</string>
 
 
-    <string name="shelf_romance">Romance</string>
+    <string name="shelf_romance">โรแมนติก</string>
 
 
-    <string name="shelf_sad">Sad</string>
+    <string name="shelf_sad">เศร้า</string>
 
 
     <string name="shelf_100_on_repeat">100% on repeat</string>
 
 
-    <string name="shelf_new_albums_singles">New albums &amp; singles</string>
+    <string name="shelf_new_albums_singles">อัลบั้มและซิงเกิลใหม่</string>
 
 
-    <string name="shelf_hits_today">Hits today</string>
+    <string name="shelf_hits_today">เพลงฮิตวันนี้</string>
 
 
-    <string name="shelf_artists_on_the_rise">Artists on the rise</string>
+    <string name="shelf_artists_on_the_rise">ศิลปินที่กำลังมาแรง</string>
 
 
 
-    <string name="shelf_top_tunes_right_now">Top tunes right now</string>
+    <string name="shelf_top_tunes_right_now">เพลงยอดนิยมตอนนี้</string>
 
 
-    <string name="shelf_concerts">Concerts</string>
+    <string name="shelf_concerts">คอนเสิร์ต</string>
 
 
     <string name="shelf_shorts">Shorts</string>
 
 
-    <string name="shelf_single">Single</string>
+    <string name="shelf_single">ซิงเกิล</string>
 
 
-    <string name="shelf_chart">Chart</string>
+    <string name="shelf_chart">ชาร์ต</string>
 
 
-    <string name="shelf_song_item">Song</string>
+    <string name="shelf_song_item">เพลง</string>
 
 
-    <string name="shelf_from_the_community">From the community</string>
+    <string name="shelf_from_the_community">จากชุมชน</string>
 
 
     <string name="shelf_youtube_charts">YouTube Charts</string>
 
 
-    <string name="shelf_trending">Trending</string>
+    <string name="shelf_trending">กำลังมาแรง</string>
 
 
     <string name="shelf_recents">เล่นล่าสุด</string>
 
 
-    <string name="subscriptions">Subscriptions</string>
+    <string name="subscriptions">การติดตาม</string>
 
 
 
@@ -1427,9 +1427,9 @@
     <string name="song_info_unavailable">ไม่มีข้อมูล</string>
     <string name="song_info_error">ไม่สามารถโหลดข้อมูลบางส่วนได้</string>
     <string name="song_info_retry">ลองอีกครั้ง</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">ไม่พบเวอร์ชันเสียงสำหรับวิดีโอนี้</string>
+    <string name="no_video_version">ไม่พบเวอร์ชันวิดีโอสำหรับเพลงนี้</string>
+    <string name="version_switch_in_party">ทุกคนใน Listen Together จะได้ยินเวอร์ชันเดียวกัน</string>
     <string name="opened_file">ไฟล์ที่เปิด</string>
     <string name="folders">โฟลเดอร์</string>
     <string name="folder">โฟลเดอร์</string>
@@ -1681,4 +1681,17 @@
     <string name="disable_artist_video_subtitle">แสดงภาพนิ่งแทนวิดีโอวนซ้ำในหน้าศิลปินและรายการแนะนำยอดนิยมในหน้าแรก</string>
     <string name="keep_screen_on">เปิดหน้าจอค้างไว้</string>
     <string name="keep_screen_on_subtitle">เปิดหน้าจอค้างไว้ขณะที่หน้ากำลังเล่นเปิดอยู่ ระยะหมดเวลาหน้าจอของอุปกรณ์ไม่เปลี่ยนแปลง</string>
+    <string name="vinyl_artwork">ภาพปกไวนิล</string>
+    <string name="vinyl_artwork_subtitle">แสดงปกเครื่องเล่นเป็นแผ่นเสียงกลมที่หมุนขณะเพลงเล่น</string>
+    <string name="vinyl_beat_pulse">จังหวะเต้นตามบีต</string>
+    <string name="vinyl_beat_pulse_subtitle">แผ่นเสียงเต้นเบา ๆ ขณะเพลงเล่น</string>
+    <string name="vinyl_ring_shine">แสงเงาของวงแหวน</string>
+    <string name="vinyl_ring_shine_subtitle">แสงไฮไลต์เคลื่อนรอบวงแหวนด้านนอกที่มันวาว</string>
+    <string name="vinyl_artwork_glow">แสงเรืองของภาพปก</string>
+    <string name="vinyl_artwork_glow_subtitle">แสงเรืองอ่อน ๆ ในสีหลักของปกด้านหลังแผ่นเสียง</string>
+    <string name="vinyl_ripple_rings">วงแหวนกระเพื่อม</string>
+    <string name="vinyl_ripple_rings_subtitle">วงแหวนกระเพื่อมออกจากขอบแผ่นเสียงขณะเพลงเล่น</string>
+    <string name="karaoke_failed_title">เริ่มคาราโอเกะไม่ได้</string>
+    <string name="karaoke_failed_body">คาราโอเกะเริ่มอย่างปลอดภัยบนอุปกรณ์นี้ไม่ได้ จึงถูกปิดไว้ เพลงของคุณจะเล่นต่อไปตามปกติ คุณสามารถลองอีกครั้งกับเพลงอื่นได้</string>
+    <string name="karaoke_failed_ok">ตกลง</string>
 </resources>

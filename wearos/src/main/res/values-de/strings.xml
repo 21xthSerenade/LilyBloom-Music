@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">Verbinden…</string>
+    <string name="no_phone_title">Handy nicht verbunden</string>
+    <string name="no_phone_body">Öffne LilyTunes auf deinem Handy und halte es in der Nähe deiner Uhr.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="nothing_playing">Keine Wiedergabe</string>
+    <string name="nothing_playing_body">Spiele etwas in LilyTunes auf deinem Handy ab.</string>
+    <string name="resume">Fortsetzen</string>
+    <string name="up_next">Als Nächstes</string>
+    <string name="queue_empty">Nichts als Nächstes</string>
+    <string name="loading">Laden…</string>
+    <string name="playing_now">Wird gerade abgespielt</string>
+    <string name="more">Mehr</string>
+    <string name="shuffle">Zufallswiedergabe</string>
+    <string name="repeat">Wiederholen</string>
+    <string name="repeat_off">Aus</string>
+    <string name="repeat_all">Alle</string>
+    <string name="repeat_one">Eins</string>
+    <string name="on">Ein</string>
+    <string name="off">Aus</string>
+    <string name="love">Lieben</string>
+    <string name="loved">Favorit</string>
+    <string name="volume">Lautstärke</string>
+    <string name="on_phone">Auf dem Handy</string>
+    <string name="play">Abspielen</string>
+    <string name="pause">Pause</string>
+    <string name="next">Weiter</string>
+    <string name="previous">Zurück</string>
+    <string name="output">Ausgabe</string>
+    <string name="this_watch">Diese Uhr</string>
+    <string name="watch_speaker">Uhrenlautsprecher oder Kopfhörer</string>
+    <string name="on_phone_output">Auf dem Handy</string>
+    <string name="phone_speaker">Handy-Lautsprecher</string>
+    <string name="wired_headphones">Kabelgebundene Kopfhörer</string>
+    <string name="usb_audio">USB-Audio</string>
+    <string name="hdmi">HDMI</string>
+    <string name="other_output">Andere Ausgabe</string>
+    <string name="moving_to_watch">Wird zur Uhr verschoben…</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_ready">LilyTunes-Update bereit</string>
+    <string name="update_tap">Tippe, um das Update von deinem Handy zu installieren.</string>
+</resources>

@@ -305,4 +305,16 @@
     <string name="best_part_description">베스트 파트로 건너뛰기</string>
     <string name="automix_overview_unavailable">예정된 Automix 전환 없음</string>
     <string name="home_chip_empty">지금은 여기에 아무것도 없어요.</string>
+    <string name="queue_shuffle">셔플</string>
+    <string name="queue_repeat">반복</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix 켜짐</string>
+    <string name="queue_automix_off">AutoMix 꺼짐</string>
+    <string name="queue_continue_playing">계속 재생</string>
+    <string name="queue_from_source">%1$s에서</string>
+    <string name="queue_from_queue">대기열에서</string>
+    <string name="queue_from_autoplay">AutoPlay에서</string>
+    <string name="queue_from_autoplay_repeat_all">AutoPlay에서 (대기열 반복 중, AutoPlay 일시 중지됨)</string>
+    <string name="queue_from_autoplay_repeat_one">AutoPlay에서 (곡 반복 중, 비슷한 음악을 들으려면 건너뛰세요)</string>
+    <string name="queue_is_empty">대기열이 비어 있습니다</string>
 </resources>

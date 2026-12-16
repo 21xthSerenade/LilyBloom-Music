@@ -153,7 +153,7 @@
     <string name="spatial_audio_subtitle">מרחיב רצועות סטריאו לתחושה סוחפת יותר</string>
     <string name="spatial_audio_atmos_subtitle">מושהה עבור הרצועה הזו — Dolby Atmos כבר מרחבי</string>
     <string name="animated_cover_cellular">הפעלת עטיפה מונפשת ברשת הסלולרית</string>
-    <string name="replay">Replay</string>
+    <string name="replay">הפעלה חוזרת</string>
     <string name="replay_subtitle">השירים, האמנים, האלבומים והז\'אנרים המובילים שלך</string>
     <string name="work_out_genres">חישוב ז\'אנרים</string>
     <string name="export_data">ייצוא נתונים</string>
@@ -202,7 +202,7 @@
     <string name="on_mobile_data">בנתונים סלולריים</string>
     <string name="in_use">בשימוש</string>
     <string name="blocking">חוסם</string>
-    <string name="crossfade">Crossfade</string>
+    <string name="crossfade">מעבר הדרגתי</string>
     <string name="crossfade_subtitle">ממזג רצועה אחת לתוך הבאה</string>
     <string name="automix">Automix</string>
     <string name="automix_overview">סקירה כללית של Automix</string>
@@ -245,7 +245,7 @@
     <string name="medium">בינוני</string>
     <string name="high">גבוה</string>
     <string name="standard">סטנדרטי</string>
-    <string name="lossless">Lossless</string>
+    <string name="lossless">ללא אובדן</string>
     <string name="system">מערכת</string>
     <string name="light">בהיר</string>
     <string name="dark">כהה</string>
@@ -596,7 +596,7 @@
     <string name="smb_not_configured">חברו תיקייה משותפת בקטע „מקורות”</string>
     <string name="smb_empty">לא נמצאו קובצי שמע בתיקיית ה-SMB. בדקו את השרת בקטע „מקורות”.</string>
     <string name="smb_description">כוונו את LilyTunes לתיקיית מוזיקה משותפת — NAS או שיתוף Windows דרך SMB.</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
+    <string name="smb_server_hint">nas.local או 192.168.1.10:4445</string>
     <string name="smb_share_hint">שם השיתוף, למשל Music</string>
     <string name="smb_folder_hint">תיקייה (אופציונלי)</string>
     <string name="smb_disconnect">ניתוק</string>
@@ -1086,7 +1086,7 @@
     <string name="use_this_profile">השתמש בפרופיל זה</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">היסט מילות השיר</string>
 
 
 
@@ -1122,186 +1122,186 @@
 
     <string name="auto_unavailable_subtitle">יש לפתוח מחדש את התיקייה ולנסות שוב</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">חיפוש בהגדרות</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">אין הגדרות התואמות ל“%1$s”</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">העדפות תוכן</string>
+    <string name="hide_recents">הסתרת פריטים אחרונים</string>
+    <string name="hide_home_videos">הסתרת סרטונים מדף הבית</string>
+    <string name="hide_home_videos_subtitle">גם מדפים שמכילים רק סרטונים יוסתרו. בחיפוש, אצל אומנים ובפלייליסטים הם עדיין יוצגו</string>
+    <string name="hide_top_picks">הסתרת ההמלצות המובילות עבורך</string>
     <string name="speed_dial">חיוג מהיר</string>
     <string name="speed_dial_subtitle">הצגת \'האזנה חוזרת\' של YouTube כרשת בראש דף הבית</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">הסתרת תגיות הקטגוריות</string>
+    <string name="hide_home_moods">הסתרת „מצא את מצב הרוח שלך”</string>
     <string name="customize_home">התאמת דף הבית</string>
     <string name="customize_home_subtitle">הצגה, הסתרה וסידור מחדש של מדורים</string>
     <string name="home_section_top_picks">הבחירות המובילות עבורך</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">תמונות ממוזערות מרובעות לסרטונים</string>
+    <string name="square_video_thumbnails_subtitle">הצגת קליפים כריבועים בכל מקום, כולל בנגן</string>
+    <string name="prefer_music_only">החלפת קליפים ברצועות שמע</string>
+    <string name="prefer_music_only_subtitle">הפעלת רצועת השמע במקום הסרטון. תחילה ייעשה ניסיון בתוספים המותקנים, ולאחר מכן בגרסת השמע של YouTube Music; הרצועה הבאה בתור מוכנה מראש.</string>
     <string name="smart_version_alignment">יישור אודיו חכם</string>
     <string name="smart_version_alignment_subtitle">ניתוח צורות הגל כדי למצוא בדיוק את רגע ההשמעה התואם</string>
 
-    <string name="equalizer_footer">Shapes the sound inside LilyTunes, before it reaches the system.</string>
+    <string name="equalizer_footer">מעצב את הצליל בתוך LilyTunes, לפני שהוא מגיע למערכת.</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">דינמי</string>
 
-    <string name="equalizer_manual">Manual</string>
+    <string name="equalizer_manual">ידני</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">גוון</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">הטיה</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">קווי מתאר</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">רחב</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">ממוקד</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">גררו שמאלה לצליל חם יותר וימינה לצליל בהיר יותר; גרירה למטה מרוקנת את האמצע, וגרירה למעלה מבליטה אותו. המצב הרחב מזיז בבת אחת חלקים רחבים של הספקטרום.</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">גררו שמאלה לצליל חם יותר וימינה לצליל בהיר יותר; גרירה למטה מרוקנת את האמצע, וגרירה למעלה מבליטה אותו. המצב הממוקד עובד על חלקים צרים יותר, ולכן משנה פחות את מה שסביב החלק שהוא מזיז.</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">פריסט</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">פסי תדרים</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">הזזת פס תדרים מבטלת את הפריסט, והעקומה הופכת לשלך.</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">איפוס כל פסי התדרים</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">איזון</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">מסיט את הצליל לכיוון אוזן אחת על ידי הנמכת הצליל באוזן האחרת.</string>
     <string name="equalizer_bitstream_title">לא פועל כרגע</string>
     <string name="equalizer_bitstream_subtitle">הרצועה הזו נשלחת לפלט בלי פענוח</string>
     <string name="equalizer_bitstream_footer">האקולייזר פועל על אודיו מפוענח. הרצועה הזו מועברת כ-bitstream שהמכשיר שלכם מפענח בעצמו, כך שאין כאן דגימות לסנן.</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">אקוולייזר המערכת</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">הלוח של המכשיר שלך</string>
 
-    <string name="system_equalizer_footer">Runs after LilyTunes\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">פועל אחרי האקוולייזר של LilyTunes, על כל הפעלת השמע. שימוש בשניהם מפעיל את שניהם.</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">שטוח</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">אקוסטי</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">הגברת בס</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">הנמכת בס</string>
 
-    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_vocal">ווקאלי</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">הגברת צלילים גבוהים</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">הנמכת צלילים גבוהים</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">עוצמת צליל</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">דיבור</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">אלקטרוני</string>
 
-    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_rock">רוק</string>
 
-    <string name="eq_preset_hip_hop">Hip-hop</string>
+    <string name="eq_preset_hip_hop">היפ הופ</string>
 
-    <string name="eq_preset_jazz">Jazz</string>
+    <string name="eq_preset_jazz">ג׳אז</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">קלאסי</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">רמקולים קטנים</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">שעות הלילה המאוחרות</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">מותאם אישית</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">שפת התרגום</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">השפה שאליה לחצן התרגום מתרגם את מילות השיר.</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">שפת האפליקציה</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">בהתאם לשפת האפליקציה</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">חיפוש שפות</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">אין שפות תואמות</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">שרשרת עיבוד השמע</string>
+    <string name="cast_dialog_title">העברה</string>
+    <string name="cast_dialog_subtitle">הפעלה ב-Chromecast או ברמקול Google Cast</string>
+    <string name="cast_searching">מחפש מכשירים…</string>
+    <string name="cast_searching_hint">הטלפון והמקלט צריכים להיות מחוברים לאותה רשת Wi-Fi.</string>
+    <string name="cast_device_connecting">מתחבר…</string>
+    <string name="cast_device_connected">מעביר</string>
+    <string name="cast_stop">הפסקת ההעברה</string>
+    <string name="cast_track_unsupported">לא ניתן להעביר את הרצועה הזו</string>
+    <string name="cast_connect_failed">לא ניתן היה להתחבר למקלט</string>
     <string name="audio_pipeline_subtitle">נתיב האות בזמן אמת, מהמפענח ועד הפלט</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">פרטי הרצועה</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">מפענח</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">דוגם מחדש</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">מכשיר פלט</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">מקור</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">פורמט</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">עומק סיביות</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">קצב דגימה</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">קצב סיביות</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">ערוצים</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">שם המפענח</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">קצב קלט/פלט</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">סוג</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">תדר חיתוך</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">איכות</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">פורמט PCM</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">פריסט אקוולייזר</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">הרחבת סטריאו</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">מאגרים</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">ממשק API של הפלט</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">שם המכשיר</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">קישור ששותף</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">השיר יתנגן הבא</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">השיר נוסף לתור</string>
     <string name="song_added_to_playlist">נוסף לרשימת ההשמעה</string>
     <string name="song_already_in_playlist">כבר ברשימת ההשמעה</string>
     <plurals name="add_to_playlists_count">
@@ -1453,9 +1453,9 @@
     <string name="song_info_unavailable">לא זמין</string>
     <string name="song_info_error">לא ניתן לטעון חלק מהמידע.</string>
     <string name="song_info_retry">ניסיון חוזר</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">לא נמצאה גרסת שמע לסרטון הזה</string>
+    <string name="no_video_version">לא נמצאה גרסת סרטון לשיר הזה</string>
+    <string name="version_switch_in_party">כל המשתתפים ב-Listen Together שומעים את אותה גרסה</string>
     <string name="opened_file">קובץ שנפתח</string>
     <string name="folders">תיקיות</string>
     <string name="folder">תיקייה</string>
@@ -1714,4 +1714,17 @@
     <string name="disable_artist_video_subtitle">מציג תמונת סטילס במקום סרטון הלולאה בדפי אמנים ובבחירות המובילות בדף הבית</string>
     <string name="keep_screen_on">השארת המסך דלוק</string>
     <string name="keep_screen_on_subtitle">משאיר את המסך דלוק כל עוד מסך הניגון פתוח; זמן הכיבוי של המכשיר לא משתנה</string>
+    <string name="vinyl_artwork">עטיפת ויניל</string>
+    <string name="vinyl_artwork_subtitle">מציג את עטיפת הנגן כתקליט עגול שמסתובב בזמן שהשיר מתנגן</string>
+    <string name="vinyl_beat_pulse">פעימת קצב</string>
+    <string name="vinyl_beat_pulse_subtitle">התקליט פועם בעדינות בזמן שהשיר מתנגן</string>
+    <string name="vinyl_ring_shine">ברק הטבעת</string>
+    <string name="vinyl_ring_shine_subtitle">הברקה נעה סביב הטבעת החיצונית המבריקה</string>
+    <string name="vinyl_artwork_glow">זוהר העטיפה</string>
+    <string name="vinyl_artwork_glow_subtitle">זוהר עדין בצבע הדומיננטי של העטיפה מאחורי התקליט</string>
+    <string name="vinyl_ripple_rings">טבעות אדווה</string>
+    <string name="vinyl_ripple_rings_subtitle">טבעות מתפשטות באדוות מקצה התקליט בזמן שהשיר מתנגן</string>
+    <string name="karaoke_failed_title">לא ניתן היה להפעיל את הקריוקי</string>
+    <string name="karaoke_failed_body">לא ניתן היה להפעיל את הקריוקי בבטחה במכשיר הזה, ולכן הוא כובה. המוזיקה ממשיכה להתנגן כרגיל. אפשר לנסות שוב בשיר אחר.</string>
+    <string name="karaoke_failed_ok">אישור</string>
 </resources>

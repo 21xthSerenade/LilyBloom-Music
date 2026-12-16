@@ -200,7 +200,7 @@
     <string name="spatial_audio_subtitle">더 입체적인 느낌을 내기 위해 스테레오 음원의 공간감을 넓힙니다</string>
     <string name="spatial_audio_atmos_subtitle">이 곡에서는 중지됨 — 이미 Dolby Atmos 입체 음향 제공</string>
     <string name="animated_cover_cellular">모바일 데이터에서도 움직이는 커버 재생</string>
-    <string name="replay">Replay</string>
+    <string name="replay">리플레이</string>
     <string name="replay_subtitle">내가 즐겨 듣는 음악, 아티스트, 앨범, 장르</string>
     <string name="work_out_genres">장르 찾기</string>
     <string name="export_data">데이터 내보내기</string>
@@ -1551,4 +1551,17 @@
     <string name="disable_artist_video_subtitle">아티스트 페이지와 홈의 추천 항목에서 반복 동영상 대신 정지 사진을 표시합니다</string>
     <string name="keep_screen_on">화면 켜짐 유지</string>
     <string name="keep_screen_on_subtitle">재생 화면이 열려 있는 동안 화면을 켜 둡니다. 기기의 화면 자동 꺼짐 설정은 바뀌지 않습니다</string>
+    <string name="vinyl_artwork">바이닐 아트워크</string>
+    <string name="vinyl_artwork_subtitle">플레이어 커버를 노래 재생 중에 회전하는 둥근 레코드로 표시합니다</string>
+    <string name="vinyl_beat_pulse">비트 펄스</string>
+    <string name="vinyl_beat_pulse_subtitle">노래가 재생되는 동안 레코드가 부드럽게 맥동합니다</string>
+    <string name="vinyl_ring_shine">링 샤인</string>
+    <string name="vinyl_ring_shine_subtitle">하이라이트가 광택 있는 바깥쪽 링을 따라 이동합니다</string>
+    <string name="vinyl_artwork_glow">아트워크 글로우</string>
+    <string name="vinyl_artwork_glow_subtitle">레코드 뒤에 커버의 주요 색상으로 부드러운 빛이 비칩니다</string>
+    <string name="vinyl_ripple_rings">리플 링</string>
+    <string name="vinyl_ripple_rings_subtitle">노래가 재생되는 동안 레코드 가장자리에서 링이 물결처럼 퍼져 나갑니다</string>
+    <string name="karaoke_failed_title">노래방을 시작할 수 없습니다</string>
+    <string name="karaoke_failed_body">이 기기에서는 노래방을 안전하게 시작할 수 없어 꺼졌습니다. 음악은 평소대로 계속 재생됩니다. 다른 곡에서 다시 시도할 수 있습니다.</string>
+    <string name="karaoke_failed_ok">확인</string>
 </resources>

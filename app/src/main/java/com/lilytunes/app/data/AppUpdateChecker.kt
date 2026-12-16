@@ -468,13 +468,17 @@ object AppUpdateChecker {
         archivePackage != null && archivePackage == ownPackage
 
     /** A version split into its numeric dotted parts and whether it carries a "-suffix" (e.g. "-beta2"). */
-    private data class ParsedVersion(val parts: List<Int>, val beta: Int?)
+    private data class ParsedVersion(val parts: List<Int>, val beta: List<Int>?)
 
     private fun parseVersion(raw: String): ParsedVersion {
         val dash = raw.indexOf('-')
         val base = if (dash >= 0) raw.substring(0, dash) else raw
+        // "beta14.1" is a point release of beta14, so the suffix is itself a
+        // dotted number: parsing it as one Int failed and read as beta0,
+        // which hid beta13.1/beta14.1 from the updater entirely.
         val beta = if (dash >= 0) {
-            raw.substring(dash + 1).removePrefix("beta").toIntOrNull() ?: 0
+            raw.substring(dash + 1).removePrefix("beta")
+                .split(".").map { it.toIntOrNull() ?: 0 }
         } else {
             null
         }
@@ -501,7 +505,15 @@ object AppUpdateChecker {
         return when {
             l.beta == null -> c.beta != null
             c.beta == null -> false
-            else -> l.beta > c.beta
+            else -> {
+                var newer = false
+                for (i in 0 until maxOf(l.beta.size, c.beta.size)) {
+                    val a = l.beta.getOrElse(i) { 0 }
+                    val b = c.beta.getOrElse(i) { 0 }
+                    if (a != b) { newer = a > b; break }
+                }
+                newer
+            }
         }
     }
 }

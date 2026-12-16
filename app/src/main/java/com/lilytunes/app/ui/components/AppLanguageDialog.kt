@@ -1,5 +1,9 @@
 package com.lilytunes.app.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,6 +92,33 @@ fun languageDisplayNameRes(languageTag: String): Int {
     }?.nameRes ?: R.string.english
 }
 
+
+/**
+ * Applies [tag] and restarts the whole app process.
+ *
+ * Recreating the Activity alone was not enough: the ViewModel, the playback
+ * service and the shared Compose-resource cache all survive a recreate, and
+ * each of them holds text resolved in the previous language (home shelves,
+ * queue labels, player strings), so switching EN -> ID -> JA left a mix of
+ * the old and new languages on screen. A process restart is the only point
+ * where every one of those caches is guaranteed empty, so the new language
+ * is the only one that can render. Playback stops; a language change is rare
+ * and explicit, and a half-translated screen is worse.
+ */
+private fun applyAppLanguageAndRestart(context: Context, tag: String) {
+    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+    var ctx: Context? = context
+    while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
+    val activity = ctx as? Activity
+    val component = activity?.componentName
+    if (component != null) {
+        val restart = Intent.makeRestartActivityTask(component)
+        context.startActivity(restart)
+        activity.finish()
+    }
+    Runtime.getRuntime().exit(0)
+}
+
 /** How much of the screen the list may take before it scrolls inside the card. */
 private val LANGUAGE_LIST_MAX_HEIGHT = 340.dp
 
@@ -111,6 +142,7 @@ fun AppLanguageDialog(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     // Ten quick taps on the title swap this dialog for the tester-code field.
     // Hidden because it only matters to testers on phones the auth service
@@ -210,10 +242,11 @@ fun AppLanguageDialog(
                         language = language,
                         selected = com.lilytunes.app.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage,
                         onClick = {
-                            AppCompatDelegate.setApplicationLocales(
-                                LocaleListCompat.forLanguageTags(language.tag),
-                            )
-                            onDismiss()
+                            if (com.lilytunes.app.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage) {
+                                onDismiss()
+                            } else {
+                                applyAppLanguageAndRestart(context, language.tag)
+                            }
                         },
                     )
                 }
