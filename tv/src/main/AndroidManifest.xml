@@ -83,7 +83,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LilyBloom Music"
+        android:theme="@style/Theme.LilyBloomMusic"
         tools:targetApi="34">
 
         <!--
@@ -297,7 +297,7 @@
             android:label="@string/app_name"
             android:launchMode="singleTask"
             android:screenOrientation="landscape"
-            android:theme="@style/Theme.LilyBloom Music.Tv" />
+            android:theme="@style/Theme.LilyBloomMusic.Tv" />
 
         <service
             android:name=".playback.PlaybackService"

@@ -86,7 +86,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LilyBloom Music"
+        android:theme="@style/Theme.LilyBloomMusic"
         tools:targetApi="34">
 
         <!--
@@ -123,7 +123,7 @@
             android:resource="@xml/automotive_app_desc" />
         <meta-data
             android:name="com.google.android.gms.car.application.theme"
-            android:resource="@style/Theme.LilyBloom Music.Car" />
+            android:resource="@style/Theme.LilyBloomMusic.Car" />
         <!--
           The LilyBloom Music mark Android Auto tints onto its own surfaces, such as the
           dashboard's media card; without it the card shows an empty square.
@@ -156,7 +156,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:theme="@style/Theme.LilyBloom Music">
+            android:theme="@style/Theme.LilyBloomMusic">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <!--

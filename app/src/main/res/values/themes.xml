@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Compose owns all theming; this just gives an edge-to-edge, action-bar-free window. -->
-    <style name="Theme.LilyBloom Music" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="Theme.LilyBloomMusic" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
     </style>
 
@@ -10,7 +10,7 @@
       the car's highlights take LilyBloom Music's red. Only accents: Now Playing keeps the colours
       Android Auto takes from each song's album artwork.
     -->
-    <style name="Theme.LilyBloom Music.Car" parent="">
+    <style name="Theme.LilyBloomMusic.Car" parent="">
         <item name="colorPrimary">@color/lilybloom_red</item>
         <item name="colorPrimaryDark">@color/lilybloom_red</item>
         <item name="colorAccent">@color/lilybloom_red_light</item>
