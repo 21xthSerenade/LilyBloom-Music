@@ -18,6 +18,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -32,9 +33,6 @@ import androidx.compose.foundation.layout.imeAnimationSource
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -52,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +77,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clipToBounds
 import kotlin.math.roundToInt
 import com.lilybloom.music.R
@@ -138,15 +136,9 @@ fun OnboardingScreen(
     val imeTarget = WindowInsets.imeAnimationTarget.getBottom(density)
     val imeMax = maxOf(imeSource, imeTarget, imeCurrent)
     val imeFraction = if (imeMax > 0) (imeCurrent.toFloat() / imeMax).coerceIn(0f, 1f) else 0f
-    val navBottom = WindowInsets.navigationBars.getBottom(density)
-    // Actual laid-out root height, measured, not constraints: constraints
-    // can stay at full-window height even when the window itself has been
-    // resized for the keyboard, which is how the form ended up floating
-    // far above the keyboard with a huge empty gap in v1.11.1.
-    var rootHeightPx by remember { mutableIntStateOf(0) }
-    var tallestRootPx by remember { mutableIntStateOf(0) }
+    val imeBottomDp = with(density) { imeCurrent.toDp() }
 
-    Box(
+    BoxWithConstraints(
         modifier
             .fillMaxSize()
             // AMOLED black with the app aurora and fine grain, same as Home.
@@ -154,21 +146,21 @@ fun OnboardingScreen(
             // Swallows every touch the pages don't, so nothing reaches the app
             // laid out underneath — and a tap on the backdrop puts the keyboard
             // away, which is where a thumb goes to dismiss one.
-            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
-            .onSizeChanged { size ->
-                if (size.height != rootHeightPx) rootHeightPx = size.height
-                if (size.height > tallestRootPx) tallestRootPx = size.height
-            },
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
-        // If the window itself resized for the keyboard, the root has
-        // already shrunk by that much and its bottom already sits above
-        // the keyboard; only the un-resized remainder of the IME inset
-        // still needs padding. If it did not resize, the full inset does.
-        // Either way the form block ends up just above the keyboard, at
-        // any density and any keyboard size, with no empty gap.
-        val resizedPx = (tallestRootPx - rootHeightPx).coerceAtLeast(0)
-        val effectiveImePx = (imeCurrent - resizedPx).coerceAtLeast(0)
-        val bottomInsetDp = with(density) { (if (imeCurrent > 0) effectiveImePx else navBottom).toDp() }
+
+        // Some devices also resize the window for the keyboard; adding the
+        // full IME inset on top of that resize counted the keyboard twice
+        // and left the form floating far above it. Compensate by however
+        // much this root has actually shrunk from its tallest (closed)
+        // height, so the form ends up just above the keyboard either way,
+        // at any density and any keyboard size.
+        var tallestRoot by remember { mutableStateOf(maxHeight) }
+        if (maxHeight > tallestRoot) {
+            SideEffect { tallestRoot = maxHeight }
+        }
+        val resizedBy = (tallestRoot - maxHeight).coerceAtLeast(0.dp)
+        val effectiveImePadding = (imeBottomDp - resizedBy).coerceAtLeast(0.dp)
 
         AnimatedContent(
             targetState = page,
@@ -183,13 +175,13 @@ fun OnboardingScreen(
             label = "onboardingPage",
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding(),
+                .systemBarsPadding()
+                .padding(bottom = effectiveImePadding),
         ) { shown ->
             OnboardingPage {
                 when (shown) {
                     PAGE_NAME -> NamePage(
                         imeFraction = imeFraction,
-                        bottomInset = bottomInsetDp,
                         name = name,
                         onNameChange = { name = it.take(NAME_LIMIT) },
                         onSkip = {
@@ -340,108 +332,94 @@ private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun ColumnScope.NamePage(
     imeFraction: Float,
-    bottomInset: androidx.compose.ui.unit.Dp,
     name: String,
     onNameChange: (String) -> Unit,
     onSkip: () -> Unit,
     onNext: () -> Unit,
 ) {
-    // Two anchored blocks, never one overflowing column: the heading block
-    // is pinned to the top (below the status bar) and the form block is
-    // pinned to the bottom, just above the keyboard. A single column with
-    // a weight spacer could overflow when the keyboard rose, clipping the
-    // Welcome heading away and stranding the form far above the keyboard.
-    //
     // As the keyboard rises the iconic header (icon, app name, slogan) and
     // the explanatory text fold away in exact step with the IME insets, and
     // they return the same way as it falls: no delay, no jump. The Welcome
-    // heading itself always stays, above the form.
+    // heading stays, with safe distance below the status bar, above the
+    // form, and the form block below sits just above the keyboard.
     val f = imeFraction
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-            Spacer(Modifier.height((48f - 32f * f).dp))
-            if (f < 1f) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .collapseWithIme(f)
-                        .graphicsLayer { alpha = 1f - f },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    WelcomeHeader()
-                    Spacer(Modifier.height(44.dp))
-                }
-            }
+    Spacer(Modifier.height((48f - 32f * f).dp))
+    if (f < 1f) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .collapseWithIme(f)
+                .graphicsLayer { alpha = 1f - f },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WelcomeHeader()
+            Spacer(Modifier.height(44.dp))
+        }
+    }
+    Text(
+        text = stringResource(R.string.onboarding_welcome_heading),
+        style = MaterialTheme.typography.headlineMedium,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.W700,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (f < 1f) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .collapseWithIme(f)
+                .graphicsLayer { alpha = 1f - f },
+        ) {
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = stringResource(R.string.onboarding_welcome_heading),
-                style = MaterialTheme.typography.headlineMedium,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.W700,
-                color = Color.White,
+                text = stringResource(R.string.onboarding_title),
+                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
+                color = Color.White.copy(alpha = 0.82f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (f < 1f) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .collapseWithIme(f)
-                        .graphicsLayer { alpha = 1f - f },
-                ) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.onboarding_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontSize = 17.sp,
-                        lineHeight = 24.sp,
-                        color = Color.White.copy(alpha = 0.82f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = bottomInset + 12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.onboarding_name_prompt),
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = 17.sp,
-                color = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.padding(start = 4.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            NameField(value = name, onValueChange = onNameChange, onDone = onNext)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.onboarding_name_footer),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.55f),
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            Spacer(Modifier.height(28.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton(
-                    label = stringResource(R.string.onboarding_skip),
-                    onClick = onSkip,
-                    primary = false,
-                    modifier = Modifier.weight(1f),
-                )
-                PillButton(
-                    label = stringResource(R.string.onboarding_next),
-                    onClick = onNext,
-                    enabled = name.isNotBlank(),
-                    primary = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
+
+    Spacer(Modifier.weight(1f))
+
+    Text(
+        text = stringResource(R.string.onboarding_name_prompt),
+        style = MaterialTheme.typography.titleMedium,
+        fontSize = 17.sp,
+        color = Color.White.copy(alpha = 0.78f),
+        modifier = Modifier.padding(start = 4.dp),
+    )
+    Spacer(Modifier.height(12.dp))
+    NameField(value = name, onValueChange = onNameChange, onDone = onNext)
+    Spacer(Modifier.height(10.dp))
+    Text(
+        text = stringResource(R.string.onboarding_name_footer),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.55f),
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
+    Spacer(Modifier.height(28.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PillButton(
+            label = stringResource(R.string.onboarding_skip),
+            onClick = onSkip,
+            primary = false,
+            modifier = Modifier.weight(1f),
+        )
+        PillButton(
+            label = stringResource(R.string.onboarding_next),
+            onClick = onNext,
+            enabled = name.isNotBlank(),
+            primary = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(12.dp))
 }
 
 /**
@@ -500,11 +478,7 @@ private fun ColumnScope.ConnectPage(
         onClick = onSkip,
         primary = false,
     )
-    Spacer(
-        Modifier
-            .navigationBarsPadding()
-            .height(16.dp),
-    )
+    Spacer(Modifier.height(16.dp))
 }
 
 /** Iconic lily icon, app name and slogan, centered at the top of both pages. */

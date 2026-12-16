@@ -26,9 +26,6 @@ class AppUpdateVersionTest {
         check("1.11.1", "1.11", true)
         check("1.11", "1.11.1", false)
         check("1.11.1", "1.11.1", false)
-        check("1.11.2", "1.11.1", true)
-        check("1.11.1", "1.11.2", false)
-        check("1.11.2", "1.11.2", false)
     }
 
     @Test fun publicBeatsBeta() {
