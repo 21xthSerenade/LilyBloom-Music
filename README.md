@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="banner.jpg" alt="LilyBloom Music — Your sound in bloom" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/banner-light.webp" />
+  <img src="docs/banner-dark.webp" alt="LilyBloom Music — Your sound in bloom" width="100%" />
+</picture>
 
 # LilyBloom Music
 
@@ -8,12 +12,12 @@
 
 An elegant, unofficial YouTube Music client for Android.
 
-[![Latest release](https://img.shields.io/github/v/release/21xthSerenade/LilyTunes?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/21xthSerenade/LilyTunes/total?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyTunes/releases)
-[![License: GPL-3.0](https://img.shields.io/github/license/21xthSerenade/LilyTunes?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/21xthSerenade/LilyBloom-Music?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/21xthSerenade/LilyBloom-Music/total?style=for-the-badge&labelColor=0d1117)](https://github.com/21xthSerenade/LilyBloom-Music/releases)
+[![License: GPL-3.0](https://img.shields.io/github/license/21xthSerenade/LilyBloom-Music?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-39C5BB?style=for-the-badge&labelColor=0d1117)](#install)
 
-[Download the latest release](https://github.com/21xthSerenade/LilyTunes/releases/latest) · [Documentation](https://github.com/21xthSerenade/LilyTunes/wiki) · [Report an issue](https://github.com/21xthSerenade/LilyTunes/issues)
+[Download the latest release](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest) · [Documentation](https://github.com/21xthSerenade/LilyBloom-Music/wiki) · [Report an issue](https://github.com/21xthSerenade/LilyBloom-Music/issues)
 
 </div>
 
@@ -49,7 +53,7 @@ There is no iOS or desktop version, and none is promised.
 
 ## Install
 
-1. Download the latest APK from the [Releases page](https://github.com/21xthSerenade/LilyTunes/releases/latest).
+1. Download the latest APK from the [Releases page](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest).
    - **arm64-v8a** — recommended for most modern phones.
    - **universal** — works on any device, with a larger file size.
    - **x86_64** — for emulators and x86_64 devices.
@@ -68,8 +72,8 @@ Use the built-in updater in the app, or download a newer APK from Releases and i
 You will need JDK 17 and the Android SDK (API 36).
 
 ```bash
-git clone https://github.com/21xthSerenade/LilyTunes.git
-cd LilyTunes
+git clone https://github.com/21xthSerenade/LilyBloom-Music.git
+cd LilyBloom-Music
 ./gradlew assembleGithubUniversalDebug
 ```
 
@@ -77,15 +81,15 @@ The APK will be generated in `app/build/outputs/apk/githubUniversal/debug/`.
 
 ## Documentation
 
-Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyTunes/wiki):
+Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyBloom-Music/wiki):
 
-- [Home](https://github.com/21xthSerenade/LilyTunes/wiki)
-- [Install](https://github.com/21xthSerenade/LilyTunes/wiki/Install)
-- [Icons](https://github.com/21xthSerenade/LilyTunes/wiki/Icons)
-- [Languages](https://github.com/21xthSerenade/LilyTunes/wiki/Languages)
-- [Karaoke](https://github.com/21xthSerenade/LilyTunes/wiki/Karaoke)
-- [FAQ](https://github.com/21xthSerenade/LilyTunes/wiki/FAQ)
-- [Troubleshooting](https://github.com/21xthSerenade/LilyTunes/wiki/Troubleshooting)
+- [Home](https://github.com/21xthSerenade/LilyBloom-Music/wiki)
+- [Install](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Install)
+- [Icons](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Icons)
+- [Languages](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Languages)
+- [Karaoke](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Karaoke)
+- [FAQ](https://github.com/21xthSerenade/LilyBloom-Music/wiki/FAQ)
+- [Troubleshooting](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Troubleshooting)
 
 ## Disclaimer
 
