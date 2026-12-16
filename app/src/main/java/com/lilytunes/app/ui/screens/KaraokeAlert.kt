@@ -2,12 +2,14 @@ package com.lilytunes.app.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.lilytunes.app.R
 import com.lilytunes.app.data.settings.AppSettings
 import com.lilytunes.app.ui.components.ConfirmationAlert
+import com.lilytunes.app.ui.components.InfoAlert
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -22,6 +24,16 @@ object KaraokeAlert {
 
 @Composable
 fun KaraokeAlertHost(hazeState: HazeState) {
+    val failure by AppSettings.karaokeFailureNotice.collectAsStateWithLifecycle()
+    if (failure) {
+        InfoAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.karaoke_failed_title),
+            description = stringResource(R.string.karaoke_failed_body),
+            onDismiss = { AppSettings.karaokeFailureNotice.value = false },
+        )
+        return
+    }
     if (!KaraokeAlert.asking) return
     ConfirmationAlert(
         hazeState = hazeState,

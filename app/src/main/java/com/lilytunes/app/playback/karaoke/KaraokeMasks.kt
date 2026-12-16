@@ -1,5 +1,6 @@
 package com.lilytunes.app.playback.karaoke
 
+import android.app.ActivityManager
 import android.content.Context
 import android.media.MediaDataSource
 import android.net.Uri
@@ -31,12 +32,13 @@ import kotlinx.coroutines.launch
 class KaraokeMasks(context: Context) {
     data class Item(val id: String, val uri: Uri, val durationSeconds: Double)
 
-    private val resolver = context.applicationContext.contentResolver
+    private val appContext = context.applicationContext
+    private val resolver = appContext.contentResolver
     private val separator = StemSeparator(
         modelPath = { AutomixModels.path(AutomixModels.STEMS) },
-        // Two threads: on a Galaxy S25 one ran a segment at 1.8x real time, two at 3x, and
-        // four were no faster than two.
-        threads = 2,
+        // One thread: slower, but the lightest footprint. A segment peaks near 0.85 GB;
+        // safety over speed so a modest phone degrades to a popup, never a force close.
+        threads = 1,
     )
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -58,7 +60,10 @@ class KaraokeMasks(context: Context) {
             while (isActive) {
                 val tracks = synchronized(this@KaraokeMasks) { order.map { it.second } }
                 if (tracks.isEmpty()) break
-                if (tracks.none { it.step() }) delay(IDLE_MS)
+                val worked = try { tracks.any { it.step() } } catch (t: Throwable) {
+                    Log.w(TAG, "Karaoke worker stopped safely", t); false
+                }
+                if (!worked) delay(IDLE_MS)
             }
         }
         val byId = order.toMap()
@@ -75,7 +80,23 @@ class KaraokeMasks(context: Context) {
         scope.launch { separator.close() }
     }
 
-    private fun window(item: Item, index: Int): Result {
+    private fun window(item: Item, index: Int): Result = try {
+        windowInner(item, index)
+    } catch (t: Throwable) {
+        // Native/ONNX errors and OOM land here: fail this track, keep music playing.
+        Log.w(TAG, "Karaoke window failed safely", t)
+        separator.close()
+        Result.Failed
+    }
+
+    /** Enough free memory for one segment (~0.85 GB peak) plus headroom for playback. */
+    private fun memoryOk(): Boolean = try {
+        val am = appContext.getSystemService(ActivityManager::class.java) ?: return true
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        !info.lowMemory && info.availMem >= MIN_FREE_BYTES
+    } catch (t: Throwable) { true }
+
+    private fun windowInner(item: Item, index: Int): Result {
         val start = index * TrackMasks.STEP_SECONDS
         if (item.durationSeconds > 0 && start >= item.durationSeconds) return Result.PastEnd
         if (runCatching { AutomixModels.path(AutomixModels.STEMS) }.isFailure) {
@@ -85,6 +106,10 @@ class KaraokeMasks(context: Context) {
             return Result.NotYet
         }
         awaitingModel = false
+        if (!memoryOk()) {
+            Log.w(TAG, "Karaoke not started: not enough free memory for one segment")
+            return Result.Failed
+        }
         val copy = copyOf(item.uri) ?: return Result.NotYet
         val began = System.currentTimeMillis()
         val end = start + WINDOW_SECONDS
@@ -122,5 +147,6 @@ class KaraokeMasks(context: Context) {
         private const val TAG = "KaraokeMasks"
         private const val IDLE_MS = 250L
         private const val WINDOW_SECONDS = StemSeparator.SEGMENT_SECONDS
+        private const val MIN_FREE_BYTES = 1_400_000_000L
     }
 }

@@ -495,6 +495,9 @@ object AppSettings {
 
     /** What Karaoke is doing, for the button; written by the playback service. */
     val karaokeStatus = MutableStateFlow(com.lilytunes.app.ui.player.KaraokeStatus.Off)
+
+    /** Karaoke could not start safely: the UI shows a popup once; music keeps playing. */
+    val karaokeFailureNotice = MutableStateFlow(false)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 

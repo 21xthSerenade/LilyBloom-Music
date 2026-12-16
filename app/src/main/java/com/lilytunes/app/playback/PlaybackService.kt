@@ -922,6 +922,11 @@ class PlaybackService : MediaLibraryService() {
         track?.playheadAt(exoPlayer.currentPosition / 1000.0)
         // A tick or two of grace: the stage only reports once audio has been through it.
         karaokeSilentTicks = if (exoPlayer.isPlaying && !activeKaraoke().running) karaokeSilentTicks + 1 else 0
+        if (track?.failed == true && AppSettings.karaokeEnabled.value) {
+            // Fallback, not force close: popup explains, Karaoke turns off, music keeps playing.
+            AppSettings.karaokeFailureNotice.value = true
+            AppSettings.karaokeEnabled.value = false
+        }
         AppSettings.karaokeStatus.value = when {
             track?.failed == true -> KaraokeStatus.Failed
             karaokeSilentTicks > 2 -> KaraokeStatus.NotOnThisOutput

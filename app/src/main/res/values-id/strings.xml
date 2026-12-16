@@ -661,6 +661,9 @@
     <string name="karaoke_setting_subtitle">Mikrofon di lirik mengeraskan atau mengecilkan vokal, drum, bas, dan instrumen</string>
     <string name="karaoke_enable_title">Aktifkan Karaoke?</string>
     <string name="karaoke_enable_warning">Automix berhenti selama Karaoke aktif. Karaoke memisahkan setiap lagu di ponsel Anda saat diputar, jadi ponsel bisa panas, dan mungkin tidak berfungsi di ponsel kelas menengah atau murah.</string>
+    <string name="karaoke_failed_title">Karaoke tidak bisa dimulai</string>
+    <string name="karaoke_failed_body">Karaoke tidak bisa dimulai dengan aman di perangkat ini, jadi Karaoke dimatikan. Musik tetap berjalan seperti biasa. Kamu bisa coba lagi di lagu lain.</string>
+    <string name="karaoke_failed_ok">OK</string>
     <string name="karaoke_enable">Aktifkan</string>
     <string name="advanced_automix">Automix Lanjutan</string>
     <string name="advanced_automix_subtitle">Mencampur seperti DJ: menjaga ketukan tetap selaras, melakukan setiap perpindahan tepat di ketukan, dan memotong antar lagu yang tidak cocok. Tanpa pemrosesan tambahan.</string>

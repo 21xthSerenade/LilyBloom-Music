@@ -121,7 +121,7 @@ class StemSeparator(
                     }
                 }
             }
-        }.onFailure { AnalysisLog.warn("Stem separation failed", it) }.getOrNull()
+        }.onFailure { AnalysisLog.warn("Stem separation failed", it); close() }.getOrNull()
     }
 
     /** One channel's STFT into input channels `2c` (real) and `2c + 1` (imaginary). */
