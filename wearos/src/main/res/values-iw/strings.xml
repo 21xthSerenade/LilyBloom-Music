@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">מתחבר…</string>
     <string name="no_phone_title">הטלפון אינו מחובר</string>
-    <string name="no_phone_body">פתחו את LilyTunes בטלפון והשאירו אותו קרוב לשעון.</string>
+    <string name="no_phone_body">פתחו את LilyBloom Music בטלפון והשאירו אותו קרוב לשעון.</string>
     <string name="retry">נסו שוב</string>
     <string name="nothing_playing">לא מתנגן</string>
-    <string name="nothing_playing_body">הפעילו משהו ב-LilyTunes בטלפון.</string>
+    <string name="nothing_playing_body">הפעילו משהו ב-LilyBloom Music בטלפון.</string>
     <string name="resume">המשך</string>
     <string name="up_next">הבא בתור</string>
     <string name="queue_empty">אין פריט הבא</string>
@@ -38,6 +38,6 @@
     <string name="other_output">פלט אחר</string>
     <string name="moving_to_watch">מעביר לשעון…</string>
     <string name="update_channel">עדכונים</string>
-    <string name="update_ready">עדכון LilyTunes מוכן</string>
+    <string name="update_ready">עדכון LilyBloom Music מוכן</string>
     <string name="update_tap">הקישו כדי להתקין את העדכון מהטלפון.</string>
 </resources>

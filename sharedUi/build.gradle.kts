@@ -103,7 +103,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.lilytunes.app.sharedui"
+    namespace = "com.lilybloom.music.sharedui"
     compileSdk = 36
     defaultConfig {
         minSdk = 26
@@ -112,6 +112,6 @@ android {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "com.lilytunes.app.sharedui.resources"
+    packageOfResClass = "com.lilybloom.music.sharedui.resources"
     generateResClass = always
 }

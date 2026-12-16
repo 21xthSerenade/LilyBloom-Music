@@ -80,7 +80,7 @@ export class FileStorage {
       try {
         listener(changes, 'local');
       } catch (error) {
-        console.error('LilyTunes: storage listener', error);
+        console.error('LilyBloom Music: storage listener', error);
       }
     }
   }

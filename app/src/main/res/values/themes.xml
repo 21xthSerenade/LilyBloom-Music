@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Compose owns all theming; this just gives an edge-to-edge, action-bar-free window. -->
-    <style name="Theme.LilyTunes" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="Theme.LilyBloom Music" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
     </style>
 
     <!--
-      Android Auto's colours for LilyTunes (manifest: com.google.android.gms.car.application.theme):
-      the car's highlights take LilyTunes's red. Only accents: Now Playing keeps the colours
+      Android Auto's colours for LilyBloom Music (manifest: com.google.android.gms.car.application.theme):
+      the car's highlights take LilyBloom Music's red. Only accents: Now Playing keeps the colours
       Android Auto takes from each song's album artwork.
     -->
-    <style name="Theme.LilyTunes.Car" parent="">
-        <item name="colorPrimary">@color/lilytunes_red</item>
-        <item name="colorPrimaryDark">@color/lilytunes_red</item>
-        <item name="colorAccent">@color/lilytunes_red_light</item>
-        <item name="android:colorPrimary">@color/lilytunes_red</item>
-        <item name="android:colorPrimaryDark">@color/lilytunes_red</item>
-        <item name="android:colorAccent">@color/lilytunes_red_light</item>
+    <style name="Theme.LilyBloom Music.Car" parent="">
+        <item name="colorPrimary">@color/lilybloom_red</item>
+        <item name="colorPrimaryDark">@color/lilybloom_red</item>
+        <item name="colorAccent">@color/lilybloom_red_light</item>
+        <item name="android:colorPrimary">@color/lilybloom_red</item>
+        <item name="android:colorPrimaryDark">@color/lilybloom_red</item>
+        <item name="android:colorAccent">@color/lilybloom_red_light</item>
     </style>
 </resources>

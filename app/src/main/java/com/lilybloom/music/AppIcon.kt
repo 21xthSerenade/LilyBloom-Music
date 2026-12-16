@@ -1,0 +1,68 @@
+package com.lilybloom.music
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+
+/**
+ * The home-screen icon choices. Each is an `<activity-alias>` in the manifest
+ * carrying the launcher intent filter; exactly one is enabled at a time.
+ *
+ * The glass icons are adaptive icons whose foreground already holds the finished
+ * icon in its own shape (Apple squircle, Samsung squircle or Pixel circle), so
+ * [previewRes] — that foreground — shows the variant as designed rather than
+ * through the device's launcher mask. The first two keep yesterday's alias
+ * names so a choice made before the update stays enabled.
+ */
+enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
+    Lily1("LauncherLily1", R.mipmap.ic_lily_1, R.string.app_icon_lily_1),
+    Lily2("LauncherLily2", R.mipmap.ic_lily_2, R.string.app_icon_lily_2),
+    Lily3("LauncherLily3", R.mipmap.ic_lily_3, R.string.app_icon_lily_3),
+    Lily4("LauncherLily4", R.mipmap.ic_lily_4, R.string.app_icon_lily_4),
+    Lily5("LauncherLily5", R.mipmap.ic_lily_5, R.string.app_icon_lily_5),
+    Lily6("LauncherLily6", R.mipmap.ic_lily_6, R.string.app_icon_lily_6),
+    Lily7("LauncherLily7", R.mipmap.ic_lily_7, R.string.app_icon_lily_7),
+    Lily8("LauncherLily8", R.mipmap.ic_lily_8, R.string.app_icon_lily_8),
+    Lily9("LauncherLily9", R.mipmap.ic_lily_9, R.string.app_icon_lily_9),
+    Lily10("LauncherLily10", R.mipmap.ic_lily_10, R.string.app_icon_lily_10),
+    Lily11("LauncherLily11", R.mipmap.ic_lily_11, R.string.app_icon_lily_11),
+    Lily12("LauncherLily12", R.mipmap.ic_lily_12, R.string.app_icon_lily_12),
+    Lily13("LauncherLily13", R.mipmap.ic_lily_13, R.string.app_icon_lily_13),
+    Lily14("LauncherLily14", R.mipmap.ic_lily_14, R.string.app_icon_lily_14),
+    Lily15("LauncherLily15", R.mipmap.ic_lily_15, R.string.app_icon_lily_15),
+    Lily16("LauncherLily16", R.mipmap.ic_lily_16, R.string.app_icon_lily_16),
+    Lily17("LauncherLily17", R.mipmap.ic_lily_17, R.string.app_icon_lily_17),
+    Lily18("LauncherLily18", R.mipmap.ic_lily_18, R.string.app_icon_lily_18),
+    Lily19("LauncherLily19", R.mipmap.ic_lily_19, R.string.app_icon_lily_19),
+    Lily20("LauncherLily20", R.mipmap.ic_lily_20, R.string.app_icon_lily_20);
+
+    private fun component(context: Context) =
+        ComponentName(context.packageName, "com.lilybloom.music.$alias")
+
+    companion object {
+        fun current(context: Context): AppIcon {
+            val pm = context.packageManager
+            return entries.firstOrNull {
+                pm.getComponentEnabledSetting(it.component(context)) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } ?: Lily1
+        }
+
+        /** Enables [icon] before disabling the rest so there is never a moment with no launcher entry. */
+        fun apply(context: Context, icon: AppIcon) {
+            val pm = context.packageManager
+            pm.setComponentEnabledSetting(
+                icon.component(context),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+            entries.filter { it != icon }.forEach {
+                pm.setComponentEnabledSetting(
+                    it.component(context),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+    }
+}

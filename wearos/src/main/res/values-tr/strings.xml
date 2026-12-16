@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">Bağlanıyor…</string>
     <string name="no_phone_title">Telefon bağlı değil</string>
-    <string name="no_phone_body">Telefonunuzda LilyTunes uygulamasını açın ve saatinize yakın tutun.</string>
+    <string name="no_phone_body">Telefonunuzda LilyBloom Music uygulamasını açın ve saatinize yakın tutun.</string>
     <string name="retry">Tekrar dene</string>
     <string name="nothing_playing">Çalmıyor</string>
-    <string name="nothing_playing_body">Telefonunuzdaki LilyTunes içinde bir şey çalın.</string>
+    <string name="nothing_playing_body">Telefonunuzdaki LilyBloom Music içinde bir şey çalın.</string>
     <string name="resume">Devam et</string>
     <string name="up_next">Sıradaki</string>
     <string name="queue_empty">Sırada bir şey yok</string>
@@ -38,6 +38,6 @@
     <string name="other_output">Diğer çıkış</string>
     <string name="moving_to_watch">Saate taşınıyor…</string>
     <string name="update_channel">Güncellemeler</string>
-    <string name="update_ready">LilyTunes güncellemesi hazır</string>
+    <string name="update_ready">LilyBloom Music güncellemesi hazır</string>
     <string name="update_tap">Güncellemeyi telefonunuzdan yüklemek için dokunun.</string>
 </resources>

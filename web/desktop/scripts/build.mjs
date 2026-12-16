@@ -18,9 +18,9 @@ const extensionPackage = JSON.parse(readFileSync(new URL('../../extension/packag
 // .env.local) and the environment, the environment winning (CI sets secrets there).
 const vitePath = createRequire(`${appDir}package.json`).resolve('vite');
 const { loadEnv } = await import(pathToFileURL(vitePath).href);
-const appEnv = { ...loadEnv('production', appDir, 'LILYTUNES_'), ...process.env };
-const addonAuthUrl = (appEnv.LILYTUNES_ADDON_AUTH_URL ?? '').trim();
-if (!addonAuthUrl) console.warn('LILYTUNES_ADDON_AUTH_URL is not set (web/app/.env.local): addons that ask for LilyTunes auth won’t work in this build.');
+const appEnv = { ...loadEnv('production', appDir, 'LILYBLOOM_'), ...process.env };
+const addonAuthUrl = (appEnv.LILYBLOOM_ADDON_AUTH_URL ?? '').trim();
+if (!addonAuthUrl) console.warn('LILYBLOOM_ADDON_AUTH_URL is not set (web/app/.env.local): addons that ask for LilyBloom Music auth won’t work in this build.');
 
 if (process.argv.includes('--with-app')) {
   // web/app's own Vite, with its own config (and its check for the party server).

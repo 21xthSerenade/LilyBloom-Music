@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">Connessione…</string>
     <string name="no_phone_title">Telefono non connesso</string>
-    <string name="no_phone_body">Apri LilyTunes sul telefono e tienilo vicino all\'orologio.</string>
+    <string name="no_phone_body">Apri LilyBloom Music sul telefono e tienilo vicino all\'orologio.</string>
     <string name="retry">Riprova</string>
     <string name="nothing_playing">Nessuna riproduzione</string>
-    <string name="nothing_playing_body">Riproduci qualcosa in LilyTunes sul telefono.</string>
+    <string name="nothing_playing_body">Riproduci qualcosa in LilyBloom Music sul telefono.</string>
     <string name="resume">Riprendi</string>
     <string name="up_next">In coda</string>
     <string name="queue_empty">Niente in coda</string>
@@ -38,6 +38,6 @@
     <string name="other_output">Altra uscita</string>
     <string name="moving_to_watch">Spostamento sull\'orologio…</string>
     <string name="update_channel">Aggiornamenti</string>
-    <string name="update_ready">Aggiornamento LilyTunes pronto</string>
+    <string name="update_ready">Aggiornamento LilyBloom Music pronto</string>
     <string name="update_tap">Tocca per installare l\'aggiornamento dal telefono.</string>
 </resources>

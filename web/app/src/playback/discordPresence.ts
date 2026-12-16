@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { DiscordNowPlaying } from '@lilytunes/shared/bridge';
+import type { DiscordNowPlaying } from '@lilybloom/shared/bridge';
 import { getBridge } from '@/extension/bridge';
 import { useDiscord, useDiscordOptions } from '@/extension/useDiscord';
 import { sizedArtwork } from '@/lib/artwork';

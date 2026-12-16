@@ -6,12 +6,12 @@
 #include <cstddef>
 #include <iostream>
 
-using lilytunes::usb::IsoPacketView;
-using lilytunes::usb::packetCompleted;
-using lilytunes::usb::packetMusicBytes;
-using lilytunes::usb::packetShort;
-using lilytunes::usb::packetUnsentLength;
-using lilytunes::usb::packetUnsentOffset;
+using lilybloom::usb::IsoPacketView;
+using lilybloom::usb::packetCompleted;
+using lilybloom::usb::packetMusicBytes;
+using lilybloom::usb::packetShort;
+using lilybloom::usb::packetUnsentLength;
+using lilybloom::usb::packetUnsentOffset;
 
 // Sums packetMusicBytes over one transfer, the way the transport does.
 static std::size_t transferMusicBytes(const IsoPacketView *packets, int count, std::size_t musicBytes) {

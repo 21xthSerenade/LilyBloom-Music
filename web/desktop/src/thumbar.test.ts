@@ -156,11 +156,11 @@ describe('thumbar', () => {
     // Click all 5 buttons -> emits IPC actions to renderer.
     for (const button of lastButtons) button.click();
     expect(sent).toEqual([
-      ['lilytunes-playback:thumbar-action', 'toggleShuffle'],
-      ['lilytunes-playback:thumbar-action', 'previous'],
-      ['lilytunes-playback:thumbar-action', 'togglePlay'],
-      ['lilytunes-playback:thumbar-action', 'next'],
-      ['lilytunes-playback:thumbar-action', 'cycleRepeat'],
+      ['lilybloom-playback:thumbar-action', 'toggleShuffle'],
+      ['lilybloom-playback:thumbar-action', 'previous'],
+      ['lilybloom-playback:thumbar-action', 'togglePlay'],
+      ['lilybloom-playback:thumbar-action', 'next'],
+      ['lilybloom-playback:thumbar-action', 'cycleRepeat'],
     ]);
 
     // Re-attaches buttons on restore.

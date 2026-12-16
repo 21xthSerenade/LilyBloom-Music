@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">연결 중…</string>
     <string name="no_phone_title">휴대폰이 연결되지 않았습니다</string>
-    <string name="no_phone_body">휴대폰에서 LilyTunes를 열고 시계 가까이에 두세요.</string>
+    <string name="no_phone_body">휴대폰에서 LilyBloom Music를 열고 시계 가까이에 두세요.</string>
     <string name="retry">다시 시도</string>
     <string name="nothing_playing">재생 중이 아님</string>
-    <string name="nothing_playing_body">휴대폰의 LilyTunes에서 무언가를 재생하세요.</string>
+    <string name="nothing_playing_body">휴대폰의 LilyBloom Music에서 무언가를 재생하세요.</string>
     <string name="resume">이어서 재생</string>
     <string name="up_next">다음 곡</string>
     <string name="queue_empty">다음 곡이 없습니다</string>
@@ -38,6 +38,6 @@
     <string name="other_output">기타 출력</string>
     <string name="moving_to_watch">시계로 이동 중…</string>
     <string name="update_channel">업데이트</string>
-    <string name="update_ready">LilyTunes 업데이트 준비 완료</string>
+    <string name="update_ready">LilyBloom Music 업데이트 준비 완료</string>
     <string name="update_tap">탭하여 휴대폰에서 업데이트를 설치하세요.</string>
 </resources>

@@ -1,4 +1,4 @@
-module github.com/KabirSinghBhatia/LilyTunes/backend
+module github.com/KabirSinghBhatia/LilyBloomMusic/backend
 
 go 1.27.0
 

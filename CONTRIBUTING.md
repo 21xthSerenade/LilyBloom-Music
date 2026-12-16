@@ -1,6 +1,6 @@
-# Contributing to LilyTunes
+# Contributing to LilyBloom Music
 
-Thank you for contributing to LilyTunes. Follow these guidelines to ensure an efficient development and review process.
+Thank you for contributing to LilyBloom Music. Follow these guidelines to ensure an efficient development and review process.
 
 ## Proposing Contributions
 - Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on GitHub to outline your proposal.
@@ -51,7 +51,7 @@ Windows:
 
 Run a specific test:
 ```bash
-./gradlew testDevDebugUnitTest --tests "com.lilytunes.app.playback.audio.DirectAudioStreamingRegressionTest"
+./gradlew testDevDebugUnitTest --tests "com.lilybloom.music.playback.audio.DirectAudioStreamingRegressionTest"
 ```
 
 ## Code Quality
@@ -70,6 +70,6 @@ Distinguish clearly between source metadata, decoder format, internal DSP format
 All pull requests require review and approval by repository maintainers before merging. Maintainers review changes for correctness, architecture fit, and maintainability.
 
 ## Dependencies and Licensing
-LilyTunes is licensed under the **GNU General Public License v3.0 (GPLv3)**.
+LilyBloom Music is licensed under the **GNU General Public License v3.0 (GPLv3)**.
 
 All contributed code and dependencies must be strictly compatible with GPLv3. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, and license compliance.

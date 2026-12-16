@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">กำลังเชื่อมต่อ…</string>
     <string name="no_phone_title">โทรศัพท์ไม่ได้เชื่อมต่อ</string>
-    <string name="no_phone_body">เปิด LilyTunes บนโทรศัพท์ของคุณ และวางไว้ใกล้นาฬิกา</string>
+    <string name="no_phone_body">เปิด LilyBloom Music บนโทรศัพท์ของคุณ และวางไว้ใกล้นาฬิกา</string>
     <string name="retry">ลองอีกครั้ง</string>
     <string name="nothing_playing">ไม่ได้เล่นอยู่</string>
-    <string name="nothing_playing_body">เล่นอะไรสักอย่างใน LilyTunes บนโทรศัพท์ของคุณ</string>
+    <string name="nothing_playing_body">เล่นอะไรสักอย่างใน LilyBloom Music บนโทรศัพท์ของคุณ</string>
     <string name="resume">เล่นต่อ</string>
     <string name="up_next">ถัดไป</string>
     <string name="queue_empty">ไม่มีเพลงถัดไป</string>
@@ -38,6 +38,6 @@
     <string name="other_output">เอาต์พุตอื่น</string>
     <string name="moving_to_watch">กำลังย้ายไปที่นาฬิกา…</string>
     <string name="update_channel">อัปเดต</string>
-    <string name="update_ready">อัปเดต LilyTunes พร้อมแล้ว</string>
+    <string name="update_ready">อัปเดต LilyBloom Music พร้อมแล้ว</string>
     <string name="update_tap">แตะเพื่อติดตั้งอัปเดตจากโทรศัพท์ของคุณ</string>
 </resources>

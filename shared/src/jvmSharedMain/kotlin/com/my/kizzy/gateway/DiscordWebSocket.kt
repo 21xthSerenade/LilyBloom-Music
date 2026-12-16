@@ -16,7 +16,7 @@ import com.my.kizzy.gateway.entities.op.OpCode.PRESENCE_UPDATE
 import com.my.kizzy.gateway.entities.op.OpCode.RECONNECT
 import com.my.kizzy.gateway.entities.op.OpCode.RESUME
 import com.my.kizzy.gateway.entities.presence.Presence
-import com.lilytunes.app.data.Http
+import com.lilybloom.music.data.Http
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession

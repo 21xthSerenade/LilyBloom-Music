@@ -30,7 +30,7 @@ interface VideoState {
   activeHeight: number | null;
 }
 
-const QUALITY_KEY = 'lilytunes:video-quality';
+const QUALITY_KEY = 'lilybloom:video-quality';
 
 function storedQuality(): VideoQuality {
   const stored = localStorage.getItem(QUALITY_KEY);

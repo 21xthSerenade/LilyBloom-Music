@@ -44,10 +44,10 @@ interface UiState {
   revealVolume: () => void;
 }
 
-const BANNER_KEY = 'lilytunes:install-banner-dismissed';
-const THEME_KEY = 'lilytunes:theme';
-const FS_PANEL_KEY = 'lilytunes:fs-panel';
-const FS_THEME_KEY = 'lilytunes:fs-theme';
+const BANNER_KEY = 'lilybloom:install-banner-dismissed';
+const THEME_KEY = 'lilybloom:theme';
+const FS_PANEL_KEY = 'lilybloom:fs-panel';
+const FS_THEME_KEY = 'lilybloom:fs-theme';
 
 function readInitialFsPanel(): FullScreenPanel {
   const saved = localStorage.getItem(FS_PANEL_KEY);

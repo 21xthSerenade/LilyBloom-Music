@@ -7,7 +7,7 @@ import { lyricsGet } from '@/lyrics/http';
 import { normalized } from './apple/artistPage';
 
 export const MAX_SIGNATURE_API_URL_LENGTH = 500;
-const USER_AGENT = 'LilyTunes/1.10.0 (Desktop; +https://github.com/21xthSerenade/LilyTunes)';
+const USER_AGENT = 'LilyBloomMusic/1.10.0 (Desktop; +https://github.com/21xthSerenade/LilyBloom-Music)';
 const PAPER_LUMINANCE = 0.92;
 const SCAN_WHITE_FRACTION = 0.55;
 
@@ -51,7 +51,7 @@ export const useArtistSignatureSettings = create<{
           apiUrl: typeof patch.apiUrl === 'string' ? normalizeSignatureApiUrl(patch.apiUrl) : s.apiUrl,
         })),
     }),
-    { name: 'lilytunes:signature', version: 1 },
+    { name: 'lilybloom:signature', version: 1 },
   ),
 );
 

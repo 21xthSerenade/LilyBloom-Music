@@ -68,7 +68,7 @@ export const useAppleSettings = create<{
       setMotionQuality: (motionQuality) => set({ motionQuality }),
       hydrate: (patch) => set((state) => ({ ...state, ...patch })),
     }),
-    { name: 'lilytunes:apple', version: 1 },
+    { name: 'lilybloom:apple', version: 1 },
   ),
 );
 

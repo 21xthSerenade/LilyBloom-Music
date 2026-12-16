@@ -8,10 +8,10 @@
     <string name="more">その他</string>
     <string name="moving_to_watch">ウォッチへ移動中…</string>
     <string name="next">次へ</string>
-    <string name="no_phone_body">スマホでLilyTunesを開き、ウォッチの近くに置いてください。</string>
+    <string name="no_phone_body">スマホでLilyBloom Musicを開き、ウォッチの近くに置いてください。</string>
     <string name="no_phone_title">スマホが接続されていません</string>
     <string name="nothing_playing">再生していません</string>
-    <string name="nothing_playing_body">スマホのLilyTunesで何か再生してください。</string>
+    <string name="nothing_playing_body">スマホのLilyBloom Musicで何か再生してください。</string>
     <string name="off">オフ</string>
     <string name="on">オン</string>
     <string name="on_phone">スマホ</string>
@@ -34,7 +34,7 @@
     <string name="this_watch">このウォッチ</string>
     <string name="up_next">次に再生</string>
     <string name="update_channel">アップデート</string>
-    <string name="update_ready">LilyTunesのアップデートの準備ができました</string>
+    <string name="update_ready">LilyBloom Musicのアップデートの準備ができました</string>
     <string name="update_tap">タップしてスマホからインストールします。</string>
     <string name="usb_audio">USBオーディオ</string>
     <string name="volume">音量</string>

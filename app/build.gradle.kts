@@ -50,13 +50,13 @@ val lastfmSecret: String = (
 val listenTogetherServer: String = (
     localProps.getProperty("LISTEN_TOGETHER_SERVER")
         ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://lilytunes-listen-together.onrender.com"
+        ?: "https://lilybloom-listen-together.onrender.com"
     ).trim().trimEnd('/')
 
 /*
  * The service that checks this app's hardware key attestation and issues addon
  * tokens. See AddonAuth. Set ADDON_AUTH_SERVER in local.properties (CI: the
- * ADDON_AUTH_SERVER secret); left out, addons that ask for LilyTunes auth don't
+ * ADDON_AUTH_SERVER secret); left out, addons that ask for LilyBloom Music auth don't
  * work in the build. A fork that points this at its own server gains nothing:
  * addons only trust tokens signed by the official service's key.
  */
@@ -66,14 +66,14 @@ val addonAuthServer: String = (
         ?: ""
     ).trim().trimEnd('/')
 if (addonAuthServer.isEmpty()) {
-    logger.warn("ADDON_AUTH_SERVER is not set (local.properties): addons that ask for LilyTunes auth won't work in this build.")
+    logger.warn("ADDON_AUTH_SERVER is not set (local.properties): addons that ask for LilyBloom Music auth won't work in this build.")
 }
 
 // See the root build.gradle.kts: one version for the phone and its watch app.
-val betaSuffix = rootProject.extra["lilytunesBetaSuffix"] as String
+val betaSuffix = rootProject.extra["lilybloomBetaSuffix"] as String
 
 android {
-    namespace = "com.lilytunes.app"
+    namespace = "com.lilybloom.music"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
     compileSdk = 37
 
@@ -86,13 +86,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.lilytunes.app"
+        applicationId = "com.lilybloom.music"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        versionCode = rootProject.extra["lilytunesVersionCode"] as Int
-        versionName = rootProject.extra["lilytunesVersionName"] as String
+        versionCode = rootProject.extra["lilybloomVersionCode"] as Int
+        versionName = rootProject.extra["lilybloomVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -112,7 +112,7 @@ android {
         // Which release assets are this app's: the phone and TV APKs ship in
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"LilyTunes-\"")
+        buildConfigField("String", "UPDATE_APK_PREFIX", "\"LilyBloom-Music-\"")
     }
 
     splits {
@@ -144,8 +144,8 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.dev.lilytunes"
-            resValue("string", "app_name", "LilyTunes Dev")
+            applicationId = "com.dev.lilybloom"
+            resValue("string", "app_name", "LilyBloom Music Dev")
         }
         create("prod") {
             dimension = "env"
@@ -384,7 +384,7 @@ dependencies {
     // a camera scanner and an Activity with it, and nothing here reads a code —
     // a party is joined by tapping somebody else's link or typing six
     // characters. This produces the bit matrix; the drawing is ours, in
-    // [com.lilytunes.app.ui.components.QrCode], so the result is styled like
+    // [com.lilybloom.music.ui.components.QrCode], so the result is styled like
     // the rest of the app rather than a stock black-and-white bitmap.
     implementation("com.google.zxing:core:3.5.3")
 
@@ -451,25 +451,25 @@ dependencies {
     // ---- Casting: Google Cast sender + the route discovery it sits on ----
     // The framework and the router only. media3-cast is left out on purpose:
     // its CastPlayer hands the receiver whatever URI a MediaItem carries, and
-    // ours are `lilytunes://` addresses that only the service's resolver can
-    // turn into a real stream — see [com.lilytunes.app.playback.cast.CastPlayback].
+    // ours are `lilybloom://` addresses that only the service's resolver can
+    // turn into a real stream — see [com.lilybloom.music.playback.cast.CastPlayback].
     implementation("com.google.android.gms:play-services-cast-framework:22.2.0")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
 
     // ---- The watch app (wearos/): Data Layer state out, commands in ----
-    // See com.lilytunes.app.wear.WearBridge. Rides on the Play services base
+    // See com.lilybloom.music.wear.WearBridge. Rides on the Play services base
     // the Cast framework already brings, so it adds very little.
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
 
     // ---- Google Drive backup: the device's own Google sign-in ----
-    // See com.lilytunes.app.data.backup.DriveAuth. Only the authorization
+    // See com.lilybloom.music.data.backup.DriveAuth. Only the authorization
     // client: Drive itself is three REST calls over OkHttp, which is far
     // lighter than the google-api-services-drive client and its HTTP stack.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     // Opens the watch app after an update, so its install prompt is on screen.
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
 
-    // ---- "LilyTunes for Wear OS": the first install onto a watch ----
+    // ---- "LilyBloom Music for Wear OS": the first install onto a watch ----
     // Without the Play Store only ADB can install on a watch, so this phone is
     // the ADB client, over the watch's Wireless debugging — see WatchInstaller.
     // GPL-3.0/Apache-2.0 dual-licensed. Its own BouncyCastle (jdk15to18) is the
@@ -516,10 +516,10 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
             .drop(1)
             .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[1] == "device" }?.get(0) }
         serials.forEach { serial ->
-            logger.lifecycle("verifyDevInstall: compiling com.dev.lilytunes on $serial")
+            logger.lifecycle("verifyDevInstall: compiling com.dev.lilybloom on $serial")
             ProcessBuilder(
                 adbPath, "-s", serial, "shell", "cmd", "package", "compile",
-                "-m", "verify", "-f", "com.dev.lilytunes",
+                "-m", "verify", "-f", "com.dev.lilybloom",
             ).inheritIO().start().waitFor()
         }
     }
@@ -527,7 +527,7 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
 tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(verifyDevInstall) }
 
 /*
- * The watch app rides inside the phone app, so "LilyTunes for Wear OS" in
+ * The watch app rides inside the phone app, so "LilyBloom Music for Wear OS" in
  * Settings can put it on a watch — or update it — with no computer involved.
  *
  * Each phone variant carries the watch build of the same flavor *and* build
@@ -536,7 +536,7 @@ tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(veri
  * all. A SHA-256 travels with it, so the phone can tell the watch's build from
  * the one it carries even when the version numbers match.
  *
- * Costs a watch build per phone build; -Plilytunes.bundleWear=false skips it
+ * Costs a watch build per phone build; -Plilybloom.bundleWear=false skips it
  * for a quick local iteration (Settings then offers no install).
  */
 abstract class BundleWearApk : DefaultTask() {
@@ -553,7 +553,7 @@ abstract class BundleWearApk : DefaultTask() {
         out.mkdirs()
         val apk = apks.asFileTree.matching { include("*.apk") }.files.singleOrNull()
             ?: throw GradleException("Expected exactly one watch APK in ${apks.files}")
-        val target = out.resolve("LilyTunesWear.apk")
+        val target = out.resolve("LilyBloomWear.apk")
         apk.copyTo(target, overwrite = true)
         val digest = MessageDigest.getInstance("SHA-256")
         target.inputStream().use { input ->
@@ -564,11 +564,11 @@ abstract class BundleWearApk : DefaultTask() {
                 digest.update(buffer, 0, read)
             }
         }
-        out.resolve("LilyTunesWear.sha256").writeText(digest.digest().joinToString("") { "%02x".format(it) })
+        out.resolve("LilyBloomWear.sha256").writeText(digest.digest().joinToString("") { "%02x".format(it) })
     }
 }
 
-if (providers.gradleProperty("lilytunes.bundleWear").orNull != "false" && findProject(":wearos") != null) {
+if (providers.gradleProperty("lilybloom.bundleWear").orNull != "false" && findProject(":wearos") != null) {
     androidComponents.onVariants { variant ->
         val flavor = variant.productFlavors.firstOrNull { it.first == "env" }?.second ?: return@onVariants
         val type = variant.buildType ?: return@onVariants

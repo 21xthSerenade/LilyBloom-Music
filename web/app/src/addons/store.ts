@@ -20,8 +20,8 @@ export interface AddonConfig {
   /** The manifest's `quality` choices as it last said, and the user's pick (null: the first). */
   qualityOptions: AddonQualityOption[];
   pickedQuality: string | null;
-  /** The manifest's `lilytunesAuth` as it last said; null until read, false for an outdated addon. */
-  lilytunesAuth: boolean | null;
+  /** The manifest's `lilybloomAuth` as it last said; null until read, false for an outdated addon. */
+  lilybloomAuth: boolean | null;
 }
 
 export type AddonHealth =
@@ -31,7 +31,7 @@ export type AddonHealth =
   /** Down for now; still used, and asked again next track. */
   | { kind: 'unreachable'; reason: string };
 
-const SETTINGS_KEY = 'lilytunes:addons';
+const SETTINGS_KEY = 'lilybloom:addons';
 
 interface AddonsState {
   loaded: boolean;
@@ -156,7 +156,7 @@ export function ensureAddonsLoaded(): Promise<void> {
                 enabled: s.enabled !== false,
                 qualityOptions: Array.isArray(s.qualityOptions) ? s.qualityOptions : [],
                 pickedQuality: s.pickedQuality ?? null,
-                lilytunesAuth: s.lilytunesAuth ?? null,
+                lilybloomAuth: s.lilybloomAuth ?? null,
               },
             ]
           : [];
@@ -217,9 +217,9 @@ export function recordPolicy(id: string, manifest: AddonManifest | null): void {
   const current = addonById(id);
   if (!current) return;
   const options = manifest ? qualityOptions(manifest) : current.qualityOptions;
-  const auth = manifest ? manifest.requiresLilyTunesAuth : false;
-  if (current.lilytunesAuth === auth && JSON.stringify(current.qualityOptions) === JSON.stringify(options)) return;
-  addonsEditor.update({ ...current, qualityOptions: options, lilytunesAuth: auth });
+  const auth = manifest ? manifest.requiresLilyBloomAuth : false;
+  if (current.lilybloomAuth === auth && JSON.stringify(current.qualityOptions) === JSON.stringify(options)) return;
+  addonsEditor.update({ ...current, qualityOptions: options, lilybloomAuth: auth });
 }
 
 // ── Adding: what is at a URL ──────────────────────────────────────────────────
@@ -235,7 +235,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   try {
     parsed = new URL(raw.trim());
   } catch {
-    throw new AddonRejected('That is not a web address LilyTunes can open');
+    throw new AddonRejected('That is not a web address LilyBloom Music can open');
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new AddonRejected('Addons are reached over HTTP(S)');
   const base = normalizeBase(raw);
@@ -250,7 +250,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
       qualityOptions: options,
       // The address may now name a different addon, whose list this pick was never on.
       pickedQuality: options.some((o) => o.value === existing?.pickedQuality) ? existing!.pickedQuality : null,
-      lilytunesAuth: manifest.requiresLilyTunesAuth,
+      lilybloomAuth: manifest.requiresLilyBloomAuth,
     };
   };
 
@@ -273,7 +273,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   try {
     await probe.probeSearch();
     trackLog.d(`addons: ${redact(base)} has no manifest, but /search answered`);
-    return { ...fromManifest({ id: base, name: '', version: '', resources: ['search', 'stream'], settings: [], downloadsAllowed: true, requiresLilyTunesAuth: false }), lilytunesAuth: false };
+    return { ...fromManifest({ id: base, name: '', version: '', resources: ['search', 'stream'], settings: [], downloadsAllowed: true, requiresLilyBloomAuth: false }), lilybloomAuth: false };
   } catch {
     // The manifest's failure says more than the probe's.
   }
@@ -310,7 +310,7 @@ export async function checkHealth(source: AddonConfig): Promise<AddonHealth> {
   try {
     const manifest = await client.manifest();
     recordPolicy(source.id, manifest);
-    if (manifest.requiresLilyTunesAuth) {
+    if (manifest.requiresLilyBloomAuth) {
       try {
         await client.checkAuth();
       } catch (error) {

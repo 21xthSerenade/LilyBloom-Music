@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LilyTunes"
+rootProject.name = "LilyBloom Music"
 include(":shared")
 include(":sharedUi")
 

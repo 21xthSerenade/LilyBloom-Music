@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KabirSinghBhatia/LilyTunes/backend/codes"
-	"github.com/KabirSinghBhatia/LilyTunes/backend/config"
+	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/codes"
+	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/config"
 )
 
 func TestCodeNormalisation(t *testing.T) {

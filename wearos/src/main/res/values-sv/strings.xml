@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">Ansluter…</string>
     <string name="no_phone_title">Telefonen är inte ansluten</string>
-    <string name="no_phone_body">Öppna LilyTunes på din telefon och håll den nära klockan.</string>
+    <string name="no_phone_body">Öppna LilyBloom Music på din telefon och håll den nära klockan.</string>
     <string name="retry">Försök igen</string>
     <string name="nothing_playing">Spelas inte</string>
-    <string name="nothing_playing_body">Spela något i LilyTunes på din telefon.</string>
+    <string name="nothing_playing_body">Spela något i LilyBloom Music på din telefon.</string>
     <string name="resume">Återuppta</string>
     <string name="up_next">Nästa</string>
     <string name="queue_empty">Inget kommer härnäst</string>
@@ -38,6 +38,6 @@
     <string name="other_output">Annan ljudutgång</string>
     <string name="moving_to_watch">Flyttar till klockan…</string>
     <string name="update_channel">Uppdateringar</string>
-    <string name="update_ready">LilyTunes-uppdatering klar</string>
+    <string name="update_ready">LilyBloom Music-uppdatering klar</string>
     <string name="update_tap">Tryck för att installera uppdateringen från din telefon.</string>
 </resources>

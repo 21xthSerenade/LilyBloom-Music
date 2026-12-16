@@ -2,21 +2,21 @@
 # only a trusted controller such as Android Auto may bind the library session, so the generator
 # can't record it. Without these rules the car path is only precompiled while a blanket
 # wildcard profile is in place.
-HSPLcom/lilytunes/app/playback/PlaybackService$MediaLibraryCallback;->**(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService$MediaLibraryCallback$*;->**(**)**
-HSPLcom/lilytunes/app/playback/CarArtwork;->**(**)**
-HSPLcom/lilytunes/app/playback/CarArtworkProvider;->**(**)**
-HSPLcom/lilytunes/app/playback/ShortLivedCache;->**(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*forCar*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*withInlineCovers*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*createFolderItem*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*createGridPlaylistItem*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*createInfoItem*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*loadFailedItem*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*autoBrowseItems*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*browsePage*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*fetchBrowsePage*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*browseItemToGridItem*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*buildContentStyleBundle*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*playableStyleFor*(**)**
-HSPLcom/lilytunes/app/playback/PlaybackService;->*paginate*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService$MediaLibraryCallback;->**(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService$MediaLibraryCallback$*;->**(**)**
+HSPLcom/lilybloom/music/playback/CarArtwork;->**(**)**
+HSPLcom/lilybloom/music/playback/CarArtworkProvider;->**(**)**
+HSPLcom/lilybloom/music/playback/ShortLivedCache;->**(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*forCar*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*withInlineCovers*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*createFolderItem*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*createGridPlaylistItem*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*createInfoItem*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*loadFailedItem*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*autoBrowseItems*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*browsePage*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*fetchBrowsePage*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*browseItemToGridItem*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*buildContentStyleBundle*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*playableStyleFor*(**)**
+HSPLcom/lilybloom/music/playback/PlaybackService;->*paginate*(**)**

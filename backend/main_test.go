@@ -13,10 +13,10 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/KabirSinghBhatia/LilyTunes/backend/clock"
-	"github.com/KabirSinghBhatia/LilyTunes/backend/config"
-	"github.com/KabirSinghBhatia/LilyTunes/backend/presence"
-	"github.com/KabirSinghBhatia/LilyTunes/backend/protocol"
+	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/clock"
+	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/config"
+	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/presence"
+	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/protocol"
 )
 
 func setupTestServer() *httptest.Server {
@@ -504,7 +504,7 @@ func TestInviteLanding(t *testing.T) {
 	_, _ = buf.ReadFrom(resActive.Body)
 	content := buf.String()
 
-	expectedDeepLinkPrefix := "lilytunes://party/" + code
+	expectedDeepLinkPrefix := "lilybloom://party/" + code
 	if !strings.Contains(content, expectedDeepLinkPrefix) {
 		t.Errorf("Expected HTML content to contain deep link %s", expectedDeepLinkPrefix)
 	}

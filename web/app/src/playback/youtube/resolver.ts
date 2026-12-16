@@ -114,8 +114,8 @@ export function excludeClient(videoId: string, client: PlayerClientName, why: st
   entries.set(client, Date.now() + EXCLUDE_MS);
 }
 
-/** Debug override (Debug page): localStorage "lilytunes:debug:clients" = "YTMUSIC,WEB". */
-export const DEBUG_CLIENTS_KEY = 'lilytunes:debug:clients';
+/** Debug override (Debug page): localStorage "lilybloom:debug:clients" = "YTMUSIC,WEB". */
+export const DEBUG_CLIENTS_KEY = 'lilybloom:debug:clients';
 
 function clientOrder(): readonly PlayerClientName[] {
   const forced = localStorage.getItem(DEBUG_CLIENTS_KEY)

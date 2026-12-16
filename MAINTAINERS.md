@@ -1,6 +1,6 @@
 # Maintainers
 
-This document lists the maintainers responsible for LilyTunes.
+This document lists the maintainers responsible for LilyBloom Music.
 
 | Maintainer | GitHub | Responsibilities |
 |---|---|---|

@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // The extension trusts https://lilytunes.in only (web/extension/site.config.ts),
+      // The extension trusts https://github.com/21xthSerenade/LilyBloom-Music only (web/extension/site.config.ts),
       // so www goes there before anything loads, keeping its path and query.
-      if (location.hostname === 'www.lilytunes.in') location.replace('https://lilytunes.in' + location.pathname + location.search + location.hash);
+      if (location.hostname === 'www.lilybloom.in') location.replace('https://github.com/21xthSerenade/LilyBloom-Music' + location.pathname + location.search + location.hash);
       try {
-        var t = localStorage.getItem('lilytunes:theme');
+        var t = localStorage.getItem('lilybloom:theme');
         // Dark unless the listener chose otherwise; "system" follows the OS.
         if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         else if (t !== 'light') t = 'dark';
@@ -18,7 +18,7 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <title>LilyTunes</title>
+    <title>LilyBloom Music</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- DM Sans is the app's typeface (web/docs/apple-music-dom.md, "Font"). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { errorResponse, isBridgeRequest, type BridgeEvent, type Capability } from '@lilytunes/shared/bridge';
+import { errorResponse, isBridgeRequest, type BridgeEvent, type Capability } from '@lilybloom/shared/bridge';
 import { handleAddonRequest, isAddonRequest, mediaScheme, serveAddonMedia } from './addons';
 import * as discord from '../../extension/lib/discord';
 import { createCookieWatcher, createDispatcher } from '../../extension/lib/dispatch';
@@ -23,7 +23,7 @@ import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, 
 
 
 /**
- * LilyTunes's desktop app: the web player (web/app's build) in a window, with
+ * LilyBloom Music's desktop app: the web player (web/app's build) in a window, with
  * the companion extension's work done here instead of in a browser
  * extension. The page finds it as it finds the Firefox extension, through
  * window messages (preload.ts relays them over IPC), so the site's code is
@@ -31,7 +31,7 @@ import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, 
  */
 
 const APP_SCHEME = 'app';
-const APP_ORIGIN = `${APP_SCHEME}://lilytunes`;
+const APP_ORIGIN = `${APP_SCHEME}://lilybloom`;
 const DEV_ORIGIN = 'http://localhost:5173';
 const DEV = process.argv.includes('--dev');
 const PAGE_ORIGIN = DEV ? DEV_ORIGIN : APP_ORIGIN;
@@ -71,7 +71,7 @@ let thumbar: ThumbarController | null = null;
 
 // ---- The site, from the app's own files ------------------------------------------
 
-/** app://lilytunes/<path> → renderer/<path>; anything that isn't a file is the SPA's index.html. */
+/** app://lilybloom/<path> → renderer/<path>; anything that isn't a file is the SPA's index.html. */
 function serveRenderer(): void {
   protocol.handle(APP_SCHEME, (request) => {
     const { pathname } = new URL(request.url);
@@ -98,7 +98,7 @@ function originOf(url: string | undefined): string | null {
   }
 }
 
-/** LilyTunes's Listen Together and presence API, on whichever server the user picked. */
+/** LilyBloom Music's Listen Together and presence API, on whichever server the user picked. */
 const PARTY_PATH = /^\/(api\/(time|parties|presence|stats\/live)|ws\/parties)(\/|$)/;
 
 function isPartyRequest(request: RequestContext): boolean {
@@ -170,7 +170,7 @@ const CAPABILITIES: Capability[] = [
 ];
 
 function broadcast(event: BridgeEvent): void {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lilytunes-bridge:event', event);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lilybloom-bridge:event', event);
 }
 
 const dispatch = createDispatcher({
@@ -187,9 +187,9 @@ function fromPage(event: { sender: Electron.WebContents; senderFrame?: Electron.
 }
 
 function serveBridge(): void {
-  ipcMain.handle('lilytunes-bridge:call', async (event, message: unknown) => {
+  ipcMain.handle('lilybloom-bridge:call', async (event, message: unknown) => {
     if (!isBridgeRequest(message)) return null;
-    if (!fromPage(event)) return errorResponse(message.id, 'forbidden', 'Only the LilyTunes page may use the bridge.');
+    if (!fromPage(event)) return errorResponse(message.id, 'forbidden', 'Only the LilyBloom Music page may use the bridge.');
     return (isAddonRequest(message) ? handleAddonRequest(message) : dispatch(message)).catch((error: unknown) => errorResponse(message.id, 'internal', String(error)));
   });
 
@@ -212,10 +212,10 @@ function serveBridge(): void {
       // The extension's connect page asks for discord.com and then reads the
       // session; a desktop app has nothing to ask, so it goes straight on.
       if (path.startsWith('/discord.html')) {
-        discord.connectFromTab(() => {}).catch((error: unknown) => console.warn('LilyTunes: connecting Discord failed', error));
+        discord.connectFromTab(() => {}).catch((error: unknown) => console.warn('LilyBloom Music: connecting Discord failed', error));
         return;
       }
-      console.warn(`LilyTunes: no desktop page for ${EXTENSION_ORIGIN}${path}`);
+      console.warn(`LilyBloom Music: no desktop page for ${EXTENSION_ORIGIN}${path}`);
     },
   });
 }
@@ -228,7 +228,7 @@ function createMainWindow(): void {
     height: 820,
     minWidth: 760,
     minHeight: 560,
-    title: 'LilyTunes',
+    title: 'LilyBloom Music',
     show: false,
     backgroundColor: '#000000',
     autoHideMenuBar: true,
@@ -256,7 +256,7 @@ function createMainWindow(): void {
   // the state the button itself enters and exits.
   const broadcastWindowState = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.webContents.send('lilytunes-desktop:window-state', {
+    mainWindow.webContents.send('lilybloom-desktop:window-state', {
       maximized: mainWindow.isMaximized(),
       fullscreen: mainWindow.isFullScreen(),
     });
@@ -297,7 +297,7 @@ function createMainWindow(): void {
   if (DEV) mainWindow.webContents.openDevTools({ mode: 'detach' });
 }
 
-/** Brings the window back: from the tray, the dock, or launching LilyTunes again. */
+/** Brings the window back: from the tray, the dock, or launching LilyBloom Music again. */
 function showMainWindow(): void {
   if (!mainWindow) return createMainWindow();
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -310,8 +310,8 @@ app.on('second-instance', showMainWindow);
 /** The page's Settings → Desktop section (web/app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
   const update = await setUpTray(() => mainWindow, createMainWindow);
-  ipcMain.handle('lilytunes-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
-  ipcMain.handle('lilytunes-desktop:set-settings', (event, change: unknown) =>
+  ipcMain.handle('lilybloom-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
+  ipcMain.handle('lilybloom-desktop:set-settings', (event, change: unknown) =>
     fromPage(event) && change && typeof change === 'object' ? update(change) : null,
   );
 }
@@ -325,38 +325,38 @@ app.whenReady().then(async () => {
   await serveDesktopSettings();
 
   // The app's own folder in the user's Music directory, and its JSON config.
-  ipcMain.handle('lilytunes-app:get-root', (event) => (fromPage(event) ? ensureAppFolders() : null));
-  ipcMain.handle('lilytunes-downloads:save', (event, name: unknown, extension: unknown, bytes: unknown) =>
+  ipcMain.handle('lilybloom-app:get-root', (event) => (fromPage(event) ? ensureAppFolders() : null));
+  ipcMain.handle('lilybloom-downloads:save', (event, name: unknown, extension: unknown, bytes: unknown) =>
     fromPage(event) ? saveDownload(name, extension, bytes) : null,
   );
-  ipcMain.handle('lilytunes-downloads:reveal', (event, path: unknown) => (fromPage(event) ? revealDownload(path) : false));
-  ipcMain.handle('lilytunes-config:get', (event) => (fromPage(event) ? configGet() : null));
-  ipcMain.handle('lilytunes-config:set', (event, patch: unknown) => {
+  ipcMain.handle('lilybloom-downloads:reveal', (event, path: unknown) => (fromPage(event) ? revealDownload(path) : false));
+  ipcMain.handle('lilybloom-config:get', (event) => (fromPage(event) ? configGet() : null));
+  ipcMain.handle('lilybloom-config:set', (event, patch: unknown) => {
     if (!fromPage(event)) return null;
     if (patch && typeof patch === 'object' && !Array.isArray(patch)) configSet(patch as Record<string, unknown>);
     return configGet();
   });
 
   // Dedicated config/playback.json for resuming the last played song and its timestamp.
-  ipcMain.handle('lilytunes-playback:get', (event) => (fromPage(event) ? playbackGet() : null));
-  ipcMain.handle('lilytunes-playback:set', (event, state: unknown) => (fromPage(event) ? playbackSet(state) : null));
-  ipcMain.on('lilytunes-playback:save-now', (event, state: unknown) => {
+  ipcMain.handle('lilybloom-playback:get', (event) => (fromPage(event) ? playbackGet() : null));
+  ipcMain.handle('lilybloom-playback:set', (event, state: unknown) => (fromPage(event) ? playbackSet(state) : null));
+  ipcMain.on('lilybloom-playback:save-now', (event, state: unknown) => {
     if (fromPage(event)) playbackSaveNow(state);
   });
 
   // Windows taskbar hover controls (Previous / Play-Pause / Next).
   thumbar = setUpThumbar(() => mainWindow);
-  ipcMain.on('lilytunes-playback:thumbar', (event, state: unknown) => {
+  ipcMain.on('lilybloom-playback:thumbar', (event, state: unknown) => {
     if (fromPage(event)) thumbar?.update(state);
   });
 
   // Window full screen, backed by the OS (Windows API) rather than the page's
   // document.fullscreenElement, so it remembers and restores the windowed bounds.
-  ipcMain.handle('lilytunes-window:state', (event) => (!fromPage(event) ? null : {
+  ipcMain.handle('lilybloom-window:state', (event) => (!fromPage(event) ? null : {
     maximized: mainWindow?.isMaximized() ?? false,
     fullscreen: mainWindow?.isFullScreen() ?? false,
   }));
-  ipcMain.handle('lilytunes-window:set-fullscreen', (event, on: unknown) => {
+  ipcMain.handle('lilybloom-window:set-fullscreen', (event, on: unknown) => {
     if (!fromPage(event) || !mainWindow) return null;
     mainWindow.setFullScreen(!!on);
     return mainWindow.isFullScreen();

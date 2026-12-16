@@ -1,4 +1,4 @@
-import type { YtAccount, YtAuthState, YtChannel } from '@lilytunes/shared/bridge';
+import type { YtAccount, YtAuthState, YtChannel } from '@lilybloom/shared/bridge';
 import { installExtensionFetchRule } from './rules';
 
 /**
@@ -297,7 +297,7 @@ async function readAccounts(): Promise<{ list: StoredAccount[]; webIndex: string
   }
   if (!list.length) {
     problem = results[Number(webIndex ?? 0)]?.why ?? results[0]?.why ?? 'no signed-in Google account found';
-    console.warn(`LilyTunes: no YouTube account found: ${problem}`);
+    console.warn(`LilyBloom Music: no YouTube account found: ${problem}`);
   }
   return { list, webIndex };
 }

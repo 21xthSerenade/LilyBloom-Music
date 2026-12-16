@@ -1,4 +1,4 @@
-import type { Bridge, DetectedExtension } from '@lilytunes/shared/bridge';
+import type { Bridge, DetectedExtension } from '@lilybloom/shared/bridge';
 import { queryClient } from '@/lib/queryClient';
 import { extensionQueryKey } from './useExtension';
 

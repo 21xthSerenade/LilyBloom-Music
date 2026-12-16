@@ -104,8 +104,8 @@ export class PartyError extends Error {
 
 // ---- Settings: the server, a nickname -------------------------------------------------
 
-const SETTINGS_KEY = 'lilytunes:party';
-const SESSION_KEY = 'lilytunes:party-session';
+const SETTINGS_KEY = 'lilybloom:party';
+const SESSION_KEY = 'lilybloom:party-session';
 
 interface Settings {
   customServer: string;
@@ -124,7 +124,7 @@ export function savePartySettings(change: Partial<Settings>): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...partySettings(), ...change }));
 }
 
-/** The server parties are made on: the custom one if set, else LilyTunes's. */
+/** The server parties are made on: the custom one if set, else LilyBloom Music's. */
 export function idleServer(): string {
   return sanitizeServerUrl(partySettings().customServer) ?? DEFAULT_SERVER;
 }
@@ -136,10 +136,10 @@ let server: string | null = null;
 export const clock = new ServerClock();
 
 function deviceId(): string {
-  let id = localStorage.getItem('lilytunes:deviceId');
+  let id = localStorage.getItem('lilybloom:deviceId');
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem('lilytunes:deviceId', id);
+    localStorage.setItem('lilybloom:deviceId', id);
   }
   return id;
 }
@@ -307,7 +307,7 @@ export function partyServer(): string | null {
 
 // ---- Recent kicks (a door that stays shut on this device for a day) ------------------------
 
-const KICKS_KEY = 'lilytunes:party-kicked';
+const KICKS_KEY = 'lilybloom:party-kicked';
 
 function recentKicks(): Record<string, number> {
   try {
@@ -413,7 +413,7 @@ function connect(): void {
     const { code } = useParty.getState();
     if (id !== loopId || !code || !token || !server) return;
     useParty.setState({ connection: 'connecting' });
-    const ws = new WebSocket(`${server.replace(/^http/, 'ws')}/ws/parties/${code}`, ['lilytunes.v1', `lilytunes.token.${token}`]);
+    const ws = new WebSocket(`${server.replace(/^http/, 'ws')}/ws/parties/${code}`, ['lilybloom.v1', `lilybloom.token.${token}`]);
     socket = ws;
     let opened = false;
     ws.onopen = () => {

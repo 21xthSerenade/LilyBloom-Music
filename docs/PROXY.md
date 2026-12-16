@@ -1,12 +1,12 @@
 # Proxy support
 
-LilyTunes can send its HTTP and HTTPS traffic through an HTTP or SOCKS5 proxy.
+LilyBloom Music can send its HTTP and HTTPS traffic through an HTTP or SOCKS5 proxy.
 The setting is under **Settings → Network → Proxy**. A per-source override is
 available from each user-added addon's row on **Settings → Sources**.
 
 ## What is routed
 
-The app uses one OkHttp client, [`Http.client`](../shared/src/jvmSharedMain/kotlin/com/lilytunes/app/data/Http.kt),
+The app uses one OkHttp client, [`Http.client`](../shared/src/jvmSharedMain/kotlin/com/lilybloom/music/data/Http.kt),
 and every network path that matters derives from it:
 
 - addon manifest, search, metadata and stream requests;
@@ -98,7 +98,7 @@ redact credentials from `toString()` so an accidental log line cannot leak them.
 ## Testing
 
 The proxy model, routing table and tester have JVM tests under
-`shared/src/jvmTest/kotlin/com/lilytunes/app/data/proxy/`. They cover:
+`shared/src/jvmTest/kotlin/com/lilybloom/music/data/proxy/`. They cover:
 
 - hostname and port validation, including IPv4 and IPv6 literals;
 - global, inherit, direct and custom routing;

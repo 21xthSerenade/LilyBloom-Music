@@ -1,11 +1,11 @@
 // Ported from Kira (src/streaming/ShakaPlayerAdapter.ts),
 // https://github.com/LuanRT/kira, MIT License, Copyright (c) LuanRT.
-// Kira targets the published googlevideo 4.x API, which is what LilyTunes
+// Kira targets the published googlevideo 4.x API, which is what LilyBloom Music
 // installs; googlevideo's own example already follows its unreleased head.
 //
 // Kept as close to the original as possible (build prompt §0: port first,
-// simplify on evidence). Changes: Shaka's compiled build, LilyTunes's
-// helpers, no ytc-bridge proxy for DRM license requests (LilyTunes never plays
+// simplify on evidence). Changes: Shaka's compiled build, LilyBloom Music's
+// helpers, no ytc-bridge proxy for DRM license requests (LilyBloom Music never plays
 // DRM content), and the non-null assertions strict TypeScript needs.
 
 import shaka from 'shaka-player/dist/shaka-player.compiled';

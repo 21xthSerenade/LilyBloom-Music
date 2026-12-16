@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">कनेक्ट हो रहा है…</string>
     <string name="no_phone_title">फ़ोन कनेक्ट नहीं है</string>
-    <string name="no_phone_body">अपने फ़ोन पर LilyTunes खोलें और उसे अपनी घड़ी के पास रखें।</string>
+    <string name="no_phone_body">अपने फ़ोन पर LilyBloom Music खोलें और उसे अपनी घड़ी के पास रखें।</string>
     <string name="retry">फिर कोशिश करें</string>
     <string name="nothing_playing">नहीं चल रहा है</string>
-    <string name="nothing_playing_body">अपने फ़ोन पर LilyTunes में कुछ चलाएँ।</string>
+    <string name="nothing_playing_body">अपने फ़ोन पर LilyBloom Music में कुछ चलाएँ।</string>
     <string name="resume">फिर से शुरू करें</string>
     <string name="up_next">आगे आने वाला</string>
     <string name="queue_empty">आगे कुछ नहीं है</string>
@@ -38,6 +38,6 @@
     <string name="other_output">अन्य आउटपुट</string>
     <string name="moving_to_watch">घड़ी पर ले जाया जा रहा है…</string>
     <string name="update_channel">अपडेट</string>
-    <string name="update_ready">LilyTunes अपडेट तैयार है</string>
+    <string name="update_ready">LilyBloom Music अपडेट तैयार है</string>
     <string name="update_tap">अपने फ़ोन से अपडेट इंस्टॉल करने के लिए टैप करें।</string>
 </resources>

@@ -8,7 +8,7 @@ import {
   type BridgeResponse,
   type BrowserFamily,
   type Capability,
-} from '@lilytunes/shared/bridge';
+} from '@lilybloom/shared/bridge';
 import * as discord from './discord';
 import { grantedOrigins, lyricsFetch, requestOrigins } from './lyricsFetch';
 import * as spotify from './spotify';
@@ -165,7 +165,7 @@ export function createCookieWatcher(broadcast: (event: BridgeEvent) => void): (c
         spotify
           .authState()
           .then((data) => broadcast({ event: 'spotify.authState', data }))
-          .catch((error: unknown) => console.warn('LilyTunes: reading the Spotify session failed', error));
+          .catch((error: unknown) => console.warn('LilyBloom Music: reading the Spotify session failed', error));
       }, 1000);
       return;
     }
@@ -175,7 +175,7 @@ export function createCookieWatcher(broadcast: (event: BridgeEvent) => void): (c
     cookieTimer = setTimeout(() => {
       authState(true)
         .then((data) => broadcast({ event: 'yt.authState', data }))
-        .catch((error: unknown) => console.warn('LilyTunes: reading the YouTube session failed', error));
+        .catch((error: unknown) => console.warn('LilyBloom Music: reading the YouTube session failed', error));
     }, 1000);
   };
 }

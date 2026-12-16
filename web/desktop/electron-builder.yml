@@ -1,8 +1,8 @@
-# LilyTunes desktop: Windows (NSIS installer), macOS (DMG, Apple silicon and
+# LilyBloom Music desktop: Windows (NSIS installer), macOS (DMG, Apple silicon and
 # Intel) and Linux (AppImage and .deb). Built in CI by
 # .github/workflows/desktop.yml, one runner per OS.
-appId: in.lilytunes.desktop
-productName: LilyTunes
+appId: in.lilybloom.desktop
+productName: LilyBloom Music
 copyright: Copyright © Kushagra Singh
 directories:
   output: release
@@ -41,8 +41,8 @@ mac:
   gatekeeperAssess: false
 
 linux:
-  # The package name (@lilytunes/desktop) can't name a file; Linux programs are lowercase.
-  executableName: lilytunes
+  # The package name (@lilybloom/desktop) can't name a file; Linux programs are lowercase.
+  executableName: lilybloom
   category: AudioVideo;Audio;Player
   maintainer: Kushagra Singh
   synopsis: Music player for YouTube Music

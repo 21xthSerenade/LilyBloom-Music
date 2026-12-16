@@ -21,7 +21,7 @@ const (
 	Browser
 )
 
-// ParsePlatform accepts only the platforms LilyTunes ships on.
+// ParsePlatform accepts only the platforms LilyBloom Music ships on.
 func ParsePlatform(s string) (Platform, bool) {
 	switch s {
 	case "android":

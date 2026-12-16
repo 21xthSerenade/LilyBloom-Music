@@ -12,11 +12,11 @@ export interface TrackTags {
   album?: string;
 }
 
-// LilyTunes: 8 records music videos, 7 widens the vocal mask to the loop searches, 6 adds Beat This! (re-exported), 5 the vocal mask; 3 since the gap-tolerant fitGrid (beatgrid.ts) and the head/tail
+// LilyBloom Music: 8 records music videos, 7 widens the vocal mask to the loop searches, 6 adds Beat This! (re-exported), 5 the vocal mask; 3 since the gap-tolerant fitGrid (beatgrid.ts) and the head/tail
 // grids; AutoMix's whole-track grids were mostly unusable on real songs.
 export const ANALYSIS_VERSION = 8;
 
-/** LilyTunes: Beat This!'s beats and downbeats over one window, on the track's timeline. */
+/** LilyBloom Music: Beat This!'s beats and downbeats over one window, on the track's timeline. */
 export interface BeatSide {
   beats: number[];
   downbeats: number[];
@@ -25,14 +25,14 @@ export interface BeatSide {
   confidence: number;
 }
 
-/** LilyTunes: the open-unmix vocal curve over one window: curve[i] is at startSec + i / fps. */
+/** LilyBloom Music: the open-unmix vocal curve over one window: curve[i] is at startSec + i / fps. */
 export interface VocalWindow {
   startSec: number;
   fps: number;
   curve: number[];
 }
 
-/** LilyTunes: a beat grid fitted to one stretch of the track. */
+/** LilyBloom Music: a beat grid fitted to one stretch of the track. */
 export interface LocalGrid {
   bpm: number;
   beatIntervalSec: number;
@@ -46,7 +46,7 @@ export interface TrackAnalysis {
   tags: TrackTags;
   durationSec: number;
   /**
-   * LilyTunes: bpm, beatIntervalSec, firstDownbeatSec and gridConfidence are
+   * LilyBloom Music: bpm, beatIntervalSec, firstDownbeatSec and gridConfidence are
    * fitted to the track's opening (where it is mixed in); [tailGrid] to its
    * last two minutes (where it is mixed out). A breakdown that comes back on
    * a different phase can't break either one.
@@ -66,18 +66,18 @@ export interface TrackAnalysis {
   energyCurve: number[];
   introEndSec: number | null;
   outroStartSec: number | null;
-  /** LilyTunes: the grid where the track is mixed out; null when no beat was found there. */
+  /** LilyBloom Music: the grid where the track is mixed out; null when no beat was found there. */
   tailGrid?: LocalGrid | null;
-  /** LilyTunes: Beat This! over the opening (where it's mixed in) and the end (where it's mixed out). */
+  /** LilyBloom Music: Beat This! over the opening (where it's mixed in) and the end (where it's mixed out). */
   headBeats?: BeatSide | null;
   tailBeats?: BeatSide | null;
   /**
-   * LilyTunes: YouTube serves this as a music video, not the song. Its audio
+   * LilyBloom Music: YouTube serves this as a music video, not the song. Its audio
    * often differs from the album cut (a spoken intro, a longer outro), so its
    * synced lyrics don't line up, and the loop mix leaves it alone.
    */
   musicVideo?: boolean;
-  /** LilyTunes: vocal curves over the opening and the end; empty when the model couldn't run. */
+  /** LilyBloom Music: vocal curves over the opening and the end; empty when the model couldn't run. */
   vocals?: VocalWindow[];
   analysisVersion: number;
   manualOverrides?: {

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 LilyTunes Project
+ * Copyright (C) 2026 LilyBloom Music Project
  *
  * Adapted from Mornye (https://github.com/mornyeapp/Mornye),
  * rust_backend/crates/mobile/src/usb_audio/transport.rs,
@@ -30,12 +30,12 @@
 
 #include "iso_packet_policy.h"
 
-using lilytunes::usb::IsoPacketView;
-using lilytunes::usb::packetCompleted;
-using lilytunes::usb::packetMusicBytes;
-using lilytunes::usb::packetShort;
-using lilytunes::usb::packetUnsentLength;
-using lilytunes::usb::packetUnsentOffset;
+using lilybloom::usb::IsoPacketView;
+using lilybloom::usb::packetCompleted;
+using lilybloom::usb::packetMusicBytes;
+using lilybloom::usb::packetShort;
+using lilybloom::usb::packetUnsentLength;
+using lilybloom::usb::packetUnsentOffset;
 
 #include <algorithm>
 #include <chrono>
@@ -614,7 +614,7 @@ std::vector<Candidate> decode(const jint *v, jsize length) {
 }
 } // namespace
 
-#define JNI_USB(name) Java_com_music_lilytunes_playback_audio_bitperfect_usb_UsbDirectNative_##name
+#define JNI_USB(name) Java_com_lilybloom_music_playback_audio_bitperfect_usb_UsbDirectNative_##name
 
 extern "C" {
 JNIEXPORT jlong JNICALL JNI_USB(open)(JNIEnv *env, jobject, jint fd, jintArray candidates) {

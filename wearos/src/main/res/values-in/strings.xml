@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">Menghubungkan…</string>
     <string name="no_phone_title">Ponsel tidak terhubung</string>
-    <string name="no_phone_body">Buka LilyTunes di ponsel Anda, dan dekatkan dengan jam tangan Anda.</string>
+    <string name="no_phone_body">Buka LilyBloom Music di ponsel Anda, dan dekatkan dengan jam tangan Anda.</string>
     <string name="retry">Coba lagi</string>
     <string name="nothing_playing">Tidak Diputar</string>
-    <string name="nothing_playing_body">Putar sesuatu di LilyTunes di ponsel Anda.</string>
+    <string name="nothing_playing_body">Putar sesuatu di LilyBloom Music di ponsel Anda.</string>
     <string name="resume">Lanjutkan</string>
     <string name="up_next">Berikutnya</string>
     <string name="queue_empty">Tidak ada berikutnya</string>
@@ -38,6 +38,6 @@
     <string name="other_output">Output lainnya</string>
     <string name="moving_to_watch">Memindahkan ke jam tangan…</string>
     <string name="update_channel">Pembaruan</string>
-    <string name="update_ready">Pembaruan LilyTunes siap</string>
+    <string name="update_ready">Pembaruan LilyBloom Music siap</string>
     <string name="update_tap">Ketuk untuk menginstal pembaruan dari ponsel Anda.</string>
 </resources>

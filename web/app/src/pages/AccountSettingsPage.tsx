@@ -65,7 +65,7 @@ export default function AccountSettingsPage() {
             <LinkRow
               to="/extension"
               icon={<Glyph Icon={MdOutlineExtension} color="#636366" />}
-              title="LilyTunes Extension"
+              title="LilyBloom Music Extension"
               value={present ? `v${extension.extension.info.version}` : 'Not installed'}
             />
           )}
@@ -75,7 +75,7 @@ export default function AccountSettingsPage() {
             label="Share Listening Activity to YouTube"
             detail={
               present && !extension.extension.info.capabilities.includes('yt.stats')
-                ? 'Update the LilyTunes extension to share: this version can’t send plays to YouTube.'
+                ? 'Update the LilyBloom Music extension to share: this version can’t send plays to YouTube.'
                 : 'Songs you play here go to your YouTube Music history and shape its recommendations.'
             }
             icon={<History size={18} />}

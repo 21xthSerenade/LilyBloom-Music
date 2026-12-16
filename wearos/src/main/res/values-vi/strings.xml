@@ -2,10 +2,10 @@
 <resources>
     <string name="connecting">Đang kết nối…</string>
     <string name="no_phone_title">Điện thoại chưa kết nối</string>
-    <string name="no_phone_body">Mở LilyTunes trên điện thoại và giữ điện thoại gần đồng hồ.</string>
+    <string name="no_phone_body">Mở LilyBloom Music trên điện thoại và giữ điện thoại gần đồng hồ.</string>
     <string name="retry">Thử lại</string>
     <string name="nothing_playing">Không phát</string>
-    <string name="nothing_playing_body">Phát nội dung nào đó trong LilyTunes trên điện thoại.</string>
+    <string name="nothing_playing_body">Phát nội dung nào đó trong LilyBloom Music trên điện thoại.</string>
     <string name="resume">Tiếp tục</string>
     <string name="up_next">Tiếp theo</string>
     <string name="queue_empty">Không có bài tiếp theo</string>
@@ -38,6 +38,6 @@
     <string name="other_output">Đầu ra khác</string>
     <string name="moving_to_watch">Đang chuyển sang đồng hồ…</string>
     <string name="update_channel">Bản cập nhật</string>
-    <string name="update_ready">Bản cập nhật LilyTunes đã sẵn sàng</string>
+    <string name="update_ready">Bản cập nhật LilyBloom Music đã sẵn sàng</string>
     <string name="update_tap">Nhấn để cài đặt bản cập nhật từ điện thoại.</string>
 </resources>

@@ -1,8 +1,8 @@
 /** The web player's production origin. */
-export const PRODUCTION_ORIGIN = 'https://lilytunes.in';
+export const PRODUCTION_ORIGIN = 'https://github.com/21xthSerenade/LilyBloom-Music';
 
 /** The same site at its Cloudflare Pages address (the production branch's deploy). */
-const PAGES_ORIGIN = 'https://lilytunes-8bw.pages.dev';
+const PAGES_ORIGIN = 'https://lilybloom-8bw.pages.dev';
 
 /** The Vite dev server (web/app/vite.config.ts pins the port). */
 const DEV_ORIGIN = 'http://localhost:5173';
@@ -12,14 +12,14 @@ const DEV_ORIGIN = 'http://localhost:5173';
  * this list, and it becomes externally_connectable (Chromium), the relay's
  * content-script matches (Firefox) and the DNR rules' initiatorDomains.
  *
- * lilytunes.in and its pages.dev address always, and the dev server too except in a store build
- * (LILYTUNES_STORE_BUILD=1), so a published extension never answers a page on
- * localhost. LILYTUNES_SITE_ORIGINS (comma-separated) replaces the list. The
+ * lilybloom.in and its pages.dev address always, and the dev server too except in a store build
+ * (LILYBLOOM_STORE_BUILD=1), so a published extension never answers a page on
+ * localhost. LILYBLOOM_SITE_ORIGINS (comma-separated) replaces the list. The
  * first origin is the one the popup and homepage_url link to.
  */
 export const SITE_ORIGINS: string[] = (
-  process.env.LILYTUNES_SITE_ORIGINS ??
-  [PRODUCTION_ORIGIN, PAGES_ORIGIN, ...(process.env.LILYTUNES_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
+  process.env.LILYBLOOM_SITE_ORIGINS ??
+  [PRODUCTION_ORIGIN, PAGES_ORIGIN, ...(process.env.LILYBLOOM_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
 )
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
