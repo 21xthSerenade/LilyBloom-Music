@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -172,6 +173,7 @@ fun GlassNavBar(
                     dock = dock,
                     pull = pull,
                     modifier = accessoryModifier.then(glassSurface()),
+                    pillSurface = glassSurface,
                     autoMixArtwork = autoMixArtwork,
                 )
             }
@@ -193,7 +195,8 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
+                    modifier = accessoryModifier.fillMaxWidth(),
+                    pillSurface = glassSurface,
                     autoMixArtwork = autoMixArtwork,
                 )
             }
@@ -316,6 +319,7 @@ private fun GlassNowPlaying(
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
+    pillSurface: @Composable () -> Modifier = { Modifier },
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
 ) {
     val haptics = rememberHaptics()
@@ -386,34 +390,16 @@ private fun GlassNowPlaying(
                 onClick = onExpand,
             ),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    // The artwork sits in the end of a capsule, which curves
-                    // away from it; at 8dp its corner met the curve.
-                    start = 16.dp,
-                    end = if (isInline) 8.dp else 12.dp,
-                    // Expanded, the 40dp play button and these come to the 48dp
-                    // Apple's accessory is.
-                    top = 4.dp,
-                    bottom = 4.dp,
-                ),
-        ) {
-            // A music video plays in the cover's place at its own 16:9, as in
-            // the floating mini player; the full player takes it over when up.
-            val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId) && song.videoId !in videoUnavailable
-            val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
-                label = "glassMiniArtWidth",
-            )
+        val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+        val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId) && song.videoId !in videoUnavailable
+        val artWidth by animateDpAsState(
+            targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
+            label = "glassMiniArtWidth",
+        )
+        val artwork: @Composable () -> Unit = {
             Box(
                 modifier = Modifier
                     .size(width = artWidth, height = ACCESSORY_ART_SIZE)
-                    // Whichever of the two densities is on screen is the one
-                    // the player flies to: only one is composed at rest.
                     .playerDockArt(
                         dock,
                         if (showsPicture) ACCESSORY_ART_CORNER else ACCESSORY_ART_SIZE / 2,
@@ -446,12 +432,9 @@ private fun GlassNowPlaying(
                     )
                 }
             }
-            Spacer(Modifier.width(if (isInline) 8.dp else 9.dp))
-            // Title and artist at both densities, as Apple Music has them, in its
-            // small, openly spaced type (see [ACCESSORY_TITLE_SIZE]). The inline
-            // row shares its width with the tab pill and the Search circle, so
-            // a long line fades out at its end, as Apple's does.
-            Column(Modifier.weight(1f)) {
+        }
+        val titles: @Composable (Modifier) -> Unit = { titleModifier ->
+            Column(titleModifier) {
                 val secondary = contentColor.copy(alpha = 0.7f)
                 ExplicitSongTitle(
                     song = song,
@@ -466,7 +449,9 @@ private fun GlassNowPlaying(
                     color = secondary,
                 )
             }
-            if (!isInline) {
+        }
+        val transport: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = {
                         haptics.play(Haptic.SkipPrevious)
@@ -482,41 +467,35 @@ private fun GlassNowPlaying(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-            }
-            if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = contentColor,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(if (isInline) 18.dp else 20.dp),
-                    )
+                if (isLoading) {
+                    Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            color = contentColor,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                            playPauseMotion.onTap()
+                            onPlayPause()
+                        },
+                        modifier = Modifier.size(glyphSlot),
+                    ) {
+                        PlayerPlayPauseGlyph(
+                            motion = playPauseMotion,
+                            play = Icons.Rounded.PlayArrow,
+                            pause = Icons.Rounded.Pause,
+                            playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                            pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                            contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                            tint = contentColor,
+                            modifier = Modifier.size(glyphSize),
+                        )
+                    }
                 }
-            } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
-                ) {
-                    PlayerPlayPauseGlyph(
-                        motion = playPauseMotion,
-                        play = Icons.Rounded.PlayArrow,
-                        pause = Icons.Rounded.Pause,
-                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
-                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = contentColor,
-                        modifier = Modifier.size(glyphSize),
-                    )
-                }
-            }
-            // Dropped inline: the collapsed row is sharing its width with the
-            // tab pill and the Search circle, and the title is what has to
-            // survive that, not a second transport button.
-            if (!isInline) {
-                // Glyph centres 44dp apart, as Apple's are.
                 Spacer(Modifier.width(4.dp))
                 IconButton(
                     onClick = {
@@ -531,6 +510,52 @@ private fun GlassNowPlaying(
                         motion = nextMotion,
                         tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
                     )
+                }
+            }
+        }
+        if (isInline) {
+            // Collapsed 3-slot row: artwork and titles only, no transport
+            // buttons, exactly the default folded shape.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                artwork()
+                Spacer(Modifier.width(8.dp))
+                titles(Modifier.weight(1f))
+            }
+        } else {
+            // Expanded: two separate pills with a gap the background shows
+            // through. Left pill takes the remaining width (artwork, title,
+            // artist; long titles fade inside it and never reach the right
+            // pill), right pill is fixed size (previous, play/pause, next).
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .then(pillSurface())
+                        .padding(start = 16.dp, end = 12.dp),
+                ) {
+                    artwork()
+                    Spacer(Modifier.width(9.dp))
+                    titles(Modifier.weight(1f))
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .width(140.dp)
+                        .height(48.dp)
+                        .then(pillSurface()),
+                ) {
+                    transport()
                 }
             }
         }

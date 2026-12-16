@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -397,7 +398,26 @@ fun MiniPlayer(
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
     // directly below it, so the two shapes are the same family.
     val shape = RoundedCornerShape(percent = 50)
-    Box(
+    // Two pills in expanded form, liquid glass off included: left pill
+    // artwork/title/artist, right pill fixed transport, gap between them
+    // shows the background. Each pill carries the same neutral surface.
+    val pillSurface = Modifier
+        .shadow(elevation = 12.dp, shape = shape, clip = false)
+        .clip(shape)
+        .then(
+            if (reduceDynamicBlur) {
+                Modifier.background(MaterialTheme.colorScheme.surface)
+            } else {
+                Modifier.optimizedHazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
+                )
+            },
+        )
+        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+        .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), shape)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
             // Ahead of the surface, so a pull lifts the whole of it, frost and all.
@@ -414,39 +434,14 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
-            .shadow(elevation = 12.dp, shape = shape, clip = false)
-            .clip(shape)
-            .then(
-                if (reduceDynamicBlur) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                } else {
-                    Modifier.optimizedHazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
-                    )
-                },
-            )
-            // Neutral glass, the same in every track: a translucent
-            // surfaceVariant wash over the frost, so the bar never changes
-            // colour with the sleeve.
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .border(
-                0.5.dp,
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                shape,
-            )
-            // Deliberately silent: the whole bar is the target, so it catches
-            // stray taps meant for the page behind it, and the sheet rising is
-            // its own confirmation. The glyphs on it still buzz.
             .clickable(onClick = onExpand),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = ROW_PADDING_HORIZONTAL,
-                    vertical = ROW_PADDING_VERTICAL,
-                ),
+                .weight(1f)
+                .height(56.dp)
+                .then(pillSurface)
+                .padding(horizontal = ROW_PADDING_HORIZONTAL),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A music video plays here at its own 16:9, as the web player's
@@ -506,6 +501,16 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        Spacer(Modifier.width(8.dp))
+        Row(
+            modifier = Modifier
+                .width(152.dp)
+                .height(56.dp)
+                .then(pillSurface)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconButton(
                 onClick = {
                     haptics.play(Haptic.SkipPrevious)

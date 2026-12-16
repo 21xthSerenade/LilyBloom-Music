@@ -15,6 +15,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.State
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -219,7 +222,23 @@ fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
  * blobs mid-drift instead of removing them.
  */
 @Composable
-fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true): Modifier {
+fun Modifier.lilyGradientBackground(
+    darkTheme: Boolean,
+    animated: Boolean = true,
+    songColors: List<Color> = emptyList(),
+): Modifier {
+    // Aurora colours ease toward the playing song's artwork palette over
+    // four seconds. The states are read only inside drawBehind below, so
+    // the crossfade invalidates draw, never composition of the page.
+    val blobColors: List<State<Color>> = DRIFT_PALETTE.indices.map { index ->
+        animateColorAsState(
+            targetValue = songColors.getOrNull(index % songColors.size.coerceAtLeast(1))
+                ?: DRIFT_PALETTE[index],
+            animationSpec = tween(durationMillis = 4_000),
+            label = "lilyAuroraSongColor$index",
+        )
+    }
+    val grain = remember { grainPoints() }
     val transition = rememberInfiniteTransition(label = "lilyDrift")
     val shift = transition.animateFloat(
         initialValue = 0f,
@@ -241,7 +260,7 @@ fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true
     }
     return this.drawBehind {
         drawRect(if (darkTheme) Color.Black else Color.White)
-        val baseAlpha = if (darkTheme) 0.17f else 0.15f
+        val baseAlpha = if (darkTheme) 0.26f else 0.22f
         var i = 0
         while (i < DRIFT_BLOBS.size) {
             val angle = DRIFT_BLOBS[i + 3] + drift * 6.28318f
@@ -250,7 +269,7 @@ fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true
                 y = (DRIFT_BLOBS[i + 1] + kotlin.math.sin(angle) * DRIFT_BLOBS[i + 4]) * size.height,
             )
             val radius = DRIFT_BLOBS[i + 2] * size.minDimension
-            val color = DRIFT_PALETTE[(i / 5) % DRIFT_PALETTE.size]
+            val color = blobColors[(i / 5) % blobColors.size].value
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
@@ -262,7 +281,38 @@ fun Modifier.lilyGradientBackground(darkTheme: Boolean, animated: Boolean = true
             )
             i += 5
         }
+        // Very fine static grain over the plain base for depth. Fixed
+        // points, drawn at low alpha; no vignette, no per-frame cost beyond
+        // the quantized drift steps that already redraw this layer.
+        val grainColor = if (darkTheme) Color.White else Color.Black
+        val grainAlpha = if (darkTheme) 0.045f else 0.035f
+        var g = 0
+        while (g < grain.size) {
+            drawRect(
+                color = grainColor.copy(alpha = grainAlpha * grain[g + 2]),
+                topLeft = Offset(grain[g] * size.width, grain[g + 1] * size.height),
+                size = Size(1.4f, 1.4f),
+            )
+            g += 3
+        }
     }
+}
+
+/** Deterministic fine-grain points: x, y, strength, all in 0..1. */
+private fun grainPoints(): FloatArray {
+    val count = 900
+    val points = FloatArray(count * 3)
+    var seed = 0x2545F491
+    fun next(): Float {
+        seed = seed * 1103515245 + 12345
+        return ((seed ushr 16) and 0x7FFF) / 32768f
+    }
+    var i = 0
+    while (i < points.size) {
+        points[i] = next(); points[i + 1] = next(); points[i + 2] = 0.4f + next() * 0.6f
+        i += 3
+    }
+    return points
 }
 
 private const val DRIFT_STEPS = 240f

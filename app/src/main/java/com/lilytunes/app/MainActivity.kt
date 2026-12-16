@@ -341,6 +341,8 @@ import com.lilytunes.app.data.model.TopPickKind
 import com.lilytunes.app.data.model.TopPickMood
 import com.lilytunes.app.ui.screens.MoodGridPage
 import com.lilytunes.app.ui.player.NowPlayingScreen
+import com.lilytunes.app.ui.player.rememberArtworkColors
+import com.lilytunes.app.data.model.artworkAt
 import com.lilytunes.app.ui.player.QueueAutoMixPill
 import com.lilytunes.app.playback.audio.bitperfect.BitPerfectOutput
 import com.lilytunes.app.ui.player.rememberMiniAutoMixArtwork
@@ -2666,6 +2668,7 @@ private fun LilyTunesApp(
         links = YtMusicRepository.trackLinks(current.videoId).getOrNull()
         linksLoading = false
     }
+    val auroraSongColors = rememberArtworkColors(player.song?.artworkAt(256)).colors
     val playerSong = player.song?.let { current ->
         val extra = links?.takeIf { it.videoId == current.videoId } ?: return@let current
         current.copy(
@@ -3204,6 +3207,7 @@ private fun LilyTunesApp(
                         // pages still wash over it in their sleeve's colour.
                         .lilyGradientBackground(
                             darkTheme = darkTheme,
+                            songColors = auroraSongColors,
                             // Parked from the moment the player starts up,
                             // not only once it covers the page: through the
                             // expand the page is behind a rising sheet and a
@@ -3254,6 +3258,7 @@ private fun LilyTunesApp(
                                     .fillMaxSize()
                                     .lilyGradientBackground(
                                         darkTheme = darkTheme,
+                                        songColors = auroraSongColors,
                                         animated = !reducePlayerMotion && !showNowPlaying && appForeground,
                                     ),
                             ) {
