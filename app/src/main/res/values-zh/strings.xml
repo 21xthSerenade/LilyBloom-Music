@@ -659,7 +659,6 @@
     <string name="automix_model_delete_warning">这将释放 %1$d MB，并关闭 Automix 和卡拉 OK。再次开启时会重新下载所需内容。</string>
     <string name="karaoke_setting">卡拉 OK</string>
     <string name="karaoke_setting_subtitle">歌词界面中的麦克风可调高或调低人声、鼓、贝斯和乐器</string>
-    <string name="karaoke_setting_unsupported">这台手机速度不够，无法运行卡拉 OK</string>
     <string name="karaoke_enable_title">要开启卡拉 OK 吗？</string>
     <string name="karaoke_enable_warning">开启卡拉 OK 时 Automix 会停止。卡拉 OK 会在播放时于手机上分离每首歌，因此手机可能发热，在中端或入门手机上可能无法使用。</string>
     <string name="karaoke_enable">开启</string>

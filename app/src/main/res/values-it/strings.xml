@@ -722,7 +722,6 @@
     <string name="automix_model_delete_warning">Libera %1$d MB e disattiva Automix e il karaoke. Riattivandoli verrà scaricato di nuovo ciò che serve.</string>
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">Un microfono nel testo alza o abbassa voce, batteria, basso e strumenti</string>
-    <string name="karaoke_setting_unsupported">Questo telefono non è abbastanza veloce per il karaoke</string>
     <string name="karaoke_enable_title">Attivare il karaoke?</string>
     <string name="karaoke_enable_warning">Automix si ferma finché il karaoke è attivo. Il karaoke separa ogni brano sul telefono mentre suona, quindi il telefono può scaldarsi e potrebbe non funzionare su telefoni di fascia media o economica.</string>
     <string name="karaoke_enable">Attiva</string>

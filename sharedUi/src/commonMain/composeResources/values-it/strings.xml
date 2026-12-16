@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">Batteria</string>
     <string name="karaoke_stem_bass">Basso</string>
     <string name="karaoke_stem_other">Strumenti</string>
-    <string name="karaoke_device_too_slow">Il karaoke richiede un telefono ad alte prestazioni. Questo non è abbastanza veloce per farlo funzionare in modo fluido.</string>
     <string name="translating_lyrics_to">Traduzione in %1$s…</string>
     <string name="up_next">In arrivo</string>
     <string name="upgrading_quality">Aggiornamento qualità</string>

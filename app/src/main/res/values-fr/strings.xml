@@ -679,7 +679,6 @@
     <string name="automix_model_delete_warning">Cela libère %1$d Mo et désactive Automix et le karaoké. Les réactiver retélécharge ce dont ils ont besoin.</string>
     <string name="karaoke_setting">Karaoké</string>
     <string name="karaoke_setting_subtitle">Un micro dans les paroles monte ou baisse la voix, la batterie, la basse et les instruments</string>
-    <string name="karaoke_setting_unsupported">Ce téléphone n\'est pas assez rapide pour le karaoké</string>
     <string name="karaoke_enable_title">Activer le karaoké ?</string>
     <string name="karaoke_enable_warning">Automix s\'arrête tant que le karaoké est activé. Le karaoké sépare chaque morceau sur votre téléphone pendant la lecture : il peut chauffer, et le karaoké peut ne pas fonctionner sur les téléphones milieu ou entrée de gamme.</string>
     <string name="karaoke_enable">Activer</string>

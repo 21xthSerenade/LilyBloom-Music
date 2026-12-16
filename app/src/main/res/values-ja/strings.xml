@@ -659,7 +659,6 @@
     <string name="automix_model_delete_warning">%1$d MB が解放され、Automix とカラオケがオフになります。再びオンにすると必要なものがダウンロードされます。</string>
     <string name="karaoke_setting">カラオケ</string>
     <string name="karaoke_setting_subtitle">歌詞画面のマイクで、ボーカル・ドラム・ベース・楽器の音量を調整できます</string>
-    <string name="karaoke_setting_unsupported">この端末はカラオケを動かすには性能が足りません</string>
     <string name="karaoke_enable_title">カラオケをオンにしますか？</string>
     <string name="karaoke_enable_warning">カラオケがオンの間、Automix は停止します。カラオケは再生中の曲を端末上で分離するため、端末が熱くなることがあり、ミドルレンジやエントリー向けの端末では動作しない場合があります。</string>
     <string name="karaoke_enable">オンにする</string>

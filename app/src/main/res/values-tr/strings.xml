@@ -708,7 +708,6 @@
     <string name="automix_model_delete_warning">Bu, %1$d MB yer açar ve Automix ile Karaoke\'yi kapatır. Tekrar açıldıklarında gerekenler yeniden indirilir.</string>
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">Şarkı sözlerindeki mikrofon vokali, davulu, bası ve enstrümanları açar veya kısar</string>
-    <string name="karaoke_setting_unsupported">Bu telefon Karaoke için yeterince hızlı değil</string>
     <string name="karaoke_enable_title">Karaoke açılsın mı?</string>
     <string name="karaoke_enable_warning">Karaoke açıkken Automix durur. Karaoke her şarkıyı çalarken telefonunuzda ayırır; bu yüzden telefon ısınabilir ve orta seviye ya da giriş seviyesi telefonlarda çalışmayabilir.</string>
     <string name="karaoke_enable">Aç</string>

@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">Davul</string>
     <string name="karaoke_stem_bass">Bas</string>
     <string name="karaoke_stem_other">Enstrümanlar</string>
-    <string name="karaoke_device_too_slow">Karaoke yüksek performanslı bir telefon gerektirir. Bu telefon onu akıcı çalıştıracak kadar hızlı değil.</string>
     <string name="translating_lyrics_to">%1$s diline çevriliyor…</string>
     <string name="up_next">Sıradaki</string>
     <string name="upgrading_quality">Kalite yükseltiliyor</string>

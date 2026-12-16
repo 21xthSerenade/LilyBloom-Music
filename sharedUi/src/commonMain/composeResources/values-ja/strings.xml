@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">ドラム</string>
     <string name="karaoke_stem_bass">ベース</string>
     <string name="karaoke_stem_other">楽器</string>
-    <string name="karaoke_device_too_slow">カラオケには高性能なスマートフォンが必要です。この端末ではスムーズに動作させるだけの性能がありません。</string>
     <string name="translating_lyrics_to">%1$sに翻訳中…</string>
     <string name="up_next">次の曲</string>
     <string name="upgrading_quality">音質をアップグレード中</string>

@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">Trống</string>
     <string name="karaoke_stem_bass">Bass</string>
     <string name="karaoke_stem_other">Nhạc cụ</string>
-    <string name="karaoke_device_too_slow">Karaoke cần một điện thoại hiệu năng cao. Điện thoại này không đủ nhanh để chạy mượt mà.</string>
     <string name="translating_lyrics_to">Translating to %1$s…</string>
     <string name="up_next">Tiếp theo</string>
     <string name="upgrading_quality">Đang nâng cấp chất lượng</string>

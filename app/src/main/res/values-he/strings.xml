@@ -630,7 +630,6 @@
     <string name="automix_model_delete_warning">פעולה זו מפנה %1$d MB ומכבה את Automix ואת הקריוקי. הפעלה מחדש תוריד שוב את מה שנדרש.</string>
     <string name="karaoke_setting">קריוקי</string>
     <string name="karaoke_setting_subtitle">מיקרופון במסך המילים מגביר או מנמיך שירה, תופים, בס וכלים</string>
-    <string name="karaoke_setting_unsupported">הטלפון הזה לא מהיר מספיק לקריוקי</string>
     <string name="karaoke_enable_title">להפעיל קריוקי?</string>
     <string name="karaoke_enable_warning">Automix מושהה כל עוד הקריוקי פועל. הקריוקי מפריד כל שיר בטלפון בזמן הניגון, ולכן הטלפון עלול להתחמם, וייתכן שהוא לא יעבוד בטלפונים מהביניים או בסיסיים.</string>
     <string name="karaoke_enable">הפעלה</string>

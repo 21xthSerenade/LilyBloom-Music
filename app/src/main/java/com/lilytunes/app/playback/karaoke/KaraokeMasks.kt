@@ -104,16 +104,8 @@ class KaraokeMasks(context: Context) {
         if (samples == 0) return if (index > 0) Result.PastEnd else Result.Failed
         val result = separator.separate(left.copyOf(samples), right.copyOf(samples))
             ?: return Result.Failed.also { Log.w(TAG, "No stems for ${item.id} window $index") }
-        // The first full window decides whether this phone can keep up (KaraokeDevice): each
-        // takes the playhead TrackMasks.STEP_SECONDS further, and costs its decode as well as
-        // the model. One that can't loses the model, and the service turns Karaoke off.
-        if (samples >= StemSeparator.SEGMENT_SAMPLES * 0.9 &&
-            KaraokeDevice.record(TrackMasks.STEP_SECONDS, System.currentTimeMillis() - began) ==
-            KaraokeDevice.Verdict.TooSlow
-        ) {
-            AutomixModels.deleteKaraoke()
-            return Result.Failed
-        }
+        // No performance gate: every phone may try Karaoke. A slower phone simply
+        // prepares windows more slowly; the model is never deleted for being slow.
         return Result.Ready(TrackMasks.Window(realStart, result.stems))
     }
 

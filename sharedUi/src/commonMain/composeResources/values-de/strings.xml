@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">Schlagzeug</string>
     <string name="karaoke_stem_bass">Bass</string>
     <string name="karaoke_stem_other">Instrumente</string>
-    <string name="karaoke_device_too_slow">Karaoke braucht ein leistungsstarkes Handy. Dieses ist nicht schnell genug, damit es flüssig läuft.</string>
     <string name="translating_lyrics_to">Wird ins %1$s übersetzt…</string>
     <string name="up_next">Als Nächstes</string>
     <string name="upgrading_quality">Qualität wird hochgestuft</string>

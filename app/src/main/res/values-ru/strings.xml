@@ -703,7 +703,6 @@
     <string name="automix_model_delete_warning">Будет освобождено %1$d МБ, а Automix и караоке выключатся. При повторном включении нужное загрузится снова.</string>
     <string name="karaoke_setting">Караоке</string>
     <string name="karaoke_setting_subtitle">Микрофон в тексте песни делает вокал, ударные, бас и инструменты громче или тише</string>
-    <string name="karaoke_setting_unsupported">Этот телефон недостаточно быстрый для караоке</string>
     <string name="karaoke_enable_title">Включить караоке?</string>
     <string name="karaoke_enable_warning">Пока караоке включено, Automix не работает. Караоке разделяет каждую песню прямо на телефоне во время воспроизведения, поэтому телефон может нагреваться, а на телефонах среднего и бюджетного класса караоке может не работать.</string>
     <string name="karaoke_enable">Включить</string>

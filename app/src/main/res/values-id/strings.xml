@@ -659,7 +659,6 @@
     <string name="automix_model_delete_warning">Ini mengosongkan %1$d MB dan mematikan Automix serta Karaoke. Mengaktifkannya lagi akan mengunduh yang dibutuhkan.</string>
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">Mikrofon di lirik mengeraskan atau mengecilkan vokal, drum, bas, dan instrumen</string>
-    <string name="karaoke_setting_unsupported">Ponsel ini tidak cukup cepat untuk menjalankan Karaoke</string>
     <string name="karaoke_enable_title">Aktifkan Karaoke?</string>
     <string name="karaoke_enable_warning">Automix berhenti selama Karaoke aktif. Karaoke memisahkan setiap lagu di ponsel Anda saat diputar, jadi ponsel bisa panas, dan mungkin tidak berfungsi di ponsel kelas menengah atau murah.</string>
     <string name="karaoke_enable">Aktifkan</string>

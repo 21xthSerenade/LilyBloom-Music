@@ -134,7 +134,6 @@
     <string name="karaoke_stem_drums">드럼</string>
     <string name="karaoke_stem_bass">베이스</string>
     <string name="karaoke_stem_other">악기</string>
-    <string name="karaoke_device_too_slow">노래방 기능은 고성능 휴대전화가 필요합니다. 이 기기는 원활하게 실행할 만큼 빠르지 않습니다.</string>
     <string name="translating_lyrics_to">%1$s 번역 중…</string>
     <string name="up_next">다음 곡</string>
     <string name="upgrading_quality">음질 향상 중</string>

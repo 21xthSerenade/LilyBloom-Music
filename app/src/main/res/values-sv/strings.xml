@@ -1375,7 +1375,6 @@
     <string name="automix_model_delete_warning">Det här frigör %1$d MB och stänger av Automix och Karaoke. Om du slår på någon av dem igen laddas det ner som behövs.</string>
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">En mikrofon i låttexten skruvar upp eller ner sång, trummor, bas och instrument</string>
-    <string name="karaoke_setting_unsupported">Den här telefonen är inte snabb nog för Karaoke</string>
     <string name="karaoke_enable_title">Slå på Karaoke?</string>
     <string name="karaoke_enable_warning">Automix stoppas medan Karaoke är på. Karaoke separerar varje låt på telefonen medan den spelas, så telefonen kan bli varm, och det kanske inte fungerar på mellanklass- eller budgettelefoner.</string>
     <string name="karaoke_enable">Slå på</string>

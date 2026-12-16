@@ -1768,12 +1768,6 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.karaokeStatus.value = KaraokeStatus.Off
             }
         }
-        // A phone found too slow for Karaoke on its first song: off, and the button says why.
-        scope.launch {
-            com.lilytunes.app.playback.karaoke.KaraokeDevice.unsupported.collect { unsupported ->
-                if (unsupported) AppSettings.karaokeEnabled.value = false
-            }
-        }
         // Signing in or out adds or removes Like everywhere at once.
         scope.launch {
             SignedIn.state(this@PlaybackService)

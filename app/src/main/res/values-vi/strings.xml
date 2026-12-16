@@ -709,7 +709,6 @@
     <string name="automix_model_delete_warning">Thao tác này giải phóng %1$d MB và tắt Automix cùng Karaoke. Bật lại sẽ tải về những gì cần thiết.</string>
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">Micro trong lời bài hát giúp tăng hoặc giảm giọng hát, trống, bass và nhạc cụ</string>
-    <string name="karaoke_setting_unsupported">Điện thoại này không đủ nhanh để chạy Karaoke</string>
     <string name="karaoke_enable_title">Bật Karaoke?</string>
     <string name="karaoke_enable_warning">Automix sẽ dừng khi Karaoke đang bật. Karaoke tách từng bài hát ngay trên điện thoại khi phát, nên điện thoại có thể nóng lên và có thể không hoạt động trên điện thoại tầm trung hoặc giá rẻ.</string>
     <string name="karaoke_enable">Bật</string>

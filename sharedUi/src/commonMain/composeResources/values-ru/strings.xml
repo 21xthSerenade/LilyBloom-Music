@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">Ударные</string>
     <string name="karaoke_stem_bass">Бас</string>
     <string name="karaoke_stem_other">Инструменты</string>
-    <string name="karaoke_device_too_slow">Для караоке нужен производительный телефон. Этот недостаточно быстрый, чтобы караоке работало плавно.</string>
     <string name="translating_lyrics_to">Перевод на %1$s…</string>
     <string name="up_next">Далее</string>
     <string name="upgrading_quality">Улучшение качества</string>

@@ -359,8 +359,6 @@ interface PlayerSettingsSource {
     /** Karaoke's four levels, each 0..1, kept across launches. */
     val karaokeMix: StateFlow<KaraokeMix>
     val karaokeStatus: StateFlow<KaraokeStatus>
-    /** This device can't run Karaoke: too little memory, or timed too slow for it. */
-    val karaokeUnsupported: StateFlow<Boolean>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)

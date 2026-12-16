@@ -910,8 +910,6 @@ fun SettingsScreen(
             val karaokeTitle = stringResource(R.string.karaoke_setting)
             row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
                 val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
-                val karaokeUnsupported by com.lilytunes.app.playback.karaoke.KaraokeDevice.unsupported
-                    .collectAsStateWithLifecycle()
                 val setKaraoke = { on: Boolean ->
                     if (on) KaraokeAlert.asking = true else AppSettings.setKaraokeFeature(false)
                 }
@@ -919,9 +917,7 @@ fun SettingsScreen(
                     icon = SfIcons.MusicMicrophone,
                     title = karaokeTitle,
                     badge = stringResource(R.string.beta),
-                    subtitle = stringResource(
-                        if (karaokeUnsupported) R.string.karaoke_setting_unsupported else R.string.karaoke_setting_subtitle,
-                    ),
+                    subtitle = stringResource(R.string.karaoke_setting_subtitle),
                     trailing = { IosSwitch(checked = karaokeFeature, onCheckedChange = setKaraoke) },
                     onClick = { setKaraoke(!karaokeFeature) },
                 )

@@ -678,7 +678,6 @@
     <string name="automix_model_delete_warning">Dadurch werden %1$d MB frei und Automix und Karaoke ausgeschaltet. Beim erneuten Einschalten wird das Benötigte wieder geladen.</string>
     <string name="karaoke_setting">Karaoke</string>
     <string name="karaoke_setting_subtitle">Ein Mikrofon im Songtext regelt Gesang, Schlagzeug, Bass und Instrumente lauter oder leiser</string>
-    <string name="karaoke_setting_unsupported">Dieses Handy ist nicht schnell genug für Karaoke</string>
     <string name="karaoke_enable_title">Karaoke einschalten?</string>
     <string name="karaoke_enable_warning">Automix pausiert, solange Karaoke an ist. Karaoke zerlegt jeden Song beim Abspielen auf deinem Handy, daher kann es heiß werden, und auf Mittelklasse- oder Einsteigerhandys funktioniert es eventuell nicht.</string>
     <string name="karaoke_enable">Einschalten</string>

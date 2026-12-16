@@ -29,8 +29,7 @@ import java.security.MessageDigest
  * is switched on (or at launch, if it already is) into the same `filesDir` paths
  * the APK used to unpack them to — so anyone who had Automix running before keeps
  * their copies and downloads nothing. Karaoke's is fetched the first time Karaoke
- * is switched on, and only on a phone that may be able to run it
- * ([com.lilytunes.app.playback.karaoke.KaraokeDevice]).
+ * is switched on. There is no performance gate: any phone may try Karaoke.
  *
  * Until its models are on disk a feature simply finds none: Automix falls back to
  * plain crossfades, exactly as it does for any other analysis failure, and
@@ -76,11 +75,9 @@ object AutomixModels {
     private val KARAOKE = listOf(STEMS)
     private val EVERY = AUTOMIX + KARAOKE
 
-    /** The models this phone has a use for: Karaoke's only once it is on in Settings, and only where it may run. */
+    /** The models this phone has a use for: Karaoke's only once it is on in Settings. */
     private fun wanted(): List<Model> =
-        if (com.lilytunes.app.data.settings.AppSettings.karaokeFeature.value &&
-            com.lilytunes.app.playback.karaoke.KaraokeDevice.mayRun
-        ) EVERY else AUTOMIX
+        if (com.lilytunes.app.data.settings.AppSettings.karaokeFeature.value) EVERY else AUTOMIX
 
     /** The wanted models together, for the settings line that says what is being fetched. */
     val totalBytes: Long get() = wanted().sumOf { it.bytes }

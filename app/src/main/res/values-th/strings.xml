@@ -688,7 +688,6 @@
     <string name="automix_model_delete_warning">จะคืนพื้นที่ %1$d MB และปิด Automix กับคาราโอเกะ เมื่อเปิดอีกครั้งจะดาวน์โหลดสิ่งที่ต้องใช้ใหม่</string>
     <string name="karaoke_setting">คาราโอเกะ</string>
     <string name="karaoke_setting_subtitle">ไมค์ในหน้าเนื้อเพลงใช้เพิ่มหรือลดเสียงร้อง กลอง เบส และเครื่องดนตรี</string>
-    <string name="karaoke_setting_unsupported">โทรศัพท์เครื่องนี้เร็วไม่พอสำหรับคาราโอเกะ</string>
     <string name="karaoke_enable_title">เปิดคาราโอเกะไหม</string>
     <string name="karaoke_enable_warning">Automix จะหยุดทำงานขณะเปิดคาราโอเกะ คาราโอเกะจะแยกเสียงแต่ละเพลงบนโทรศัพท์ของคุณขณะเล่น โทรศัพท์จึงอาจร้อน และอาจใช้งานไม่ได้บนโทรศัพท์ระดับกลางหรือระดับเริ่มต้น</string>
     <string name="karaoke_enable">เปิด</string>

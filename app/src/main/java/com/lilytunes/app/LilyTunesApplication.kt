@@ -158,7 +158,6 @@ class LilyTunesApplication : Application(), SingletonImageLoader.Factory, Config
         ScrobbleRetry.install(this)
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
-        com.lilytunes.app.playback.karaoke.KaraokeDevice.install(this)
         com.lilytunes.app.playback.smart.AutomixModels.install(this)
         // Restores the addon token, so the first search after a process restart
         // doesn't have to attest the device again.

@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +61,6 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilytunes.app.data.lyrics.LyricLine
 import com.lilytunes.app.sharedui.resources.Res
-import com.lilytunes.app.sharedui.resources.karaoke_device_too_slow
 import com.lilytunes.app.sharedui.resources.karaoke_failed
 import com.lilytunes.app.sharedui.resources.karaoke_not_on_output
 import com.lilytunes.app.sharedui.resources.karaoke_preparing
@@ -72,7 +70,6 @@ import com.lilytunes.app.sharedui.resources.karaoke_stem_drums
 import com.lilytunes.app.sharedui.resources.karaoke_stem_other
 import com.lilytunes.app.sharedui.resources.karaoke_stem_vocals
 import com.lilytunes.app.sharedui.resources.karaoke_stop
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -123,7 +120,7 @@ internal fun LyricsToggles(
  * discs (vocals, drums, bass, instruments) stands over it on the right, each with its own
  * slider to its left, and tapping a disc mutes that part or brings it back. Offered for
  * every song, timed lyrics or not: the split comes from the audio. What stops it cutting
- * (this output, a song it couldn't read, a phone too slow for it) is said over the column. [onTouch] hears every tap and slide, so the controls around it
+ * (this output, or a song it couldn't read) is said over the column. [onTouch] hears every tap and slide, so the controls around it
  * don't time out while it is being set.
  */
 @Composable
@@ -131,21 +128,11 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
     val settings = PlayerSettings
     val on by settings.karaokeEnabled.collectAsStateWithLifecycle()
     val status by settings.karaokeStatus.collectAsStateWithLifecycle()
-    val unsupported by settings.karaokeUnsupported.collectAsStateWithLifecycle()
     val chrome = LocalPlayerChrome.current
-    // Why a tap on a phone too slow for it did nothing, said for a few seconds.
-    var explaining by remember { mutableStateOf(false) }
-    LaunchedEffect(explaining) {
-        if (explaining) {
-            delay(EXPLAIN_MS)
-            explaining = false
-        }
-    }
-
     val preparing = on && status == KaraokeStatus.Preparing
     val discAlpha by animateFloatAsState(if (on) 0.34f else 0.18f, label = "karaokeDisc")
     val tint = when {
-        !enabled || unsupported -> chromeWhite(0.42f)
+        !enabled -> chromeWhite(0.42f)
         on && status != KaraokeStatus.Singing && !preparing -> chromeWhite(0.42f)
         on -> Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f)
         else -> chromeWhite(0.78f)
@@ -156,7 +143,6 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
         else -> stringResource(Res.string.karaoke_stop)
     }
     val note = when {
-        unsupported -> stringResource(Res.string.karaoke_device_too_slow).takeIf { explaining }
         !on -> null
         status == KaraokeStatus.NotOnThisOutput -> stringResource(Res.string.karaoke_not_on_output)
         status == KaraokeStatus.Failed -> stringResource(Res.string.karaoke_failed)
@@ -175,7 +161,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
                 indication = null,
                 onClick = {
                     onTouch()
-                    if (unsupported) explaining = true else settings.setKaraokeEnabled(!on)
+                    settings.setKaraokeEnabled(!on)
                 },
             )
             .semantics { contentDescription = description },
@@ -196,7 +182,7 @@ internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
                 properties = PopupProperties(focusable = false, clippingEnabled = false),
             ) {
                 AnimatedVisibility(visibleState = shown, enter = fadeIn(), exit = fadeOut()) {
-                    StemColumn(stems = on && !unsupported, note = note, onTouch = onTouch)
+                    StemColumn(stems = on, note = note, onTouch = onTouch)
                 }
             }
         }
@@ -389,4 +375,3 @@ private class AboveAnchor : PopupPositionProvider {
 
 private val DISC = 34.dp
 private val SLIDER = 132.dp
-private const val EXPLAIN_MS = 4_000L

@@ -131,11 +131,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val karaokeEnabled get() = AppSettings.karaokeEnabled
         override val karaokeMix get() = AppSettings.karaokeMix
         override val karaokeStatus get() = AppSettings.karaokeStatus
-        override val karaokeUnsupported get() = com.lilytunes.app.playback.karaoke.KaraokeDevice.unsupported
         override fun setKaraokeEnabled(on: Boolean) {
-            // A phone that can't run it never switches it on; the button says why instead.
-            AppSettings.karaokeEnabled.value = on && AppSettings.karaokeFeature.value &&
-                !com.lilytunes.app.playback.karaoke.KaraokeDevice.unsupported.value
+            AppSettings.karaokeEnabled.value = on && AppSettings.karaokeFeature.value
         }
         override fun setKaraokeLevel(stem: com.lilytunes.app.ui.player.KaraokeStem, value: Float) =
             AppSettings.setKaraokeLevel(stem, value)

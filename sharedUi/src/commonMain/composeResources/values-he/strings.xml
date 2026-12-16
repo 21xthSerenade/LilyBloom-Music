@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">תופים</string>
     <string name="karaoke_stem_bass">בס</string>
     <string name="karaoke_stem_other">כלים</string>
-    <string name="karaoke_device_too_slow">קריוקי דורש טלפון בעל ביצועים גבוהים. הטלפון הזה לא מהיר מספיק כדי להפעיל אותו בצורה חלקה.</string>
     <string name="translating_lyrics_to">מתרגם ל%1$s…</string>
     <string name="up_next">הבא בתור</string>
     <string name="upgrading_quality">משדרג איכות</string>

@@ -131,7 +131,6 @@
     <string name="karaoke_stem_drums">ड्रम</string>
     <string name="karaoke_stem_bass">बेस</string>
     <string name="karaoke_stem_other">वाद्य</string>
-    <string name="karaoke_device_too_slow">कराओके के लिए हाई-परफ़ॉर्मेंस फ़ोन चाहिए। यह फ़ोन इसे आसानी से चलाने के लिए काफ़ी तेज़ नहीं है।</string>
     <string name="translating_lyrics_to">%1$s में अनुवाद हो रहा है…</string>
     <string name="up_next">आगे बजेगा</string>
     <string name="upgrading_quality">क्वालिटी अपग्रेड हो रही है</string>

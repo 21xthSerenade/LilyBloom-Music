@@ -678,7 +678,6 @@
     <string name="automix_model_delete_warning">इससे %1$d MB खाली होगा और Automix व कराओके बंद हो जाएँगे। दोबारा चालू करने पर ज़रूरी मॉडल फिर डाउनलोड होंगे।</string>
     <string name="karaoke_setting">कराओके</string>
     <string name="karaoke_setting_subtitle">लिरिक्स में माइक से आवाज़, ड्रम, बेस और वाद्य की आवाज़ कम-ज़्यादा करें</string>
-    <string name="karaoke_setting_unsupported">यह फ़ोन कराओके चलाने के लिए काफ़ी तेज़ नहीं है</string>
     <string name="karaoke_enable_title">कराओके चालू करें?</string>
     <string name="karaoke_enable_warning">कराओके चालू रहने पर Automix रुक जाता है। कराओके हर गाने को बजते समय आपके फ़ोन पर ही अलग करता है, इसलिए फ़ोन गर्म हो सकता है, और मिड-रेंज या बजट फ़ोन पर यह शायद काम न करे।</string>
     <string name="karaoke_enable">चालू करें</string>
