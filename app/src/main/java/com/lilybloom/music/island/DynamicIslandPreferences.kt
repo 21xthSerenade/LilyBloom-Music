@@ -45,7 +45,7 @@ data class DynamicIslandSettings(
     val showLyrics: Boolean = true,
 ) {
     companion object {
-        const val DEFAULT_OFFSET_DP = 2
+        const val DEFAULT_OFFSET_DP = 0
     }
 }
 
@@ -78,14 +78,19 @@ object DynamicIslandPreferences {
                 ?: DynamicIslandColor.MONO
             var edgeOffsetDp = prefs.getInt(KEY_OFFSET, DynamicIslandSettings.DEFAULT_OFFSET_DP)
                 .coerceIn(0, MAX_OFFSET_DP)
-            if (!prefs.contains(KEY_DESIGN_REV)) {
+            if (prefs.getInt(KEY_DESIGN_REV, 0) < DESIGN_REV) {
                 // The island's design was locked after its first build: a
-                // black pill resting on the status bar's line. A saved value
-                // that is still the old default (theme colour, 36dp below the
-                // edge) was never a choice, so it moves to the new default;
-                // anything the listener actually picked stays picked.
-                if (color == DynamicIslandColor.THEME) color = DynamicIslandColor.MONO
-                if (edgeOffsetDp == LEGACY_DEFAULT_OFFSET_DP) {
+                // black pill resting on the status bar's own line. A saved
+                // value that is still an old default (theme colour, 36dp or
+                // 2dp below the edge) was never a choice, so it moves to the
+                // new default, flush with the bar; anything the listener
+                // actually picked stays picked.
+                if (!prefs.contains(KEY_DESIGN_REV) && color == DynamicIslandColor.THEME) {
+                    color = DynamicIslandColor.MONO
+                }
+                if (edgeOffsetDp == LEGACY_DEFAULT_OFFSET_DP ||
+                    edgeOffsetDp == PREVIOUS_DEFAULT_OFFSET_DP
+                ) {
                     edgeOffsetDp = DynamicIslandSettings.DEFAULT_OFFSET_DP
                 }
                 prefs.edit()
@@ -139,8 +144,9 @@ object DynamicIslandPreferences {
     const val MAX_SIZE = 1.30f
     const val MAX_OFFSET_DP = 160
 
-    private const val DESIGN_REV = 2
+    private const val DESIGN_REV = 3
     private const val LEGACY_DEFAULT_OFFSET_DP = 36
+    private const val PREVIOUS_DEFAULT_OFFSET_DP = 2
 
     private const val KEY_DESIGN_REV = "design_rev"
     private const val KEY_ENABLED = "enabled"

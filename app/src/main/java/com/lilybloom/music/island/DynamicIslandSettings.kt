@@ -261,8 +261,12 @@ internal fun DynamicIslandSettingsSection() {
 /** A still of the island as currently set up, since the real one steps aside in-app. */
 @Composable
 private fun IslandPreview(settings: DynamicIslandSettings) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val (background, onBackground, accent) = previewColors(settings.color, dark)
+    // The pill itself is always AMOLED black with white content, in light
+    // and dark mode alike; the chosen colour dresses only the open card,
+    // so the preview of the pill never changes with the swatches below.
+    val background = Color.Black
+    val onBackground = Color.White
+    val accent = Color.White
     Column(
         modifier = Modifier
             .fillMaxWidth()
