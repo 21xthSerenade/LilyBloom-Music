@@ -93,6 +93,7 @@
     <string name="recent_searches">최근 검색</string>
     <string name="clear">지우기</string>
     <string name="search_hint">아티스트, 음악, 가사 등</string>
+    <string name="identify_song">곡 식별</string>
     <string name="settings_search_hint">설정 검색</string>
     <string name="settings_search_empty">“%1$s”에 맞는 설정 없음</string>
     <string name="recent_search_edit">“%1$s” 편집</string>

@@ -169,6 +169,7 @@
     <string name="search">खोजें</string>
     <string name="search_empty">YouTube Music पर लाखों गाने खोजें।</string>
     <string name="search_hint">कलाकार, गाने, लिरिक्स और बहुत कुछ</string>
+    <string name="identify_song">गाना पहचानें</string>
     <string name="selected">चयनित</string>
     <string name="share">शेयर करें</string>
     <string name="shelf_artists_on_the_rise">उभरते कलाकार</string>

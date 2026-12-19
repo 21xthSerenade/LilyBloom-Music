@@ -71,6 +71,7 @@
     <string name="recent_searches">Búsquedas recientes</string>
     <string name="clear">Borrar</string>
     <string name="search_hint">Artistas, canciones, letras y más</string>
+    <string name="identify_song">Identificar canción</string>
     <string name="recent_search_edit">Editar “%1$s”</string>
     <string name="recent_search_remove">Quitar “%1$s” de las búsquedas recientes</string>
     <string name="storage_required_save">Se necesita acceso al almacenamiento para guardar canciones</string>

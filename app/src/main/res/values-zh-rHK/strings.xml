@@ -66,6 +66,7 @@
     <string name="recent_searches">最近搜尋</string>
     <string name="clear">清除</string>
     <string name="search_hint">藝人、歌曲、歌詞等</string>
+    <string name="identify_song">識別歌曲</string>
     <string name="recent_search_edit">編輯“%1$s”</string>
     <string name="recent_search_remove">從最近搜尋中移除“%1$s”</string>
     <string name="storage_required_save">需要儲存訪問許可權才能儲存歌曲</string>

@@ -72,6 +72,7 @@
     <string name="recent_searches">Tìm kiếm gần đây</string>
     <string name="clear">Xóa</string>
     <string name="search_hint">Nghệ sĩ, bài hát, lời bài hát và hơn thế nữa</string>
+    <string name="identify_song">Nhận diện bài hát</string>
     <string name="recent_search_edit">Chỉnh sửa “%1$s”</string>
     <string name="recent_search_remove">Xóa “%1$s” khỏi tìm kiếm gần đây</string>
     <string name="storage_required_save">Cần quyền truy cập bộ nhớ để lưu bài hát</string>

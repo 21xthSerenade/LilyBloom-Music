@@ -1,6 +1,7 @@
 package com.lilybloom.music
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +9,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Toast
@@ -4200,6 +4202,7 @@ private fun LilyBloomApp(
                                 },
                                 onAddonHistoryRemove = viewModel::removeAddonSearch,
                                 onAddonHistoryClear = viewModel::clearAddonSearchHistory,
+                                onIdentifySong = { openSongIdentification(context) },
                                 // The same queue opening the Local Music folder and
                                 // tapping the row there would give.
                                 onLibrarySongClick = { songs, index ->
@@ -7569,3 +7572,37 @@ private fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
+
+/**
+ * Hands a hummed melody to the app that can name it. Neither YouTube Music
+ * nor Google publishes a hum-to-search intent, so this walks the closest
+ * real doors in order rather than naming an internal activity that may not
+ * exist on the next update: YouTube Music's own search page, where its
+ * waveform button sits beside the microphone; Google's voice search, whose
+ * sheet carries the "Search a song" button; any other voice search the
+ * device offers; and finally the YouTube Music search page in a browser.
+ * The receiving app owns the microphone throughout, so LilyBloom needs no
+ * recording permission for this.
+ */
+private fun openSongIdentification(context: Context) {
+    val searchPage = Uri.parse("https://music.youtube.com/search")
+    val doors = listOf(
+        Intent(Intent.ACTION_VIEW, searchPage)
+            .setPackage("com.google.android.apps.youtube.music"),
+        Intent(RecognizerIntent.ACTION_WEB_SEARCH)
+            .setPackage("com.google.android.googlequicksearchbox"),
+        Intent(RecognizerIntent.ACTION_WEB_SEARCH),
+        Intent(Intent.ACTION_VIEW, searchPage),
+    )
+    for (door in doors) {
+        try {
+            context.startActivity(door)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // That app is not on this device; try the next door.
+        } catch (_: SecurityException) {
+            // The app is there but will not take the intent from us.
+        }
+    }
+    Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
+}

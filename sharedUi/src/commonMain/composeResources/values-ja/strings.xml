@@ -169,6 +169,7 @@
     <string name="search">検索</string>
     <string name="search_empty">YouTube Musicで何百万もの曲を検索できます。</string>
     <string name="search_hint">アーティスト、曲、歌詞など</string>
+    <string name="identify_song">曲を特定</string>
     <string name="selected">選択済み</string>
     <string name="share">共有</string>
     <string name="shelf_artists_on_the_rise">注目のアーティスト</string>

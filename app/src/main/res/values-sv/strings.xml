@@ -97,6 +97,7 @@
     <string name="recent_searches">Senaste sökningar</string>
     <string name="clear">Rensa</string>
     <string name="search_hint">Artister, låtar, texter och mer</string>
+    <string name="identify_song">Identifiera låt</string>
     <string name="settings_search_hint">Sök i inställningar</string>
     <string name="settings_search_empty">Inga inställningar matchar “%1$s”</string>
     <string name="recent_search_edit">Redigera “%1$s”</string>

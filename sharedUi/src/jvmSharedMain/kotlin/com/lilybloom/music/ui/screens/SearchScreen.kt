@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -172,6 +173,12 @@ fun SearchScreen(
      * about the results, and the switcher would just push them down.
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
+    /**
+     * Opens the platform's hum-to-search (YouTube Music / Google) so a song
+     * remembered only as a melody can still be found. Null where the host
+     * has no such hand-off, and the chip is simply not drawn.
+     */
+    onIdentifySong: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -242,6 +249,61 @@ fun SearchScreen(
                 ) {
                     Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 12.dp)) {
                         sourceSwitcher()
+                    }
+                }
+            }
+            // A melody with no words to type: hand off to hum-to-search.
+            // Only on the YouTube source and only while the field is empty,
+            // beside the switcher it belongs with; once a query is typed the
+            // page is about its results and the chip would just push them down.
+            if (onIdentifySong != null) {
+                AnimatedVisibility(
+                    visible = query.isEmpty() && !searchingLibrary && !searchingAddons,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 12.dp)
+                            .clip(CircleShape)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                                CircleShape,
+                            )
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                                CircleShape,
+                            )
+                            .clickable(onClick = onIdentifySong)
+                            .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
+                                    CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(Res.string.identify_song),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
