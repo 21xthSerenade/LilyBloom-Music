@@ -19,11 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -41,12 +39,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
+import com.lilybloom.music.ui.components.AlertAction
+import com.lilybloom.music.ui.components.AlertRule
+import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.screens.RowDivider
@@ -109,28 +112,55 @@ internal fun DynamicIslandSettingsSection() {
     }
 
     if (showPermissionDialog) {
-        AlertDialog(
-            onDismissRequest = { showPermissionDialog = false },
-            title = { Text(stringResource(R.string.dynamic_island_permission_title)) },
-            text = { Text(stringResource(R.string.dynamic_island_permission_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPermissionDialog = false
-                        runCatching {
-                            context.startActivity(
-                                DynamicIslandController.accessibilitySettingsIntent(),
-                            )
-                        }
-                    },
-                ) { Text(stringResource(R.string.dynamic_island_permission_grant)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPermissionDialog = false }) {
-                    Text(stringResource(R.string.dynamic_island_permission_later))
-                }
-            },
-        )
+        // The popup rule: the updater alert's card, never a stock
+        // Android AlertDialog.
+        IosAlertPopup(onDismiss = { showPermissionDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 19.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.dynamic_island_permission_title),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.W600,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.dynamic_island_permission_body),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            AlertRule()
+            AlertAction(
+                label = stringResource(R.string.dynamic_island_permission_grant),
+                emphasised = true,
+                onClick = {
+                    showPermissionDialog = false
+                    runCatching {
+                        context.startActivity(
+                            DynamicIslandController.accessibilitySettingsIntent(),
+                        )
+                    }
+                },
+            )
+            AlertRule()
+            AlertAction(
+                label = stringResource(R.string.dynamic_island_permission_later),
+                emphasised = false,
+                onClick = { showPermissionDialog = false },
+            )
+        }
     }
 
     SettingsGroup(

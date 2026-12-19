@@ -102,8 +102,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -117,6 +115,7 @@ import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -1558,22 +1557,12 @@ private fun CardStyleTab(
     }
 
     if (pickerOpen) {
-        Dialog(
-            onDismissRequest = { pickerOpen = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            // Wide enough for a full title and artist, centred with a
-            // margin on both sides, never edge to edge.
+        // The popup rule: the updater alert's card, wide enough for a
+        // full title and artist, never a stock dialog.
+        IosAlertPopup(onDismiss = { pickerOpen = false }, widthFraction = 0.86f) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(20.dp),
-                    )
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -2255,20 +2244,10 @@ private fun AudioSongPickerDialog(
         SongSource.LIBRARY -> library
         SongSource.SEARCH -> searchResults
     }.distinctBy { it.videoId }.take(40)
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    IosAlertPopup(onDismiss = onDismiss, widthFraction = 0.86f) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(20.dp),
-                )
+                .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
