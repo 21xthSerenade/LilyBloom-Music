@@ -42,10 +42,12 @@ internal enum class PosterRatio(val widthRatio: Int, val heightRatio: Int, val l
 internal enum class PosterCardStyle { PLAYER, GLASS, SOLID, OUTLINE, MINIMAL }
 
 /** What sits behind the cards and the person. */
-internal enum class PosterBackground { GRADIENT, MESH, BLURRED_ARTWORK, DARK, LIGHT, PHOTO, CUSTOM }
+internal enum class PosterBackground {
+    GRADIENT, MESH, BLURRED_ARTWORK, AURORA, SUNSET, NOIR, DARK, LIGHT, PHOTO, CUSTOM,
+}
 
 /** One finishing treatment over the whole poster. */
-internal enum class PosterEffect { NONE, GRAIN, VIGNETTE, GLOW, SPARKLES }
+internal enum class PosterEffect { NONE, GRAIN, VIGNETTE, GLOW, SPARKLES, SHIMMER, BOKEH }
 
 /** On-device quality enhancement for the user's photo. */
 internal enum class PosterEnhance { OFF, SHARP, HD }
@@ -63,6 +65,15 @@ internal data class PosterCardTransform(
     val offsetY: Float = 0f,
     val scale: Float = 1f,
     val rotation: Float = 0f,
+    /** Turn around the vertical axis, in degrees, drawn with perspective. */
+    val tilt3d: Float = 0f,
+    /**
+     * True when this card floats in front of the person's photo. The deck
+     * starts behind the photo, exactly as it always has.
+     */
+    val frontOfPhoto: Boolean = false,
+    /** This card's own surface, or null to follow the poster's card style. */
+    val style: PosterCardStyle? = null,
 )
 
 /**
@@ -87,6 +98,10 @@ internal data class PosterDesign(
     val backgroundBlur: Float = 0f,
     /** Background brightness, -1 (black) through 0 to 1 (white). */
     val backgroundBrightness: Float = 0f,
+    /** Direction of the custom gradient, in degrees. */
+    val customGradientAngle: Float = 45f,
+    /** Finishing effect strength, 0 (barely there) to 1 (full). */
+    val effectIntensity: Float = 0.7f,
 ) {
     companion object {
         /** A fresh roll: style, background, effect, palette turn and scatter. */
