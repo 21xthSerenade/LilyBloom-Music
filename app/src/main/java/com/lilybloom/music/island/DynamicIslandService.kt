@@ -219,6 +219,7 @@ class DynamicIslandService : Service() {
     private var lastBuiltSettings: DynamicIslandSettings? = null
     private var expandedBox: LinearLayout? = null
     private var collapsedBox: LinearLayout? = null
+    private var touchApron: View? = null
 
     private val poll = object : Runnable {
         override fun run() {
@@ -386,15 +387,42 @@ class DynamicIslandService : Service() {
                 val unit = pillUnit(scale)
                 setPadding(dp(10f * unit), dp(4f * unit), dp(10f * unit), dp(4f * unit))
             }
-            contentDescription = getString(R.string.dynamic_island)
         }
-        root = island
         collapsedBox = buildCollapsed(settings, scale)
         expandedBox = buildExpanded(settings, palette, scale)
         island.addView(collapsedBox)
         island.addView(expandedBox)
+        // The touch apron: a transparent strip under the pill, inside the
+        // same window. An application overlay window sits below the status
+        // bar's own window in the layer order, so while the pill rests on
+        // the status bar's line the bar itself takes the touches that land
+        // on that strip and the pill reads as dead; no overlay type an
+        // ordinary app may use rises above the status bar. The pill keeps
+        // its place on the line, with the clock and the status icons drawn
+        // over its black by the bar itself rather than covered by it, and
+        // the apron just below the line is where the tap lands. It exists
+        // only under the pill at the top of the screen: the open card sits
+        // below the bar and is touched directly, and a bottom island needs
+        // no help. It blocks nothing beyond its own slim strip.
+        val apron = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(TOUCH_APRON_DP),
+            )
+            setBackgroundColor(Color.TRANSPARENT)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        touchApron = apron
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            contentDescription = getString(R.string.dynamic_island)
+            addView(island)
+            addView(apron)
+        }
+        root = outer
         applyExpanded()
-        attachTouch(island)
+        attachTouch(outer)
         // Force the next refresh to repaint text, cover and glyph.
         lastTitle = ""
         lastSubtitle = ""
@@ -413,10 +441,12 @@ class DynamicIslandService : Service() {
     /**
      * One unit of pill geometry: the pill is exactly as tall as the status
      * bar it rests on (clamped so a very short or tall bar still reads as a
-     * pill), and every part inside it scales from that height.
+     * pill: a 24dp bar gets a 28dp pill straddling its line rather than a
+     * taller one hanging below it), and every part inside it scales from
+     * that height.
      */
     private fun pillUnit(scale: Float): Float =
-        statusBarHeightDp().coerceIn(30f, 44f) * scale / 36f
+        statusBarHeightDp().coerceIn(28f, 40f) * scale / 36f
 
     /**
      * The pill: a long AMOLED black capsule on the status bar's own line,
@@ -436,10 +466,14 @@ class DynamicIslandService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             if (settings.preset != DynamicIslandPreset.COMPACT) {
                 val screenDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-                // Long, but the clock keeps its corner and the status icons
-                // keep theirs: roughly 66dp reserved on the left and 86dp
-                // on the right, the pill whole in the middle.
-                val widthDp = minOf(320f * scale, screenDp - 152f).coerceAtLeast(180f)
+                // Long, but the clock keeps its corner and the signal,
+                // wifi and battery keep theirs: the pill is centred, so
+                // reserving their room means holding back roughly 88dp on
+                // each side, the wider right-hand cluster included, rather
+                // than letting the black run under the icons.
+                val widthDp = minOf(300f * scale, screenDp - 176f)
+                    .coerceAtLeast(168f)
+                    .coerceAtMost(screenDp - 32f)
                 layoutParams = LinearLayout.LayoutParams(
                     dp(widthDp - 20f * unit),
                     dp(28f * unit),
@@ -735,6 +769,14 @@ class DynamicIslandService : Service() {
     private fun applyExpanded() {
         collapsedBox?.visibility = if (expanded) View.GONE else View.VISIBLE
         expandedBox?.visibility = if (expanded) View.VISIBLE else View.GONE
+        val settings = DynamicIslandPreferences.settings.value
+        touchApron?.visibility = if (
+            !expanded && settings.position != DynamicIslandPosition.BOTTOM_CENTER
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
         root?.contentDescription = getString(
             if (expanded) R.string.dynamic_island_collapse else R.string.dynamic_island_expand,
         )
@@ -1147,6 +1189,10 @@ class DynamicIslandService : Service() {
 
     private companion object {
         const val POLL_MS = 400L
+        // The transparent strip under the pill that takes its tap; see
+        // the apron in rebuild(). Tall enough for a fingertip aimed at
+        // the pill, slim enough to leave the app underneath alone.
+        const val TOUCH_APRON_DP = 20f
         // White on pure black, whatever the card's chosen colour: the pill
         // on the status bar line never changes with the appearance.
         val PILL_PALETTE = IslandPalette(Color.BLACK, Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
