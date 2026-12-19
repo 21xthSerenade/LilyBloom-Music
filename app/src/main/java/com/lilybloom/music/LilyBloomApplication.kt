@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient
 import com.lilybloom.music.auth.AuthStore
 import com.lilybloom.music.data.DebugLog
 import com.lilybloom.music.data.Http
+import com.lilybloom.music.data.ThumbnailRetry
 import com.lilybloom.music.data.YouTubeThumbnailFallback
 import com.lilybloom.music.data.lyrics.LyricsTranslation
 import androidx.appcompat.app.AppCompatDelegate
@@ -306,6 +307,10 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
                 // A larger YouTube cover than the video has 404s; this
                 // falls back to the size every video has. See the class.
                 add(YouTubeThumbnailFallback())
+                // Inside the fallback, so the full-resolution copy gets
+                // its retries on a weak connection before the fallback
+                // copy is asked for. See the class.
+                add(ThumbnailRetry())
                 // Covers filed on the SMB share; anything else falls
                 // through to Coil's own fetchers. See SmbCoverFetcher.
                 add(SmbCoverFetcher.Factory())
