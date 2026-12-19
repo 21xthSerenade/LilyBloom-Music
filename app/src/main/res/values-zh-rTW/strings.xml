@@ -1777,6 +1777,8 @@
     <string name="streak_keep_blooming">你的花今天已經開放。繼續保持。</string>
     <string name="streak_listen_today">今天聽一首歌，讓你的花保持開放。</string>
     <string name="streak_title">收聽連續紀錄</string>
+    <string name="streak_expand">顯示連續紀錄詳細資料</string>
+    <string name="streak_collapse">隱藏連續紀錄詳細資料</string>
     <string name="streak_current">目前連續：%1$d 天</string>
     <string name="streak_longest">最長連續：%1$d 天</string>
     <string name="streak_tiers">開花階段</string>

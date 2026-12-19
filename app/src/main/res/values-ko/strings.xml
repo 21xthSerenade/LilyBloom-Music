@@ -1653,6 +1653,8 @@
     <string name="streak_keep_blooming">오늘 꽃이 피었습니다. 계속 이어가세요.</string>
     <string name="streak_listen_today">오늘 한 곡을 들어 꽃이 계속 피어 있게 하세요.</string>
     <string name="streak_title">청취 스트릭</string>
+    <string name="streak_expand">연속 기록 세부정보 표시</string>
+    <string name="streak_collapse">연속 기록 세부정보 숨기기</string>
     <string name="streak_current">현재 스트릭: %1$d일</string>
     <string name="streak_longest">최장 스트릭: %1$d일</string>
     <string name="streak_tiers">개화 단계</string>

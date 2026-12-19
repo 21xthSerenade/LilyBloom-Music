@@ -1858,6 +1858,8 @@
     <string name="streak_keep_blooming">Twój kwiat jest dziś otwarty. Tak trzymaj.</string>
     <string name="streak_listen_today">Posłuchaj dziś jednej piosenki, aby kwiat pozostał otwarty.</string>
     <string name="streak_title">Seria słuchania</string>
+    <string name="streak_expand">Pokaż szczegóły serii</string>
+    <string name="streak_collapse">Ukryj szczegóły serii</string>
     <string name="streak_current">Bieżąca seria: %1$d dni</string>
     <string name="streak_longest">Najdłuższa seria: %1$d dni</string>
     <string name="streak_tiers">Etapy kwitnienia</string>

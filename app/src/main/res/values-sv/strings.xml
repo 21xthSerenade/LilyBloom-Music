@@ -1671,6 +1671,8 @@
     <string name="streak_keep_blooming">Din blomma är öppen idag. Fortsätt så.</string>
     <string name="streak_listen_today">Lyssna på en låt idag så att blomman förblir öppen.</string>
     <string name="streak_title">Lyssningsserie</string>
+    <string name="streak_expand">Visa streakdetaljer</string>
+    <string name="streak_collapse">Dölj streakdetaljer</string>
     <string name="streak_current">Nuvarande serie: %1$d dagar</string>
     <string name="streak_longest">Längsta serie: %1$d dagar</string>
     <string name="streak_tiers">Blomningsstadier</string>

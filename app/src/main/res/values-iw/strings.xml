@@ -1816,6 +1816,8 @@
     <string name="streak_keep_blooming">הפרח שלך פתוח היום. המשיכו כך.</string>
     <string name="streak_listen_today">האזינו לשיר אחד היום כדי שהפרח יישאר פתוח.</string>
     <string name="streak_title">רצף האזנה</string>
+    <string name="streak_expand">הצגת פרטי הרצף</string>
+    <string name="streak_collapse">הסתרת פרטי הרצף</string>
     <string name="streak_current">רצף נוכחי: %1$d ימים</string>
     <string name="streak_longest">הרצף הארוך ביותר: %1$d ימים</string>
     <string name="streak_tiers">שלבי פריחה</string>

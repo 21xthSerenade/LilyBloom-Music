@@ -1717,6 +1717,8 @@
     <string name="streak_keep_blooming">Hoa của bạn đã nở hôm nay. Hãy tiếp tục.</string>
     <string name="streak_listen_today">Nghe một bài hát hôm nay để hoa vẫn nở.</string>
     <string name="streak_title">Chuỗi nghe nhạc</string>
+    <string name="streak_expand">Hiển thị chi tiết chuỗi</string>
+    <string name="streak_collapse">Ẩn chi tiết chuỗi</string>
     <string name="streak_current">Chuỗi hiện tại: %1$d ngày</string>
     <string name="streak_longest">Chuỗi dài nhất: %1$d ngày</string>
     <string name="streak_tiers">Giai đoạn nở hoa</string>

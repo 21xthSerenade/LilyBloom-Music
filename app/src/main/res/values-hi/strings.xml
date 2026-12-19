@@ -1806,6 +1806,8 @@
     <string name="streak_keep_blooming">आज आपका फूल खिला है। ऐसे ही जारी रखें।</string>
     <string name="streak_listen_today">आज एक गाना सुनें ताकि आपका फूल खिला रहे।</string>
     <string name="streak_title">सुनने की श्रृंखला</string>
+    <string name="streak_expand">स्ट्रीक विवरण दिखाएँ</string>
+    <string name="streak_collapse">स्ट्रीक विवरण छिपाएँ</string>
     <string name="streak_current">वर्तमान श्रृंखला: %1$d दिन</string>
     <string name="streak_longest">सबसे लंबी श्रृंखला: %1$d दिन</string>
     <string name="streak_tiers">खिलने के चरण</string>

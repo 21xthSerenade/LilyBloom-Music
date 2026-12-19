@@ -1806,6 +1806,8 @@
     <string name="streak_keep_blooming">Deine Blüte ist heute offen. Weiter so.</string>
     <string name="streak_listen_today">Höre heute einen Song, damit deine Blüte offen bleibt.</string>
     <string name="streak_title">Hörserie</string>
+    <string name="streak_expand">Streak-Details anzeigen</string>
+    <string name="streak_collapse">Streak-Details ausblenden</string>
     <string name="streak_current">Aktuelle Serie: %1$d Tage</string>
     <string name="streak_longest">Längste Serie: %1$d Tage</string>
     <string name="streak_tiers">Blühstufen</string>

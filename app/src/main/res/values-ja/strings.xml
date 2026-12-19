@@ -1795,6 +1795,8 @@
     <string name="streak_keep_blooming">今日も花が開いています。この調子で。</string>
     <string name="streak_listen_today">今日1曲聴いて、花を開いたままにしましょう。</string>
     <string name="streak_title">リスニングストリーク</string>
+    <string name="streak_expand">ストリークの詳細を表示</string>
+    <string name="streak_collapse">ストリークの詳細を非表示</string>
     <string name="streak_current">現在のストリーク：%1$d日</string>
     <string name="streak_longest">最長ストリーク：%1$d日</string>
     <string name="streak_tiers">開花ステージ</string>

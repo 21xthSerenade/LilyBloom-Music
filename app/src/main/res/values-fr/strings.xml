@@ -1812,6 +1812,8 @@
     <string name="streak_keep_blooming">Votre fleur est ouverte aujourd’hui. Continuez.</string>
     <string name="streak_listen_today">Écoutez une chanson aujourd’hui pour garder votre fleur ouverte.</string>
     <string name="streak_title">Série d’écoute</string>
+    <string name="streak_expand">Afficher les détails de la série</string>
+    <string name="streak_collapse">Masquer les détails de la série</string>
     <string name="streak_current">Série actuelle : %1$d jours</string>
     <string name="streak_longest">Plus longue série : %1$d jours</string>
     <string name="streak_tiers">Étapes de floraison</string>

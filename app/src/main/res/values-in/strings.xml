@@ -1777,6 +1777,8 @@
     <string name="streak_keep_blooming">Bungamu mekar hari ini. Pertahankan.</string>
     <string name="streak_listen_today">Dengarkan satu lagu hari ini agar bungamu tetap mekar.</string>
     <string name="streak_title">Rangkaian mendengarkan</string>
+    <string name="streak_expand">Tampilkan rincian rangkaian</string>
+    <string name="streak_collapse">Sembunyikan rincian rangkaian</string>
     <string name="streak_current">Rangkaian saat ini: %1$d hari</string>
     <string name="streak_longest">Rangkaian terpanjang: %1$d hari</string>
     <string name="streak_tiers">Tingkat mekar</string>

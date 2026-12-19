@@ -1763,6 +1763,8 @@
     <string name="streak_keep_blooming">Çiçeğiniz bugün açık. Böyle devam edin.</string>
     <string name="streak_listen_today">Çiçeğinizin açık kalması için bugün bir şarkı dinleyin.</string>
     <string name="streak_title">Dinleme serisi</string>
+    <string name="streak_expand">Seri ayrıntılarını göster</string>
+    <string name="streak_collapse">Seri ayrıntılarını gizle</string>
     <string name="streak_current">Mevcut seri: %1$d gün</string>
     <string name="streak_longest">En uzun seri: %1$d gün</string>
     <string name="streak_tiers">Çiçeklenme aşamaları</string>

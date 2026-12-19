@@ -175,8 +175,8 @@ fun LibraryScreen(
             if (stats.isNotEmpty()) {
                 item(key = "stats") { LibraryStats(stats) }
             }
-            item(key = "streak") { streak() }
             item(key = "replay") { replay() }
+            item(key = "streak") { streak() }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }

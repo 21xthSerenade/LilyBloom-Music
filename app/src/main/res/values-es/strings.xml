@@ -1783,6 +1783,8 @@
     <string name="streak_keep_blooming">Tu flor está abierta hoy. Sigue así.</string>
     <string name="streak_listen_today">Escucha una canción hoy para que tu flor siga abierta.</string>
     <string name="streak_title">Racha de escucha</string>
+    <string name="streak_expand">Mostrar detalles de la racha</string>
+    <string name="streak_collapse">Ocultar detalles de la racha</string>
     <string name="streak_current">Racha actual: %1$d días</string>
     <string name="streak_longest">Racha más larga: %1$d días</string>
     <string name="streak_tiers">Etapas de floración</string>

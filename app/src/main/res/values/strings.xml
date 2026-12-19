@@ -1684,6 +1684,8 @@
     <string name="streak_keep_blooming">Your bloom is open today. Keep it going.</string>
     <string name="streak_listen_today">Listen to one song today so your bloom stays open.</string>
     <string name="streak_title">Listening streak</string>
+    <string name="streak_expand">Show streak details</string>
+    <string name="streak_collapse">Hide streak details</string>
     <string name="streak_current">Current streak: %1$d days</string>
     <string name="streak_longest">Longest streak: %1$d days</string>
     <string name="streak_tiers">Bloom stages</string>

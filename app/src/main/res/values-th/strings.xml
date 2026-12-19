@@ -1783,6 +1783,8 @@
     <string name="streak_keep_blooming">ดอกไม้ของคุณบานวันนี้ ทำต่อไป</string>
     <string name="streak_listen_today">ฟังเพลงหนึ่งเพลงวันนี้เพื่อให้ดอกไม้ยังบานอยู่</string>
     <string name="streak_title">สถิติการฟังต่อเนื่อง</string>
+    <string name="streak_expand">แสดงรายละเอียดสตรีค</string>
+    <string name="streak_collapse">ซ่อนรายละเอียดสตรีค</string>
     <string name="streak_current">สถิติปัจจุบัน: %1$d วัน</string>
     <string name="streak_longest">สถิติยาวที่สุด: %1$d วัน</string>
     <string name="streak_tiers">ระยะการบาน</string>

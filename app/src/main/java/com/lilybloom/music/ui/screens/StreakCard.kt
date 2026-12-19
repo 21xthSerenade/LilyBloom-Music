@@ -1,6 +1,13 @@
 package com.lilybloom.music.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +20,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.FilterVintage
+import androidx.compose.material.icons.rounded.Grass
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocalFlorist
+import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Yard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,10 +38,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,18 +68,29 @@ import java.time.LocalDate
  * keepsake, and today not yet listened to still shows yesterday's run as
  * alive, because the day is not over.
  */
-private data class StreakTier(val days: Int, val nameRes: Int, val color: Color)
+private data class StreakTier(
+    val days: Int,
+    val nameRes: Int,
+    val color: Color,
+    val icon: ImageVector,
+)
 
+/**
+ * Each stage has its own mark as well as its own colour, so the grid reads
+ * as growth rather than one flat flower recoloured: a seed leaf, grass, a
+ * bud, an open bloom, the lily itself, then garden, meadow, sunrise and
+ * galaxy widening the world around the flower.
+ */
 private val STREAK_TIERS = listOf(
-    StreakTier(1, R.string.streak_tier_seed, Color(0xFF9DBE9C)),
-    StreakTier(7, R.string.streak_tier_sprout, Color(0xFF7FB069)),
-    StreakTier(14, R.string.streak_tier_bud, Color(0xFFE8B4C8)),
-    StreakTier(30, R.string.streak_tier_bloom, Color(0xFFF2A7C3)),
-    StreakTier(61, R.string.streak_tier_lily, Color(0xFFF7D6E0)),
-    StreakTier(91, R.string.streak_tier_garden, Color(0xFFB8A9E8)),
-    StreakTier(183, R.string.streak_tier_meadow, Color(0xFF8ECAE6)),
-    StreakTier(365, R.string.streak_tier_sunrise, Color(0xFFF4C95D)),
-    StreakTier(730, R.string.streak_tier_galaxy, Color(0xFF9D8DF1)),
+    StreakTier(1, R.string.streak_tier_seed, Color(0xFF8FAE94), Icons.Rounded.Eco),
+    StreakTier(7, R.string.streak_tier_sprout, Color(0xFF6FA85C), Icons.Rounded.Grass),
+    StreakTier(14, R.string.streak_tier_bud, Color(0xFFD98CB3), Icons.Rounded.Spa),
+    StreakTier(30, R.string.streak_tier_bloom, Color(0xFFE87AA1), Icons.Rounded.FilterVintage),
+    StreakTier(61, R.string.streak_tier_lily, Color(0xFFF0B7C8), Icons.Rounded.LocalFlorist),
+    StreakTier(91, R.string.streak_tier_garden, Color(0xFFA58FD6), Icons.Rounded.Yard),
+    StreakTier(183, R.string.streak_tier_meadow, Color(0xFF6FA8C9), Icons.Rounded.Park),
+    StreakTier(365, R.string.streak_tier_sunrise, Color(0xFFE8B84B), Icons.Rounded.WbSunny),
+    StreakTier(730, R.string.streak_tier_galaxy, Color(0xFF8B7BD8), Icons.Rounded.AutoAwesome),
 )
 
 private data class StreakState(
@@ -112,14 +142,14 @@ fun HomeStreakCard(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp)
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 6.dp, bottom = 14.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.LocalFlorist,
+            imageVector = tier.icon,
             contentDescription = null,
             tint = if (streak.listenedToday) tier.color
             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -150,29 +180,43 @@ fun HomeStreakCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** The full panel in Library: current, longest, every tier, recent days. */
+/**
+ * The streak in Library: slim by default, expandable to the full panel.
+ *
+ * Collapsed it is one row, the stage mark, the title, the running streak
+ * and a chevron. Tapping anywhere on the card expands longest run, every
+ * tier and the recent days, and tapping again folds it away. The choice
+ * is saveable, so rotation keeps it as the listener left it; a fresh
+ * visit starts slim again.
+ */
 @Composable
 fun LibraryStreakPanel(modifier: Modifier = Modifier) {
     val streak = rememberStreak() ?: return
     val tier = tierFor(streak.current)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val chevronTurn by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "streakChevron",
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 6.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable { expanded = !expanded }
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Rounded.LocalFlorist,
+                imageVector = tier.icon,
                 contentDescription = null,
                 tint = if (streak.listenedToday) tier.color
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(40.dp),
             )
             Spacer(Modifier.size(14.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.streak_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -184,13 +228,30 @@ fun LibraryStreakPanel(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = stringResource(R.string.streak_longest, streak.longest),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = stringResource(
+                    if (expanded) R.string.streak_collapse else R.string.streak_expand
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(28.dp)
+                    .rotate(chevronTurn),
+            )
         }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+        Column {
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.streak_longest, streak.longest),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(14.dp))
         Text(
             text = stringResource(R.string.streak_tiers),
@@ -224,7 +285,7 @@ fun LibraryStreakPanel(modifier: Modifier = Modifier) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.LocalFlorist,
+                            imageVector = entry.icon,
                             contentDescription = null,
                             tint = if (reached) entry.color
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
@@ -278,6 +339,8 @@ fun LibraryStreakPanel(modifier: Modifier = Modifier) {
                         ),
                 )
             }
+        }
+        }
         }
     }
 }

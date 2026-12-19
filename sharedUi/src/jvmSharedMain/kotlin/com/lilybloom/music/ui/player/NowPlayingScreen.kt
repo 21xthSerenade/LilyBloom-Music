@@ -260,7 +260,7 @@ private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 private val BANNER_FOOT_DROP = 26.dp
 
 /** How far Best Part hangs below the artwork's foot instead of on it. */
-private val BEST_PART_DROP = 62.dp
+private val BEST_PART_DROP = 54.dp
 
 /** Extra breathing room below the header for the sleeve and lyrics. */
 private val SLEEVE_DROP = 8.dp
