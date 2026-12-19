@@ -1,6 +1,5 @@
 package com.lilybloom.music.data.lyrics
 
-import com.lilybloom.music.data.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -10,7 +9,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Request
 import kotlin.math.abs
 
 /**
@@ -25,7 +23,15 @@ import kotlin.math.abs
 object LrcLib {
 
     private const val BASE = "https://lrclib.net/api"
-    private const val AGENT = "LilyBloom Music (https://github.com/lilybloom)"
+
+    /**
+     * How far a fuzzy hit's filed length may drift from the track playing.
+     * Closest used to win however far away it was, which is how a cover or
+     * a longer edit's stamps ended up on this recording, running ahead of
+     * the singing or trailing it. Beyond this the hit is not this track,
+     * and the sources behind LRCLIB get their turn instead.
+     */
+    private const val DURATION_TOLERANCE_SECONDS = 10.0
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -66,6 +72,10 @@ object LrcLib {
         val hits = json.parseToJsonElement(body) as? JsonArray ?: return null
         return hits.mapNotNull { it as? JsonObject }
             .filter { it["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true }
+            .filter {
+                val d = it["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                seconds <= 0 || d <= 0.0 || abs(d - seconds) <= DURATION_TOLERANCE_SECONDS
+            }
             .minByOrNull {
                 val d = it["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
                 abs(d - seconds)
@@ -73,13 +83,10 @@ object LrcLib {
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
     }
 
-    private fun get(url: String): String? {
-        val request = Request.Builder().url(url).header("User-Agent", AGENT).build()
-        Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            return response.body?.string()
-        }
-    }
+    // Through the lyrics client, not the stream-oriented shared one: its
+    // short deadline is what stops a slow answer here holding the whole
+    // lookup up while the sources behind it have already answered.
+    private fun get(url: String): String? = lyricsGet(url)
 
     /**
      * `[mm:ss.xx] words`. Metadata tags carry no timestamp and fall out on
