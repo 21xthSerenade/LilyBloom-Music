@@ -125,6 +125,15 @@ internal fun shareTimeline(lines: List<LyricsShareLine>): ShareTimeline? {
     return if (windows.isEmpty()) null else ShareTimeline(segments, windows, cursor)
 }
 
+/** A frame that can be drawn at any moment of the song, for the exporter. */
+internal interface ShareFramePainter {
+    val width: Int
+    val height: Int
+
+    /** The frame at [positionMs] (track time; null for the still frame). */
+    fun render(positionMs: Long?, into: Bitmap? = null): Bitmap
+}
+
 /**
  * The lyrics card as an MP4, ready for a story.
  *
@@ -147,13 +156,24 @@ internal suspend fun exportLyricsVideo(
     request: LyricsShareRequest,
     clip: CanvasArtwork?,
     /** The card without its backdrop, drawn at any moment of the song. */
-    painter: LyricsCardPainter,
+    painter: ShareFramePainter,
     /** A story: Apple's 3:4 rendition crops to 9:16 with less lost than its square one. */
     portrait: Boolean,
     onProgress: ((Int) -> Unit)? = null,
+    /** Encoder bitrate; the lyric video studio asks by its quality choice. */
+    bitrate: Int = VIDEO_BITRATE,
+    /**
+     * A ready-made still for under the painter, when the painter draws its
+     * own opaque background (the lyric video does) and the card backdrop
+     * would only be painted over.
+     */
+    backdropBitmap: Bitmap? = null,
+    fileName: String = VIDEO_FILE_NAME,
+    /** Told whether the song itself made it in, so silence is never a surprise. */
+    onAudioUsed: ((Boolean) -> Unit)? = null,
 ): File? {
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
-    val out = File(folder, VIDEO_FILE_NAME)
+    val out = File(folder, fileName)
     val timeline = shareTimeline(request.lines)
     // H.264 wants even sides; the card's height is whatever its lines came to.
     val width = painter.width and 1.inv()
@@ -166,7 +186,7 @@ internal suspend fun exportLyricsVideo(
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = File(folder, BACKDROP_FILE_NAME)
-                val picture = renderLyricsShareBackdrop(request, height)
+                val picture = backdropBitmap ?: renderLyricsShareBackdrop(request, height)
                 file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 file
             }.getOrNull()
@@ -196,7 +216,7 @@ internal suspend fun exportLyricsVideo(
                 .setFrameRate(FRAME_RATE)
                 .setEffects(Effects(emptyList(), listOf(fit(width, height))))
                 .build()
-            return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, onProgress)
+            return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, onProgress, bitrate)
         }
         for (url in urls.orEmpty()) {
             val item = EditedMediaItem.Builder(MediaItem.fromUri(url))
@@ -212,13 +232,18 @@ internal suspend fun exportLyricsVideo(
                 val repeats = ceil(lengthMs / length.toDouble()).toInt().coerceAtLeast(1)
                 EditedMediaItemSequence.Builder(List(repeats) { item }).build()
             }
-            if (transform(context, video, audio, overlay, out, onProgress)) return true
+            if (transform(context, video, audio, overlay, out, onProgress, bitrate)) return true
         }
         return false
     }
 
-    if (opus != null && attempt(withAudio = true)) return out
-    return if (attempt(withAudio = false)) out else null
+    if (opus != null && attempt(withAudio = true)) {
+        onAudioUsed?.invoke(true)
+        return out
+    }
+    val silent = attempt(withAudio = false)
+    if (silent) onAudioUsed?.invoke(false)
+    return if (silent) out else null
 }
 
 /** Scaled and cropped to fill the card's frame. */
@@ -251,7 +276,7 @@ private fun clipEffects(width: Int, height: Int) = Effects(
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class SyncedOverlay(
-    private val painter: LyricsCardPainter,
+    private val painter: ShareFramePainter,
     private val timeline: ShareTimeline?,
     width: Int,
     height: Int,
@@ -380,6 +405,7 @@ private suspend fun transform(
     overlay: BitmapOverlay,
     out: File,
     onProgress: ((Int) -> Unit)? = null,
+    bitrate: Int = VIDEO_BITRATE,
 ): Boolean {
     val sequences = mutableListOf(video)
     var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
@@ -448,7 +474,7 @@ private suspend fun transform(
                 .setEncoderFactory(
                     DefaultEncoderFactory.Builder(context)
                         .setRequestedVideoEncoderSettings(
-                            VideoEncoderSettings.Builder().setBitrate(VIDEO_BITRATE).build(),
+                            VideoEncoderSettings.Builder().setBitrate(bitrate).build(),
                         )
                         .build(),
                 )
