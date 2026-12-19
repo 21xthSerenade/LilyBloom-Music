@@ -1,6 +1,12 @@
 package com.lilybloom.music.ui.components
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -352,4 +359,63 @@ private fun ListeningBars(level: Float) {
             )
         }
     }
+}
+
+
+/**
+ * Hosts the listening popup for the root shell, keeping its wiring out
+ * of the already-large root composable.
+ */
+@Composable
+fun IdentifySongHost(
+    show: MutableState<Boolean>,
+    hazeState: HazeState,
+    onQuery: (String) -> Unit,
+) {
+    if (!show.value) return
+    val context = LocalContext.current
+    IdentifySongPopup(
+        hazeState = hazeState,
+        onDismiss = { show.value = false },
+        onQuery = { term ->
+            show.value = false
+            onQuery(term)
+        },
+        onGoogleFallback = {
+            show.value = false
+            openSongIdentificationFallback(context)
+        },
+    )
+}
+
+/**
+ * The last door for Identify song, reached only after the in-app
+ * session has honestly come back empty or the microphone was refused:
+ * Google's hum search, which can name a wordless melody LilyBloom
+ * cannot yet. Neither YouTube Music nor Google publishes a
+ * hum-to-search intent, so this walks the closest real doors in order:
+ * YouTube Music's search page, Google's voice search, any other voice
+ * search, and finally the search page in a browser.
+ */
+private fun openSongIdentificationFallback(context: Context) {
+    val searchPage = Uri.parse("https://music.youtube.com/search")
+    val doors = listOf(
+        Intent(Intent.ACTION_VIEW, searchPage)
+            .setPackage("com.google.android.apps.youtube.music"),
+        Intent(RecognizerIntent.ACTION_WEB_SEARCH)
+            .setPackage("com.google.android.googlequicksearchbox"),
+        Intent(RecognizerIntent.ACTION_WEB_SEARCH),
+        Intent(Intent.ACTION_VIEW, searchPage),
+    )
+    for (door in doors) {
+        try {
+            context.startActivity(door)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // That app is not on this device; try the next door.
+        } catch (_: SecurityException) {
+            // The app is there but will not take the intent from us.
+        }
+    }
+    Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
 }
