@@ -1784,7 +1784,7 @@
     <string name="streak_tier_galaxy">Galaksi</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Müzik çalarken diğer uygulamaların üzerinde küçük, yüzen bir oynatıcı</string>
-    <string name="dynamic_island_footer">LilyBloom Music ön plandayken gizlenir, duraklattıktan kısa süre sonra kaybolur ve ekran kenarı boyunca sürüklenebilir. Genişletmek için dokunun.</string>
+    <string name="dynamic_island_footer">LilyBloom Music ön plandayken gizlenir ve oynatma durduğunda kaybolur. Genişletmek için hap şekline, geri katlamak için dışına dokunun. Genişletilmiş ada, siz katlayana kadar açık kalır.</string>
     <string name="dynamic_island_permission_title">Diğer uygulamaların üzerinde göster</string>
     <string name="dynamic_island_permission_body">Dynamic Island diğer uygulamaların üzerinde yüzdüğü için Android, diğer uygulamaların üzerinde gösterme iznini ister. Yalnızca ada için kullanılır ve LilyBloom Music onsuz da tam olarak çalışır.</string>
     <string name="dynamic_island_permission_grant">İzin ver</string>
@@ -1823,6 +1823,8 @@
     <string name="dynamic_island_previous">Önceki parça</string>
     <string name="dynamic_island_next">Sonraki parça</string>
     <string name="dynamic_island_no_lyrics">Bu parça için söz yok</string>
+    <string name="dynamic_island_notifications">Bildirimler için daraltın</string>
+    <string name="dynamic_island_notifications_subtitle">İsteğe bağlı bildirim erişimi, başka bir uygulama bildirim yayınladığında genişletilmiş adanın hap şekline geri katlanmasını sağlar; böylece ikisi çakışmaz. Her şey bu erişim olmadan da çalışır.</string>
     <string name="lyric_video_title">Şarkı sözü videosu</string>
     <string name="lyric_video_open">Şarkı sözü videosu oluştur</string>
     <string name="lyric_video_description">Seçtiğin dizeler kısa bir video olarak, şarkıyla kelime kelime söylenir.</string>

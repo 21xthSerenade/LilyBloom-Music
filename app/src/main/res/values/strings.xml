@@ -1705,7 +1705,7 @@
     <string name="streak_tier_galaxy">Galaxy</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">A small floating player above other apps while music plays</string>
-    <string name="dynamic_island_footer">It hides while LilyBloom Music is in front, fades away shortly after you pause, and can be dragged along the edge of the screen. Tap it to expand it.</string>
+    <string name="dynamic_island_footer">It hides while LilyBloom Music is in front and disappears when playback stops. Tap the pill to expand it, and tap outside it to fold it back. The expanded island stays open until you fold it.</string>
     <string name="dynamic_island_permission_title">Display over other apps</string>
     <string name="dynamic_island_permission_body">The Dynamic Island floats above other apps, so Android asks for the display over other apps permission. It is used only for the island, and LilyBloom Music works fully without it.</string>
     <string name="dynamic_island_permission_grant">Grant permission</string>
@@ -1744,6 +1744,8 @@
     <string name="dynamic_island_previous">Previous track</string>
     <string name="dynamic_island_next">Next track</string>
     <string name="dynamic_island_no_lyrics">No lyrics for this track</string>
+    <string name="dynamic_island_notifications">Collapse for notifications</string>
+    <string name="dynamic_island_notifications_subtitle">Optional notification access lets the expanded island fold back into its pill when another app posts a notification, so the two do not collide. Everything works without it.</string>
     <string name="lyric_video_title">Lyric video</string>
     <string name="lyric_video_open">Make a lyric video</string>
     <string name="lyric_video_description">Your picked lines as a short video, sung word by word over the song.</string>

@@ -1738,7 +1738,7 @@
     <string name="streak_tier_galaxy">Thiên hà</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Một trình phát nổi nhỏ phía trên các ứng dụng khác khi nhạc đang phát</string>
-    <string name="dynamic_island_footer">Nó ẩn đi khi LilyBloom Music ở phía trước, biến mất ít lâu sau khi tạm dừng và có thể kéo dọc theo cạnh màn hình. Chạm để mở rộng.</string>
+    <string name="dynamic_island_footer">Tính năng này ẩn đi khi LilyBloom Music ở phía trước và biến mất khi quá trình phát dừng lại. Chạm vào viên thuốc để mở rộng và chạm ra bên ngoài để thu gọn lại. Đảo đã mở rộng sẽ vẫn mở cho đến khi bạn thu gọn nó.</string>
     <string name="dynamic_island_permission_title">Hiển thị trên các ứng dụng khác</string>
     <string name="dynamic_island_permission_body">Dynamic Island nổi phía trên các ứng dụng khác nên Android yêu cầu quyền hiển thị trên các ứng dụng khác. Quyền này chỉ dùng cho đảo và LilyBloom Music vẫn hoạt động đầy đủ khi không có quyền này.</string>
     <string name="dynamic_island_permission_grant">Cấp quyền</string>
@@ -1777,6 +1777,8 @@
     <string name="dynamic_island_previous">Bài trước</string>
     <string name="dynamic_island_next">Bài tiếp theo</string>
     <string name="dynamic_island_no_lyrics">Không có lời cho bài này</string>
+    <string name="dynamic_island_notifications">Thu gọn khi có thông báo</string>
+    <string name="dynamic_island_notifications_subtitle">Quyền truy cập thông báo tùy chọn cho phép đảo đã mở rộng thu lại thành hình viên thuốc khi một ứng dụng khác đăng thông báo, để hai phần không va chạm với nhau. Mọi thứ vẫn hoạt động mà không cần quyền này.</string>
     <string name="lyric_video_title">Video lời bài hát</string>
     <string name="lyric_video_open">Tạo video lời bài hát</string>
     <string name="lyric_video_description">Các câu bạn chọn thành video ngắn, hát từng từ theo bài hát.</string>

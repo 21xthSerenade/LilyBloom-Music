@@ -1674,7 +1674,7 @@
     <string name="streak_tier_galaxy">은하</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">음악 재생 중 다른 앱 위에 표시되는 작은 플로팅 플레이어</string>
-    <string name="dynamic_island_footer">LilyBloom Music이 전면에 있을 때는 숨겨지고, 일시 정지 후 잠시 뒤 사라지며, 화면 가장자리를 따라 드래그할 수 있습니다. 탭하면 확장됩니다.</string>
+    <string name="dynamic_island_footer">LilyBloom Music이 전면에 있는 동안에는 숨겨지고 재생이 중지되면 사라집니다. 알약 모양을 탭하면 확장되고 바깥쪽을 탭하면 다시 접힙니다. 확장된 아일랜드는 접을 때까지 열린 상태로 유지됩니다.</string>
     <string name="dynamic_island_permission_title">다른 앱 위에 표시</string>
     <string name="dynamic_island_permission_body">Dynamic Island는 다른 앱 위에 떠 있으므로 Android에서 다른 앱 위에 표시 권한을 요청합니다. 이 권한은 섬에만 사용되며, 권한이 없어도 LilyBloom Music은 완전히 작동합니다.</string>
     <string name="dynamic_island_permission_grant">권한 허용</string>
@@ -1713,6 +1713,8 @@
     <string name="dynamic_island_previous">이전 트랙</string>
     <string name="dynamic_island_next">다음 트랙</string>
     <string name="dynamic_island_no_lyrics">이 트랙의 가사가 없습니다</string>
+    <string name="dynamic_island_notifications">알림 시 축소</string>
+    <string name="dynamic_island_notifications_subtitle">선택 사항인 알림 접근 권한을 허용하면 다른 앱이 알림을 게시할 때 확장된 아일랜드가 알약 모양으로 다시 접혀 두 요소가 충돌하지 않습니다. 이 권한이 없어도 모든 기능이 작동합니다.</string>
     <string name="lyric_video_title">가사 비디오</string>
     <string name="lyric_video_open">가사 비디오 만들기</string>
     <string name="lyric_video_description">선택한 가사를 짧은 비디오로, 노래에 맞춰 단어별로 불러 줍니다.</string>

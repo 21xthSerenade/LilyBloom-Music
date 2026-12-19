@@ -1827,7 +1827,7 @@
     <string name="streak_tier_galaxy">आकाशगंगा</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">संगीत बजते समय अन्य ऐप्स के ऊपर एक छोटा तैरता हुआ प्लेयर</string>
-    <string name="dynamic_island_footer">जब LilyBloom Music सामने होता है तो यह छिप जाता है, विराम के कुछ समय बाद गायब हो जाता है, और इसे स्क्रीन के किनारे पर खींचा जा सकता है। विस्तार के लिए इसे स्पर्श करें।</string>
+    <string name="dynamic_island_footer">जब LilyBloom Music सामने होता है, तो यह छिप जाता है और प्लेबैक रुकने पर गायब हो जाता है। इसे विस्तारित करने के लिए पिल पर टैप करें और इसे वापस संकुचित करने के लिए इसके बाहर टैप करें। विस्तारित आइलैंड तब तक खुला रहता है, जब तक आप इसे संकुचित नहीं कर देते।</string>
     <string name="dynamic_island_permission_title">अन्य ऐप्स के ऊपर दिखाएँ</string>
     <string name="dynamic_island_permission_body">Dynamic Island अन्य ऐप्स के ऊपर तैरता है, इसलिए Android अन्य ऐप्स के ऊपर दिखाने की अनुमति माँगता है। इसका उपयोग केवल आइलैंड के लिए होता है, और इसके बिना भी LilyBloom Music पूरी तरह काम करता है।</string>
     <string name="dynamic_island_permission_grant">अनुमति दें</string>
@@ -1866,6 +1866,8 @@
     <string name="dynamic_island_previous">पिछला ट्रैक</string>
     <string name="dynamic_island_next">अगला ट्रैक</string>
     <string name="dynamic_island_no_lyrics">इस ट्रैक के लिए कोई बोल नहीं</string>
+    <string name="dynamic_island_notifications">सूचनाओं के लिए संकुचित करें</string>
+    <string name="dynamic_island_notifications_subtitle">वैकल्पिक सूचना पहुँच से विस्तारित आइलैंड, किसी अन्य ऐप द्वारा सूचना भेजे जाने पर, अपने पिल आकार में वापस सिमट सकता है, ताकि दोनों आपस में न टकराएँ। इसके बिना भी सब कुछ काम करता है।</string>
     <string name="lyric_video_title">लिरिक वीडियो</string>
     <string name="lyric_video_open">लिरिक वीडियो बनाएँ</string>
     <string name="lyric_video_description">आपकी चुनी पंक्तियाँ एक छोटे वीडियो में, गाने के साथ शब्द-दर-शब्द गाई हुईं।</string>

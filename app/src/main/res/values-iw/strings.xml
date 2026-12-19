@@ -1837,7 +1837,7 @@
     <string name="streak_tier_galaxy">גלקסיה</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">נגן קטן הצף מעל אפליקציות אחרות בזמן שהמוזיקה מתנגנת</string>
-    <string name="dynamic_island_footer">הוא מוסתר כאשר LilyBloom Music בחזית, נעלם זמן קצר לאחר ההשהיה, וניתן לגרור אותו לאורך קצה המסך. הקישו עליו כדי להרחיבו.</string>
+    <string name="dynamic_island_footer">הוא מוסתר כאשר LilyBloom Music מוצגת בחזית ונעלם כאשר ההפעלה נפסקת. יש להקיש על הגלולה כדי להרחיב אותה, ולהקיש מחוץ לה כדי לקפל אותה בחזרה. האי המורחב נשאר פתוח עד לקיפולו.</string>
     <string name="dynamic_island_permission_title">הצגה מעל אפליקציות אחרות</string>
     <string name="dynamic_island_permission_body">Dynamic Island צף מעל אפליקציות אחרות, ולכן Android מבקש את הרשאת ההצגה מעל אפליקציות אחרות. היא משמשת רק לאי, ו-LilyBloom Music פועלת במלואה גם בלעדיה.</string>
     <string name="dynamic_island_permission_grant">הענקת הרשאה</string>
@@ -1876,6 +1876,8 @@
     <string name="dynamic_island_previous">הרצועה הקודמת</string>
     <string name="dynamic_island_next">הרצועה הבאה</string>
     <string name="dynamic_island_no_lyrics">אין מילים לרצועה זו</string>
+    <string name="dynamic_island_notifications">כיווץ עבור התראות</string>
+    <string name="dynamic_island_notifications_subtitle">גישה אופציונלית להתראות מאפשרת לאי המורחב להתקפל בחזרה לצורת הגלולה שלו כאשר אפליקציה אחרת מפרסמת התראה, כדי שהשניים לא יתנגשו. הכול פועל גם בלעדיה.</string>
     <string name="lyric_video_title">סרטון מילים</string>
     <string name="lyric_video_open">יצירת סרטון מילים</string>
     <string name="lyric_video_description">השורות שבחרת כסרטון קצר, מושרות מילה אחר מילה עם השיר.</string>

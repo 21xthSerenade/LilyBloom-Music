@@ -1827,7 +1827,7 @@
     <string name="streak_tier_galaxy">Galaxie</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Ein kleiner schwebender Player über anderen Apps, während Musik läuft</string>
-    <string name="dynamic_island_footer">Sie blendet sich aus, solange LilyBloom Music im Vordergrund ist, verschwindet kurz nach dem Pausieren und lässt sich am Bildschirmrand verschieben. Zum Erweitern antippen.</string>
+    <string name="dynamic_island_footer">Sie wird ausgeblendet, während LilyBloom Music im Vordergrund ist, und verschwindet, wenn die Wiedergabe stoppt. Tippen Sie auf die Pill-Form, um sie zu erweitern, und tippen Sie außerhalb davon, um sie wieder einzuklappen. Die erweiterte Insel bleibt geöffnet, bis Sie sie einklappen.</string>
     <string name="dynamic_island_permission_title">Über anderen Apps anzeigen</string>
     <string name="dynamic_island_permission_body">Die Dynamic Island schwebt über anderen Apps, daher verlangt Android die Berechtigung, über anderen Apps anzuzeigen. Sie wird nur für die Insel verwendet, und LilyBloom Music funktioniert auch ohne sie vollständig.</string>
     <string name="dynamic_island_permission_grant">Berechtigung erteilen</string>
@@ -1866,6 +1866,8 @@
     <string name="dynamic_island_previous">Vorheriger Titel</string>
     <string name="dynamic_island_next">Nächster Titel</string>
     <string name="dynamic_island_no_lyrics">Kein Liedtext für diesen Titel</string>
+    <string name="dynamic_island_notifications">Bei Benachrichtigungen einklappen</string>
+    <string name="dynamic_island_notifications_subtitle">Der optionale Zugriff auf Benachrichtigungen ermöglicht es der erweiterten Insel, sich wieder in ihre Pill-Form zurückzufalten, wenn eine andere App eine Benachrichtigung sendet, damit die beiden nicht miteinander kollidieren. Alles funktioniert auch ohne ihn.</string>
     <string name="lyric_video_title">Songtextvideo</string>
     <string name="lyric_video_open">Songtextvideo erstellen</string>
     <string name="lyric_video_description">Deine gewählten Zeilen als kurzes Video, Wort für Wort zum Song gesungen.</string>

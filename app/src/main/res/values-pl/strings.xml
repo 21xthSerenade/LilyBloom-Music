@@ -1879,7 +1879,7 @@
     <string name="streak_tier_galaxy">Galaktyka</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Mały pływający odtwarzacz nad innymi aplikacjami podczas odtwarzania muzyki</string>
-    <string name="dynamic_island_footer">Ukrywa się, gdy LilyBloom Music jest na pierwszym planie, znika wkrótce po wstrzymaniu i można ją przeciągać wzdłuż krawędzi ekranu. Dotknij, aby ją rozwinąć.</string>
+    <string name="dynamic_island_footer">Ukrywa się, gdy LilyBloom Music jest na pierwszym planie, i znika po zatrzymaniu odtwarzania. Proszę dotknąć pigułki, aby ją rozwinąć, a następnie dotknąć poza nią, aby ją zwinąć. Rozwinięta wyspa pozostaje otwarta, dopóki nie zostanie zwinięta.</string>
     <string name="dynamic_island_permission_title">Wyświetlanie nad innymi aplikacjami</string>
     <string name="dynamic_island_permission_body">Dynamic Island unosi się nad innymi aplikacjami, dlatego Android prosi o uprawnienie do wyświetlania nad innymi aplikacjami. Jest używane tylko dla wyspy, a LilyBloom Music działa w pełni także bez niego.</string>
     <string name="dynamic_island_permission_grant">Przyznaj uprawnienie</string>
@@ -1918,6 +1918,8 @@
     <string name="dynamic_island_previous">Poprzedni utwór</string>
     <string name="dynamic_island_next">Następny utwór</string>
     <string name="dynamic_island_no_lyrics">Brak tekstu dla tego utworu</string>
+    <string name="dynamic_island_notifications">Zwiń przy powiadomieniach</string>
+    <string name="dynamic_island_notifications_subtitle">Opcjonalny dostęp do powiadomień umożliwia zwinięcie rozwiniętej wyspy z powrotem do kształtu pigułki, gdy inna aplikacja opublikuje powiadomienie, aby oba elementy się nie nakładały. Wszystko działa również bez niego.</string>
     <string name="lyric_video_title">Wideo z tekstem</string>
     <string name="lyric_video_open">Utwórz wideo z tekstem</string>
     <string name="lyric_video_description">Wybrane wersy jako krótkie wideo, śpiewane słowo po słowie do utworu.</string>

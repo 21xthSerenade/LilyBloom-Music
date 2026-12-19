@@ -1837,7 +1837,7 @@
     <string name="streak_tier_galaxy">Galáxia</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Um pequeno leitor flutuante sobre outras aplicações enquanto a música toca</string>
-    <string name="dynamic_island_footer">Oculta-se enquanto o LilyBloom Music está em primeiro plano, desaparece pouco depois de pausar e pode ser arrastada ao longo do limite do ecrã. Toque para a expandir.</string>
+    <string name="dynamic_island_footer">Ele fica oculto enquanto o LilyBloom Music está em primeiro plano e desaparece quando a reprodução para. Toque na cápsula para expandi-la e toque fora dela para recolhê-la. A ilha expandida permanece aberta até que você a recolha.</string>
     <string name="dynamic_island_permission_title">Mostrar sobre outras aplicações</string>
     <string name="dynamic_island_permission_body">A Dynamic Island flutua sobre outras aplicações, pelo que o Android pede a permissão para mostrar sobre outras aplicações. É usada apenas para a ilha, e o LilyBloom Music funciona totalmente sem ela.</string>
     <string name="dynamic_island_permission_grant">Conceder permissão</string>
@@ -1876,6 +1876,8 @@
     <string name="dynamic_island_previous">Faixa anterior</string>
     <string name="dynamic_island_next">Faixa seguinte</string>
     <string name="dynamic_island_no_lyrics">Sem letra para esta faixa</string>
+    <string name="dynamic_island_notifications">Recolher para notificações</string>
+    <string name="dynamic_island_notifications_subtitle">O acesso opcional às notificações permite que a ilha expandida se recolha novamente em seu formato de cápsula quando outro aplicativo publica uma notificação, para que os dois não colidam. Tudo funciona sem ele.</string>
     <string name="lyric_video_title">Vídeo de letra</string>
     <string name="lyric_video_open">Criar vídeo de letra</string>
     <string name="lyric_video_description">Os versos escolhidos num vídeo curto, cantado palavra por palavra com a música.</string>

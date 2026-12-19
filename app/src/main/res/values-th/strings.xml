@@ -1804,7 +1804,7 @@
     <string name="streak_tier_galaxy">กาแล็กซี</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">เครื่องเล่นขนาดเล็กลอยอยู่เหนือแอปอื่นขณะเพลงกำลังเล่น</string>
-    <string name="dynamic_island_footer">จะซ่อนเมื่อ LilyBloom Music อยู่ด้านหน้า หายไปหลังจากหยุดชั่วคราวไม่นาน และสามารถลากไปตามขอบหน้าจอได้ แตะเพื่อขยาย</string>
+    <string name="dynamic_island_footer">จะซ่อนอยู่ขณะที่ LilyBloom Music อยู่ด้านหน้า และจะหายไปเมื่อการเล่นหยุดลง แตะแคปซูลเพื่อขยาย และแตะด้านนอกเพื่อพับกลับ เกาะที่ขยายอยู่จะยังคงเปิดอยู่จนกว่าคุณจะพับเก็บ</string>
     <string name="dynamic_island_permission_title">แสดงทับแอปอื่น</string>
     <string name="dynamic_island_permission_body">Dynamic Island ลอยอยู่เหนือแอปอื่น Android จึงขอสิทธิ์แสดงทับแอปอื่น สิทธิ์นี้ใช้เฉพาะสำหรับไอแลนด์ และ LilyBloom Music ใช้งานได้เต็มรูปแบบโดยไม่มีสิทธิ์นี้</string>
     <string name="dynamic_island_permission_grant">ให้สิทธิ์</string>
@@ -1843,6 +1843,8 @@
     <string name="dynamic_island_previous">แทร็กก่อนหน้า</string>
     <string name="dynamic_island_next">แทร็กถัดไป</string>
     <string name="dynamic_island_no_lyrics">ไม่มีเนื้อเพลงสำหรับแทร็กนี้</string>
+    <string name="dynamic_island_notifications">ย่อเมื่อมีการแจ้งเตือน</string>
+    <string name="dynamic_island_notifications_subtitle">การเข้าถึงการแจ้งเตือนซึ่งเป็นตัวเลือกเสริมช่วยให้เกาะที่ขยายอยู่พับกลับเป็นรูปแคปซูลได้เมื่อแอปอื่นส่งการแจ้งเตือน เพื่อไม่ให้ทั้งสองทับซ้อนกัน ทุกอย่างยังใช้งานได้โดยไม่ต้องเปิดสิทธิ์นี้</string>
     <string name="lyric_video_title">วิดีโอเนื้อเพลง</string>
     <string name="lyric_video_open">สร้างวิดีโอเนื้อเพลง</string>
     <string name="lyric_video_description">ท่อนที่คุณเลือกเป็นวิดีโอสั้น ร้องทีละคำไปกับเพลง</string>

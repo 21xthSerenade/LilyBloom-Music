@@ -740,6 +740,20 @@
             android:name=".island.DynamicIslandService"
             android:exported="false" />
 
+        <!-- Optional notification access, granted only from the Dynamic
+             Island's Settings section: when another app posts a notification
+             the expanded island folds back into its pill so the two do not
+             collide. Nothing in the app depends on it. -->
+        <service
+            android:name=".island.DynamicIslandNotificationListener"
+            android:exported="true"
+            android:label="@string/dynamic_island"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- The transport buttons. Reached only by this app's own PendingIntents. -->
         <receiver
             android:name=".widget.MediaWidgetActions"

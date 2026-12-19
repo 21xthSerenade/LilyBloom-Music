@@ -1804,7 +1804,7 @@
     <string name="streak_tier_galaxy">Galaxia</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Un pequeño reproductor flotante sobre otras aplicaciones mientras suena la música</string>
-    <string name="dynamic_island_footer">Se oculta mientras LilyBloom Music está en primer plano, desaparece poco después de pausar y puede arrastrarse por el borde de la pantalla. Tóquela para ampliarla.</string>
+    <string name="dynamic_island_footer">Se oculta mientras LilyBloom Music está en primer plano y desaparece cuando se detiene la reproducción. Toque la píldora para expandirla y toque fuera de ella para volver a contraerla. La isla expandida permanece abierta hasta que usted la contrae.</string>
     <string name="dynamic_island_permission_title">Mostrar sobre otras aplicaciones</string>
     <string name="dynamic_island_permission_body">Dynamic Island flota sobre otras aplicaciones, por lo que Android solicita el permiso para mostrarse sobre otras aplicaciones. Solo se usa para la isla, y LilyBloom Music funciona por completo sin él.</string>
     <string name="dynamic_island_permission_grant">Conceder permiso</string>
@@ -1843,6 +1843,8 @@
     <string name="dynamic_island_previous">Pista anterior</string>
     <string name="dynamic_island_next">Pista siguiente</string>
     <string name="dynamic_island_no_lyrics">Sin letra para esta pista</string>
+    <string name="dynamic_island_notifications">Contraer ante notificaciones</string>
+    <string name="dynamic_island_notifications_subtitle">El acceso opcional a las notificaciones permite que la isla expandida se pliegue de nuevo en su forma de píldora cuando otra aplicación publica una notificación, para que ambas no colisionen. Todo funciona sin él.</string>
     <string name="lyric_video_title">Video de letra</string>
     <string name="lyric_video_open">Crear un video de letra</string>
     <string name="lyric_video_description">Tus versos elegidos como un video corto, cantado palabra por palabra con la canción.</string>

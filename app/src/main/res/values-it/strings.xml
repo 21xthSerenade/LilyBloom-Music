@@ -1771,7 +1771,7 @@
     <string name="streak_tier_galaxy">Galassia</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Un piccolo lettore flottante sopra le altre app mentre la musica è in riproduzione</string>
-    <string name="dynamic_island_footer">Si nasconde mentre LilyBloom Music è in primo piano, scompare poco dopo la pausa e può essere trascinata lungo il bordo dello schermo. Toccala per espanderla.</string>
+    <string name="dynamic_island_footer">Si nasconde mentre LilyBloom Music è in primo piano e scompare quando la riproduzione si interrompe. Tocchi la pillola per espanderla e tocchi all'esterno per ripiegarla. L'isola espansa resta aperta finché Lei non la ripiega.</string>
     <string name="dynamic_island_permission_title">Mostra sopra le altre app</string>
     <string name="dynamic_island_permission_body">Dynamic Island fluttua sopra le altre app, quindi Android richiede l\'autorizzazione a mostrarsi sopra le altre app. Viene usata solo per l\'isola e LilyBloom Music funziona completamente anche senza.</string>
     <string name="dynamic_island_permission_grant">Concedi autorizzazione</string>
@@ -1810,6 +1810,8 @@
     <string name="dynamic_island_previous">Brano precedente</string>
     <string name="dynamic_island_next">Brano successivo</string>
     <string name="dynamic_island_no_lyrics">Nessun testo per questo brano</string>
+    <string name="dynamic_island_notifications">Comprimi per le notifiche</string>
+    <string name="dynamic_island_notifications_subtitle">L\'accesso facoltativo alle notifiche consente all\'isola espansa di ripiegarsi nella sua forma a pillola quando un\'altra app pubblica una notifica, in modo che le due non si sovrappongano. Tutto funziona anche senza di esso.</string>
     <string name="lyric_video_title">Video con testo</string>
     <string name="lyric_video_open">Crea un video con testo</string>
     <string name="lyric_video_description">I versi scelti in un breve video, cantati parola per parola sulla canzone.</string>

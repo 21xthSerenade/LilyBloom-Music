@@ -151,16 +151,20 @@ private data class IslandPalette(
 )
 
 /**
- * LilyBloom's Dynamic Island: a small capsule floating above other apps
- * while music plays, in the app's own design language rather than any other
- * player's. Tap expands it into a card with the cover, progress, transport
- * and the line being sung; tap again, or the close mark, puts it away.
+ * LilyBloom's Dynamic Island: a long black pill resting on the status bar's
+ * own line, centred between the clock and the status icons, while music
+ * plays above other apps. It carries the cover, the title or the line being
+ * sung, and play/pause. A tap opens it downward into a black card: cover,
+ * title, artist, transport, the running lyric, and the progress bar along
+ * the bottom.
  *
- * It is deliberately polite. It hides while LilyBloom itself is in front,
- * lingers only a few seconds after a pause (longer while expanded, so a
- * pause tapped inside it does not snatch the card away), vanishes at once
- * when playback ends, and can be dragged along its edge or dismissed until
- * the next track. Without the overlay permission it simply never appears.
+ * The expanded card stays open for as long as the listener leaves it open,
+ * so the lyric can be read without it folding itself away on a timer. A tap
+ * outside it folds it back into the pill, and so does another app's
+ * notification when the optional notification access has been granted. It
+ * hides while LilyBloom itself is in front, lingers only a few seconds
+ * after a pause in its pill form, and vanishes when playback stops.
+ * Without the overlay permission it simply never appears.
  */
 class DynamicIslandService : Service() {
 
@@ -176,7 +180,6 @@ class DynamicIslandService : Service() {
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
     private var expanded = false
-    private var dismissedMediaId: String? = null
     private var pausedSinceMs: Long? = null
     private var lastMediaId: String? = null
     private var lastTitle = ""
@@ -197,7 +200,6 @@ class DynamicIslandService : Service() {
     // Views of the current build of the island; rebuilt when settings change.
     private var coverView: ImageView? = null
     private var titleView: TextView? = null
-    private var subtitleView: TextView? = null
     private var lyricView: TextView? = null
     private var playPauseButton: ImageButton? = null
     private var progressBar: ProgressBar? = null
@@ -220,12 +222,20 @@ class DynamicIslandService : Service() {
         }
     }
 
+    // Another app's notification folds the expanded island back into its
+    // pill, so the two never fight for the top of the screen. Only ever
+    // invoked when the optional notification access has been granted.
+    private val notificationCallback: () -> Unit = {
+        if (expanded) setExpanded(false)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         DynamicIslandPreferences.load(this)
         windowManager = getSystemService(WindowManager::class.java)
+        DynamicIslandNotificationSignal.onNotificationPosted = notificationCallback
         connectController()
         scope.launch {
             DynamicIslandPreferences.settings.collect { settings ->
@@ -268,6 +278,9 @@ class DynamicIslandService : Service() {
     }
 
     override fun onDestroy() {
+        if (DynamicIslandNotificationSignal.onNotificationPosted === notificationCallback) {
+            DynamicIslandNotificationSignal.onNotificationPosted = null
+        }
         handler.removeCallbacks(poll)
         lyricsJob?.cancel()
         scope.cancel()
@@ -319,8 +332,11 @@ class DynamicIslandService : Service() {
             IslandPalette(0xF24A1028.toInt(), Color.WHITE, 0xB3FFFFFF.toInt(), 0xFFFDA4AF.toInt())
         DynamicIslandColor.AMBER ->
             IslandPalette(0xF23D2A08.toInt(), Color.WHITE, 0xB3FFFFFF.toInt(), 0xFFFCD34D.toInt())
+        // The default: pure AMOLED black with white text, in light and dark
+        // mode alike. Fully opaque, so status icons behind the pill are
+        // cleanly covered rather than ghosting through it.
         DynamicIslandColor.MONO ->
-            IslandPalette(0xF2111114.toInt(), Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
+            IslandPalette(Color.BLACK, Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
     }
 
     private fun dp(value: Float): Int =
@@ -345,7 +361,13 @@ class DynamicIslandService : Service() {
                 setStroke(dp(1f), Color.argb(38, 255, 255, 255))
             }
             elevation = dp(10f).toFloat()
-            setPadding(dp(10f * scale), dp(8f * scale), dp(10f * scale), dp(8f * scale))
+            // The pill is slim enough to sit on the status bar's line; the
+            // card gets roomier padding as it opens downward.
+            if (expanded) {
+                setPadding(dp(14f * scale), dp(12f * scale), dp(14f * scale), dp(12f * scale))
+            } else {
+                setPadding(dp(8f * scale), dp(4f * scale), dp(8f * scale), dp(4f * scale))
+            }
             contentDescription = getString(R.string.dynamic_island)
         }
         root = island
@@ -363,6 +385,12 @@ class DynamicIslandService : Service() {
         if (wasAdded) addWindow()
     }
 
+    /**
+     * The pill: a long capsule on the status bar's line, centred so the clock
+     * on the left and the signal and battery on the right stay visible as far
+     * as an overlay allows. Small cover, the title or the line being sung,
+     * and play/pause; a tap anywhere else on it opens the card.
+     */
     private fun buildCollapsed(
         settings: DynamicIslandSettings,
         palette: IslandPalette,
@@ -371,56 +399,61 @@ class DynamicIslandService : Service() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            if (settings.preset != DynamicIslandPreset.COMPACT) {
+                val screenDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+                // Long, but never so long that it swallows the clock and the
+                // status icons whole on a narrow phone.
+                val widthDp = minOf(300f * scale, screenDp - 132f).coerceAtLeast(190f)
+                layoutParams = LinearLayout.LayoutParams(dp(widthDp), ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
         }
         coverView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = LinearLayout.LayoutParams(dp(36f * scale), dp(36f * scale))
+            layoutParams = LinearLayout.LayoutParams(dp(26f * scale), dp(26f * scale))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(10f * scale).toFloat()
-                setColor(palette.accent)
+                cornerRadius = dp(8f * scale).toFloat()
+                setColor(COVER_PLACEHOLDER)
             }
             clipToOutline = true
-            outlineProvider = roundedOutline(dp(10f * scale).toFloat())
+            outlineProvider = roundedOutline(dp(8f * scale).toFloat())
         }
         row.addView(coverView)
         if (settings.preset != DynamicIslandPreset.COMPACT) {
-            val texts = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    dp(if (settings.preset == DynamicIslandPreset.LYRICS) 190f else 150f),
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { marginStart = dp(10f * scale) }
-            }
             titleView = TextView(this).apply {
                 setTextColor(palette.onBackground)
-                textSize = 14f * scale
+                textSize = 13.5f * scale
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
-                maxLines = if (settings.preset == DynamicIslandPreset.LYRICS) 2 else 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            subtitleView = TextView(this).apply {
-                setTextColor(palette.muted)
-                textSize = 12f * scale
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                visibility = if (settings.preset == DynamicIslandPreset.LYRICS) View.GONE else View.VISIBLE
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ).apply { marginStart = dp(8f * scale) }
             }
-            texts.addView(titleView)
-            texts.addView(subtitleView)
-            row.addView(texts)
+            row.addView(titleView)
+        } else {
+            titleView = null
         }
-        playPauseButton = transportButton(R.drawable.ic_widget_pause, palette, 38f * scale) {
+        playPauseButton = transportButton(R.drawable.ic_widget_pause, palette, 30f * scale) {
             togglePlayPause()
         }.apply {
             contentDescription = getString(R.string.pause)
-            layoutParams = LinearLayout.LayoutParams(dp(38f * scale), dp(38f * scale))
-                .apply { marginStart = dp(6f * scale) }
+            layoutParams = LinearLayout.LayoutParams(dp(30f * scale), dp(30f * scale))
+                .apply { marginStart = dp(4f * scale) }
         }
         row.addView(playPauseButton)
         return row
     }
 
+    /**
+     * The card the pill opens into, top to bottom: cover, title and artist;
+     * previous, play/pause and next; the line being sung; and the progress
+     * bar along the very bottom. It stays open until a tap outside it folds
+     * it back into the pill, so nothing here collapses it on a timer or on a
+     * stray tap inside it. Tapping the cover opens the app.
+     */
     private fun buildExpanded(
         settings: DynamicIslandSettings,
         palette: IslandPalette,
@@ -432,26 +465,24 @@ class DynamicIslandService : Service() {
             // still fits with a margin either side.
             val screenDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
             layoutParams = LinearLayout.LayoutParams(
-                dp(minOf(320f * scale, screenDp - 24f)),
+                dp(minOf(340f * scale, screenDp - 24f)),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         }
-        // Header: cover, title, artist and the dismiss mark. Tapping it
-        // collapses; tapping the cover opens the app.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val headerCover = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = LinearLayout.LayoutParams(dp(56f * scale), dp(56f * scale))
+            layoutParams = LinearLayout.LayoutParams(dp(52f * scale), dp(52f * scale))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(14f * scale).toFloat()
-                setColor(palette.accent)
+                cornerRadius = dp(12f * scale).toFloat()
+                setColor(COVER_PLACEHOLDER)
             }
             clipToOutline = true
-            outlineProvider = roundedOutline(dp(14f * scale).toFloat())
+            outlineProvider = roundedOutline(dp(12f * scale).toFloat())
             contentDescription = getString(R.string.dynamic_island_open_app)
             setOnClickListener { openApp() }
             tag = TAG_HEADER_COVER
@@ -480,13 +511,36 @@ class DynamicIslandService : Service() {
         headerTexts.addView(headerTitle)
         headerTexts.addView(headerArtist)
         header.addView(headerTexts)
-        header.addView(
-            transportButton(R.drawable.ic_island_close, palette, 34f * scale) { dismiss() }.apply {
-                contentDescription = getString(R.string.dynamic_island_hide)
-            },
-        )
-        header.setOnClickListener { setExpanded(false) }
         box.addView(header)
+
+        val transport = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8f * scale) }
+        }
+        transport.addView(
+            transportButton(R.drawable.ic_widget_previous, palette, 44f * scale) {
+                controller?.seekToPreviousMediaItem()
+                prepareIfIdle()
+            }.apply { contentDescription = getString(R.string.dynamic_island_previous) },
+        )
+        val bigPlayPause = transportButton(R.drawable.ic_widget_pause, palette, 52f * scale) {
+            togglePlayPause()
+        }.apply {
+            contentDescription = getString(R.string.pause)
+            tag = TAG_BIG_PLAY_PAUSE
+        }
+        transport.addView(bigPlayPause)
+        transport.addView(
+            transportButton(R.drawable.ic_widget_next, palette, 44f * scale) {
+                controller?.seekToNextMediaItem()
+                prepareIfIdle()
+            }.apply { contentDescription = getString(R.string.dynamic_island_next) },
+        )
+        box.addView(transport)
 
         if (settings.showLyrics) {
             lyricView = TextView(this).apply {
@@ -498,30 +552,19 @@ class DynamicIslandService : Service() {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(12f * scale) }
+                ).apply { topMargin = dp(10f * scale) }
             }
             box.addView(lyricView)
         } else {
             lyricView = null
         }
 
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-            progressBackgroundTintList =
-                android.content.res.ColorStateList.valueOf(Color.argb(51, 128, 128, 128))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(5f * scale),
-            ).apply { topMargin = dp(12f * scale) }
-        }
-        box.addView(progressBar)
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(4f * scale) }
+            ).apply { topMargin = dp(12f * scale) }
         }
         elapsedView = TextView(this).apply {
             setTextColor(palette.muted)
@@ -538,34 +581,18 @@ class DynamicIslandService : Service() {
         times.addView(remainingView)
         box.addView(times)
 
-        val transport = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        // The progress bar closes the card, along its bottom edge.
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+            progressBackgroundTintList =
+                android.content.res.ColorStateList.valueOf(Color.argb(51, 128, 128, 128))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6f * scale) }
+                dp(5f * scale),
+            ).apply { topMargin = dp(4f * scale) }
         }
-        transport.addView(
-            transportButton(R.drawable.ic_widget_previous, palette, 48f * scale) {
-                controller?.seekToPreviousMediaItem()
-                prepareIfIdle()
-            }.apply { contentDescription = getString(R.string.dynamic_island_previous) },
-        )
-        val bigPlayPause = transportButton(R.drawable.ic_widget_pause, palette, 56f * scale) {
-            togglePlayPause()
-        }.apply {
-            contentDescription = getString(R.string.pause)
-            tag = TAG_BIG_PLAY_PAUSE
-        }
-        transport.addView(bigPlayPause)
-        transport.addView(
-            transportButton(R.drawable.ic_widget_next, palette, 48f * scale) {
-                controller?.seekToNextMediaItem()
-                prepareIfIdle()
-            }.apply { contentDescription = getString(R.string.dynamic_island_next) },
-        )
-        box.addView(transport)
+        box.addView(progressBar)
         return box
     }
 
@@ -591,7 +618,15 @@ class DynamicIslandService : Service() {
         }
     }
 
-    /** Tap expands or collapses; a vertical drag moves the island along its edge. */
+    /**
+     * A tap on the pill opens the card; a tap outside the card folds it back
+     * into the pill; a vertical drag moves the island along its edge. Taps
+     * inside the open card do nothing, so reading the lyric is never
+     * interrupted by the card folding under the finger. The outside tap is
+     * delivered by FLAG_WATCH_OUTSIDE_TOUCH and still reaches the app
+     * underneath, because the window is not touch-modal: the island never
+     * blocks another app, pill or card.
+     */
     private fun attachTouch(island: View) {
         var downRawY = 0f
         var downRawX = 0f
@@ -600,6 +635,10 @@ class DynamicIslandService : Service() {
         island.setOnTouchListener { _, event ->
             val settings = DynamicIslandPreferences.settings.value
             when (event.actionMasked) {
+                MotionEvent.ACTION_OUTSIDE -> {
+                    if (expanded) setExpanded(false)
+                    true
+                }
                 MotionEvent.ACTION_DOWN -> {
                     downRawY = event.rawY
                     downRawX = event.rawX
@@ -624,7 +663,7 @@ class DynamicIslandService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragging) setExpanded(!expanded)
+                    if (!dragging && !expanded) setExpanded(true)
                     true
                 }
                 else -> true
@@ -645,12 +684,6 @@ class DynamicIslandService : Service() {
         root?.contentDescription = getString(
             if (expanded) R.string.dynamic_island_collapse else R.string.dynamic_island_expand,
         )
-    }
-
-    private fun dismiss() {
-        dismissedMediaId = lastMediaId
-        expanded = false
-        refresh()
     }
 
     private fun openApp() {
@@ -678,6 +711,11 @@ class DynamicIslandService : Service() {
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                // With NOT_TOUCH_MODAL, this delivers one ACTION_OUTSIDE for
+                // a touch beyond the window while the touch itself still
+                // reaches the app underneath: how the open card learns to
+                // fold without ever blocking another app.
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -749,7 +787,6 @@ class DynamicIslandService : Service() {
         val mediaId = item?.mediaId
         if (mediaId != lastMediaId) {
             lastMediaId = mediaId
-            dismissedMediaId = null
             lyrics = null
             lyricsCheckedFor = null
             coverBitmap = null
@@ -769,13 +806,19 @@ class DynamicIslandService : Service() {
             pausedSinceMs = System.currentTimeMillis()
         }
         val pausedFor = pausedSinceMs?.let { System.currentTimeMillis() - it } ?: 0L
-        val graceMs = if (expanded) EXPANDED_PAUSE_GRACE_MS else PAUSE_GRACE_MS
+        val stopped = player?.playbackState == Player.STATE_ENDED ||
+            player?.playbackState == Player.STATE_IDLE
+        // The pill lingers only a few seconds after a pause, but the open
+        // card never folds or vanishes on a timer: it stays in standby for
+        // as long as the listener leaves it open, paused or not, so the
+        // lyric can be read. It goes when playback stops, when LilyBloom
+        // comes to the front, or when a tap outside folds it.
         val shouldShow = song != null &&
-            mediaId != dismissedMediaId &&
+            !stopped &&
             !DynamicIslandController.appForeground.value &&
-            (playing || pausedFor < graceMs)
+            (playing || expanded || pausedFor < PAUSE_GRACE_MS)
         if (!shouldShow) {
-            if (song == null || player?.playbackState == Player.STATE_ENDED) expanded = false
+            if (song == null || stopped) expanded = false
             removeWindow()
             return
         }
@@ -810,7 +853,6 @@ class DynamicIslandService : Service() {
         }
         if (song.artist != lastSubtitle) {
             lastSubtitle = song.artist
-            subtitleView?.text = song.artist
             expandedBox?.findViewWithTag<TextView>(TAG_HEADER_ARTIST)?.text = song.artist
         }
         val lyricText = lyric?.takeIf { it.isNotBlank() }
@@ -942,7 +984,7 @@ class DynamicIslandService : Service() {
     private companion object {
         const val POLL_MS = 400L
         const val PAUSE_GRACE_MS = 5_000L
-        const val EXPANDED_PAUSE_GRACE_MS = 12_000L
+        const val COVER_PLACEHOLDER = 0xFF26262B.toInt()
         const val COVER_PX = 256
         const val TAG_HEADER_COVER = "island_header_cover"
         const val TAG_HEADER_TITLE = "island_header_title"

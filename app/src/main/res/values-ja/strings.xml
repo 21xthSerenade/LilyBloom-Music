@@ -1816,7 +1816,7 @@
     <string name="streak_tier_galaxy">銀河</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">音楽の再生中に他のアプリの上に表示される小さなフローティングプレーヤー</string>
-    <string name="dynamic_island_footer">LilyBloom Music が前面にある間は隠れ、一時停止後しばらくすると消え、画面の端に沿ってドラッグできます。タップすると展開します。</string>
+    <string name="dynamic_island_footer">LilyBloom Musicが前面に表示されている間は非表示になり、再生が停止すると消えます。ピルをタップすると展開し、外側をタップすると元に戻ります。展開したアイランドは、折りたたむまで開いたままになります。</string>
     <string name="dynamic_island_permission_title">他のアプリの上に表示</string>
     <string name="dynamic_island_permission_body">Dynamic Island は他のアプリの上に浮かぶため、Android は他のアプリの上に表示する権限を求めます。この権限は島にのみ使用され、なくても LilyBloom Music は完全に動作します。</string>
     <string name="dynamic_island_permission_grant">権限を許可</string>
@@ -1855,6 +1855,8 @@
     <string name="dynamic_island_previous">前のトラック</string>
     <string name="dynamic_island_next">次のトラック</string>
     <string name="dynamic_island_no_lyrics">このトラックの歌詞はありません</string>
+    <string name="dynamic_island_notifications">通知時に折りたたむ</string>
+    <string name="dynamic_island_notifications_subtitle">通知へのアクセスを任意で許可すると、別のアプリが通知を表示した際に、展開したアイランドがピル状の形に戻ります。これにより、両者が重なりません。許可しなくても、すべての機能をご利用いただけます。</string>
     <string name="lyric_video_title">歌詞ビデオ</string>
     <string name="lyric_video_open">歌詞ビデオを作る</string>
     <string name="lyric_video_description">選んだ歌詞を短いビデオに。曲に合わせて一語ずつ歌われます。</string>

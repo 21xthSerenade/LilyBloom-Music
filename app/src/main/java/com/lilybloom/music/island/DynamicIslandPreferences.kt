@@ -17,9 +17,11 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class DynamicIslandPreset { PILL, LYRICS, COMPACT }
 
 /**
- * The island's surface colour. [THEME] follows the app's light/dark choice;
- * the rest are fixed tints the listener picks, each readable on both a light
- * and a dark screen behind it.
+ * The island's surface colour. [MONO] is the default: a pure AMOLED black
+ * pill with white text in light and dark mode alike, the way the island was
+ * designed. [THEME] follows the app's light/dark choice; the rest are fixed
+ * tints the listener picks, each readable on both a light and a dark screen
+ * behind it.
  */
 enum class DynamicIslandColor { THEME, LILY, VIOLET, ROSE, AMBER, MONO }
 
@@ -30,14 +32,22 @@ enum class DynamicIslandPosition { TOP_CENTER, TOP_LEFT, TOP_RIGHT, BOTTOM_CENTE
 data class DynamicIslandSettings(
     val enabled: Boolean = false,
     val preset: DynamicIslandPreset = DynamicIslandPreset.PILL,
-    val color: DynamicIslandColor = DynamicIslandColor.THEME,
+    val color: DynamicIslandColor = DynamicIslandColor.MONO,
     /** Multiplier on the preset's base size, 0.85 to 1.30. */
     val sizeScale: Float = 1.0f,
     val position: DynamicIslandPosition = DynamicIslandPosition.TOP_CENTER,
-    /** Distance in dp from the chosen edge, so a punch-hole camera can be cleared. */
-    val edgeOffsetDp: Int = 36,
+    /**
+     * Distance in dp from the chosen edge. The default rests the pill on the
+     * status bar's own line, centred between the clock and the status icons;
+     * the slider and a drag exist so a punch-hole camera can be cleared.
+     */
+    val edgeOffsetDp: Int = DEFAULT_OFFSET_DP,
     val showLyrics: Boolean = true,
-)
+) {
+    companion object {
+        const val DEFAULT_OFFSET_DP = 2
+    }
+}
 
 /**
  * The island's own preferences, kept apart from
@@ -63,19 +73,38 @@ object DynamicIslandPreferences {
         synchronized(this) {
             if (loaded) return
             val prefs = prefs(context)
+            var color = prefs.getString(KEY_COLOR, null)
+                ?.let { runCatching { DynamicIslandColor.valueOf(it) }.getOrNull() }
+                ?: DynamicIslandColor.MONO
+            var edgeOffsetDp = prefs.getInt(KEY_OFFSET, DynamicIslandSettings.DEFAULT_OFFSET_DP)
+                .coerceIn(0, MAX_OFFSET_DP)
+            if (!prefs.contains(KEY_DESIGN_REV)) {
+                // The island's design was locked after its first build: a
+                // black pill resting on the status bar's line. A saved value
+                // that is still the old default (theme colour, 36dp below the
+                // edge) was never a choice, so it moves to the new default;
+                // anything the listener actually picked stays picked.
+                if (color == DynamicIslandColor.THEME) color = DynamicIslandColor.MONO
+                if (edgeOffsetDp == LEGACY_DEFAULT_OFFSET_DP) {
+                    edgeOffsetDp = DynamicIslandSettings.DEFAULT_OFFSET_DP
+                }
+                prefs.edit()
+                    .putInt(KEY_DESIGN_REV, DESIGN_REV)
+                    .putString(KEY_COLOR, color.name)
+                    .putInt(KEY_OFFSET, edgeOffsetDp)
+                    .apply()
+            }
             _settings.value = DynamicIslandSettings(
                 enabled = prefs.getBoolean(KEY_ENABLED, false),
                 preset = prefs.getString(KEY_PRESET, null)
                     ?.let { runCatching { DynamicIslandPreset.valueOf(it) }.getOrNull() }
                     ?: DynamicIslandPreset.PILL,
-                color = prefs.getString(KEY_COLOR, null)
-                    ?.let { runCatching { DynamicIslandColor.valueOf(it) }.getOrNull() }
-                    ?: DynamicIslandColor.THEME,
+                color = color,
                 sizeScale = prefs.getFloat(KEY_SIZE, 1.0f).coerceIn(MIN_SIZE, MAX_SIZE),
                 position = prefs.getString(KEY_POSITION, null)
                     ?.let { runCatching { DynamicIslandPosition.valueOf(it) }.getOrNull() }
                     ?: DynamicIslandPosition.TOP_CENTER,
-                edgeOffsetDp = prefs.getInt(KEY_OFFSET, 36).coerceIn(0, MAX_OFFSET_DP),
+                edgeOffsetDp = edgeOffsetDp,
                 showLyrics = prefs.getBoolean(KEY_LYRICS, true),
             )
             loaded = true
@@ -110,6 +139,10 @@ object DynamicIslandPreferences {
     const val MAX_SIZE = 1.30f
     const val MAX_OFFSET_DP = 160
 
+    private const val DESIGN_REV = 2
+    private const val LEGACY_DEFAULT_OFFSET_DP = 36
+
+    private const val KEY_DESIGN_REV = "design_rev"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PRESET = "preset"
     private const val KEY_COLOR = "color"

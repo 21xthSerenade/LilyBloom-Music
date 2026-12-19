@@ -1833,7 +1833,7 @@
     <string name="streak_tier_galaxy">Galaxie</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Un petit lecteur flottant au-dessus des autres applications pendant la lecture</string>
-    <string name="dynamic_island_footer">Elle se masque lorsque LilyBloom Music est au premier plan, disparaît peu après une pause et peut être déplacée le long du bord de l\'écran. Touchez-la pour l\'agrandir.</string>
+    <string name="dynamic_island_footer">Il se masque lorsque LilyBloom Music est au premier plan et disparaît lorsque la lecture s\'arrête. Touchez la pilule pour la développer, puis touchez à l\'extérieur pour la replier. L\'îlot développé reste ouvert jusqu\'à ce que vous le repliiez.</string>
     <string name="dynamic_island_permission_title">Afficher par-dessus les autres applications</string>
     <string name="dynamic_island_permission_body">Dynamic Island flotte au-dessus des autres applications ; Android demande donc l\'autorisation d\'affichage par-dessus les autres applications. Elle ne sert qu\'à l\'île, et LilyBloom Music fonctionne entièrement sans elle.</string>
     <string name="dynamic_island_permission_grant">Accorder l\'autorisation</string>
@@ -1872,6 +1872,8 @@
     <string name="dynamic_island_previous">Piste précédente</string>
     <string name="dynamic_island_next">Piste suivante</string>
     <string name="dynamic_island_no_lyrics">Aucune parole pour cette piste</string>
+    <string name="dynamic_island_notifications">Réduire pour les notifications</string>
+    <string name="dynamic_island_notifications_subtitle">L\'accès optionnel aux notifications permet à l\'îlot développé de se replier dans sa forme de pilule lorsqu\'une autre application publie une notification, afin que les deux ne se chevauchent pas. Tout fonctionne sans lui.</string>
     <string name="lyric_video_title">Vidéo de paroles</string>
     <string name="lyric_video_open">Créer une vidéo de paroles</string>
     <string name="lyric_video_description">Tes vers choisis en courte vidéo, chantés mot à mot sur la chanson.</string>

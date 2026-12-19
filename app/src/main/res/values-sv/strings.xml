@@ -1692,7 +1692,7 @@
     <string name="streak_tier_galaxy">Galax</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">En liten flytande spelare över andra appar medan musiken spelas</string>
-    <string name="dynamic_island_footer">Den döljs medan LilyBloom Music är i förgrunden, försvinner en kort stund efter paus och kan dras längs skärmkanten. Tryck för att expandera den.</string>
+    <string name="dynamic_island_footer">Den döljs medan LilyBloom Music är i förgrunden och försvinner när uppspelningen stoppas. Tryck på pillret för att expandera den och tryck utanför den för att fälla ihop den igen. Den expanderade ön förblir öppen tills du fäller ihop den.</string>
     <string name="dynamic_island_permission_title">Visa över andra appar</string>
     <string name="dynamic_island_permission_body">Dynamic Island svävar över andra appar, så Android ber om behörigheten att visa över andra appar. Den används endast för ön, och LilyBloom Music fungerar fullständigt utan den.</string>
     <string name="dynamic_island_permission_grant">Bevilja behörighet</string>
@@ -1731,6 +1731,8 @@
     <string name="dynamic_island_previous">Föregående spår</string>
     <string name="dynamic_island_next">Nästa spår</string>
     <string name="dynamic_island_no_lyrics">Ingen text för detta spår</string>
+    <string name="dynamic_island_notifications">Fäll ihop vid aviseringar</string>
+    <string name="dynamic_island_notifications_subtitle">Valfri åtkomst till aviseringar gör att den expanderade ön kan fällas tillbaka till sin pillerform när en annan app publicerar en avisering, så att de två inte kolliderar. Allt fungerar även utan den.</string>
     <string name="lyric_video_title">Textvideo</string>
     <string name="lyric_video_open">Skapa textvideo</string>
     <string name="lyric_video_description">Dina valda rader som en kort video, sjungen ord för ord till låten.</string>

@@ -1871,7 +1871,7 @@
     <string name="streak_tier_galaxy">Галактика</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Небольшой плавающий проигрыватель поверх других приложений во время воспроизведения музыки</string>
-    <string name="dynamic_island_footer">Он скрывается, пока LilyBloom Music на переднем плане, исчезает вскоре после паузы, и его можно перетаскивать вдоль края экрана. Нажмите, чтобы развернуть.</string>
+    <string name="dynamic_island_footer">Он скрывается, пока LilyBloom Music находится на переднем плане, и исчезает при остановке воспроизведения. Нажмите на капсулу, чтобы развернуть её, и нажмите за её пределами, чтобы свернуть её обратно. Развёрнутый остров остаётся открытым, пока Вы его не свернёте.</string>
     <string name="dynamic_island_permission_title">Отображение поверх других приложений</string>
     <string name="dynamic_island_permission_body">Dynamic Island плавает поверх других приложений, поэтому Android запрашивает разрешение на отображение поверх других приложений. Оно используется только для острова, и LilyBloom Music полностью работает без него.</string>
     <string name="dynamic_island_permission_grant">Предоставить разрешение</string>
@@ -1910,6 +1910,8 @@
     <string name="dynamic_island_previous">Предыдущий трек</string>
     <string name="dynamic_island_next">Следующий трек</string>
     <string name="dynamic_island_no_lyrics">Для этого трека нет текста</string>
+    <string name="dynamic_island_notifications">Сворачивать при уведомлениях</string>
+    <string name="dynamic_island_notifications_subtitle">Необязательный доступ к уведомлениям позволяет развёрнутому острову снова свернуться в форму капсулы, когда другое приложение публикует уведомление, чтобы они не перекрывались. Всё работает и без него.</string>
     <string name="lyric_video_title">Видео с текстом</string>
     <string name="lyric_video_open">Создать видео с текстом</string>
     <string name="lyric_video_description">Выбранные строки коротким видео, спетые слово за словом под песню.</string>

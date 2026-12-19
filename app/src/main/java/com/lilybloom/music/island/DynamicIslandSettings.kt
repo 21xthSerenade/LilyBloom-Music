@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +70,9 @@ internal fun DynamicIslandSettingsSection() {
     remember(context) { DynamicIslandPreferences.load(context) }
     val settings by DynamicIslandPreferences.settings.collectAsStateWithLifecycle()
     var canDraw by remember { mutableStateOf(DynamicIslandController.canDrawOverlays(context)) }
+    var notificationsGranted by remember {
+        mutableStateOf(DynamicIslandNotificationListener.isEnabled(context))
+    }
     var showPermissionDialog by remember { mutableStateOf(false) }
 
     // Returning from the system permission screen is the moment the answer
@@ -77,6 +82,7 @@ internal fun DynamicIslandSettingsSection() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 canDraw = DynamicIslandController.canDrawOverlays(context)
+                notificationsGranted = DynamicIslandNotificationListener.isEnabled(context)
                 DynamicIslandController.ensureStarted(context)
             }
         }
@@ -228,6 +234,26 @@ internal fun DynamicIslandSettingsSection() {
                     DynamicIslandPreferences.update(context) { it.copy(showLyrics = value) }
                 },
             )
+            RowDivider()
+            // Optional, and only ever asked for here: notification access
+            // lets another app's notification fold the expanded island back
+            // into its pill. Refusing it changes nothing else, and nothing
+            // anywhere else in the app mentions it again.
+            SettingsRow(
+                icon = Icons.Rounded.Notifications,
+                title = stringResource(R.string.dynamic_island_notifications),
+                subtitle = stringResource(R.string.dynamic_island_notifications_subtitle),
+                value = stringResource(
+                    if (notificationsGranted) R.string.enabled else R.string.off,
+                ),
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            DynamicIslandNotificationListener.settingsIntent(context),
+                        )
+                    }
+                },
+            )
         }
     }
 }
@@ -273,7 +299,7 @@ private fun IslandPreview(settings: DynamicIslandSettings) {
             }
             if (settings.preset != DynamicIslandPreset.COMPACT) {
                 Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.width(150.dp)) {
+                Column(modifier = Modifier.width(190.dp)) {
                     Text(
                         text = stringResource(
                             if (settings.preset == DynamicIslandPreset.LYRICS) {
@@ -288,15 +314,6 @@ private fun IslandPreview(settings: DynamicIslandSettings) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (settings.preset == DynamicIslandPreset.PILL) {
-                        Text(
-                            text = stringResource(R.string.dynamic_island_preview_artist),
-                            color = onBackground.copy(alpha = 0.65f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -364,7 +381,7 @@ private fun previewColors(color: DynamicIslandColor, dark: Boolean): Triple<Colo
         DynamicIslandColor.VIOLET -> Triple(Color(0xFF2A1B4D), Color.White, Color(0xFFC4B5FD))
         DynamicIslandColor.ROSE -> Triple(Color(0xFF4A1028), Color.White, Color(0xFFFDA4AF))
         DynamicIslandColor.AMBER -> Triple(Color(0xFF3D2A08), Color.White, Color(0xFFFCD34D))
-        DynamicIslandColor.MONO -> Triple(Color(0xFF111114), Color.White, Color.White)
+        DynamicIslandColor.MONO -> Triple(Color.Black, Color.White, Color.White)
     }
 
 private fun DynamicIslandPreset.labelRes(): Int = when (this) {

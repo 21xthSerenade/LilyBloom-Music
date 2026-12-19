@@ -1798,7 +1798,7 @@
     <string name="streak_tier_galaxy">Galaksi</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Pemutar kecil yang melayang di atas aplikasi lain saat musik diputar</string>
-    <string name="dynamic_island_footer">Island tersembunyi saat LilyBloom Music berada di depan, menghilang sesaat setelah jeda, dan dapat diseret di sepanjang tepi layar. Ketuk untuk memperluasnya.</string>
+    <string name="dynamic_island_footer">Fitur ini tersembunyi saat LilyBloom Music berada di depan dan menghilang saat pemutaran berhenti. Ketuk pil untuk memperluasnya, lalu ketuk di luar pil untuk melipatnya kembali. Pulau yang diperluas akan tetap terbuka hingga Anda melipatnya.</string>
     <string name="dynamic_island_permission_title">Tampilkan di atas aplikasi lain</string>
     <string name="dynamic_island_permission_body">Dynamic Island melayang di atas aplikasi lain, sehingga Android meminta izin tampil di atas aplikasi lain. Izin ini hanya digunakan untuk island, dan LilyBloom Music tetap berfungsi sepenuhnya tanpanya.</string>
     <string name="dynamic_island_permission_grant">Berikan izin</string>
@@ -1837,6 +1837,8 @@
     <string name="dynamic_island_previous">Lagu sebelumnya</string>
     <string name="dynamic_island_next">Lagu berikutnya</string>
     <string name="dynamic_island_no_lyrics">Tidak ada lirik untuk lagu ini</string>
+    <string name="dynamic_island_notifications">Ciutkan saat ada notifikasi</string>
+    <string name="dynamic_island_notifications_subtitle">Akses notifikasi opsional memungkinkan pulau yang diperluas melipat kembali ke bentuk pilnya ketika aplikasi lain mengirimkan notifikasi, sehingga keduanya tidak bertabrakan. Semuanya tetap berfungsi tanpa akses tersebut.</string>
     <string name="lyric_video_title">Video lirik</string>
     <string name="lyric_video_open">Buat video lirik</string>
     <string name="lyric_video_description">Baris pilihanmu jadi video pendek, dinyanyikan kata demi kata mengikuti lagu.</string>

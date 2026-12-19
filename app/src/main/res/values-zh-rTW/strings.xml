@@ -1798,7 +1798,7 @@
     <string name="streak_tier_galaxy">銀河</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">音樂播放時懸浮在其他應用程式上方的小型播放器</string>
-    <string name="dynamic_island_footer">當 LilyBloom Music 位於前景時會隱藏，暫停後不久消失，並可沿螢幕邊緣拖曳。點按即可展開。</string>
+    <string name="dynamic_island_footer">當 LilyBloom Music 位於前景時，它會隱藏；播放停止時，它會消失。點按膠囊即可展開，點按外部即可折回。已展開的島會保持開啟狀態，直到您將其折回。</string>
     <string name="dynamic_island_permission_title">在其他應用程式上層顯示</string>
     <string name="dynamic_island_permission_body">Dynamic Island 懸浮在其他應用程式上方，因此 Android 會請求在其他應用程式上層顯示的權限。該權限僅用於靈動島，沒有它 LilyBloom Music 也可完整運行。</string>
     <string name="dynamic_island_permission_grant">授予權限</string>
@@ -1837,6 +1837,8 @@
     <string name="dynamic_island_previous">上一首</string>
     <string name="dynamic_island_next">下一首</string>
     <string name="dynamic_island_no_lyrics">此歌曲沒有歌詞</string>
+    <string name="dynamic_island_notifications">收到通知時收起</string>
+    <string name="dynamic_island_notifications_subtitle">選用的通知存取權限可讓已展開的島在其他應用程式發布通知時折回膠囊形狀，以免兩者互相衝突。即使沒有此權限，所有功能仍可正常運作。</string>
     <string name="lyric_video_title">歌詞影片</string>
     <string name="lyric_video_open">製作歌詞影片</string>
     <string name="lyric_video_description">將所選歌詞做成短影片，隨歌曲逐詞演唱。</string>
