@@ -187,6 +187,7 @@
     <string name="search">Search</string>
     <string name="search_empty">Search millions of songs on YouTube Music.</string>
     <string name="search_hint">Artists, Songs, Lyrics and More</string>
+    <string name="identify_song">Identify song</string>
     <string name="search_library_empty">Search the songs in your Local Music folder.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
     <string name="search_addons_hint">Search your addons</string>

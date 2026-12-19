@@ -78,6 +78,16 @@
     <string name="recent_searches">Недавние запросы</string>
     <string name="clear">Очистить</string>
     <string name="search_hint">Исполнители, песни, тексты и многое другое</string>
+    <string name="identify_song">Распознать песню</string>
+    <string name="identify_song_listening">Слушаем…</string>
+    <string name="identify_song_hint">Спойте текст, назвите название или исполнителя либо включите песню рядом.</string>
+    <string name="identify_song_stop">Остановить и искать</string>
+    <string name="identify_song_allow_microphone">Разрешить микрофон</string>
+    <string name="identify_song_no_match">Не удалось распознать эту песню. Попробуйте спеть текст или воспользуйтесь поиском Google по напеву ниже.</string>
+    <string name="identify_song_mic_denied">Доступ к микрофону не был предоставлен. Остальная часть LilyBloom работает как обычно, и вы по-прежнему можете искать вводом текста.</string>
+    <string name="identify_song_unavailable">Распознавание песен недоступно на этом устройстве. Вы по-прежнему можете искать вводом текста.</string>
+    <string name="identify_song_failed">Распознавание не удалось. Проверьте подключение и повторите попытку.</string>
+    <string name="identify_song_google_fallback">Использовать поиск Google по напеву</string>
     <string name="recent_search_edit">Изменить «%1$s»</string>
     <string name="recent_search_remove">Удалить «%1$s» из недавних запросов</string>
     <string name="storage_required_save">Для сохранения песен нужен доступ к хранилищу</string>

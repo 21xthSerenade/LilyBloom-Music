@@ -169,6 +169,7 @@
     <string name="search">Ara</string>
     <string name="search_empty">YouTube Music\'te milyonlarca şarkı arayın.</string>
     <string name="search_hint">Sanatçılar, Şarkılar, Sözler ve Daha Fazlası</string>
+    <string name="identify_song">Şarkıyı tanı</string>
     <string name="selected">Seçildi</string>
     <string name="share">Paylaş</string>
     <string name="shelf_artists_on_the_rise">Yükselen sanatçılar</string>

@@ -120,6 +120,16 @@
     <string name="recent_searches">Recent searches</string>
     <string name="clear">Clear</string>
     <string name="search_hint">Artists, Songs, Lyrics and More</string>
+    <string name="identify_song">Identify song</string>
+    <string name="identify_song_listening">Listening…</string>
+    <string name="identify_song_hint">Sing the lyrics, say the title or artist, or play the song nearby.</string>
+    <string name="identify_song_stop">Stop and search</string>
+    <string name="identify_song_allow_microphone">Allow microphone</string>
+    <string name="identify_song_no_match">We could not identify that song. Try singing the lyrics, or use Google hum search below.</string>
+    <string name="identify_song_mic_denied">Microphone access was not granted. The rest of LilyBloom works as usual, and you can still search by typing.</string>
+    <string name="identify_song_unavailable">Song identification is not available on this device. You can still search by typing.</string>
+    <string name="identify_song_failed">Identification failed. Please check your connection and try again.</string>
+    <string name="identify_song_google_fallback">Use Google hum search</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No settings match “%1$s”</string>
     <string name="recent_search_edit">Edit “%1$s”</string>

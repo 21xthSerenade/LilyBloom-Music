@@ -66,6 +66,16 @@
     <string name="recent_searches">最近搜索</string>
     <string name="clear">清除</string>
     <string name="search_hint">艺人、歌曲、歌词等</string>
+    <string name="identify_song">识别歌曲</string>
+    <string name="identify_song_listening">正在聆听…</string>
+    <string name="identify_song_hint">请唱出歌词、说出歌名或艺人，或在附近播放这首歌。</string>
+    <string name="identify_song_stop">停止并搜索</string>
+    <string name="identify_song_allow_microphone">允许使用麦克风</string>
+    <string name="identify_song_no_match">我们无法识别这首歌。请尝试唱出歌词，或使用下方的 Google 哼唱搜索。</string>
+    <string name="identify_song_mic_denied">未授予麦克风访问权限。LilyBloom 的其余功能照常运行，您仍可通过输入进行搜索。</string>
+    <string name="identify_song_unavailable">此设备不支持歌曲识别。您仍可通过输入进行搜索。</string>
+    <string name="identify_song_failed">识别失败。请检查您的连接并重试。</string>
+    <string name="identify_song_google_fallback">使用 Google 哼唱搜索</string>
     <string name="recent_search_edit">编辑“%1$s”</string>
     <string name="recent_search_remove">从最近搜索中移除“%1$s”</string>
     <string name="storage_required_save">需要存储访问权限才能保存歌曲</string>

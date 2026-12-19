@@ -69,6 +69,16 @@
     <string name="recent_searches">การค้นหาล่าสุด</string>
     <string name="clear">ล้าง</string>
     <string name="search_hint">ศิลปิน เพลง เนื้อเพลง และอื่น ๆ</string>
+    <string name="identify_song">ระบุเพลง</string>
+    <string name="identify_song_listening">กำลังฟัง…</string>
+    <string name="identify_song_hint">ร้องเนื้อเพลง บอกชื่อเพลงหรือศิลปิน หรือเปิดเพลงใกล้ ๆ</string>
+    <string name="identify_song_stop">หยุดและค้นหา</string>
+    <string name="identify_song_allow_microphone">อนุญาตไมโครโฟน</string>
+    <string name="identify_song_no_match">เราไม่สามารถระบุเพลงนั้นได้ ลองร้องเนื้อเพลง หรือใช้การค้นหาด้วยการฮัมของ Google ด้านล่าง</string>
+    <string name="identify_song_mic_denied">ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน ส่วนอื่น ๆ ของ LilyBloom ยังทำงานตามปกติ และคุณยังค้นหาด้วยการพิมพ์ได้</string>
+    <string name="identify_song_unavailable">การระบุเพลงไม่พร้อมใช้งานบนอุปกรณ์นี้ คุณยังค้นหาด้วยการพิมพ์ได้</string>
+    <string name="identify_song_failed">การระบุล้มเหลว โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="identify_song_google_fallback">ใช้การค้นหาด้วยการฮัมของ Google</string>
     <string name="recent_search_edit">แก้ไข “%1$s”</string>
     <string name="recent_search_remove">นำ “%1$s” ออกจากการค้นหาล่าสุด</string>
     <string name="storage_required_save">ต้องได้รับสิทธิ์เข้าถึงพื้นที่จัดเก็บเพื่อบันทึกเพลง</string>

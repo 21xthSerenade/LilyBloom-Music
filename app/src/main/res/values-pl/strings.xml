@@ -73,6 +73,16 @@
     <string name="recent_searches">Ostatnie wyszukiwania</string>
     <string name="clear">Wyczyść</string>
     <string name="search_hint">Artyści, Piosenki, Teksty i więcej</string>
+    <string name="identify_song">Rozpoznaj utwór</string>
+    <string name="identify_song_listening">Słuchanie…</string>
+    <string name="identify_song_hint">Zaśpiewaj tekst, podaj tytuł lub wykonawcę albo odtwórz utwór w pobliżu.</string>
+    <string name="identify_song_stop">Zatrzymaj i wyszukaj</string>
+    <string name="identify_song_allow_microphone">Zezwól na mikrofon</string>
+    <string name="identify_song_no_match">Nie udało się rozpoznać tego utworu. Spróbuj zaśpiewać tekst lub użyj wyszukiwania przez nucenie Google poniżej.</string>
+    <string name="identify_song_mic_denied">Nie udzielono dostępu do mikrofonu. Pozostała część LilyBloom działa jak zwykle i nadal możesz wyszukiwać, wpisując tekst.</string>
+    <string name="identify_song_unavailable">Rozpoznawanie utworów jest niedostępne na tym urządzeniu. Nadal możesz wyszukiwać, wpisując tekst.</string>
+    <string name="identify_song_failed">Rozpoznawanie nie powiodło się. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="identify_song_google_fallback">Użyj wyszukiwania przez nucenie Google</string>
     <string name="recent_search_edit">Edytuj “%1$s”</string>
     <string name="recent_search_remove">Usuń “%1$s” z ostatnich wyszukiwań</string>
     <string name="storage_required_save">Wymagany dostęp do pamięci, aby zapisać piosenki</string>

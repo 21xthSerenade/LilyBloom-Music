@@ -93,6 +93,16 @@
     <string name="recent_searches">최근 검색</string>
     <string name="clear">지우기</string>
     <string name="search_hint">아티스트, 음악, 가사 등</string>
+    <string name="identify_song">곡 식별</string>
+    <string name="identify_song_listening">듣는 중…</string>
+    <string name="identify_song_hint">가사를 부르거나, 제목이나 아티스트를 말하거나, 근처에서 노래를 재생하세요.</string>
+    <string name="identify_song_stop">중지하고 검색</string>
+    <string name="identify_song_allow_microphone">마이크 허용</string>
+    <string name="identify_song_no_match">해당 노래를 식별할 수 없습니다. 가사를 불러 보거나 아래의 Google 허밍 검색을 사용하세요.</string>
+    <string name="identify_song_mic_denied">마이크 액세스가 허용되지 않았습니다. LilyBloom의 나머지 기능은 평소처럼 작동하며, 입력하여 검색할 수도 있습니다.</string>
+    <string name="identify_song_unavailable">이 기기에서는 노래 식별을 사용할 수 없습니다. 입력하여 검색할 수 있습니다.</string>
+    <string name="identify_song_failed">식별에 실패했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="identify_song_google_fallback">Google 허밍 검색 사용</string>
     <string name="settings_search_hint">설정 검색</string>
     <string name="settings_search_empty">“%1$s”에 맞는 설정 없음</string>
     <string name="recent_search_edit">“%1$s” 편집</string>

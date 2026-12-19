@@ -169,6 +169,7 @@
     <string name="search">搜尋</string>
     <string name="search_empty">在 YouTube Music 上搜尋數百萬首歌曲。</string>
     <string name="search_hint">藝人、歌曲、歌詞等</string>
+    <string name="identify_song">識別歌曲</string>
     <string name="selected">已選擇</string>
     <string name="share">分享</string>
     <string name="shelf_artists_on_the_rise">新星藝人</string>

@@ -74,6 +74,16 @@
     <string name="recent_searches">Son aramalar</string>
     <string name="clear">Temizle</string>
     <string name="search_hint">Sanatçılar, Şarkılar, Sözler ve Daha Fazlası</string>
+    <string name="identify_song">Şarkıyı tanı</string>
+    <string name="identify_song_listening">Dinleniyor…</string>
+    <string name="identify_song_hint">Sözleri söyleyin, başlığı veya sanatçıyı belirtin ya da şarkıyı yakında çalın.</string>
+    <string name="identify_song_stop">Durdur ve ara</string>
+    <string name="identify_song_allow_microphone">Mikrofona izin ver</string>
+    <string name="identify_song_no_match">Bu şarkıyı tanımlayamadık. Sözleri söylemeyi deneyin veya aşağıdaki Google mırıldanma aramasını kullanın.</string>
+    <string name="identify_song_mic_denied">Mikrofon erişimi verilmedi. LilyBloom\'un geri kalanı her zamanki gibi çalışır ve yazarak arama yapmaya devam edebilirsiniz.</string>
+    <string name="identify_song_unavailable">Şarkı tanımlama bu cihazda kullanılamıyor. Yazarak arama yapmaya devam edebilirsiniz.</string>
+    <string name="identify_song_failed">Tanımlama başarısız oldu. Lütfen bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="identify_song_google_fallback">Google mırıldanma aramasını kullan</string>
     <string name="recent_search_edit">“%1$s” öğesini düzenle</string>
     <string name="recent_search_remove">“%1$s” öğesini son aramalardan kaldır</string>
     <string name="storage_required_save">Şarkıları kaydetmek için depolama erişimi gerekiyor</string>
