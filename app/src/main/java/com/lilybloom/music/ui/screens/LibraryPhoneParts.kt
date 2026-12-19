@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -101,6 +102,12 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             count = cachedCount,
         ),
         link(
+            stringResource(R.string.poster_title),
+            stringResource(R.string.poster_library_subtitle),
+            POSTER_BROWSE_ID,
+            icon = Icons.Rounded.PhotoLibrary,
+        ),
+        link(
             stringResource(R.string.history),
             stringResource(R.string.listening_history),
             HISTORY_BROWSE_ID,
@@ -173,6 +180,9 @@ const val SPOTIFY_BROWSE_ID = "app:spotify"
 
 /** The Library tile that opens listening history; handled by the app, not a browse page. */
 const val HISTORY_BROWSE_ID = "app:history"
+
+/** The Library tile that opens the song poster editor; handled by the app, not a browse page. */
+const val POSTER_BROWSE_ID = "app:poster"
 
 /** The Cached songs folder's page id — one of the `local:` device folders. */
 const val CACHE_FOLDER_BROWSE_ID = "local:cache"

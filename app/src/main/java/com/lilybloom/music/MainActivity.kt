@@ -185,6 +185,7 @@ import com.lilybloom.music.ui.components.handleDacVolumeKey
 import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
+import com.lilybloom.music.ui.poster.PosterScreen
 import com.lilybloom.music.ui.screens.EqualizerPresetPage
 import com.lilybloom.music.ui.screens.SettingsChoicePage
 import com.lilybloom.music.ui.components.SpotifyImportAlert
@@ -207,6 +208,7 @@ import com.lilybloom.music.ui.screens.SPOTIFY_BROWSE_ID
 import com.lilybloom.music.ui.screens.libraryLinks
 import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.lilybloom.music.ui.screens.HISTORY_BROWSE_ID
+import com.lilybloom.music.ui.screens.POSTER_BROWSE_ID
 import com.lilybloom.music.ui.screens.ListenTogetherScreen
 import com.lilybloom.music.ui.screens.PartyServerEditor
 import com.lilybloom.music.ui.screens.SignatureApiEditor
@@ -2384,6 +2386,11 @@ private fun LilyBloomApp(
                 navigator.push(AppRoute.Spotify)
                 return@let
             }
+            if (id == POSTER_BROWSE_ID) {
+                navigator.push(AppRoute.Poster(player.song))
+                viewModel.loadHistory()
+                return@let
+            }
             if (id == HISTORY_BROWSE_ID) {
                 navigator.push(AppRoute.History)
                 viewModel.loadHistory()
@@ -3443,6 +3450,15 @@ private fun LilyBloomApp(
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
                             )
+                        } else if (pageRoute is AppRoute.Poster) {
+                            PosterScreen(
+                                seed = pageRoute.seed ?: player.song,
+                                recent = (historyState as? UiState.Success)?.data.orEmpty(),
+                                library = (libraryState as? UiState.Success)?.data
+                                    ?.let { it.likedSongs + it.librarySongs }
+                                    .orEmpty(),
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
                                 contentPadding = listPadding,
@@ -4218,6 +4234,7 @@ private fun LilyBloomApp(
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
+                        is AppRoute.Poster -> stringResource(R.string.poster_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
@@ -5120,6 +5137,18 @@ private fun LilyBloomApp(
                         songActions = null
                         dismissPlayer()
                         navigator.push(AppRoute.Equalizer)
+                    }
+                } else {
+                    null
+                },
+                // The poster editor, seeded with the playing song: close the
+                // menu, lower the player sheet, and push the route.
+                onOpenPoster = if (fromPlayer && !fromQueue) {
+                    {
+                        songActions = null
+                        dismissPlayer()
+                        navigator.push(AppRoute.Poster(song))
+                        viewModel.loadHistory()
                     }
                 } else {
                     null

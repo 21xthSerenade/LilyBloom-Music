@@ -1,0 +1,1216 @@
+package com.lilybloom.music.ui.poster
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.Toast
+import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import coil3.compose.AsyncImage
+import com.lilybloom.music.R
+import com.lilybloom.music.data.YtMusicRepository
+import com.lilybloom.music.data.model.SearchFilter
+import com.lilybloom.music.data.model.SearchResult
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.ui.components.IosSwitch
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The song poster editor: up to five songs as floating cards, the user's own
+ * photo cut out in front of them (or their video playing behind), and an
+ * export as image, moving photo or video with the song on it.
+ *
+ * Everything is processed on the device. The preview is the renderer's own
+ * drawing animated, so the exported file matches what was on screen.
+ */
+
+private enum class PosterTab { PHOTO, CARDS, CARD_STYLE, BACKGROUND, EFFECTS }
+
+private enum class SongSource { CURRENT, RECENT, LIBRARY, SEARCH }
+
+private enum class ExportAction { SAVE, INSTAGRAM, SHARE }
+
+@Composable
+internal fun PosterScreen(
+    seed: Song?,
+    recent: List<Song>,
+    library: List<Song>,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var selected by remember(seed?.videoId) {
+        mutableStateOf(listOfNotNull(seed))
+    }
+    var design by remember { mutableStateOf(PosterDesign()) }
+    var ratio by remember { mutableStateOf(PosterRatio.STORY) }
+    var tab by remember { mutableStateOf(PosterTab.PHOTO) }
+
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var person by remember { mutableStateOf<Bitmap?>(null) }
+    var cutoutOn by remember { mutableStateOf(true) }
+    var cutting by remember { mutableStateOf(false) }
+    var cutoutFailed by remember { mutableStateOf(false) }
+    var enhance by remember { mutableStateOf(PosterEnhance.OFF) }
+    var personSize by remember { mutableFloatStateOf(1f) }
+    var personShift by remember { mutableFloatStateOf(0f) }
+    var watermark by remember { mutableStateOf(true) }
+
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var videoInfo by remember { mutableStateOf<PosterVideoInfo?>(null) }
+
+    var artwork by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    LaunchedEffect(selected.map { it.videoId }) {
+        artwork = loadPosterArtwork(context, selected)
+    }
+
+    // Enhancement is applied to copies, so turning it off restores the photo
+    // exactly as picked.
+    var shownPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var shownPerson by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(photo, person, enhance, videoInfo) {
+        val sourcePhoto = photo ?: videoInfo?.frame
+        val sourcePerson = person
+        val mode = enhance
+        val enhanced = withContext(Dispatchers.Default) {
+            (sourcePhoto?.let { enhancePhoto(it, mode) }) to
+                (sourcePerson?.let { enhancePhoto(it, mode) })
+        }
+        shownPhoto = enhanced.first
+        shownPerson = enhanced.second
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        videoUri = null
+        videoInfo = null
+        photoUri = uri
+        cutoutFailed = false
+        cutting = true
+        scope.launch {
+            val loaded = loadPosterPhoto(context, uri)
+            photo = loaded
+            person = null
+            if (loaded == null) {
+                cutting = false
+                cutoutFailed = true
+                return@launch
+            }
+            val cut = cutOutPerson(loaded)
+            person = cut
+            cutoutOn = cut != null
+            cutoutFailed = cut == null
+            cutting = false
+        }
+    }
+    val videoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        photoUri = null
+        photo = null
+        person = null
+        cutoutFailed = false
+        videoUri = uri
+        scope.launch { videoInfo = loadPosterVideo(context, uri) }
+    }
+
+    val scene = PosterScene(
+        songs = selected,
+        ratio = ratio,
+        design = design,
+        person = if (videoUri == null) shownPerson else null,
+        photo = shownPhoto,
+        cutout = cutoutOn && videoUri == null,
+        personSize = personSize,
+        personShift = personShift,
+        watermark = watermark,
+    )
+    val renderer = remember(scene, artwork) { PosterRenderer(context, scene, artwork) }
+
+    // Export choices. The user sets every one; nothing is capped for them.
+    var exportKind by remember { mutableStateOf(PosterExportKind.VIDEO) }
+    var durationSeconds by remember { mutableIntStateOf(10) }
+    var silent by remember { mutableStateOf(false) }
+    var audioStartSeconds by remember { mutableFloatStateOf(0f) }
+    var shortSide by remember { mutableIntStateOf(1080) }
+    var frameRate by remember { mutableIntStateOf(30) }
+    var exporting by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableIntStateOf(0) }
+
+    fun runExport(action: ExportAction) {
+        if (selected.isEmpty()) {
+            Toast.makeText(context, R.string.poster_need_song, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (exporting) return
+        exporting = true
+        exportProgress = 0
+        scope.launch {
+            val result = try {
+                when (exportKind) {
+                    PosterExportKind.IMAGE -> exportPosterImage(context, renderer, ratio, shortSide)
+                    PosterExportKind.MOVING -> exportPosterMoving(
+                        context, renderer, ratio, durationSeconds,
+                    ) { exportProgress = it }
+                    PosterExportKind.VIDEO -> {
+                        // Over the user's video only the cards move; the
+                        // person is in the video itself.
+                        val videoScene = if (videoUri != null) {
+                            scene.copy(person = null, photo = null, cutout = false)
+                        } else {
+                            scene
+                        }
+                        exportPosterVideo(
+                            context = context,
+                            renderer = PosterRenderer(context, videoScene, artwork),
+                            ratio = ratio,
+                            shortSide = shortSide,
+                            durationSeconds = durationSeconds,
+                            frameRate = frameRate,
+                            userVideo = videoUri,
+                            userVideoDurationMs = videoInfo?.durationMs ?: 0L,
+                            song = selected.firstOrNull(),
+                            silent = silent,
+                            audioStartMs = (audioStartSeconds * 1000).toLong(),
+                        ) { exportProgress = it }
+                    }
+                }
+            } catch (e: Exception) {
+                null
+            }
+            exporting = false
+            if (result == null) {
+                Toast.makeText(context, R.string.poster_export_failed, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (!result.audioIncluded) {
+                Toast.makeText(context, R.string.poster_audio_unavailable, Toast.LENGTH_LONG).show()
+            }
+            val label = selected.firstOrNull()?.title ?: "poster"
+            when (action) {
+                ExportAction.SAVE -> {
+                    val saved = savePosterToGallery(context, result, label)
+                    Toast.makeText(
+                        context,
+                        if (saved) R.string.poster_saved else R.string.poster_export_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                ExportAction.INSTAGRAM -> sharePosterToInstagramStory(
+                    context, result, context.getString(R.string.poster_share_instagram),
+                )
+                ExportAction.SHARE -> sharePoster(
+                    context, result, context.getString(R.string.poster_share_other),
+                )
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PosterPreview(
+            renderer = renderer,
+            ratio = ratio,
+            videoUri = videoUri,
+            cutting = cutting,
+        )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PosterRatio.entries.forEach { option ->
+                ChoiceChip(
+                    label = option.label,
+                    selected = ratio == option,
+                    modifier = Modifier.weight(1f),
+                ) { ratio = option }
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { design = PosterDesign.random() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Shuffle,
+                    contentDescription = stringResource(R.string.poster_randomize),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val tabs = listOf(
+                PosterTab.PHOTO to R.string.poster_tab_photo,
+                PosterTab.CARDS to R.string.poster_tab_cards,
+                PosterTab.CARD_STYLE to R.string.poster_tab_card_style,
+                PosterTab.BACKGROUND to R.string.poster_tab_background,
+                PosterTab.EFFECTS to R.string.poster_tab_effects,
+            )
+            tabs.forEach { (option, label) ->
+                ChoiceChip(
+                    label = stringResource(label),
+                    selected = tab == option,
+                ) { tab = option }
+            }
+        }
+
+        when (tab) {
+            PosterTab.PHOTO -> PhotoTab(
+                hasPhoto = photoUri != null,
+                hasVideo = videoUri != null,
+                cutoutOn = cutoutOn,
+                cutoutAvailable = person != null,
+                cutoutFailed = cutoutFailed,
+                cutting = cutting,
+                enhance = enhance,
+                personSize = personSize,
+                personShift = personShift,
+                onChangePhoto = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onChooseVideo = {
+                    videoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+                    )
+                },
+                onRemoveMedia = {
+                    photoUri = null
+                    photo = null
+                    person = null
+                    videoUri = null
+                    videoInfo = null
+                    cutoutFailed = false
+                },
+                onCutoutChange = { cutoutOn = it },
+                onRestoreBackground = { cutoutOn = false },
+                onEnhanceChange = { enhance = it },
+                onPersonSizeChange = { personSize = it },
+                onPersonShiftChange = { personShift = it },
+            )
+            PosterTab.CARDS -> CardsTab(
+                seed = seed,
+                recent = recent,
+                library = library,
+                selected = selected,
+                onToggle = { song ->
+                    selected = when {
+                        selected.any { it.videoId == song.videoId } ->
+                            selected.filterNot { it.videoId == song.videoId }
+                        selected.size >= POSTER_MAX_SONGS -> {
+                            Toast.makeText(
+                                context, R.string.poster_max_songs, Toast.LENGTH_SHORT,
+                            ).show()
+                            selected
+                        }
+                        else -> selected + song
+                    }
+                },
+            )
+            PosterTab.CARD_STYLE -> ChoiceList(
+                options = listOf(
+                    PosterCardStyle.GLASS to R.string.poster_card_style_glass,
+                    PosterCardStyle.SOLID to R.string.poster_card_style_solid,
+                    PosterCardStyle.OUTLINE to R.string.poster_card_style_outline,
+                    PosterCardStyle.MINIMAL to R.string.poster_card_style_minimal,
+                ),
+                selected = design.cardStyle,
+            ) { design = design.copy(cardStyle = it) }
+            PosterTab.BACKGROUND -> ChoiceList(
+                options = listOf(
+                    PosterBackground.GRADIENT to R.string.poster_bg_gradient,
+                    PosterBackground.MESH to R.string.poster_bg_mesh,
+                    PosterBackground.BLURRED_ARTWORK to R.string.poster_bg_blur,
+                    PosterBackground.DARK to R.string.poster_bg_dark,
+                    PosterBackground.LIGHT to R.string.poster_bg_light,
+                    PosterBackground.PHOTO to R.string.poster_bg_photo,
+                ),
+                selected = design.background,
+            ) { design = design.copy(background = it) }
+            PosterTab.EFFECTS -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChoiceList(
+                    options = listOf(
+                        PosterEffect.NONE to R.string.poster_effect_none,
+                        PosterEffect.GRAIN to R.string.poster_effect_grain,
+                        PosterEffect.VIGNETTE to R.string.poster_effect_vignette,
+                        PosterEffect.GLOW to R.string.poster_effect_glow,
+                        PosterEffect.SPARKLES to R.string.poster_effect_sparkles,
+                    ),
+                    selected = design.effect,
+                ) { design = design.copy(effect = it) }
+                SwitchRow(
+                    label = stringResource(R.string.poster_watermark),
+                    checked = watermark,
+                    onCheckedChange = { watermark = it },
+                )
+            }
+        }
+
+        ExportSection(
+            kind = exportKind,
+            onKindChange = { exportKind = it },
+            durationSeconds = durationSeconds,
+            onDurationChange = { durationSeconds = it },
+            silent = silent,
+            onSilentChange = { silent = it },
+            audioStartSeconds = audioStartSeconds,
+            onAudioStartChange = { audioStartSeconds = it },
+            songDurationSeconds = parseDurationSeconds(selected.firstOrNull()?.durationText),
+            shortSide = shortSide,
+            onShortSideChange = { shortSide = it },
+            frameRate = frameRate,
+            onFrameRateChange = { frameRate = it },
+            exporting = exporting,
+            exportProgress = exportProgress,
+            onExport = ::runExport,
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** "3:45" to seconds, or null when the row never said. */
+private fun parseDurationSeconds(durationText: String?): Int? {
+    val parts = durationText?.split(':')?.map { it.toIntOrNull() ?: return null } ?: return null
+    return when (parts.size) {
+        2 -> parts[0] * 60 + parts[1]
+        3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+        else -> null
+    }
+}
+
+private fun formatClock(seconds: Float): String {
+    val total = seconds.roundToInt().coerceAtLeast(0)
+    return "%d:%02d".format(total / 60, total % 60)
+}
+
+/**
+ * The poster, alive: the renderer's drawing on its own clock, with the
+ * user's video playing muted behind the overlay when one is chosen.
+ */
+@Composable
+private fun PosterPreview(
+    renderer: PosterRenderer,
+    ratio: PosterRatio,
+    videoUri: Uri?,
+    cutting: Boolean,
+) {
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp
+    val maxPreviewHeight = screenHeight * 0.52f
+    val widthFraction = minOf(
+        1f,
+        (maxPreviewHeight * ratio.widthRatio / ratio.heightRatio) /
+            (configuration.screenWidthDp - 32).coerceAtLeast(1),
+    )
+    var elapsedNanos by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        while (true) withFrameNanos { elapsedNanos = it - start }
+    }
+    val (previewW, previewH) = ratio.size(540)
+    val previewBitmap = remember(previewW, previewH) {
+        Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(widthFraction)
+            .heightIn(max = maxPreviewHeight.dp)
+            .aspectRatio(ratio.widthRatio.toFloat() / ratio.heightRatio, matchHeightConstraintsFirst = true)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (videoUri != null) {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoURI(videoUri)
+                        setOnPreparedListener { player ->
+                            player.isLooping = true
+                            player.setVolume(0f, 0f)
+                            start()
+                        }
+                    }
+                },
+                update = { view ->
+                    if (view.tag != videoUri) {
+                        view.tag = videoUri
+                        view.setVideoURI(videoUri)
+                        view.setOnPreparedListener { player ->
+                            player.isLooping = true
+                            player.setVolume(0f, 0f)
+                            view.start()
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val mode = if (videoUri != null) {
+                PosterRenderer.Mode.OVERLAY
+            } else {
+                PosterRenderer.Mode.FULL
+            }
+            renderer.renderInto(previewBitmap, elapsedNanos / 1_000_000_000f, mode)
+            drawImage(
+                image = previewBitmap.asImageBitmap(),
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.Medium,
+            )
+        }
+        if (cutting) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                Text(
+                    stringResource(R.string.poster_cutting_out),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoTab(
+    hasPhoto: Boolean,
+    hasVideo: Boolean,
+    cutoutOn: Boolean,
+    cutoutAvailable: Boolean,
+    cutoutFailed: Boolean,
+    cutting: Boolean,
+    enhance: PosterEnhance,
+    personSize: Float,
+    personShift: Float,
+    onChangePhoto: () -> Unit,
+    onChooseVideo: () -> Unit,
+    onRemoveMedia: () -> Unit,
+    onCutoutChange: (Boolean) -> Unit,
+    onRestoreBackground: () -> Unit,
+    onEnhanceChange: (PosterEnhance) -> Unit,
+    onPersonSizeChange: (Float) -> Unit,
+    onPersonShiftChange: (Float) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(
+                if (hasVideo) R.string.poster_video_note else R.string.poster_photo_note,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionChip(
+                icon = Icons.Rounded.PhotoLibrary,
+                label = stringResource(
+                    if (hasPhoto) R.string.poster_change_photo else R.string.poster_add_photo,
+                ),
+                modifier = Modifier.weight(1f),
+                onClick = onChangePhoto,
+            )
+            ActionChip(
+                icon = Icons.Rounded.VideoLibrary,
+                label = stringResource(R.string.poster_choose_video),
+                modifier = Modifier.weight(1f),
+                onClick = onChooseVideo,
+            )
+        }
+        if (hasPhoto || hasVideo) {
+            ActionChip(
+                icon = Icons.Rounded.Delete,
+                label = stringResource(
+                    if (hasVideo) R.string.poster_remove_video else R.string.poster_remove_photo,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onRemoveMedia,
+            )
+        }
+        if (hasPhoto) {
+            SwitchRow(
+                label = stringResource(R.string.poster_cutout),
+                checked = cutoutOn,
+                enabled = cutoutAvailable && !cutting,
+                onCheckedChange = onCutoutChange,
+            )
+            if (cutoutFailed) {
+                Text(
+                    stringResource(R.string.poster_cutout_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (cutoutAvailable && !cutoutOn) {
+                ActionChip(
+                    icon = Icons.Rounded.RestartAlt,
+                    label = stringResource(R.string.poster_cutout),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onCutoutChange(true) },
+                )
+            }
+            if (cutoutAvailable && cutoutOn) {
+                ActionChip(
+                    icon = Icons.Rounded.Image,
+                    label = stringResource(R.string.poster_restore_background),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRestoreBackground,
+                )
+            }
+        }
+        if (hasPhoto || hasVideo) {
+            SectionLabel(stringResource(R.string.poster_enhance))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceChip(
+                    label = stringResource(R.string.poster_enhance_off),
+                    selected = enhance == PosterEnhance.OFF,
+                    modifier = Modifier.weight(1f),
+                ) { onEnhanceChange(PosterEnhance.OFF) }
+                ChoiceChip(
+                    label = stringResource(R.string.poster_enhance_sharp),
+                    selected = enhance == PosterEnhance.SHARP,
+                    modifier = Modifier.weight(1f),
+                ) { onEnhanceChange(PosterEnhance.SHARP) }
+                ChoiceChip(
+                    label = stringResource(R.string.poster_enhance_hd),
+                    selected = enhance == PosterEnhance.HD,
+                    modifier = Modifier.weight(1f),
+                ) { onEnhanceChange(PosterEnhance.HD) }
+            }
+        }
+        if (hasPhoto) {
+            SliderRow(
+                label = stringResource(R.string.poster_size),
+                value = personSize,
+                valueRange = 0.6f..1.4f,
+                onValueChange = onPersonSizeChange,
+            )
+            SliderRow(
+                label = stringResource(R.string.poster_shift),
+                value = personShift,
+                valueRange = -0.3f..0.3f,
+                onValueChange = onPersonShiftChange,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardsTab(
+    seed: Song?,
+    recent: List<Song>,
+    library: List<Song>,
+    selected: List<Song>,
+    onToggle: (Song) -> Unit,
+) {
+    var source by remember { mutableStateOf(if (seed != null) SongSource.CURRENT else SongSource.RECENT) }
+    var query by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query, source) {
+        if (source != SongSource.SEARCH || query.isBlank()) {
+            searchResults = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(400)
+        val results = runCatching {
+            YtMusicRepository.search(query.trim(), SearchFilter.SONGS).getOrNull()
+        }.getOrNull().orEmpty()
+        searchResults = results.mapNotNull { result ->
+            when (result) {
+                is SearchResult.Track -> result.song
+                is SearchResult.TopTrack -> result.song
+                is SearchResult.Browse -> null
+            }
+        }
+        searching = false
+    }
+
+    val songs = when (source) {
+        SongSource.CURRENT -> listOfNotNull(seed)
+        SongSource.RECENT -> recent
+        SongSource.LIBRARY -> library
+        SongSource.SEARCH -> searchResults
+    }.distinctBy { it.videoId }.take(40)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.poster_choose_songs),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                stringResource(R.string.poster_songs_selected, selected.size, POSTER_MAX_SONGS),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChoiceChip(stringResource(R.string.poster_current), source == SongSource.CURRENT) {
+                source = SongSource.CURRENT
+            }
+            ChoiceChip(stringResource(R.string.poster_recent), source == SongSource.RECENT) {
+                source = SongSource.RECENT
+            }
+            ChoiceChip(stringResource(R.string.library), source == SongSource.LIBRARY) {
+                source = SongSource.LIBRARY
+            }
+            ChoiceChip(stringResource(R.string.poster_search_songs), source == SongSource.SEARCH) {
+                source = SongSource.SEARCH
+            }
+        }
+        if (source == SongSource.SEARCH) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.poster_search_hint)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (searching) {
+            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+        } else if (songs.isEmpty()) {
+            Text(
+                stringResource(R.string.poster_no_songs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        songs.forEach { song ->
+            val isSelected = selected.any { it.videoId == song.videoId }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
+                    )
+                    .clickable { onToggle(song) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AsyncImage(
+                    model = song.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportSection(
+    kind: PosterExportKind,
+    onKindChange: (PosterExportKind) -> Unit,
+    durationSeconds: Int,
+    onDurationChange: (Int) -> Unit,
+    silent: Boolean,
+    onSilentChange: (Boolean) -> Unit,
+    audioStartSeconds: Float,
+    onAudioStartChange: (Float) -> Unit,
+    songDurationSeconds: Int?,
+    shortSide: Int,
+    onShortSideChange: (Int) -> Unit,
+    frameRate: Int,
+    onFrameRateChange: (Int) -> Unit,
+    exporting: Boolean,
+    exportProgress: Int,
+    onExport: (ExportAction) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel(stringResource(R.string.poster_export))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(
+                label = stringResource(R.string.poster_export_image),
+                selected = kind == PosterExportKind.IMAGE,
+                modifier = Modifier.weight(1f),
+            ) { onKindChange(PosterExportKind.IMAGE) }
+            ChoiceChip(
+                label = stringResource(R.string.poster_export_moving),
+                selected = kind == PosterExportKind.MOVING,
+                modifier = Modifier.weight(1f),
+            ) { onKindChange(PosterExportKind.MOVING) }
+            ChoiceChip(
+                label = stringResource(R.string.poster_export_video),
+                selected = kind == PosterExportKind.VIDEO,
+                modifier = Modifier.weight(1f),
+            ) { onKindChange(PosterExportKind.VIDEO) }
+        }
+        if (kind != PosterExportKind.IMAGE) {
+            SectionLabel(stringResource(R.string.poster_duration))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                POSTER_DURATIONS.forEach { seconds ->
+                    ChoiceChip(
+                        label = stringResource(R.string.poster_seconds, seconds),
+                        selected = durationSeconds == seconds,
+                        modifier = Modifier.weight(1f),
+                    ) { onDurationChange(seconds) }
+                }
+            }
+        }
+        if (kind == PosterExportKind.VIDEO) {
+            SectionLabel(stringResource(R.string.poster_sound))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceChip(
+                    label = stringResource(R.string.poster_sound_song),
+                    selected = !silent,
+                    modifier = Modifier.weight(1f),
+                ) { onSilentChange(false) }
+                ChoiceChip(
+                    label = stringResource(R.string.poster_sound_silent),
+                    selected = silent,
+                    modifier = Modifier.weight(1f),
+                ) { onSilentChange(true) }
+            }
+            if (!silent) {
+                val maxStart = ((songDurationSeconds ?: 240) - durationSeconds)
+                    .coerceAtLeast(0)
+                    .toFloat()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.poster_start_point),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        formatClock(audioStartSeconds),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Slider(
+                    value = audioStartSeconds.coerceIn(0f, maxStart),
+                    onValueChange = onAudioStartChange,
+                    valueRange = 0f..maxStart.coerceAtLeast(1f),
+                )
+            }
+            SectionLabel(stringResource(R.string.poster_fps))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                POSTER_FRAME_RATES.forEach { fps ->
+                    ChoiceChip(
+                        label = "$fps",
+                        selected = frameRate == fps,
+                        modifier = Modifier.weight(1f),
+                    ) { onFrameRateChange(fps) }
+                }
+            }
+        }
+        if (kind != PosterExportKind.MOVING) {
+            SectionLabel(stringResource(R.string.poster_quality))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceChip(
+                    label = "720p",
+                    selected = shortSide == 720,
+                    modifier = Modifier.weight(1f),
+                ) { onShortSideChange(720) }
+                ChoiceChip(
+                    label = "1080p",
+                    selected = shortSide == 1080,
+                    modifier = Modifier.weight(1f),
+                ) { onShortSideChange(1080) }
+            }
+        }
+        if (exporting) {
+            LinearProgressIndicator(
+                progress = { exportProgress / 100f },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                stringResource(R.string.poster_exporting, exportProgress),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ActionChip(
+            icon = Icons.Rounded.Download,
+            label = stringResource(R.string.poster_save_gallery),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !exporting,
+            primary = true,
+        ) { onExport(ExportAction.SAVE) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionChip(
+                icon = ImageVector.vectorResource(R.drawable.ic_instagram),
+                label = stringResource(R.string.poster_share_instagram),
+                modifier = Modifier.weight(1f),
+                enabled = !exporting,
+            ) { onExport(ExportAction.INSTAGRAM) }
+            ActionChip(
+                icon = Icons.Rounded.IosShare,
+                label = stringResource(R.string.poster_share_other),
+                modifier = Modifier.weight(1f),
+                enabled = !exporting,
+            ) { onExport(ExportAction.SHARE) }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                when (kind) {
+                    PosterExportKind.IMAGE -> Icons.Rounded.Image
+                    PosterExportKind.MOVING -> Icons.Rounded.Animation
+                    PosterExportKind.VIDEO -> Icons.Rounded.Movie
+                },
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Icon(
+                Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                "LilyBloom Music",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ActionChip(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                when {
+                    primary -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                },
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (primary) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (primary) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        IosSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun SliderRow(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+) {
+    Column {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange)
+    }
+}
+
+@Composable
+private fun <T> ChoiceList(
+    options: List<Pair<T, Int>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (option, label) ->
+            val isSelected = option == selected
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    .clickable { onSelect(option) }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isSelected) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}

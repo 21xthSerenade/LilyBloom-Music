@@ -466,6 +466,13 @@ dependencies {
     // client: Drive itself is three REST calls over OkHttp, which is far
     // lighter than the google-api-services-drive client and its HTTP stack.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+
+    // ---- Song poster: on-device subject segmentation for the photo cut-out ----
+    // ML Kit's unbundled library; the model is delivered by Google Play
+    // services and runs on the phone, so the user's photo never leaves it.
+    // Same Play services family as Cast, Wear and sign-in above; credited in
+    // NOTICE.md. See com.lilybloom.music.ui.poster.PosterCutout.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     // Opens the watch app after an update, so its install prompt is on screen.
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
 
