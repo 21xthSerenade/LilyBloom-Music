@@ -127,6 +127,8 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    /** The full listening streak panel, built by the app. */
+    streak: @Composable () -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -173,6 +175,7 @@ fun LibraryScreen(
             if (stats.isNotEmpty()) {
                 item(key = "stats") { LibraryStats(stats) }
             }
+            item(key = "streak") { streak() }
             item(key = "replay") { replay() }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }

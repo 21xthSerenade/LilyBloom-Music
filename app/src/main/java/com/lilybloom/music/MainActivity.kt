@@ -198,6 +198,8 @@ import com.lilybloom.music.ui.screens.DiscordDialog
 import com.lilybloom.music.ui.screens.DiscordDialogHost
 import com.lilybloom.music.ui.screens.DiscordScreen
 import com.lilybloom.music.ui.screens.EqualizerScreen
+import com.lilybloom.music.ui.screens.HomeStreakCard
+import com.lilybloom.music.ui.screens.LibraryStreakPanel
 import com.lilybloom.music.ui.screens.HistoryScreen
 import com.lilybloom.music.ui.screens.LibraryReplayEntry
 import com.lilybloom.music.ui.screens.libraryDeviceItems
@@ -3745,6 +3747,7 @@ private fun LilyBloomApp(
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 title = stringResource(R.string.listen_now),
+                                streak = { HomeStreakCard() },
                                 signedIn = signedIn,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onItemClick = { item, shelfTitle ->
@@ -4073,6 +4076,7 @@ private fun LilyBloomApp(
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                streak = { LibraryStreakPanel() },
                                 replay = {
                                     LibraryReplayEntry(
                                         cards = replayCards,

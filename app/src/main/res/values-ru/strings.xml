@@ -1846,4 +1846,24 @@
     <string name="download_recovery_text">Проверка прерванной очереди</string>
     <string name="download_recovery_description">Возобновление загрузок, прерванных перезапуском</string>
     <string name="welcome_faq_body">LilyBloom Music — неофициальный клиент YouTube Music. Библиотека, тексты и видео собраны в одном спокойном плеере.\n\nВход через Google необязателен. Можно пропустить его и слушать дальше; вход переносит библиотеку, плейлисты и миксы.\n\nИмя, настройки и загрузки остаются на этом устройстве. Караоке отделяет вокал на телефоне и на некоторых устройствах может не запуститься; музыка продолжит играть.\n\nОбновления проверяются в релизах проекта на GitHub и устанавливаются внутри приложения.</string>
+    <string name="streak_days_in_a_row">дней подряд</string>
+    <string name="streak_keep_blooming">Ваш цветок сегодня раскрыт. Так держать.</string>
+    <string name="streak_listen_today">Послушайте сегодня одну песню, чтобы цветок оставался раскрытым.</string>
+    <string name="streak_title">Серия прослушивания</string>
+    <string name="streak_current">Текущая серия: %1$d дней</string>
+    <string name="streak_longest">Самая длинная серия: %1$d дней</string>
+    <string name="streak_tiers">Этапы цветения</string>
+    <string name="streak_tiers_subtitle">Ваш цветок меняет цвет и форму по мере роста серии.</string>
+    <string name="streak_tier_days">%1$d дней</string>
+    <string name="streak_tier_remaining">Осталось %1$d дней</string>
+    <string name="streak_recent_days">Последние 28 дней</string>
+    <string name="streak_tier_seed">Семя</string>
+    <string name="streak_tier_sprout">Росток</string>
+    <string name="streak_tier_bud">Бутон</string>
+    <string name="streak_tier_bloom">Цветок</string>
+    <string name="streak_tier_lily">Лилия</string>
+    <string name="streak_tier_garden">Сад</string>
+    <string name="streak_tier_meadow">Луг</string>
+    <string name="streak_tier_sunrise">Рассвет</string>
+    <string name="streak_tier_galaxy">Галактика</string>
 </resources>

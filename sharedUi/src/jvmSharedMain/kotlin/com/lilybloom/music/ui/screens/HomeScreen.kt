@@ -199,6 +199,8 @@ fun HomeScreen(
      * feed, which is YouTube's category page rather than the listener's Home.
      */
     homeLayout: HomeLayout = HomeLayout.Default,
+    /** The listening streak card at the very head of Home, built by the app. */
+    streak: @Composable () -> Unit = {},
 ) {
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
@@ -240,6 +242,9 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
+            }
+            if (!chipFeed) {
+                item(key = "streak") { streak() }
             }
             if (!signedIn && onSignIn != null) {
                 item {

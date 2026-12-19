@@ -1808,4 +1808,24 @@
     <string name="download_recovery_text">Vérification de la file interrompue</string>
     <string name="download_recovery_description">Reprendre les téléchargements interrompus par un redémarrage</string>
     <string name="welcome_faq_body">LilyBloom Music est un client YouTube Music non officiel. Votre bibliothèque, les paroles et les vidéos sont réunies dans un lecteur paisible.\n\nLa connexion avec Google est facultative. Vous pouvez l\'ignorer et écouter quand même ; la connexion apporte votre bibliothèque, vos playlists et vos mixes.\n\nVotre nom, vos réglages et vos téléchargements restent sur cet appareil. Le karaoké sépare la voix sur votre téléphone et peut ne pas démarrer sur certains appareils ; votre musique continue.\n\nLes mises à jour sont vérifiées depuis les versions GitHub du projet et peuvent être installées dans l\'application.</string>
+    <string name="streak_days_in_a_row">jours d’affilée</string>
+    <string name="streak_keep_blooming">Votre fleur est ouverte aujourd’hui. Continuez.</string>
+    <string name="streak_listen_today">Écoutez une chanson aujourd’hui pour garder votre fleur ouverte.</string>
+    <string name="streak_title">Série d’écoute</string>
+    <string name="streak_current">Série actuelle : %1$d jours</string>
+    <string name="streak_longest">Plus longue série : %1$d jours</string>
+    <string name="streak_tiers">Étapes de floraison</string>
+    <string name="streak_tiers_subtitle">Votre fleur change de couleur et de forme à mesure que votre série grandit.</string>
+    <string name="streak_tier_days">%1$d jours</string>
+    <string name="streak_tier_remaining">Plus que %1$d jours</string>
+    <string name="streak_recent_days">28 derniers jours</string>
+    <string name="streak_tier_seed">Graine</string>
+    <string name="streak_tier_sprout">Pousse</string>
+    <string name="streak_tier_bud">Bouton</string>
+    <string name="streak_tier_bloom">Fleur</string>
+    <string name="streak_tier_lily">Lys</string>
+    <string name="streak_tier_garden">Jardin</string>
+    <string name="streak_tier_meadow">Prairie</string>
+    <string name="streak_tier_sunrise">Lever de soleil</string>
+    <string name="streak_tier_galaxy">Galaxie</string>
 </resources>

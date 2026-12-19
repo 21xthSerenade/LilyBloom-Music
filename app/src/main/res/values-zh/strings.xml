@@ -1773,4 +1773,24 @@
     <string name="download_recovery_text">正在检查中断的队列</string>
     <string name="download_recovery_description">继续因重启而中断的下载</string>
     <string name="welcome_faq_body">LilyBloom Music 是非官方的 YouTube Music 客户端。您的音乐库、歌词和视频都在一个安静的播放器中。\n\n使用 Google 登录是可选的。您可以跳过登录继续收听；登录会带来您的音乐库、播放列表和混音。\n\n您的名称、设置和下载都保留在此设备上。卡拉 OK 在手机上分离人声，因此在某些设备上可能无法启动；您的音乐仍会继续播放。\n\n更新会从项目的 GitHub 发布中检查，并可在应用内安装。</string>
+    <string name="streak_days_in_a_row">天连续</string>
+    <string name="streak_keep_blooming">你的花今天已经开放。继续保持。</string>
+    <string name="streak_listen_today">今天听一首歌，让你的花保持开放。</string>
+    <string name="streak_title">收听连续记录</string>
+    <string name="streak_current">当前连续：%1$d 天</string>
+    <string name="streak_longest">最长连续：%1$d 天</string>
+    <string name="streak_tiers">开花阶段</string>
+    <string name="streak_tiers_subtitle">随着连续天数增长，你的花会改变颜色和形态。</string>
+    <string name="streak_tier_days">%1$d 天</string>
+    <string name="streak_tier_remaining">还差 %1$d 天</string>
+    <string name="streak_recent_days">最近 28 天</string>
+    <string name="streak_tier_seed">种子</string>
+    <string name="streak_tier_sprout">嫩芽</string>
+    <string name="streak_tier_bud">花苞</string>
+    <string name="streak_tier_bloom">开花</string>
+    <string name="streak_tier_lily">百合</string>
+    <string name="streak_tier_garden">花园</string>
+    <string name="streak_tier_meadow">花田</string>
+    <string name="streak_tier_sunrise">日出</string>
+    <string name="streak_tier_galaxy">银河</string>
 </resources>

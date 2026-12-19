@@ -1802,4 +1802,24 @@
     <string name="download_recovery_text">Die unterbrochene Warteschlange wird geprüft</string>
     <string name="download_recovery_description">Downloads fortsetzen, die durch einen Neustart unterbrochen wurden</string>
     <string name="welcome_faq_body">LilyBloom Music ist ein inoffizieller YouTube-Music-Client. Ihre Bibliothek, Songtexte und Videos sind in einem ruhigen Player vereint.\n\nDie Anmeldung mit Google ist optional. Sie können sie überspringen und trotzdem hören; mit Anmeldung bringen Sie Ihre Bibliothek, Playlists und Mixes mit.\n\nIhr Name, Ihre Einstellungen und Downloads bleiben auf diesem Gerät. Karaoke trennt den Gesang auf Ihrem Telefon und kann daher auf manchen Geräten nicht starten; Ihre Musik spielt weiter.\n\nUpdates werden über die GitHub-Releases des Projekts geprüft und können in der App installiert werden.</string>
+    <string name="streak_days_in_a_row">Tage in Folge</string>
+    <string name="streak_keep_blooming">Deine Blüte ist heute offen. Weiter so.</string>
+    <string name="streak_listen_today">Höre heute einen Song, damit deine Blüte offen bleibt.</string>
+    <string name="streak_title">Hörserie</string>
+    <string name="streak_current">Aktuelle Serie: %1$d Tage</string>
+    <string name="streak_longest">Längste Serie: %1$d Tage</string>
+    <string name="streak_tiers">Blühstufen</string>
+    <string name="streak_tiers_subtitle">Deine Blume verändert Farbe und Form, während deine Serie wächst.</string>
+    <string name="streak_tier_days">%1$d Tage</string>
+    <string name="streak_tier_remaining">Noch %1$d Tage</string>
+    <string name="streak_recent_days">Letzte 28 Tage</string>
+    <string name="streak_tier_seed">Samen</string>
+    <string name="streak_tier_sprout">Spross</string>
+    <string name="streak_tier_bud">Knospe</string>
+    <string name="streak_tier_bloom">Blüte</string>
+    <string name="streak_tier_lily">Lilie</string>
+    <string name="streak_tier_garden">Garten</string>
+    <string name="streak_tier_meadow">Wiese</string>
+    <string name="streak_tier_sunrise">Sonnenaufgang</string>
+    <string name="streak_tier_galaxy">Galaxie</string>
 </resources>

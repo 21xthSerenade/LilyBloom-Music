@@ -1667,4 +1667,24 @@
     <string name="download_recovery_text">Kontrollerar den avbrutna kön</string>
     <string name="download_recovery_description">Återuppta nedladdningar som avbröts av en omstart</string>
     <string name="welcome_faq_body">LilyBloom Music är en inofficiell YouTube Music-klient. Ditt bibliotek, texter och videor finns i en lugn spelare.\n\nInloggning med Google är valfri. Du kan hoppa över den och ändå lyssna; inloggning tar med bibliotek, spellistor och mixar.\n\nDitt namn, dina inställningar och nedladdningar stannar på den här enheten. Karaoke separerar sången på telefonen och kan därför inte starta på vissa enheter; musiken fortsätter ändå.\n\nUppdateringar kontrolleras från projektets GitHub-utgåvor och kan installeras i appen.</string>
+    <string name="streak_days_in_a_row">dagar i rad</string>
+    <string name="streak_keep_blooming">Din blomma är öppen idag. Fortsätt så.</string>
+    <string name="streak_listen_today">Lyssna på en låt idag så att blomman förblir öppen.</string>
+    <string name="streak_title">Lyssningsserie</string>
+    <string name="streak_current">Nuvarande serie: %1$d dagar</string>
+    <string name="streak_longest">Längsta serie: %1$d dagar</string>
+    <string name="streak_tiers">Blomningsstadier</string>
+    <string name="streak_tiers_subtitle">Din blomma ändrar färg och form när serien växer.</string>
+    <string name="streak_tier_days">%1$d dagar</string>
+    <string name="streak_tier_remaining">%1$d dagar kvar</string>
+    <string name="streak_recent_days">Senaste 28 dagarna</string>
+    <string name="streak_tier_seed">Frö</string>
+    <string name="streak_tier_sprout">Grodd</string>
+    <string name="streak_tier_bud">Knopp</string>
+    <string name="streak_tier_bloom">Blomma</string>
+    <string name="streak_tier_lily">Lilja</string>
+    <string name="streak_tier_garden">Trädgård</string>
+    <string name="streak_tier_meadow">Äng</string>
+    <string name="streak_tier_sunrise">Soluppgång</string>
+    <string name="streak_tier_galaxy">Galax</string>
 </resources>

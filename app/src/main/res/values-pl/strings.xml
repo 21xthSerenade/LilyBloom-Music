@@ -1854,4 +1854,24 @@
     <string name="download_recovery_text">Sprawdzanie przerwanej kolejki</string>
     <string name="download_recovery_description">Wznawianie pobierania przerwanego przez ponowne uruchomienie</string>
     <string name="welcome_faq_body">LilyBloom Music to nieoficjalny klient YouTube Music. Biblioteka, teksty i filmy są w jednym spokojnym odtwarzaczu.\n\nLogowanie przez Google jest opcjonalne. Możesz je pominąć i nadal słuchać; logowanie przenosi bibliotekę, playlisty i miksy.\n\nNazwa, ustawienia i pobrania pozostają na tym urządzeniu. Karaoke oddziela wokal w telefonie, więc na niektórych urządzeniach może się nie uruchomić; muzyka będzie grać dalej.\n\nAktualizacje są sprawdzane w wydaniach GitHub projektu i można je instalować w aplikacji.</string>
+    <string name="streak_days_in_a_row">dni z rzędu</string>
+    <string name="streak_keep_blooming">Twój kwiat jest dziś otwarty. Tak trzymaj.</string>
+    <string name="streak_listen_today">Posłuchaj dziś jednej piosenki, aby kwiat pozostał otwarty.</string>
+    <string name="streak_title">Seria słuchania</string>
+    <string name="streak_current">Bieżąca seria: %1$d dni</string>
+    <string name="streak_longest">Najdłuższa seria: %1$d dni</string>
+    <string name="streak_tiers">Etapy kwitnienia</string>
+    <string name="streak_tiers_subtitle">Twój kwiat zmienia kolor i kształt, gdy seria rośnie.</string>
+    <string name="streak_tier_days">%1$d dni</string>
+    <string name="streak_tier_remaining">Jeszcze %1$d dni</string>
+    <string name="streak_recent_days">Ostatnie 28 dni</string>
+    <string name="streak_tier_seed">Nasienie</string>
+    <string name="streak_tier_sprout">Kiełek</string>
+    <string name="streak_tier_bud">Pąk</string>
+    <string name="streak_tier_bloom">Kwiat</string>
+    <string name="streak_tier_lily">Lilia</string>
+    <string name="streak_tier_garden">Ogród</string>
+    <string name="streak_tier_meadow">Łąka</string>
+    <string name="streak_tier_sunrise">Wschód słońca</string>
+    <string name="streak_tier_galaxy">Galaktyka</string>
 </resources>

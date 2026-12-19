@@ -1746,4 +1746,24 @@
     <string name="download_recovery_text">Controllo della coda interrotta</string>
     <string name="download_recovery_description">Riprendi i download interrotti da un riavvio</string>
     <string name="welcome_faq_body">LilyBloom Music è un client non ufficiale di YouTube Music. Libreria, testi e video sono in un lettore tranquillo.\n\nL\'accesso con Google è facoltativo. Puoi saltarlo e ascoltare comunque; accedendo porti con te libreria, playlist e mix.\n\nNome, impostazioni e download restano su questo dispositivo. Il karaoke separa la voce sul telefono e su alcuni dispositivi potrebbe non avviarsi; la musica continua comunque.\n\nGli aggiornamenti sono verificati dalle release GitHub del progetto e possono essere installati nell\'app.</string>
+    <string name="streak_days_in_a_row">giorni di fila</string>
+    <string name="streak_keep_blooming">Il tuo fiore è aperto oggi. Continua così.</string>
+    <string name="streak_listen_today">Ascolta una canzone oggi per tenere aperto il tuo fiore.</string>
+    <string name="streak_title">Serie di ascolto</string>
+    <string name="streak_current">Serie attuale: %1$d giorni</string>
+    <string name="streak_longest">Serie più lunga: %1$d giorni</string>
+    <string name="streak_tiers">Fasi di fioritura</string>
+    <string name="streak_tiers_subtitle">Il tuo fiore cambia colore e forma man mano che la serie cresce.</string>
+    <string name="streak_tier_days">%1$d giorni</string>
+    <string name="streak_tier_remaining">Mancano %1$d giorni</string>
+    <string name="streak_recent_days">Ultimi 28 giorni</string>
+    <string name="streak_tier_seed">Seme</string>
+    <string name="streak_tier_sprout">Germoglio</string>
+    <string name="streak_tier_bud">Bocciolo</string>
+    <string name="streak_tier_bloom">Fiore</string>
+    <string name="streak_tier_lily">Giglio</string>
+    <string name="streak_tier_garden">Giardino</string>
+    <string name="streak_tier_meadow">Prato</string>
+    <string name="streak_tier_sunrise">Alba</string>
+    <string name="streak_tier_galaxy">Galassia</string>
 </resources>

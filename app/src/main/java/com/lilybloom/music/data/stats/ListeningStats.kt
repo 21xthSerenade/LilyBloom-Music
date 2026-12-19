@@ -460,6 +460,37 @@ object ListeningStats {
         _peerRevision.value++
     }
 
+    /**
+     * Every calendar day with listening on this device, oldest first, for the
+     * streak. Reads the month buckets' per-day totals; the open month is
+     * merged from memory so today counts before its file is flushed. Blocking
+     * file IO: call off the main thread.
+     */
+    fun listeningDays(): Set<LocalDate> {
+        if (!ready) return emptySet()
+        val days = sortedSetOf<LocalDate>()
+        for (month in months()) {
+            val stored = read(month.toString()) ?: continue
+            for ((day, ms) in stored.days) {
+                if (ms > 0) runCatching { days += month.atDay(day) }
+            }
+            stored.trackDays?.forEach { (key, stats) ->
+                if (stats.ms > 0) runCatching { days += LocalDate.parse(key) }
+            }
+        }
+        synchronized(lock) {
+            open?.let { bucket ->
+                val month = runCatching { YearMonth.parse(bucket.key) }.getOrNull()
+                if (month != null) {
+                    for ((day, ms) in bucket.days) {
+                        if (ms > 0) runCatching { days += month.atDay(day) }
+                    }
+                }
+            }
+        }
+        return days
+    }
+
     private val _peerRevision = MutableStateFlow(0)
 
     /** Bumped by [peersChanged], for a page that should redraw when it does. */

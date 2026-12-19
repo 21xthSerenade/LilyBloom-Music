@@ -1779,4 +1779,24 @@
     <string name="download_recovery_text">กำลังตรวจสอบคิวที่ถูกขัดจังหวะ</string>
     <string name="download_recovery_description">ดำเนินการดาวน์โหลดที่ถูกขัดจังหวะจากการเริ่มใหม่ต่อ</string>
     <string name="welcome_faq_body">LilyBloom Music เป็นไคลเอนต์ YouTube Music อย่างไม่เป็นทางการ คลังเพลง เนื้อเพลง และวิดีโอของคุณอยู่ในเครื่องเล่นเดียวที่สงบ\n\nการลงชื่อเข้าใช้ด้วย Google เป็นทางเลือก คุณสามารถข้ามและฟังต่อได้ การลงชื่อเข้าใช้จะนำคลังเพลง เพลย์ลิสต์ และมิกซ์ของคุณมาด้วย\n\nชื่อ การตั้งค่า และการดาวน์โหลดของคุณอยู่บนอุปกรณ์นี้ คาราโอเกะแยกเสียงร้องบนโทรศัพท์ จึงอาจเริ่มไม่ได้ในบางอุปกรณ์ แต่เพลงของคุณจะเล่นต่อไป\n\nการอัปเดตจะตรวจสอบจากรุ่น GitHub ของโครงการและติดตั้งได้ภายในแอป</string>
+    <string name="streak_days_in_a_row">วันติดต่อกัน</string>
+    <string name="streak_keep_blooming">ดอกไม้ของคุณบานวันนี้ ทำต่อไป</string>
+    <string name="streak_listen_today">ฟังเพลงหนึ่งเพลงวันนี้เพื่อให้ดอกไม้ยังบานอยู่</string>
+    <string name="streak_title">สถิติการฟังต่อเนื่อง</string>
+    <string name="streak_current">สถิติปัจจุบัน: %1$d วัน</string>
+    <string name="streak_longest">สถิติยาวที่สุด: %1$d วัน</string>
+    <string name="streak_tiers">ระยะการบาน</string>
+    <string name="streak_tiers_subtitle">ดอกไม้ของคุณเปลี่ยนสีและรูปทรงเมื่อสถิติเพิ่มขึ้น</string>
+    <string name="streak_tier_days">%1$d วัน</string>
+    <string name="streak_tier_remaining">อีก %1$d วัน</string>
+    <string name="streak_recent_days">28 วันที่ผ่านมา</string>
+    <string name="streak_tier_seed">เมล็ด</string>
+    <string name="streak_tier_sprout">ต้นกล้า</string>
+    <string name="streak_tier_bud">ดอกตูม</string>
+    <string name="streak_tier_bloom">ดอกบาน</string>
+    <string name="streak_tier_lily">ลิลลี่</string>
+    <string name="streak_tier_garden">สวน</string>
+    <string name="streak_tier_meadow">ทุ่งดอกไม้</string>
+    <string name="streak_tier_sunrise">พระอาทิตย์ขึ้น</string>
+    <string name="streak_tier_galaxy">กาแล็กซี</string>
 </resources>
