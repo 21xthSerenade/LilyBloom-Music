@@ -191,6 +191,11 @@ fun SongActionsMenu(
      */
     onOpenPoster: (() -> Unit)? = null,
     /**
+     * Opens the lyric video studio for the playing track, beside the poster
+     * row. Null hides the row; the player's menu passes one.
+     */
+    onOpenLyricVideo: (() -> Unit)? = null,
+    /**
      * Opens the Automix mix popup on the next transition. Null hides the row —
      * the player passes one only while Automix is on.
      */
@@ -411,7 +416,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null || onOpenEqualizer != null || onOpenPoster != null) {
+        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null || onOpenEqualizer != null || onOpenPoster != null || onOpenLyricVideo != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -454,6 +459,14 @@ fun SongActionsMenu(
                 ActionRow(
                     icon = SfIcons.Appearance,
                     label = stringResource(R.string.poster_title),
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onOpenLyricVideo?.let {
+                ActionRow(
+                    icon = SfIcons.Video,
+                    label = stringResource(R.string.lyric_video_title),
                     accent = palette.accent,
                     onClick = it,
                 )

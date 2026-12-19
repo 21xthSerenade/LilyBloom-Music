@@ -186,6 +186,9 @@ import com.lilybloom.music.ui.components.handleDacVolumeKey
 import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
+import com.lilybloom.music.ui.lyricvideo.LyricVideoSheet
+import com.lilybloom.music.ui.lyricvideo.lyricVideoRequestFor
+import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.poster.PosterScreen
 import com.lilybloom.music.ui.screens.EqualizerPresetPage
 import com.lilybloom.music.ui.screens.SettingsChoicePage
@@ -800,6 +803,12 @@ private fun LilyBloomApp(
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
+    // The lyric video studio opened from the player's menu, with the passage
+    // being sung already picked. Mounted over the player, like the share
+    // flow's own studio, so closing it lands back on the track.
+    var lyricVideoStudio by remember {
+        mutableStateOf<Pair<LyricsShareRequest, Set<Int>>?>(null)
+    }
     /**
      * Whether the track menu that is up was opened from the player.
      *
@@ -5158,6 +5167,33 @@ private fun LilyBloomApp(
                 } else {
                     null
                 },
+                // The lyric video studio for the playing track, beside the
+                // poster row: the lyrics are fetched as the menu closes and
+                // the studio opens over the player with the passage being
+                // sung already picked, every line listed to change the pick.
+                onOpenLyricVideo = if (fromPlayer && !fromQueue) {
+                    {
+                        songActions = null
+                        val durationMs = controller?.duration?.takeIf { it > 0L } ?: 0L
+                        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        scope.launch {
+                            val studio = lyricVideoRequestFor(
+                                context, song, durationMs, positionMs,
+                            )
+                            if (studio != null) {
+                                lyricVideoStudio = studio
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    R.string.dynamic_island_no_lyrics,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
+                } else {
+                    null
+                },
                 // The popup lives in the player, so the menu only has to close
                 // and ask for it; it lays the next transition out on its own.
                 onAutomixOverview = if (fromPlayer && !fromQueue && automixOn) {
@@ -5355,6 +5391,18 @@ private fun LilyBloomApp(
                     }
                 }
             }
+        }
+
+        // ---- Lyric video studio from the player's menu ----
+        // Over the player sheet, in the same drawer the share flow opens it
+        // in, so the track and its controls are still underneath.
+        lyricVideoStudio?.let { (request, selected) ->
+            LyricVideoSheet(
+                hazeState = hazeState,
+                request = request,
+                onDismiss = { lyricVideoStudio = null },
+                initialSelected = selected,
+            )
         }
 
         // ---- Replay stories ----

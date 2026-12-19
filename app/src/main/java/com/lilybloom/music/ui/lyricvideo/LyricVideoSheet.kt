@@ -93,6 +93,13 @@ internal fun LyricVideoSheet(
     request: LyricsShareRequest,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Which of the request's lines start picked, by index. Null picks them
+     * all, as the share flow's already-chosen passage wants; the player's
+     * menu hands over the whole song and preselects only the passage being
+     * sung, leaving the rest listed for the listener to add.
+     */
+    initialSelected: Set<Int>? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,7 +111,10 @@ internal fun LyricVideoSheet(
     val sungLines = remember(request) {
         request.lines.filter { !it.isGap && it.text.isNotBlank() }
     }
-    var selected by remember(request) { mutableStateOf(sungLines.indices.toSet()) }
+    var selected by remember(request) {
+        mutableStateOf(initialSelected?.filter { it in sungLines.indices }?.toSet()
+            ?: sungLines.indices.toSet())
+    }
     val chosenLines = remember(sungLines, selected) {
         sungLines.filterIndexed { index, _ -> index in selected }
     }
