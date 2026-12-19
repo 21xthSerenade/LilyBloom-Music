@@ -1974,4 +1974,12 @@
     <string name="poster_title">โปสเตอร์เพลง</string>
     <string name="poster_video_note">วิดีโอเล่นอยู่ด้านหลังการ์ดที่ลอยอยู่</string>
     <string name="poster_watermark">ลายน้ำ</string>
+    <string name="poster_duration_custom">กำหนดเอง</string>
+    <string name="poster_duration_custom_hint">ระยะเวลาเป็นวินาที</string>
+    <string name="poster_duration_invalid">ป้อนระยะเวลาที่มากกว่าศูนย์วินาที</string>
+    <string name="poster_sound_choose_song">เลือกเพลง</string>
+    <string name="poster_sound_preview">แสดงตัวอย่าง</string>
+    <string name="poster_sound_stop_preview">หยุดแสดงตัวอย่าง</string>
+    <string name="poster_sound_range">%1$s ถึง %2$s</string>
+    <string name="poster_fps_fallback">อุปกรณ์นี้ไม่สามารถเข้ารหัสที่ %1$d fps ได้ วิดีโอจึงถูกส่งออกที่ %2$d fps</string>
 </resources>

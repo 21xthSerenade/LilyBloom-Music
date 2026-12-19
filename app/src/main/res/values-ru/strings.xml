@@ -2041,4 +2041,12 @@
     <string name="poster_title">Постер песен</string>
     <string name="poster_video_note">Видео воспроизводится за плавающими карточками.</string>
     <string name="poster_watermark">Водяной знак</string>
+    <string name="poster_duration_custom">Пользовательская</string>
+    <string name="poster_duration_custom_hint">Длительность в секундах</string>
+    <string name="poster_duration_invalid">Введите длительность больше нуля секунд.</string>
+    <string name="poster_sound_choose_song">Выберите песню</string>
+    <string name="poster_sound_preview">Предпросмотр</string>
+    <string name="poster_sound_stop_preview">Остановить предпросмотр</string>
+    <string name="poster_sound_range">С %1$s по %2$s</string>
+    <string name="poster_fps_fallback">Это устройство не смогло кодировать с частотой %1$d fps, поэтому видео экспортировано с частотой %2$d fps.</string>
 </resources>

@@ -1908,4 +1908,12 @@
     <string name="poster_title">Áp phích bài hát</string>
     <string name="poster_video_note">Video phát phía sau các thẻ nổi.</string>
     <string name="poster_watermark">Hình mờ</string>
+    <string name="poster_duration_custom">Tùy chỉnh</string>
+    <string name="poster_duration_custom_hint">Thời lượng tính bằng giây</string>
+    <string name="poster_duration_invalid">Nhập thời lượng lớn hơn không giây.</string>
+    <string name="poster_sound_choose_song">Chọn bài hát</string>
+    <string name="poster_sound_preview">Xem trước</string>
+    <string name="poster_sound_stop_preview">Dừng xem trước</string>
+    <string name="poster_sound_range">%1$s đến %2$s</string>
+    <string name="poster_fps_fallback">Thiết bị này không thể mã hóa ở %1$d fps, vì vậy video đã được xuất ở %2$d fps.</string>
 </resources>

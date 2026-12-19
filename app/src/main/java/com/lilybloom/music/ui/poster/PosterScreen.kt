@@ -7,14 +7,18 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
@@ -45,9 +50,11 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,9 +63,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,6 +87,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -84,12 +97,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.YtMusicRepository
@@ -121,6 +142,14 @@ private enum class PosterTab { PHOTO, CARDS, CARD_STYLE, BACKGROUND, EFFECTS }
 private enum class SongSource { CURRENT, RECENT, LIBRARY, SEARCH }
 
 private enum class ExportAction { SAVE, INSTAGRAM, SHARE }
+
+/**
+ * The poster's chosen state: white with near-black type in both themes,
+ * outlined so it still reads on a light surface. Elegant and neutral,
+ * never the theme's tinted container colour.
+ */
+private val PosterSelectedBackground = Color.White
+private val PosterSelectedForeground = Color(0xFF111114)
 
 @Composable
 internal fun PosterScreen(
@@ -156,9 +185,15 @@ internal fun PosterScreen(
     var cardTransforms by remember { mutableStateOf<Map<String, PosterCardTransform>>(emptyMap()) }
     // The one song card the card style tab is editing, by video id.
     var editingCardId by remember { mutableStateOf<String?>(null) }
+    // The card carrying the selection marker in the preview. Only this card
+    // is active there; tapping it again puts the marker away.
+    var activeCardId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selected.map { it.videoId }) {
         if (selected.none { it.videoId == editingCardId }) {
             editingCardId = selected.firstOrNull()?.videoId
+        }
+        if (selected.none { it.videoId == activeCardId }) {
+            activeCardId = null
         }
     }
 
@@ -167,7 +202,12 @@ internal fun PosterScreen(
 
     var artwork by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
     LaunchedEffect(selected.map { it.videoId }) {
-        artwork = loadPosterArtwork(context, selected)
+        // Only sleeves not already held are loaded, so adding a fifth song
+        // never reloads the first four or flickers the preview.
+        val missing = selected.filter { it.videoId !in artwork }
+        if (missing.isNotEmpty()) {
+            artwork = artwork + loadPosterArtwork(context, missing)
+        }
     }
 
     // Enhancement is applied to copies, so turning it off restores the photo
@@ -249,7 +289,14 @@ internal fun PosterScreen(
         overlayBrightness = videoUri != null,
         watermark = watermark,
     )
-    val renderer = remember(scene, artwork) { PosterRenderer(context, scene, artwork) }
+    // One renderer for the whole editing session, updated in place. Building
+    // a new one per recomposition reran palette extraction on every drag
+    // frame and slider move, which was the editor's main stall.
+    val renderer = remember { PosterRenderer(context, scene, artwork) }
+    SideEffect {
+        renderer.scene = scene
+        renderer.artwork = artwork
+    }
 
     // Export choices. The user sets every one; nothing is capped for them.
     var exportKind by remember { mutableStateOf(PosterExportKind.VIDEO) }
@@ -260,6 +307,33 @@ internal fun PosterScreen(
     var frameRate by remember { mutableIntStateOf(30) }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableIntStateOf(0) }
+    // The song on the exported video, chosen apart from the cards: it starts
+    // as the first card and can be any song the picker offers.
+    var audioSong by remember(seed?.videoId) { mutableStateOf(seed) }
+    LaunchedEffect(selected.map { it.videoId }) {
+        if (audioSong == null) audioSong = selected.firstOrNull()
+    }
+    val audioPreview = remember { PosterAudioPreview(context) }
+    var previewingAudio by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { audioPreview.release() }
+    }
+    SideEffect {
+        audioPreview.onEnded = { previewingAudio = false }
+    }
+    // Changing the song, its start point or the length ends a running
+    // preview, so what is heard always matches the current choices.
+    LaunchedEffect(audioSong?.videoId, audioStartSeconds, durationSeconds, silent) {
+        if (previewingAudio) {
+            audioPreview.stop()
+            previewingAudio = false
+        }
+    }
+    LaunchedEffect(audioSong?.videoId, durationSeconds) {
+        val songSeconds = parseDurationSeconds(audioSong?.durationText) ?: 240
+        val maxStart = (songSeconds - durationSeconds).coerceAtLeast(0).toFloat()
+        if (audioStartSeconds > maxStart) audioStartSeconds = maxStart
+    }
 
     fun runExport(action: ExportAction) {
         if (selected.isEmpty()) {
@@ -296,7 +370,7 @@ internal fun PosterScreen(
                             frameRate = frameRate,
                             userVideo = videoUri,
                             userVideoDurationMs = videoInfo?.durationMs ?: 0L,
-                            song = selected.firstOrNull(),
+                            song = audioSong ?: selected.firstOrNull(),
                             silent = silent,
                             audioStartMs = (audioStartSeconds * 1000).toLong(),
                         ) { exportProgress = it }
@@ -312,6 +386,19 @@ internal fun PosterScreen(
             }
             if (!result.audioIncluded) {
                 Toast.makeText(context, R.string.poster_audio_unavailable, Toast.LENGTH_LONG).show()
+            }
+            if (exportKind == PosterExportKind.VIDEO &&
+                result.frameRateUsed in 1 until frameRate
+            ) {
+                // The encoder refused the requested rate and the export
+                // stepped down; say which rate the file really carries.
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        R.string.poster_fps_fallback, frameRate, result.frameRateUsed,
+                    ),
+                    Toast.LENGTH_LONG,
+                ).show()
             }
             val label = selected.firstOrNull()?.title ?: "poster"
             when (action) {
@@ -333,16 +420,17 @@ internal fun PosterScreen(
         }
     }
 
+    // The preview stays pinned at the top and shrinks toward a third of
+    // the screen as the controls below scroll, the way a video editor
+    // keeps the frame in sight; scrolling back to the top grows it again.
+    val controlsScroll = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(contentPadding),
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        PosterPreview(
+        StickyPosterPreview(
+            controlsScroll = controlsScroll,
             renderer = renderer,
             ratio = ratio,
             videoUri = videoUri,
@@ -357,8 +445,23 @@ internal fun PosterScreen(
                 personShift = shift
                 personSize = size
             },
+            activeCardId = activeCardId,
+            onActiveCardChange = { videoId ->
+                activeCardId = videoId
+                if (videoId != null) editingCardId = videoId
+            },
+            onPreviewScroll = { deltaPx ->
+                scope.launch { controlsScroll.scrollBy(deltaPx) }
+            },
         )
-        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(controlsScroll)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+        Spacer(Modifier.height(10.dp))
         Text(
             stringResource(R.string.poster_drag_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -484,7 +587,7 @@ internal fun PosterScreen(
                 editingCardId = editingCardId,
                 cardStyle = design.cardStyle,
                 cardTransforms = cardTransforms,
-                onEditingCardChange = { editingCardId = it },
+                onEditingCardChange = { editingCardId = it; activeCardId = it },
                 onCardTransform = { videoId, transform ->
                     cardTransforms = cardTransforms + (videoId to transform)
                 },
@@ -536,9 +639,36 @@ internal fun PosterScreen(
             onDurationChange = { durationSeconds = it },
             silent = silent,
             onSilentChange = { silent = it },
+            audioSong = audioSong,
+            onAudioSongChange = { audioSong = it },
+            selectedSongs = selected,
+            recent = recent,
+            library = library,
+            previewingAudio = previewingAudio,
+            onToggleAudioPreview = {
+                if (previewingAudio) {
+                    audioPreview.stop()
+                    previewingAudio = false
+                } else {
+                    val song = audioSong ?: selected.firstOrNull()
+                    val started = song != null && audioPreview.play(
+                        song = song,
+                        startMs = (audioStartSeconds * 1000).toLong(),
+                        durationMs = durationSeconds * 1000L,
+                    )
+                    if (started) {
+                        previewingAudio = true
+                    } else {
+                        Toast.makeText(
+                            context,
+                            R.string.poster_audio_unavailable,
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            },
             audioStartSeconds = audioStartSeconds,
             onAudioStartChange = { audioStartSeconds = it },
-            songDurationSeconds = parseDurationSeconds(selected.firstOrNull()?.durationText),
             shortSide = shortSide,
             onShortSideChange = { shortSide = it },
             frameRate = frameRate,
@@ -548,6 +678,7 @@ internal fun PosterScreen(
             onExport = ::runExport,
         )
         Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -563,7 +694,73 @@ private fun parseDurationSeconds(durationText: String?): Int? {
 
 private fun formatClock(seconds: Float): String {
     val total = seconds.roundToInt().coerceAtLeast(0)
-    return "%d:%02d".format(total / 60, total % 60)
+    return if (total >= 3600) {
+        "%d:%02d:%02d".format(total / 3600, (total % 3600) / 60, total % 60)
+    } else {
+        "%d:%02d".format(total / 60, total % 60)
+    }
+}
+
+/**
+ * The preview pinned over the controls. It stands tall at the top of the
+ * scroll and settles to about a third of the screen once the controls move,
+ * still large enough to drag a card in; the shrink follows the scroll, so
+ * returning to the top grows it back. Only this wrapper reads the scroll
+ * position, quantised, so scrolling never recomposes the controls.
+ */
+@Composable
+private fun StickyPosterPreview(
+    controlsScroll: ScrollState,
+    renderer: PosterRenderer,
+    ratio: PosterRatio,
+    videoUri: Uri?,
+    cutting: Boolean,
+    cardTransforms: Map<String, PosterCardTransform>,
+    onCardTransform: (String, PosterCardTransform) -> Unit,
+    personShift: Float,
+    personSize: Float,
+    onPersonChange: (Float, Float) -> Unit,
+    activeCardId: String?,
+    onActiveCardChange: (String?) -> Unit,
+    onPreviewScroll: (Float) -> Unit,
+) {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.toFloat()
+    val shrinkFraction by remember(controlsScroll) {
+        derivedStateOf {
+            val raw = (controlsScroll.value / 320f).coerceIn(0f, 1f)
+            (raw * 20f).roundToInt() / 20f
+        }
+    }
+    val animatedFraction by animateFloatAsState(
+        targetValue = shrinkFraction,
+        animationSpec = tween(durationMillis = 140),
+        label = "posterPreviewShrink",
+    )
+    val expandedHeight = screenHeight * 0.52f
+    val collapsedHeight = screenHeight * 0.33f
+    val maxPreviewHeight = expandedHeight + (collapsedHeight - expandedHeight) * animatedFraction
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        PosterPreview(
+            renderer = renderer,
+            ratio = ratio,
+            videoUri = videoUri,
+            cutting = cutting,
+            cardTransforms = cardTransforms,
+            onCardTransform = onCardTransform,
+            personShift = personShift,
+            personSize = personSize,
+            onPersonChange = onPersonChange,
+            activeCardId = activeCardId,
+            onActiveCardChange = onActiveCardChange,
+            maxPreviewHeightDp = maxPreviewHeight,
+            onPreviewScroll = onPreviewScroll,
+        )
+    }
 }
 
 /**
@@ -581,10 +778,13 @@ private fun PosterPreview(
     personShift: Float,
     personSize: Float,
     onPersonChange: (Float, Float) -> Unit,
+    activeCardId: String?,
+    onActiveCardChange: (String?) -> Unit,
+    maxPreviewHeightDp: Float,
+    onPreviewScroll: (Float) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp
-    val maxPreviewHeight = screenHeight * 0.52f
+    val maxPreviewHeight = maxPreviewHeightDp
     val widthFraction = minOf(
         1f,
         (maxPreviewHeight * ratio.widthRatio / ratio.heightRatio) /
@@ -595,7 +795,7 @@ private fun PosterPreview(
         val start = withFrameNanos { it }
         while (true) withFrameNanos { elapsedNanos = it - start }
     }
-    val (previewW, previewH) = ratio.size(540)
+    val (previewW, previewH) = ratio.size(448)
     val previewBitmap = remember(previewW, previewH) {
         Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
     }
@@ -607,6 +807,9 @@ private fun PosterPreview(
     val currentPersonShift by rememberUpdatedState(personShift)
     val currentPersonSize by rememberUpdatedState(personSize)
     val currentOnPersonChange by rememberUpdatedState(onPersonChange)
+    val currentActiveCardId by rememberUpdatedState(activeCardId)
+    val currentOnActiveCardChange by rememberUpdatedState(onActiveCardChange)
+    val currentOnPreviewScroll by rememberUpdatedState(onPreviewScroll)
     Box(
         modifier = Modifier
             .fillMaxWidth(widthFraction)
@@ -615,9 +818,13 @@ private fun PosterPreview(
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(ratio) {
-                // Drag a card (or the person) with one finger; pinch to size
-                // and turn it with two. A touch that misses both is left
-                // alone, so the editor still scrolls from the preview.
+                // The first finger owns the drag and the card follows it
+                // exactly. A second finger only pinches and turns around
+                // that anchor: landing or lifting it never re-anchors the
+                // gesture, so the card cannot jump to the second finger or
+                // snap back when it leaves. Only the active card carries
+                // the marker; tapping it again puts the marker away. A
+                // touch that misses card and person scrolls the controls.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val scaleX = previewW / size.width.toFloat()
@@ -625,14 +832,35 @@ private fun PosterPreview(
                     fun toFrame(position: Offset) = Offset(position.x * scaleX, position.y * scaleY)
                     val start = toFrame(down.position)
                     val frames = currentRenderer.cardFrames(previewW.toFloat(), previewH.toFloat())
-                    val hitCard = frames.firstOrNull { frame ->
+                    fun hits(frame: PosterRenderer.CardFrame): Boolean {
                         val dx = start.x - frame.centerX
                         val dy = start.y - frame.centerY
                         val radians = Math.toRadians(-frame.rotation.toDouble())
                         val localX = dx * cos(radians) - dy * sin(radians)
                         val localY = dx * sin(radians) + dy * cos(radians)
-                        kotlin.math.abs(localX) <= frame.width / 2f &&
+                        val projectedWidth = frame.width *
+                            cos(Math.toRadians(frame.tilt3d.toDouble())).toFloat()
+                                .coerceIn(0.45f, 1f)
+                        return kotlin.math.abs(localX) <= projectedWidth / 2f &&
                             kotlin.math.abs(localY) <= frame.height / 2f
+                    }
+                    // Front-layer cards first, then the person, then the
+                    // cards behind them: the finger lands on what is seen.
+                    val transformsNow = currentTransforms
+                    val hitCard = frames.firstOrNull {
+                        (transformsNow[it.videoId]?.frontOfPhoto == true) && hits(it)
+                    } ?: run {
+                        val personRect = currentRenderer.personFrame(
+                            previewW.toFloat(), previewH.toFloat(),
+                        )
+                        val hitPersonFirst = personRect != null &&
+                            start.x in personRect.left..personRect.right &&
+                            start.y in personRect.top..personRect.bottom
+                        if (hitPersonFirst) {
+                            null
+                        } else {
+                            frames.firstOrNull { hits(it) }
+                        }
                     }
                     val personRect = currentRenderer.personFrame(
                         previewW.toFloat(), previewH.toFloat(),
@@ -640,76 +868,130 @@ private fun PosterPreview(
                     val hitPerson = hitCard == null && personRect != null &&
                         start.x in personRect.left..personRect.right &&
                         start.y in personRect.top..personRect.bottom
-                    if (hitCard == null && !hitPerson) return@awaitEachGesture
+                    if (hitCard == null && !hitPerson) {
+                        var lastY = down.position.y
+                        var travel = 0f
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null || !change.pressed) break
+                            val deltaY = change.position.y - lastY
+                            lastY = change.position.y
+                            travel += kotlin.math.abs(deltaY)
+                            if (travel > 6f) {
+                                change.consume()
+                                currentOnPreviewScroll(-deltaY)
+                            }
+                        }
+                        return@awaitEachGesture
+                    }
+                    val wasActive = hitCard != null && hitCard.videoId == currentActiveCardId
+                    if (hitCard != null && !wasActive) {
+                        currentOnActiveCardChange(hitCard.videoId)
+                    }
+                    // Only the already active card moves. Touching another
+                    // card selects it first; the next drag moves it, so a
+                    // stray finger never shoves a card that was not chosen.
+                    val cardLocked = hitCard != null && !wasActive
                     down.consume()
                     var transform = hitCard?.let {
                         currentTransforms[it.videoId] ?: PosterCardTransform()
                     } ?: PosterCardTransform()
                     var shift = currentPersonShift
                     var personScale = currentPersonSize
-                    var previousCentroid: Offset? = null
+                    var primaryId = down.id
+                    var secondaryId: androidx.compose.ui.input.pointer.PointerId? = null
+                    var previousPrimary = start
                     var previousDistance = 0f
                     var previousAngle = 0f
+                    var primaryTravel = 0f
+                    fun distanceBetween(a: Offset, b: Offset): Float {
+                        val dx = b.x - a.x
+                        val dy = b.y - a.y
+                        return sqrt(dx * dx + dy * dy)
+                    }
+                    fun angleBetween(a: Offset, b: Offset): Float = Math.toDegrees(
+                        atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble()),
+                    ).toFloat()
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) break
-                        val points = pressed.map { toFrame(it.position) }
-                        val centroid = Offset(
-                            points.map { it.x }.average().toFloat(),
-                            points.map { it.y }.average().toFloat(),
-                        )
-                        val distance = if (points.size >= 2) {
-                            val dx = points[1].x - points[0].x
-                            val dy = points[1].y - points[0].y
-                            sqrt(dx * dx + dy * dy)
+                        // A newly landed second finger anchors the pinch at
+                        // its landing place; nothing moves because of it.
+                        for (change in pressed) {
+                            if (change.id != primaryId && secondaryId == null) {
+                                secondaryId = change.id
+                                val secondaryPos = toFrame(change.position)
+                                previousDistance = distanceBetween(previousPrimary, secondaryPos)
+                                previousAngle = angleBetween(previousPrimary, secondaryPos)
+                            }
+                        }
+                        val primaryChange = pressed.firstOrNull { it.id == primaryId }
+                        if (primaryChange == null) {
+                            // The dragging finger lifted first: the other
+                            // finger takes over from where it already is,
+                            // so the card stays exactly where it was.
+                            val promoted = pressed.firstOrNull { it.id == secondaryId }
+                                ?: pressed.first()
+                            primaryId = promoted.id
+                            secondaryId = null
+                            previousPrimary = toFrame(promoted.position)
+                            previousDistance = 0f
+                            pressed.forEach { it.consume() }
+                            continue
+                        }
+                        val primaryPos = toFrame(primaryChange.position)
+                        val dragDelta = primaryPos - previousPrimary
+                        previousPrimary = primaryPos
+                        primaryTravel += dragDelta.getDistance()
+                        var zoom = 1f
+                        var turn = 0f
+                        val secondaryChange = secondaryId?.let { id ->
+                            pressed.firstOrNull { it.id == id }
+                        }
+                        if (secondaryChange != null) {
+                            val secondaryPos = toFrame(secondaryChange.position)
+                            val distance = distanceBetween(primaryPos, secondaryPos)
+                            val angle = angleBetween(primaryPos, secondaryPos)
+                            if (previousDistance > 0f && distance > 0f) {
+                                zoom = distance / previousDistance
+                                turn = angle - previousAngle
+                                if (turn > 180f) turn -= 360f
+                                if (turn < -180f) turn += 360f
+                            }
+                            previousDistance = distance
+                            previousAngle = angle
+                        } else if (secondaryId != null) {
+                            // The pinch finger left: the drag carries on
+                            // from the first finger alone, with no jump.
+                            secondaryId = null
+                            previousDistance = 0f
+                        }
+                        val moveX = dragDelta.x / previewW
+                        val moveY = dragDelta.y / previewH
+                        if (hitCard != null) {
+                            if (!cardLocked) {
+                            transform = transform.copy(
+                                offsetX = (transform.offsetX + moveX).coerceIn(-0.65f, 0.65f),
+                                offsetY = (transform.offsetY + moveY).coerceIn(-0.65f, 0.65f),
+                                scale = (transform.scale * zoom).coerceIn(0.45f, 2.2f),
+                                rotation = (transform.rotation + turn).coerceIn(-60f, 60f),
+                            )
+                            currentOnCardTransform(hitCard.videoId, transform)
+                            }
                         } else {
-                            0f
+                            shift = (shift + moveX).coerceIn(-0.45f, 0.45f)
+                            personScale = (personScale * zoom).coerceIn(0.6f, 1.4f)
+                            currentOnPersonChange(shift, personScale)
                         }
-                        val angle = if (points.size >= 2) {
-                            Math.toDegrees(
-                                atan2(
-                                    (points[1].y - points[0].y).toDouble(),
-                                    (points[1].x - points[0].x).toDouble(),
-                                ),
-                            ).toFloat()
-                        } else {
-                            0f
-                        }
-                        val lastCentroid = previousCentroid
-                        if (lastCentroid != null) {
-                            val moveX = (centroid.x - lastCentroid.x) / previewW
-                            val moveY = (centroid.y - lastCentroid.y) / previewH
-                            val zoom = if (previousDistance > 0f && distance > 0f) {
-                                distance / previousDistance
-                            } else {
-                                1f
-                            }
-                            var turn = if (previousDistance > 0f && distance > 0f) {
-                                angle - previousAngle
-                            } else {
-                                0f
-                            }
-                            if (turn > 180f) turn -= 360f
-                            if (turn < -180f) turn += 360f
-                            if (hitCard != null) {
-                                transform = transform.copy(
-                                    offsetX = (transform.offsetX + moveX).coerceIn(-0.65f, 0.65f),
-                                    offsetY = (transform.offsetY + moveY).coerceIn(-0.65f, 0.65f),
-                                    scale = (transform.scale * zoom).coerceIn(0.45f, 2.2f),
-                                    rotation = (transform.rotation + turn).coerceIn(-60f, 60f),
-                                )
-                                currentOnCardTransform(hitCard.videoId, transform)
-                            } else {
-                                shift = (shift + moveX).coerceIn(-0.45f, 0.45f)
-                                personScale = (personScale * zoom).coerceIn(0.6f, 1.4f)
-                                currentOnPersonChange(shift, personScale)
-                            }
-                        }
-                        previousCentroid = centroid
-                        previousDistance = distance
-                        previousAngle = angle
                         pressed.forEach { it.consume() }
+                    }
+                    // A tap on the already active card puts its marker away;
+                    // a drag that started on it keeps it.
+                    if (hitCard != null && wasActive && primaryTravel < previewW * 0.02f) {
+                        currentOnActiveCardChange(null)
                     }
                 }
             },
@@ -753,6 +1035,46 @@ private fun PosterPreview(
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 filterQuality = FilterQuality.Medium,
             )
+            // The active card's marker, preview only: it never reaches an
+            // export. A white outline with corner points, following the
+            // card's tilt and its projected 3D width.
+            val activeFrame = activeCardId?.let { id ->
+                renderer.cardFrames(previewW.toFloat(), previewH.toFloat())
+                    .firstOrNull { it.videoId == id }
+            }
+            if (activeFrame != null) {
+                val scaleX = size.width / previewW
+                val scaleY = size.height / previewH
+                val center = Offset(activeFrame.centerX * scaleX, activeFrame.centerY * scaleY)
+                val markerWidth = activeFrame.width * scaleX *
+                    cos(Math.toRadians(activeFrame.tilt3d.toDouble())).toFloat()
+                        .coerceIn(0.45f, 1f)
+                val markerHeight = activeFrame.height * scaleY
+                rotate(activeFrame.rotation, center) {
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(
+                            center.x - markerWidth / 2f,
+                            center.y - markerHeight / 2f,
+                        ),
+                        size = androidx.compose.ui.geometry.Size(markerWidth, markerHeight),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                            markerWidth * 0.075f, markerWidth * 0.075f,
+                        ),
+                        style = Stroke(width = (size.width * 0.006f).coerceAtLeast(2f)),
+                    )
+                    val dotRadius = (size.width * 0.014f).coerceAtLeast(4f)
+                    listOf(
+                        Offset(center.x - markerWidth / 2f, center.y - markerHeight / 2f),
+                        Offset(center.x + markerWidth / 2f, center.y - markerHeight / 2f),
+                        Offset(center.x + markerWidth / 2f, center.y + markerHeight / 2f),
+                        Offset(center.x - markerWidth / 2f, center.y + markerHeight / 2f),
+                    ).forEach { corner ->
+                        drawCircle(Color.White, dotRadius, corner)
+                        drawCircle(Color(0xFF111114), dotRadius * 0.45f, corner)
+                    }
+                }
+            }
         }
         if (cutting) {
             Column(
@@ -947,7 +1269,7 @@ private fun BackgroundTab(
                             .border(
                                 width = if (isSelected) 3.dp else 1.dp,
                                 color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
+                                    MaterialTheme.colorScheme.onSurface
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
@@ -1143,7 +1465,7 @@ private fun CardStyleTab(
         SliderRow(
             label = stringResource(R.string.poster_card_angle_3d),
             value = transform.tilt3d,
-            valueRange = -35f..35f,
+            valueRange = -45f..45f,
         ) { update(transform.copy(tilt3d = it)) }
         SectionLabel(stringResource(R.string.poster_card_layer))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1186,10 +1508,11 @@ private fun CardStyleTab(
             onDismissRequest = { pickerOpen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            // Half the screen wide and centred, never edge to edge.
+            // Wide enough for a full title and artist, centred with a
+            // margin on both sides, never edge to edge.
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.5f)
+                    .fillMaxWidth(0.86f)
                     .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(
@@ -1197,7 +1520,7 @@ private fun CardStyleTab(
                         color = MaterialTheme.colorScheme.outlineVariant,
                         shape = RoundedCornerShape(20.dp),
                     )
-                    .padding(horizontal = 14.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -1215,7 +1538,7 @@ private fun CardStyleTab(
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 if (isEditing) {
-                                    MaterialTheme.colorScheme.primaryContainer
+                                    PosterSelectedBackground
                                 } else {
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                                 },
@@ -1233,7 +1556,7 @@ private fun CardStyleTab(
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(52.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
@@ -1243,7 +1566,7 @@ private fun CardStyleTab(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isEditing) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    PosterSelectedForeground
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
@@ -1254,7 +1577,7 @@ private fun CardStyleTab(
                                 song.artist,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (isEditing) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                    PosterSelectedForeground.copy(alpha = 0.62f)
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -1266,7 +1589,7 @@ private fun CardStyleTab(
                             Icon(
                                 Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = PosterSelectedForeground,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -1380,7 +1703,7 @@ private fun CardsTab(
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            PosterSelectedBackground
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                         },
@@ -1405,7 +1728,7 @@ private fun CardsTab(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            PosterSelectedForeground
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
@@ -1416,7 +1739,7 @@ private fun CardsTab(
                         song.artist,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                            PosterSelectedForeground.copy(alpha = 0.62f)
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -1429,13 +1752,13 @@ private fun CardsTab(
                         modifier = Modifier
                             .size(26.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(PosterSelectedForeground),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Rounded.Check,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = PosterSelectedBackground,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1445,6 +1768,7 @@ private fun CardsTab(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ExportSection(
     kind: PosterExportKind,
@@ -1453,9 +1777,15 @@ private fun ExportSection(
     onDurationChange: (Int) -> Unit,
     silent: Boolean,
     onSilentChange: (Boolean) -> Unit,
+    audioSong: Song?,
+    onAudioSongChange: (Song) -> Unit,
+    selectedSongs: List<Song>,
+    recent: List<Song>,
+    library: List<Song>,
+    previewingAudio: Boolean,
+    onToggleAudioPreview: () -> Unit,
     audioStartSeconds: Float,
     onAudioStartChange: (Float) -> Unit,
-    songDurationSeconds: Int?,
     shortSide: Int,
     onShortSideChange: (Int) -> Unit,
     frameRate: Int,
@@ -1464,6 +1794,12 @@ private fun ExportSection(
     exportProgress: Int,
     onExport: (ExportAction) -> Unit,
 ) {
+    val context = LocalContext.current
+    var customDurationOpen by remember { mutableStateOf(false) }
+    var customDurationText by remember(durationSeconds) {
+        mutableStateOf(durationSeconds.toString())
+    }
+    var audioPickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.poster_export))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1484,14 +1820,71 @@ private fun ExportSection(
             ) { onKindChange(PosterExportKind.VIDEO) }
         }
         if (kind != PosterExportKind.IMAGE) {
-            SectionLabel(stringResource(R.string.poster_duration))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionLabel(stringResource(R.string.poster_duration))
+                Text(
+                    formatClock(durationSeconds.toFloat()),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 POSTER_DURATIONS.forEach { seconds ->
                     ChoiceChip(
                         label = stringResource(R.string.poster_seconds, seconds),
-                        selected = durationSeconds == seconds,
+                        selected = durationSeconds == seconds && !customDurationOpen,
                         modifier = Modifier.weight(1f),
-                    ) { onDurationChange(seconds) }
+                    ) {
+                        customDurationOpen = false
+                        onDurationChange(seconds)
+                    }
+                }
+                ChoiceChip(
+                    label = stringResource(R.string.poster_duration_custom),
+                    selected = customDurationOpen || durationSeconds !in POSTER_DURATIONS,
+                    modifier = Modifier.weight(1f),
+                ) { customDurationOpen = true }
+            }
+            if (customDurationOpen) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = customDurationText,
+                        onValueChange = { input ->
+                            customDurationText = input.filter { it.isDigit() }.take(9)
+                        },
+                        placeholder = {
+                            Text(stringResource(R.string.poster_duration_custom_hint))
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChoiceChip(
+                        label = stringResource(R.string.done),
+                        selected = true,
+                        modifier = Modifier.weight(0.45f),
+                    ) {
+                        // Any positive length stands; the only check is that
+                        // it is a real number of seconds above zero.
+                        val seconds = customDurationText.toIntOrNull()
+                        if (seconds == null || seconds <= 0) {
+                            Toast.makeText(
+                                context,
+                                R.string.poster_duration_invalid,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            onDurationChange(seconds)
+                        }
+                    }
                 }
             }
         }
@@ -1510,12 +1903,78 @@ private fun ExportSection(
                 ) { onSilentChange(true) }
             }
             if (!silent) {
+                val song = audioSong ?: selectedSongs.firstOrNull()
+                if (song != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .clickable { audioPickerOpen = true }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AsyncImage(
+                            model = song.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                            Text(
+                                song.artist,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = stringResource(
+                                R.string.poster_sound_choose_song,
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                ActionChip(
+                    icon = if (previewingAudio) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    label = stringResource(
+                        if (previewingAudio) {
+                            R.string.poster_sound_stop_preview
+                        } else {
+                            R.string.poster_sound_preview
+                        },
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { onToggleAudioPreview() }
+                val songDurationSeconds = parseDurationSeconds(song?.durationText)
                 val maxStart = ((songDurationSeconds ?: 240) - durationSeconds)
                     .coerceAtLeast(0)
                     .toFloat()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         stringResource(R.string.poster_start_point),
@@ -1523,15 +1982,26 @@ private fun ExportSection(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        formatClock(audioStartSeconds),
+                        stringResource(
+                            R.string.poster_sound_range,
+                            formatClock(audioStartSeconds),
+                            formatClock(audioStartSeconds + durationSeconds),
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Slider(
                     value = audioStartSeconds.coerceIn(0f, maxStart),
-                    onValueChange = onAudioStartChange,
+                    onValueChange = { onAudioStartChange(it.roundToInt().toFloat()) },
                     valueRange = 0f..maxStart.coerceAtLeast(1f),
+                    steps = (maxStart.roundToInt() - 1).coerceAtLeast(0),
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.onSurface,
+                        activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
                 )
             }
             SectionLabel(stringResource(R.string.poster_fps))
@@ -1619,6 +2089,197 @@ private fun ExportSection(
             )
         }
     }
+    if (audioPickerOpen) {
+        AudioSongPickerDialog(
+            selectedSongs = selectedSongs,
+            recent = recent,
+            library = library,
+            current = audioSong ?: selectedSongs.firstOrNull(),
+            onPick = { song ->
+                onAudioSongChange(song)
+                audioPickerOpen = false
+            },
+            onDismiss = { audioPickerOpen = false },
+        )
+    }
+}
+
+/**
+ * The song for the exported video, from the cards on the poster, recent
+ * plays, the library, or search. The same wide, centred popup shape as the
+ * card picker, with the chosen song checked at the right.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AudioSongPickerDialog(
+    selectedSongs: List<Song>,
+    recent: List<Song>,
+    library: List<Song>,
+    current: Song?,
+    onPick: (Song) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var source by remember { mutableStateOf(SongSource.CURRENT) }
+    var query by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    LaunchedEffect(query, source) {
+        if (source != SongSource.SEARCH || query.isBlank()) {
+            searchResults = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(400)
+        val results = runCatching {
+            YtMusicRepository.search(query.trim(), SearchFilter.SONGS).getOrNull()
+        }.getOrNull().orEmpty()
+        searchResults = results.mapNotNull { result ->
+            when (result) {
+                is SearchResult.Track -> result.song
+                is SearchResult.TopTrack -> result.song
+                is SearchResult.Browse -> null
+            }
+        }
+        searching = false
+    }
+    val songs = when (source) {
+        SongSource.CURRENT -> selectedSongs
+        SongSource.RECENT -> recent
+        SongSource.LIBRARY -> library
+        SongSource.SEARCH -> searchResults
+    }.distinctBy { it.videoId }.take(40)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.86f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(20.dp),
+                )
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                stringResource(R.string.poster_sound_choose_song),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChoiceChip(stringResource(R.string.poster_tab_cards), source == SongSource.CURRENT) {
+                    source = SongSource.CURRENT
+                }
+                ChoiceChip(stringResource(R.string.poster_recent), source == SongSource.RECENT) {
+                    source = SongSource.RECENT
+                }
+                ChoiceChip(stringResource(R.string.library), source == SongSource.LIBRARY) {
+                    source = SongSource.LIBRARY
+                }
+                ChoiceChip(stringResource(R.string.poster_search_songs), source == SongSource.SEARCH) {
+                    source = SongSource.SEARCH
+                }
+            }
+            if (source == SongSource.SEARCH) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.poster_search_hint)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (searching) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+            } else if (songs.isEmpty()) {
+                Text(
+                    stringResource(R.string.poster_no_songs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                songs.forEach { song ->
+                    val isCurrent = song.videoId == current?.videoId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isCurrent) {
+                                    PosterSelectedBackground
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                },
+                            )
+                            .clickable { onPick(song) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AsyncImage(
+                            model = song.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCurrent) {
+                                    PosterSelectedForeground
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                            Text(
+                                song.artist,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isCurrent) {
+                                    PosterSelectedForeground.copy(alpha = 0.62f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                        }
+                        if (isCurrent) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = PosterSelectedForeground,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1643,10 +2304,19 @@ private fun ChoiceChip(
             .clip(RoundedCornerShape(50))
             .background(
                 if (selected) {
-                    MaterialTheme.colorScheme.primary
+                    PosterSelectedBackground
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                 },
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.outlineVariant
+                } else {
+                    Color.Transparent
+                },
+                shape = RoundedCornerShape(50),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -1657,7 +2327,7 @@ private fun ChoiceChip(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) {
-                MaterialTheme.colorScheme.onPrimary
+                PosterSelectedForeground
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
@@ -1680,7 +2350,7 @@ private fun ActionChip(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    primary -> MaterialTheme.colorScheme.primary
+                    primary -> PosterSelectedBackground
                     else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                 },
             )
@@ -1693,7 +2363,7 @@ private fun ActionChip(
             icon,
             contentDescription = null,
             tint = if (primary) {
-                MaterialTheme.colorScheme.onPrimary
+                PosterSelectedForeground
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
@@ -1705,7 +2375,7 @@ private fun ActionChip(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = if (primary) {
-                MaterialTheme.colorScheme.onPrimary
+                PosterSelectedForeground
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -1754,7 +2424,16 @@ private fun SliderRow(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange)
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.onSurface,
+                activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+        )
     }
 }
 
@@ -1773,18 +2452,14 @@ private fun <T> ChoiceList(
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            PosterSelectedBackground
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                         },
                     )
                     .border(
                         width = 1.dp,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
+                        color = MaterialTheme.colorScheme.outlineVariant,
                         shape = RoundedCornerShape(14.dp),
                     )
                     .clickable { onSelect(option) }
@@ -1796,7 +2471,7 @@ private fun <T> ChoiceList(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        PosterSelectedForeground
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -1806,11 +2481,79 @@ private fun <T> ChoiceList(
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = PosterSelectedForeground,
                         modifier = Modifier.size(20.dp),
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Hears the exported video's song before exporting: the chosen stretch,
+ * from the start point for the chosen length, on a player of its own so the
+ * preview leaves no trace in the queue, the history or the notification.
+ * Audio focus is not requested, matching the year story's clips; the main
+ * player is the user's to pause.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private class PosterAudioPreview(private val context: android.content.Context) {
+    var onEnded: (() -> Unit)? = null
+
+    private val playerDelegate = lazy {
+        ExoPlayer.Builder(context.applicationContext).build().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                false,
+            )
+            repeatMode = Player.REPEAT_MODE_OFF
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) onEnded?.invoke()
+                }
+            })
+        }
+    }
+    private val player: ExoPlayer by playerDelegate
+
+    /** True when [song]'s audio could be opened and the preview started. */
+    fun play(song: Song, startMs: Long, durationMs: Long): Boolean {
+        val source = posterAudioFor(song) ?: return false
+        val item = MediaItem.Builder()
+            .setUri(source.uri)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(startMs.coerceAtLeast(0L))
+                    .setEndPositionMs(startMs.coerceAtLeast(0L) + durationMs.coerceAtLeast(1L))
+                    .build(),
+            )
+            .build()
+        val mediaSource = if (source.factory != null) {
+            DefaultMediaSourceFactory(source.factory).createMediaSource(item)
+        } else {
+            DefaultMediaSourceFactory(context).createMediaSource(item)
+        }
+        player.setMediaSource(mediaSource)
+        player.prepare()
+        player.play()
+        return true
+    }
+
+    fun stop() {
+        if (!playerDelegate.isInitialized()) return
+        runCatching {
+            player.pause()
+            player.stop()
+        }
+    }
+
+    fun release() {
+        if (playerDelegate.isInitialized()) {
+            runCatching { player.release() }
         }
     }
 }

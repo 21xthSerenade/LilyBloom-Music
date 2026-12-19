@@ -2003,4 +2003,12 @@
     <string name="poster_title">Affiche de chansons</string>
     <string name="poster_video_note">La vidéo joue derrière les cartes flottantes.</string>
     <string name="poster_watermark">Filigrane</string>
+    <string name="poster_duration_custom">Personnalisé</string>
+    <string name="poster_duration_custom_hint">Durée en secondes</string>
+    <string name="poster_duration_invalid">Saisissez une durée supérieure à zéro seconde.</string>
+    <string name="poster_sound_choose_song">Choisir une chanson</string>
+    <string name="poster_sound_preview">Aperçu</string>
+    <string name="poster_sound_stop_preview">Arrêter l’aperçu</string>
+    <string name="poster_sound_range">%1$s à %2$s</string>
+    <string name="poster_fps_fallback">Cet appareil n’a pas pu encoder à %1$d ips, la vidéo a donc été exportée à %2$d ips.</string>
 </resources>

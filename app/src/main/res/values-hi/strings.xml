@@ -1997,4 +1997,12 @@
     <string name="poster_title">गीत पोस्टर</string>
     <string name="poster_video_note">वीडियो तैरते कार्डों के पीछे चलता है।</string>
     <string name="poster_watermark">वॉटरमार्क</string>
+    <string name="poster_duration_custom">कस्टम</string>
+    <string name="poster_duration_custom_hint">अवधि सेकंड में</string>
+    <string name="poster_duration_invalid">शून्य से अधिक सेकंड की अवधि दर्ज करें।</string>
+    <string name="poster_sound_choose_song">गीत चुनें</string>
+    <string name="poster_sound_preview">झलक</string>
+    <string name="poster_sound_stop_preview">झलक रोकें</string>
+    <string name="poster_sound_range">%1$s से %2$s</string>
+    <string name="poster_fps_fallback">यह डिवाइस %1$d fps पर एन्कोड नहीं कर सका, इसलिए वीडियो %2$d fps पर निर्यात किया गया।</string>
 </resources>

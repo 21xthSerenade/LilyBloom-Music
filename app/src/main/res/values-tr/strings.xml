@@ -1954,4 +1954,12 @@
     <string name="poster_title">Şarkı posteri</string>
     <string name="poster_video_note">Video, yüzen kartların arkasında oynatılır.</string>
     <string name="poster_watermark">Filigran</string>
+    <string name="poster_duration_custom">Özel</string>
+    <string name="poster_duration_custom_hint">Süre (saniye)</string>
+    <string name="poster_duration_invalid">Sıfır saniyeden uzun bir süre girin.</string>
+    <string name="poster_sound_choose_song">Şarkı seç</string>
+    <string name="poster_sound_preview">Önizleme</string>
+    <string name="poster_sound_stop_preview">Önizlemeyi durdur</string>
+    <string name="poster_sound_range">%1$s - %2$s</string>
+    <string name="poster_fps_fallback">Bu cihaz %1$d fps ile kodlayamadı, bu nedenle video %2$d fps ile dışa aktarıldı.</string>
 </resources>

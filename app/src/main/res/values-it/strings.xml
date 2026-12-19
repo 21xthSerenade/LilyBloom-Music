@@ -1941,4 +1941,12 @@
     <string name="poster_title">Poster musicale</string>
     <string name="poster_video_note">Il video scorre dietro le schede flottanti.</string>
     <string name="poster_watermark">Filigrana</string>
+    <string name="poster_duration_custom">Personalizzato</string>
+    <string name="poster_duration_custom_hint">Durata in secondi</string>
+    <string name="poster_duration_invalid">Inserisci una durata superiore a zero secondi.</string>
+    <string name="poster_sound_choose_song">Scegli brano</string>
+    <string name="poster_sound_preview">Anteprima</string>
+    <string name="poster_sound_stop_preview">Interrompi anteprima</string>
+    <string name="poster_sound_range">Da %1$s a %2$s</string>
+    <string name="poster_fps_fallback">Questo dispositivo non è riuscito a codificare a %1$d fps, quindi il video è stato esportato a %2$d fps.</string>
 </resources>

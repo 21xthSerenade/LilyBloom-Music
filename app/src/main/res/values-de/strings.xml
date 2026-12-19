@@ -1997,4 +1997,12 @@
     <string name="poster_title">Songposter</string>
     <string name="poster_video_note">Das Video läuft hinter den schwebenden Karten.</string>
     <string name="poster_watermark">Wasserzeichen</string>
+    <string name="poster_duration_custom">Benutzerdefiniert</string>
+    <string name="poster_duration_custom_hint">Dauer in Sekunden</string>
+    <string name="poster_duration_invalid">Geben Sie eine Dauer von mehr als null Sekunden ein.</string>
+    <string name="poster_sound_choose_song">Song auswählen</string>
+    <string name="poster_sound_preview">Vorschau</string>
+    <string name="poster_sound_stop_preview">Vorschau stoppen</string>
+    <string name="poster_sound_range">%1$s bis %2$s</string>
+    <string name="poster_fps_fallback">Dieses Gerät konnte nicht mit %1$d fps kodieren, daher wurde das Video mit %2$d fps exportiert.</string>
 </resources>

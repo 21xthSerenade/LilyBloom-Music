@@ -1862,4 +1862,12 @@
     <string name="poster_title">Låtaffisch</string>
     <string name="poster_video_note">Videon spelas bakom de svävande korten.</string>
     <string name="poster_watermark">Vattenstämpel</string>
+    <string name="poster_duration_custom">Anpassad</string>
+    <string name="poster_duration_custom_hint">Längd i sekunder</string>
+    <string name="poster_duration_invalid">Ange en längd som är längre än noll sekunder.</string>
+    <string name="poster_sound_choose_song">Välj låt</string>
+    <string name="poster_sound_preview">Förhandsvisning</string>
+    <string name="poster_sound_stop_preview">Stoppa förhandsvisning</string>
+    <string name="poster_sound_range">%1$s till %2$s</string>
+    <string name="poster_fps_fallback">Den här enheten kunde inte koda med %1$d fps, så videon exporterades med %2$d fps.</string>
 </resources>

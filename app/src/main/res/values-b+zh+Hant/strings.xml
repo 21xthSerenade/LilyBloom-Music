@@ -1968,4 +1968,12 @@
     <string name="poster_title">歌曲海報</string>
     <string name="poster_video_note">影片在浮動卡片後方播放。</string>
     <string name="poster_watermark">浮水印</string>
+    <string name="poster_duration_custom">自訂</string>
+    <string name="poster_duration_custom_hint">時長（秒）</string>
+    <string name="poster_duration_invalid">請輸入大於零秒的時長。</string>
+    <string name="poster_sound_choose_song">選擇歌曲</string>
+    <string name="poster_sound_preview">預覽</string>
+    <string name="poster_sound_stop_preview">停止預覽</string>
+    <string name="poster_sound_range">%1$s 至 %2$s</string>
+    <string name="poster_fps_fallback">此裝置無法以 %1$d fps 編碼，因此影片已以 %2$d fps 匯出。</string>
 </resources>

@@ -2007,4 +2007,12 @@
     <string name="poster_title">Cartaz de músicas</string>
     <string name="poster_video_note">O vídeo reproduz atrás dos cartões flutuantes.</string>
     <string name="poster_watermark">Marca de água</string>
+    <string name="poster_duration_custom">Personalizado</string>
+    <string name="poster_duration_custom_hint">Duração em segundos</string>
+    <string name="poster_duration_invalid">Insira uma duração maior que zero segundos.</string>
+    <string name="poster_sound_choose_song">Selecionar música</string>
+    <string name="poster_sound_preview">Pré-visualização</string>
+    <string name="poster_sound_stop_preview">Parar pré-visualização</string>
+    <string name="poster_sound_range">%1$s a %2$s</string>
+    <string name="poster_fps_fallback">Este dispositivo não conseguiu codificar a %1$d fps, por isso o vídeo foi exportado a %2$d fps.</string>
 </resources>

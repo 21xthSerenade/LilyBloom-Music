@@ -23,6 +23,9 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Draws a [PosterScene] to a bitmap, at any size and at any moment of its
@@ -42,28 +45,82 @@ import kotlin.random.Random
  */
 internal class PosterRenderer(
     private val context: Context,
-    private val scene: PosterScene,
+    scene: PosterScene,
     /** Sleeve bitmaps by song video id; a missing one draws a lettered tile. */
-    private val artwork: Map<String, Bitmap>,
+    artwork: Map<String, Bitmap>,
 ) {
+    /**
+     * The scene being drawn. The editor updates this in place instead of
+     * building a new renderer on every slider move and drag frame, so the
+     * palette, the blurred backdrop and the cached background below survive
+     * an edit that does not touch them. Exporters build their own renderer
+     * and never update it.
+     */
+    var scene: PosterScene = scene
+        set(value) {
+            field = value
+            refreshPalette()
+        }
+
+    var artwork: Map<String, Bitmap> = artwork
+        set(value) {
+            field = value
+            refreshPalette()
+        }
+
     private val fonts = Fonts(context)
-    private val palette: List<Int> = run {
-        val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
-        com.lilybloom.music.ui.replay.paletteOf(lead).map { rotateHue(it, scene.design.hueShift) }
-    }
+    private var palette: List<Int> = emptyList()
     /** The sleeve colour lifted until it reads on a dark card. */
-    private val accent: Int = run {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(palette[1], hsl)
-        hsl[1] = hsl[1].coerceIn(0.45f, 0.9f)
-        hsl[2] = hsl[2].coerceIn(0.62f, 0.78f)
-        ColorUtils.HSLToColor(hsl)
-    }
+    private var accent: Int = Color.WHITE
+    private var paletteLead: Bitmap? = null
+    private var paletteHue: Float = Float.NaN
+    private var paletteReady = false
+
     private var blurredArtwork: Bitmap? = null
+    private var blurredArtworkAmount: Float = -1f
     private var blurredBackdrop: Bitmap? = null
     private var blurredBackdropFor: Bitmap? = null
     private var blurredBackdropAmount: Float = -1f
     private var grainTile: Bitmap? = null
+    private var watermarkLogo: android.graphics.drawable.Drawable? = null
+    private var watermarkLogoLoaded = false
+
+    /**
+     * The drawn background at one size, reused frame to frame: it never
+     * animates, so redrawing its gradients and photo cover sixty times a
+     * second only heated the phone. The key names everything the background
+     * reads; a card drag changes none of it and keeps the cache.
+     */
+    private var backgroundCache: Bitmap? = null
+    private var backgroundCacheKey: List<Any?>? = null
+
+    init {
+        refreshPalette()
+    }
+
+    /**
+     * Recomputes the artwork palette only when the lead sleeve or the hue
+     * turn actually changed. Palette extraction walks the whole sleeve, so
+     * running it per drag frame was the editor's worst stall.
+     */
+    private fun refreshPalette() {
+        val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
+        if (paletteReady && lead === paletteLead && scene.design.hueShift == paletteHue) return
+        paletteReady = true
+        paletteLead = lead
+        paletteHue = scene.design.hueShift
+        palette = com.lilybloom.music.ui.replay.paletteOf(lead)
+            .map { rotateHue(it, scene.design.hueShift) }
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(palette[1], hsl)
+        hsl[1] = hsl[1].coerceIn(0.45f, 0.9f)
+        hsl[2] = hsl[2].coerceIn(0.62f, 0.78f)
+        accent = ColorUtils.HSLToColor(hsl)
+        blurredArtwork = null
+        backgroundCache = null
+        backgroundCacheKey = null
+    }
+
 
     enum class Mode {
         /** Background, cards, person, effect and watermark: the finished poster. */
@@ -87,20 +144,42 @@ internal class PosterRenderer(
         val w = bitmap.width.toFloat()
         val h = bitmap.height.toFloat()
         canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
-        if (mode != Mode.OVERLAY) drawBackground(canvas, w, h)
+        if (mode != Mode.OVERLAY) drawCachedBackground(canvas, bitmap.width, bitmap.height)
         if (mode == Mode.BACKGROUND) return
         if (mode == Mode.OVERLAY && scene.overlayBrightness) drawBrightness(canvas, w, h)
         if (scene.design.effect == PosterEffect.GLOW) drawGlow(canvas, w, h, timeSeconds)
+        // One frame list for both layer passes, so the deck is placed once.
+        val frames = cardFrames(w, h)
         // Cards sit behind the person's photo unless their own layer choice
         // brings them in front of it.
-        drawCards(canvas, w, h, timeSeconds, frontOfPhoto = false)
+        drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = false)
         if (scene.personInFront) scene.person?.let { drawPerson(canvas, it, w, h) }
-        drawCards(canvas, w, h, timeSeconds, frontOfPhoto = true)
+        drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = true)
         drawEffect(canvas, w, h, timeSeconds)
         if (scene.watermark) drawWatermark(canvas, w, h)
     }
 
     // ---- Background -------------------------------------------------------
+
+    /** The background through its cache: drawn once, blitted every frame. */
+    private fun drawCachedBackground(canvas: Canvas, width: Int, height: Int) {
+        val design = scene.design
+        val key = listOf<Any?>(
+            width, height, design.background, design.customColor, design.customGradient,
+            design.customGradientAngle, design.backgroundBlur, design.backgroundBrightness,
+            design.hueShift, scene.backdrop, paletteLead,
+        )
+        var cached = backgroundCache
+        if (cached == null || backgroundCacheKey != key ||
+            cached.width != width || cached.height != height
+        ) {
+            cached = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            drawBackground(Canvas(cached), width.toFloat(), height.toFloat())
+            backgroundCache = cached
+            backgroundCacheKey = key
+        }
+        canvas.drawBitmap(cached, 0f, 0f, null)
+    }
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
         val backdrop = scene.backdrop
@@ -151,6 +230,10 @@ internal class PosterRenderer(
                 canvas.drawColor(0x38000000)
             }
             PosterBackground.BLURRED_ARTWORK -> {
+                if (blurredArtworkAmount != scene.design.backgroundBlur) {
+                    blurredArtwork = null
+                    blurredArtworkAmount = scene.design.backgroundBlur
+                }
                 val blurred = blurredArtwork ?: makeBlurredArtwork()?.also { blurredArtwork = it }
                 if (blurred != null) {
                     drawCover(canvas, blurred, w, h)
@@ -348,26 +431,26 @@ internal class PosterRenderer(
         val width: Float,
         val height: Float,
         val rotation: Float,
+        /** The card's own turn around its vertical axis, in degrees. */
+        val tilt3d: Float = 0f,
     )
 
     internal fun cardFrames(w: Float, h: Float): List<CardFrame> {
         val count = scene.songs.size.coerceAtLeast(1)
         val wide = w > h * 1.05f
-        val aspect = when (count) {
-            1 -> 1.30f
-            2 -> 1.18f
-            else -> 1.06f
-        }
+        // One tall player card at every count: a square sleeve over the
+        // title, progress and transport, never a wide crop of the artwork.
+        val aspect = 1.42f
         val widthShare = when {
-            wide -> 0.37f
-            count == 1 -> 0.80f
-            count == 2 -> 0.74f
-            else -> 0.68f
+            wide -> 0.40f
+            count == 1 -> 0.84f
+            count == 2 -> 0.78f
+            else -> 0.72f
         }
         val heightShare = when (count) {
-            1 -> 0.76f
-            2 -> 0.68f
-            else -> 0.62f
+            1 -> 0.80f
+            2 -> 0.74f
+            else -> 0.68f
         }
         val cardW = minOf(w * widthShare, h * heightShare / aspect)
         val cardH = cardW * aspect
@@ -397,6 +480,7 @@ internal class PosterRenderer(
                 width = cardW * deckScale * transform.scale,
                 height = cardH * deckScale * transform.scale,
                 rotation = tilt + transform.rotation,
+                tilt3d = transform.tilt3d,
             )
         }
     }
@@ -406,9 +490,9 @@ internal class PosterRenderer(
         w: Float,
         h: Float,
         timeSeconds: Float,
+        frames: List<CardFrame>,
         frontOfPhoto: Boolean,
     ) {
-        val frames = cardFrames(w, h)
         // Back of the deck first, so the lead card floats in front.
         for (index in frames.indices.reversed()) {
             val frame = frames[index]
@@ -419,21 +503,75 @@ internal class PosterRenderer(
             canvas.save()
             canvas.translate(frame.centerX, frame.centerY + bob)
             canvas.rotate(frame.rotation + sway)
-            // The card's own 3D turn: it narrows and leans as it turns away
-            // around its vertical axis, the same at preview and export size.
-            val turn = Math.toRadians(transform.tilt3d.toDouble())
-            canvas.scale(
-                cos(turn).toFloat().coerceAtLeast(0.55f),
-                1f - 0.05f * kotlin.math.abs(sin(turn)).toFloat(),
+            // A soft shadow from two translucent slabs instead of a shadow
+            // layer: a software blur under every card, every frame, was a
+            // measurable share of the preview's cost.
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val shadowRadius = frame.width * 0.075f
+            shadowPaint.color = 0x2E000000
+            canvas.drawRoundRect(
+                RectF(
+                    -frame.width / 2f - frame.width * 0.012f,
+                    -frame.height / 2f + frame.height * 0.030f,
+                    frame.width / 2f + frame.width * 0.012f,
+                    frame.height / 2f + frame.height * 0.042f,
+                ),
+                shadowRadius, shadowRadius, shadowPaint,
             )
-            canvas.skew(
-                -0.035f * scene.design.scatter - sin(turn).toFloat() * 0.20f,
-                0f,
+            shadowPaint.color = 0x47000000
+            canvas.drawRoundRect(
+                RectF(
+                    -frame.width / 2f,
+                    -frame.height / 2f + frame.height * 0.016f,
+                    frame.width / 2f,
+                    frame.height / 2f + frame.height * 0.024f,
+                ),
+                shadowRadius, shadowRadius, shadowPaint,
             )
+            // The card's own 3D turn, projected for real: the near edge
+            // stands taller, the far edge falls away, and the whole card
+            // narrows as it turns. The focal length rides on the card width,
+            // so the preview and the export project identically.
+            if (transform.tilt3d != 0f) {
+                canvas.concat(perspectiveMatrix(frame.width, frame.height, transform.tilt3d))
+            }
             canvas.translate(-frame.width / 2f, -frame.height / 2f)
             drawCard(canvas, frame.width, frame.height, index, timeSeconds)
             canvas.restore()
         }
+    }
+
+    /**
+     * A turn of [tiltDegrees] around the vertical axis through the card's
+     * centre, as a perspective mapping of its four corners. Positive turns
+     * bring the left edge toward the viewer.
+     */
+    private fun perspectiveMatrix(cardW: Float, cardH: Float, tiltDegrees: Float): Matrix {
+        val turn = Math.toRadians(tiltDegrees.toDouble())
+        val cosTurn = cos(turn).toFloat()
+        val sinTurn = sin(turn).toFloat()
+        val focal = cardW * 2.4f
+        val halfW = cardW / 2f
+        val halfH = cardH / 2f
+        fun project(x: Float, y: Float): Pair<Float, Float> {
+            // Depth grows away from the viewer on the side turning back.
+            val depth = -x * sinTurn
+            val scale = focal / (focal + depth)
+            return (x * cosTurn * scale) to (y * scale)
+        }
+        val corners = listOf(
+            -halfW to -halfH, halfW to -halfH, halfW to halfH, -halfW to halfH,
+        )
+        val src = FloatArray(8)
+        val dst = FloatArray(8)
+        corners.forEachIndexed { index, (x, y) ->
+            src[index * 2] = x
+            src[index * 2 + 1] = y
+            val (px, py) = project(x, y)
+            dst[index * 2] = px
+            dst[index * 2 + 1] = py
+        }
+        return Matrix().apply { setPolyToPoly(src, 0, dst, 0, 4) }
     }
 
     private fun drawCard(canvas: Canvas, cardW: Float, cardH: Float, index: Int, timeSeconds: Float) {
@@ -441,8 +579,19 @@ internal class PosterRenderer(
         val radius = cardW * 0.075f
         val rect = RectF(0f, 0f, cardW, cardH)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.setShadowLayer(cardW * 0.055f, 0f, cardW * 0.030f, 0x73000000)
         val style = scene.cardTransforms[song.videoId]?.style ?: scene.design.cardStyle
+        val tilt3d = scene.cardTransforms[song.videoId]?.tilt3d ?: 0f
+        // The card's thickness, peeking out on the side turning away, so a
+        // turned card reads as a slab floating over the poster.
+        if (tilt3d != 0f) {
+            val edge = cardW * 0.014f * kotlin.math.abs(sin(Math.toRadians(tilt3d.toDouble()))).toFloat()
+            val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE614141C.toInt() }
+            val shift = if (tilt3d > 0f) edge else -edge
+            canvas.drawRoundRect(
+                RectF(rect.left + shift, rect.top, rect.right + shift, rect.bottom),
+                radius, radius, edgePaint,
+            )
+        }
         when (style) {
             PosterCardStyle.PLAYER -> {
                 paint.shader = LinearGradient(
@@ -455,12 +604,20 @@ internal class PosterRenderer(
                 paint.shader = null
             }
             PosterCardStyle.GLASS -> {
-                // Dark-tinted glass: the background glows through, the type
-                // stays white and readable over any photo.
+                // Liquid glass: a pale translucent wash at the top falling
+                // into a dark tint at the foot, so the background glows
+                // through the sleeve end while the white type at the bottom
+                // keeps its contrast over any photo. The same drawing backs
+                // the preview and every export, so the glass matches.
                 paint.shader = LinearGradient(
-                    0f, 0f, 0f, cardH,
-                    intArrayOf(0xA61E1E28.toInt(), 0xB80C0C12.toInt()),
-                    floatArrayOf(0f, 1f),
+                    0f, 0f, cardW * 0.25f, cardH,
+                    intArrayOf(
+                        0x59FFFFFF,
+                        0x331E1E28,
+                        0x8C0C0C12.toInt(),
+                        0xB30A0A10.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.38f, 0.72f, 1f),
                     Shader.TileMode.CLAMP,
                 )
                 canvas.drawRoundRect(rect, radius, radius, paint)
@@ -486,21 +643,53 @@ internal class PosterRenderer(
                 canvas.drawRoundRect(rect, radius, radius, paint)
             }
         }
-        paint.clearShadowLayer()
+        // The specular sweep liquid glass carries: a soft diagonal band of
+        // light across the top, clipped to the card, strongest on glass and
+        // a whisper on the other surfaces.
+        run {
+            val sheenAlpha = if (style == PosterCardStyle.GLASS) 64 else 26
+            val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, cardW, cardH * 0.62f,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(Color.WHITE, sheenAlpha),
+                        ColorUtils.setAlphaComponent(Color.WHITE, sheenAlpha / 3),
+                        0x00FFFFFF,
+                    ),
+                    floatArrayOf(0f, 0.45f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.save()
+            val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+            canvas.clipPath(clip)
+            canvas.drawRect(rect, sheen)
+            canvas.restore()
+        }
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = (cardW * 0.0045f).coerceAtLeast(1f)
         paint.color = when (style) {
             PosterCardStyle.OUTLINE -> 0xE6FFFFFF.toInt()
+            PosterCardStyle.GLASS -> 0x99FFFFFF.toInt()
             PosterCardStyle.MINIMAL -> 0x40FFFFFF
             else -> 0x59FFFFFF
         }
         canvas.drawRoundRect(rect, radius, radius, paint)
+        // The bright inner rim along the top edge, where glass catches light.
+        if (style == PosterCardStyle.GLASS) {
+            val inset = (cardW * 0.006f).coerceAtLeast(1f)
+            paint.strokeWidth = (cardW * 0.0035f).coerceAtLeast(1f)
+            paint.color = 0xB3FFFFFF.toInt()
+            canvas.drawRoundRect(
+                RectF(inset, inset, cardW - inset, cardH - inset),
+                radius - inset, radius - inset, paint,
+            )
+        }
         paint.style = Paint.Style.FILL
         // Light falls across a turned card: the far edge shades down, the
         // near edge catches a soft highlight, so the 3D turn reads at once.
-        val tilt3d = scene.cardTransforms[song.videoId]?.tilt3d ?: 0f
         if (tilt3d != 0f) {
-            val strength = (kotlin.math.abs(tilt3d) / 35f).coerceIn(0f, 1f)
+            val strength = (kotlin.math.abs(tilt3d) / 45f).coerceIn(0f, 1f)
             val darkAlpha = (strength * 92).roundToInt()
             val lightAlpha = (strength * 54).roundToInt()
             val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -526,23 +715,34 @@ internal class PosterRenderer(
             canvas.drawRoundRect(rect, radius, radius, shade)
         }
 
-        val pad = cardW * 0.07f
-        val contentH = cardW * 0.60f
+        val pad = cardW * 0.065f
         val artW = cardW - pad * 2f
-        val artH = (cardH - pad - contentH).coerceAtLeast(cardW * 0.30f)
+        // The sleeve keeps its own square shape, centre cropped, so faces
+        // and type on the artwork are never squashed into a wide band. The
+        // room under it is reserved first, so the square always fits.
+        val belowArt = cardW * 0.485f
+        val artH = minOf(artW, (cardH - pad - belowArt).coerceAtLeast(cardW * 0.30f))
         drawArtworkRect(canvas, artwork[song.videoId], song.title, pad, pad, artW, artH)
 
         val textW = cardW - pad * 2f
-        var y = pad + artH + cardW * 0.118f
+        var y = pad + artH + cardW * 0.108f
         val titlePaint = fonts.body(cardW * 0.074f, Color.WHITE, bold = true)
+        val artistPaint = fonts.body(cardW * 0.056f, 0xD9FFFFFF.toInt())
+        if (style == PosterCardStyle.GLASS || style == PosterCardStyle.MINIMAL ||
+            style == PosterCardStyle.OUTLINE
+        ) {
+            // White type over a translucent surface gets a soft shadow, so it
+            // reads over a bright photo as well as a dark one.
+            titlePaint.setShadowLayer(cardW * 0.012f, 0f, cardW * 0.004f, 0x99000000.toInt())
+            artistPaint.setShadowLayer(cardW * 0.010f, 0f, cardW * 0.003f, 0x99000000.toInt())
+        }
         canvas.drawText(ellipsised(song.title, titlePaint, textW), pad, y, titlePaint)
-        y += cardW * 0.082f
-        val artistPaint = fonts.body(cardW * 0.056f, 0xC7FFFFFF.toInt())
+        y += cardW * 0.080f
         val artistLine = song.artist.takeIf { it.isNotBlank() } ?: "LilyBloom Music"
         canvas.drawText(ellipsised(artistLine, artistPaint, textW), pad, y, artistPaint)
 
         // Progress on the poster's clock, with the song's own length.
-        y += cardW * 0.072f
+        y += cardW * 0.062f
         val duration = parseClock(song.durationText)
         val fraction = run {
             val seedFraction = 0.22f + (index * 0.17f) % 0.5f
@@ -557,7 +757,7 @@ internal class PosterRenderer(
             RectF(pad, y, pad + textW * fraction, y + trackH), trackH, trackH, paint,
         )
         canvas.drawCircle(pad + textW * fraction, y + trackH / 2f, cardW * 0.016f, paint)
-        y += cardW * 0.058f
+        y += cardW * 0.050f
         val timePaint = fonts.body(cardW * 0.041f, 0xB3FFFFFF.toInt())
         canvas.drawText(formatClock(((duration ?: 210) * fraction).roundToInt()), pad, y, timePaint)
         val total = song.durationText?.takeIf { it.isNotBlank() } ?: formatClock(duration ?: 210)
@@ -567,7 +767,7 @@ internal class PosterRenderer(
         val controlsY = cardH - pad - cardW * 0.055f
         drawSkip(canvas, cardW * 0.30f, controlsY, cardW * 0.052f, forward = false)
         paint.color = accent
-        canvas.drawCircle(cardW / 2f, controlsY, cardW * 0.082f, paint)
+        canvas.drawCircle(cardW / 2f, controlsY, cardW * 0.075f, paint)
         paint.color = Color.WHITE
         val barW = cardW * 0.020f
         val barH = cardW * 0.068f
@@ -775,8 +975,11 @@ internal class PosterRenderer(
             val twinkle = 0.5f + 0.5f * sin(timeSeconds * 2.2f + index * 1.9f)
             val r = base * (0.55f + twinkle * 0.75f)
             paint.color = if (gold) 0xFFFFD98A.toInt() else Color.WHITE
+            // A translucent halo instead of a shadow layer: forty-six
+            // software blurs a frame cost more than the stars themselves.
+            paint.alpha = ((20 + 70 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
+            canvas.drawCircle(x, y, r * 1.15f, paint)
             paint.alpha = ((36 + 190 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
-            paint.setShadowLayer(r * 0.9f, 0f, 0f, paint.color)
             val waist = r * 0.16f
             val star = Path().apply {
                 moveTo(x, y - r)
@@ -787,7 +990,6 @@ internal class PosterRenderer(
                 close()
             }
             canvas.drawPath(star, paint)
-            paint.clearShadowLayer()
             if (index % 3 == 0) {
                 paint.alpha = ((28 + 120 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
                 canvas.drawCircle(x + r * 1.8f, y + r * 1.2f, r * 0.14f, paint)
@@ -888,19 +1090,25 @@ internal class PosterRenderer(
         val left = (w - pillW) / 2f
         val bottom = h - h * 0.026f
         val pill = RectF(left, bottom - pillH, left + pillW, bottom)
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x8C0B0B12.toInt()
-            setShadowLayer(textSize * 0.35f, 0f, textSize * 0.10f, 0x59000000)
-        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+        canvas.drawRoundRect(
+            RectF(pill.left, pill.top + textSize * 0.10f, pill.right, pill.bottom + textSize * 0.10f),
+            pillH / 2f, pillH / 2f, fill,
+        )
+        fill.color = 0x8C0B0B12.toInt()
         canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, fill)
-        fill.clearShadowLayer()
         fill.style = Paint.Style.STROKE
         fill.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
         fill.color = 0x40FFFFFF
         canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, fill)
-        val logo = runCatching {
-            ResourcesCompat.getDrawable(context.resources, R.drawable.ic_lily_white, null)
-        }.getOrNull()
+        // Loaded once per renderer, not once per frame.
+        if (!watermarkLogoLoaded) {
+            watermarkLogoLoaded = true
+            watermarkLogo = runCatching {
+                ResourcesCompat.getDrawable(context.resources, R.drawable.ic_lily_white, null)
+            }.getOrNull()
+        }
+        val logo = watermarkLogo
         val logoLeft = left + padX
         val logoTop = pill.centerY() - logoH / 2f
         logo?.let {
@@ -942,17 +1150,21 @@ internal class PosterRenderer(
     }
 }
 
-/** Sleeves for [songs], loaded once and shared by preview and export. */
+/**
+ * Sleeves for [songs], loaded side by side and shared by preview and export.
+ * The editor asks only for sleeves it does not already hold, so picking a
+ * fifth song never reloads the first four.
+ */
 internal suspend fun loadPosterArtwork(
     context: Context,
     songs: List<com.lilybloom.music.data.model.Song>,
-): Map<String, Bitmap> {
-    val result = mutableMapOf<String, Bitmap>()
-    for (song in songs) {
-        val url = song.thumbnailUrl ?: continue
-        loadBitmap(context, url)?.let { result[song.videoId] = it }
-    }
-    return result
+): Map<String, Bitmap> = coroutineScope {
+    songs.map { song ->
+        async {
+            val url = song.thumbnailUrl ?: return@async null
+            loadBitmap(context, url)?.let { song.videoId to it }
+        }
+    }.awaitAll().filterNotNull().toMap()
 }
 
 /**

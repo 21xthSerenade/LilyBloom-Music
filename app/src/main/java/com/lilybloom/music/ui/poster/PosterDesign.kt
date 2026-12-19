@@ -173,8 +173,11 @@ internal data class PosterScene(
 /** The most songs one poster carries. */
 internal const val POSTER_MAX_SONGS = 5
 
-/** Export lengths the user can pick, in seconds. No gate: their choice stands. */
-internal val POSTER_DURATIONS = listOf(8, 10, 12, 15)
+/**
+ * Export length presets, in seconds. A custom length of any positive number
+ * of seconds sits beside them; no gate caps either choice.
+ */
+internal val POSTER_DURATIONS = listOf(10, 15, 30)
 
-/** Export frame rates the user can pick. */
-internal val POSTER_FRAME_RATES = listOf(24, 30)
+/** Export frame rates the user can pick, all offered on every device. */
+internal val POSTER_FRAME_RATES = listOf(24, 30, 60, 90, 120)
