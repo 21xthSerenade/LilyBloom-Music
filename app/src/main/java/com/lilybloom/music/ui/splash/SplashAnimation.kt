@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -22,12 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -39,10 +37,21 @@ import androidx.compose.ui.unit.sp
 import com.lilybloom.music.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private val SplashEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private const val APP_NAME = "LilyBloom Music"
 private const val APP_SLOGAN = "Your sound in bloom"
+
+/**
+ * The mark's box, and so its drawn width: the original lily file is wider
+ * than it is tall and fits inside this square. The system splash icon
+ * (res/drawable/splash_lily.xml) and the starting window background draw the
+ * same file at this same 148dp, centred, which is what makes the phases
+ * below one splash instead of two.
+ */
+private val MARK_SIZE = 148.dp
 
 // Cormorant Garamond, the elegant serif closest to the GitHub banner
 // lettering, under the SIL Open Font License (see
@@ -55,19 +64,26 @@ private val SplashSerif = FontFamily(
 
 /**
  * Animated launch splash, drawn over the already-composing app so it never
- * delays loading: the lily blooms open through an expanding circular reveal
- * while it settles from a slight scale, the app name fades in letter by
- * letter in bold Cormorant Garamond, the slogan follows under it in the
- * regular weight, then the whole overlay fades away onto Home. A tap skips
- * it at any point, and with reduce animation on it is a brief static mark.
- * The name and slogan are the brand itself, so they need no translation.
+ * delays loading.
  *
- * This is the only splash the user sees. The Android 12+ system splash is
- * a plain background in the same black or white this overlay starts from,
- * with no icon of its own (see values-v31/themes.xml), so the system phase
- * and this overlay read as one splash: plain background, the lily blooms,
- * name and slogan arrive, Home. There is no static mark first and no jump
- * in icon size or background between the two phases.
+ * One splash in two phases, with the mark present from the very first frame.
+ * The Android 12+ system splash (and, before it, the starting window) already
+ * shows the original line lily, white on AMOLED black or black on white, at
+ * [MARK_SIZE] in the centre of the screen. This overlay's first frame is that
+ * same frame: the same file, full opacity, same size, same centre, on the
+ * same background. From there the column rises smoothly to its resting place
+ * while the mark swells a touch and settles, the app name fades in letter by
+ * letter in bold Cormorant Garamond, the slogan follows under it in the
+ * regular weight, then the whole overlay fades away onto Home. Nothing is
+ * ever blank, clipped away or faded out and back in, so there is no black
+ * beat, no blink and no jump in the mark's size or position at the hand-off.
+ *
+ * A tap skips it at any point. With reduce animation on, the mark stays
+ * exactly where the system phase left it and the name and slogan are simply
+ * there with it, briefly, before the fade: no rise, no swell, no jump. The
+ * host keeps the shown state saveable and the activity handles rotation
+ * itself, so turning the phone neither replays nor restarts it. The name and
+ * slogan are the brand itself, so they need no translation.
  */
 @Composable
 fun SplashAnimation(
@@ -75,7 +91,8 @@ fun SplashAnimation(
     reduceAnimation: Boolean,
     onFinish: () -> Unit,
 ) {
-    val reveal = remember { Animatable(0f) }
+    // 0 is the system phase's frame, mark centred; 1 is the resting column.
+    val bloom = remember { Animatable(0f) }
     val nameProgress = remember { Animatable(0f) }
     val sloganProgress = remember { Animatable(0f) }
     val overlayAlpha = remember { Animatable(1f) }
@@ -90,7 +107,8 @@ fun SplashAnimation(
 
     LaunchedEffect(Unit) {
         if (reduceAnimation) {
-            reveal.snapTo(1f)
+            // Bloom stays at 0: the mark does not move from where the system
+            // splash left it, and the words are already in place under it.
             nameProgress.snapTo(1f)
             sloganProgress.snapTo(1f)
             delay(300)
@@ -99,7 +117,7 @@ fun SplashAnimation(
             return@LaunchedEffect
         }
         launch {
-            reveal.animateTo(1f, tween(durationMillis = 750, easing = SplashEasing))
+            bloom.animateTo(1f, tween(durationMillis = 750, easing = SplashEasing))
         }
         delay(320)
         launch {
@@ -122,43 +140,47 @@ fun SplashAnimation(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.clearAndSetSemantics {
-                contentDescription = "$APP_NAME. $APP_SLOGAN"
-            },
+            modifier = Modifier
+                .clearAndSetSemantics {
+                    contentDescription = "$APP_NAME. $APP_SLOGAN"
+                }
+                // Placed, not offset after the fact, so the very first frame
+                // is already right: at bloom 0 the column sits low enough
+                // that the mark's centre is the screen's centre, exactly
+                // where the system splash left it, and it rises from there
+                // to the centred column as the bloom runs. Measured from the
+                // column itself, so a larger font scale, which makes the
+                // words taller, still starts from the same centre.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val startDrop = (placeable.height - MARK_SIZE.roundToPx()) / 2f
+                    val drop = startDrop * (1f - bloom.value)
+                    layout(placeable.width, placeable.height) {
+                        placeable.placeRelative(0, drop.roundToInt())
+                    }
+                },
         ) {
-            val progress = reveal.value
             Image(
                 painter = painterResource(
                     if (darkTheme) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
                 ),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(148.dp)
+                    .size(MARK_SIZE)
                     .graphicsLayer {
-                        alpha = progress
-                        val scale = 0.82f + 0.18f * progress
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                    .drawWithContent {
-                        // Bloom reveal: the mark is uncovered by a circle
-                        // growing from its centre, so it appears drawn in
-                        // stages rather than simply fading.
-                        val radius = size.maxDimension * 0.72f * progress
-                        val path = Path().apply {
-                            addOval(
-                                androidx.compose.ui.geometry.Rect(
-                                    center = Offset(size.width / 2f, size.height / 2f),
-                                    radius = radius,
-                                ),
-                            )
-                        }
-                        clipPath(path) { this@drawWithContent.drawContent() }
+                        // The bloom itself, now that the mark is already on
+                        // screen: a slight swell and settle, starting and
+                        // ending at exactly the system phase's size. Never
+                        // an alpha or a clip, which would blank the mark the
+                        // system phase just showed.
+                        val swell = 1f + 0.03f * sin(bloom.value * Math.PI.toFloat())
+                        scaleX = swell
+                        scaleY = swell
                     },
             )
             Spacer(Modifier.height(28.dp))
             // The name arrives letter by letter under the mark.
-            androidx.compose.foundation.layout.Row {
+            Row {
                 APP_NAME.forEachIndexed { index, char ->
                     val start = index.toFloat() / APP_NAME.length
                     val letterAlpha = ((nameProgress.value - start) * APP_NAME.length)
