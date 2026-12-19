@@ -110,6 +110,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -574,23 +575,45 @@ class MainActivity : AppCompatActivity() {
                         .fillMaxSize()
                         .background(windowBackground),
                 ) {
-                    LilyBloomApp(
-                        darkTheme = darkTheme,
-                        windowWidth = maxWidth,
-                        windowHeight = maxHeight,
-                        appBackdrop = appBackdrop,
-                    )
-                    // Animated launch splash over the composing app; its
-                    // first frame is the system splash's frame, lily already
-                    // centred, so the launch never opens on a blank screen.
-                    // It never delays loading, a tap skips it, and it does
-                    // not replay on rotation.
+                    // One splash, one stage. The splash alone composes for
+                    // the first frame, so the system phase hands over to the
+                    // complete splash (lily centred where the system left
+                    // it, name and slogan already under it) as soon as the
+                    // window can draw, instead of holding the system phase
+                    // for as long as the whole app takes to compose and then
+                    // starting a second splash over it. The app then
+                    // composes underneath the resting splash, ready for the
+                    // fade; a tap that skips early lands on the window
+                    // background's same centred lily until that frame is
+                    // ready, never on a blank screen. Neither state replays
+                    // on rotation.
                     var splashShown by rememberSaveable { mutableStateOf(true) }
+                    var appStarted by rememberSaveable { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        if (!appStarted) {
+                            withFrameNanos { }
+                            appStarted = true
+                        }
+                    }
+                    if (appStarted || !splashShown) {
+                        LilyBloomApp(
+                            darkTheme = darkTheme,
+                            windowWidth = maxWidth,
+                            windowHeight = maxHeight,
+                            appBackdrop = appBackdrop,
+                        )
+                    }
                     val reduceAnimation by AppSettings.reduceAnimation
                         .collectAsStateWithLifecycle()
                     if (splashShown) {
                         SplashAnimation(
-                            darkTheme = darkTheme,
+                            // The system appearance, not the in-app theme:
+                            // the system splash and the starting window are
+                            // keyed to the phone's day/night setting, while
+                            // the app defaults to dark, and keying the
+                            // overlay to the app theme showed a white splash
+                            // and then a black one on a light-mode phone.
+                            darkTheme = isSystemInDarkTheme(),
                             reduceAnimation = reduceAnimation,
                             onFinish = { splashShown = false },
                         )
