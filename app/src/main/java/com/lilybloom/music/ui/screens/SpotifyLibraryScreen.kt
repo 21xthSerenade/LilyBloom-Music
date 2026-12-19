@@ -343,9 +343,10 @@ fun LibrarySpotifyPlaylists(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (!item.owner.isNullOrBlank()) {
+                            val owner = item.owner
+                            if (!owner.isNullOrBlank()) {
                                 Text(
-                                    text = item.owner,
+                                    text = owner,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
