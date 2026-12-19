@@ -1986,4 +1986,12 @@
     <string name="poster_title">ソングポスター</string>
     <string name="poster_video_note">動画は浮かぶカードの後ろで再生されます。</string>
     <string name="poster_watermark">透かし</string>
+    <string name="poster_duration_custom">カスタム</string>
+    <string name="poster_duration_custom_hint">長さ（秒）</string>
+    <string name="poster_duration_invalid">0秒より長い長さを入力してください。</string>
+    <string name="poster_sound_choose_song">曲を選択</string>
+    <string name="poster_sound_preview">プレビュー</string>
+    <string name="poster_sound_stop_preview">プレビューを停止</string>
+    <string name="poster_sound_range">%1$s から %2$s</string>
+    <string name="poster_fps_fallback">このデバイスでは %1$d fps でエンコードできなかったため、動画は %2$d fps で書き出されました。</string>
 </resources>

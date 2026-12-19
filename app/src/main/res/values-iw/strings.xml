@@ -2007,4 +2007,12 @@
     <string name="poster_title">פוסטר שירים</string>
     <string name="poster_video_note">הסרטון מתנגן מאחורי הכרטיסים המרחפים.</string>
     <string name="poster_watermark">סימן מים</string>
+    <string name="poster_duration_custom">מותאם אישית</string>
+    <string name="poster_duration_custom_hint">משך בשניות</string>
+    <string name="poster_duration_invalid">יש להזין משך הגדול מאפס שניות.</string>
+    <string name="poster_sound_choose_song">בחירת שיר</string>
+    <string name="poster_sound_preview">תצוגה מקדימה</string>
+    <string name="poster_sound_stop_preview">עצירת תצוגה מקדימה</string>
+    <string name="poster_sound_range">%1$s עד %2$s</string>
+    <string name="poster_fps_fallback">מכשיר זה לא הצליח לקודד ב־%1$d fps, ולכן הסרטון יוצא ב־%2$d fps.</string>
 </resources>

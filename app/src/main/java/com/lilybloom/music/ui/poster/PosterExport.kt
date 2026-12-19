@@ -63,6 +63,12 @@ internal data class PosterExportResult(
     val mimeType: String,
     /** False when song audio was asked for but could not be had. */
     val audioIncluded: Boolean = true,
+    /**
+     * The frame rate the video actually encoded at. Lower than requested
+     * only when this device's encoder refused the requested rate and the
+     * export fell back; the editor says so instead of hiding it.
+     */
+    val frameRateUsed: Int = 0,
 )
 
 private const val SHARE_FOLDER = "shared"
@@ -100,16 +106,20 @@ internal suspend fun exportPosterMoving(
     runCatching {
         val (w, h) = ratio.size(540)
         val fps = 12
-        val frames = durationSeconds * fps
+        // A custom duration can be long; count frames in Long so the loop
+        // itself never overflows, however long the user asked for.
+        val frames = durationSeconds.toLong() * fps
         val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
         val file = File(folder, "poster.gif")
         file.outputStream().buffered().use { out ->
             val gif = GifWriter(out, w, h)
             gif.writeHeader()
-            for (frame in 0 until frames) {
+            var frame = 0L
+            while (frame < frames) {
                 val bitmap = renderer.render(w, h, timeSeconds = frame.toFloat() / fps)
                 gif.writeFrame(bitmap, delayCentiseconds = 100 / fps)
-                onProgress(((frame + 1) * 100) / frames)
+                onProgress((((frame + 1) * 100) / frames).toInt())
+                frame++
             }
             gif.writeTrailer()
         }
@@ -144,7 +154,22 @@ internal suspend fun exportPosterVideo(
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, "poster.mp4")
 
-    val baseSequence: EditedMediaItemSequence = if (userVideo != null) {
+    // The still backdrop is written once; each frame-rate attempt below
+    // builds its own base sequence over it.
+    val backdropFile: File? = if (userVideo == null) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(folder, "poster-backdrop.png")
+                val picture = renderer.render(width, height, mode = PosterRenderer.Mode.BACKGROUND)
+                file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                file
+            }.getOrNull()
+        } ?: return null
+    } else {
+        null
+    }
+
+    fun baseSequence(fps: Int): EditedMediaItemSequence = if (userVideo != null) {
         // The user's clip, cut or repeated to the chosen length, muted: the
         // song (or silence) is the poster's sound, never the clip's own.
         val clipMs = if (userVideoDurationMs > 0) minOf(userVideoDurationMs, durationMs) else durationMs
@@ -171,7 +196,7 @@ internal suspend fun exportPosterVideo(
                     )
                     .build(),
             )
-                .setFrameRate(frameRate)
+                .setFrameRate(fps)
                 .setRemoveAudio(true)
                 .setEffects(
                     Effects(
@@ -187,22 +212,14 @@ internal suspend fun exportPosterVideo(
         }
         EditedMediaItemSequence.Builder(items).build()
     } else {
-        val backdrop = withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File(folder, "poster-backdrop.png")
-                val picture = renderer.render(width, height, mode = PosterRenderer.Mode.BACKGROUND)
-                file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                file
-            }.getOrNull()
-        } ?: return null
         val still = EditedMediaItem.Builder(
             MediaItem.Builder()
-                .setUri(Uri.fromFile(backdrop))
+                .setUri(Uri.fromFile(backdropFile!!))
                 .setMimeType(MimeTypes.IMAGE_PNG)
                 .setImageDurationMs(durationMs)
                 .build(),
         )
-            .setFrameRate(frameRate)
+            .setFrameRate(fps)
             .setEffects(
                 Effects(
                     emptyList(),
@@ -218,10 +235,9 @@ internal suspend fun exportPosterVideo(
     }
 
     val audio = if (!silent && song != null) posterAudioFor(song) else null
-    val overlay = PosterOverlay(renderer, width, height)
 
-    suspend fun attempt(withAudio: Boolean): Boolean {
-        val sequences = mutableListOf(baseSequence)
+    suspend fun attempt(withAudio: Boolean, fps: Int): Boolean {
+        val sequences = mutableListOf(baseSequence(fps))
         var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
         if (withAudio) {
             val source = audio ?: return false
@@ -250,7 +266,7 @@ internal suspend fun exportPosterVideo(
                 Effects(
                     emptyList(),
                     listOf(
-                        OverlayEffect(listOf(overlay)),
+                        OverlayEffect(listOf(PosterOverlay(renderer, width, height, fps))),
                         Presentation.createForWidthAndHeight(
                             width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
                         ),
@@ -263,21 +279,40 @@ internal suspend fun exportPosterVideo(
         // players that ignore the flag show the poster sideways. A device
         // whose encoder refuses true portrait falls back to that default
         // rather than failing the export.
-        if (transformPoster(context, composition, songFactory, out, shortSide, true, onProgress)) {
+        if (transformPoster(context, composition, songFactory, out, shortSide, fps, true, onProgress)) {
             return true
         }
         return height > width &&
-            transformPoster(context, composition, songFactory, out, shortSide, false, onProgress)
+            transformPoster(context, composition, songFactory, out, shortSide, fps, false, onProgress)
     }
 
-    if (audio != null && attempt(withAudio = true)) {
-        return PosterExportResult(out, "video/mp4", audioIncluded = true)
+    // Every frame rate is offered on every device. When this device's
+    // encoder refuses the requested rate, the export steps down through
+    // the lower rates instead of failing, and the result names the rate
+    // that actually encoded so the editor can say so plainly. The song is
+    // kept through the whole step-down before silence is tried at all.
+    val frameRateAttempts =
+        (listOf(frameRate) + POSTER_FRAME_RATES.filter { it < frameRate }.sortedDescending())
+            .distinct()
+    if (audio != null) {
+        for (fps in frameRateAttempts) {
+            if (attempt(withAudio = true, fps = fps)) {
+                return PosterExportResult(
+                    out, "video/mp4", audioIncluded = true, frameRateUsed = fps,
+                )
+            }
+        }
     }
-    return if (attempt(withAudio = false)) {
-        PosterExportResult(out, "video/mp4", audioIncluded = silent || song == null)
-    } else {
-        null
+    for (fps in frameRateAttempts) {
+        if (attempt(withAudio = false, fps = fps)) {
+            return PosterExportResult(
+                out, "video/mp4",
+                audioIncluded = silent || song == null,
+                frameRateUsed = fps,
+            )
+        }
     }
+    return null
 }
 
 /** The cards and person over every frame, on the video's own clock. */
@@ -286,14 +321,18 @@ private class PosterOverlay(
     private val renderer: PosterRenderer,
     width: Int,
     height: Int,
+    frameRate: Int,
 ) : BitmapOverlay() {
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private var drawnAtUs = Long.MIN_VALUE
 
+    // Redrawn once per encoded frame at the chosen rate, so a 90 or 120 fps
+    // export really moves at that rate; the overlay uploads on generation
+    // change, so an unchanged bitmap costs nothing.
+    private val redrawIntervalUs = (900_000L / frameRate.coerceAtLeast(1)).coerceAtLeast(1L)
+
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        // Redrawn at most every 1/60s of poster time; the overlay uploads on
-        // generation change, so an unchanged bitmap costs nothing.
-        if (presentationTimeUs - drawnAtUs >= 16_000L || drawnAtUs == Long.MIN_VALUE) {
+        if (presentationTimeUs - drawnAtUs >= redrawIntervalUs || drawnAtUs == Long.MIN_VALUE) {
             renderer.renderInto(bitmap, presentationTimeUs / 1_000_000f, PosterRenderer.Mode.OVERLAY)
             drawnAtUs = presentationTimeUs
         }
@@ -304,7 +343,7 @@ private class PosterOverlay(
 /** Marks the song's own items for [PosterRoutingSourceFactory]. */
 private object PosterSongAudio
 
-private class PosterAudio(val factory: DataSource.Factory?, val uri: Uri)
+internal class PosterAudio(val factory: DataSource.Factory?, val uri: Uri)
 
 /**
  * Where the first song's audio is read from: a device file directly, a
@@ -312,7 +351,7 @@ private class PosterAudio(val factory: DataSource.Factory?, val uri: Uri)
  * from. Addon and JioSaavn rows carry no plain YouTube id and get no audio
  * here rather than a wrong recording; the export then says it is silent.
  */
-private fun posterAudioFor(song: Song): PosterAudio? {
+internal fun posterAudioFor(song: Song): PosterAudio? {
     song.localUri?.let { return PosterAudio(null, Uri.parse(it)) }
     val id = song.videoId
     if (id.isBlank() || id.contains("://") || id.contains(':')) return null
@@ -350,6 +389,7 @@ private suspend fun transformPoster(
     songFactory: MediaSource.Factory,
     out: File,
     shortSide: Int,
+    frameRate: Int,
     portraitEncoding: Boolean,
     onProgress: (Int) -> Unit,
 ): Boolean = withContext(Dispatchers.Main) {
@@ -392,7 +432,13 @@ private suspend fun transformPoster(
                 DefaultEncoderFactory.Builder(context)
                     .setRequestedVideoEncoderSettings(
                         VideoEncoderSettings.Builder()
-                            .setBitrate(if (shortSide >= 1080) 12_000_000 else 7_000_000)
+                            // The bitrate follows the frame rate, so a
+                            // 120 fps export is not starved to a 30 fps
+                            // budget; the encoder still has the last word.
+                            .setBitrate(
+                                ((if (shortSide >= 1080) 12_000_000 else 7_000_000) *
+                                    (frameRate / 30f).coerceIn(1f, 2.5f)).toInt(),
+                            )
                             .build(),
                     )
                     .build(),

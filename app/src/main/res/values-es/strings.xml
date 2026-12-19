@@ -1974,4 +1974,12 @@
     <string name="poster_title">Póster de canciones</string>
     <string name="poster_video_note">El video se reproduce detrás de las tarjetas flotantes.</string>
     <string name="poster_watermark">Marca de agua</string>
+    <string name="poster_duration_custom">Personalizado</string>
+    <string name="poster_duration_custom_hint">Duración en segundos</string>
+    <string name="poster_duration_invalid">Ingrese una duración mayor que cero segundos.</string>
+    <string name="poster_sound_choose_song">Seleccionar canción</string>
+    <string name="poster_sound_preview">Vista previa</string>
+    <string name="poster_sound_stop_preview">Detener vista previa</string>
+    <string name="poster_sound_range">%1$s a %2$s</string>
+    <string name="poster_fps_fallback">Este dispositivo no pudo codificar a %1$d fps, por lo que el video se exportó a %2$d fps.</string>
 </resources>

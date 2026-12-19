@@ -1875,4 +1875,12 @@
     <string name="poster_title">Song Poster</string>
     <string name="poster_video_note">The video plays behind the floating cards.</string>
     <string name="poster_watermark">Watermark</string>
+    <string name="poster_duration_custom">Custom</string>
+    <string name="poster_duration_custom_hint">Duration in seconds</string>
+    <string name="poster_duration_invalid">Enter a duration greater than zero seconds.</string>
+    <string name="poster_sound_choose_song">Choose song</string>
+    <string name="poster_sound_preview">Preview</string>
+    <string name="poster_sound_stop_preview">Stop preview</string>
+    <string name="poster_sound_range">%1$s to %2$s</string>
+    <string name="poster_fps_fallback">This device could not encode at %1$d fps, so the video was exported at %2$d fps.</string>
 </resources>

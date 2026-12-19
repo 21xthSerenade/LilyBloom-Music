@@ -1968,4 +1968,12 @@
     <string name="poster_title">Poster Lagu</string>
     <string name="poster_video_note">Video diputar di belakang kartu melayang.</string>
     <string name="poster_watermark">Tanda air</string>
+    <string name="poster_duration_custom">Kustom</string>
+    <string name="poster_duration_custom_hint">Durasi dalam detik</string>
+    <string name="poster_duration_invalid">Masukkan durasi lebih dari nol detik.</string>
+    <string name="poster_sound_choose_song">Pilih lagu</string>
+    <string name="poster_sound_preview">Pratinjau</string>
+    <string name="poster_sound_stop_preview">Hentikan pratinjau</string>
+    <string name="poster_sound_range">%1$s sampai %2$s</string>
+    <string name="poster_fps_fallback">Perangkat ini tidak dapat mengenkode pada %1$d fps, jadi video diekspor pada %2$d fps.</string>
 </resources>

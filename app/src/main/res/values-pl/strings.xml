@@ -2049,4 +2049,12 @@
     <string name="poster_title">Plakat utworów</string>
     <string name="poster_video_note">Wideo odtwarza się za pływającymi kartami.</string>
     <string name="poster_watermark">Znak wodny</string>
+    <string name="poster_duration_custom">Niestandardowy</string>
+    <string name="poster_duration_custom_hint">Czas trwania w sekundach</string>
+    <string name="poster_duration_invalid">Wprowadź czas trwania dłuższy niż zero sekund.</string>
+    <string name="poster_sound_choose_song">Wybierz utwór</string>
+    <string name="poster_sound_preview">Podgląd</string>
+    <string name="poster_sound_stop_preview">Zatrzymaj podgląd</string>
+    <string name="poster_sound_range">Od %1$s do %2$s</string>
+    <string name="poster_fps_fallback">To urządzenie nie mogło kodować z szybkością %1$d fps, więc film wyeksportowano z szybkością %2$d fps.</string>
 </resources>
