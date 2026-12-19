@@ -479,6 +479,16 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The system splash and the Compose splash are one splash: the system
+        // phase already shows the lily exactly where the Compose overlay's
+        // first frame draws it, so the platform's own exit animation (the
+        // icon swelling and fading over that frame) would only make the mark
+        // blink and jump at the hand-off. Removing the splash view the
+        // moment the first frame is ready leaves the identical Compose frame
+        // standing in its place, and the bloom carries on from there.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time LilyBloomApp first reads it.
@@ -554,15 +564,26 @@ class MainActivity : AppCompatActivity() {
                 // longer exists and a page squeezed to a sliver to pay for it.
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
+                // The theme background, painted opaque over the whole window:
+                // the window's own background drawable carries the centred
+                // splash lily for the starting window, and this is what
+                // covers it from the first Compose frame on, so the mark
+                // never shows through a transparent page after the splash.
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .background(windowBackground),
+                ) {
                     LilyBloomApp(
                         darkTheme = darkTheme,
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
-                    // Animated launch splash over the composing app; it
-                    // never delays loading, a tap skips it, and it does
+                    // Animated launch splash over the composing app; its
+                    // first frame is the system splash's frame, lily already
+                    // centred, so the launch never opens on a blank screen.
+                    // It never delays loading, a tap skips it, and it does
                     // not replay on rotation.
                     var splashShown by rememberSaveable { mutableStateOf(true) }
                     val reduceAnimation by AppSettings.reduceAnimation

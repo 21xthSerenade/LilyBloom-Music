@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The original line lily, exactly as the Compose splash draws it: 148dp wide
+  (its 512x440 file at that width is 127.19dp tall), centred. Android 12+
+  puts this on a 288dp canvas masked to a 192dp circle, which the mark fits
+  inside, so the system phase and the first Compose frame show the same lily
+  at the same size in the same place. The night variant is the white file;
+  this one is the black file. Neither is redrawn or recoloured here.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="148dp"
+        android:height="127.19dp"
+        android:gravity="center">
+        <bitmap
+            android:src="@drawable/ic_lily_black"
+            android:gravity="fill" />
+    </item>
+</layer-list>
