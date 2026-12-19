@@ -1,34 +1,40 @@
 package com.lilybloom.music.island
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
-import android.app.Service
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -57,21 +63,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Starting and stopping the island, and knowing whether LilyBloom itself is
- * on screen.
+ * Knowing whether LilyBloom itself is on screen, and whether the island's
+ * optional accessibility service is enabled.
  *
- * The service is only ever started from the foreground (the Settings toggle,
- * or [MainActivity] coming up with the island already enabled): a plain
- * started service cannot be launched from the background, and there is no
- * reason to fight that rule when the island's whole job begins with the
- * listener choosing it in Settings. Once running it stays resident while
- * enabled, binding the media session and showing or hiding its window as
- * playback comes and goes; the playback foreground service keeps the process
- * alive for exactly as long as there is music to show.
+ * The island is hosted by [DynamicIslandAccessibilityService], which only the
+ * system can start, and only after the listener enables it. Nothing here
+ * starts or stops that service; the toggle in Settings saves the choice, and
+ * the engine inside the service shows or hides its windows to match. With the
+ * service disabled the island simply never appears, and no part of the app
+ * is gated on it.
  */
 object DynamicIslandController {
 
@@ -83,33 +89,41 @@ object DynamicIslandController {
     @Volatile
     private var watchingForeground = false
 
-    fun canDrawOverlays(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+    /** Whether the listener has enabled the island's accessibility service. */
+    fun isAccessibilityEnabled(context: Context): Boolean {
+        val expected = ComponentName(context, DynamicIslandAccessibilityService::class.java)
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ) ?: return false
+        return enabled.split(':').any { entry ->
+            ComponentName.unflattenFromString(entry) == expected
+        }
+    }
 
-    /** The system screen where the overlay permission is granted or refused. */
-    fun overlayPermissionIntent(context: Context): Intent =
-        Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            android.net.Uri.parse("package:" + context.packageName),
-        )
+    /** The system screen where accessibility services are enabled or disabled. */
+    fun accessibilitySettingsIntent(): Intent =
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 
     /**
-     * Starts the island service when it is enabled and permitted. Safe to
-     * call on every app launch; a no-op otherwise, and never a gate: refusing
-     * the permission simply leaves the island off.
+     * Prepares the island on app launch: loads its preferences and starts
+     * watching whether LilyBloom is in front. The accessibility service, if
+     * the listener enabled it, is already running under the system's care;
+     * if not, this is a no-op and never a gate.
      */
     fun ensureStarted(context: Context) {
         val app = context.applicationContext
         DynamicIslandPreferences.load(app)
         watchForeground(app)
-        if (DynamicIslandPreferences.settings.value.enabled && canDrawOverlays(app)) {
-            runCatching { app.startService(Intent(app, DynamicIslandService::class.java)) }
-        }
     }
 
+    /**
+     * The island was turned off in Settings. The accessibility service
+     * itself belongs to the system and is left alone; its engine observes
+     * the saved choice and removes its windows at once.
+     */
     fun stop(context: Context) {
-        val app = context.applicationContext
-        runCatching { app.stopService(Intent(app, DynamicIslandService::class.java)) }
+        DynamicIslandPreferences.load(context.applicationContext)
     }
 
     private fun watchForeground(app: Context) {
@@ -151,47 +165,58 @@ private data class IslandPalette(
 )
 
 /**
- * LilyBloom's Dynamic Island: a long black pill resting on the status bar's
- * own line, centred between the clock and the status icons, while music
- * plays above other apps. It carries the cover, the title or the line being
- * sung, and play/pause. A tap opens it downward into a black card: cover,
- * title, artist, transport, the running lyric, and the progress bar along
- * the bottom.
+ * LilyBloom's Dynamic Island, rebuilt on the two-window technique: a
+ * full-width draw window that touches pass straight through, and an
+ * invisible touch window exactly over the island that receives its gestures.
  *
- * The expanded card stays open for as long as the listener leaves it open,
- * so the lyric can be read without it folding itself away on a timer. A tap
- * outside it folds it back into the pill, and so does its close mark, and
- * so does another app's notification when the optional notification access
- * has been granted; none of those ever dismisses the island. It hides while
- * LilyBloom itself is in front, rests as a pill while playback is paused,
- * and vanishes only when playback stops or the toggle is turned off.
- * Without the overlay permission it simply never appears.
+ * Why two windows: resizing a window mid-animation makes Android show the
+ * previous frame at the new size for a beat, and the island visibly jumps.
+ * Here the draw window never changes size while the island morphs; the
+ * island is a view inside it whose bounds are animated, and the touch window
+ * is moved to stay exactly over those bounds. The technique is adapted from
+ * Arusaky's Dynamic Island for Android; see NOTICE.md for the credit.
+ *
+ * The capsule is AMOLED black in light and dark mode alike, resting on the
+ * status bar's own line over the camera cutout, calibrated in Settings in
+ * tenth-of-a-dp steps. The cover sits left of the camera and a waveform
+ * coloured from the cover sits right of it. A tap, or a drag down that the
+ * capsule follows, springs it open into a card: cover, title, artist, the
+ * running synced lyric, a seek bar, and previous, play or pause, and next.
+ * A drag up, a tap outside, or the close mark folds it back into the
+ * capsule; a horizontal flick changes track. Folding never dismisses the
+ * island: it goes only when playback stops, when the toggle is turned off,
+ * or while LilyBloom itself is in front.
  */
-class DynamicIslandService : Service() {
+internal class DynamicIslandEngine(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
+    private val windowManager: WindowManager =
+        context.getSystemService(WindowManager::class.java)
 
-    private lateinit var windowManager: WindowManager
-    private var root: LinearLayout? = null
-    private var layoutParams: WindowManager.LayoutParams? = null
-    private var windowAdded = false
+    // The draw window: full width, fixed height, touches pass through it.
+    private var drawRoot: FrameLayout? = null
+    private var drawAdded = false
 
-    // A transparent full-screen window that exists only while the card is
-    // open, underneath the island itself. ACTION_OUTSIDE alone proved
-    // unreliable for an overlay window on a real phone, so the first tap
-    // beyond the card lands here instead and folds it back into the pill.
-    // It consumes that one tap and is removed with the collapse, so the app
-    // underneath is never blocked beyond it; in pill form there is no
-    // catcher at all and every outside tap passes straight through.
-    private var catcherView: View? = null
-    private var catcherAdded = false
-    private var lastWindowSignature: Int? = null
+    // The touch window: invisible, exactly over the island's current bounds.
+    private var touchView: View? = null
+    private var touchParams: WindowManager.LayoutParams? = null
+    private var touchAdded = false
+
+    private var islandBox: FrameLayout? = null
+    private var capsuleBox: LinearLayout? = null
+    private var expandedBox: LinearLayout? = null
+    private val islandBackground = GradientDrawable()
+
+    /** 0 is the capsule, 1 is the open card; a spring may overshoot briefly. */
+    private var progress = 0f
+    private var expanded = false
+    private var animator: ValueAnimator? = null
 
     private var controller: MediaController? = null
-    private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    private var controllerFuture:
+        com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
-    private var expanded = false
     private var lastMediaId: String? = null
     private var lastTitle = ""
     private var lastSubtitle = ""
@@ -199,6 +224,7 @@ class DynamicIslandService : Service() {
     private var lastPlaying: Boolean? = null
     private var coverForMediaId: String? = null
     private var coverBitmap: Bitmap? = null
+    private var artworkColor = Color.WHITE
 
     private var lyrics: List<LyricLine>? = null
     private var lyricsCheckedFor: String? = null
@@ -210,16 +236,25 @@ class DynamicIslandService : Service() {
 
     // Views of the current build of the island; rebuilt when settings change.
     private var coverView: ImageView? = null
-    private var titleView: TextView? = null
+    private var capsuleTitleView: TextView? = null
+    private var waveformView: WaveformView? = null
+    private var headerCover: ImageView? = null
+    private var headerTitle: TextView? = null
+    private var headerArtist: TextView? = null
+    private var closeButton: ImageButton? = null
+    private var previousButton: ImageButton? = null
+    private var bigPlayPauseButton: ImageButton? = null
+    private var nextButton: ImageButton? = null
     private var lyricView: TextView? = null
-    private var playPauseButton: ImageButton? = null
-    private var progressBar: ProgressBar? = null
+    private var seekView: SeekView? = null
     private var elapsedView: TextView? = null
     private var remainingView: TextView? = null
     private var lastBuiltSettings: DynamicIslandSettings? = null
-    private var expandedBox: LinearLayout? = null
-    private var collapsedBox: LinearLayout? = null
-    private var touchApron: View? = null
+
+    private var cachedExpandedHeightPx: Int? = null
+    private var scrubbing = false
+    private var scrubFraction = 0f
+    private var lastDurationMs = 0L
 
     private val poll = object : Runnable {
         override fun run() {
@@ -235,77 +270,80 @@ class DynamicIslandService : Service() {
     }
 
     // Another app's notification folds the expanded island back into its
-    // pill, so the two never fight for the top of the screen. Only ever
+    // capsule, so the two never fight for the top of the screen. Only ever
     // invoked when the optional notification access has been granted.
-    private val notificationCallback: () -> Unit = {
-        if (expanded) setExpanded(false)
-    }
+    private val notificationCallback: () -> Unit = { collapse() }
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        DynamicIslandPreferences.load(this)
-        windowManager = getSystemService(WindowManager::class.java)
+    fun start() {
+        DynamicIslandPreferences.load(context)
+        DynamicIslandController.ensureStarted(context)
         DynamicIslandNotificationSignal.onNotificationPosted = notificationCallback
         connectController()
         scope.launch {
             DynamicIslandPreferences.settings.collect { settings ->
                 if (!settings.enabled) {
-                    stopSelf()
-                } else if (lastBuiltSettings?.copy(edgeOffsetDp = settings.edgeOffsetDp) == settings) {
-                    // A drag only moved the island; rebuilding mid-gesture
-                    // would drop the touch that is moving it.
-                    updateWindowPosition()
+                    expanded = false
+                    progress = 0f
+                    removeWindows()
+                } else if (isGeometryOnlyChange(settings)) {
+                    lastBuiltSettings = settings
+                    applyProgress()
+                    refresh()
                 } else {
                     rebuild()
                     refresh()
                 }
             }
         }
-        scope.launch {
-            DynamicIslandController.appForeground.collect { refresh() }
-        }
-        scope.launch {
-            AppSettings.themeMode.collect { rebuild(); refresh() }
-        }
+        scope.launch { DynamicIslandController.appForeground.collect { refresh() } }
+        scope.launch { AppSettings.themeMode.collect { rebuild(); refresh() } }
         handler.post(poll)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!DynamicIslandPreferences.settings.value.enabled ||
-            !DynamicIslandController.canDrawOverlays(this)
-        ) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        refresh()
-        return START_STICKY
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        rebuild()
-        refresh()
-    }
-
-    override fun onDestroy() {
+    fun destroy() {
         if (DynamicIslandNotificationSignal.onNotificationPosted === notificationCallback) {
             DynamicIslandNotificationSignal.onNotificationPosted = null
         }
         handler.removeCallbacks(poll)
+        animator?.cancel()
         lyricsJob?.cancel()
         scope.cancel()
-        removeWindow()
+        removeWindows()
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controller = null
-        super.onDestroy()
+    }
+
+    fun onConfigurationChanged() {
+        rebuild()
+        refresh()
+    }
+
+    /**
+     * The only use made of accessibility events: a click in another app, or
+     * the system window changing (the notification shade opening), folds the
+     * open card back into its capsule. Nothing about the event's content is
+     * read; the service cannot retrieve window content at all.
+     */
+    fun onAccessibilitySignal(eventType: Int, sourcePackage: String?) {
+        if (!expanded) return
+        when (eventType) {
+            android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                if (sourcePackage != null && sourcePackage != context.packageName) collapse()
+            }
+            android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                if (sourcePackage == SYSTEM_UI_PACKAGE) collapse()
+            }
+        }
+    }
+
+    fun collapse() {
+        if (expanded) animateTo(0f)
     }
 
     private fun connectController() {
-        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
-        val future = MediaController.Builder(this, token).buildAsync()
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
         controllerFuture = future
         future.addListener(
             {
@@ -316,8 +354,24 @@ class DynamicIslandService : Service() {
                     refresh()
                 }
             },
-            ContextCompat.getMainExecutor(this),
+            ContextCompat.getMainExecutor(context),
         )
+    }
+
+    /** True when only calibration or animation settings moved. */
+    private fun isGeometryOnlyChange(settings: DynamicIslandSettings): Boolean {
+        val built = lastBuiltSettings ?: return false
+        return built.copy(
+            calibrationOffsetXDp = settings.calibrationOffsetXDp,
+            calibrationOffsetYDp = settings.calibrationOffsetYDp,
+            capsuleWidthDp = settings.capsuleWidthDp,
+            capsuleHeightDp = settings.capsuleHeightDp,
+            cutoutShape = settings.cutoutShape,
+            animationDurationMs = settings.animationDurationMs,
+            animationElasticity = settings.animationElasticity,
+            reduceAnimation = settings.reduceAnimation,
+            edgeOffsetDp = settings.edgeOffsetDp,
+        ) == settings
     }
 
     // ---- Appearance -------------------------------------------------------
@@ -326,7 +380,7 @@ class DynamicIslandService : Service() {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM ->
-            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
     }
 
@@ -345,14 +399,49 @@ class DynamicIslandService : Service() {
         DynamicIslandColor.AMBER ->
             IslandPalette(0xF23D2A08.toInt(), Color.WHITE, 0xB3FFFFFF.toInt(), 0xFFFCD34D.toInt())
         // The default: pure AMOLED black with white text, in light and dark
-        // mode alike. Fully opaque, so status icons behind the pill are
-        // cleanly covered rather than ghosting through it.
+        // mode alike, capsule and card both.
         DynamicIslandColor.MONO ->
             IslandPalette(Color.BLACK, Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
     }
 
     private fun dp(value: Float): Int =
-        (value * resources.displayMetrics.density).roundToInt()
+        (value * context.resources.displayMetrics.density).roundToInt()
+
+    private fun screenWidthPx(): Int = context.resources.displayMetrics.widthPixels
+
+    private fun screenWidthDp(): Float =
+        screenWidthPx() / context.resources.displayMetrics.density
+
+    /** Capsule size in dp, honouring calibration, preset and the screen. */
+    private fun capsuleSizeDp(settings: DynamicIslandSettings): Pair<Float, Float> {
+        val presetFactor = when (settings.preset) {
+            DynamicIslandPreset.PILL -> 1f
+            DynamicIslandPreset.LYRICS -> 1.35f
+            DynamicIslandPreset.COMPACT -> 0.62f
+        }
+        val width = (settings.capsuleWidthDp * presetFactor * settings.sizeScale)
+            .coerceAtMost(screenWidthDp() - 24f)
+            .coerceAtLeast(96f)
+        val height = settings.capsuleHeightDp * settings.sizeScale
+        return width to height
+    }
+
+    private fun expandedWidthDp(settings: DynamicIslandSettings): Float =
+        minOf(348f * settings.sizeScale, screenWidthDp() - 24f).coerceAtLeast(260f)
+
+    /** Measured height of the open card in px, for the morph's end point. */
+    private fun expandedHeightPx(settings: DynamicIslandSettings): Int {
+        cachedExpandedHeightPx?.let { return it }
+        val box = expandedBox ?: return dp(280f)
+        val widthPx = dp(expandedWidthDp(settings))
+        box.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        return box.measuredHeight.coerceAtLeast(dp(200f)).also {
+            cachedExpandedHeightPx = it
+        }
+    }
 
     // ---- View construction ------------------------------------------------
 
@@ -360,194 +449,146 @@ class DynamicIslandService : Service() {
         val settings = DynamicIslandPreferences.settings.value
         lastBuiltSettings = settings
         val palette = palette(settings)
-        val scale = settings.sizeScale
-        val wasAdded = windowAdded
-        if (wasAdded) removeWindow()
+        val wasAdded = drawAdded
+        if (wasAdded) removeWindows()
 
-        val island = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(if (expanded) 28f else 999f).toFloat()
-                // The pill is always pure AMOLED black, in light and dark
-                // mode alike, so it rests on the status bar's own black
-                // line as one piece; the chosen colour dresses only the
-                // open card, and the default there is the same black.
-                setColor(if (expanded) palette.background else Color.BLACK)
-                // No outline and no shadow on the pill: either one lifts it
-                // off the status bar line it is meant to sit on.
-                if (expanded) setStroke(dp(1f), Color.argb(38, 255, 255, 255))
-            }
-            elevation = if (expanded) dp(10f).toFloat() else 0f
-            // The pill is slim enough to sit on the status bar's line; the
-            // card gets roomier padding as it opens downward.
-            if (expanded) {
-                setPadding(dp(14f * scale), dp(12f * scale), dp(14f * scale), dp(12f * scale))
-            } else {
-                val unit = pillUnit(scale)
-                setPadding(dp(10f * unit), dp(4f * unit), dp(10f * unit), dp(4f * unit))
-            }
-        }
-        collapsedBox = buildCollapsed(settings, scale)
-        expandedBox = buildExpanded(settings, palette, scale)
-        island.addView(collapsedBox)
-        island.addView(expandedBox)
-        // The touch apron: a transparent strip under the pill, inside the
-        // same window. An application overlay window sits below the status
-        // bar's own window in the layer order, so while the pill rests on
-        // the status bar's line the bar itself takes the touches that land
-        // on that strip and the pill reads as dead; no overlay type an
-        // ordinary app may use rises above the status bar. The pill keeps
-        // its place on the line, with the clock and the status icons drawn
-        // over its black by the bar itself rather than covered by it, and
-        // the apron just below the line is where the tap lands. It exists
-        // only under the pill at the top of the screen: the open card sits
-        // below the bar and is touched directly, and a bottom island needs
-        // no help. It blocks nothing beyond its own slim strip.
-        val apron = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(TOUCH_APRON_DP),
+        cachedExpandedHeightPx = null
+        capsuleBox = buildCapsule(settings)
+        expandedBox = buildExpanded(settings, palette)
+        val island = FrameLayout(context).apply {
+            background = islandBackground
+            clipChildren = true
+            clipToPadding = true
+            elevation = dp(10f).toFloat()
+            addView(
+                capsuleBox,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
             )
-            setBackgroundColor(Color.TRANSPARENT)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(
+                expandedBox,
+                FrameLayout.LayoutParams(
+                    dp(expandedWidthDp(settings)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                ),
+            )
         }
-        touchApron = apron
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            isClickable = true
-            contentDescription = getString(R.string.dynamic_island)
-            addView(island)
-            addView(apron)
+        islandBox = island
+        val root = FrameLayout(context).apply {
+            addView(
+                island,
+                FrameLayout.LayoutParams(
+                    dp(capsuleSizeDp(settings).first),
+                    dp(capsuleSizeDp(settings).second),
+                    Gravity.TOP or Gravity.START,
+                ),
+            )
         }
-        root = outer
-        applyExpanded()
-        attachTouch(outer)
+        drawRoot = root
+        touchView = buildTouchView()
         // Force the next refresh to repaint text, cover and glyph.
         lastTitle = ""
         lastSubtitle = ""
         lastLyric = ""
         lastPlaying = null
-        if (wasAdded) addWindow()
-    }
-
-    /** The status bar's own height in dp, or a sane stand-in without one. */
-    private fun statusBarHeightDp(): Float {
-        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
-        if (id <= 0) return 36f
-        return resources.getDimensionPixelSize(id) / resources.displayMetrics.density
+        applyProgress()
+        if (wasAdded) addWindows()
     }
 
     /**
-     * One unit of pill geometry: the pill is exactly as tall as the status
-     * bar it rests on (clamped so a very short or tall bar still reads as a
-     * pill: a 24dp bar gets a 28dp pill straddling its line rather than a
-     * taller one hanging below it), and every part inside it scales from
-     * that height.
+     * The capsule: cover left of the camera, waveform coloured from the
+     * cover right of it, and the camera's own black between them. The
+     * Lyrics preset gives the middle to the line being sung instead, and
+     * Compact narrows the whole capsule. White on AMOLED black in either
+     * appearance.
      */
-    private fun pillUnit(scale: Float): Float =
-        statusBarHeightDp().coerceIn(28f, 40f) * scale / 36f
-
-    /**
-     * The pill: a long AMOLED black capsule on the status bar's own line,
-     * centred whole between the clock on the left and the signal and
-     * battery on the right, reserving room for both so neither is covered
-     * as far as the screen allows. Small cover, the title or the line being
-     * sung, and play/pause, all in white on the black in either appearance;
-     * a tap anywhere else on it opens the card.
-     */
-    private fun buildCollapsed(
-        settings: DynamicIslandSettings,
-        scale: Float,
-    ): LinearLayout {
-        val unit = pillUnit(scale)
-        val row = LinearLayout(this).apply {
+    private fun buildCapsule(settings: DynamicIslandSettings): LinearLayout {
+        val scale = settings.sizeScale
+        val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            if (settings.preset != DynamicIslandPreset.COMPACT) {
-                val screenDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-                // Long, but the clock keeps its corner and the signal,
-                // wifi and battery keep theirs: the pill is centred, so
-                // reserving their room means holding back roughly 88dp on
-                // each side, the wider right-hand cluster included, rather
-                // than letting the black run under the icons.
-                val widthDp = minOf(300f * scale, screenDp - 176f)
-                    .coerceAtLeast(168f)
-                    .coerceAtMost(screenDp - 32f)
-                layoutParams = LinearLayout.LayoutParams(
-                    dp(widthDp - 20f * unit),
-                    dp(28f * unit),
-                )
-            }
+            setPadding(dp(8f * scale), dp(3f * scale), dp(10f * scale), dp(3f * scale))
         }
-        coverView = ImageView(this).apply {
+        coverView = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = LinearLayout.LayoutParams(dp(24f * unit), dp(24f * unit))
+            val coverDp = minOf(24f * scale, (settings.capsuleHeightDp - 6f).coerceAtLeast(14f))
+            layoutParams = LinearLayout.LayoutParams(dp(coverDp), dp(coverDp))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(8f * unit).toFloat()
+                cornerRadius = dp(8f * scale).toFloat()
                 setColor(COVER_PLACEHOLDER)
             }
             clipToOutline = true
-            outlineProvider = roundedOutline(dp(8f * unit).toFloat())
+            outlineProvider = roundedOutline(dp(8f * scale).toFloat())
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         row.addView(coverView)
-        if (settings.preset != DynamicIslandPreset.COMPACT) {
-            titleView = TextView(this).apply {
+        if (settings.preset == DynamicIslandPreset.LYRICS) {
+            capsuleTitleView = TextView(context).apply {
                 setTextColor(Color.WHITE)
-                textSize = 13f * unit
+                textSize = 13f * scale
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     0,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     1f,
-                ).apply { marginStart = dp(8f * unit) }
+                ).apply {
+                    marginStart = dp(8f * scale)
+                    marginEnd = dp(8f * scale)
+                }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            row.addView(titleView)
+            row.addView(capsuleTitleView)
         } else {
-            titleView = null
+            capsuleTitleView = null
+            row.addView(
+                View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        1f,
+                    )
+                },
+            )
         }
-        playPauseButton = transportButton(R.drawable.ic_widget_pause, PILL_PALETTE, 28f * unit) {
-            togglePlayPause()
-        }.apply {
-            contentDescription = getString(R.string.pause)
-            layoutParams = LinearLayout.LayoutParams(dp(28f * unit), dp(28f * unit))
-                .apply { marginStart = dp(4f * unit) }
+        waveformView = WaveformView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(36f * scale), dp(20f * scale))
+            barColor = artworkColor
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        row.addView(playPauseButton)
+        row.addView(waveformView)
         return row
     }
 
     /**
-     * The card the pill opens into, top to bottom: cover, title and artist;
-     * previous, play/pause and next; the line being sung; and the progress
-     * bar along the very bottom. It stays open until a tap outside it, or
-     * its close mark, folds it back into the pill, so nothing here
-     * collapses it on a timer or on a stray tap inside it. Tapping the
-     * cover opens the app.
+     * The card the capsule opens into: cover, title and artist with the
+     * close mark; the running synced lyric; the seek bar with its times;
+     * and previous, play or pause, and next. It stays open until a drag up,
+     * a tap outside, the close mark, or another app's notification folds it
+     * back. The close mark never dismisses the island. Tapping the cover
+     * opens the app. The controls are drawn here but touched through the
+     * touch window, which forwards taps by position; see [handleTouch].
      */
     private fun buildExpanded(
         settings: DynamicIslandSettings,
         palette: IslandPalette,
-        scale: Float,
     ): LinearLayout {
-        val box = LinearLayout(this).apply {
+        val scale = settings.sizeScale
+        val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // Capped to the screen, so the largest size on a narrow phone
-            // still fits with a margin either side.
-            val screenDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-            layoutParams = LinearLayout.LayoutParams(
-                dp(minOf(340f * scale, screenDp - 24f)),
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+            setPadding(dp(16f * scale), dp(14f * scale), dp(16f * scale), dp(14f * scale))
         }
-        val header = LinearLayout(this).apply {
+        val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val headerCover = ImageView(this).apply {
+        headerCover = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             layoutParams = LinearLayout.LayoutParams(dp(52f * scale), dp(52f * scale))
             background = GradientDrawable().apply {
@@ -557,79 +598,42 @@ class DynamicIslandService : Service() {
             }
             clipToOutline = true
             outlineProvider = roundedOutline(dp(12f * scale).toFloat())
-            contentDescription = getString(R.string.dynamic_island_open_app)
-            setOnClickListener { openApp() }
-            tag = TAG_HEADER_COVER
+            contentDescription = context.getString(R.string.dynamic_island_open_app)
+            isClickable = false
+            isFocusable = false
         }
         header.addView(headerCover)
-        val headerTexts = LinearLayout(this).apply {
+        val headerTexts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { marginStart = dp(12f * scale) }
         }
-        val headerTitle = TextView(this).apply {
+        headerTitle = TextView(context).apply {
             setTextColor(palette.onBackground)
             textSize = 16f * scale
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            tag = TAG_HEADER_TITLE
         }
-        val headerArtist = TextView(this).apply {
+        headerArtist = TextView(context).apply {
             setTextColor(palette.muted)
             textSize = 13f * scale
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            tag = TAG_HEADER_ARTIST
         }
         headerTexts.addView(headerTitle)
         headerTexts.addView(headerArtist)
         header.addView(headerTexts)
-        // The close mark folds the card back into its pill, exactly like a
-        // tap outside it. It never dismisses the island: the pill stays
-        // until playback stops or the toggle is turned off.
-        header.addView(
-            transportButton(R.drawable.ic_island_close, palette, 34f * scale) {
-                setExpanded(false)
-            }.apply {
-                contentDescription = getString(R.string.dynamic_island_collapse)
-                layoutParams = LinearLayout.LayoutParams(dp(34f * scale), dp(34f * scale))
-                    .apply { marginStart = dp(4f * scale) }
-            },
-        )
+        closeButton = transportButton(R.drawable.ic_island_close, palette, 34f * scale).apply {
+            contentDescription = context.getString(R.string.dynamic_island_collapse)
+            layoutParams = LinearLayout.LayoutParams(dp(34f * scale), dp(34f * scale))
+                .apply { marginStart = dp(4f * scale) }
+        }
+        header.addView(closeButton)
         box.addView(header)
 
-        val transport = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8f * scale) }
-        }
-        transport.addView(
-            transportButton(R.drawable.ic_widget_previous, palette, 44f * scale) {
-                controller?.seekToPreviousMediaItem()
-                prepareIfIdle()
-            }.apply { contentDescription = getString(R.string.dynamic_island_previous) },
-        )
-        val bigPlayPause = transportButton(R.drawable.ic_widget_pause, palette, 52f * scale) {
-            togglePlayPause()
-        }.apply {
-            contentDescription = getString(R.string.pause)
-            tag = TAG_BIG_PLAY_PAUSE
-        }
-        transport.addView(bigPlayPause)
-        transport.addView(
-            transportButton(R.drawable.ic_widget_next, palette, 44f * scale) {
-                controller?.seekToNextMediaItem()
-                prepareIfIdle()
-            }.apply { contentDescription = getString(R.string.dynamic_island_next) },
-        )
-        box.addView(transport)
-
         if (settings.showLyrics) {
-            lyricView = TextView(this).apply {
+            lyricView = TextView(context).apply {
                 setTextColor(palette.accent)
                 textSize = 15f * scale
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -638,26 +642,37 @@ class DynamicIslandService : Service() {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(10f * scale) }
+                ).apply { topMargin = dp(12f * scale) }
             }
             box.addView(lyricView)
         } else {
             lyricView = null
         }
 
-        val times = LinearLayout(this).apply {
+        seekView = SeekView(context).apply {
+            trackColor = Color.argb(51, 128, 128, 128)
+            progressColor = palette.accent
+            contentDescription = context.getString(R.string.dynamic_island_seek)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(28f * scale),
+            ).apply { topMargin = dp(10f * scale) }
+        }
+        box.addView(seekView)
+
+        val times = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(12f * scale) }
+            )
         }
-        elapsedView = TextView(this).apply {
+        elapsedView = TextView(context).apply {
             setTextColor(palette.muted)
             textSize = 11f * scale
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        remainingView = TextView(this).apply {
+        remainingView = TextView(context).apply {
             setTextColor(palette.muted)
             textSize = 11f * scale
             gravity = Gravity.END
@@ -667,36 +682,40 @@ class DynamicIslandService : Service() {
         times.addView(remainingView)
         box.addView(times)
 
-        // The progress bar closes the card, along its bottom edge.
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-            progressBackgroundTintList =
-                android.content.res.ColorStateList.valueOf(Color.argb(51, 128, 128, 128))
+        val transport = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(5f * scale),
-            ).apply { topMargin = dp(4f * scale) }
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6f * scale) }
         }
-        box.addView(progressBar)
+        previousButton = transportButton(R.drawable.ic_widget_previous, palette, 48f * scale)
+            .apply { contentDescription = context.getString(R.string.dynamic_island_previous) }
+        transport.addView(previousButton)
+        bigPlayPauseButton = transportButton(R.drawable.ic_widget_pause, palette, 56f * scale)
+            .apply { contentDescription = context.getString(R.string.pause) }
+        transport.addView(bigPlayPauseButton)
+        nextButton = transportButton(R.drawable.ic_widget_next, palette, 48f * scale)
+            .apply { contentDescription = context.getString(R.string.dynamic_island_next) }
+        transport.addView(nextButton)
+        box.addView(transport)
         return box
     }
 
-    private fun transportButton(
-        iconRes: Int,
-        palette: IslandPalette,
-        sizeDp: Float,
-        onClick: () -> Unit,
-    ): ImageButton = ImageButton(this).apply {
-        setImageResource(iconRes)
-        setColorFilter(palette.onBackground)
-        background = null
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
-        val pad = dp(sizeDp * 0.22f)
-        setPadding(pad, pad, pad, pad)
-        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
-        setOnClickListener { onClick() }
-    }
+    private fun transportButton(iconRes: Int, palette: IslandPalette, sizeDp: Float): ImageButton =
+        ImageButton(context).apply {
+            setImageResource(iconRes)
+            setColorFilter(palette.onBackground)
+            background = null
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            val pad = dp(sizeDp * 0.22f)
+            setPadding(pad, pad, pad, pad)
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+            // Drawn here, touched through the touch window.
+            isClickable = false
+            isFocusable = false
+        }
 
     private fun roundedOutline(radiusPx: Float) = object : android.view.ViewOutlineProvider() {
         override fun getOutline(view: View, outline: android.graphics.Outline) {
@@ -704,168 +723,186 @@ class DynamicIslandService : Service() {
         }
     }
 
+    // ---- Morph geometry ---------------------------------------------------
+
     /**
-     * A tap on the pill opens the card; a tap outside the card folds it back
-     * into the pill; a vertical drag moves the island along its edge. Taps
-     * inside the open card do nothing, so reading the lyric is never
-     * interrupted by the card folding under the finger. The outside tap is
-     * caught two ways: FLAG_WATCH_OUTSIDE_TOUCH delivers ACTION_OUTSIDE
-     * while the tap still reaches the app underneath, and the transparent
-     * catcher window under the open card takes the first outside tap where
-     * that delivery does not arrive. Either way the card folds into the
-     * pill, never away, and no app is blocked beyond that single tap.
+     * Places the island for the current [progress] and moves the touch
+     * window to stay exactly over it. The draw window itself is never
+     * resized, so no frame is ever shown at the wrong size: the centre of
+     * the island stays anchored over the camera while its bounds grow.
      */
-    private fun attachTouch(island: View) {
-        var downRawY = 0f
-        var downRawX = 0f
-        var startOffset = 0
-        var dragging = false
-        island.setOnTouchListener { _, event ->
-            val settings = DynamicIslandPreferences.settings.value
-            when (event.actionMasked) {
-                MotionEvent.ACTION_OUTSIDE -> {
-                    if (expanded) setExpanded(false)
-                    true
-                }
-                MotionEvent.ACTION_DOWN -> {
-                    downRawY = event.rawY
-                    downRawX = event.rawX
-                    startOffset = settings.edgeOffsetDp
-                    dragging = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dy = event.rawY - downRawY
-                    if (!dragging && abs(dy) > dp(14f) && abs(dy) > abs(event.rawX - downRawX)) {
-                        dragging = true
-                    }
-                    if (dragging) {
-                        val density = resources.displayMetrics.density
-                        val signed = if (settings.position == DynamicIslandPosition.BOTTOM_CENTER) -dy else dy
-                        val next = (startOffset + (signed / density).roundToInt())
-                            .coerceIn(0, DynamicIslandPreferences.MAX_OFFSET_DP)
-                        if (next != settings.edgeOffsetDp) {
-                            DynamicIslandPreferences.update(this) { it.copy(edgeOffsetDp = next) }
-                        }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!dragging && !expanded) setExpanded(true)
-                    true
-                }
-                else -> true
-            }
-        }
-    }
-
-    private fun setExpanded(value: Boolean) {
-        if (expanded == value) return
-        expanded = value
-        rebuild()
-        refresh()
-    }
-
-    private fun applyExpanded() {
-        collapsedBox?.visibility = if (expanded) View.GONE else View.VISIBLE
-        expandedBox?.visibility = if (expanded) View.VISIBLE else View.GONE
+    private fun applyProgress() {
         val settings = DynamicIslandPreferences.settings.value
-        touchApron?.visibility = if (
-            !expanded && settings.position != DynamicIslandPosition.BOTTOM_CENTER
-        ) {
-            View.VISIBLE
-        } else {
-            View.GONE
+        val island = islandBox ?: return
+        val p = progress.coerceIn(0f, 1f)
+        val (capsuleWidthDp, capsuleHeightDp) = capsuleSizeDp(settings)
+        val widthPx = lerp(dp(capsuleWidthDp), dp(expandedWidthDp(settings)), p)
+        val heightPx = lerp(dp(capsuleHeightDp), expandedHeightPx(settings), p)
+
+        val bottom = settings.position == DynamicIslandPosition.BOTTOM_CENTER
+        val anchorX = when (settings.position) {
+            DynamicIslandPosition.TOP_LEFT -> dp(12f) + widthPx / 2
+            DynamicIslandPosition.TOP_RIGHT -> screenWidthPx() - dp(12f) - widthPx / 2
+            else -> screenWidthPx() / 2 + dp(settings.calibrationOffsetXDp)
         }
-        root?.contentDescription = getString(
+        val left = (anchorX - widthPx / 2).coerceIn(0, (screenWidthPx() - widthPx).coerceAtLeast(0))
+        val top = if (bottom) {
+            // The draw window is anchored to the bottom for this legacy
+            // position, so the island rests at its lower edge.
+            drawWindowHeightPx(settings) - heightPx - dp(settings.calibrationOffsetYDp)
+        } else {
+            dp(settings.calibrationOffsetYDp)
+        }.coerceAtLeast(0)
+
+        val params = island.layoutParams as FrameLayout.LayoutParams
+        if (params.width != widthPx || params.height != heightPx ||
+            params.leftMargin != left || params.topMargin != top
+        ) {
+            params.width = widthPx
+            params.height = heightPx
+            params.leftMargin = left
+            params.topMargin = top
+            island.layoutParams = params
+        }
+
+        // Jelly: a spring overshoot stretches the island a little past its
+        // resting form, then settles. Layout stays clamped; only the
+        // drawing scales.
+        val overshoot = progress - p
+        island.scaleX = 1f + overshoot * 0.05f
+        island.scaleY = 1f + overshoot * 0.08f
+        island.pivotX = widthPx / 2f
+        island.pivotY = 0f
+
+        val palette = palette(settings)
+        islandBackground.shape = GradientDrawable.RECTANGLE
+        islandBackground.setColor(ColorUtils.blendARGB(Color.BLACK, palette.background, p))
+        val capsuleRadius = heightPx / 2f
+        val expandedRadius = dp(30f * settings.sizeScale).toFloat()
+        val radius = lerp(capsuleRadius, expandedRadius, p)
+        islandBackground.cornerRadii = if (settings.cutoutShape && p < 0.5f) {
+            // Teardrop: nearly square top corners hugging the cutout,
+            // fully round below. It relaxes into the card's radius as the
+            // island opens.
+            val topRadius = lerp(dp(6f).toFloat(), radius, p * 2f)
+            floatArrayOf(
+                topRadius, topRadius, topRadius, topRadius,
+                radius, radius, radius, radius,
+            )
+        } else {
+            FloatArray(8) { radius }
+        }
+        if (p > 0.02f) {
+            islandBackground.setStroke(dp(1f), Color.argb((38 * p).roundToInt(), 255, 255, 255))
+        } else {
+            islandBackground.setStroke(0, Color.TRANSPARENT)
+        }
+        island.clipToOutline = true
+        island.outlineProvider = roundedOutline(radius)
+        island.invalidateOutline()
+
+        capsuleBox?.apply {
+            alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
+            visibility = if (p > 0.98f) View.GONE else View.VISIBLE
+        }
+        expandedBox?.apply {
+            alpha = ((p - 0.25f) / 0.6f).coerceIn(0f, 1f)
+            visibility = if (p < 0.02f) View.GONE else View.VISIBLE
+            scaleX = 0.94f + 0.06f * p
+            scaleY = 0.94f + 0.06f * p
+            pivotX = widthPx / 2f
+            pivotY = 0f
+        }
+        syncDrawWindowHeight(settings)
+        syncTouchWindow(left, top, widthPx, heightPx, settings)
+        touchView?.contentDescription = context.getString(
             if (expanded) R.string.dynamic_island_collapse else R.string.dynamic_island_expand,
         )
     }
 
-    private fun openApp() {
-        runCatching {
-            startActivity(
-                Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                },
+    private fun lerp(from: Int, to: Int, fraction: Float): Int =
+        (from + (to - from) * fraction).roundToInt()
+
+    private fun lerp(from: Float, to: Float, fraction: Float): Float =
+        from + (to - from) * fraction
+
+    /** Springs the island open or shut, honouring the animation settings. */
+    private fun animateTo(target: Float) {
+        animator?.cancel()
+        expanded = target > 0.5f
+        val settings = DynamicIslandPreferences.settings.value
+        val systemScale = runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
             )
+        }.getOrDefault(1f)
+        if (settings.reduceAnimation || systemScale == 0f) {
+            progress = target
+            applyProgress()
+            refresh()
+            return
         }
+        val distance = abs(target - progress).coerceIn(0.15f, 1f)
+        animator = ValueAnimator.ofFloat(progress, target).apply {
+            duration = (settings.animationDurationMs * distance * systemScale)
+                .roundToInt().coerceAtLeast(60).toLong()
+            interpolator = if (settings.animationElasticity > 0.03f) {
+                OvershootInterpolator(settings.animationElasticity * 2.6f)
+            } else {
+                DecelerateInterpolator(1.6f)
+            }
+            addUpdateListener { animation ->
+                progress = animation.animatedValue as Float
+                applyProgress()
+            }
+            start()
+        }
+        refresh()
     }
 
-    // ---- Window -----------------------------------------------------------
-
-    private fun windowParams(settings: DynamicIslandSettings): WindowManager.LayoutParams {
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-        return WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                // With NOT_TOUCH_MODAL, this delivers one ACTION_OUTSIDE for
-                // a touch beyond the window while the touch itself still
-                // reaches the app underneath. It is the first of the two
-                // ways the open card learns to fold; the catcher window
-                // below is the second, for phones where it never arrives.
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                // A top island rests on the status bar's own line, inside
-                // the bar's strip, so its window must not be inset below
-                // it. The bottom position keeps the usual limits and stays
-                // clear of the navigation bar.
-                (if (settings.position == DynamicIslandPosition.BOTTOM_CENTER) {
-                    0
-                } else {
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                }),
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = when (settings.position) {
-                DynamicIslandPosition.TOP_CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                DynamicIslandPosition.TOP_LEFT -> Gravity.TOP or Gravity.START
-                DynamicIslandPosition.TOP_RIGHT -> Gravity.TOP or Gravity.END
-                DynamicIslandPosition.BOTTOM_CENTER -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            }
-            x = when (settings.position) {
-                DynamicIslandPosition.TOP_LEFT, DynamicIslandPosition.TOP_RIGHT -> dp(12f)
-                else -> 0
-            }
-            // The pill rests flush on the status bar's line; the open card
-            // drops below the bar instead, so the clock and the status
-            // icons stay visible and usable while the lyric is read.
-            y = dp(settings.edgeOffsetDp.toFloat()) +
-                if (expanded && settings.position != DynamicIslandPosition.BOTTOM_CENTER) {
-                    dp(statusBarHeightDp() + 6f)
-                } else {
-                    0
-                }
-        }
-    }
+    // ---- Windows ----------------------------------------------------------
 
     /**
-     * The transparent catcher that exists only under the open card. It is
-     * added before the island so the island stays on top of it and its own
-     * buttons keep working; a touch anywhere else lands here, folds the
-     * card back into the pill, and the catcher is removed with the fold.
-     * That one tap is consumed; the next reaches the app underneath.
+     * Fixed height of the draw window: tall enough for the open card at its
+     * calibrated resting place, and never changed while the island morphs.
      */
-    private fun catcherParams(): WindowManager.LayoutParams {
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-        return WindowManager.LayoutParams(
+    private fun drawWindowHeightPx(settings: DynamicIslandSettings): Int =
+        dp(settings.calibrationOffsetYDp.coerceAtLeast(0f)) +
+            expandedHeightPx(settings) + dp(48f)
+
+    private fun drawWindowParams(settings: DynamicIslandSettings): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            type,
+            drawWindowHeightPx(settings),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                // Touches pass straight through to the app underneath; the
+                // touch window over the island is the only thing touched.
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = if (settings.position == DynamicIslandPosition.BOTTOM_CENTER) {
+                Gravity.BOTTOM or Gravity.START
+            } else {
+                Gravity.TOP or Gravity.START
+            }
+            x = 0
+            y = 0
+        }
+
+    private fun touchWindowParams(
+        settings: DynamicIslandSettings,
+    ): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            dp(capsuleSizeDp(settings).first),
+            dp(capsuleSizeDp(settings).second),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
@@ -874,98 +911,351 @@ class DynamicIslandService : Service() {
             x = 0
             y = 0
         }
-    }
 
-    private fun addCatcher() {
-        if (catcherAdded) return
-        val catcher = catcherView ?: View(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN ||
-                    event.actionMasked == MotionEvent.ACTION_OUTSIDE
-                ) {
-                    if (expanded) setExpanded(false)
-                }
-                true
-            }
-        }.also { catcherView = it }
-        runCatching { windowManager.addView(catcher, catcherParams()) }
-            .onSuccess { catcherAdded = true }
-            .onFailure { catcherAdded = false }
-    }
-
-    private fun removeCatcher() {
-        val catcher = catcherView ?: return
-        if (catcherAdded) runCatching { windowManager.removeView(catcher) }
-        catcherAdded = false
-    }
-
-    private fun addWindow() {
-        val island = root ?: run { rebuild(); root } ?: return
-        // The catcher goes in first so the island window sits above it.
-        if (expanded) addCatcher() else removeCatcher()
-        val params = windowParams(DynamicIslandPreferences.settings.value)
-        layoutParams = params
-        lastWindowSignature = windowSignature(DynamicIslandPreferences.settings.value)
-        runCatching { windowManager.addView(island, params) }
-            .onSuccess { windowAdded = true }
-            .onFailure {
-                windowAdded = false
-                removeCatcher()
-            }
-    }
-
-    private fun removeWindow() {
-        val island = root
-        if (windowAdded && island != null) {
-            runCatching { windowManager.removeView(island) }
+    private fun syncDrawWindowHeight(settings: DynamicIslandSettings) {
+        if (!drawAdded) return
+        val root = drawRoot ?: return
+        val params = root.layoutParams as? WindowManager.LayoutParams ?: return
+        val needed = drawWindowHeightPx(settings)
+        if (params.height != needed) {
+            params.height = needed
+            runCatching { windowManager.updateViewLayout(root, params) }
         }
-        windowAdded = false
-        lastWindowSignature = null
-        removeCatcher()
     }
 
-    private fun windowSignature(settings: DynamicIslandSettings): Int =
-        listOf(
-            settings.position.ordinal,
-            settings.edgeOffsetDp,
-            if (expanded) 1 else 0,
-        ).hashCode()
-
-    private fun updateWindowPosition() {
-        if (!windowAdded) return
-        val island = root ?: return
-        // The poll refreshes several times a second; only a real move or a
-        // fold reaches the window manager, so the window is never churned
-        // under the finger or between an outside tap and its delivery.
+    private fun addWindows() {
+        if (drawAdded) return
         val settings = DynamicIslandPreferences.settings.value
-        val signature = windowSignature(settings)
-        if (signature == lastWindowSignature) return
-        lastWindowSignature = signature
-        val params = windowParams(settings)
-        layoutParams = params
-        runCatching { windowManager.updateViewLayout(island, params) }
+        val root = drawRoot ?: run { rebuild(); drawRoot } ?: return
+        val touch = touchView ?: return
+        val drawOk = runCatching {
+            windowManager.addView(root, drawWindowParams(settings))
+        }.isSuccess
+        if (!drawOk) return
+        drawAdded = true
+        val params = touchWindowParams(settings)
+        touchParams = params
+        touchAdded = runCatching { windowManager.addView(touch, params) }.isSuccess
+        if (!touchAdded) {
+            // Without its touch window the island would be a picture the
+            // listener cannot fold; take both down rather than strand it.
+            removeWindows()
+            return
+        }
+        applyProgress()
+    }
+
+    private fun removeWindows() {
+        animator?.cancel()
+        touchView?.let { if (touchAdded) runCatching { windowManager.removeView(it) } }
+        touchAdded = false
+        drawRoot?.let { if (drawAdded) runCatching { windowManager.removeView(it) } }
+        drawAdded = false
     }
 
     /**
-     * Keeps the catcher exactly where it belongs: present under the open
-     * card, absent under the pill. Re-adding the island after the catcher
-     * restores the stacking if some path opened the card without a rebuild.
+     * Moves the invisible touch window to sit exactly over the island. This
+     * runs on every animation frame; the draw window is untouched, which is
+     * what keeps the morph free of jumps.
      */
-    private fun syncCatcher() {
-        if (!windowAdded) {
-            removeCatcher()
+    private fun syncTouchWindow(
+        left: Int,
+        top: Int,
+        widthPx: Int,
+        heightPx: Int,
+        settings: DynamicIslandSettings,
+    ) {
+        if (!touchAdded) return
+        val touch = touchView ?: return
+        val params = touchParams ?: return
+        // For the legacy bottom position the draw window is bottom-anchored,
+        // so the island's screen top is measured from the screen's foot.
+        val screenTop = if (settings.position == DynamicIslandPosition.BOTTOM_CENTER) {
+            context.resources.displayMetrics.heightPixels -
+                drawWindowHeightPx(settings) + top
+        } else {
+            top
+        }
+        if (params.x == left && params.y == screenTop &&
+            params.width == widthPx && params.height == heightPx
+        ) {
             return
         }
-        if (!expanded) {
-            removeCatcher()
-            return
+        params.x = left
+        params.y = screenTop
+        params.width = widthPx
+        params.height = heightPx
+        runCatching { windowManager.updateViewLayout(touch, params) }
+    }
+
+    // ---- Touch ------------------------------------------------------------
+
+    /**
+     * The invisible touch window's view. It carries every gesture, forwards
+     * taps on the open card's controls by position, and offers the same
+     * actions to accessibility services, since the drawn controls sit in a
+     * touch-through window.
+     */
+    private fun buildTouchView(): View {
+        val view = View(context).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isClickable = true
+            contentDescription = context.getString(R.string.dynamic_island_expand)
         }
-        if (catcherAdded) return
-        val island = root ?: return
-        runCatching { windowManager.removeView(island) }
-        windowAdded = false
-        addWindow()
+        attachTouch(view)
+        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(
+                host: View,
+                info: android.view.accessibility.AccessibilityNodeInfo,
+            ) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.addAction(
+                    android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        ACTION_TOGGLE_EXPANDED,
+                        context.getString(
+                            if (expanded) {
+                                R.string.dynamic_island_collapse
+                            } else {
+                                R.string.dynamic_island_expand
+                            },
+                        ),
+                    ),
+                )
+                info.addAction(
+                    android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        ACTION_PLAY_PAUSE,
+                        context.getString(
+                            if (lastPlaying == true) R.string.pause else R.string.play,
+                        ),
+                    ),
+                )
+                info.addAction(
+                    android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        ACTION_PREVIOUS,
+                        context.getString(R.string.dynamic_island_previous),
+                    ),
+                )
+                info.addAction(
+                    android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        ACTION_NEXT,
+                        context.getString(R.string.dynamic_island_next),
+                    ),
+                )
+            }
+
+            override fun performAccessibilityAction(
+                host: View,
+                action: Int,
+                args: Bundle?,
+            ): Boolean = when (action) {
+                ACTION_TOGGLE_EXPANDED -> {
+                    animateTo(if (expanded) 0f else 1f)
+                    true
+                }
+                ACTION_PLAY_PAUSE -> {
+                    togglePlayPause()
+                    true
+                }
+                ACTION_PREVIOUS -> {
+                    controller?.seekToPreviousMediaItem()
+                    prepareIfIdle()
+                    true
+                }
+                ACTION_NEXT -> {
+                    controller?.seekToNextMediaItem()
+                    prepareIfIdle()
+                    true
+                }
+                else -> super.performAccessibilityAction(host, action, args)
+            }
+        }
+        return view
+    }
+
+    /** Bounds of a drawn control in island coordinates, for tap forwarding. */
+    private fun controlBounds(view: View?): RectF? {
+        val island = islandBox ?: return null
+        val target = view ?: return null
+        if (target.width == 0 || target.height == 0) return null
+        val islandLoc = IntArray(2)
+        val targetLoc = IntArray(2)
+        island.getLocationInWindow(islandLoc)
+        target.getLocationInWindow(targetLoc)
+        val left = (targetLoc[0] - islandLoc[0]).toFloat()
+        val top = (targetLoc[1] - islandLoc[1]).toFloat()
+        return RectF(left, top, left + target.width, top + target.height)
+    }
+
+    private fun seekFractionAt(x: Float): Float? {
+        val bounds = controlBounds(seekView) ?: return null
+        if (bounds.width() <= 0f) return null
+        return ((x - bounds.left) / bounds.width()).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Gestures, all on the touch window: a tap opens the capsule; a drag
+     * down opens it following the finger and a drag up folds it the same
+     * way; a horizontal flick changes track; a tap outside, heard through
+     * the accessibility service, or the close mark folds it back. Folding
+     * never dismisses the island. On the open card, taps are forwarded to
+     * the drawn controls by position and the seek bar scrubs under the
+     * finger.
+     */
+    private fun attachTouch(view: View) {
+        val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        var downRawX = 0f
+        var downRawY = 0f
+        var downTime = 0L
+        var startProgress = 0f
+        var dragging = false
+        var flicked = false
+        var velocityTracker: VelocityTracker? = null
+
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    animator?.cancel()
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    downTime = event.eventTime
+                    startProgress = progress
+                    dragging = false
+                    flicked = false
+                    scrubbing = false
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
+                    if (expanded && progress > 0.9f) {
+                        val seekBounds = controlBounds(seekView)
+                        if (seekBounds != null &&
+                            seekBounds.contains(event.x, event.y)
+                        ) {
+                            scrubbing = true
+                            scrubFraction = seekFractionAt(event.x) ?: 0f
+                            seekView?.fraction = scrubFraction
+                            paintTimes(scrubFraction)
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    velocityTracker?.addMovement(event)
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (scrubbing && abs(dy) <= abs(dx) + touchSlop) {
+                        scrubFraction = seekFractionAt(event.x) ?: scrubFraction
+                        seekView?.fraction = scrubFraction
+                        paintTimes(scrubFraction)
+                        return@setOnTouchListener true
+                    }
+                    if (scrubbing && abs(dy) > dp(28f)) {
+                        // A clear vertical pull off the seek bar is a fold,
+                        // not a scrub; the seek is abandoned unapplied.
+                        scrubbing = false
+                        refresh()
+                    }
+                    if (!flicked && abs(dx) > dp(56f) && abs(dx) > abs(dy) * 1.4f) {
+                        flicked = true
+                        dragging = false
+                        if (dx < 0) {
+                            controller?.seekToNextMediaItem()
+                        } else {
+                            controller?.seekToPreviousMediaItem()
+                        }
+                        prepareIfIdle()
+                        view.performHapticFeedback(
+                            android.view.HapticFeedbackConstants.KEYBOARD_TAP,
+                        )
+                        return@setOnTouchListener true
+                    }
+                    if (!dragging && abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        // The island follows the finger: a full drag of
+                        // about 140dp carries it from capsule to card.
+                        progress = (startProgress + dy / dp(140f)).coerceIn(0f, 1f)
+                        expanded = progress > 0.5f
+                        applyProgress()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    velocityTracker?.apply {
+                        addMovement(event)
+                        computeCurrentVelocity(1000)
+                    }
+                    val velocityY = velocityTracker?.yVelocity ?: 0f
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    val isTap = abs(dx) <= touchSlop && abs(dy) <= touchSlop &&
+                        event.eventTime - downTime < 500L
+                    when {
+                        scrubbing -> {
+                            scrubbing = false
+                            if (lastDurationMs > 0L) {
+                                controller?.seekTo(
+                                    (scrubFraction * lastDurationMs).toLong(),
+                                )
+                            }
+                            refresh()
+                        }
+                        flicked -> animateTo(if (startProgress > 0.5f) 1f else 0f)
+                        dragging -> {
+                            val target = when {
+                                velocityY > dp(420f) -> 1f
+                                velocityY < -dp(420f) -> 0f
+                                progress > 0.45f -> 1f
+                                else -> 0f
+                            }
+                            animateTo(target)
+                        }
+                        isTap && !expanded -> animateTo(1f)
+                        isTap -> handleCardTap(event.x, event.y)
+                        else -> animateTo(if (expanded) 1f else 0f)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    scrubbing = false
+                    animateTo(if (startProgress > 0.5f) 1f else 0f)
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    /** Forwards a tap on the open card to the control drawn under it. */
+    private fun handleCardTap(x: Float, y: Float) {
+        when {
+            controlBounds(closeButton)?.contains(x, y) == true -> animateTo(0f)
+            controlBounds(previousButton)?.contains(x, y) == true -> {
+                controller?.seekToPreviousMediaItem()
+                prepareIfIdle()
+            }
+            controlBounds(bigPlayPauseButton)?.contains(x, y) == true -> togglePlayPause()
+            controlBounds(nextButton)?.contains(x, y) == true -> {
+                controller?.seekToNextMediaItem()
+                prepareIfIdle()
+            }
+            controlBounds(headerCover)?.contains(x, y) == true -> openApp()
+            else -> Unit
+        }
+        refresh()
+    }
+
+    private fun openApp() {
+        runCatching {
+            context.startActivity(
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                },
+            )
+        }
     }
 
     // ---- Playback state ---------------------------------------------------
@@ -989,8 +1279,10 @@ class DynamicIslandService : Service() {
 
     private fun refresh() {
         val settings = DynamicIslandPreferences.settings.value
-        if (!settings.enabled || !DynamicIslandController.canDrawOverlays(this)) {
-            removeWindow()
+        if (!settings.enabled) {
+            expanded = false
+            progress = 0f
+            removeWindows()
             return
         }
         val player = controller
@@ -1003,6 +1295,7 @@ class DynamicIslandService : Service() {
             lyricsCheckedFor = null
             coverBitmap = null
             coverForMediaId = null
+            artworkColor = Color.WHITE
             lastTitle = ""
             lastSubtitle = ""
             lastLyric = ""
@@ -1013,27 +1306,28 @@ class DynamicIslandService : Service() {
             player.playbackState != Player.STATE_IDLE
         val stopped = player?.playbackState == Player.STATE_ENDED ||
             player?.playbackState == Player.STATE_IDLE
-        // Nothing here runs on a timer. The open card stays in standby for
-        // as long as the listener leaves it open, paused or not, so the
-        // lyric can be read; folding it, by an outside tap or the close
-        // mark, always lands on the pill, paused or not. The island goes
-        // only when playback stops, when the toggle is turned off, or
-        // while LilyBloom itself is in front.
+        // Nothing here runs on a timer. The open card stays open for as long
+        // as the listener leaves it open, paused or not, so the lyric can be
+        // read; folding it always lands on the capsule. The island goes only
+        // when playback stops, when the toggle is turned off, or while
+        // LilyBloom itself is in front.
         val shouldShow = song != null &&
             !stopped &&
             !DynamicIslandController.appForeground.value
         if (!shouldShow) {
-            if (song == null || stopped) expanded = false
-            removeWindow()
+            if (song == null || stopped) {
+                expanded = false
+                progress = 0f
+            }
+            removeWindows()
             return
         }
-        if (root == null) rebuild()
-        if (!windowAdded) addWindow() else updateWindowPosition()
-        syncCatcher()
-        applyExpanded()
+        if (drawRoot == null) rebuild()
+        if (!drawAdded) addWindows()
         song ?: return
         val positionMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
         val durationMs = player?.duration?.takeIf { it > 0L } ?: 0L
+        lastDurationMs = durationMs
         if (settings.showLyrics) fetchLyricsIfNeeded(song, durationMs)
         val lyric = currentLyric(positionMs)
         paint(song, playing, lyric, positionMs, durationMs, settings)
@@ -1048,53 +1342,65 @@ class DynamicIslandService : Service() {
         durationMs: Long,
         settings: DynamicIslandSettings,
     ) {
-        val title = when (settings.preset) {
+        val capsuleText = when (settings.preset) {
             DynamicIslandPreset.LYRICS -> lyric?.takeIf { it.isNotBlank() } ?: song.title
             else -> song.title
         }
-        if (title != lastTitle) {
-            lastTitle = title
-            titleView?.text = title
-            expandedBox?.findViewWithTag<TextView>(TAG_HEADER_TITLE)?.text = song.title
+        if (capsuleText != lastTitle) {
+            lastTitle = capsuleText
+            capsuleTitleView?.text = capsuleText
+            headerTitle?.text = song.title
         }
         if (song.artist != lastSubtitle) {
             lastSubtitle = song.artist
-            expandedBox?.findViewWithTag<TextView>(TAG_HEADER_ARTIST)?.text = song.artist
+            headerArtist?.text = song.artist
         }
         val lyricText = lyric?.takeIf { it.isNotBlank() }
             ?: if (lyricsCheckedFor == song.videoId && lyrics.isNullOrEmpty()) {
-                getString(R.string.dynamic_island_no_lyrics)
+                context.getString(R.string.dynamic_island_no_lyrics)
             } else {
                 ""
             }
         if (lyricText != lastLyric) {
             lastLyric = lyricText
             lyricView?.text = lyricText
+            cachedExpandedHeightPx = null
+            if (progress > 0.02f) applyProgress()
         }
         if (playing != lastPlaying) {
             lastPlaying = playing
             val icon = if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
-            val label = getString(if (playing) R.string.pause else R.string.play)
-            playPauseButton?.setImageResource(icon)
-            playPauseButton?.contentDescription = label
-            expandedBox?.findViewWithTag<ImageButton>(TAG_BIG_PLAY_PAUSE)?.apply {
-                setImageResource(icon)
-                contentDescription = label
-            }
+            val label = context.getString(if (playing) R.string.pause else R.string.play)
+            bigPlayPauseButton?.setImageResource(icon)
+            bigPlayPauseButton?.contentDescription = label
+            waveformView?.playing = playing
         }
+        waveformView?.barColor = artworkColor
         coverBitmap?.let { bitmap ->
             coverView?.setImageBitmap(bitmap)
-            expandedBox?.findViewWithTag<ImageView>(TAG_HEADER_COVER)?.setImageBitmap(bitmap)
+            headerCover?.setImageBitmap(bitmap)
         }
-        if (durationMs > 0L) {
-            progressBar?.progress = ((positionMs * 1000L) / durationMs).toInt().coerceIn(0, 1000)
+        if (!scrubbing) {
+            val fraction = if (durationMs > 0L) {
+                (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            seekView?.fraction = fraction
             elapsedView?.text = formatTime(positionMs)
-            remainingView?.text = "-" + formatTime((durationMs - positionMs).coerceAtLeast(0L))
-        } else {
-            progressBar?.progress = 0
-            elapsedView?.text = formatTime(positionMs)
-            remainingView?.text = ""
+            remainingView?.text = if (durationMs > 0L) {
+                "-" + formatTime((durationMs - positionMs).coerceAtLeast(0L))
+            } else {
+                ""
+            }
         }
+    }
+
+    private fun paintTimes(fraction: Float) {
+        if (lastDurationMs <= 0L) return
+        val positionMs = (fraction * lastDurationMs).toLong()
+        elapsedView?.text = formatTime(positionMs)
+        remainingView?.text = "-" + formatTime(lastDurationMs - positionMs)
     }
 
     private fun formatTime(ms: Long): String {
@@ -1105,26 +1411,66 @@ class DynamicIslandService : Service() {
     }
 
     private fun loadCoverIfNeeded(song: Song) {
-        if (coverForMediaId == song.videoId && coverBitmap != null) return
         if (coverForMediaId == song.videoId) return
         coverForMediaId = song.videoId
         val url = song.thumbnailUrl ?: return
         scope.launch {
-            val request = ImageRequest.Builder(this@DynamicIslandService)
+            val request = ImageRequest.Builder(context)
                 .data(url.artworkAt(COVER_PX) ?: url)
                 .size(COVER_PX)
                 .allowHardware(false)
                 .build()
             val result = runCatching {
-                SingletonImageLoader.get(this@DynamicIslandService).execute(request)
+                SingletonImageLoader.get(context).execute(request)
             }.getOrNull()
             val bitmap = (result as? SuccessResult)?.image?.toBitmap()
             if (bitmap != null && lastMediaId == song.videoId) {
                 coverBitmap = bitmap
+                artworkColor = dominantArtworkColor(bitmap)
                 coverView?.setImageBitmap(bitmap)
-                expandedBox?.findViewWithTag<ImageView>(TAG_HEADER_COVER)?.setImageBitmap(bitmap)
+                headerCover?.setImageBitmap(bitmap)
+                waveformView?.barColor = artworkColor
+                seekView?.progressColor = artworkColor
             }
         }
+    }
+
+    /**
+     * A representative colour from the cover for the waveform: the average
+     * of its saturated, mid-bright pixels, lifted so it reads on black.
+     * Falls back to white for a monochrome cover.
+     */
+    private fun dominantArtworkColor(bitmap: Bitmap): Int {
+        val sample = runCatching {
+            Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+        }.getOrNull() ?: return Color.WHITE
+        var red = 0L
+        var green = 0L
+        var blue = 0L
+        var count = 0L
+        val hsl = FloatArray(3)
+        for (x in 0 until sample.width) {
+            for (y in 0 until sample.height) {
+                val pixel = sample.getPixel(x, y)
+                ColorUtils.colorToHSL(pixel, hsl)
+                if (hsl[1] > 0.25f && hsl[2] in 0.18f..0.85f) {
+                    red += Color.red(pixel)
+                    green += Color.green(pixel)
+                    blue += Color.blue(pixel)
+                    count++
+                }
+            }
+        }
+        if (count == 0L) return Color.WHITE
+        val average = Color.rgb(
+            (red / count).toInt(),
+            (green / count).toInt(),
+            (blue / count).toInt(),
+        )
+        ColorUtils.colorToHSL(average, hsl)
+        hsl[1] = hsl[1].coerceAtLeast(0.55f)
+        hsl[2] = hsl[2].coerceIn(0.55f, 0.72f)
+        return ColorUtils.HSLToColor(hsl)
     }
 
     // ---- Lyrics -----------------------------------------------------------
@@ -1160,7 +1506,7 @@ class DynamicIslandService : Service() {
         val videoId = song.videoId
         lyricsJob = scope.launch {
             val found = runCatching {
-                val embedded = song.localUri?.let { EmbeddedLyrics.forUri(this@DynamicIslandService, it) }
+                val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
                 when {
                     embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
                     !AppSettings.syncedLyrics.value -> embedded
@@ -1189,18 +1535,127 @@ class DynamicIslandService : Service() {
 
     private companion object {
         const val POLL_MS = 400L
-        // The transparent strip under the pill that takes its tap; see
-        // the apron in rebuild(). Tall enough for a fingertip aimed at
-        // the pill, slim enough to leave the app underneath alone.
-        const val TOUCH_APRON_DP = 20f
-        // White on pure black, whatever the card's chosen colour: the pill
-        // on the status bar line never changes with the appearance.
-        val PILL_PALETTE = IslandPalette(Color.BLACK, Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
         const val COVER_PLACEHOLDER = 0xFF26262B.toInt()
         const val COVER_PX = 256
-        const val TAG_HEADER_COVER = "island_header_cover"
-        const val TAG_HEADER_TITLE = "island_header_title"
-        const val TAG_HEADER_ARTIST = "island_header_artist"
-        const val TAG_BIG_PLAY_PAUSE = "island_big_play_pause"
+        const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        const val ACTION_TOGGLE_EXPANDED = 0x4C49_0001
+        const val ACTION_PLAY_PAUSE = 0x4C49_0002
+        const val ACTION_PREVIOUS = 0x4C49_0003
+        const val ACTION_NEXT = 0x4C49_0004
+    }
+}
+
+/**
+ * The capsule's waveform: five bars breathing while music plays, resting
+ * low while it is paused, coloured from the cover. It is a suggestion of
+ * the music, not a meter; no audio is ever sampled for it.
+ */
+private class WaveformView(context: Context) : View(context) {
+
+    var barColor: Int = Color.WHITE
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var playing: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val startedAt = System.currentTimeMillis()
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        paint.color = barColor
+        val bars = 5
+        val barWidth = width / (bars * 2f - 1f)
+        val centreY = height / 2f
+        val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
+        for (index in 0 until bars) {
+            val level = if (playing) {
+                0.35 + 0.65 * abs(sin(elapsed * 4.2 + index * 1.35))
+            } else {
+                0.22
+            }
+            val halfHeight = (height / 2f * level).toFloat().coerceAtLeast(barWidth / 2f)
+            val left = index * barWidth * 2f
+            canvas.drawRoundRect(
+                RectF(left, centreY - halfHeight, left + barWidth, centreY + halfHeight),
+                barWidth / 2f,
+                barWidth / 2f,
+                paint,
+            )
+        }
+        if (playing && isShown) postInvalidateDelayed(50L)
+    }
+}
+
+/**
+ * The open card's seek bar: a slim track, the played portion in the
+ * cover's colour, and a thumb. Drawn here and scrubbed through the touch
+ * window; it takes no touches itself.
+ */
+private class SeekView(context: Context) : View(context) {
+
+    var fraction: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            if (field != clamped) {
+                field = clamped
+                invalidate()
+            }
+        }
+
+    var trackColor: Int = Color.GRAY
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var progressColor: Int = Color.WHITE
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val trackHeight = 4f * density
+        val centreY = height / 2f
+        val thumbRadius = 7f * density
+        val left = thumbRadius
+        val right = width - thumbRadius
+        paint.color = trackColor
+        canvas.drawRoundRect(
+            RectF(left, centreY - trackHeight / 2f, right, centreY + trackHeight / 2f),
+            trackHeight / 2f,
+            trackHeight / 2f,
+            paint,
+        )
+        val thumbX = left + (right - left) * fraction
+        paint.color = progressColor
+        if (thumbX > left) {
+            canvas.drawRoundRect(
+                RectF(left, centreY - trackHeight / 2f, thumbX, centreY + trackHeight / 2f),
+                trackHeight / 2f,
+                trackHeight / 2f,
+                paint,
+            )
+        }
+        canvas.drawCircle(thumbX, centreY, thumbRadius, paint)
     }
 }

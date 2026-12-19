@@ -43,9 +43,31 @@ data class DynamicIslandSettings(
      */
     val edgeOffsetDp: Int = DEFAULT_OFFSET_DP,
     val showLyrics: Boolean = true,
+    /**
+     * Calibration of the capsule around the camera cutout, in dp with a
+     * tenth-of-a-dp step: horizontal and vertical shift from the centred
+     * status-bar line, and the capsule's own width and height. The defaults
+     * rest the capsule on that line, centred over the camera, narrow enough
+     * to leave the clock and the status icons their corners.
+     */
+    val calibrationOffsetXDp: Float = 0f,
+    val calibrationOffsetYDp: Float = 0f,
+    val capsuleWidthDp: Float = DEFAULT_CAPSULE_WIDTH_DP,
+    val capsuleHeightDp: Float = DEFAULT_CAPSULE_HEIGHT_DP,
+    /** Teardrop cutout shape instead of a plain capsule. */
+    val cutoutShape: Boolean = false,
+    /** Expand and collapse animation: length and spring elasticity. */
+    val animationDurationMs: Int = DEFAULT_ANIMATION_DURATION_MS,
+    val animationElasticity: Float = DEFAULT_ANIMATION_ELASTICITY,
+    /** No spring at all: the island changes form at once. */
+    val reduceAnimation: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_OFFSET_DP = 0
+        const val DEFAULT_CAPSULE_WIDTH_DP = 190f
+        const val DEFAULT_CAPSULE_HEIGHT_DP = 34f
+        const val DEFAULT_ANIMATION_DURATION_MS = 420
+        const val DEFAULT_ANIMATION_ELASTICITY = 0.55f
     }
 }
 
@@ -54,8 +76,8 @@ data class DynamicIslandSettings(
  * [AppSettings][com.lilybloom.music.data.settings.AppSettings] so this feature
  * carries its state with it and no shared settings file has to grow for it.
  *
- * Nothing here gates anything: with the island off, or its overlay permission
- * refused, every other part of the app behaves exactly as before.
+ * Nothing here gates anything: with the island off, or its accessibility
+ * service not enabled, every other part of the app behaves exactly as before.
  */
 object DynamicIslandPreferences {
 
@@ -111,6 +133,34 @@ object DynamicIslandPreferences {
                     ?: DynamicIslandPosition.TOP_CENTER,
                 edgeOffsetDp = edgeOffsetDp,
                 showLyrics = prefs.getBoolean(KEY_LYRICS, true),
+                calibrationOffsetXDp = prefs.getFloat(KEY_CAL_OFFSET_X, 0f)
+                    .coerceIn(MIN_CAL_OFFSET_X, MAX_CAL_OFFSET_X),
+                // Migration: a listener who had nudged the old pill down
+                // from the edge keeps that resting place as the new
+                // vertical calibration until they adjust it.
+                calibrationOffsetYDp = if (prefs.contains(KEY_CAL_OFFSET_Y)) {
+                    prefs.getFloat(KEY_CAL_OFFSET_Y, 0f)
+                } else {
+                    edgeOffsetDp.toFloat()
+                }.coerceIn(MIN_CAL_OFFSET_Y, MAX_CAL_OFFSET_Y),
+                capsuleWidthDp = prefs.getFloat(
+                    KEY_CAPSULE_WIDTH,
+                    DynamicIslandSettings.DEFAULT_CAPSULE_WIDTH_DP,
+                ).coerceIn(MIN_CAPSULE_WIDTH, MAX_CAPSULE_WIDTH),
+                capsuleHeightDp = prefs.getFloat(
+                    KEY_CAPSULE_HEIGHT,
+                    DynamicIslandSettings.DEFAULT_CAPSULE_HEIGHT_DP,
+                ).coerceIn(MIN_CAPSULE_HEIGHT, MAX_CAPSULE_HEIGHT),
+                cutoutShape = prefs.getBoolean(KEY_CUTOUT_SHAPE, false),
+                animationDurationMs = prefs.getInt(
+                    KEY_ANIMATION_DURATION,
+                    DynamicIslandSettings.DEFAULT_ANIMATION_DURATION_MS,
+                ).coerceIn(MIN_ANIMATION_DURATION_MS, MAX_ANIMATION_DURATION_MS),
+                animationElasticity = prefs.getFloat(
+                    KEY_ANIMATION_ELASTICITY,
+                    DynamicIslandSettings.DEFAULT_ANIMATION_ELASTICITY,
+                ).coerceIn(0f, 1f),
+                reduceAnimation = prefs.getBoolean(KEY_REDUCE_ANIMATION, false),
             )
             loaded = true
         }
@@ -123,6 +173,17 @@ object DynamicIslandPreferences {
             it.copy(
                 sizeScale = it.sizeScale.coerceIn(MIN_SIZE, MAX_SIZE),
                 edgeOffsetDp = it.edgeOffsetDp.coerceIn(0, MAX_OFFSET_DP),
+                calibrationOffsetXDp = it.calibrationOffsetXDp
+                    .coerceIn(MIN_CAL_OFFSET_X, MAX_CAL_OFFSET_X),
+                calibrationOffsetYDp = it.calibrationOffsetYDp
+                    .coerceIn(MIN_CAL_OFFSET_Y, MAX_CAL_OFFSET_Y),
+                capsuleWidthDp = it.capsuleWidthDp
+                    .coerceIn(MIN_CAPSULE_WIDTH, MAX_CAPSULE_WIDTH),
+                capsuleHeightDp = it.capsuleHeightDp
+                    .coerceIn(MIN_CAPSULE_HEIGHT, MAX_CAPSULE_HEIGHT),
+                animationDurationMs = it.animationDurationMs
+                    .coerceIn(MIN_ANIMATION_DURATION_MS, MAX_ANIMATION_DURATION_MS),
+                animationElasticity = it.animationElasticity.coerceIn(0f, 1f),
             )
         }
         _settings.value = next
@@ -134,6 +195,14 @@ object DynamicIslandPreferences {
             .putString(KEY_POSITION, next.position.name)
             .putInt(KEY_OFFSET, next.edgeOffsetDp)
             .putBoolean(KEY_LYRICS, next.showLyrics)
+            .putFloat(KEY_CAL_OFFSET_X, next.calibrationOffsetXDp)
+            .putFloat(KEY_CAL_OFFSET_Y, next.calibrationOffsetYDp)
+            .putFloat(KEY_CAPSULE_WIDTH, next.capsuleWidthDp)
+            .putFloat(KEY_CAPSULE_HEIGHT, next.capsuleHeightDp)
+            .putBoolean(KEY_CUTOUT_SHAPE, next.cutoutShape)
+            .putInt(KEY_ANIMATION_DURATION, next.animationDurationMs)
+            .putFloat(KEY_ANIMATION_ELASTICITY, next.animationElasticity)
+            .putBoolean(KEY_REDUCE_ANIMATION, next.reduceAnimation)
             .apply()
     }
 
@@ -143,6 +212,16 @@ object DynamicIslandPreferences {
     const val MIN_SIZE = 0.85f
     const val MAX_SIZE = 1.30f
     const val MAX_OFFSET_DP = 160
+    const val MIN_CAL_OFFSET_X = -80f
+    const val MAX_CAL_OFFSET_X = 80f
+    const val MIN_CAL_OFFSET_Y = -10f
+    const val MAX_CAL_OFFSET_Y = 160f
+    const val MIN_CAPSULE_WIDTH = 110f
+    const val MAX_CAPSULE_WIDTH = 320f
+    const val MIN_CAPSULE_HEIGHT = 24f
+    const val MAX_CAPSULE_HEIGHT = 56f
+    const val MIN_ANIMATION_DURATION_MS = 150
+    const val MAX_ANIMATION_DURATION_MS = 900
 
     private const val DESIGN_REV = 3
     private const val LEGACY_DEFAULT_OFFSET_DP = 36
@@ -156,4 +235,12 @@ object DynamicIslandPreferences {
     private const val KEY_POSITION = "position"
     private const val KEY_OFFSET = "edge_offset_dp"
     private const val KEY_LYRICS = "show_lyrics"
+    private const val KEY_CAL_OFFSET_X = "calibration_offset_x_dp"
+    private const val KEY_CAL_OFFSET_Y = "calibration_offset_y_dp"
+    private const val KEY_CAPSULE_WIDTH = "capsule_width_dp"
+    private const val KEY_CAPSULE_HEIGHT = "capsule_height_dp"
+    private const val KEY_CUTOUT_SHAPE = "cutout_shape"
+    private const val KEY_ANIMATION_DURATION = "animation_duration_ms"
+    private const val KEY_ANIMATION_ELASTICITY = "animation_elasticity"
+    private const val KEY_REDUCE_ANIMATION = "reduce_animation"
 }

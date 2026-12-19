@@ -12,11 +12,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Dynamic Island only: the floating capsule above other apps. Asked
-         for in Settings when the island is turned on, never at launch, and
-         refusing it leaves the rest of the app fully usable. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -734,11 +729,26 @@
             </intent-filter>
         </service>
 
-        <!-- Dynamic Island overlay. Started only from the foreground when
-             enabled and permitted; not exported, nothing outside may drive it. -->
+        <!-- Dynamic Island accessibility service. Optional and off until the
+             listener turns the island on in Settings and enables it on the
+             system screen; refusing it leaves the rest of the app fully
+             usable. It exists only so the capsule can rest on the status
+             bar line over the camera cutout in an accessibility overlay
+             window. The configuration requests window state changes and
+             view clicks only, with window content retrieval disabled, so
+             the expanded island can fold when the listener taps elsewhere. -->
         <service
-            android:name=".island.DynamicIslandService"
-            android:exported="false" />
+            android:name=".island.DynamicIslandAccessibilityService"
+            android:exported="true"
+            android:label="@string/dynamic_island"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/dynamic_island_accessibility" />
+        </service>
 
         <!-- Optional notification access, granted only from the Dynamic
              Island's Settings section: when another app posts a notification
