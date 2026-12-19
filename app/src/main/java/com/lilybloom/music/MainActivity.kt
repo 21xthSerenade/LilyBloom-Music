@@ -139,6 +139,7 @@ import com.lilybloom.music.auth.SpotifyLoginScreen
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
+import com.lilybloom.music.island.DynamicIslandController
 import com.lilybloom.music.data.LocalMediaRepository
 import com.lilybloom.music.data.listentogether.JamInviteLink
 import com.lilybloom.music.data.listentogether.ListenTogether
@@ -480,6 +481,10 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // The Dynamic Island, when the listener has it on: started here, in
+        // the foreground, because a plain service cannot be launched from
+        // the background later. No-op when off or not permitted.
+        DynamicIslandController.ensureStarted(this)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()

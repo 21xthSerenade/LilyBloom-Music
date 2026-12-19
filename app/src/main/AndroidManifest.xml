@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Dynamic Island only: the floating capsule above other apps. Asked
+         for in Settings when the island is turned on, never at launch, and
+         refusing it leaves the rest of the app fully usable. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -721,6 +726,12 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Dynamic Island overlay. Started only from the foreground when
+             enabled and permitted; not exported, nothing outside may drive it. -->
+        <service
+            android:name=".island.DynamicIslandService"
+            android:exported="false" />
 
         <!-- The transport buttons. Reached only by this app's own PendingIntents. -->
         <receiver
