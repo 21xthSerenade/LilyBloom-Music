@@ -216,7 +216,7 @@ internal suspend fun exportLyricsVideo(
                 .setFrameRate(FRAME_RATE)
                 .setEffects(Effects(emptyList(), listOf(fit(width, height))))
                 .build()
-            return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, onProgress, bitrate)
+            return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, width, height, onProgress, bitrate)
         }
         for (url in urls.orEmpty()) {
             val item = EditedMediaItem.Builder(MediaItem.fromUri(url))
@@ -232,7 +232,7 @@ internal suspend fun exportLyricsVideo(
                 val repeats = ceil(lengthMs / length.toDouble()).toInt().coerceAtLeast(1)
                 EditedMediaItemSequence.Builder(List(repeats) { item }).build()
             }
-            if (transform(context, video, audio, overlay, out, onProgress, bitrate)) return true
+            if (transform(context, video, audio, overlay, out, width, height, onProgress, bitrate)) return true
         }
         return false
     }
@@ -404,6 +404,8 @@ private suspend fun transform(
     audio: ShareAudio?,
     overlay: BitmapOverlay,
     out: File,
+    width: Int,
+    height: Int,
     onProgress: ((Int) -> Unit)? = null,
     bitrate: Int = VIDEO_BITRATE,
 ): Boolean {
@@ -431,10 +433,43 @@ private suspend fun transform(
     }
     // The card goes on over the whole composition, so its clock is the
     // video's own — the same however many times the cover has looped.
+    // The card over the whole frame, then a final presentation at exactly
+    // the picked ratio, so the encoded frame is the preview's shape.
     val composition = Composition.Builder(sequences)
-        .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay)))))
+        .setEffects(
+            Effects(
+                emptyList(),
+                listOf(
+                    OverlayEffect(listOf(overlay)),
+                    Presentation.createForWidthAndHeight(
+                        width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
+                    ),
+                ),
+            ),
+        )
         .build()
 
+    // Portrait frames encoded as portrait, upright in the file itself;
+    // Media3's default stores them landscape with a rotation flag that some
+    // players ignore, showing the video sideways. An encoder that refuses
+    // true portrait falls back to that default instead of failing.
+    if (runTransform(context, composition, songFactory, out, true, onProgress, bitrate)) {
+        return true
+    }
+    return height > width &&
+        runTransform(context, composition, songFactory, out, false, onProgress, bitrate)
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private suspend fun runTransform(
+    context: Context,
+    composition: Composition,
+    songFactory: MediaSource.Factory,
+    out: File,
+    portraitEncoding: Boolean,
+    onProgress: ((Int) -> Unit)?,
+    bitrate: Int,
+): Boolean {
     return withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val progressHolder = ProgressHolder()
@@ -460,6 +495,7 @@ private suspend fun transform(
             }
 
             val transformer = Transformer.Builder(context)
+                .setPortraitEncodingEnabled(portraitEncoding)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .setAssetLoaderFactory(
