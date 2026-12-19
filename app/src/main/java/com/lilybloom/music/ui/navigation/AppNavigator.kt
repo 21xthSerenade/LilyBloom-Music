@@ -3,6 +3,7 @@ package com.lilybloom.music.ui.navigation
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.lilybloom.music.data.model.HomeShelf
+import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.screens.SettingsCategory
 import com.lilybloom.music.ui.screens.SettingsChoiceKind
 
@@ -24,6 +25,9 @@ sealed interface AppRoute {
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
+
+    /** The song poster editor, seeded with the playing song when opened from the player. */
+    data class Poster(val seed: Song? = null) : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute

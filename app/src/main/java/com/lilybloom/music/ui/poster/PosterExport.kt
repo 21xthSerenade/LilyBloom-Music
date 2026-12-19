@@ -1,0 +1,634 @@
+package com.lilybloom.music.ui.poster
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Clock
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultAssetLoaderFactory
+import androidx.media3.transformer.DefaultDecoderFactory
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.playback.AudioCache
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
+import java.util.Locale
+import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+
+/**
+ * Getting a finished poster out of the app: a still image, a moving photo
+ * (animated GIF), or a video with the song on it. The video path follows the
+ * lyrics share's Media3 Transformer pattern: a base sequence (the user's
+ * video, or the poster's background held still), the cards and person drawn
+ * over every frame by a [BitmapOverlay], and the song's audio clipped to the
+ * stretch the user chose. The user picks quality, length and frame rate;
+ * nothing here caps them, and progress is the exporter's own.
+ */
+
+internal data class PosterExportResult(
+    val file: File,
+    val mimeType: String,
+    /** False when song audio was asked for but could not be had. */
+    val audioIncluded: Boolean = true,
+)
+
+private const val SHARE_FOLDER = "shared"
+
+/** The still poster at the chosen quality, written to the share folder. */
+internal suspend fun exportPosterImage(
+    context: Context,
+    renderer: PosterRenderer,
+    ratio: PosterRatio,
+    shortSide: Int,
+): PosterExportResult? = withContext(Dispatchers.Default) {
+    runCatching {
+        val (w, h) = ratio.size(shortSide)
+        val bitmap = renderer.render(w, h, timeSeconds = 0f)
+        val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
+        val file = File(folder, "poster.png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        PosterExportResult(file, "image/png")
+    }.getOrNull()
+}
+
+/**
+ * The moving photo: an animated GIF of the poster's own animation. GIF is
+ * what every gallery and chat app plays inline; it is capped at a 540 short
+ * side and 12 frames a second because that is what the format carries well,
+ * and the export says so by its size rather than pretending otherwise.
+ */
+internal suspend fun exportPosterMoving(
+    context: Context,
+    renderer: PosterRenderer,
+    ratio: PosterRatio,
+    durationSeconds: Int,
+    onProgress: (Int) -> Unit,
+): PosterExportResult? = withContext(Dispatchers.Default) {
+    runCatching {
+        val (w, h) = ratio.size(540)
+        val fps = 12
+        val frames = durationSeconds * fps
+        val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
+        val file = File(folder, "poster.gif")
+        file.outputStream().buffered().use { out ->
+            val gif = GifWriter(out, w, h)
+            gif.writeHeader()
+            for (frame in 0 until frames) {
+                val bitmap = renderer.render(w, h, timeSeconds = frame.toFloat() / fps)
+                gif.writeFrame(bitmap, delayCentiseconds = 100 / fps)
+                onProgress(((frame + 1) * 100) / frames)
+            }
+            gif.writeTrailer()
+        }
+        PosterExportResult(file, "image/gif")
+    }.getOrNull()
+}
+
+/**
+ * The poster as a video. [userVideo] plays behind the cards when given;
+ * otherwise the poster's background is held still and the cards and person
+ * move over it. [song] supplies the audio from [audioStartMs] unless
+ * [silent]; a song whose audio cannot be reached exports silent and says so
+ * in the result instead of failing the whole export.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal suspend fun exportPosterVideo(
+    context: Context,
+    renderer: PosterRenderer,
+    ratio: PosterRatio,
+    shortSide: Int,
+    durationSeconds: Int,
+    frameRate: Int,
+    userVideo: Uri?,
+    userVideoDurationMs: Long,
+    song: Song?,
+    silent: Boolean,
+    audioStartMs: Long,
+    onProgress: (Int) -> Unit,
+): PosterExportResult? {
+    val (width, height) = ratio.size(shortSide)
+    val durationMs = durationSeconds * 1000L
+    val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
+    val out = File(folder, "poster.mp4")
+
+    val baseSequence: EditedMediaItemSequence = if (userVideo != null) {
+        // The user's clip, cut or repeated to the chosen length, muted: the
+        // song (or silence) is the poster's sound, never the clip's own.
+        val clipMs = if (userVideoDurationMs > 0) minOf(userVideoDurationMs, durationMs) else durationMs
+        val repeats = if (userVideoDurationMs > 0 && userVideoDurationMs < durationMs) {
+            ((durationMs + userVideoDurationMs - 1) / userVideoDurationMs).toInt()
+        } else {
+            1
+        }
+        val items = List(repeats) { index ->
+            val start = 0L
+            val end = if (index == repeats - 1) {
+                minOf(clipMs, durationMs - userVideoDurationMs * (repeats - 1))
+            } else {
+                clipMs
+            }
+            EditedMediaItem.Builder(
+                MediaItem.Builder()
+                    .setUri(userVideo)
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(start)
+                            .setEndPositionMs(end.coerceAtLeast(1L))
+                            .build(),
+                    )
+                    .build(),
+            )
+                .setFrameRate(frameRate)
+                .setRemoveAudio(true)
+                .setEffects(
+                    Effects(
+                        emptyList(),
+                        listOf(
+                            Presentation.createForWidthAndHeight(
+                                width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
+                            ),
+                        ),
+                    ),
+                )
+                .build()
+        }
+        EditedMediaItemSequence.Builder(items).build()
+    } else {
+        val backdrop = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(folder, "poster-backdrop.png")
+                val picture = renderer.render(width, height, mode = PosterRenderer.Mode.BACKGROUND)
+                file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                file
+            }.getOrNull()
+        } ?: return null
+        val still = EditedMediaItem.Builder(
+            MediaItem.Builder()
+                .setUri(Uri.fromFile(backdrop))
+                .setMimeType(MimeTypes.IMAGE_PNG)
+                .setImageDurationMs(durationMs)
+                .build(),
+        )
+            .setFrameRate(frameRate)
+            .setEffects(
+                Effects(
+                    emptyList(),
+                    listOf(
+                        Presentation.createForWidthAndHeight(
+                            width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
+                        ),
+                    ),
+                ),
+            )
+            .build()
+        EditedMediaItemSequence.Builder(still).build()
+    }
+
+    val audio = if (!silent && song != null) posterAudioFor(song) else null
+    val overlay = PosterOverlay(renderer, width, height)
+
+    suspend fun attempt(withAudio: Boolean): Boolean {
+        val sequences = mutableListOf(baseSequence)
+        var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
+        if (withAudio) {
+            val source = audio ?: return false
+            val item = EditedMediaItem.Builder(
+                MediaItem.Builder()
+                    .setUri(source.uri)
+                    .setTag(PosterSongAudio)
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(audioStartMs)
+                            .setEndPositionMs(audioStartMs + durationMs)
+                            .build(),
+                    )
+                    .build(),
+            )
+                .setRemoveVideo(true)
+                .build()
+            sequences += EditedMediaItemSequence.Builder(item).build()
+            source.factory?.let { songFactory = DefaultMediaSourceFactory(it) }
+        }
+        val composition = Composition.Builder(sequences)
+            .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay)))))
+            .build()
+        return transformPoster(context, composition, songFactory, out, shortSide, onProgress)
+    }
+
+    if (audio != null && attempt(withAudio = true)) {
+        return PosterExportResult(out, "video/mp4", audioIncluded = true)
+    }
+    return if (attempt(withAudio = false)) {
+        PosterExportResult(out, "video/mp4", audioIncluded = silent || song == null)
+    } else {
+        null
+    }
+}
+
+/** The cards and person over every frame, on the video's own clock. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private class PosterOverlay(
+    private val renderer: PosterRenderer,
+    width: Int,
+    height: Int,
+) : BitmapOverlay() {
+    private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private var drawnAtUs = Long.MIN_VALUE
+
+    override fun getBitmap(presentationTimeUs: Long): Bitmap {
+        // Redrawn at most every 1/60s of poster time; the overlay uploads on
+        // generation change, so an unchanged bitmap costs nothing.
+        if (presentationTimeUs - drawnAtUs >= 16_000L || drawnAtUs == Long.MIN_VALUE) {
+            renderer.renderInto(bitmap, presentationTimeUs / 1_000_000f, PosterRenderer.Mode.OVERLAY)
+            drawnAtUs = presentationTimeUs
+        }
+        return bitmap
+    }
+}
+
+/** Marks the song's own items for [PosterRoutingSourceFactory]. */
+private object PosterSongAudio
+
+private class PosterAudio(val factory: DataSource.Factory?, val uri: Uri)
+
+/**
+ * Where the first song's audio is read from: a device file directly, a
+ * YouTube track through the same Opus share source the lyrics video cuts
+ * from. Addon and JioSaavn rows carry no plain YouTube id and get no audio
+ * here rather than a wrong recording; the export then says it is silent.
+ */
+private fun posterAudioFor(song: Song): PosterAudio? {
+    song.localUri?.let { return PosterAudio(null, Uri.parse(it)) }
+    val id = song.videoId
+    if (id.isBlank() || id.contains("://") || id.contains(':')) return null
+    val (factory, uri) = AudioCache.opusShareSource(id) ?: return null
+    return PosterAudio(factory, uri)
+}
+
+/** The song's items through its own chain, everything else through a plain one. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private class PosterRoutingSourceFactory(
+    private val plain: MediaSource.Factory,
+    private val song: MediaSource.Factory,
+) : MediaSource.Factory {
+    override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory = apply {
+        plain.setDrmSessionManagerProvider(provider)
+        song.setDrmSessionManagerProvider(provider)
+    }
+
+    override fun setLoadErrorHandlingPolicy(policy: LoadErrorHandlingPolicy): MediaSource.Factory = apply {
+        plain.setLoadErrorHandlingPolicy(policy)
+        song.setLoadErrorHandlingPolicy(policy)
+    }
+
+    override fun getSupportedTypes(): IntArray = plain.supportedTypes
+
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource =
+        if (mediaItem.localConfiguration?.tag === PosterSongAudio) song.createMediaSource(mediaItem)
+        else plain.createMediaSource(mediaItem)
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private suspend fun transformPoster(
+    context: Context,
+    composition: Composition,
+    songFactory: MediaSource.Factory,
+    out: File,
+    shortSide: Int,
+    onProgress: (Int) -> Unit,
+): Boolean = withContext(Dispatchers.Main) {
+    suspendCancellableCoroutine { continuation ->
+        val progressHolder = ProgressHolder()
+        val handler = Handler(Looper.getMainLooper())
+        var lastProgress = -1
+        var transformerRef: Transformer? = null
+        val progressRunnable = object : Runnable {
+            override fun run() {
+                if (!continuation.isActive) return
+                val transformer = transformerRef
+                if (transformer != null) {
+                    val state = transformer.getProgress(progressHolder)
+                    if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        val progress = progressHolder.progress
+                        if (progress != lastProgress) {
+                            lastProgress = progress
+                            onProgress(progress)
+                        }
+                    }
+                }
+                handler.postDelayed(this, 120)
+            }
+        }
+        val transformer = Transformer.Builder(context)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .setAssetLoaderFactory(
+                DefaultAssetLoaderFactory(
+                    context,
+                    DefaultDecoderFactory.Builder(context).build(),
+                    Clock.DEFAULT,
+                    PosterRoutingSourceFactory(DefaultMediaSourceFactory(context), songFactory),
+                    DataSourceBitmapLoader(context),
+                ),
+            )
+            .setEncoderFactory(
+                DefaultEncoderFactory.Builder(context)
+                    .setRequestedVideoEncoderSettings(
+                        VideoEncoderSettings.Builder()
+                            .setBitrate(if (shortSide >= 1080) 12_000_000 else 7_000_000)
+                            .build(),
+                    )
+                    .build(),
+            )
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    handler.removeCallbacks(progressRunnable)
+                    onProgress(100)
+                    if (continuation.isActive) continuation.resume(true)
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException,
+                ) {
+                    handler.removeCallbacks(progressRunnable)
+                    if (continuation.isActive) continuation.resume(false)
+                }
+            })
+            .build()
+        transformerRef = transformer
+        out.delete()
+        transformer.start(composition, out.path)
+        handler.post(progressRunnable)
+        continuation.invokeOnCancellation {
+            handler.removeCallbacks(progressRunnable)
+            Handler(Looper.getMainLooper()).post { transformer.cancel() }
+        }
+    }
+}
+
+// ---- Handing the file out ---------------------------------------------------
+
+/** Copies an exported poster into Pictures or Movies, where galleries look. */
+internal suspend fun savePosterToGallery(
+    context: Context,
+    result: PosterExportResult,
+    label: String,
+): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val isVideo = result.mimeType.startsWith("video/")
+        val extension = when (result.mimeType) {
+            "image/gif" -> "gif"
+            "video/mp4" -> "mp4"
+            else -> "png"
+        }
+        val name = "lilybloom-poster-${label.replace(' ', '-').lowercase(Locale.ROOT)}.$extension"
+        val collection = if (isVideo) {
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        } else {
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        }
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, result.mimeType)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val folder = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+                put(MediaStore.Images.Media.RELATIVE_PATH, "$folder/LilyBloom Music")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val uri = resolver.insert(collection, values) ?: error("no row")
+        try {
+            val written = resolver.openOutputStream(uri)?.use { sink ->
+                result.file.inputStream().use { it.copyTo(sink) }
+            } ?: error("no stream")
+            check(written == result.file.length()) { "short write" }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+                    null,
+                    null,
+                )
+            }
+        } catch (e: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw e
+        }
+        true
+    }.getOrDefault(false)
+}
+
+private fun posterShareUri(context: Context, result: PosterExportResult): Uri? = runCatching {
+    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", result.file)
+}.getOrNull()
+
+/** The system share sheet, for any app that takes the poster's type. */
+internal fun sharePoster(context: Context, result: PosterExportResult, chooserTitle: String): Boolean {
+    val uri = posterShareUri(context, result) ?: return false
+    val send = Intent(Intent.ACTION_SEND)
+        .setType(result.mimeType)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return runCatching {
+        context.startActivity(Intent.createChooser(send, chooserTitle))
+        true
+    }.getOrDefault(false)
+}
+
+/**
+ * Straight into Instagram's story composer when Instagram is installed;
+ * the plain share sheet when it is not, so the button never dead-ends.
+ */
+internal fun sharePosterToInstagramStory(
+    context: Context,
+    result: PosterExportResult,
+    chooserTitle: String,
+): Boolean {
+    val uri = posterShareUri(context, result) ?: return false
+    val story = Intent("com.instagram.share.ADD_TO_STORY")
+        .setType(result.mimeType)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val resolved = runCatching {
+        context.packageManager.resolveActivity(story, 0)
+    }.getOrNull()
+    if (resolved == null) return sharePoster(context, result, chooserTitle)
+    return runCatching {
+        context.startActivity(story)
+        true
+    }.getOrDefault(false) || sharePoster(context, result, chooserTitle)
+}
+
+// ---- Animated GIF -----------------------------------------------------------
+
+/**
+ * A small GIF89a writer: 3-3-2 colour, LZW, looping forever. Written here
+ * rather than pulled in as a dependency, since the moving photo is the only
+ * place the app encodes a GIF.
+ */
+private class GifWriter(
+    private val out: OutputStream,
+    private val width: Int,
+    private val height: Int,
+) {
+    fun writeHeader() {
+        out.write("GIF89a".toByteArray(Charsets.US_ASCII))
+        writeShort(width)
+        writeShort(height)
+        out.write(0xF7) // global colour table, 8-bit colour resolution, 256 entries
+        out.write(0) // background colour index
+        out.write(0) // pixel aspect ratio
+        for (i in 0 until 256) {
+            val r = ((i shr 5) and 0x07) * 255 / 7
+            val g = ((i shr 2) and 0x07) * 255 / 7
+            val b = (i and 0x03) * 255 / 3
+            out.write(r)
+            out.write(g)
+            out.write(b)
+        }
+        // NETSCAPE2.0 loop extension, forever.
+        out.write(0x21)
+        out.write(0xFF)
+        out.write(11)
+        out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
+        out.write(3)
+        out.write(1)
+        writeShort(0)
+        out.write(0)
+    }
+
+    fun writeFrame(bitmap: Bitmap, delayCentiseconds: Int) {
+        // Graphics control extension: disposal 1 (leave in place), the delay.
+        out.write(0x21)
+        out.write(0xF9)
+        out.write(4)
+        out.write(0x04)
+        writeShort(delayCentiseconds)
+        out.write(0)
+        out.write(0)
+        // Image descriptor.
+        out.write(0x2C)
+        writeShort(0)
+        writeShort(0)
+        writeShort(width)
+        writeShort(height)
+        out.write(0)
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val indices = ByteArray(pixels.size)
+        for (i in pixels.indices) {
+            val colour = pixels[i]
+            indices[i] = (((Color.red(colour) shr 5) shl 5) or
+                ((Color.green(colour) shr 5) shl 2) or
+                (Color.blue(colour) shr 6)).toByte()
+        }
+        out.write(8) // LZW minimum code size
+        val compressed = lzwCompress(indices)
+        var offset = 0
+        while (offset < compressed.size) {
+            val block = minOf(255, compressed.size - offset)
+            out.write(block)
+            out.write(compressed, offset, block)
+            offset += block
+        }
+        out.write(0)
+    }
+
+    fun writeTrailer() {
+        out.write(0x3B)
+        out.flush()
+    }
+
+    private fun writeShort(value: Int) {
+        out.write(value and 0xFF)
+        out.write((value shr 8) and 0xFF)
+    }
+
+    private fun lzwCompress(indices: ByteArray): ByteArray {
+        val clearCode = 256
+        val endCode = 257
+        val output = ByteArrayOutputStream()
+        var bitBuffer = 0
+        var bitCount = 0
+        var codeSize = 9
+        var nextCode = 258
+        val table = HashMap<Int, Int>()
+
+        fun emit(code: Int) {
+            bitBuffer = bitBuffer or (code shl bitCount)
+            bitCount += codeSize
+            while (bitCount >= 8) {
+                output.write(bitBuffer and 0xFF)
+                bitBuffer = bitBuffer ushr 8
+                bitCount -= 8
+            }
+        }
+
+        emit(clearCode)
+        if (indices.isEmpty()) {
+            emit(endCode)
+        } else {
+            var prefix = indices[0].toInt() and 0xFF
+            for (i in 1 until indices.size) {
+                val next = indices[i].toInt() and 0xFF
+                val key = (prefix shl 8) or next
+                val existing = table[key]
+                if (existing != null) {
+                    prefix = existing
+                } else {
+                    emit(prefix)
+                    if (nextCode < 4096) {
+                        table[key] = nextCode++
+                        if (nextCode > (1 shl codeSize) && codeSize < 12) codeSize++
+                    } else {
+                        emit(clearCode)
+                        table.clear()
+                        codeSize = 9
+                        nextCode = 258
+                    }
+                    prefix = next
+                }
+            }
+            emit(prefix)
+            emit(endCode)
+        }
+        if (bitCount > 0) output.write(bitBuffer and 0xFF)
+        return output.toByteArray()
+    }
+}
