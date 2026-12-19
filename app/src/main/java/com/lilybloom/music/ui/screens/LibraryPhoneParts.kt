@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
@@ -108,6 +109,12 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             icon = Icons.Rounded.PhotoLibrary,
         ),
         link(
+            stringResource(R.string.lyric_video_title),
+            stringResource(R.string.lyric_video_library_subtitle),
+            LYRIC_VIDEO_BROWSE_ID,
+            icon = Icons.Rounded.Movie,
+        ),
+        link(
             stringResource(R.string.history),
             stringResource(R.string.listening_history),
             HISTORY_BROWSE_ID,
@@ -183,6 +190,9 @@ const val HISTORY_BROWSE_ID = "app:history"
 
 /** The Library tile that opens the song poster editor; handled by the app, not a browse page. */
 const val POSTER_BROWSE_ID = "app:poster"
+
+/** The Library tile that opens the lyric video studio; handled by the app, not a browse page. */
+const val LYRIC_VIDEO_BROWSE_ID = "app:lyric-video"
 
 /** The Cached songs folder's page id — one of the `local:` device folders. */
 const val CACHE_FOLDER_BROWSE_ID = "local:cache"

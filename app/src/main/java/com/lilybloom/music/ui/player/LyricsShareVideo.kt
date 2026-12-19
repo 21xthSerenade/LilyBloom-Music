@@ -91,7 +91,11 @@ internal class LineWindow(val line: Int, val fromUs: Long, val toUs: Long)
  * lyrics). Lines that run on from each other share one stretch, so a verse
  * plays as one take; a skip ("(...)" on the card) cuts straight to the next.
  */
-internal fun shareTimeline(lines: List<LyricsShareLine>): ShareTimeline? {
+internal fun shareTimeline(
+    lines: List<LyricsShareLine>,
+    /** The safety stop; the lyric video studio lifts it, its length is chosen. */
+    maxMs: Long = MAX_SHARE_MS,
+): ShareTimeline? {
     val segments = mutableListOf<Pair<Long, Long>>()
     val windows = mutableListOf<LineWindow>()
     var cursor = 0L
@@ -109,7 +113,7 @@ internal fun shareTimeline(lines: List<LyricsShareLine>): ShareTimeline? {
         // video while still on the card). The card's character budget bounds
         // the words, not the time, and picks spread across a song each bring
         // up to 20s of break, so without one a 60 fps export could run on.
-        val room = MAX_SHARE_MS - cursor
+        val room = maxMs - cursor
         if (room <= MIN_LINE_MS) return@forEachIndexed
         val end = minOf(rawEnd, start + room)
         if (end - start < MIN_LINE_MS) return@forEachIndexed
@@ -171,15 +175,25 @@ internal suspend fun exportLyricsVideo(
     fileName: String = VIDEO_FILE_NAME,
     /** Told whether the song itself made it in, so silence is never a surprise. */
     onAudioUsed: ((Boolean) -> Unit)? = null,
+    /** Frames per second; the lyric video studio offers 24 to 120, ungated. */
+    frameRate: Int = FRAME_RATE,
+    /**
+     * The stretches that play, when the caller has already settled them (the
+     * lyric video studio trims or holds its passage to a chosen length).
+     * Null builds the timeline from the request's lines as before.
+     */
+    timelineOverride: ShareTimeline? = null,
+    /** How long an unsynced still is held, when the caller chose a length. */
+    lengthOverrideMs: Long? = null,
 ): File? {
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, fileName)
-    val timeline = shareTimeline(request.lines)
+    val timeline = timelineOverride ?: shareTimeline(request.lines)
     // H.264 wants even sides; the card's height is whatever its lines came to.
     val width = painter.width and 1.inv()
     val height = painter.height and 1.inv()
     val overlay = SyncedOverlay(painter, timeline, width, height)
-    val lengthMs = timeline?.durationMs ?: MIN_LENGTH_MS
+    val lengthMs = timeline?.durationMs ?: lengthOverrideMs ?: MIN_LENGTH_MS
 
     // The still backdrop, as an image the export can hold for the video's length.
     val backdrop = if (clip == null) {
@@ -213,14 +227,14 @@ internal suspend fun exportLyricsVideo(
                     .setImageDurationMs(lengthMs)
                     .build(),
             )
-                .setFrameRate(FRAME_RATE)
+                .setFrameRate(frameRate)
                 .setEffects(Effects(emptyList(), listOf(fit(width, height))))
                 .build()
             return transform(context, EditedMediaItemSequence.Builder(still).build(), audio, overlay, out, width, height, onProgress, bitrate)
         }
         for (url in urls.orEmpty()) {
             val item = EditedMediaItem.Builder(MediaItem.fromUri(url))
-                .setFrameRate(FRAME_RATE)
+                .setFrameRate(frameRate)
                 .setRemoveAudio(true)
                 .setEffects(clipEffects(width, height))
                 .build()

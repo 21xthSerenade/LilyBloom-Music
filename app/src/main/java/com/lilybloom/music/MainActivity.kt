@@ -212,6 +212,7 @@ import com.lilybloom.music.ui.screens.SPOTIFY_BROWSE_ID
 import com.lilybloom.music.ui.screens.libraryLinks
 import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.lilybloom.music.ui.screens.HISTORY_BROWSE_ID
+import com.lilybloom.music.ui.screens.LYRIC_VIDEO_BROWSE_ID
 import com.lilybloom.music.ui.screens.POSTER_BROWSE_ID
 import com.lilybloom.music.ui.screens.ListenTogetherScreen
 import com.lilybloom.music.ui.screens.PartyServerEditor
@@ -2413,6 +2414,26 @@ private fun LilyBloomApp(
         }
         viewModel.setSearchSource(source)
     }
+    // The lyric video studio for a song, shared by the player's menu and
+    // the Library tile: the lyrics are fetched as it opens, with the
+    // passage being sung already picked and every line listed to change
+    // the pick. No lyrics, no studio, and the toast says so.
+    val openLyricVideoStudio: (Song) -> Unit = { song ->
+        val durationMs = controller?.duration?.takeIf { it > 0L } ?: 0L
+        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        scope.launch {
+            val studio = lyricVideoRequestFor(context, song, durationMs, positionMs)
+            if (studio != null) {
+                lyricVideoStudio = studio
+            } else {
+                Toast.makeText(
+                    context,
+                    R.string.dynamic_island_no_lyrics,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
     // Shared by the Library tab itself and by a shelf's "Show all" page, so a
     // card opens the same way from either.
     val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
@@ -2424,6 +2445,22 @@ private fun LilyBloomApp(
             if (id == POSTER_BROWSE_ID) {
                 navigator.push(AppRoute.Poster(player.song))
                 viewModel.loadHistory()
+                return@let
+            }
+            if (id == LYRIC_VIDEO_BROWSE_ID) {
+                // Seeded with the playing song, like the poster tile; with
+                // nothing playing there is no song to stage, and the toast
+                // says what to do instead of opening an empty studio.
+                val song = player.song
+                if (song != null) {
+                    openLyricVideoStudio(song)
+                } else {
+                    Toast.makeText(
+                        context,
+                        R.string.lyric_video_library_no_song,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
                 return@let
             }
             if (id == HISTORY_BROWSE_ID) {
@@ -5195,22 +5232,7 @@ private fun LilyBloomApp(
                 onOpenLyricVideo = if (fromPlayer && !fromQueue) {
                     {
                         songActions = null
-                        val durationMs = controller?.duration?.takeIf { it > 0L } ?: 0L
-                        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-                        scope.launch {
-                            val studio = lyricVideoRequestFor(
-                                context, song, durationMs, positionMs,
-                            )
-                            if (studio != null) {
-                                lyricVideoStudio = studio
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    R.string.dynamic_island_no_lyrics,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        }
+                        openLyricVideoStudio(song)
                     }
                 } else {
                     null
