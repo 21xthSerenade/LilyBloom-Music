@@ -637,10 +637,10 @@ internal class PosterRenderer(
             val waist = r * 0.16f
             val star = Path().apply {
                 moveTo(x, y - r)
-                quadraticBezierTo(x + waist, y - waist, x + r, y)
-                quadraticBezierTo(x + waist, y + waist, x, y + r)
-                quadraticBezierTo(x - waist, y + waist, x - r, y)
-                quadraticBezierTo(x - waist, y - waist, x, y - r)
+                quadTo(x + waist, y - waist, x + r, y)
+                quadTo(x + waist, y + waist, x, y + r)
+                quadTo(x - waist, y + waist, x - r, y)
+                quadTo(x - waist, y - waist, x, y - r)
                 close()
             }
             canvas.drawPath(star, paint)

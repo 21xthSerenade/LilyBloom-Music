@@ -527,7 +527,7 @@ private suspend fun runTransform(
                         exportException: ExportException,
                     ) {
                         handler.removeCallbacks(progressRunnable)
-                        Log.w(TAG, "lyrics video export failed (audio=${audio != null})", exportException)
+                        Log.w(TAG, "lyrics video export failed", exportException)
                         if (cont.isActive) cont.resume(false)
                     }
                 })
