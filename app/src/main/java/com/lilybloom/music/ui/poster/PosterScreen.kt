@@ -8,7 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -85,6 +88,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.YtMusicRepository
@@ -149,6 +154,13 @@ internal fun PosterScreen(
     // the person is never drawn twice.
     var backgroundPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var cardTransforms by remember { mutableStateOf<Map<String, PosterCardTransform>>(emptyMap()) }
+    // The one song card the card style tab is editing, by video id.
+    var editingCardId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(selected.map { it.videoId }) {
+        if (selected.none { it.videoId == editingCardId }) {
+            editingCardId = selected.firstOrNull()?.videoId
+        }
+    }
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var videoInfo by remember { mutableStateOf<PosterVideoInfo?>(null) }
@@ -376,6 +388,8 @@ internal fun PosterScreen(
                             customGradient = design.customGradient,
                             backgroundBlur = design.backgroundBlur,
                             backgroundBrightness = design.backgroundBrightness,
+                            customGradientAngle = design.customGradientAngle,
+                            effectIntensity = design.effectIntensity,
                         )
                         cardTransforms = emptyMap()
                     },
@@ -465,23 +479,17 @@ internal fun PosterScreen(
                     }
                 },
             )
-            PosterTab.CARD_STYLE -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChoiceList(
-                options = listOf(
-                    PosterCardStyle.PLAYER to R.string.poster_card_style_player,
-                    PosterCardStyle.GLASS to R.string.poster_card_style_glass,
-                    PosterCardStyle.SOLID to R.string.poster_card_style_solid,
-                    PosterCardStyle.OUTLINE to R.string.poster_card_style_outline,
-                    PosterCardStyle.MINIMAL to R.string.poster_card_style_minimal,
-                ),
-                selected = design.cardStyle,
-                ) { design = design.copy(cardStyle = it) }
-                ActionChip(
-                    icon = Icons.Rounded.RestartAlt,
-                    label = stringResource(R.string.poster_reset_cards),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { cardTransforms = emptyMap() }
-            }
+            PosterTab.CARD_STYLE -> CardStyleTab(
+                songs = selected,
+                editingCardId = editingCardId,
+                cardStyle = design.cardStyle,
+                cardTransforms = cardTransforms,
+                onEditingCardChange = { editingCardId = it },
+                onCardTransform = { videoId, transform ->
+                    cardTransforms = cardTransforms + (videoId to transform)
+                },
+                onResetAllCards = { cardTransforms = emptyMap() },
+            )
             PosterTab.BACKGROUND -> BackgroundTab(
                 design = design,
                 hasBackgroundPhoto = backgroundPhoto != null,
@@ -501,9 +509,18 @@ internal fun PosterScreen(
                         PosterEffect.VIGNETTE to R.string.poster_effect_vignette,
                         PosterEffect.GLOW to R.string.poster_effect_glow,
                         PosterEffect.SPARKLES to R.string.poster_effect_sparkles,
+                        PosterEffect.SHIMMER to R.string.poster_effect_shimmer,
+                        PosterEffect.BOKEH to R.string.poster_effect_bokeh,
                     ),
                     selected = design.effect,
                 ) { design = design.copy(effect = it) }
+                if (design.effect != PosterEffect.NONE) {
+                    SliderRow(
+                        label = stringResource(R.string.poster_effect_intensity),
+                        value = design.effectIntensity,
+                        valueRange = 0f..1f,
+                    ) { design = design.copy(effectIntensity = it) }
+                }
                 SwitchRow(
                     label = stringResource(R.string.poster_watermark),
                     checked = watermark,
@@ -899,6 +916,9 @@ private fun BackgroundTab(
                 PosterBackground.GRADIENT to R.string.poster_bg_gradient,
                 PosterBackground.MESH to R.string.poster_bg_mesh,
                 PosterBackground.BLURRED_ARTWORK to R.string.poster_bg_blur,
+                PosterBackground.AURORA to R.string.poster_bg_aurora,
+                PosterBackground.SUNSET to R.string.poster_bg_sunset,
+                PosterBackground.NOIR to R.string.poster_bg_noir,
                 PosterBackground.DARK to R.string.poster_bg_dark,
                 PosterBackground.LIGHT to R.string.poster_bg_light,
                 PosterBackground.PHOTO to R.string.poster_bg_photo,
@@ -951,6 +971,13 @@ private fun BackgroundTab(
                 label = stringResource(R.string.poster_bg_custom_gradient),
                 checked = design.customGradient,
             ) { onDesignChange(design.copy(customGradient = it)) }
+            if (design.customGradient) {
+                SliderRow(
+                    label = stringResource(R.string.poster_bg_gradient_angle),
+                    value = design.customGradientAngle,
+                    valueRange = 0f..360f,
+                ) { onDesignChange(design.copy(customGradientAngle = it)) }
+            }
         }
         ActionChip(
             icon = Icons.Rounded.Wallpaper,
@@ -997,7 +1024,258 @@ private val POSTER_CUSTOM_COLORS = listOf(
     0xFF6E2434.toInt(),
     0xFF274156.toInt(),
     0xFF4A3B12.toInt(),
+    0xFF2E1A47.toInt(),
+    0xFF0F2E3D.toInt(),
+    0xFF3D2C1E.toInt(),
+    0xFF40222E.toInt(),
+    0xFF17352B.toInt(),
+    0xFF232946.toInt(),
 )
+
+/**
+ * The card style tab edits one song card at a time. The card at the top
+ * names the song being edited; tapping it opens the picker, and every
+ * control below then belongs to that card alone.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CardStyleTab(
+    songs: List<Song>,
+    editingCardId: String?,
+    cardStyle: PosterCardStyle,
+    cardTransforms: Map<String, PosterCardTransform>,
+    onEditingCardChange: (String) -> Unit,
+    onCardTransform: (String, PosterCardTransform) -> Unit,
+    onResetAllCards: () -> Unit,
+) {
+    var pickerOpen by remember { mutableStateOf(false) }
+    val editing = songs.firstOrNull { it.videoId == editingCardId } ?: songs.firstOrNull()
+    if (editing == null) {
+        Text(
+            stringResource(R.string.poster_need_song),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val transform = cardTransforms[editing.videoId] ?: PosterCardTransform()
+    fun update(next: PosterCardTransform) = onCardTransform(editing.videoId, next)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(16.dp),
+                )
+                .clickable { pickerOpen = true }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AsyncImage(
+                model = editing.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    editing.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    editing.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.poster_select_song_card),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        ChoiceList(
+            options = listOf(
+                PosterCardStyle.PLAYER to R.string.poster_card_style_player,
+                PosterCardStyle.GLASS to R.string.poster_card_style_glass,
+                PosterCardStyle.SOLID to R.string.poster_card_style_solid,
+                PosterCardStyle.OUTLINE to R.string.poster_card_style_outline,
+                PosterCardStyle.MINIMAL to R.string.poster_card_style_minimal,
+            ),
+            selected = transform.style ?: cardStyle,
+        ) { update(transform.copy(style = it)) }
+        SliderRow(
+            label = stringResource(R.string.poster_card_offset_x),
+            value = transform.offsetX,
+            valueRange = -0.65f..0.65f,
+        ) { update(transform.copy(offsetX = it)) }
+        SliderRow(
+            label = stringResource(R.string.poster_card_offset_y),
+            value = transform.offsetY,
+            valueRange = -0.65f..0.65f,
+        ) { update(transform.copy(offsetY = it)) }
+        SliderRow(
+            label = stringResource(R.string.poster_size),
+            value = transform.scale,
+            valueRange = 0.45f..2.2f,
+        ) { update(transform.copy(scale = it)) }
+        SliderRow(
+            label = stringResource(R.string.poster_card_angle),
+            value = transform.rotation,
+            valueRange = -60f..60f,
+        ) { update(transform.copy(rotation = it)) }
+        SliderRow(
+            label = stringResource(R.string.poster_card_angle_3d),
+            value = transform.tilt3d,
+            valueRange = -35f..35f,
+        ) { update(transform.copy(tilt3d = it)) }
+        SectionLabel(stringResource(R.string.poster_card_layer))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(
+                label = stringResource(R.string.poster_card_behind_photo),
+                selected = !transform.frontOfPhoto,
+                modifier = Modifier.weight(1f),
+            ) { update(transform.copy(frontOfPhoto = false)) }
+            ChoiceChip(
+                label = stringResource(R.string.poster_card_front_photo),
+                selected = transform.frontOfPhoto,
+                modifier = Modifier.weight(1f),
+            ) { update(transform.copy(frontOfPhoto = true)) }
+        }
+        ActionChip(
+            icon = Icons.Rounded.RestartAlt,
+            label = stringResource(R.string.poster_card_reset_position),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            update(
+                transform.copy(
+                    offsetX = 0f,
+                    offsetY = 0f,
+                    scale = 1f,
+                    rotation = 0f,
+                    tilt3d = 0f,
+                ),
+            )
+        }
+        ActionChip(
+            icon = Icons.Rounded.RestartAlt,
+            label = stringResource(R.string.poster_reset_cards),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onResetAllCards,
+        )
+    }
+
+    if (pickerOpen) {
+        Dialog(
+            onDismissRequest = { pickerOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            // Half the screen wide and centred, never edge to edge.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                    .padding(horizontal = 14.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    stringResource(R.string.poster_select_song_card),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                )
+                songs.forEach { song ->
+                    val isEditing = song.videoId == editing.videoId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isEditing) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                },
+                            )
+                            .clickable {
+                                onEditingCardChange(song.videoId)
+                                pickerOpen = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AsyncImage(
+                            model = song.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isEditing) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                            Text(
+                                song.artist,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isEditing) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                        }
+                        if (isEditing) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun CardsTab(

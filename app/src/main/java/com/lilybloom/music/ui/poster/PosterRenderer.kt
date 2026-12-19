@@ -19,6 +19,7 @@ import com.lilybloom.music.ui.replay.Fonts
 import com.lilybloom.music.ui.replay.ellipsised
 import com.lilybloom.music.ui.replay.loadBitmap
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -90,8 +91,11 @@ internal class PosterRenderer(
         if (mode == Mode.BACKGROUND) return
         if (mode == Mode.OVERLAY && scene.overlayBrightness) drawBrightness(canvas, w, h)
         if (scene.design.effect == PosterEffect.GLOW) drawGlow(canvas, w, h, timeSeconds)
-        drawCards(canvas, w, h, timeSeconds)
+        // Cards sit behind the person's photo unless their own layer choice
+        // brings them in front of it.
+        drawCards(canvas, w, h, timeSeconds, frontOfPhoto = false)
         if (scene.personInFront) scene.person?.let { drawPerson(canvas, it, w, h) }
+        drawCards(canvas, w, h, timeSeconds, frontOfPhoto = true)
         drawEffect(canvas, w, h, timeSeconds)
         if (scene.watermark) drawWatermark(canvas, w, h)
     }
@@ -155,14 +159,95 @@ internal class PosterRenderer(
                     canvas.drawColor(dim(palette[0], 0.55f))
                 }
             }
+            PosterBackground.AURORA -> {
+                canvas.drawColor(dim(palette[0], 0.30f))
+                // Slow ribbons of sleeve colour over a deep sky, kept dim
+                // enough that the dark cards and white type still lead.
+                val ribbon = Paint(Paint.ANTI_ALIAS_FLAG)
+                listOf(0.16f, 0.34f, 0.52f).forEachIndexed { index, fy ->
+                    val colour = palette[index % palette.size]
+                    ribbon.shader = LinearGradient(
+                        0f, h * (fy - 0.16f), w, h * (fy + 0.20f),
+                        intArrayOf(
+                            ColorUtils.setAlphaComponent(colour, 0),
+                            ColorUtils.setAlphaComponent(colour, 150),
+                            ColorUtils.setAlphaComponent(accent, 90),
+                            ColorUtils.setAlphaComponent(colour, 0),
+                        ),
+                        floatArrayOf(0f, 0.42f, 0.68f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    val band = Path().apply {
+                        moveTo(-w * 0.1f, h * fy)
+                        quadTo(w * 0.35f, h * (fy - 0.13f), w * 1.1f, h * (fy + 0.05f))
+                        lineTo(w * 1.1f, h * (fy + 0.20f))
+                        quadTo(w * 0.4f, h * (fy + 0.02f), -w * 0.1f, h * (fy + 0.16f))
+                        close()
+                    }
+                    canvas.drawPath(band, ribbon)
+                }
+                canvas.drawColor(0x30000000)
+            }
+            PosterBackground.SUNSET -> {
+                val paint = Paint().apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, h,
+                        intArrayOf(
+                            dim(palette[2], 0.42f),
+                            0xFF6E2B45.toInt(),
+                            0xFFB45A3C.toInt(),
+                            dim(palette[1], 0.55f),
+                        ),
+                        floatArrayOf(0f, 0.45f, 0.78f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRect(0f, 0f, w, h, paint)
+                val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        w * 0.5f, h * 0.82f, maxOf(w, h) * 0.52f,
+                        intArrayOf(0x8CFFC98A.toInt(), 0x00FFC98A),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawCircle(w * 0.5f, h * 0.82f, maxOf(w, h) * 0.52f, sun)
+                canvas.drawColor(0x26000000)
+            }
+            PosterBackground.NOIR -> {
+                canvas.drawColor(0xFF070708.toInt())
+                val spot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        w * 0.5f, h * 0.30f, maxOf(w, h) * 0.78f,
+                        intArrayOf(0x59FFFFFF, 0x14FFFFFF, 0x00FFFFFF),
+                        floatArrayOf(0f, 0.55f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawCircle(w * 0.5f, h * 0.30f, maxOf(w, h) * 0.78f, spot)
+                val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        w * 0.88f, h * 0.92f, maxOf(w, h) * 0.55f,
+                        intArrayOf(ColorUtils.setAlphaComponent(accent, 64), ColorUtils.setAlphaComponent(accent, 0)),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawCircle(w * 0.88f, h * 0.92f, maxOf(w, h) * 0.55f, rim)
+            }
             PosterBackground.DARK -> canvas.drawColor(0xFF0B0B10.toInt())
             PosterBackground.LIGHT -> canvas.drawColor(0xFFF6F4EF.toInt())
             PosterBackground.CUSTOM -> {
                 val base = scene.design.customColor
                 if (scene.design.customGradient) {
+                    val radians = Math.toRadians(scene.design.customGradientAngle.toDouble())
+                    val reach = maxOf(w, h)
+                    val dx = (cos(radians) * reach).toFloat()
+                    val dy = (sin(radians) * reach).toFloat()
                     val paint = Paint().apply {
                         shader = LinearGradient(
-                            0f, 0f, w, h,
+                            w / 2f - dx / 2f, h / 2f - dy / 2f,
+                            w / 2f + dx / 2f, h / 2f + dy / 2f,
                             intArrayOf(
                                 lighten(base, 1.25f),
                                 base,
@@ -316,18 +401,35 @@ internal class PosterRenderer(
         }
     }
 
-    private fun drawCards(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
+    private fun drawCards(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        timeSeconds: Float,
+        frontOfPhoto: Boolean,
+    ) {
         val frames = cardFrames(w, h)
         // Back of the deck first, so the lead card floats in front.
         for (index in frames.indices.reversed()) {
             val frame = frames[index]
+            val transform = scene.cardTransforms[frame.videoId] ?: PosterCardTransform()
+            if (transform.frontOfPhoto != frontOfPhoto) continue
             val bob = sin(timeSeconds * (2f * PI.toFloat() / 3.6f) + index * 1.3f) * h * 0.006f
             val sway = sin(timeSeconds * 0.8f + index * 1.7f) * 0.55f
             canvas.save()
             canvas.translate(frame.centerX, frame.centerY + bob)
             canvas.rotate(frame.rotation + sway)
-            // A whisper of perspective: the card leans rather than lying flat.
-            canvas.skew(-0.035f * scene.design.scatter, 0f)
+            // The card's own 3D turn: it narrows and leans as it turns away
+            // around its vertical axis, the same at preview and export size.
+            val turn = Math.toRadians(transform.tilt3d.toDouble())
+            canvas.scale(
+                cos(turn).toFloat().coerceAtLeast(0.55f),
+                1f - 0.05f * kotlin.math.abs(sin(turn)).toFloat(),
+            )
+            canvas.skew(
+                -0.035f * scene.design.scatter - sin(turn).toFloat() * 0.20f,
+                0f,
+            )
             canvas.translate(-frame.width / 2f, -frame.height / 2f)
             drawCard(canvas, frame.width, frame.height, index, timeSeconds)
             canvas.restore()
@@ -340,7 +442,8 @@ internal class PosterRenderer(
         val rect = RectF(0f, 0f, cardW, cardH)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.setShadowLayer(cardW * 0.055f, 0f, cardW * 0.030f, 0x73000000)
-        when (scene.design.cardStyle) {
+        val style = scene.cardTransforms[song.videoId]?.style ?: scene.design.cardStyle
+        when (style) {
             PosterCardStyle.PLAYER -> {
                 paint.shader = LinearGradient(
                     0f, 0f, cardW * 0.35f, cardH,
@@ -386,13 +489,42 @@ internal class PosterRenderer(
         paint.clearShadowLayer()
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = (cardW * 0.0045f).coerceAtLeast(1f)
-        paint.color = when (scene.design.cardStyle) {
+        paint.color = when (style) {
             PosterCardStyle.OUTLINE -> 0xE6FFFFFF.toInt()
             PosterCardStyle.MINIMAL -> 0x40FFFFFF
             else -> 0x59FFFFFF
         }
         canvas.drawRoundRect(rect, radius, radius, paint)
         paint.style = Paint.Style.FILL
+        // Light falls across a turned card: the far edge shades down, the
+        // near edge catches a soft highlight, so the 3D turn reads at once.
+        val tilt3d = scene.cardTransforms[song.videoId]?.tilt3d ?: 0f
+        if (tilt3d != 0f) {
+            val strength = (kotlin.math.abs(tilt3d) / 35f).coerceIn(0f, 1f)
+            val darkAlpha = (strength * 92).roundToInt()
+            val lightAlpha = (strength * 54).roundToInt()
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, cardW, 0f,
+                    if (tilt3d > 0f) {
+                        intArrayOf(
+                            ColorUtils.setAlphaComponent(Color.WHITE, lightAlpha),
+                            0x00000000,
+                            ColorUtils.setAlphaComponent(Color.BLACK, darkAlpha),
+                        )
+                    } else {
+                        intArrayOf(
+                            ColorUtils.setAlphaComponent(Color.BLACK, darkAlpha),
+                            0x00000000,
+                            ColorUtils.setAlphaComponent(Color.WHITE, lightAlpha),
+                        )
+                    },
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRoundRect(rect, radius, radius, shade)
+        }
 
         val pad = cardW * 0.07f
         val contentH = cardW * 0.60f
@@ -577,7 +709,7 @@ internal class PosterRenderer(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 w / 2f + scene.personShift * w, h * 0.72f, maxOf(w, h) * 0.55f * pulse,
-                intArrayOf(ColorUtils.setAlphaComponent(palette[1], 120), ColorUtils.setAlphaComponent(palette[1], 0)),
+                intArrayOf(ColorUtils.setAlphaComponent(palette[1], (120 * effectFactor()).roundToInt().coerceIn(0, 255)), ColorUtils.setAlphaComponent(palette[1], 0)),
                 floatArrayOf(0f, 1f),
                 Shader.TileMode.CLAMP,
             )
@@ -585,14 +717,25 @@ internal class PosterRenderer(
         canvas.drawCircle(w / 2f + scene.personShift * w, h * 0.72f, maxOf(w, h) * 0.55f * pulse, paint)
     }
 
+    /** Effect strength around the settled default, so old designs hold. */
+    private fun effectFactor(): Float =
+        (scene.design.effectIntensity.coerceIn(0f, 1f) / 0.7f).coerceIn(0f, 1.45f)
+
     private fun drawEffect(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
         when (scene.design.effect) {
             PosterEffect.NONE, PosterEffect.GLOW -> Unit
+            PosterEffect.SHIMMER -> drawShimmer(canvas, w, h, timeSeconds)
+            PosterEffect.BOKEH -> drawBokeh(canvas, w, h, timeSeconds)
             PosterEffect.VIGNETTE -> {
                 val paint = Paint().apply {
                     shader = RadialGradient(
                         w / 2f, h / 2f, maxOf(w, h) * 0.72f,
-                        intArrayOf(0x00000000, 0x73000000),
+                        intArrayOf(
+                            0x00000000,
+                            ColorUtils.setAlphaComponent(
+                                Color.BLACK, (115 * effectFactor()).roundToInt().coerceIn(0, 255),
+                            ),
+                        ),
                         floatArrayOf(0.55f, 1f),
                         Shader.TileMode.CLAMP,
                     )
@@ -601,7 +744,7 @@ internal class PosterRenderer(
             }
             PosterEffect.GRAIN -> {
                 val tile = grainTile ?: makeGrainTile().also { grainTile = it }
-                val paint = Paint().apply { alpha = 26 }
+                val paint = Paint().apply { alpha = (26 * effectFactor()).roundToInt().coerceIn(0, 90) }
                 val shift = ((timeSeconds * 12).roundToInt() % 64)
                 var y = -shift
                 while (y < h) {
@@ -632,7 +775,7 @@ internal class PosterRenderer(
             val twinkle = 0.5f + 0.5f * sin(timeSeconds * 2.2f + index * 1.9f)
             val r = base * (0.55f + twinkle * 0.75f)
             paint.color = if (gold) 0xFFFFD98A.toInt() else Color.WHITE
-            paint.alpha = (36 + 190 * twinkle).roundToInt()
+            paint.alpha = ((36 + 190 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
             paint.setShadowLayer(r * 0.9f, 0f, 0f, paint.color)
             val waist = r * 0.16f
             val star = Path().apply {
@@ -646,10 +789,72 @@ internal class PosterRenderer(
             canvas.drawPath(star, paint)
             paint.clearShadowLayer()
             if (index % 3 == 0) {
-                paint.alpha = (28 + 120 * twinkle).roundToInt()
+                paint.alpha = ((28 + 120 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
                 canvas.drawCircle(x + r * 1.8f, y + r * 1.2f, r * 0.14f, paint)
             }
         }
+    }
+
+    /**
+     * A slow band of light crossing the poster diagonally, pale gold at its
+     * heart: a sheen over the finish, never a wash over the type.
+     */
+    private fun drawShimmer(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
+        val factor = effectFactor()
+        if (factor <= 0f) return
+        val travel = ((timeSeconds * 0.07f) % 1.6f) - 0.3f
+        val centerX = w * travel
+        val band = w * 0.34f
+        canvas.save()
+        canvas.rotate(-18f, w / 2f, h / 2f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                centerX - band, 0f, centerX + band, 0f,
+                intArrayOf(
+                    0x00FFFFFF,
+                    ColorUtils.setAlphaComponent(Color.WHITE, (34 * factor).roundToInt().coerceIn(0, 255)),
+                    ColorUtils.setAlphaComponent(0xFFFFD98A.toInt(), (58 * factor).roundToInt().coerceIn(0, 255)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (34 * factor).roundToInt().coerceIn(0, 255)),
+                    0x00FFFFFF,
+                ),
+                floatArrayOf(0f, 0.32f, 0.5f, 0.68f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(centerX - band, -h * 0.4f, centerX + band, h * 1.4f, paint)
+        canvas.restore()
+    }
+
+    /** Soft out of focus lights drifting behind the finish, seeded per design. */
+    private fun drawBokeh(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
+        val factor = effectFactor()
+        if (factor <= 0f) return
+        val random = Random(scene.design.seed + 417)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat(26) { index ->
+            val baseX = random.nextFloat() * w
+            val baseY = random.nextFloat() * h
+            val radius = (0.025f + random.nextFloat() * 0.075f) * w
+            val colour = when (index % 4) {
+                0 -> Color.WHITE
+                1 -> 0xFFFFD98A.toInt()
+                else -> palette[index % palette.size]
+            }
+            val drift = sin(timeSeconds * 0.35f + index * 1.7f) * w * 0.012f
+            val alpha = ((16 + random.nextFloat() * 40) * factor).roundToInt().coerceIn(0, 255)
+            paint.shader = RadialGradient(
+                baseX + drift, baseY, radius,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(colour, alpha),
+                    ColorUtils.setAlphaComponent(colour, alpha / 3),
+                    ColorUtils.setAlphaComponent(colour, 0),
+                ),
+                floatArrayOf(0f, 0.72f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(baseX + drift, baseY, radius, paint)
+        }
+        paint.shader = null
     }
 
     private fun makeGrainTile(): Bitmap {
