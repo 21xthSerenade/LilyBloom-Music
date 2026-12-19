@@ -230,7 +230,7 @@ object SpotifyLibrary {
             .post(body.toString().toRequestBody(mediaType))
             .apply { headers.forEach { (name, value) -> header(name, value) } }
             .build()
-        val text = Http.client.newCall(request).execute().use { response ->
+        val text = Http.spotifyClient.newCall(request).execute().use { response ->
             val payload = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw IllegalStateException("Spotify $operation failed (${response.code})")

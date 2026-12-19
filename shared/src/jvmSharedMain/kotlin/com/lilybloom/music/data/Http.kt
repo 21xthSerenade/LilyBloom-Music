@@ -11,7 +11,11 @@ import okio.ForwardingSource
 import okio.Source
 import okio.buffer
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -165,6 +169,62 @@ object Http {
      */
     val client: OkHttpClient = baseClient.newBuilder()
         .addInterceptor(webDavInterceptor)
+        .build()
+
+    /**
+     * A dispatcher whose executor belongs to one subsystem alone.
+     *
+     * Ktor's OkHttp engine builds its client from the preconfigured one and
+     * closing that Ktor client shuts its dispatcher's executor down. When
+     * every engine shared the one dispatcher above, closing any of them —
+     * a Discord presence teardown, a one-shot user-info lookup — left every
+     * later async call in the app failing with OkHttp's raw
+     * "executor rejected": search, Home and playback resolution all dead
+     * until the process restarted, while synchronous calls kept working and
+     * made the app look half alive. Each Ktor engine therefore gets its own
+     * dispatcher through its engine config, so a close can only ever stop
+     * its own subsystem.
+     *
+     * Bounded, unlike OkHttp's stock cached pool: the dispatcher itself
+     * queues async calls past [maxRequests], so the executor never needs
+     * more threads than that, and a named pool makes a thread dump say
+     * which subsystem is busy.
+     */
+    fun isolatedDispatcher(
+        name: String,
+        maxRequests: Int = 64,
+        maxRequestsPerHost: Int = 16,
+    ): Dispatcher {
+        val counter = AtomicInteger()
+        val factory = ThreadFactory { runnable ->
+            Thread(runnable, "LilyBloom-$name-${counter.incrementAndGet()}").apply {
+                isDaemon = true
+            }
+        }
+        val executor = ThreadPoolExecutor(
+            0,
+            maxRequests,
+            60L,
+            TimeUnit.SECONDS,
+            SynchronousQueue(),
+            factory,
+        )
+        return Dispatcher(executor).apply {
+            this.maxRequests = maxRequests
+            this.maxRequestsPerHost = maxRequestsPerHost
+        }
+    }
+
+    /**
+     * Spotify's own transport: its own dispatcher and connection pool, so
+     * connecting an account, paging a library, matching a playlist and
+     * fetching canvases can never occupy the connections or the executor
+     * that YouTube Music search and playback resolve through. Same proxy
+     * routing and timeouts as [transportClient], no WebDAV credential.
+     */
+    val spotifyClient: OkHttpClient = baseClient.newBuilder()
+        .dispatcher(isolatedDispatcher("spotify", maxRequests = 32, maxRequestsPerHost = 8))
+        .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
         .build()
 
     /**

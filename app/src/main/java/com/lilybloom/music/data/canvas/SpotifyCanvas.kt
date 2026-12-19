@@ -353,7 +353,7 @@ object SpotifyCanvas {
             .build()
         if (disabled()) return SpotifyCanvasQuery.Answer.Failed("Spotify Canvas disabled")
         val (code, body) = runCatching {
-            Http.client.newCall(request).execute().use { response ->
+            Http.spotifyClient.newCall(request).execute().use { response ->
                 response.code to if (response.isSuccessful) response.body?.string() else null
             }
         }.getOrElse { return SpotifyCanvasQuery.Answer.Failed("request threw: ${it.message}") }
@@ -387,7 +387,7 @@ object SpotifyCanvas {
 
         if (disabled()) return null
         val bytes = runCatching {
-            Http.client.newCall(request).execute().use { response ->
+            Http.spotifyClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "canvaz-cache http ${response.code} for $trackUri")
                 }

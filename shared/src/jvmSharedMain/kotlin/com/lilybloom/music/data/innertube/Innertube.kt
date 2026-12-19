@@ -491,9 +491,47 @@ object Innertube {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val client = HttpClient(OkHttp) {
-        // Same OkHttp instance ExoPlayer streams through — see Http.
-        engine { preconfigured = com.lilybloom.music.data.Http.client }
+    /**
+     * The Ktor client every Innertube call goes through, rebuilt if its
+     * OkHttp dispatcher executor ever dies.
+     *
+     * Search, Home and playback resolution all ride this one client, and a
+     * shut-down dispatcher executor fails every async call with OkHttp's
+     * raw "executor rejected" for the rest of the process — the app looks
+     * alive, synchronous calls still work, and nothing the user taps plays
+     * or searches. The dispatcher is this client's alone (see
+     * [com.lilybloom.music.data.Http.isolatedDispatcher]) so no other
+     * subsystem's teardown can stop it, and the getter checks it anyway:
+     * a dead executor is replaced, with a fresh client on a fresh
+     * dispatcher, instead of being handed out again.
+     */
+    @Volatile
+    private var dispatcher = com.lilybloom.music.data.Http.isolatedDispatcher("innertube")
+
+    @Volatile
+    private var httpClient = buildClient(dispatcher)
+
+    private val client: HttpClient
+        get() {
+            if (!dispatcher.executorService.isShutdown) return httpClient
+            synchronized(this) {
+                if (dispatcher.executorService.isShutdown) {
+                    Log.w(TAG, "Innertube dispatcher executor was shut down; rebuilding the client")
+                    dispatcher = com.lilybloom.music.data.Http.isolatedDispatcher("innertube")
+                    httpClient = buildClient(dispatcher)
+                }
+                return httpClient
+            }
+        }
+
+    private fun buildClient(dispatcher: okhttp3.Dispatcher) = HttpClient(OkHttp) {
+        // Same OkHttp transport ExoPlayer streams through — see Http — but
+        // a dispatcher of this client's own, so closing any other Ktor
+        // client in the app cannot shut this one's executor down.
+        engine {
+            preconfigured = com.lilybloom.music.data.Http.client
+            config { dispatcher(dispatcher) }
+        }
         install(ContentNegotiation) { json(json) }
         // Without this the only bound is OkHttp's own read timeout, and the
         // failure it raises reads as "Socket timeout has expired […]

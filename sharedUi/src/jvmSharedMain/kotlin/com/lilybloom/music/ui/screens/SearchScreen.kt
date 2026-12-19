@@ -323,7 +323,13 @@ fun SearchScreen(
                     }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
-                results is UiState.Error -> item { MessageState(results.message) }
+                results is UiState.Error -> item {
+                    MessageState(
+                        results.message,
+                        actionLabel = stringResource(Res.string.retry),
+                        onAction = onSubmit,
+                    )
+                }
                 results is UiState.Success -> {
                     val tracks = results.data
                         .mapNotNull { row -> when (row) {

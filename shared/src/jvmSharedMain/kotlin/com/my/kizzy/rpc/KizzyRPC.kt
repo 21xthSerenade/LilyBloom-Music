@@ -42,7 +42,10 @@ open class KizzyRPC(
 ) {
     private val discordWebSocket = DiscordWebSocket(token, os, browser, device)
     private val discordApiClient = HttpClient(OkHttp) {
-        engine { preconfigured = Http.transportClient }
+        engine {
+            preconfigured = Http.transportClient
+            config { dispatcher(Http.isolatedDispatcher("discord-api")) }
+        }
     }
 
     fun closeRPC() {
@@ -170,7 +173,10 @@ open class KizzyRPC(
             superPropertiesBase64: String? = null,
         ): Result<UserInfo> = runCatching {
             val client = HttpClient(OkHttp) {
-                engine { preconfigured = Http.transportClient }
+                engine {
+                    preconfigured = Http.transportClient
+                    config { dispatcher(Http.isolatedDispatcher("discord-user")) }
+                }
             }
             val response = client.get("https://discord.com/api/v9/users/@me") {
                 header("Authorization", token)

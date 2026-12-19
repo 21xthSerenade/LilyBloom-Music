@@ -4090,6 +4090,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun Throwable.friendly(): String = when {
         message?.contains("resolve host", true) == true ||
             message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
+        // OkHttp's raw word for a dispatcher executor that would not take
+        // the call. It names an internal queue, not anything the listener
+        // did or can act on, so it never reaches the screen as itself.
+        message?.contains("executor rejected", true) == true ||
+            this is java.util.concurrent.RejectedExecutionException ->
+            text(R.string.something_went_wrong)
         message?.contains("401") == true || message?.contains("403") == true ->
             text(R.string.youtube_request_rejected)
         else -> message ?: text(R.string.something_went_wrong)

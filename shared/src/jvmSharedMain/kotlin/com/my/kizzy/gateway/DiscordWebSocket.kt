@@ -94,7 +94,10 @@ open class DiscordWebSocket(
     private var heartbeatJob: Job? = null
     private var client: HttpClient = HttpClient(OkHttp) {
         // The gateway socket follows the same proxy route as Discord REST.
-        engine { preconfigured = Http.transportClient }
+        engine {
+            preconfigured = Http.transportClient
+            config { dispatcher(Http.isolatedDispatcher("discord-gateway")) }
+        }
         install(WebSockets)
     }
     private val json = Json {
