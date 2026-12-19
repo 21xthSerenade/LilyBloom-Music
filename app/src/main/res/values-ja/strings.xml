@@ -1792,6 +1792,7 @@
     <string name="download_recovery_description">再起動で中断されたダウンロードを再開します</string>
     <string name="welcome_faq_body">LilyBloom Musicは非公式のYouTube Musicクライアントです。ライブラリ、歌詞、動画がひとつの落ち着いたプレーヤーにまとまっています。\n\nGoogleでのサインインは任意です。サインインをスキップしても聴くことができ、サインインするとライブラリ、プレイリスト、ミックスを引き継げます。\n\n名前、設定、ダウンロードはこの端末に保存されます。カラオケは端末上でボーカルを分離するため、一部の端末では開始できない場合がありますが、音楽はそのまま再生されます。\n\nアップデートはプロジェクトのGitHubリリースで確認されます。案内されたらアプリ内からインストールできます。</string>
     <string name="streak_days_in_a_row">日連続</string>
+    <string name="streak_days_count">%1$d 日連続</string>
     <string name="streak_keep_blooming">今日も花が開いています。この調子で。</string>
     <string name="streak_listen_today">今日1曲聴いて、花を開いたままにしましょう。</string>
     <string name="streak_title">リスニングストリーク</string>

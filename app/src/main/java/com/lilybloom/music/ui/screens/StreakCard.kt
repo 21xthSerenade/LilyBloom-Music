@@ -20,16 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.FilterVintage
-import androidx.compose.material.icons.rounded.Grass
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.LocalFlorist
-import androidx.compose.material.icons.rounded.Park
-import androidx.compose.material.icons.rounded.Spa
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.Yard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,14 +35,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.data.stats.ListeningStats
 import com.lilybloom.music.ui.components.PAGE_GUTTER
+import com.lilybloom.music.ui.icons.SfIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -59,9 +51,9 @@ import java.time.LocalDate
 /**
  * Listening streak: consecutive days with music, kept on this device.
  *
- * The tiers bloom rather than burn. Auvalys, whose streak this answers, grows
- * a flame; LilyBloom grows its own flower, so the stages are a seed opening
- * into a full bloom and the colour follows. Same day thresholds, own skin.
+ * The tiers bloom rather than burn. LilyBloom grows its own flower, so the
+ * stages are a seed opening into a full bloom and the colour follows, on
+ * LilyBloom's own day thresholds.
  *
  * Gentle by design: a missed day ends the current run and nothing else. No
  * penalty, no locked feature, no nagging. The longest run is kept as a
@@ -72,25 +64,26 @@ private data class StreakTier(
     val days: Int,
     val nameRes: Int,
     val color: Color,
-    val icon: ImageVector,
+    val stage: Int,
 )
 
 /**
- * Each stage has its own mark as well as its own colour, so the grid reads
- * as growth rather than one flat flower recoloured: a seed leaf, grass, a
- * bud, an open bloom, the lily itself, then garden, meadow, sunrise and
- * galaxy widening the world around the flower.
+ * LilyBloom's own thresholds and marks: a golden seed, green sprout, pink
+ * bud, bright bloom, white and gold lily, emerald garden, purple meadow,
+ * orange sunrise and a violet galaxy lily. Each stage is drawn as its own
+ * clean vector mark in [StreakTierIcon], coloured, never an emoji and
+ * never one flat flower recoloured.
  */
 private val STREAK_TIERS = listOf(
-    StreakTier(1, R.string.streak_tier_seed, Color(0xFF8FAE94), Icons.Rounded.Eco),
-    StreakTier(7, R.string.streak_tier_sprout, Color(0xFF6FA85C), Icons.Rounded.Grass),
-    StreakTier(14, R.string.streak_tier_bud, Color(0xFFD98CB3), Icons.Rounded.Spa),
-    StreakTier(30, R.string.streak_tier_bloom, Color(0xFFE87AA1), Icons.Rounded.FilterVintage),
-    StreakTier(61, R.string.streak_tier_lily, Color(0xFFF0B7C8), Icons.Rounded.LocalFlorist),
-    StreakTier(91, R.string.streak_tier_garden, Color(0xFFA58FD6), Icons.Rounded.Yard),
-    StreakTier(183, R.string.streak_tier_meadow, Color(0xFF6FA8C9), Icons.Rounded.Park),
-    StreakTier(365, R.string.streak_tier_sunrise, Color(0xFFE8B84B), Icons.Rounded.WbSunny),
-    StreakTier(730, R.string.streak_tier_galaxy, Color(0xFF8B7BD8), Icons.Rounded.AutoAwesome),
+    StreakTier(1, R.string.streak_tier_seed, Color(0xFFC98A4B), 0),
+    StreakTier(3, R.string.streak_tier_sprout, Color(0xFF58B368), 1),
+    StreakTier(7, R.string.streak_tier_bud, Color(0xFFF2A7BB), 2),
+    StreakTier(14, R.string.streak_tier_bloom, Color(0xFFF06292), 3),
+    StreakTier(30, R.string.streak_tier_lily, Color(0xFFF5C86B), 4),
+    StreakTier(60, R.string.streak_tier_garden, Color(0xFF2FA37C), 5),
+    StreakTier(100, R.string.streak_tier_meadow, Color(0xFF9D6BD8), 6),
+    StreakTier(200, R.string.streak_tier_sunrise, Color(0xFFF59A4B), 7),
+    StreakTier(365, R.string.streak_tier_galaxy, Color(0xFF8B7CF0), 8),
 )
 
 private data class StreakState(
@@ -134,49 +127,57 @@ private fun rememberStreak(): StreakState? {
 private fun tierFor(current: Int): StreakTier =
     STREAK_TIERS.lastOrNull { current >= it.days } ?: STREAK_TIERS.first()
 
-/** The compact card at the head of Home: the running streak and nothing else. */
+/** The slim one-line streak at the head of Home; tapping opens Library. */
 @Composable
-fun HomeStreakCard(modifier: Modifier = Modifier) {
+fun HomeStreakCard(
+    modifier: Modifier = Modifier,
+    onOpenLibrary: () -> Unit = {},
+) {
     val streak = rememberStreak() ?: return
     val tier = tierFor(streak.current)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 6.dp, bottom = 14.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .clickable { onOpenLibrary() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = tier.icon,
-            contentDescription = null,
-            tint = if (streak.listenedToday) tier.color
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(44.dp),
+        StreakTierIcon(
+            stage = tier.stage,
+            color = tier.color,
+            size = 38.dp,
+            dimmed = !streak.listenedToday,
         )
-        Spacer(Modifier.size(16.dp))
-        Column {
+        Spacer(Modifier.size(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = streak.current.toString(),
-                style = MaterialTheme.typography.headlineMedium,
+                text = stringResource(R.string.streak_days_count, streak.current),
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(R.string.streak_days_in_a_row),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = stringResource(
+                text = stringResource(tier.nameRes) + " · " + stringResource(
                     if (streak.listenedToday) R.string.streak_keep_blooming
                     else R.string.streak_listen_today
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        Icon(
+            imageVector = SfIcons.ChevronRight,
+            contentDescription = stringResource(R.string.streak_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 
@@ -208,12 +209,11 @@ fun LibraryStreakPanel(modifier: Modifier = Modifier) {
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = tier.icon,
-                contentDescription = null,
-                tint = if (streak.listenedToday) tier.color
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(40.dp),
+            StreakTierIcon(
+                stage = tier.stage,
+                color = tier.color,
+                size = 42.dp,
+                dimmed = !streak.listenedToday,
             )
             Spacer(Modifier.size(14.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -284,12 +284,11 @@ fun LibraryStreakPanel(modifier: Modifier = Modifier) {
                             .padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            imageVector = entry.icon,
-                            contentDescription = null,
-                            tint = if (reached) entry.color
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.size(32.dp),
+                        StreakTierIcon(
+                            stage = entry.stage,
+                            color = entry.color,
+                            size = 40.dp,
+                            dimmed = !reached,
                         )
                         Text(
                             text = stringResource(entry.nameRes),

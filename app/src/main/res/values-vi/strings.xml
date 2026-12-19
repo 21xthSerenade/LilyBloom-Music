@@ -1714,6 +1714,7 @@
     <string name="download_recovery_description">Tiếp tục các lượt tải xuống bị gián đoạn do khởi động lại</string>
     <string name="welcome_faq_body">LilyBloom Music là ứng dụng YouTube Music không chính thức. Thư viện, lời bài hát và video của bạn nằm trong một trình phát yên tĩnh.\n\nĐăng nhập bằng Google là tùy chọn. Bạn có thể bỏ qua và vẫn nghe; đăng nhập sẽ mang theo thư viện, danh sách phát và bản phối của bạn.\n\nTên, cài đặt và nội dung đã tải xuống ở lại trên thiết bị này. Karaoke tách giọng hát trên điện thoại nên có thể không bắt đầu trên một số thiết bị; nhạc của bạn vẫn phát.\n\nBản cập nhật được kiểm tra từ các bản phát hành GitHub của dự án và có thể cài đặt trong ứng dụng.</string>
     <string name="streak_days_in_a_row">ngày liên tiếp</string>
+    <string name="streak_days_count">%1$d ngày liên tiếp</string>
     <string name="streak_keep_blooming">Hoa của bạn đã nở hôm nay. Hãy tiếp tục.</string>
     <string name="streak_listen_today">Nghe một bài hát hôm nay để hoa vẫn nở.</string>
     <string name="streak_title">Chuỗi nghe nhạc</string>

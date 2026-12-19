@@ -1681,6 +1681,7 @@
     <string name="download_recovery_description">Resuming downloads interrupted by a restart</string>
     <string name="welcome_faq_body">LilyBloom Music is an unofficial YouTube Music client. Your library, lyrics and videos live together in one calm player.\n\nSigning in with Google is optional. You can skip sign-in and still listen; signing in brings your library, playlists and mixes with you.\n\nYour name, settings and downloads stay on this device. Karaoke separates vocals on your phone, so on some devices it may not start; your music keeps playing either way.\n\nUpdates are checked from the project\'s GitHub releases. You can install an update from inside the app when one is offered.</string>
     <string name="streak_days_in_a_row">days in a row</string>
+    <string name="streak_days_count">%1$d days in a row</string>
     <string name="streak_keep_blooming">Your bloom is open today. Keep it going.</string>
     <string name="streak_listen_today">Listen to one song today so your bloom stays open.</string>
     <string name="streak_title">Listening streak</string>

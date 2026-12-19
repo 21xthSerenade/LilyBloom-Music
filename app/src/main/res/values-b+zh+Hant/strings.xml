@@ -1774,6 +1774,7 @@
     <string name="download_recovery_description">繼續因重新啟動而中斷的下載</string>
     <string name="welcome_faq_body">LilyBloom Music 是非官方的 YouTube Music 客戶端。您的音樂庫、歌詞和影片都在一個安靜的播放器中。\n\n使用 Google 登入是可選的。您可以跳過登入繼續收聽；登入會帶來您的音樂庫、播放清單和混音。\n\n您的名稱、設定和下載都保留在此裝置上。卡拉 OK 在手機上分離人聲，因此在某些裝置上可能無法啟動；您的音樂仍會繼續播放。\n\n更新會從專案的 GitHub 發布中檢查，並可在應用程式內安裝。</string>
     <string name="streak_days_in_a_row">天連續</string>
+    <string name="streak_days_count">%1$d 天連續</string>
     <string name="streak_keep_blooming">你的花今天已經開放。繼續保持。</string>
     <string name="streak_listen_today">今天聽一首歌，讓你的花保持開放。</string>
     <string name="streak_title">收聽連續紀錄</string>

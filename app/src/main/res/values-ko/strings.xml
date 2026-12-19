@@ -1650,6 +1650,7 @@
     <string name="download_recovery_description">다시 시작으로 중단된 다운로드 재개</string>
     <string name="welcome_faq_body">LilyBloom Music은 비공식 YouTube Music 클라이언트입니다. 라이브러리, 가사, 동영상이 하나의 차분한 플레이어에 있습니다.\n\nGoogle 로그인은 선택 사항입니다. 로그인을 건너뛰어도 들을 수 있으며, 로그인하면 라이브러리, 재생목록, 믹스를 가져옵니다.\n\n이름, 설정, 다운로드는 이 기기에 남습니다. 노래방은 휴대전화에서 보컬을 분리하므로 일부 기기에서는 시작되지 않을 수 있지만 음악은 계속 재생됩니다.\n\n업데이트는 프로젝트의 GitHub 릴리스에서 확인하며 앱 안에서 설치할 수 있습니다.</string>
     <string name="streak_days_in_a_row">일 연속</string>
+    <string name="streak_days_count">%1$d 일 연속</string>
     <string name="streak_keep_blooming">오늘 꽃이 피었습니다. 계속 이어가세요.</string>
     <string name="streak_listen_today">오늘 한 곡을 들어 꽃이 계속 피어 있게 하세요.</string>
     <string name="streak_title">청취 스트릭</string>

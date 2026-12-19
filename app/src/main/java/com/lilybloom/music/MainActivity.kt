@@ -3747,7 +3747,7 @@ private fun LilyBloomApp(
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 title = stringResource(R.string.listen_now),
-                                streak = { HomeStreakCard() },
+                                streak = { HomeStreakCard(onOpenLibrary = { selectedTab = TAB_LIBRARY }) },
                                 signedIn = signedIn,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onItemClick = { item, shelfTitle ->

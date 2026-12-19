@@ -1774,6 +1774,7 @@
     <string name="download_recovery_description">Melanjutkan unduhan yang terputus karena mulai ulang</string>
     <string name="welcome_faq_body">LilyBloom Music adalah klien YouTube Music tidak resmi. Pustaka, lirik, dan video Anda berada dalam satu pemutar yang tenang.\n\nMasuk dengan Google bersifat opsional. Anda dapat melewati masuk dan tetap mendengarkan; masuk akan membawa pustaka, daftar putar, dan campuran Anda.\n\nNama, pengaturan, dan unduhan Anda tetap di perangkat ini. Karaoke memisahkan vokal di ponsel Anda, sehingga di beberapa perangkat mungkin tidak dapat dimulai; musik Anda tetap berjalan.\n\nPembaruan diperiksa dari rilis GitHub proyek ini. Anda dapat memasang pembaruan dari dalam aplikasi saat ditawarkan.</string>
     <string name="streak_days_in_a_row">hari beruntun</string>
+    <string name="streak_days_count">%1$d hari beruntun</string>
     <string name="streak_keep_blooming">Bungamu mekar hari ini. Pertahankan.</string>
     <string name="streak_listen_today">Dengarkan satu lagu hari ini agar bungamu tetap mekar.</string>
     <string name="streak_title">Rangkaian mendengarkan</string>

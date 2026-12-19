@@ -1803,6 +1803,7 @@
     <string name="download_recovery_description">पुनरारंभ से बाधित डाउनलोड फिर से शुरू करना</string>
     <string name="welcome_faq_body">LilyBloom Music एक अनौपचारिक YouTube Music क्लाइंट है। आपकी लाइब्रेरी, गीत के बोल और वीडियो एक शांत प्लेयर में हैं।\n\nGoogle से साइन इन करना वैकल्पिक है। आप इसे छोड़कर भी सुन सकते हैं; साइन इन करने से आपकी लाइब्रेरी, प्लेलिस्ट और मिक्स साथ आते हैं।\n\nआपका नाम, सेटिंग और डाउनलोड इस डिवाइस पर रहते हैं। कराओके आपके फ़ोन पर आवाज़ अलग करता है, इसलिए कुछ डिवाइसों पर यह शुरू नहीं हो सकता; आपका संगीत चलता रहेगा।\n\nअपडेट परियोजना के GitHub रिलीज़ से जाँचे जाते हैं और ऐप के अंदर से इंस्टॉल किए जा सकते हैं।</string>
     <string name="streak_days_in_a_row">लगातार दिन</string>
+    <string name="streak_days_count">%1$d लगातार दिन</string>
     <string name="streak_keep_blooming">आज आपका फूल खिला है। ऐसे ही जारी रखें।</string>
     <string name="streak_listen_today">आज एक गाना सुनें ताकि आपका फूल खिला रहे।</string>
     <string name="streak_title">सुनने की श्रृंखला</string>
