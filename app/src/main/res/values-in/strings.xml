@@ -1849,6 +1849,7 @@
     <string name="lyric_video_style_focus">Fokus</string>
     <string name="lyric_video_style_lyrics">Lirik</string>
     <string name="lyric_video_style_player_card">Kartu pemutar</string>
+    <string name="lyric_video_style_card">Kartu</string>
     <string name="lyric_video_ratio">Rasio</string>
     <string name="lyric_video_background">Latar</string>
     <string name="lyric_video_background_glass">Kaca</string>

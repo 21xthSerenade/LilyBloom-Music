@@ -1822,6 +1822,7 @@
     <string name="lyric_video_style_focus">Focus</string>
     <string name="lyric_video_style_lyrics">Testo</string>
     <string name="lyric_video_style_player_card">Scheda player</string>
+    <string name="lyric_video_style_card">Scheda</string>
     <string name="lyric_video_ratio">Proporzioni</string>
     <string name="lyric_video_background">Sfondo</string>
     <string name="lyric_video_background_glass">Vetro</string>

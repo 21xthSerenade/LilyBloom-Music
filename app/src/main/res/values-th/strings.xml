@@ -1855,6 +1855,7 @@
     <string name="lyric_video_style_focus">โฟกัส</string>
     <string name="lyric_video_style_lyrics">เนื้อเพลง</string>
     <string name="lyric_video_style_player_card">การ์ดเครื่องเล่น</string>
+    <string name="lyric_video_style_card">การ์ด</string>
     <string name="lyric_video_ratio">อัตราส่วน</string>
     <string name="lyric_video_background">พื้นหลัง</string>
     <string name="lyric_video_background_glass">กระจก</string>

@@ -75,7 +75,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The lyric video studio: the picked lines, staged three ways, rendered as a
+ * The lyric video studio: the picked lines, staged four ways, rendered as a
  * short video of the song segment with the words lighting word by word.
  *
  * It opens from the lyrics share sheet, so the favourite lines are already
@@ -332,6 +332,7 @@ internal fun LyricVideoSheet(
                     stringResource(R.string.lyric_video_style_focus),
                     stringResource(R.string.lyric_video_style_lyrics),
                     stringResource(R.string.lyric_video_style_player_card),
+                    stringResource(R.string.lyric_video_style_card),
                 ),
                 selectedIndex = options.style.ordinal,
                 onSelect = {
