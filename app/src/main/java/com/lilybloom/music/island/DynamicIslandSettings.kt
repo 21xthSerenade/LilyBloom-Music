@@ -2,7 +2,9 @@ package com.lilybloom.music.island
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,18 +60,21 @@ import kotlin.math.roundToInt
 /**
  * The Dynamic Island's corner of Settings, on the Appearance page.
  *
- * The permission is asked for politely and only from here: turning the
- * island on explains what "display over other apps" is for before opening
- * the system screen, and refusing it leaves the choice saved, a quiet
+ * The accessibility service is asked for politely and only from here:
+ * turning the island on explains what the service is for before opening the
+ * system screen, and refusing it leaves the choice saved, a quiet
  * "permission needed" row in this section, and the rest of the app exactly
- * as usable as before. Nothing nags from anywhere else.
+ * as usable as before. Nothing nags from anywhere else. Calibration of the
+ * capsule around the camera cutout lives here too, in tenth-of-a-dp steps.
  */
 @Composable
 internal fun DynamicIslandSettingsSection() {
     val context = LocalContext.current
     remember(context) { DynamicIslandPreferences.load(context) }
     val settings by DynamicIslandPreferences.settings.collectAsStateWithLifecycle()
-    var canDraw by remember { mutableStateOf(DynamicIslandController.canDrawOverlays(context)) }
+    var accessibilityEnabled by remember {
+        mutableStateOf(DynamicIslandController.isAccessibilityEnabled(context))
+    }
     var notificationsGranted by remember {
         mutableStateOf(DynamicIslandNotificationListener.isEnabled(context))
     }
@@ -81,7 +86,7 @@ internal fun DynamicIslandSettingsSection() {
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                canDraw = DynamicIslandController.canDrawOverlays(context)
+                accessibilityEnabled = DynamicIslandController.isAccessibilityEnabled(context)
                 notificationsGranted = DynamicIslandNotificationListener.isEnabled(context)
                 DynamicIslandController.ensureStarted(context)
             }
@@ -93,7 +98,7 @@ internal fun DynamicIslandSettingsSection() {
     fun setEnabled(enabled: Boolean) {
         DynamicIslandPreferences.update(context) { it.copy(enabled = enabled) }
         if (enabled) {
-            if (DynamicIslandController.canDrawOverlays(context)) {
+            if (DynamicIslandController.isAccessibilityEnabled(context)) {
                 DynamicIslandController.ensureStarted(context)
             } else {
                 showPermissionDialog = true
@@ -114,7 +119,7 @@ internal fun DynamicIslandSettingsSection() {
                         showPermissionDialog = false
                         runCatching {
                             context.startActivity(
-                                DynamicIslandController.overlayPermissionIntent(context),
+                                DynamicIslandController.accessibilitySettingsIntent(),
                             )
                         }
                     },
@@ -142,7 +147,7 @@ internal fun DynamicIslandSettingsSection() {
             },
             onClick = { setEnabled(!settings.enabled) },
         )
-        if (settings.enabled && !canDraw) {
+        if (settings.enabled && !accessibilityEnabled) {
             RowDivider()
             SettingsRow(
                 icon = SfIcons.VisibilityOff,
@@ -193,37 +198,102 @@ internal fun DynamicIslandSettingsSection() {
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Tune,
-                title = stringResource(R.string.dynamic_island_position),
+                title = stringResource(R.string.dynamic_island_calibration),
+                subtitle = stringResource(R.string.dynamic_island_calibration_subtitle),
             )
-            SegmentedControl(
-                options = listOf(
-                    stringResource(R.string.dynamic_island_position_top_center),
-                    stringResource(R.string.dynamic_island_position_top_left),
-                    stringResource(R.string.dynamic_island_position_top_right),
-                    stringResource(R.string.dynamic_island_position_bottom_center),
-                ),
-                selectedIndex = DynamicIslandPosition.entries.indexOf(settings.position),
-                onSelect = { index ->
+            CalibrationRow(
+                title = stringResource(R.string.dynamic_island_offset_x),
+                valueDp = settings.calibrationOffsetXDp,
+                range = DynamicIslandPreferences.MIN_CAL_OFFSET_X..
+                    DynamicIslandPreferences.MAX_CAL_OFFSET_X,
+                onValueDp = { value ->
                     DynamicIslandPreferences.update(context) {
-                        it.copy(position = DynamicIslandPosition.entries[index])
+                        it.copy(calibrationOffsetXDp = value)
                     }
                 },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            )
+            CalibrationRow(
+                title = stringResource(R.string.dynamic_island_offset_y),
+                valueDp = settings.calibrationOffsetYDp,
+                range = DynamicIslandPreferences.MIN_CAL_OFFSET_Y..
+                    DynamicIslandPreferences.MAX_CAL_OFFSET_Y,
+                onValueDp = { value ->
+                    DynamicIslandPreferences.update(context) {
+                        it.copy(calibrationOffsetYDp = value)
+                    }
+                },
+            )
+            CalibrationRow(
+                title = stringResource(R.string.dynamic_island_width),
+                valueDp = settings.capsuleWidthDp,
+                range = DynamicIslandPreferences.MIN_CAPSULE_WIDTH..
+                    DynamicIslandPreferences.MAX_CAPSULE_WIDTH,
+                onValueDp = { value ->
+                    DynamicIslandPreferences.update(context) {
+                        it.copy(capsuleWidthDp = value)
+                    }
+                },
+            )
+            CalibrationRow(
+                title = stringResource(R.string.dynamic_island_height),
+                valueDp = settings.capsuleHeightDp,
+                range = DynamicIslandPreferences.MIN_CAPSULE_HEIGHT..
+                    DynamicIslandPreferences.MAX_CAPSULE_HEIGHT,
+                onValueDp = { value ->
+                    DynamicIslandPreferences.update(context) {
+                        it.copy(capsuleHeightDp = value)
+                    }
+                },
+            )
+            SettingsSubRow(
+                title = stringResource(R.string.dynamic_island_cutout_shape),
+                subtitle = stringResource(R.string.dynamic_island_cutout_shape_subtitle),
+                checked = settings.cutoutShape,
+                onCheckedChange = { value ->
+                    DynamicIslandPreferences.update(context) { it.copy(cutoutShape = value) }
+                },
             )
             RowDivider()
+            SettingsRow(
+                icon = SfIcons.Appearance,
+                title = stringResource(R.string.dynamic_island_animation),
+            )
             SliderRow(
                 icon = SfIcons.Tune,
-                title = stringResource(R.string.dynamic_island_offset),
-                value = "${settings.edgeOffsetDp} dp",
-                sliderValue = settings.edgeOffsetDp.toFloat(),
+                title = stringResource(R.string.dynamic_island_animation_duration),
+                value = "${settings.animationDurationMs} ms",
+                sliderValue = settings.animationDurationMs.toFloat(),
                 onSliderValue = { value ->
                     DynamicIslandPreferences.update(context) {
-                        it.copy(edgeOffsetDp = value.roundToInt())
+                        it.copy(animationDurationMs = value.roundToInt())
                     }
                 },
-                valueRange = 0f..DynamicIslandPreferences.MAX_OFFSET_DP.toFloat(),
-                steps = 31,
-                subtitle = stringResource(R.string.dynamic_island_offset_subtitle),
+                valueRange = DynamicIslandPreferences.MIN_ANIMATION_DURATION_MS.toFloat()..
+                    DynamicIslandPreferences.MAX_ANIMATION_DURATION_MS.toFloat(),
+                steps = 14,
+            )
+            SliderRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.dynamic_island_animation_elasticity),
+                value = "${(settings.animationElasticity * 100).roundToInt()}%",
+                sliderValue = settings.animationElasticity,
+                onSliderValue = { value ->
+                    DynamicIslandPreferences.update(context) {
+                        it.copy(animationElasticity = value)
+                    }
+                },
+                valueRange = 0f..1f,
+                steps = 19,
+            )
+            SettingsSubRow(
+                title = stringResource(R.string.dynamic_island_reduce_animation),
+                subtitle = stringResource(R.string.dynamic_island_reduce_animation_subtitle),
+                checked = settings.reduceAnimation,
+                onCheckedChange = { value ->
+                    DynamicIslandPreferences.update(context) {
+                        it.copy(reduceAnimation = value)
+                    }
+                },
             )
             RowDivider()
             SettingsSubRow(
@@ -301,32 +371,37 @@ private fun IslandPreview(settings: DynamicIslandSettings) {
                     modifier = Modifier.size(18.dp),
                 )
             }
-            if (settings.preset != DynamicIslandPreset.COMPACT) {
+            if (settings.preset == DynamicIslandPreset.LYRICS) {
                 Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.width(190.dp)) {
-                    Text(
-                        text = stringResource(
-                            if (settings.preset == DynamicIslandPreset.LYRICS) {
-                                R.string.dynamic_island_preview_lyric
-                            } else {
-                                R.string.dynamic_island_preview_title
-                            },
-                        ),
-                        color = onBackground,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Text(
+                    text = stringResource(R.string.dynamic_island_preview_lyric),
+                    color = onBackground,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(150.dp),
+                )
+            } else if (settings.preset == DynamicIslandPreset.PILL) {
+                // The camera's own black rests between the cover and the
+                // waveform; the preview leaves that space empty.
+                Spacer(Modifier.width(64.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf(10, 18, 13, 20, 11).forEach { barHeight ->
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(barHeight.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(accent),
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                SfIcons.Play,
-                contentDescription = null,
-                tint = onBackground,
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }
@@ -370,6 +445,82 @@ private fun ColorSwatches(selected: DynamicIslandColor, onSelect: (DynamicIsland
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * One calibration value with tenth-of-a-dp steps: a tap moves 0.1 dp for
+ * lining the capsule up over the camera, a long press moves 1.0 dp.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CalibrationRow(
+    title: String,
+    valueDp: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueDp: (Float) -> Unit,
+) {
+    fun stepped(delta: Float) {
+        val next = ((valueDp + delta) * 10f).roundToInt() / 10f
+        onValueDp(next.coerceIn(range.start, range.endInclusive))
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = String.format(java.util.Locale.ROOT, "%.1f dp", valueDp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(8.dp))
+        val decrease = stringResource(R.string.dynamic_island_decrease)
+        val increase = stringResource(R.string.dynamic_island_increase)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                .combinedClickable(
+                    onClick = { stepped(-0.1f) },
+                    onLongClick = { stepped(-1.0f) },
+                )
+                .semantics { contentDescription = decrease },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "\u2212",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                .combinedClickable(
+                    onClick = { stepped(0.1f) },
+                    onLongClick = { stepped(1.0f) },
+                )
+                .semantics { contentDescription = increase },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "+",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
         }
     }
 }
