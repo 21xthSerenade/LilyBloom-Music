@@ -174,9 +174,10 @@ internal fun AndroidLyricsShareSheet(
             // The export lays its own background — the clip, or the backdrop —
             // so the card it is handed is always the bare one.
             val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true)
-            exportLyricsVideo(context, request, clip, overlay, portrait = story) { progress ->
-                exportProgress = progress
-            }?.also { exported = look to it }
+            exportLyricsVideo(
+                context, request, clip, overlay, portrait = story,
+                onProgress = { progress -> exportProgress = progress },
+            )?.also { exported = look to it }
         } finally {
             exporting = false
             exportProgress = null
