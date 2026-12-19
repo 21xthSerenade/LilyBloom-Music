@@ -217,6 +217,7 @@ import com.lilybloom.music.ui.screens.SourceEditorAlert
 import com.lilybloom.music.ui.screens.SourcesScreen
 import com.lilybloom.music.data.sources.TrackMatcher
 import com.lilybloom.music.ui.screens.SpotifyCanvasAuthScreen
+import com.lilybloom.music.ui.screens.LibrarySpotifyPlaylists
 import com.lilybloom.music.ui.screens.SpotifyLibraryScreen
 import com.lilybloom.music.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.lilybloom.music.playback.AudioCache
@@ -4077,6 +4078,22 @@ private fun LilyBloomApp(
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 streak = { LibraryStreakPanel() },
+                                spotifyPlaylists = {
+                                    LibrarySpotifyPlaylists(
+                                        onOpenPlaylist = { playlist ->
+                                            viewModel.openDetail(
+                                                browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                                title = playlist.name,
+                                                subtitle = playlist.owner
+                                                    ?: context.getString(R.string.spotify),
+                                                thumbnailUrl = playlist.imageUrl,
+                                                type = BrowseType.PLAYLIST,
+                                            )
+                                        },
+                                        onShowAll = { navigator.push(AppRoute.Spotify) },
+                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                    )
+                                },
                                 replay = {
                                     LibraryReplayEntry(
                                         cards = replayCards,

@@ -129,6 +129,14 @@ fun LibraryScreen(
     showTitle: Boolean = true,
     /** The full listening streak panel, built by the app. */
     streak: @Composable () -> Unit = {},
+    /**
+     * The connected Spotify account's playlists, built by the app and drawn
+     * inline on this page — not only behind the Spotify folder row — so both
+     * libraries are visible together. Drawn above the YouTube Music state
+     * below, so a YouTube load that is still running, empty, or failed never
+     * covers playlists Spotify already answered with.
+     */
+    spotifyPlaylists: @Composable () -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -191,6 +199,7 @@ fun LibraryScreen(
                     )
                 }
             }
+            item(key = "spotify-playlists") { spotifyPlaylists() }
             if (!signedIn) {
                 item(key = "shelf:$PLAYLISTS") {
                     val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())

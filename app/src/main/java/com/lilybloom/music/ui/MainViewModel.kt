@@ -2238,8 +2238,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // this ViewModel's scope, so it is cancelled with the screen and
                 // a liked track past the first page still reads as liked.
                 page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
-                if (page.isEmpty) UiState.Error(text(R.string.library_empty))
-                else UiState.Success(page.copy(likedContinuation = null))
+                // An empty page is a success with nothing in it, not an
+                // error: the Library draws its (empty) Playlists shelf with
+                // the create and import buttons either way, and the Spotify
+                // playlists above it. Turning emptiness into an error here
+                // replaced both shelves with a "nothing in your library"
+                // message and a retry button, covering playlists that were
+                // there. A failed load still lands in onFailure below.
+                UiState.Success(page.copy(likedContinuation = null))
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
