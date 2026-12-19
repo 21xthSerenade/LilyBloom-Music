@@ -30,10 +30,22 @@ private val client by lazy {
 }
 
 /** Body of a successful GET, or null for any failure at all. */
-internal fun lyricsGet(url: String): String? = runCatching {
+internal fun lyricsGet(url: String): String? = lyricsGet(url, emptyMap())
+
+/**
+ * The same, with extra headers for a host that wants them. [NetEase]'s web
+ * endpoints answer a bare request today, but they are a web player's calls
+ * and have historically wanted the player's own referer; sending it costs
+ * nothing and keeps the source alive if that tightens again.
+ */
+internal fun netEaseGet(url: String): String? =
+    lyricsGet(url, mapOf("Referer" to "https://music.163.com"))
+
+private fun lyricsGet(url: String, headers: Map<String, String>): String? = runCatching {
     val request = Request.Builder().url(url)
         .header("User-Agent", LYRICS_AGENT)
         .header("Accept", "application/json")
+        .apply { headers.forEach { (name, value) -> header(name, value) } }
         .build()
     client.newCall(request).execute().use { response ->
         if (response.isSuccessful) response.body?.string() else null

@@ -102,6 +102,15 @@ enum class LyricsSource(
         detail = "Whole lines only, and always up",
         wordSynced = false,
     ),
+    // Behind LRCLIB, ahead of Genius: the Japanese, Korean and Chinese
+    // catalogue the sources above routinely miss, with whole-line timing —
+    // so a track none of them answer still gets synced lines before the
+    // plain-text fallback.
+    NETEASE(
+        label = "NetEase",
+        detail = "Whole lines, strong on Japanese, Korean and Chinese tracks",
+        wordSynced = false,
+    ),
     GENIUS(
         label = "Genius",
         detail = "Plain text fallback, massive web catalogue",

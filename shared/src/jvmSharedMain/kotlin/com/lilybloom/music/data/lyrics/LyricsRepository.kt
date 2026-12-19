@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentHashMap
  *    only place a track exists.
  *  - [LrcLib], [KuGou] — line-synced only, but between them
  *    almost always up, and [KuGou] carries a lot that the others don't.
+ *  - [NetEase] — line-synced, behind [LrcLib] and ahead of [Genius], for the
+ *    Japanese, Korean and Chinese catalogue the others miss.
  *
  * Every enabled source is asked *at the same time*, but their answers are
  * taken in [order]: the loop awaits them one at a time in that sequence, so a
@@ -224,6 +226,7 @@ object LyricsRepository {
             LyricsSource.YOUTUBE_TRANSCRIPT -> YouTubeTranscriptLyrics.lyrics(videoId)
             LyricsSource.YOUTUBE_MUSIC -> YouTubeMusicLyrics.lyrics(videoId)
             LyricsSource.LRCLIB -> LrcLib.lyrics(title, artist, durationMs)
+            LyricsSource.NETEASE -> NetEase.lyrics(title, artist, durationMs)
             LyricsSource.KUGOU -> KuGou.lyrics(title, artist, durationMs, album)
             LyricsSource.MEGALOBIZ -> Megalobiz.lyrics(title, artist)
             LyricsSource.GENIUS -> Genius.lyrics(title, artist)
