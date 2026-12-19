@@ -756,7 +756,7 @@ internal fun ExpandedLyricsPreview(
             val next = (index + 1 until lines.size).firstOrNull { !lines[it].isGap } ?: -1
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PreviewLyricLine(lines.getOrNull(prev)?.text, current = false)
                 PreviewLyricLine(lines.getOrNull(index)?.text, current = true)
@@ -775,21 +775,33 @@ internal fun ExpandedLyricsPreview(
     }
 }
 
-/** One preview row; a missing neighbour keeps its slot so the block never jumps. */
+/**
+ * One preview row; a missing neighbour keeps its slot so the block never jumps.
+ *
+ * The sung row reserves two lines so a wrapping line never pushes the title
+ * below it, and its text is centred in that slot: top-aligned, a one-line
+ * sung line sat tight under the previous line with all the spare room pooled
+ * beneath it, which read as uneven spacing between the three rows.
+ */
 @Composable
 private fun PreviewLyricLine(text: String?, current: Boolean) {
-    Text(
-        text = text.orEmpty(),
-        style = MaterialTheme.typography.titleLarge.copy(
-            fontSize = if (current) 23.sp else 19.sp,
-            lineHeight = if (current) 29.sp else 25.sp,
-            fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
-        ),
-        color = if (current) Color.White else chromeWhite(0.42f),
-        maxLines = if (current) 2 else 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().height(if (current) 58.dp else 25.dp),
-    )
+    Box(
+        modifier = Modifier.fillMaxWidth().height(if (current) 64.dp else 28.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text.orEmpty(),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = if (current) 26.sp else 21.sp,
+                lineHeight = if (current) 32.sp else 28.sp,
+                fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
+            ),
+            color = if (current) Color.White else chromeWhite(0.42f),
+            maxLines = if (current) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /**
