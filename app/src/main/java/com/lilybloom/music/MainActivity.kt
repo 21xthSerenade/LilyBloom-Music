@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -1276,6 +1278,36 @@ private fun LilyBloomApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+
+    // The two creation studios — the poster editor route and the lyric
+    // video sheet — are full-screen work surfaces. While either is up the
+    // floating tab bar, the mini player (or the glass bar carrying both),
+    // the bottom fade and its tap guard are not drawn at all, so nothing
+    // sits over the studio's own controls, and the playing track pauses
+    // for the visit: the studios preview their own sound, and the track
+    // underneath would only fight it. Leaving resumes exactly what this
+    // pause stopped, and only that — a track already paused on entry
+    // stays paused, and a party whose controls are locked is never
+    // paused out from under its host. This one flag is the whole
+    // mechanism; both studios read it through the shell below rather
+    // than each hiding bars and pausing on its own.
+    val studioFullScreen = route is AppRoute.Poster || lyricVideoStudio != null
+    // The track this pause stopped, by media id, so the resume on exit
+    // can never start a different track that was queued in the meantime.
+    var pausedByStudio by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(studioFullScreen, controller) {
+        val c = controller ?: return@LaunchedEffect
+        if (studioFullScreen) {
+            if (!partyState.controlsLocked && c.playWhenReady) {
+                pausedByStudio = c.currentMediaItem?.mediaId
+                c.pause()
+            }
+        } else if (pausedByStudio != null) {
+            val stopped = pausedByStudio
+            pausedByStudio = null
+            if (c.currentMediaItem?.mediaId == stopped) c.play()
+        }
+    }
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
@@ -3315,7 +3347,13 @@ private fun LilyBloomApp(
                                     // Every page's scroll passes through here, so
                                     // the glass bar collapses on all of them
                                     // without each one having to know about it.
-                                    .nestedScroll(navBarScroll)
+                                    .then(
+                                        if (studioFullScreen) {
+                                            Modifier
+                                        } else {
+                                            Modifier.nestedScroll(navBarScroll)
+                                        },
+                                    )
                             } else {
                                 Modifier
                             },
@@ -3553,7 +3591,20 @@ private fun LilyBloomApp(
                                 library = (libraryState as? UiState.Success)?.data
                                     ?.let { it.likedSongs + it.librarySongs }
                                     .orEmpty(),
-                                contentPadding = listPadding,
+                                // The studio is full-screen: no room is
+                                // reserved under it for the tab bar and
+                                // mini player, which are not drawn while
+                                // it is up — that reserved band was the
+                                // empty block cutting the export and
+                                // share buttons off. Only the top bar
+                                // above and the navigation inset below
+                                // are kept clear of.
+                                contentPadding = PaddingValues(
+                                    top = topBarHeight() + 4.dp,
+                                    bottom = WindowInsets.navigationBars
+                                        .asPaddingValues()
+                                        .calculateBottomPadding(),
+                                ),
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
@@ -4323,7 +4374,12 @@ private fun LilyBloomApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
-                if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
+                // No top fade over the poster studio: its preview is
+                // pinned at the top and nothing scrolls under the bar, so
+                // the fade only washed over the frame being edited.
+                if (route is AppRoute.Poster) {
+                    // Nothing drawn; the preview starts below the bar.
+                } else if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
                     BottomFadeScrim(
                         pageColor = chromePageColor,
                         modifier = Modifier
@@ -4506,7 +4562,9 @@ private fun LilyBloomApp(
                         }
                         // None on Settings or the pages opened from it: those are
                         // about the account, and the photo would only reopen them.
-                        if (!(route != null && AppRoute.Settings in navigator)) {
+                        if (!(route != null && AppRoute.Settings in navigator) &&
+                            route !is AppRoute.Poster
+                        ) {
                             // Left of the account photo, and only on Library itself:
                             // a history is a record of what was played, which reads
                             // as that tab's business rather than every tab's.
@@ -4662,7 +4720,7 @@ private fun LilyBloomApp(
                             // [TopBarDownloadButton], which decides that for
                             // itself rather than being told. Not on the page it
                             // opens, where it would only lead back to itself.
-                            if (route != AppRoute.Downloads) {
+                            if (route != AppRoute.Downloads && route !is AppRoute.Poster) {
                                 TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
                             }
                             // Not on a release page, whose pill already carries
@@ -4683,7 +4741,10 @@ private fun LilyBloomApp(
                 )
 
                 // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
+                // Neither the fade nor the guard is drawn in a studio: with
+                // no bars to sit under, the fade only dimmed the studio's
+                // lowest controls and the guard swallowed their taps.
+                if (!studioFullScreen) BottomFadeScrim(
                     withMiniPlayer = player.song != null,
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
@@ -4695,7 +4756,7 @@ private fun LilyBloomApp(
                 // Whichever bar is drawing reports its height here, for the
                 // guard to read at layout — never in composition, see the guard.
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
-                FloatingBarsTapGuard(
+                if (!studioFullScreen) FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -4732,7 +4793,9 @@ private fun LilyBloomApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
+                if (studioFullScreen) {
+                    // The studio owns the whole screen; see studioFullScreen.
+                } else if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)

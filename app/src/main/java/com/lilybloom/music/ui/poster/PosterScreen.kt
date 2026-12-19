@@ -7,10 +7,9 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -66,6 +65,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -426,7 +426,14 @@ internal fun PosterScreen(
     // The preview stays pinned at the top and shrinks toward a third of
     // the screen as the controls below scroll, the way a video editor
     // keeps the frame in sight; scrolling back to the top grows it again.
+    //
+    // The studio takes no overscroll: the app's rubber band let the
+    // controls travel past their last row and hang there, so the export
+    // buttons ended a pull beyond the end of the scroll. With the effect
+    // off every scroll in here — the controls, the chip rows, the song
+    // picker — stops and clamps exactly at its end.
     val controlsScroll = rememberScrollState()
+    CompositionLocalProvider(LocalOverscrollFactory provides null) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -680,8 +687,12 @@ internal fun PosterScreen(
             exportProgress = exportProgress,
             onExport = ::runExport,
         )
-        Spacer(Modifier.height(24.dp))
+        // Just enough air under the last row to clear the navigation
+        // inset the shell already reserved — no reserved band for bars
+        // that are not drawn over the studio.
+        Spacer(Modifier.height(16.dp))
         }
+    }
     }
 }
 
@@ -728,25 +739,27 @@ private fun StickyPosterPreview(
     onPreviewScroll: (Float) -> Unit,
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp.toFloat()
+    // The shrink follows the scroll itself, with no animation of its own
+    // trailing behind it: a tween on top of the scroll left the frame
+    // large and low while the controls were already moving, and it only
+    // settled up at the top once the finger stopped. Quantised finely,
+    // so only this wrapper recomposes as the controls move.
     val shrinkFraction by remember(controlsScroll) {
         derivedStateOf {
             val raw = (controlsScroll.value / 320f).coerceIn(0f, 1f)
-            (raw * 20f).roundToInt() / 20f
+            (raw * 60f).roundToInt() / 60f
         }
     }
-    val animatedFraction by animateFloatAsState(
-        targetValue = shrinkFraction,
-        animationSpec = tween(durationMillis = 140),
-        label = "posterPreviewShrink",
-    )
     val expandedHeight = screenHeight * 0.52f
-    val collapsedHeight = screenHeight * 0.33f
-    val maxPreviewHeight = expandedHeight + (collapsedHeight - expandedHeight) * animatedFraction
+    // A third of the screen once shrunk, pinned to the very top of the
+    // studio, still large enough to drag a card in.
+    val collapsedHeight = screenHeight / 3f
+    val maxPreviewHeight = expandedHeight + (collapsedHeight - expandedHeight) * shrinkFraction
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
         PosterPreview(
             renderer = renderer,
