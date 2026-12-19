@@ -26,8 +26,13 @@ sealed interface AppRoute {
     data object Equalizer : AppRoute
     data object Replay : AppRoute
 
-    /** The song poster editor, seeded with the playing song when opened from the player. */
-    data class Poster(val seed: Song? = null) : AppRoute
+    /**
+     * The song poster editor, seeded with the playing song when opened from
+     * the player, or with the songs picked from a playlist — up to five, in
+     * pick order — when opened from a playlist's create shortcut. [seeds]
+     * wins over [seed] where both are set.
+     */
+    data class Poster(val seed: Song? = null, val seeds: List<Song> = emptyList()) : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute

@@ -3548,6 +3548,7 @@ private fun LilyBloomApp(
                         } else if (pageRoute is AppRoute.Poster) {
                             PosterScreen(
                                 seed = pageRoute.seed ?: player.song,
+                                seeds = pageRoute.seeds,
                                 recent = (historyState as? UiState.Success)?.data.orEmpty(),
                                 library = (libraryState as? UiState.Success)?.data
                                     ?.let { it.likedSongs + it.librarySongs }
@@ -3821,6 +3822,32 @@ private fun LilyBloomApp(
                                 },
                                 songSort = songSort,
                                 folder = folder,
+                                // The playlist header's create shortcut: the
+                                // poster editor opens with the picked songs
+                                // already on it, and the lyric video studio
+                                // with the picked song's lines staged from
+                                // its start, the same request the player's
+                                // menu builds for the playing track.
+                                onOpenPoster = { picked ->
+                                    navigator.push(AppRoute.Poster(seeds = picked))
+                                    viewModel.loadHistory()
+                                },
+                                onOpenLyricVideo = { picked ->
+                                    scope.launch {
+                                        val studio = lyricVideoRequestFor(
+                                            context, picked, picked.durationMillis(), 0L,
+                                        )
+                                        if (studio != null) {
+                                            lyricVideoStudio = studio
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                R.string.dynamic_island_no_lyrics,
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                },
                                 contentPadding = listPadding,
                                 reorder = if (reordering != null) {
                                     { palette ->

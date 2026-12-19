@@ -1867,6 +1867,9 @@
     <string name="poster_tab_cards">곡 카드</string>
     <string name="poster_tab_effects">효과</string>
     <string name="poster_tab_photo">사진</string>
+    <string name="playlist_shortcut_choose_one_song">곡 1개 선택</string>
+    <string name="playlist_shortcut_continue">계속</string>
+    <string name="playlist_shortcut_title">이 재생목록에서 만들기</string>
     <string name="poster_title">곡 포스터</string>
     <string name="poster_video_note">동영상은 떠 있는 카드 뒤에서 재생됩니다.</string>
     <string name="poster_watermark">워터마크</string>

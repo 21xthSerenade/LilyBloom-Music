@@ -5,6 +5,11 @@ import android.os.Build
 import com.lilybloom.music.R
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -63,6 +68,10 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -156,6 +165,7 @@ import com.lilybloom.music.data.model.HomeShelf
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.settings.SongSort
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.isUnresolvedSpotify
 import com.lilybloom.music.data.model.SubscriptionState
 import com.lilybloom.music.data.model.UiState
 import com.lilybloom.music.data.model.artworkAt
@@ -182,6 +192,7 @@ import com.lilybloom.music.ui.components.trackColumnWidth
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.icons.LilyBloomIcons
+import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.graphics.FADE_CURVE_STOPS
 import com.lilybloom.music.ui.graphics.smootherStep
 import com.lilybloom.music.ui.player.CanvasArtworkPlayer
@@ -287,6 +298,26 @@ private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)
 private fun String.looksLikeCredit() = CREDIT_SEPARATOR.containsMatchIn(this)
 
 /**
+ * What a playlist's create shortcut is picking songs for: the song poster
+ * (up to five) or the lyric video (exactly one).
+ */
+private enum class PlaylistShortcutMode(val maxSongs: Int) {
+    POSTER(5),
+    LYRIC_VIDEO(1),
+}
+
+/** The playlist header's create shortcut and its picking state, as one value. */
+private data class PlaylistShortcutUi(
+    val mode: PlaylistShortcutMode?,
+    val selectedCount: Int,
+    val canPoster: Boolean,
+    val canLyricVideo: Boolean,
+    val onStart: (PlaylistShortcutMode) -> Unit,
+    val onCancel: () -> Unit,
+    val onConfirm: () -> Unit,
+)
+
+/**
  * Album / artist / playlist page. Rendered inside the main content area
  * rather than as a sheet, so the tab bar and mini player stay visible.
  *
@@ -372,6 +403,14 @@ fun DetailScreen(
      * [ArtworkPalette] so it reads as this page rather than a sheet over it.
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
+    /**
+     * Opens the song poster editor with the songs picked from this playlist,
+     * in the order they were picked. Null hides that half of the playlist
+     * header's create shortcut; both null hides the shortcut itself.
+     */
+    onOpenPoster: ((List<Song>) -> Unit)? = null,
+    /** Opens the lyric video studio for the one song picked from this playlist. */
+    onOpenLyricVideo: ((Song) -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
@@ -486,6 +525,85 @@ fun DetailScreen(
         emptyList()
     }
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
+
+    // The playlist header's create shortcut: picking songs for the poster or
+    // the lyric video, in place, on the playlist's own list. Only a playlist
+    // page offers it — an album, an artist and a device folder keep the
+    // header they had — and every kind of playlist reaches this same page,
+    // so the owner's, someone else's, YouTube's own, a Spotify one and a
+    // device one all carry it alike. Picked ids are kept in tap order (the
+    // poster's card order), one per line, and keyed by video id rather than
+    // by row: the same song twice in one playlist is one poster card, and
+    // both of its rows tick together.
+    val shortcutOffered = page.type == BrowseType.PLAYLIST && folder == null &&
+        (onOpenPoster != null || onOpenLyricVideo != null)
+    var shortcutModeName by rememberSaveable(page.browseId) { mutableStateOf<String?>(null) }
+    val shortcutMode = shortcutModeName?.let { name ->
+        PlaylistShortcutMode.entries.firstOrNull { it.name == name }
+    }?.takeIf { shortcutOffered }
+    var shortcutPicked by rememberSaveable(page.browseId) { mutableStateOf("") }
+    val shortcutPickedIds = remember(shortcutPicked) {
+        shortcutPicked.split('\n').filter { it.isNotEmpty() }
+    }
+    fun cancelShortcut() {
+        shortcutModeName = null
+        shortcutPicked = ""
+    }
+    // Back leaves the picking first, before the search or the page itself:
+    // registered after both, so it is asked first while it is on.
+    BackHandler(enabled = shortcutMode != null) { cancelShortcut() }
+    // A picked song that leaves the list — removed elsewhere, or a Spotify
+    // row swapping its placeholder id for the matched song's — leaves the
+    // pick with it, so the count in the header never promises a song the
+    // confirm cannot hand over. Only once the list has actually loaded.
+    LaunchedEffect(songs, shortcutMode, page.songs) {
+        if (shortcutMode != null && page.songs is UiState.Success && shortcutPickedIds.isNotEmpty()) {
+            val present = songs.mapTo(HashSet()) { it.videoId }
+            val kept = shortcutPickedIds.filter { it in present }
+            if (kept.size != shortcutPickedIds.size) shortcutPicked = kept.joinToString("\n")
+        }
+    }
+    fun toggleShortcutSong(song: Song) {
+        val mode = shortcutMode ?: return
+        // A Spotify row still being matched has no song to hand over yet,
+        // the same reason its row takes no tap in the first place.
+        if (song.isUnresolvedSpotify) return
+        val picked = when {
+            song.videoId in shortcutPickedIds -> shortcutPickedIds - song.videoId
+            mode == PlaylistShortcutMode.LYRIC_VIDEO -> listOf(song.videoId)
+            shortcutPickedIds.size < mode.maxSongs -> shortcutPickedIds + song.videoId
+            else -> shortcutPickedIds
+        }
+        shortcutPicked = picked.joinToString("\n")
+    }
+    fun confirmShortcut() {
+        val mode = shortcutMode ?: return
+        val picked = shortcutPickedIds.mapNotNull { id -> songs.firstOrNull { it.videoId == id } }
+        if (picked.isEmpty()) return
+        // Back to the ordinary playlist before the studio opens over it, so
+        // closing the studio lands on the playlist as it was.
+        cancelShortcut()
+        when (mode) {
+            PlaylistShortcutMode.POSTER -> onOpenPoster?.invoke(picked.take(mode.maxSongs))
+            PlaylistShortcutMode.LYRIC_VIDEO -> picked.firstOrNull()?.let { onOpenLyricVideo?.invoke(it) }
+        }
+    }
+    val shortcutUi = if (shortcutOffered) {
+        PlaylistShortcutUi(
+            mode = shortcutMode,
+            selectedCount = shortcutPickedIds.size,
+            canPoster = onOpenPoster != null,
+            canLyricVideo = onOpenLyricVideo != null,
+            onStart = { mode ->
+                shortcutPicked = ""
+                shortcutModeName = mode.name
+            },
+            onCancel = ::cancelShortcut,
+            onConfirm = ::confirmShortcut,
+        )
+    } else {
+        null
+    }
 
     // What marks a row as already downloaded, tinted from the sleeve like the
     // rest of the page. Null on any page that is itself a reading of this
@@ -612,6 +730,7 @@ fun DetailScreen(
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
+                        shortcut = shortcutUi,
                     )
                 }
             }
@@ -788,28 +907,60 @@ fun DetailScreen(
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
-                        SongRow(
-                            song = if (numbered) {
-                                song
-                            } else {
-                                song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
-                            },
-                            onClick = {
-                                onSongClick(queue, position)
-                            },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
-                            rowBackground = Color.Transparent,
-                            // The track's place on the release, not its place in
-                            // what the filter — or a sort — left standing.
-                            trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
-                            subtitleColor = palette.onBackgroundVariant,
-                            downloadedTint = downloadedTint,
-                            isCurrent = isCurrent,
-                            isPlaying = isCurrent && isPlaying,
-                            activeTint = palette.accent,
-                            searchPlayingStyle = true,
-                        )
+                        val picking = shortcutMode != null
+                        val picked = song.videoId in shortcutPickedIds
+                        // At the poster's limit an unpicked row's box rests
+                        // until one is unticked; a Spotify row still being
+                        // matched has nothing to pick yet.
+                        val pickable = !song.isUnresolvedSpotify &&
+                            (picked || shortcutMode == PlaylistShortcutMode.LYRIC_VIDEO ||
+                                shortcutPickedIds.size < (shortcutMode?.maxSongs ?: 0))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AnimatedVisibility(
+                                visible = picking,
+                                enter = expandHorizontally(tween(280)) + fadeIn(tween(280)),
+                                exit = shrinkHorizontally(tween(280)) + fadeOut(tween(200)),
+                            ) {
+                                Checkbox(
+                                    checked = picked,
+                                    onCheckedChange = { toggleShortcutSong(song) },
+                                    enabled = pickable,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = palette.accent,
+                                        checkmarkColor = palette.background,
+                                        uncheckedColor = palette.onBackgroundVariant,
+                                        disabledCheckedColor = palette.accent.copy(alpha = 0.5f),
+                                        disabledUncheckedColor = palette.onBackgroundVariant.copy(alpha = 0.4f),
+                                    ),
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                            SongRow(
+                                modifier = Modifier.weight(1f),
+                                song = if (numbered) {
+                                    song
+                                } else {
+                                    song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
+                                },
+                                onClick = {
+                                    if (picking) toggleShortcutSong(song) else onSongClick(queue, position)
+                                },
+                                // While picking, a row only picks: no menu and
+                                // no swipe-to-queue to fire by accident.
+                                onLongPress = if (picking) null else ({ onSongLongPress(song) }),
+                                onSwipeToQueue = if (picking) null else ({ onSongSwipe(song) }),
+                                rowBackground = Color.Transparent,
+                                // The track's place on the release, not its place in
+                                // what the filter — or a sort — left standing.
+                                trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
+                                subtitleColor = palette.onBackgroundVariant,
+                                downloadedTint = downloadedTint,
+                                isCurrent = isCurrent,
+                                isPlaying = isCurrent && isPlaying,
+                                activeTint = palette.accent,
+                                searchPlayingStyle = true,
+                            )
+                        }
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
@@ -825,7 +976,7 @@ fun DetailScreen(
 
             // Tracks YouTube offers to round the playlist out, never folded
             // into the list above — see [DetailPage.suggestedSongs].
-            if (suggested.isNotEmpty()) {
+            if (suggested.isNotEmpty() && shortcutMode == null) {
                 item(key = "suggested-heading") {
                     SectionHeading(stringResource(R.string.suggested), palette)
                 }
@@ -942,6 +1093,8 @@ private fun ReleaseHeader(
     onToggleLibrary: (() -> Unit)?,
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
+    /** A playlist's create shortcut, beside the plus. Null on every other page. */
+    shortcut: PlaylistShortcutUi? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     // Every row on a release carries the same credit — see [pageCredit] — so
@@ -1125,19 +1278,26 @@ private fun ReleaseHeader(
             // is willing to take the write — see [onToggleLibrary].
             val library = page.library?.takeIf { onToggleLibrary != null }
             Spacer(Modifier.height(18.dp))
+            val picking = shortcut?.mode != null
             Row(
                 modifier = Modifier
                     .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
                     .fillMaxWidth()
-                    .padding(horizontal = HEADER_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
+                    .padding(horizontal = HEADER_GUTTER)
+                    // The row reflows rather than snapping when picking
+                    // starts or ends: the shortcut circle folds away and
+                    // the pill in the middle flexes into the room it left,
+                    // then gives it back.
+                    .animateContentSize(tween(320)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (page.browseId.startsWith("local:")) {
+                if (page.browseId.startsWith("local:") && !picking) {
                     // Already on this device — a folder, a download, a local
                     // playlist — so there is no library to add it to, and a
                     // greyed-out plus would only promise one. Apple Music's
                     // own pair for that case: Play and Shuffle, side by side.
+                    // A local playlist's create shortcut stands at the end
+                    // of the row, where the plus would have been.
                     ActionPill(
                         icon = LilyBloomIcons.Play,
                         label = stringResource(R.string.play),
@@ -1146,6 +1306,7 @@ private fun ReleaseHeader(
                         size = RELEASE_SIDE_BUTTON,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(RELEASE_ACTION_GAP))
                     ActionPill(
                         icon = LilyBloomIcons.Shuffle,
                         label = stringResource(R.string.shuffle),
@@ -1157,6 +1318,7 @@ private fun ReleaseHeader(
                     // The song cache's copies, saved to Downloads in one go —
                     // from disk, so it works offline. See [LocalFolder.onDownload].
                     onDownloadAll?.let {
+                        Spacer(Modifier.width(RELEASE_ACTION_GAP))
                         CircleIconButton(
                             icon = Icons.Rounded.Download,
                             contentDescription = stringResource(R.string.download_all),
@@ -1164,24 +1326,55 @@ private fun ReleaseHeader(
                             size = RELEASE_SIDE_BUTTON,
                         )
                     }
+                    shortcut?.let {
+                        Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                        PlaylistShortcutButton(it)
+                    }
                     return@Row
                 }
+                // Shuffle, or — while picking — the way out of picking.
                 CircleIconButton(
-                    icon = LilyBloomIcons.Shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffle,
-                    haptic = Haptic.Resume,
+                    icon = if (picking) Icons.Rounded.Close else LilyBloomIcons.Shuffle,
+                    contentDescription = stringResource(
+                        if (picking) R.string.cancel else R.string.shuffle,
+                    ),
+                    onClick = { if (picking) shortcut?.onCancel() else onShuffle() },
+                    haptic = if (picking) Haptic.Tap else Haptic.Resume,
                     size = RELEASE_SIDE_BUTTON,
                 )
+                Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                // Play, or — while picking — how many songs are picked so
+                // far, in the pill Play stood in.
                 ActionPill(
-                    icon = LilyBloomIcons.Play,
-                    label = stringResource(R.string.play),
+                    icon = if (picking) null else LilyBloomIcons.Play,
+                    label = if (picking) {
+                        stringResource(
+                            R.string.poster_songs_selected,
+                            shortcut?.selectedCount ?: 0,
+                            shortcut?.mode?.maxSongs ?: 0,
+                        )
+                    } else {
+                        stringResource(R.string.play)
+                    },
                     onClick = onPlay,
                     filled = true,
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
+                    enabled = !picking,
                 )
-                if (library != null) {
+                Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                if (picking) {
+                    // The plus's place, become the way onward. It rests
+                    // until something is picked.
+                    CircleIconButton(
+                        icon = LilyBloomIcons.Check,
+                        contentDescription = stringResource(R.string.playlist_shortcut_continue),
+                        onClick = { shortcut?.onConfirm() },
+                        haptic = Haptic.ToggleOn,
+                        size = RELEASE_SIDE_BUTTON,
+                        enabled = (shortcut?.selectedCount ?: 0) > 0,
+                    )
+                } else if (library != null) {
                     CircleIconButton(
                         // A tick, not a filled-in plus: the pair reads as
                         // "not yet / done", which is what the state is.
@@ -1206,6 +1399,90 @@ private fun ReleaseHeader(
                         enabled = false,
                     )
                 }
+                // The create shortcut, right of the plus. While picking it
+                // folds away and the count pill flexes wider in its place.
+                shortcut?.let { ui ->
+                    AnimatedVisibility(
+                        visible = !picking,
+                        enter = expandHorizontally(tween(320)) + fadeIn(tween(320)),
+                        exit = shrinkHorizontally(tween(320)) + fadeOut(tween(200)),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                            PlaylistShortcutButton(ui)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A playlist's create shortcut: one circle right of the plus, opening a
+ * small popup that asks what to make from this playlist — the song poster
+ * or the lyric video. Picking the songs themselves happens on the
+ * playlist's own list, under the header; this only chooses which studio
+ * the pick is for.
+ */
+@Composable
+private fun PlaylistShortcutButton(shortcut: PlaylistShortcutUi) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        CircleIconButton(
+            icon = SfIcons.AutoAwesome,
+            contentDescription = stringResource(R.string.playlist_shortcut_title),
+            onClick = { open = true },
+            size = RELEASE_SIDE_BUTTON,
+        )
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.widthIn(min = 248.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.playlist_shortcut_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (shortcut.canPoster) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.poster_title))
+                            Text(
+                                text = stringResource(R.string.poster_choose_songs),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    leadingIcon = { Icon(SfIcons.Appearance, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        shortcut.onStart(PlaylistShortcutMode.POSTER)
+                    },
+                )
+            }
+            if (shortcut.canLyricVideo) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.lyric_video_title))
+                            Text(
+                                text = stringResource(R.string.playlist_shortcut_choose_one_song),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    leadingIcon = { Icon(SfIcons.Video, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        shortcut.onStart(PlaylistShortcutMode.LYRIC_VIDEO)
+                    },
+                )
             }
         }
     }
@@ -1694,12 +1971,18 @@ private fun ActionRow(
  */
 @Composable
 private fun ActionPill(
-    icon: ImageVector,
+    icon: ImageVector?,
     label: String,
     onClick: () -> Unit,
     filled: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
+    /**
+     * False while the pill is only saying something — the picked count,
+     * where Play stood — rather than doing it. It keeps its fill either
+     * way: a count dimmed like a disabled button would read as broken.
+     */
+    enabled: Boolean = true,
 ) {
     // Resume rather than a flat tap: both start a queue, and the rising pair
     // says so.
@@ -1719,7 +2002,7 @@ private fun ActionPill(
                         .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
-            .clickable {
+            .clickable(enabled = enabled) {
                 haptics.play(Haptic.Resume)
                 onClick()
             }
@@ -1727,19 +2010,34 @@ private fun ActionPill(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = content,
-            maxLines = 1,
-        )
+        // Play becoming the picked count (and back) crossfades in place
+        // while the pill itself flexes around it.
+        AnimatedContent(
+            targetState = icon to label,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.85f)) togetherWith
+                    (fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.85f))
+            },
+            label = "action_pill_content",
+        ) { (pillIcon, pillLabel) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pillIcon != null) {
+                    Icon(
+                        imageVector = pillIcon,
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = pillLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -1831,12 +2129,23 @@ private fun CircleIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(size * 0.44f),
-        )
+        // Shuffle becoming the picking cancel, the plus becoming its
+        // confirm: the glyph swaps in place rather than blinking.
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.7f)) togetherWith
+                    (fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.7f))
+            },
+            label = "circle_button_icon",
+        ) { glyph ->
+            Icon(
+                imageVector = glyph,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(size * 0.44f),
+            )
+        }
     }
 }
 

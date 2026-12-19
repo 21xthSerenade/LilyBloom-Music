@@ -1964,6 +1964,9 @@
     <string name="poster_tab_cards">Schede brano</string>
     <string name="poster_tab_effects">Effetti</string>
     <string name="poster_tab_photo">Foto</string>
+    <string name="playlist_shortcut_choose_one_song">Scegli un brano</string>
+    <string name="playlist_shortcut_continue">Continua</string>
+    <string name="playlist_shortcut_title">Crea da questa playlist</string>
     <string name="poster_title">Poster musicale</string>
     <string name="poster_video_note">Il video scorre dietro le schede flottanti.</string>
     <string name="poster_watermark">Filigrana</string>

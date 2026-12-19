@@ -2026,6 +2026,9 @@
     <string name="poster_tab_cards">Cartes de chansons</string>
     <string name="poster_tab_effects">Effets</string>
     <string name="poster_tab_photo">Photo</string>
+    <string name="playlist_shortcut_choose_one_song">Choisissez une chanson</string>
+    <string name="playlist_shortcut_continue">Continuer</string>
+    <string name="playlist_shortcut_title">Créer à partir de cette playlist</string>
     <string name="poster_title">Affiche de chansons</string>
     <string name="poster_video_note">La vidéo joue derrière les cartes flottantes.</string>
     <string name="poster_watermark">Filigrane</string>

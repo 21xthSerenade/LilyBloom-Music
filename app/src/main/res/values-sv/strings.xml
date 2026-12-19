@@ -1885,6 +1885,9 @@
     <string name="poster_tab_cards">Låtkort</string>
     <string name="poster_tab_effects">Effekter</string>
     <string name="poster_tab_photo">Foto</string>
+    <string name="playlist_shortcut_choose_one_song">Välj en låt</string>
+    <string name="playlist_shortcut_continue">Fortsätt</string>
+    <string name="playlist_shortcut_title">Skapa från den här spellistan</string>
     <string name="poster_title">Låtaffisch</string>
     <string name="poster_video_note">Videon spelas bakom de svävande korten.</string>
     <string name="poster_watermark">Vattenstämpel</string>
