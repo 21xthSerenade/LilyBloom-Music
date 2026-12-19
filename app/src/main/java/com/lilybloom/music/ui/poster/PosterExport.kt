@@ -242,10 +242,32 @@ internal suspend fun exportPosterVideo(
             sequences += EditedMediaItemSequence.Builder(item).build()
             source.factory?.let { songFactory = DefaultMediaSourceFactory(it) }
         }
+        // The overlay, then a final presentation at exactly the picked
+        // ratio, so the encoded frame is the preview's shape whatever the
+        // base sequence was.
         val composition = Composition.Builder(sequences)
-            .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(overlay)))))
+            .setEffects(
+                Effects(
+                    emptyList(),
+                    listOf(
+                        OverlayEffect(listOf(overlay)),
+                        Presentation.createForWidthAndHeight(
+                            width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
+                        ),
+                    ),
+                ),
+            )
             .build()
-        return transformPoster(context, composition, songFactory, out, shortSide, onProgress)
+        // Portrait frames encoded as portrait, upright in the file itself.
+        // Media3's default stores them landscape with a rotation flag, and
+        // players that ignore the flag show the poster sideways. A device
+        // whose encoder refuses true portrait falls back to that default
+        // rather than failing the export.
+        if (transformPoster(context, composition, songFactory, out, shortSide, true, onProgress)) {
+            return true
+        }
+        return height > width &&
+            transformPoster(context, composition, songFactory, out, shortSide, false, onProgress)
     }
 
     if (audio != null && attempt(withAudio = true)) {
@@ -328,6 +350,7 @@ private suspend fun transformPoster(
     songFactory: MediaSource.Factory,
     out: File,
     shortSide: Int,
+    portraitEncoding: Boolean,
     onProgress: (Int) -> Unit,
 ): Boolean = withContext(Dispatchers.Main) {
     suspendCancellableCoroutine { continuation ->
@@ -353,6 +376,7 @@ private suspend fun transformPoster(
             }
         }
         val transformer = Transformer.Builder(context)
+            .setPortraitEncodingEnabled(portraitEncoding)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .setAssetLoaderFactory(

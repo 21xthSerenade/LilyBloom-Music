@@ -2,10 +2,13 @@ package com.lilybloom.music.ui.poster
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -13,7 +16,6 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.replay.Fonts
-import com.lilybloom.music.ui.replay.drawArtwork
 import com.lilybloom.music.ui.replay.ellipsised
 import com.lilybloom.music.ui.replay.loadBitmap
 import kotlin.math.PI
@@ -25,7 +27,13 @@ import kotlin.random.Random
  * Draws a [PosterScene] to a bitmap, at any size and at any moment of its
  * animation. The same drawing backs the editor preview, the saved image, the
  * moving photo and every frame of the exported video, so what the user sees
- * is what leaves the app.
+ * is what leaves the app, including where they dragged each card.
+ *
+ * The composition is one large player card floating at a tilt (a fanned deck
+ * when several songs are picked), the person's cut-out standing in front of
+ * it, and the chosen background behind both. Every card surface is dark
+ * enough for white type, on every background and effect, so a title can
+ * never land dark on dark.
  *
  * Drawn with a software canvas for the same reason the Replay poster and the
  * lyrics card are: it renders identically from API 26 up, including into the
@@ -42,7 +50,18 @@ internal class PosterRenderer(
         val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
         com.lilybloom.music.ui.replay.paletteOf(lead).map { rotateHue(it, scene.design.hueShift) }
     }
+    /** The sleeve colour lifted until it reads on a dark card. */
+    private val accent: Int = run {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(palette[1], hsl)
+        hsl[1] = hsl[1].coerceIn(0.45f, 0.9f)
+        hsl[2] = hsl[2].coerceIn(0.62f, 0.78f)
+        ColorUtils.HSLToColor(hsl)
+    }
     private var blurredArtwork: Bitmap? = null
+    private var blurredBackdrop: Bitmap? = null
+    private var blurredBackdropFor: Bitmap? = null
+    private var blurredBackdropAmount: Float = -1f
     private var grainTile: Bitmap? = null
 
     enum class Mode {
@@ -69,6 +88,7 @@ internal class PosterRenderer(
         canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
         if (mode != Mode.OVERLAY) drawBackground(canvas, w, h)
         if (mode == Mode.BACKGROUND) return
+        if (mode == Mode.OVERLAY && scene.overlayBrightness) drawBrightness(canvas, w, h)
         if (scene.design.effect == PosterEffect.GLOW) drawGlow(canvas, w, h, timeSeconds)
         drawCards(canvas, w, h, timeSeconds)
         if (scene.personInFront) scene.person?.let { drawPerson(canvas, it, w, h) }
@@ -79,19 +99,30 @@ internal class PosterRenderer(
     // ---- Background -------------------------------------------------------
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
-        val photo = scene.photo
-        if (scene.photoBehind && photo != null) {
-            drawCover(canvas, photo, w, h)
-            // A light scrim keeps white card type legible over a bright photo.
-            canvas.drawColor(0x33000000)
+        val backdrop = scene.backdrop
+        if (backdrop != null) {
+            // The real photo, as picked: only the user's own blur and
+            // brightness choices touch it, plus a foot gradient so the
+            // watermark and the person's shadow sit on something.
+            drawCover(canvas, blurred(backdrop, scene.design.backgroundBlur), w, h)
+            val paint = Paint().apply {
+                shader = LinearGradient(
+                    0f, h * 0.62f, 0f, h,
+                    intArrayOf(0x00000000, 0x59000000),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, h * 0.62f, w, h, paint)
+            drawBrightness(canvas, w, h)
             return
         }
         when (scene.design.background) {
-            PosterBackground.GRADIENT -> {
+            PosterBackground.GRADIENT, PosterBackground.PHOTO -> {
                 val paint = Paint().apply {
                     shader = LinearGradient(
                         0f, 0f, w, h,
-                        intArrayOf(palette[0], palette[2], palette[1]),
+                        intArrayOf(dim(palette[0], 0.72f), dim(palette[2], 0.62f), dim(palette[1], 0.55f)),
                         floatArrayOf(0f, 0.55f, 1f),
                         Shader.TileMode.CLAMP,
                     )
@@ -99,42 +130,115 @@ internal class PosterRenderer(
                 canvas.drawRect(0f, 0f, w, h, paint)
             }
             PosterBackground.MESH -> {
-                canvas.drawColor(dim(palette[0], 0.55f))
+                canvas.drawColor(dim(palette[0], 0.5f))
                 val anchors = listOf(0.18f to 0.14f, 0.86f to 0.24f, 0.74f to 0.72f, 0.14f to 0.86f)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
                 palette.forEachIndexed { index, color ->
                     val (fx, fy) = anchors[index % anchors.size]
                     paint.shader = RadialGradient(
                         w * fx, h * fy, maxOf(w, h) * 0.72f,
-                        intArrayOf(ColorUtils.setAlphaComponent(color, 215), ColorUtils.setAlphaComponent(color, 0)),
+                        intArrayOf(ColorUtils.setAlphaComponent(color, 205), ColorUtils.setAlphaComponent(color, 0)),
                         floatArrayOf(0f, 1f),
                         Shader.TileMode.CLAMP,
                     )
                     canvas.drawCircle(w * fx, h * fy, maxOf(w, h) * 0.72f, paint)
                 }
                 paint.shader = null
-                canvas.drawColor(0x2E000000)
+                canvas.drawColor(0x38000000)
             }
             PosterBackground.BLURRED_ARTWORK -> {
                 val blurred = blurredArtwork ?: makeBlurredArtwork()?.also { blurredArtwork = it }
                 if (blurred != null) {
                     drawCover(canvas, blurred, w, h)
-                    canvas.drawColor(0x59000000)
+                    canvas.drawColor(0x66000000)
                 } else {
-                    canvas.drawColor(dim(palette[0], 0.6f))
+                    canvas.drawColor(dim(palette[0], 0.55f))
                 }
             }
             PosterBackground.DARK -> canvas.drawColor(0xFF0B0B10.toInt())
             PosterBackground.LIGHT -> canvas.drawColor(0xFFF6F4EF.toInt())
-            PosterBackground.PHOTO -> canvas.drawColor(dim(palette[0], 0.6f))
+            PosterBackground.CUSTOM -> {
+                val base = scene.design.customColor
+                if (scene.design.customGradient) {
+                    val paint = Paint().apply {
+                        shader = LinearGradient(
+                            0f, 0f, w, h,
+                            intArrayOf(
+                                lighten(base, 1.25f),
+                                base,
+                                dim(base, 0.42f),
+                            ),
+                            floatArrayOf(0f, 0.52f, 1f),
+                            Shader.TileMode.CLAMP,
+                        )
+                    }
+                    canvas.drawRect(0f, 0f, w, h, paint)
+                    val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = RadialGradient(
+                            w * 0.82f, h * 0.12f, maxOf(w, h) * 0.62f,
+                            intArrayOf(
+                                ColorUtils.setAlphaComponent(accent, 92),
+                                ColorUtils.setAlphaComponent(accent, 0),
+                            ),
+                            floatArrayOf(0f, 1f),
+                            Shader.TileMode.CLAMP,
+                        )
+                    }
+                    canvas.drawCircle(w * 0.82f, h * 0.12f, maxOf(w, h) * 0.62f, glow)
+                } else {
+                    canvas.drawColor(base)
+                }
+            }
         }
+        drawBrightness(canvas, w, h)
     }
 
-    /** The lead sleeve shrunk to a handful of pixels and stretched back: a blur. */
+    /** The user's dark-to-light choice over whatever background was drawn. */
+    private fun drawBrightness(canvas: Canvas, w: Float, h: Float) {
+        val brightness = scene.design.backgroundBrightness
+        if (brightness == 0f) return
+        val colour = if (brightness > 0f) {
+            ColorUtils.setAlphaComponent(Color.WHITE, (brightness * 140).roundToInt())
+        } else {
+            ColorUtils.setAlphaComponent(Color.BLACK, (-brightness * 170).roundToInt())
+        }
+        canvas.drawRect(0f, 0f, w, h, Paint().apply { color = colour })
+    }
+
+    /** [source] blurred by [amount] through a thumbnail round trip, cached. */
+    private fun blurred(source: Bitmap, amount: Float): Bitmap {
+        if (amount <= 0.01f) return source
+        val cached = blurredBackdrop
+        if (cached != null && blurredBackdropFor === source && blurredBackdropAmount == amount) {
+            return cached
+        }
+        val smallSide = (240f - amount.coerceIn(0f, 1f) * 216f).roundToInt().coerceAtLeast(16)
+        val scale = smallSide.toFloat() / maxOf(source.width, source.height)
+        val small = Bitmap.createScaledBitmap(
+            source,
+            (source.width * scale).roundToInt().coerceAtLeast(1),
+            (source.height * scale).roundToInt().coerceAtLeast(1),
+            true,
+        )
+        val result = Bitmap.createScaledBitmap(
+            small,
+            (small.width * 4).coerceAtMost(960),
+            (small.height * 4).coerceAtMost(960),
+            true,
+        )
+        blurredBackdrop = result
+        blurredBackdropFor = source
+        blurredBackdropAmount = amount
+        return result
+    }
+
+    /** The lead sleeve shrunk and stretched back: a blur the slider deepens. */
     private fun makeBlurredArtwork(): Bitmap? {
         val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] } ?: return null
-        val small = Bitmap.createScaledBitmap(lead, 24, 24, true)
-        return Bitmap.createScaledBitmap(small, 240, 240, true)
+        val smallSide = (64f - scene.design.backgroundBlur.coerceIn(0f, 1f) * 48f)
+            .roundToInt().coerceAtLeast(12)
+        val small = Bitmap.createScaledBitmap(lead, smallSide, smallSide, true)
+        return Bitmap.createScaledBitmap(small, 360, 360, true)
     }
 
     private fun drawCover(canvas: Canvas, bitmap: Bitmap, w: Float, h: Float) {
@@ -147,165 +251,323 @@ internal class PosterRenderer(
 
     // ---- Cards ------------------------------------------------------------
 
-    private data class CardBox(val x: Float, val y: Float, val width: Float, val height: Float)
+    /**
+     * One card's place in a frame of [width] by [height]: centre, size and
+     * tilt, with the user's drag and pinch already applied. The editor hit
+     * tests against these very frames, so a finger lands where the card is.
+     */
+    internal data class CardFrame(
+        val videoId: String,
+        val centerX: Float,
+        val centerY: Float,
+        val width: Float,
+        val height: Float,
+        val rotation: Float,
+    )
 
-    private fun cardBoxes(w: Float, h: Float): List<CardBox> {
+    internal fun cardFrames(w: Float, h: Float): List<CardFrame> {
         val count = scene.songs.size.coerceAtLeast(1)
-        val wide = w > h
-        val cardW = if (wide) w * 0.46f else w * 0.74f
-        val cardH = cardW * 0.30f
-        val top = h * 0.07f
-        val bottom = when {
-            wide -> h * 0.90f
-            scene.personInFront || scene.photoBehind -> h * 0.60f
-            else -> h * 0.88f
+        val wide = w > h * 1.05f
+        val aspect = when (count) {
+            1 -> 1.30f
+            2 -> 1.18f
+            else -> 1.06f
         }
-        val room = (bottom - top).coerceAtLeast(cardH)
-        val step = if (count == 1) 0f else minOf(cardH * 1.18f, (room - cardH) / (count - 1).coerceAtLeast(1))
-        val totalH = cardH + step * (count - 1)
-        val startY = top + (room - totalH) / 2f
+        val widthShare = when {
+            wide -> 0.37f
+            count == 1 -> 0.80f
+            count == 2 -> 0.74f
+            else -> 0.68f
+        }
+        val heightShare = when (count) {
+            1 -> 0.76f
+            2 -> 0.68f
+            else -> 0.62f
+        }
+        val cardW = minOf(w * widthShare, h * heightShare / aspect)
+        val cardH = cardW * aspect
+        val anchorX = if (wide && scene.personInFront) w * 0.40f else w * 0.50f
+        val anchorY = when {
+            wide -> h * 0.50f
+            scene.personInFront || scene.backdrop != null -> h * 0.40f
+            else -> h * 0.47f
+        }
         val random = Random(scene.design.seed)
-        return List(count) { index ->
-            val sway = (random.nextFloat() - 0.5f) * w * 0.10f * scene.design.scatter
-            val baseX = when {
-                wide -> w * 0.05f
-                index % 2 == 0 -> w * 0.07f
-                else -> w - cardW - w * 0.07f
-            }
-            CardBox(baseX + sway, startY + step * index, cardW, cardH)
-        }
-    }
-
-    private fun drawCards(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
-        val boxes = cardBoxes(w, h)
-        val random = Random(scene.design.seed + 7)
-        scene.songs.forEachIndexed { index, song ->
-            val box = boxes[index]
-            val tilt = (random.nextFloat() - 0.5f) * 7f * scene.design.scatter +
-                sin(timeSeconds * 0.9f + index * 1.7f) * 0.7f
-            val bob = sin(timeSeconds * (2f * PI.toFloat() / 3.2f) + index * 1.3f) * h * 0.007f
-            canvas.save()
-            canvas.translate(box.x + box.width / 2f, box.y + box.height / 2f + bob)
-            canvas.rotate(tilt)
-            canvas.translate(-box.width / 2f, -box.height / 2f)
-            drawCard(canvas, box, index, timeSeconds)
-            canvas.restore()
-        }
-    }
-
-    private fun drawCard(canvas: Canvas, box: CardBox, index: Int, timeSeconds: Float) {
-        val song = scene.songs[index]
-        val radius = box.height * 0.24f
-        val rect = RectF(0f, 0f, box.width, box.height)
-        val darkText = scene.design.background == PosterBackground.LIGHT && !scene.photoBehind
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        when (scene.design.cardStyle) {
-            PosterCardStyle.GLASS -> {
-                paint.color = 0x24000000
-                canvas.drawRoundRect(RectF(0f, box.height * 0.05f, box.width, box.height * 1.05f), radius, radius, paint)
-                paint.color = if (darkText) 0xB8FFFFFF.toInt() else 0x33FFFFFF
-                canvas.drawRoundRect(rect, radius, radius, paint)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = box.height * 0.012f
-                paint.color = if (darkText) 0x33000000 else 0x59FFFFFF
-                canvas.drawRoundRect(rect, radius, radius, paint)
-                paint.style = Paint.Style.FILL
-            }
-            PosterCardStyle.SOLID -> {
-                paint.color = 0x33000000
-                canvas.drawRoundRect(RectF(0f, box.height * 0.05f, box.width, box.height * 1.05f), radius, radius, paint)
-                paint.color = if (index % 2 == 0) 0xF214141C.toInt() else 0xF2FFFFFF.toInt()
-                canvas.drawRoundRect(rect, radius, radius, paint)
-            }
-            PosterCardStyle.OUTLINE -> {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = box.height * 0.02f
-                paint.color = if (darkText) 0xB3000000.toInt() else 0xD9FFFFFF.toInt()
-                canvas.drawRoundRect(rect, radius, radius, paint)
-                paint.style = Paint.Style.FILL
-            }
-            PosterCardStyle.MINIMAL -> Unit
-        }
-
-        val solidLight = scene.design.cardStyle == PosterCardStyle.SOLID && index % 2 != 0
-        val titleColor = if (darkText || solidLight) 0xFF14141C.toInt() else Color.WHITE
-        val artistColor = if (darkText || solidLight) 0x9914141C.toInt() else 0xC7FFFFFF.toInt()
-
-        val pad = box.height * 0.14f
-        val artSize = box.height - pad * 2f
-        drawArtwork(canvas, artwork[song.videoId], song.title, pad, pad, artSize, circular = false)
-
-        val textX = pad + artSize + box.height * 0.16f
-        val barsW = box.height * 0.52f
-        val textW = (box.width - textX - barsW - pad).coerceAtLeast(box.width * 0.2f)
-        val titlePaint = fonts.body(box.height * 0.21f, titleColor, bold = true)
-        if (scene.design.cardStyle == PosterCardStyle.MINIMAL) {
-            titlePaint.setShadowLayer(box.height * 0.03f, 0f, box.height * 0.015f, 0x99000000.toInt())
-        }
-        canvas.drawText(
-            ellipsised(song.title, titlePaint, textW),
-            textX, box.height * 0.44f, titlePaint,
-        )
-        val artistPaint = fonts.body(box.height * 0.165f, artistColor)
-        if (scene.design.cardStyle == PosterCardStyle.MINIMAL) {
-            artistPaint.setShadowLayer(box.height * 0.03f, 0f, box.height * 0.015f, 0x99000000.toInt())
-        }
-        val artistLine = listOfNotNull(
-            song.artist.takeIf { it.isNotBlank() },
-            song.durationText?.takeIf { it.isNotBlank() },
-        ).joinToString(" · ")
-        canvas.drawText(ellipsised(artistLine, artistPaint, textW), textX, box.height * 0.72f, artistPaint)
-
-        // A small equaliser, moving with the poster's clock.
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (darkText || solidLight) 0xFF14141C.toInt() else Color.WHITE
-            alpha = 220
-        }
-        val bars = 4
-        val barW = box.height * 0.055f
-        val gap = box.height * 0.045f
-        val barsX = box.width - pad - bars * barW - (bars - 1) * gap
-        for (bar in 0 until bars) {
-            val level = 0.35f + 0.65f * (0.5f + 0.5f * sin(timeSeconds * 5.2f + index * 2.1f + bar * 1.4f))
-            val barH = box.height * 0.42f * level
-            val x = barsX + bar * (barW + gap)
-            canvas.drawRoundRect(
-                RectF(x, box.height / 2f - barH / 2f, x + barW, box.height / 2f + barH / 2f),
-                barW / 2f, barW / 2f, barPaint,
+        return scene.songs.mapIndexed { index, song ->
+            // A fanned deck: the lead card in front, the rest peeking out
+            // behind it at alternating tilts, ready to be dragged apart.
+            val fanSign = if (index % 2 == 0) 1f else -1f
+            val jitterX = (random.nextFloat() - 0.5f) * w * 0.05f * scene.design.scatter
+            val jitterY = (random.nextFloat() - 0.5f) * h * 0.03f * scene.design.scatter
+            val tilt = fanSign * index * 2.6f * scene.design.scatter +
+                (random.nextFloat() - 0.5f) * 5f * scene.design.scatter -
+                3.5f * scene.design.scatter
+            val deckScale = 1f - index * 0.045f
+            val transform = scene.cardTransforms[song.videoId] ?: PosterCardTransform()
+            CardFrame(
+                videoId = song.videoId,
+                centerX = anchorX + fanSign * index * w * 0.045f + jitterX +
+                    transform.offsetX * w,
+                centerY = anchorY - index * h * 0.028f + jitterY + transform.offsetY * h,
+                width = cardW * deckScale * transform.scale,
+                height = cardH * deckScale * transform.scale,
+                rotation = tilt + transform.rotation,
             )
         }
     }
 
+    private fun drawCards(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
+        val frames = cardFrames(w, h)
+        // Back of the deck first, so the lead card floats in front.
+        for (index in frames.indices.reversed()) {
+            val frame = frames[index]
+            val bob = sin(timeSeconds * (2f * PI.toFloat() / 3.6f) + index * 1.3f) * h * 0.006f
+            val sway = sin(timeSeconds * 0.8f + index * 1.7f) * 0.55f
+            canvas.save()
+            canvas.translate(frame.centerX, frame.centerY + bob)
+            canvas.rotate(frame.rotation + sway)
+            // A whisper of perspective: the card leans rather than lying flat.
+            canvas.skew(-0.035f * scene.design.scatter, 0f)
+            canvas.translate(-frame.width / 2f, -frame.height / 2f)
+            drawCard(canvas, frame.width, frame.height, index, timeSeconds)
+            canvas.restore()
+        }
+    }
+
+    private fun drawCard(canvas: Canvas, cardW: Float, cardH: Float, index: Int, timeSeconds: Float) {
+        val song = scene.songs[index]
+        val radius = cardW * 0.075f
+        val rect = RectF(0f, 0f, cardW, cardH)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.setShadowLayer(cardW * 0.055f, 0f, cardW * 0.030f, 0x73000000)
+        when (scene.design.cardStyle) {
+            PosterCardStyle.PLAYER -> {
+                paint.shader = LinearGradient(
+                    0f, 0f, cardW * 0.35f, cardH,
+                    intArrayOf(0xF72A2A35.toInt(), 0xF7121219.toInt()),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRoundRect(rect, radius, radius, paint)
+                paint.shader = null
+            }
+            PosterCardStyle.GLASS -> {
+                // Dark-tinted glass: the background glows through, the type
+                // stays white and readable over any photo.
+                paint.shader = LinearGradient(
+                    0f, 0f, 0f, cardH,
+                    intArrayOf(0xA61E1E28.toInt(), 0xB80C0C12.toInt()),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRoundRect(rect, radius, radius, paint)
+                paint.shader = null
+            }
+            PosterCardStyle.SOLID -> {
+                val base = dim(palette[index % palette.size], 0.34f)
+                paint.shader = LinearGradient(
+                    0f, 0f, cardW, cardH,
+                    intArrayOf(lighten(base, 1.35f), base),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRoundRect(rect, radius, radius, paint)
+                paint.shader = null
+            }
+            PosterCardStyle.OUTLINE -> {
+                paint.color = 0x8C0B0B12.toInt()
+                canvas.drawRoundRect(rect, radius, radius, paint)
+            }
+            PosterCardStyle.MINIMAL -> {
+                paint.color = 0x590B0B12.toInt()
+                canvas.drawRoundRect(rect, radius, radius, paint)
+            }
+        }
+        paint.clearShadowLayer()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = (cardW * 0.0045f).coerceAtLeast(1f)
+        paint.color = when (scene.design.cardStyle) {
+            PosterCardStyle.OUTLINE -> 0xE6FFFFFF.toInt()
+            PosterCardStyle.MINIMAL -> 0x40FFFFFF
+            else -> 0x59FFFFFF
+        }
+        canvas.drawRoundRect(rect, radius, radius, paint)
+        paint.style = Paint.Style.FILL
+
+        val pad = cardW * 0.07f
+        val contentH = cardW * 0.60f
+        val artW = cardW - pad * 2f
+        val artH = (cardH - pad - contentH).coerceAtLeast(cardW * 0.30f)
+        drawArtworkRect(canvas, artwork[song.videoId], song.title, pad, pad, artW, artH)
+
+        val textW = cardW - pad * 2f
+        var y = pad + artH + cardW * 0.118f
+        val titlePaint = fonts.body(cardW * 0.074f, Color.WHITE, bold = true)
+        canvas.drawText(ellipsised(song.title, titlePaint, textW), pad, y, titlePaint)
+        y += cardW * 0.082f
+        val artistPaint = fonts.body(cardW * 0.056f, 0xC7FFFFFF.toInt())
+        val artistLine = song.artist.takeIf { it.isNotBlank() } ?: "LilyBloom Music"
+        canvas.drawText(ellipsised(artistLine, artistPaint, textW), pad, y, artistPaint)
+
+        // Progress on the poster's clock, with the song's own length.
+        y += cardW * 0.072f
+        val duration = parseClock(song.durationText)
+        val fraction = run {
+            val seedFraction = 0.22f + (index * 0.17f) % 0.5f
+            val span = (duration ?: 210).toFloat()
+            (seedFraction + timeSeconds / span) % 1f
+        }
+        val trackH = (cardW * 0.013f).coerceAtLeast(2f)
+        paint.color = 0x47FFFFFF
+        canvas.drawRoundRect(RectF(pad, y, pad + textW, y + trackH), trackH, trackH, paint)
+        paint.color = accent
+        canvas.drawRoundRect(
+            RectF(pad, y, pad + textW * fraction, y + trackH), trackH, trackH, paint,
+        )
+        canvas.drawCircle(pad + textW * fraction, y + trackH / 2f, cardW * 0.016f, paint)
+        y += cardW * 0.058f
+        val timePaint = fonts.body(cardW * 0.041f, 0xB3FFFFFF.toInt())
+        canvas.drawText(formatClock(((duration ?: 210) * fraction).roundToInt()), pad, y, timePaint)
+        val total = song.durationText?.takeIf { it.isNotBlank() } ?: formatClock(duration ?: 210)
+        canvas.drawText(total, pad + textW - timePaint.measureText(total), y, timePaint)
+
+        // Transport: previous, pause, next, drawn as shapes, never emoji.
+        val controlsY = cardH - pad - cardW * 0.055f
+        drawSkip(canvas, cardW * 0.30f, controlsY, cardW * 0.052f, forward = false)
+        paint.color = accent
+        canvas.drawCircle(cardW / 2f, controlsY, cardW * 0.082f, paint)
+        paint.color = Color.WHITE
+        val barW = cardW * 0.020f
+        val barH = cardW * 0.068f
+        canvas.drawRoundRect(
+            RectF(cardW / 2f - barW * 1.55f, controlsY - barH / 2f,
+                cardW / 2f - barW * 0.55f, controlsY + barH / 2f),
+            barW / 2f, barW / 2f, paint,
+        )
+        canvas.drawRoundRect(
+            RectF(cardW / 2f + barW * 0.55f, controlsY - barH / 2f,
+                cardW / 2f + barW * 1.55f, controlsY + barH / 2f),
+            barW / 2f, barW / 2f, paint,
+        )
+        drawSkip(canvas, cardW * 0.70f, controlsY, cardW * 0.052f, forward = true)
+    }
+
+    /** A skip glyph: a bar and a triangle pointing the way it skips. */
+    private fun drawSkip(canvas: Canvas, centerX: Float, centerY: Float, size: Float, forward: Boolean) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt() }
+        val direction = if (forward) 1f else -1f
+        val barX = centerX + direction * size * 0.72f
+        canvas.drawRoundRect(
+            RectF(barX - size * 0.13f, centerY - size * 0.78f,
+                barX + size * 0.13f, centerY + size * 0.78f),
+            size * 0.10f, size * 0.10f, paint,
+        )
+        val path = Path().apply {
+            moveTo(centerX - direction * size * 0.62f, centerY - size * 0.78f)
+            lineTo(centerX + direction * size * 0.48f, centerY)
+            lineTo(centerX - direction * size * 0.62f, centerY + size * 0.78f)
+            close()
+        }
+        canvas.drawPath(path, paint)
+    }
+
+    /** The sleeve cropped to a wide rounded frame, or a lettered tile. */
+    private fun drawArtworkRect(
+        canvas: Canvas,
+        bitmap: Bitmap?,
+        fallback: String,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+    ) {
+        val bounds = RectF(x, y, x + width, y + height)
+        val radius = width * 0.055f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (bitmap != null) {
+            val scale = maxOf(width / bitmap.width, height / bitmap.height)
+            val matrix = Matrix().apply {
+                setScale(scale, scale)
+                postTranslate(
+                    x - (bitmap.width * scale - width) / 2f,
+                    y - (bitmap.height * scale - height) / 2f,
+                )
+            }
+            paint.shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                .apply { setLocalMatrix(matrix) }
+            canvas.drawRoundRect(bounds, radius, radius, paint)
+            paint.shader = null
+        } else {
+            val hue = (fallback.hashCode().toFloat() % 360f + 360f) % 360f
+            paint.color = ColorUtils.HSLToColor(floatArrayOf(hue, 0.5f, 0.34f))
+            canvas.drawRoundRect(bounds, radius, radius, paint)
+            val letter = fallback.trim().firstOrNull()?.uppercase() ?: "L"
+            val letterPaint = fonts.heading(height * 0.42f, Color.WHITE)
+            canvas.drawText(
+                letter,
+                x + (width - letterPaint.measureText(letter)) / 2f,
+                y + height * 0.66f,
+                letterPaint,
+            )
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = (width * 0.0035f).coerceAtLeast(1f)
+        paint.color = 0x33FFFFFF
+        canvas.drawRoundRect(bounds, radius, radius, paint)
+        paint.style = Paint.Style.FILL
+    }
+
+    private fun parseClock(durationText: String?): Int? {
+        val parts = durationText?.split(':')?.map { it.trim().toIntOrNull() ?: return null }
+            ?: return null
+        return when (parts.size) {
+            2 -> parts[0] * 60 + parts[1]
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else -> null
+        }?.takeIf { it > 0 }
+    }
+
+    private fun formatClock(seconds: Int): String =
+        "%d:%02d".format(seconds / 60, seconds % 60)
+
     // ---- Person, effects, watermark ----------------------------------------
 
-    private fun drawPerson(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
-        val wide = w > h
-        var personH = h * (if (wide) 0.94f else 0.68f) * scene.personSize
+    /** Where the person stands in a frame, for the editor's drag and pinch. */
+    internal fun personFrame(w: Float, h: Float): RectF? {
+        val person = scene.person ?: return null
+        if (!scene.personInFront) return null
+        val wide = w > h * 1.05f
+        var personH = h * (if (wide) 0.94f else 0.64f) * scene.personSize
         var personW = personH * person.width / person.height.coerceAtLeast(1)
-        val maxW = w * 0.96f
+        val maxW = w * 0.98f
         if (personW > maxW) {
             personW = maxW
             personH = personW * person.height / person.width.coerceAtLeast(1)
         }
-        val centerX = w / 2f + scene.personShift * w + if (wide) w * 0.16f else 0f
-        val left = centerX - personW / 2f
-        val top = h - personH + h * 0.015f
+        val centerX = w / 2f + scene.personShift * w + if (wide) w * 0.17f else 0f
+        val top = h - personH + h * 0.012f
+        return RectF(centerX - personW / 2f, top, centerX + personW / 2f, top + personH)
+    }
+
+    private fun drawPerson(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
+        val frame = personFrame(w, h) ?: return
+        val centerX = frame.centerX()
         // A soft pool of shadow where they meet the foot of the poster.
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                centerX, h * 0.985f, personW * 0.42f,
-                intArrayOf(0x59000000, 0x00000000),
+                centerX, h * 0.985f, frame.width() * 0.42f,
+                intArrayOf(0x66000000, 0x00000000),
                 floatArrayOf(0f, 1f),
                 Shader.TileMode.CLAMP,
             )
         }
         canvas.drawOval(
-            RectF(centerX - personW * 0.42f, h * 0.94f, centerX + personW * 0.42f, h * 1.03f),
+            RectF(centerX - frame.width() * 0.42f, h * 0.94f,
+                centerX + frame.width() * 0.42f, h * 1.03f),
             shadow,
         )
         canvas.drawBitmap(
-            person, null,
-            RectF(left, top, left + personW, top + personH),
+            person, null, frame,
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
         )
     }
@@ -351,19 +613,41 @@ internal class PosterRenderer(
                     y += tile.height
                 }
             }
-            PosterEffect.SPARKLES -> {
-                val random = Random(scene.design.seed + 99)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-                repeat(42) { index ->
-                    val x = random.nextFloat() * w
-                    val y = random.nextFloat() * h
-                    val twinkle = 0.5f + 0.5f * sin(timeSeconds * 2.4f + index * 1.9f)
-                    paint.alpha = (40 + 180 * twinkle).roundToInt()
-                    val r = (0.004f + random.nextFloat() * 0.006f) * w * (0.6f + twinkle * 0.7f)
-                    canvas.drawCircle(x, y, r, paint)
-                    canvas.drawRect(x - r * 2.6f, y - r * 0.28f, x + r * 2.6f, y + r * 0.28f, paint)
-                    canvas.drawRect(x - r * 0.28f, y - r * 2.6f, x + r * 0.28f, y + r * 2.6f, paint)
-                }
+            PosterEffect.SPARKLES -> drawSparkles(canvas, w, h, timeSeconds)
+        }
+    }
+
+    /**
+     * Four-point stars in white and pale gold, twinkling on the poster's
+     * clock: a finish, not confetti, so sizes stay small and alpha low.
+     */
+    private fun drawSparkles(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
+        val random = Random(scene.design.seed + 99)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat(46) { index ->
+            val x = random.nextFloat() * w
+            val y = random.nextFloat() * h
+            val base = (0.006f + random.nextFloat() * 0.011f) * w
+            val gold = random.nextFloat() < 0.4f
+            val twinkle = 0.5f + 0.5f * sin(timeSeconds * 2.2f + index * 1.9f)
+            val r = base * (0.55f + twinkle * 0.75f)
+            paint.color = if (gold) 0xFFFFD98A.toInt() else Color.WHITE
+            paint.alpha = (36 + 190 * twinkle).roundToInt()
+            paint.setShadowLayer(r * 0.9f, 0f, 0f, paint.color)
+            val waist = r * 0.16f
+            val star = Path().apply {
+                moveTo(x, y - r)
+                quadraticBezierTo(x + waist, y - waist, x + r, y)
+                quadraticBezierTo(x + waist, y + waist, x, y + r)
+                quadraticBezierTo(x - waist, y + waist, x - r, y)
+                quadraticBezierTo(x - waist, y - waist, x, y - r)
+                close()
+            }
+            canvas.drawPath(star, paint)
+            paint.clearShadowLayer()
+            if (index % 3 == 0) {
+                paint.alpha = (28 + 120 * twinkle).roundToInt()
+                canvas.drawCircle(x + r * 1.8f, y + r * 1.2f, r * 0.14f, paint)
             }
         }
     }
@@ -379,34 +663,55 @@ internal class PosterRenderer(
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
     }
 
-    /** The LilyBloom mark, small in the corner: present, never the subject. */
+    /**
+     * The LilyBloom mark as a small dark pill at the foot, centred: large
+     * enough to read after a social app recompresses the poster, and the
+     * same on a bright background as on a dark one.
+     */
     private fun drawWatermark(canvas: Canvas, w: Float, h: Float) {
-        val darkText = scene.design.background == PosterBackground.LIGHT && !scene.photoBehind
-        val textSize = w * 0.026f
-        val paint = fonts.body(textSize, if (darkText) 0x8C14141C.toInt() else 0xB3FFFFFF.toInt(), bold = true)
+        val textSize = minOf(w * 0.037f, h * 0.052f).coerceAtLeast(10f)
+        val paint = fonts.body(textSize, Color.WHITE, bold = true)
         val label = "LilyBloom Music"
         val textW = paint.measureText(label)
-        val margin = w * 0.045f
-        val baseline = h - margin
-        canvas.drawText(label, w - margin - textW, baseline, paint)
-        val logo = runCatching {
-            ResourcesCompat.getDrawable(
-                context.resources,
-                if (darkText) R.drawable.ic_lily_black else R.drawable.ic_lily_white,
-                null,
-            )
-        }.getOrNull() ?: return
-        val logoH = textSize * 1.15f
+        val logoH = textSize * 1.28f
         val logoW = logoH * 1.5f
-        val right = w - margin - textW - textSize * 0.45f
-        logo.alpha = 190
-        logo.setBounds(
-            (right - logoW).roundToInt(),
-            (baseline - logoH + textSize * 0.22f).roundToInt(),
-            right.roundToInt(),
-            (baseline + textSize * 0.22f).roundToInt(),
+        val gap = textSize * 0.42f
+        val padX = textSize * 0.78f
+        val padY = textSize * 0.48f
+        val pillW = padX * 2f + logoW + gap + textW
+        val pillH = logoH + padY * 2f
+        val left = (w - pillW) / 2f
+        val bottom = h - h * 0.026f
+        val pill = RectF(left, bottom - pillH, left + pillW, bottom)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x8C0B0B12.toInt()
+            setShadowLayer(textSize * 0.35f, 0f, textSize * 0.10f, 0x59000000)
+        }
+        canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, fill)
+        fill.clearShadowLayer()
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
+        fill.color = 0x40FFFFFF
+        canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, fill)
+        val logo = runCatching {
+            ResourcesCompat.getDrawable(context.resources, R.drawable.ic_lily_white, null)
+        }.getOrNull()
+        val logoLeft = left + padX
+        val logoTop = pill.centerY() - logoH / 2f
+        logo?.let {
+            it.alpha = 255
+            it.setBounds(
+                logoLeft.roundToInt(), logoTop.roundToInt(),
+                (logoLeft + logoW).roundToInt(), (logoTop + logoH).roundToInt(),
+            )
+            it.draw(canvas)
+        }
+        canvas.drawText(
+            label,
+            logoLeft + logoW + gap,
+            pill.centerY() + textSize * 0.36f,
+            paint,
         )
-        logo.draw(canvas)
     }
 
     private fun rotateHue(color: Int, degrees: Float): Int {
@@ -418,6 +723,13 @@ internal class PosterRenderer(
     }
 
     private fun dim(color: Int, factor: Float): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(color, hsl)
+        hsl[2] = (hsl[2] * factor).coerceIn(0f, 1f)
+        return ColorUtils.HSLToColor(hsl)
+    }
+
+    private fun lighten(color: Int, factor: Float): Int {
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(color, hsl)
         hsl[2] = (hsl[2] * factor).coerceIn(0f, 1f)
