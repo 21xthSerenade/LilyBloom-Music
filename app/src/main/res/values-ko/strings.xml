@@ -1725,6 +1725,7 @@
     <string name="lyric_video_style_focus">포커스</string>
     <string name="lyric_video_style_lyrics">가사</string>
     <string name="lyric_video_style_player_card">플레이어 카드</string>
+    <string name="lyric_video_style_card">카드</string>
     <string name="lyric_video_ratio">비율</string>
     <string name="lyric_video_background">배경</string>
     <string name="lyric_video_background_glass">유리</string>

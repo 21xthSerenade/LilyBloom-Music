@@ -1743,6 +1743,7 @@
     <string name="lyric_video_style_focus">Fokus</string>
     <string name="lyric_video_style_lyrics">Text</string>
     <string name="lyric_video_style_player_card">Spelarkort</string>
+    <string name="lyric_video_style_card">Kort</string>
     <string name="lyric_video_ratio">Bildförhållande</string>
     <string name="lyric_video_background">Bakgrund</string>
     <string name="lyric_video_background_glass">Glas</string>

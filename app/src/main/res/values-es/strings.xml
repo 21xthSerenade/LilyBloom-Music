@@ -1855,6 +1855,7 @@
     <string name="lyric_video_style_focus">Enfoque</string>
     <string name="lyric_video_style_lyrics">Letra</string>
     <string name="lyric_video_style_player_card">Tarjeta del reproductor</string>
+    <string name="lyric_video_style_card">Tarjeta</string>
     <string name="lyric_video_ratio">Proporción</string>
     <string name="lyric_video_background">Fondo</string>
     <string name="lyric_video_background_glass">Cristal</string>

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
@@ -61,6 +62,26 @@ internal class LyricVideoPainter(
     private val margin = width * 0.08f
     private val contentWidth = width - margin * 2
 
+    // The full-screen card's geometry, settled once so its wrapped rows and
+    // its drawing agree. Tall frames stack sleeve over words over transport,
+    // as an opened control bar does; square and wide frames put the sleeve
+    // beside the words instead, so the sleeve stays large in every ratio.
+    private val cardRect = RectF(
+        width * 0.035f, height * 0.025f, width * 0.965f, height * 0.975f,
+    )
+    private val cardPad = unit * 0.06f
+    private val cardStacked = height >= width * 1.2f
+    private val cardArtSize: Float = if (cardStacked) {
+        0f
+    } else {
+        min(cardRect.height() - cardPad * 2 - unit * 0.075f, cardRect.width() * 0.44f)
+    }
+    private val cardLyricsWidth: Float = if (cardStacked) {
+        cardRect.width() - cardPad * 2
+    } else {
+        cardRect.width() - cardPad * 2 - cardArtSize - unit * 0.05f
+    }
+
     private val palette = paletteOf(cover)
     private val accent: Int = run {
         val hsl = FloatArray(3)
@@ -82,6 +103,14 @@ internal class LyricVideoPainter(
         ColorUtils.HSLToColor(hsl)
     } else {
         accent
+    }
+
+    /** The accent at a lightness that reads on the full-screen card's scrim. */
+    private val cardAccent: Int = run {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(accent, hsl)
+        hsl[2] = hsl[2].coerceIn(0.68f, 0.8f)
+        ColorUtils.HSLToColor(hsl)
     }
 
     private val face: Typeface
@@ -113,12 +142,17 @@ internal class LyricVideoPainter(
     private val neighbourSize = focusSize * 0.52f
     private val lyricsSize = fittedSize(unit * 0.058f, maxRows = 3, fitAllLines = true)
     private val cardSize = fittedSize(unit * 0.052f, maxRows = 3)
+    private val fullCardSize = fittedSize(unit * 0.052f, maxRows = 3, width = cardLyricsWidth)
+    private val fullCardNeighbourSize = fullCardSize * 0.62f
 
     /** Wrapped rows per line at each staging's size, laid out once. */
     private val focusRows = lines.indices.map { wrap(it, focusSize, contentWidth) }
     private val neighbourRows = lines.indices.map { wrap(it, neighbourSize, contentWidth) }
     private val lyricsRows = lines.indices.map { wrap(it, lyricsSize, contentWidth) }
     private val cardRows = lines.indices.map { wrap(it, cardSize, contentWidth * 0.86f) }
+    private val fullCardRows = lines.indices.map { wrap(it, fullCardSize, cardLyricsWidth) }
+    private val fullCardNeighbourRows =
+        lines.indices.map { wrap(it, fullCardNeighbourSize, cardLyricsWidth) }
 
     private val base: Bitmap = renderBase(cover)
     private val coverBitmap: Bitmap? = cover
@@ -132,6 +166,7 @@ internal class LyricVideoPainter(
             LyricVideoStyle.FOCUS -> drawFocus(canvas, active, positionMs)
             LyricVideoStyle.LYRICS -> drawLyrics(canvas, active, positionMs)
             LyricVideoStyle.PLAYER_CARD -> drawPlayerCard(canvas, active, positionMs)
+            LyricVideoStyle.CARD -> drawFullCard(canvas, active, positionMs)
         }
         return bitmap
     }
@@ -262,6 +297,306 @@ internal class LyricVideoPainter(
         drawFooter(canvas)
     }
 
+    /**
+     * One song, one card filling the frame: the pressed control bar opened
+     * up. The card is a dark scrim in both themes (a shade lighter in light
+     * mode, where it sits on a pale ground), so its white words read the same
+     * whatever sleeve or background is behind it; the chosen background still
+     * shows around its edges. Inside, top to bottom or side to side by
+     * ratio: the sleeve large, title and artist, the words scrolling through
+     * the middle lit word by word, the picked stretch's progress with its
+     * times, and the transport glyphs. The watermark pill sits bottom
+     * centre inside the card. Preview and export run this same painter, so
+     * the studio shows exactly the frame the MP4 gets.
+     */
+    private fun drawFullCard(canvas: Canvas, active: Int, positionMs: Long?) {
+        val radius = unit * 0.07f
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = if (darkTheme) 0xE60B0B12.toInt() else 0xD91A1A22.toInt()
+        canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
+        shapePaint.color = 0x59FFFFFF
+        canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        // The grabber an opened sheet carries, centred at the card's head.
+        val grabberW = unit * 0.11f
+        val grabberH = (unit * 0.011f).coerceAtLeast(3f)
+        shapePaint.color = 0x66FFFFFF
+        canvas.drawRoundRect(
+            RectF(
+                (width - grabberW) / 2f, cardRect.top + cardRect.height() * 0.02f,
+                (width + grabberW) / 2f, cardRect.top + cardRect.height() * 0.02f + grabberH,
+            ),
+            grabberH / 2f, grabberH / 2f, shapePaint,
+        )
+        if (cardStacked) {
+            drawFullCardStacked(canvas, active, positionMs)
+        } else {
+            drawFullCardColumns(canvas, active, positionMs)
+        }
+        drawFooter(
+            canvas,
+            forcePill = true,
+            inkOverride = Color.WHITE,
+            baselineOverride = cardRect.bottom - unit * 0.03f,
+        )
+    }
+
+    /** Tall frames: sleeve, title, scrolling words, progress, transport. */
+    private fun drawFullCardStacked(canvas: Canvas, active: Int, positionMs: Long?) {
+        val cardH = cardRect.height()
+        // Type and transport shrink a little on the shorter tall ratio, so
+        // 4:5 keeps every block the 9:16 frame has room for.
+        val scale = min(1f, height / (unit * 1.6f))
+        val art = min(
+            cardRect.width() - cardPad * 2,
+            cardH * if (height >= width * 1.5f) 0.42f else 0.40f,
+        )
+        val artTop = cardRect.top + cardH * 0.045f
+        drawCardArtwork(canvas, (width - art) / 2f, artTop, art)
+        val left = cardRect.left + cardPad
+        val innerW = cardRect.width() - cardPad * 2
+        val titleBottom = drawCardTitle(
+            canvas, left, artTop + art + cardH * 0.028f, innerW,
+            titleSize = unit * 0.046f * scale, artistSize = unit * 0.036f * scale,
+        )
+        val lyricsTop = titleBottom + cardH * 0.018f
+        val lyricsH = cardH * if (height >= width * 1.5f) 0.215f else 0.225f
+        drawCardLyrics(
+            canvas, RectF(left, lyricsTop, left + innerW, lyricsTop + lyricsH),
+            active, positionMs,
+        )
+        val progressY = lyricsTop + lyricsH + cardH * 0.022f
+        drawCardProgress(canvas, left, progressY, innerW, positionMs, scale)
+        drawCardControls(
+            canvas, width / 2f, progressY + unit * 0.085f * scale + cardH * 0.03f,
+            scale, playing = positionMs != null,
+        )
+    }
+
+    /** Square and wide frames: the sleeve beside the words and transport. */
+    private fun drawFullCardColumns(canvas: Canvas, active: Int, positionMs: Long?) {
+        val areaTop = cardRect.top + cardRect.height() * 0.055f
+        val areaBottom = cardRect.bottom - unit * 0.085f
+        val artY = areaTop + (areaBottom - areaTop - cardArtSize) / 2f
+        drawCardArtwork(canvas, cardRect.left + cardPad, artY, cardArtSize)
+        val rightX = cardRect.left + cardPad + cardArtSize + unit * 0.05f
+        val titleBottom = drawCardTitle(
+            canvas, rightX, areaTop, cardLyricsWidth,
+            titleSize = unit * 0.044f, artistSize = unit * 0.035f,
+        )
+        val progressY = areaBottom - unit * 0.155f
+        val lyricsTop = titleBottom + unit * 0.04f
+        drawCardLyrics(
+            canvas,
+            RectF(rightX, lyricsTop, rightX + cardLyricsWidth, progressY - unit * 0.05f),
+            active, positionMs,
+        )
+        drawCardProgress(canvas, rightX, progressY, cardLyricsWidth, positionMs, 1f)
+        drawCardControls(
+            canvas, rightX + cardLyricsWidth / 2f, areaBottom - unit * 0.055f,
+            1f, playing = positionMs != null,
+        )
+    }
+
+    /** The sleeve, lifted off the scrim by its own soft shadow. */
+    private fun drawCardArtwork(canvas: Canvas, x: Float, y: Float, size: Float) {
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = 0x66000000
+        canvas.drawRoundRect(
+            RectF(x, y + unit * 0.012f, x + size, y + size + unit * 0.012f),
+            size * 0.10f, size * 0.10f, shapePaint,
+        )
+        drawArtwork(canvas, coverBitmap, request.song.title, x, y, size, circular = false)
+    }
+
+    /** Title over artist, left aligned as a player sets them; returns the foot. */
+    private fun drawCardTitle(
+        canvas: Canvas,
+        x: Float,
+        top: Float,
+        maxWidth: Float,
+        titleSize: Float,
+        artistSize: Float,
+    ): Float {
+        plainPaint.textAlign = Paint.Align.LEFT
+        plainPaint.isFakeBoldText = true
+        plainPaint.textSize = titleSize
+        plainPaint.color = Color.WHITE
+        canvas.drawText(
+            ellipsised(request.song.title, plainPaint, maxWidth),
+            x, top + titleSize, plainPaint,
+        )
+        plainPaint.isFakeBoldText = false
+        plainPaint.textSize = artistSize
+        plainPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 178)
+        val artistBaseline = top + titleSize + artistSize * 1.4f
+        canvas.drawText(
+            ellipsised(request.song.artist, plainPaint, maxWidth),
+            x, artistBaseline, plainPaint,
+        )
+        return artistBaseline + artistSize * 0.35f
+    }
+
+    /**
+     * The words scrolling inside the card: the sung line centred in [area]
+     * and lit word by word on the song's clock (word stamps where the
+     * provider gave them, the line's span shared out where it did not), the
+     * line before and the line after small and dim above and below it.
+     * Clipped to [area], so a long line never spills into the progress bar.
+     */
+    private fun drawCardLyrics(
+        canvas: Canvas,
+        area: RectF,
+        active: Int,
+        positionMs: Long?,
+    ) {
+        if (area.height() <= 0f || lines.isEmpty()) return
+        val activeH = fullCardRows.getOrElse(active) { emptyList() }.size
+            .coerceAtLeast(1) * fullCardSize * LINE_HEIGHT
+        val activeTop = area.centerY() - activeH / 2f
+        canvas.save()
+        canvas.clipRect(area)
+        lines.getOrNull(active - 1)?.let {
+            val neighbourH = fullCardNeighbourRows[active - 1].size *
+                fullCardNeighbourSize * LINE_HEIGHT
+            drawLineRows(
+                canvas, active - 1, fullCardNeighbourRows[active - 1],
+                fullCardNeighbourSize, centreX = area.centerX(),
+                bottomY = activeTop - fullCardSize * 0.45f - neighbourH,
+                positionMs = null, alphaScale = 0.45f, anchorBottom = false,
+                colourOverride = Color.WHITE, accentOverride = cardAccent,
+                leftX = area.left,
+            )
+        }
+        drawLineRows(
+            canvas, active, fullCardRows.getOrElse(active) { emptyList() },
+            fullCardSize, centreX = area.centerX(), bottomY = activeTop,
+            positionMs = positionMs, alphaScale = 1f, anchorBottom = false,
+            colourOverride = Color.WHITE, accentOverride = cardAccent,
+            leftX = area.left,
+        )
+        lines.getOrNull(active + 1)?.let {
+            drawLineRows(
+                canvas, active + 1, fullCardNeighbourRows[active + 1],
+                fullCardNeighbourSize, centreX = area.centerX(),
+                bottomY = activeTop + activeH + fullCardSize * 0.45f,
+                positionMs = null, alphaScale = 0.45f, anchorBottom = false,
+                colourOverride = Color.WHITE, accentOverride = cardAccent,
+                leftX = area.left,
+            )
+        }
+        canvas.restore()
+    }
+
+    /** The picked stretch's progress: bar, knob, elapsed and time remaining. */
+    private fun drawCardProgress(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        barWidth: Float,
+        positionMs: Long?,
+        scale: Float,
+    ) {
+        val (elapsed, total) = progressAt(positionMs)
+        val barH = (unit * 0.009f * scale).coerceAtLeast(3f)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = 0x4DFFFFFF
+        canvas.drawRoundRect(
+            RectF(x, y, x + barWidth, y + barH), barH / 2f, barH / 2f, shapePaint,
+        )
+        val through = if (total > 0) (elapsed.toFloat() / total).coerceIn(0f, 1f) else 0f
+        shapePaint.color = Color.WHITE
+        if (through > 0f) {
+            canvas.drawRoundRect(
+                RectF(x, y, x + barWidth * through, y + barH),
+                barH / 2f, barH / 2f, shapePaint,
+            )
+        }
+        canvas.drawCircle(x + barWidth * through, y + barH / 2f, unit * 0.014f * scale, shapePaint)
+        val timeSize = unit * 0.026f * scale
+        plainPaint.textSize = timeSize
+        plainPaint.isFakeBoldText = false
+        plainPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 178)
+        plainPaint.textAlign = Paint.Align.LEFT
+        canvas.drawText(formatTime(elapsed), x, y + barH + timeSize * 1.45f, plainPaint)
+        plainPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(
+            "-" + formatTime((total - elapsed).coerceAtLeast(0L)),
+            x + barWidth, y + barH + timeSize * 1.45f, plainPaint,
+        )
+        plainPaint.textAlign = Paint.Align.LEFT
+    }
+
+    /**
+     * Previous, play or pause, next, drawn as glyphs rather than set in type:
+     * visual only, since the video itself is what plays. Pause while the
+     * song runs, play on the still frame.
+     */
+    private fun drawCardControls(
+        canvas: Canvas,
+        centreX: Float,
+        centreY: Float,
+        scale: Float,
+        playing: Boolean,
+    ) {
+        val spacing = unit * 0.17f * scale
+        drawSkipGlyph(canvas, centreX - spacing, centreY, unit * 0.058f * scale, forward = false)
+        drawSkipGlyph(canvas, centreX + spacing, centreY, unit * 0.058f * scale, forward = true)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = Color.WHITE
+        val glyph = unit * 0.075f * scale
+        if (playing) {
+            val barW = glyph * 0.30f
+            val gap = glyph * 0.22f
+            canvas.drawRoundRect(
+                RectF(centreX - gap / 2f - barW, centreY - glyph / 2f,
+                    centreX - gap / 2f, centreY + glyph / 2f),
+                barW * 0.35f, barW * 0.35f, shapePaint,
+            )
+            canvas.drawRoundRect(
+                RectF(centreX + gap / 2f, centreY - glyph / 2f,
+                    centreX + gap / 2f + barW, centreY + glyph / 2f),
+                barW * 0.35f, barW * 0.35f, shapePaint,
+            )
+        } else {
+            val path = Path().apply {
+                moveTo(centreX - glyph * 0.36f, centreY - glyph / 2f)
+                lineTo(centreX + glyph * 0.46f, centreY)
+                lineTo(centreX - glyph * 0.36f, centreY + glyph / 2f)
+                close()
+            }
+            canvas.drawPath(path, shapePaint)
+        }
+    }
+
+    /** A skip glyph: a bar and a triangle pointing the way it skips. */
+    private fun drawSkipGlyph(
+        canvas: Canvas,
+        centreX: Float,
+        centreY: Float,
+        glyph: Float,
+        forward: Boolean,
+    ) {
+        val direction = if (forward) 1f else -1f
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 230)
+        val barW = glyph * 0.20f
+        val barX = centreX + direction * glyph * 0.34f
+        canvas.drawRoundRect(
+            RectF(barX - barW / 2f, centreY - glyph / 2f, barX + barW / 2f, centreY + glyph / 2f),
+            barW * 0.35f, barW * 0.35f, shapePaint,
+        )
+        val path = Path().apply {
+            moveTo(centreX - direction * glyph * 0.42f, centreY - glyph / 2f)
+            lineTo(centreX + direction * glyph * 0.16f, centreY)
+            lineTo(centreX - direction * glyph * 0.42f, centreY + glyph / 2f)
+            close()
+        }
+        canvas.drawPath(path, shapePaint)
+    }
+
     // ── Words ────────────────────────────────────────────────────────────────
 
     /** One wrapped row: word indices into the line, with each word's x offset. */
@@ -292,13 +627,18 @@ internal class LyricVideoPainter(
         return rows
     }
 
-    private fun fittedSize(start: Float, maxRows: Int, fitAllLines: Boolean = false): Float {
+    private fun fittedSize(
+        start: Float,
+        maxRows: Int,
+        fitAllLines: Boolean = false,
+        width: Float = contentWidth,
+    ): Float {
         var size = start
         val floor = start * 0.55f
         while (size > floor) {
-            val fits = lines.indices.all { wrap(it, size, contentWidth).size <= maxRows }
+            val fits = lines.indices.all { wrap(it, size, width).size <= maxRows }
             val heightFits = !fitAllLines || run {
-                val totalRows = lines.indices.sumOf { wrap(it, size, contentWidth).size }
+                val totalRows = lines.indices.sumOf { wrap(it, size, width).size }
                 totalRows * size * LINE_HEIGHT + (lines.size - 1).coerceAtLeast(0) * size * 0.85f <=
                     height * 0.68f
             }
@@ -329,6 +669,8 @@ internal class LyricVideoPainter(
         anchorBottom: Boolean,
         centreBlock: Boolean = false,
         colourOverride: Int? = null,
+        accentOverride: Int? = null,
+        leftX: Float? = null,
     ) {
         if (rows.isEmpty()) return
         val lineHeight = size * LINE_HEIGHT
@@ -341,15 +683,16 @@ internal class LyricVideoPainter(
         val words = timed.getOrElse(lineIndex) { emptyList() }
         wordPaint.textSize = size
         rows.forEach { row ->
-            val startX = centreX - row.width / 2f
+            val startX = leftX ?: (centreX - row.width / 2f)
             row.words.forEachIndexed { position, wordIndex ->
                 val word = words[wordIndex]
-                val (colour, alpha, rise) = wordState(word, positionMs, colourOverride)
+                val (colour, alpha, rise) =
+                    wordState(word, positionMs, colourOverride, accentOverride)
                 wordPaint.color = colour
                 wordPaint.alpha = (alpha * alphaScale * 255).roundToInt().coerceIn(0, 255)
                 if (rise > 0f) {
                     wordPaint.setShadowLayer(size * 0.14f, 0f, 0f,
-                        ColorUtils.setAlphaComponent(wordAccent, 160))
+                        ColorUtils.setAlphaComponent(accentOverride ?: wordAccent, 160))
                 } else if (onArtwork) {
                     // White words over a sleeve keep a dark edge, so a bright
                     // cover can never swallow them.
@@ -377,6 +720,7 @@ internal class LyricVideoPainter(
         word: TimedWord,
         positionMs: Long?,
         colourOverride: Int?,
+        accentOverride: Int? = null,
     ): Triple<Int, Float, Float> {
         val base = colourOverride ?: wordInk
         if (positionMs == null || (word.startMs == 0L && word.endMs == 0L)) {
@@ -390,7 +734,7 @@ internal class LyricVideoPainter(
                 val through = ((positionMs - word.startMs).toFloat() / span).coerceIn(0f, 1f)
                 val eased = through * through * (3f - 2f * through)
                 Triple(
-                    wordAccent,
+                    accentOverride ?: wordAccent,
                     DIM_ALPHA + (1f - DIM_ALPHA) * eased,
                     sin(through * Math.PI.toFloat()),
                 )
@@ -426,7 +770,14 @@ internal class LyricVideoPainter(
      * a social app recompresses the video. Over artwork it sits on a dark
      * pill, so it reads the same on a bright sleeve as on a dark one.
      */
-    private fun drawFooter(canvas: Canvas) {
+    private fun drawFooter(
+        canvas: Canvas,
+        forcePill: Boolean = false,
+        inkOverride: Int? = null,
+        baselineOverride: Float? = null,
+    ) {
+        val pill = onArtwork || forcePill
+        val footerInk = inkOverride ?: wordInk
         val textSize = unit * 0.033f
         plainPaint.textSize = textSize
         plainPaint.isFakeBoldText = true
@@ -436,28 +787,28 @@ internal class LyricVideoPainter(
         val logoH = textSize * 1.28f
         val logoW = logoH * 1.5f
         val gap = textSize * 0.42f
-        val baseline = height - height * 0.032f
+        val baseline = baselineOverride ?: (height - height * 0.032f)
         val left = (width - logoW - gap - textW) / 2f
-        if (onArtwork) {
+        if (pill) {
             val padX = textSize * 0.78f
             val padY = textSize * 0.48f
             shapePaint.style = Paint.Style.FILL
             shapePaint.color = 0x8C0B0B12.toInt()
-            val pill = RectF(
+            val pillRect = RectF(
                 left - padX, baseline - logoH - padY + textSize * 0.36f,
                 left + logoW + gap + textW + padX, baseline + padY,
             )
-            canvas.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, shapePaint)
+            canvas.drawRoundRect(pillRect, pillRect.height() / 2f, pillRect.height() / 2f, shapePaint)
             shapePaint.style = Paint.Style.STROKE
             shapePaint.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
             shapePaint.color = 0x40FFFFFF
-            canvas.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, shapePaint)
+            canvas.drawRoundRect(pillRect, pillRect.height() / 2f, pillRect.height() / 2f, shapePaint)
             shapePaint.style = Paint.Style.FILL
         }
         val logo = runCatching {
             ResourcesCompat.getDrawable(
                 context.resources,
-                if (onArtwork || darkTheme) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
+                if (pill || darkTheme) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
                 null,
             )
         }.getOrNull()
@@ -469,8 +820,8 @@ internal class LyricVideoPainter(
             )
             it.draw(canvas)
         }
-        plainPaint.color = ColorUtils.setAlphaComponent(wordInk, 242)
-        if (onArtwork) plainPaint.clearShadowLayer()
+        plainPaint.color = ColorUtils.setAlphaComponent(footerInk, 242)
+        if (pill) plainPaint.clearShadowLayer()
         canvas.drawText(label, left + logoW + gap, baseline, plainPaint)
         plainPaint.isFakeBoldText = false
     }

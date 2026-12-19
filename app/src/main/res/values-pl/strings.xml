@@ -1930,6 +1930,7 @@
     <string name="lyric_video_style_focus">Skupienie</string>
     <string name="lyric_video_style_lyrics">Tekst</string>
     <string name="lyric_video_style_player_card">Karta odtwarzacza</string>
+    <string name="lyric_video_style_card">Karta</string>
     <string name="lyric_video_ratio">Proporcje</string>
     <string name="lyric_video_background">Tło</string>
     <string name="lyric_video_background_glass">Szkło</string>

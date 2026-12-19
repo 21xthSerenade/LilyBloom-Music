@@ -1835,6 +1835,7 @@
     <string name="lyric_video_style_focus">Odak</string>
     <string name="lyric_video_style_lyrics">Sözler</string>
     <string name="lyric_video_style_player_card">Oynatıcı kartı</string>
+    <string name="lyric_video_style_card">Kart</string>
     <string name="lyric_video_ratio">Oran</string>
     <string name="lyric_video_background">Arka plan</string>
     <string name="lyric_video_background_glass">Cam</string>

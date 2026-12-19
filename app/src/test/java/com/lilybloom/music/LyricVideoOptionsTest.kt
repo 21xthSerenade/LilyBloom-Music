@@ -5,6 +5,7 @@ import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.ui.lyricvideo.LyricVideoOptions
 import com.lilybloom.music.ui.lyricvideo.LyricVideoQuality
 import com.lilybloom.music.ui.lyricvideo.LyricVideoRatio
+import com.lilybloom.music.ui.lyricvideo.LyricVideoStyle
 import com.lilybloom.music.ui.lyricvideo.activeLineIndex
 import com.lilybloom.music.ui.lyricvideo.timedWords
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -69,6 +70,22 @@ class LyricVideoOptionsTest {
         assertEquals(1920 to 1080, size(LyricVideoRatio.WIDE, LyricVideoQuality.P1080))
         assertEquals(1080 to 1080, size(LyricVideoRatio.SQUARE, LyricVideoQuality.P1080))
         assertEquals(720 to 900, size(LyricVideoRatio.PORTRAIT, LyricVideoQuality.P720))
+    }
+
+    @Test fun stylesIncludeTheFullScreenCard() {
+        assertEquals(4, LyricVideoStyle.entries.size)
+        assertEquals(LyricVideoStyle.CARD, LyricVideoStyle.entries.last())
+        // Every ratio and quality stays available to the card; nothing gates it.
+        LyricVideoRatio.entries.forEach { ratio ->
+            LyricVideoQuality.entries.forEach { quality ->
+                val options = LyricVideoOptions(
+                    style = LyricVideoStyle.CARD, ratio = ratio, quality = quality,
+                )
+                assertTrue(options.width > 0 && options.height > 0)
+                assertEquals(0, options.width % 2)
+                assertEquals(0, options.height % 2)
+            }
+        }
     }
 
     @Test fun activeLineIsTheLastOneStarted() {

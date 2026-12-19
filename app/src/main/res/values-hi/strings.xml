@@ -1878,6 +1878,7 @@
     <string name="lyric_video_style_focus">फ़ोकस</string>
     <string name="lyric_video_style_lyrics">बोल</string>
     <string name="lyric_video_style_player_card">प्लेयर कार्ड</string>
+    <string name="lyric_video_style_card">कार्ड</string>
     <string name="lyric_video_ratio">अनुपात</string>
     <string name="lyric_video_background">पृष्ठभूमि</string>
     <string name="lyric_video_background_glass">काँच</string>

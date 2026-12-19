@@ -1922,6 +1922,7 @@
     <string name="lyric_video_style_focus">Фокус</string>
     <string name="lyric_video_style_lyrics">Текст</string>
     <string name="lyric_video_style_player_card">Карточка плеера</string>
+    <string name="lyric_video_style_card">Карточка</string>
     <string name="lyric_video_ratio">Соотношение</string>
     <string name="lyric_video_background">Фон</string>
     <string name="lyric_video_background_glass">Стекло</string>

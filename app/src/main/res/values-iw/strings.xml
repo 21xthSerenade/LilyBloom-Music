@@ -1888,6 +1888,7 @@
     <string name="lyric_video_style_focus">מיקוד</string>
     <string name="lyric_video_style_lyrics">מילים</string>
     <string name="lyric_video_style_player_card">כרטיס נגן</string>
+    <string name="lyric_video_style_card">כרטיס</string>
     <string name="lyric_video_ratio">יחס</string>
     <string name="lyric_video_background">רקע</string>
     <string name="lyric_video_background_glass">זכוכית</string>

@@ -23,6 +23,13 @@ internal enum class LyricVideoStyle {
 
     /** A player card (sleeve, title, progress) with the words beneath it. */
     PLAYER_CARD,
+
+    /**
+     * One song as a single player card filling the frame, the way a pressed
+     * control bar opens: large sleeve, title, the words scrolling inside the
+     * card, progress and transport glyphs, all on one dark scrim.
+     */
+    CARD,
 }
 
 /** The frame's shape, as width to height. */

@@ -1878,6 +1878,7 @@
     <string name="lyric_video_style_focus">Fokus</string>
     <string name="lyric_video_style_lyrics">Songtext</string>
     <string name="lyric_video_style_player_card">Player-Karte</string>
+    <string name="lyric_video_style_card">Karte</string>
     <string name="lyric_video_ratio">Seitenverhältnis</string>
     <string name="lyric_video_background">Hintergrund</string>
     <string name="lyric_video_background_glass">Glas</string>

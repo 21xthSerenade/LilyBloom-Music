@@ -1884,6 +1884,7 @@
     <string name="lyric_video_style_focus">Focus</string>
     <string name="lyric_video_style_lyrics">Paroles</string>
     <string name="lyric_video_style_player_card">Carte du lecteur</string>
+    <string name="lyric_video_style_card">Carte</string>
     <string name="lyric_video_ratio">Format</string>
     <string name="lyric_video_background">Arrière-plan</string>
     <string name="lyric_video_background_glass">Verre</string>

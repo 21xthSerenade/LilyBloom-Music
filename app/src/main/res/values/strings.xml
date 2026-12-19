@@ -1756,6 +1756,7 @@
     <string name="lyric_video_style_focus">Focus</string>
     <string name="lyric_video_style_lyrics">Lyrics</string>
     <string name="lyric_video_style_player_card">Player card</string>
+    <string name="lyric_video_style_card">Card</string>
     <string name="lyric_video_ratio">Ratio</string>
     <string name="lyric_video_background">Background</string>
     <string name="lyric_video_background_glass">Glass</string>
