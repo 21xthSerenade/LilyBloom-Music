@@ -522,13 +522,15 @@ private fun GlassNowPlaying(
             // density, inside the row's existing height, so the folded row
             // is no taller and the tab bar under it is never covered. Its
             // own click is consumed here, ahead of the pill's tap to expand.
-            // The end padding gives back what the button takes, so the
-            // title keeps as much of its width as the pill can spare.
+            // The end padding matches the start padding, so the glyph sits
+            // the same distance from the pill's right edge as the artwork
+            // does from its left instead of crowding the edge; the title
+            // gives up those few dp, which its fade already absorbs.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             ) {
                 artwork()
                 Spacer(Modifier.width(8.dp))
