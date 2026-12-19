@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * exactly like the share card painter it sits beside.
  */
 internal class LyricVideoPainter(
-    context: Context,
+    private val context: Context,
     private val request: LyricsShareRequest,
     /** The sung lines only, in the order they play. Gap markers never reach here. */
     private val lines: List<LyricsShareLine>,
@@ -150,7 +150,7 @@ internal class LyricVideoPainter(
         lines.getOrNull(active - 1)?.let {
             drawLineRows(canvas, active - 1, neighbourRows[active - 1], neighbourSize,
                 centreX = width / 2f, bottomY = centreY - focusBlockHeight(active) / 2f - unit * 0.05f,
-                positionMs = null, alphaScale = 0.38f, anchorBottom = true)
+                positionMs = null, alphaScale = 0.52f, anchorBottom = true)
         }
         drawLineRows(canvas, active, focusRows.getOrElse(active) { emptyList() }, focusSize,
             centreX = width / 2f, bottomY = centreY, positionMs = positionMs,
@@ -162,7 +162,7 @@ internal class LyricVideoPainter(
         lines.getOrNull(active + 1)?.let {
             drawLineRows(canvas, active + 1, neighbourRows[active + 1], neighbourSize,
                 centreX = width / 2f, bottomY = centreY + focusBlockHeight(active) / 2f + unit * 0.11f,
-                positionMs = null, alphaScale = 0.38f, anchorBottom = false)
+                positionMs = null, alphaScale = 0.52f, anchorBottom = false)
         }
         drawFooter(canvas)
     }
@@ -182,8 +182,8 @@ internal class LyricVideoPainter(
             val alpha = when {
                 positionMs == null -> 1f
                 index == active -> 1f
-                distance == 1 -> 0.55f
-                else -> 0.32f
+                distance == 1 -> 0.68f
+                else -> 0.46f
             }
             drawLineRows(canvas, index, lyricsRows[index], lyricsSize,
                 centreX = width / 2f, bottomY = y, positionMs = positionMs,
@@ -350,6 +350,11 @@ internal class LyricVideoPainter(
                 if (rise > 0f) {
                     wordPaint.setShadowLayer(size * 0.14f, 0f, 0f,
                         ColorUtils.setAlphaComponent(wordAccent, 160))
+                } else if (onArtwork) {
+                    // White words over a sleeve keep a dark edge, so a bright
+                    // cover can never swallow them.
+                    wordPaint.setShadowLayer(size * 0.055f, 0f, size * 0.022f,
+                        0x8C000000.toInt())
                 } else {
                     wordPaint.clearShadowLayer()
                 }
@@ -406,19 +411,68 @@ internal class LyricVideoPainter(
         plainPaint.textAlign = Paint.Align.LEFT
         plainPaint.isFakeBoldText = true
         plainPaint.textSize = titleSize
-        plainPaint.color = ColorUtils.setAlphaComponent(wordInk, 242)
+        plainPaint.color = ColorUtils.setAlphaComponent(wordInk, 255)
         canvas.drawText(ellipsised(request.song.title, plainPaint, maxWidth),
             textX, top + titleSize, plainPaint)
         plainPaint.isFakeBoldText = false
         plainPaint.textSize = artistSize
-        plainPaint.color = ColorUtils.setAlphaComponent(wordInk, 165)
+        plainPaint.color = ColorUtils.setAlphaComponent(wordInk, 205)
         canvas.drawText(ellipsised(request.song.artist, plainPaint, maxWidth),
             textX, top + titleSize + artistSize * 1.35f, plainPaint)
     }
 
+    /**
+     * The LilyBloom mark at the foot, centred and large enough to read after
+     * a social app recompresses the video. Over artwork it sits on a dark
+     * pill, so it reads the same on a bright sleeve as on a dark one.
+     */
     private fun drawFooter(canvas: Canvas) {
-        drawCentredText(canvas, "LilyBloom Music", unit * 0.027f,
-            height - height * 0.035f, alpha = 0.55f, colour = wordInk, bold = true)
+        val textSize = unit * 0.033f
+        plainPaint.textSize = textSize
+        plainPaint.isFakeBoldText = true
+        plainPaint.textAlign = Paint.Align.LEFT
+        val label = "LilyBloom Music"
+        val textW = plainPaint.measureText(label)
+        val logoH = textSize * 1.28f
+        val logoW = logoH * 1.5f
+        val gap = textSize * 0.42f
+        val baseline = height - height * 0.032f
+        val left = (width - logoW - gap - textW) / 2f
+        if (onArtwork) {
+            val padX = textSize * 0.78f
+            val padY = textSize * 0.48f
+            shapePaint.style = Paint.Style.FILL
+            shapePaint.color = 0x8C0B0B12.toInt()
+            val pill = RectF(
+                left - padX, baseline - logoH - padY + textSize * 0.36f,
+                left + logoW + gap + textW + padX, baseline + padY,
+            )
+            canvas.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, shapePaint)
+            shapePaint.style = Paint.Style.STROKE
+            shapePaint.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
+            shapePaint.color = 0x40FFFFFF
+            canvas.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, shapePaint)
+            shapePaint.style = Paint.Style.FILL
+        }
+        val logo = runCatching {
+            ResourcesCompat.getDrawable(
+                context.resources,
+                if (onArtwork || darkTheme) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
+                null,
+            )
+        }.getOrNull()
+        logo?.let {
+            it.alpha = 255
+            it.setBounds(
+                left.roundToInt(), (baseline - logoH + textSize * 0.36f).roundToInt(),
+                (left + logoW).roundToInt(), (baseline + textSize * 0.36f).roundToInt(),
+            )
+            it.draw(canvas)
+        }
+        plainPaint.color = ColorUtils.setAlphaComponent(wordInk, 242)
+        if (onArtwork) plainPaint.clearShadowLayer()
+        canvas.drawText(label, left + logoW + gap, baseline, plainPaint)
+        plainPaint.isFakeBoldText = false
     }
 
     private fun drawCentredText(
@@ -442,12 +496,14 @@ internal class LyricVideoPainter(
 
     private fun drawGlassPanel(canvas: Canvas, panel: RectF) {
         val radius = unit * 0.05f
+        // Dark-tinted glass in both themes: the sleeve glows through, and
+        // the white words on it stay readable over a bright cover.
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = if (darkTheme) 0x33FFFFFF else 0x40FFFFFF
+        shapePaint.color = 0x590B0B12.toInt()
         canvas.drawRoundRect(panel, radius, radius, shapePaint)
         shapePaint.style = Paint.Style.STROKE
         shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
-        shapePaint.color = if (darkTheme) 0x59FFFFFF else 0x73FFFFFF
+        shapePaint.color = 0x66FFFFFF
         canvas.drawRoundRect(panel, radius, radius, shapePaint)
         shapePaint.style = Paint.Style.FILL
     }
@@ -494,12 +550,12 @@ internal class LyricVideoPainter(
             LyricVideoBackground.GRADIENT -> drawGradient(canvas)
             LyricVideoBackground.BLUR -> {
                 drawBlurredCover(canvas, cover)
-                canvas.drawColor(if (darkTheme) 0x73000000 else 0x59000000)
+                canvas.drawColor(0x8C000000.toInt())
             }
             LyricVideoBackground.GLASS -> {
                 if (cover != null) {
                     drawBlurredCover(canvas, cover)
-                    canvas.drawColor(if (darkTheme) 0x59000000 else 0x40000000)
+                    canvas.drawColor(0x73000000)
                 } else {
                     drawGradient(canvas)
                 }
@@ -557,7 +613,7 @@ internal class LyricVideoPainter(
 
     private companion object {
         const val LINE_HEIGHT = 1.28f
-        const val DIM_ALPHA = 0.34f
+        const val DIM_ALPHA = 0.44f
     }
 }
 

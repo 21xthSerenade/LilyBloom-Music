@@ -268,7 +268,7 @@ internal fun LyricVideoSheet(
             Text(
                 text = stringResource(R.string.lyric_video_lines_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.55f),
+                color = Color.White.copy(alpha = 0.72f),
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
             )
             sungLines.forEachIndexed { index, line ->
@@ -308,7 +308,7 @@ internal fun LyricVideoSheet(
                     Text(
                         text = line.text,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = if (isSelected) 1f else 0.45f),
+                        color = Color.White.copy(alpha = if (isSelected) 1f else 0.66f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -317,7 +317,7 @@ internal fun LyricVideoSheet(
                         Text(
                             text = "%d:%02d".format(start / 60_000, (start / 1000) % 60),
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = Color.White.copy(alpha = 0.68f),
                         )
                     }
                 }
@@ -584,7 +584,7 @@ private fun Note(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.65f),
+        color = Color.White.copy(alpha = 0.8f),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     )

@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,14 +63,18 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -85,7 +92,11 @@ import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.IosSwitch
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -134,6 +145,10 @@ internal fun PosterScreen(
     var personSize by remember { mutableFloatStateOf(1f) }
     var personShift by remember { mutableFloatStateOf(0f) }
     var watermark by remember { mutableStateOf(true) }
+    // A picture for the background alone, kept apart from the main photo so
+    // the person is never drawn twice.
+    var backgroundPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var cardTransforms by remember { mutableStateOf<Map<String, PosterCardTransform>>(emptyMap()) }
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var videoInfo by remember { mutableStateOf<PosterVideoInfo?>(null) }
@@ -196,6 +211,18 @@ internal fun PosterScreen(
         scope.launch { videoInfo = loadPosterVideo(context, uri) }
     }
 
+    val backgroundPhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            backgroundPhoto = loadPosterPhoto(context, uri)
+            if (backgroundPhoto != null) {
+                design = design.copy(background = PosterBackground.PHOTO)
+            }
+        }
+    }
+
     val scene = PosterScene(
         songs = selected,
         ratio = ratio,
@@ -205,6 +232,9 @@ internal fun PosterScreen(
         cutout = cutoutOn && videoUri == null,
         personSize = personSize,
         personShift = personShift,
+        backgroundPhoto = backgroundPhoto,
+        cardTransforms = cardTransforms,
+        overlayBrightness = videoUri != null,
         watermark = watermark,
     )
     val renderer = remember(scene, artwork) { PosterRenderer(context, scene, artwork) }
@@ -238,7 +268,10 @@ internal fun PosterScreen(
                         // Over the user's video only the cards move; the
                         // person is in the video itself.
                         val videoScene = if (videoUri != null) {
-                            scene.copy(person = null, photo = null, cutout = false)
+                            scene.copy(
+                                person = null, photo = null, cutout = false,
+                                overlayBrightness = true,
+                            )
                         } else {
                             scene
                         }
@@ -302,8 +335,23 @@ internal fun PosterScreen(
             ratio = ratio,
             videoUri = videoUri,
             cutting = cutting,
+            cardTransforms = cardTransforms,
+            onCardTransform = { videoId, transform ->
+                cardTransforms = cardTransforms + (videoId to transform)
+            },
+            personShift = personShift,
+            personSize = personSize,
+            onPersonChange = { shift, size ->
+                personShift = shift
+                personSize = size
+            },
         )
         }
+        Text(
+            stringResource(R.string.poster_drag_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -322,7 +370,15 @@ internal fun PosterScreen(
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { design = PosterDesign.random() },
+                    .clickable {
+                        design = PosterDesign.random().copy(
+                            customColor = design.customColor,
+                            customGradient = design.customGradient,
+                            backgroundBlur = design.backgroundBlur,
+                            backgroundBrightness = design.backgroundBrightness,
+                        )
+                        cardTransforms = emptyMap()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -409,26 +465,34 @@ internal fun PosterScreen(
                     }
                 },
             )
-            PosterTab.CARD_STYLE -> ChoiceList(
+            PosterTab.CARD_STYLE -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChoiceList(
                 options = listOf(
+                    PosterCardStyle.PLAYER to R.string.poster_card_style_player,
                     PosterCardStyle.GLASS to R.string.poster_card_style_glass,
                     PosterCardStyle.SOLID to R.string.poster_card_style_solid,
                     PosterCardStyle.OUTLINE to R.string.poster_card_style_outline,
                     PosterCardStyle.MINIMAL to R.string.poster_card_style_minimal,
                 ),
                 selected = design.cardStyle,
-            ) { design = design.copy(cardStyle = it) }
-            PosterTab.BACKGROUND -> ChoiceList(
-                options = listOf(
-                    PosterBackground.GRADIENT to R.string.poster_bg_gradient,
-                    PosterBackground.MESH to R.string.poster_bg_mesh,
-                    PosterBackground.BLURRED_ARTWORK to R.string.poster_bg_blur,
-                    PosterBackground.DARK to R.string.poster_bg_dark,
-                    PosterBackground.LIGHT to R.string.poster_bg_light,
-                    PosterBackground.PHOTO to R.string.poster_bg_photo,
-                ),
-                selected = design.background,
-            ) { design = design.copy(background = it) }
+                ) { design = design.copy(cardStyle = it) }
+                ActionChip(
+                    icon = Icons.Rounded.RestartAlt,
+                    label = stringResource(R.string.poster_reset_cards),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { cardTransforms = emptyMap() }
+            }
+            PosterTab.BACKGROUND -> BackgroundTab(
+                design = design,
+                hasBackgroundPhoto = backgroundPhoto != null,
+                onDesignChange = { design = it },
+                onPickBackgroundPhoto = {
+                    backgroundPhotoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onRemoveBackgroundPhoto = { backgroundPhoto = null },
+            )
             PosterTab.EFFECTS -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ChoiceList(
                     options = listOf(
@@ -495,6 +559,11 @@ private fun PosterPreview(
     ratio: PosterRatio,
     videoUri: Uri?,
     cutting: Boolean,
+    cardTransforms: Map<String, PosterCardTransform>,
+    onCardTransform: (String, PosterCardTransform) -> Unit,
+    personShift: Float,
+    personSize: Float,
+    onPersonChange: (Float, Float) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp
@@ -513,13 +582,120 @@ private fun PosterPreview(
     val previewBitmap = remember(previewW, previewH) {
         Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
     }
+    // The gesture reads the latest values without restarting mid-drag when a
+    // drag itself changes them.
+    val currentRenderer by rememberUpdatedState(renderer)
+    val currentTransforms by rememberUpdatedState(cardTransforms)
+    val currentOnCardTransform by rememberUpdatedState(onCardTransform)
+    val currentPersonShift by rememberUpdatedState(personShift)
+    val currentPersonSize by rememberUpdatedState(personSize)
+    val currentOnPersonChange by rememberUpdatedState(onPersonChange)
     Box(
         modifier = Modifier
             .fillMaxWidth(widthFraction)
             .heightIn(max = maxPreviewHeight.dp)
             .aspectRatio(ratio.widthRatio.toFloat() / ratio.heightRatio, matchHeightConstraintsFirst = true)
             .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .pointerInput(ratio) {
+                // Drag a card (or the person) with one finger; pinch to size
+                // and turn it with two. A touch that misses both is left
+                // alone, so the editor still scrolls from the preview.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val scaleX = previewW / size.width.toFloat()
+                    val scaleY = previewH / size.height.toFloat()
+                    fun toFrame(position: Offset) = Offset(position.x * scaleX, position.y * scaleY)
+                    val start = toFrame(down.position)
+                    val frames = currentRenderer.cardFrames(previewW.toFloat(), previewH.toFloat())
+                    val hitCard = frames.firstOrNull { frame ->
+                        val dx = start.x - frame.centerX
+                        val dy = start.y - frame.centerY
+                        val radians = Math.toRadians(-frame.rotation.toDouble())
+                        val localX = dx * cos(radians) - dy * sin(radians)
+                        val localY = dx * sin(radians) + dy * cos(radians)
+                        kotlin.math.abs(localX) <= frame.width / 2f &&
+                            kotlin.math.abs(localY) <= frame.height / 2f
+                    }
+                    val personRect = currentRenderer.personFrame(
+                        previewW.toFloat(), previewH.toFloat(),
+                    )
+                    val hitPerson = hitCard == null && personRect != null &&
+                        start.x in personRect.left..personRect.right &&
+                        start.y in personRect.top..personRect.bottom
+                    if (hitCard == null && !hitPerson) return@awaitEachGesture
+                    down.consume()
+                    var transform = hitCard?.let {
+                        currentTransforms[it.videoId] ?: PosterCardTransform()
+                    } ?: PosterCardTransform()
+                    var shift = currentPersonShift
+                    var personScale = currentPersonSize
+                    var previousCentroid: Offset? = null
+                    var previousDistance = 0f
+                    var previousAngle = 0f
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        val points = pressed.map { toFrame(it.position) }
+                        val centroid = Offset(
+                            points.map { it.x }.average().toFloat(),
+                            points.map { it.y }.average().toFloat(),
+                        )
+                        val distance = if (points.size >= 2) {
+                            val dx = points[1].x - points[0].x
+                            val dy = points[1].y - points[0].y
+                            sqrt(dx * dx + dy * dy)
+                        } else {
+                            0f
+                        }
+                        val angle = if (points.size >= 2) {
+                            Math.toDegrees(
+                                atan2(
+                                    (points[1].y - points[0].y).toDouble(),
+                                    (points[1].x - points[0].x).toDouble(),
+                                ),
+                            ).toFloat()
+                        } else {
+                            0f
+                        }
+                        val lastCentroid = previousCentroid
+                        if (lastCentroid != null) {
+                            val moveX = (centroid.x - lastCentroid.x) / previewW
+                            val moveY = (centroid.y - lastCentroid.y) / previewH
+                            val zoom = if (previousDistance > 0f && distance > 0f) {
+                                distance / previousDistance
+                            } else {
+                                1f
+                            }
+                            var turn = if (previousDistance > 0f && distance > 0f) {
+                                angle - previousAngle
+                            } else {
+                                0f
+                            }
+                            if (turn > 180f) turn -= 360f
+                            if (turn < -180f) turn += 360f
+                            if (hitCard != null) {
+                                transform = transform.copy(
+                                    offsetX = (transform.offsetX + moveX).coerceIn(-0.65f, 0.65f),
+                                    offsetY = (transform.offsetY + moveY).coerceIn(-0.65f, 0.65f),
+                                    scale = (transform.scale * zoom).coerceIn(0.45f, 2.2f),
+                                    rotation = (transform.rotation + turn).coerceIn(-60f, 60f),
+                                )
+                                currentOnCardTransform(hitCard.videoId, transform)
+                            } else {
+                                shift = (shift + moveX).coerceIn(-0.45f, 0.45f)
+                                personScale = (personScale * zoom).coerceIn(0.6f, 1.4f)
+                                currentOnPersonChange(shift, personScale)
+                            }
+                        }
+                        previousCentroid = centroid
+                        previousDistance = distance
+                        previousAngle = angle
+                        pressed.forEach { it.consume() }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (videoUri != null) {
@@ -574,6 +750,7 @@ private fun PosterPreview(
                 Text(
                     stringResource(R.string.poster_cutting_out),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -702,6 +879,126 @@ private fun PhotoTab(
     }
 }
 
+/**
+ * Background presets plus the user's own: a colour or gradient of their
+ * choosing, a photograph picked for the background alone (never the main
+ * photo, so the person is not drawn twice), and blur and brightness over
+ * whichever background is showing.
+ */
+@Composable
+private fun BackgroundTab(
+    design: PosterDesign,
+    hasBackgroundPhoto: Boolean,
+    onDesignChange: (PosterDesign) -> Unit,
+    onPickBackgroundPhoto: () -> Unit,
+    onRemoveBackgroundPhoto: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ChoiceList(
+            options = listOf(
+                PosterBackground.GRADIENT to R.string.poster_bg_gradient,
+                PosterBackground.MESH to R.string.poster_bg_mesh,
+                PosterBackground.BLURRED_ARTWORK to R.string.poster_bg_blur,
+                PosterBackground.DARK to R.string.poster_bg_dark,
+                PosterBackground.LIGHT to R.string.poster_bg_light,
+                PosterBackground.PHOTO to R.string.poster_bg_photo,
+                PosterBackground.CUSTOM to R.string.poster_bg_custom,
+            ),
+            selected = design.background,
+        ) { picked ->
+            onDesignChange(design.copy(background = picked))
+            if (picked == PosterBackground.PHOTO && !hasBackgroundPhoto) {
+                onPickBackgroundPhoto()
+            }
+        }
+        if (design.background == PosterBackground.CUSTOM) {
+            SectionLabel(stringResource(R.string.poster_bg_color))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                POSTER_CUSTOM_COLORS.forEach { colour ->
+                    val isSelected = design.customColor == colour
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(Color(colour))
+                            .border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = CircleShape,
+                            )
+                            .clickable { onDesignChange(design.copy(customColor = colour)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = stringResource(R.string.poster_bg_color),
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            SwitchRow(
+                label = stringResource(R.string.poster_bg_custom_gradient),
+                checked = design.customGradient,
+            ) { onDesignChange(design.copy(customGradient = it)) }
+        }
+        ActionChip(
+            icon = Icons.Rounded.Wallpaper,
+            label = stringResource(
+                if (hasBackgroundPhoto) {
+                    R.string.poster_bg_change_photo
+                } else {
+                    R.string.poster_bg_pick_photo
+                },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onPickBackgroundPhoto,
+        )
+        if (hasBackgroundPhoto) {
+            ActionChip(
+                icon = Icons.Rounded.Delete,
+                label = stringResource(R.string.poster_bg_remove_photo),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onRemoveBackgroundPhoto,
+            )
+        }
+        SliderRow(
+            label = stringResource(R.string.poster_bg_blur_amount),
+            value = design.backgroundBlur,
+            valueRange = 0f..1f,
+        ) { onDesignChange(design.copy(backgroundBlur = it)) }
+        SliderRow(
+            label = stringResource(R.string.poster_bg_brightness),
+            value = design.backgroundBrightness,
+            valueRange = -1f..1f,
+        ) { onDesignChange(design.copy(backgroundBrightness = it)) }
+    }
+}
+
+/** Elegant deep colours for a custom background; white type reads on all. */
+private val POSTER_CUSTOM_COLORS = listOf(
+    0xFF123B3C.toInt(),
+    0xFF1B2A4A.toInt(),
+    0xFF3A1C4E.toInt(),
+    0xFF4E1F2E.toInt(),
+    0xFF5C3317.toInt(),
+    0xFF1E3A24.toInt(),
+    0xFF101014.toInt(),
+    0xFF6E2434.toInt(),
+    0xFF274156.toInt(),
+    0xFF4A3B12.toInt(),
+)
+
 @Composable
 private fun CardsTab(
     seed: Song?,
@@ -753,6 +1050,7 @@ private fun CardsTab(
                 stringResource(R.string.poster_choose_songs),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(R.string.poster_songs_selected, selected.size, POSTER_MAX_SONGS),
@@ -828,13 +1126,22 @@ private fun CardsTab(
                         song.title,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         song.artist,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -935,6 +1242,7 @@ private fun ExportSection(
                     Text(
                         stringResource(R.string.poster_start_point),
                         style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         formatClock(audioStartSeconds),
@@ -1145,7 +1453,12 @@ private fun SwitchRow(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
         IosSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
@@ -1158,7 +1471,11 @@ private fun SliderRow(
     onValueChange: (Float) -> Unit,
 ) {
     Column {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Slider(value = value, onValueChange = onValueChange, valueRange = valueRange)
     }
 }
@@ -1200,6 +1517,11 @@ private fun <T> ChoiceList(
                     stringResource(label),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 if (isSelected) {
