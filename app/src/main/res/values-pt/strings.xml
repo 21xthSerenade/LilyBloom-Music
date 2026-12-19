@@ -1954,6 +1954,11 @@
     <string name="lyric_video_failed">Não foi possível criar o vídeo. Tente novamente.</string>
     <string name="lyric_video_silent_note">Não foi possível incluir o áudio da música, por isso este vídeo não tem som.</string>
     <string name="lyric_video_unsynced_note">Estes versos não têm tempos, por isso o vídeo não terá som e as palavras não acenderão em sincronia.</string>
+    <string name="lyric_video_please_wait">Aguarde, por favor…</string>
+    <string name="lyric_video_tab_lyrics">Letra</string>
+    <string name="lyric_video_tab_export">Exportar</string>
+    <string name="lyric_video_load_failed">Não foi possível carregar a letra. Tente novamente, por favor.</string>
+    <string name="lyric_video_no_lyrics">Não foi encontrada a letra desta música.</string>
     <string name="poster_add_photo">Adicionar uma foto</string>
     <string name="poster_audio_unavailable">O áudio da música não está disponível, por isso o vídeo ficará silencioso.</string>
     <string name="poster_bg_aurora">Aurora</string>

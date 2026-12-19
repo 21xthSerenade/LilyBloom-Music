@@ -1915,6 +1915,11 @@
     <string name="lyric_video_failed">Video gagal dibuat. Coba lagi.</string>
     <string name="lyric_video_silent_note">Audio lagu tidak bisa dimasukkan, jadi video ini tanpa suara.</string>
     <string name="lyric_video_unsynced_note">Baris ini tidak punya penanda waktu, jadi videonya tanpa suara dan kata-katanya tidak menyala mengikuti lagu.</string>
+    <string name="lyric_video_please_wait">Mohon tunggu…</string>
+    <string name="lyric_video_tab_lyrics">Lirik</string>
+    <string name="lyric_video_tab_export">Ekspor</string>
+    <string name="lyric_video_load_failed">Lirik tidak dapat dimuat. Silakan coba lagi.</string>
+    <string name="lyric_video_no_lyrics">Tidak ada lirik yang ditemukan untuk lagu ini.</string>
     <string name="poster_add_photo">Tambah foto</string>
     <string name="poster_audio_unavailable">Audio lagu tidak tersedia, jadi video akan tanpa suara.</string>
     <string name="poster_bg_aurora">Aurora</string>

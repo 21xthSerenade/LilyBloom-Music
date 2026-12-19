@@ -1954,6 +1954,11 @@
     <string name="lyric_video_failed">לא ניתן ליצור את הסרטון. נסה שוב.</string>
     <string name="lyric_video_silent_note">לא ניתן היה לכלול את אודיו השיר, לכן הסרטון הזה שקט.</string>
     <string name="lyric_video_unsynced_note">לשורות אלה אין תזמון, לכן הסרטון יהיה שקט והמילים לא יוארו בקצב.</string>
+    <string name="lyric_video_please_wait">נא להמתין…</string>
+    <string name="lyric_video_tab_lyrics">מילות השיר</string>
+    <string name="lyric_video_tab_export">ייצוא</string>
+    <string name="lyric_video_load_failed">לא ניתן היה לטעון את מילות השיר. נא לנסות שוב.</string>
+    <string name="lyric_video_no_lyrics">לא נמצאו מילות שיר עבור שיר זה.</string>
     <string name="poster_add_photo">הוספת תמונה</string>
     <string name="poster_audio_unavailable">השמע של השיר אינו זמין, ולכן הסרטון יהיה שקט.</string>
     <string name="poster_bg_aurora">אורורה</string>

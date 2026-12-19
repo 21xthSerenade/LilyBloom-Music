@@ -1996,6 +1996,11 @@
     <string name="lyric_video_failed">Nie udało się utworzyć wideo. Spróbuj ponownie.</string>
     <string name="lyric_video_silent_note">Nie udało się dołączyć dźwięku utworu, więc to wideo jest nieme.</string>
     <string name="lyric_video_unsynced_note">Te wersy nie mają czasu, więc wideo będzie nieme, a słowa nie będą podświetlane w rytm.</string>
+    <string name="lyric_video_please_wait">Proszę czekać…</string>
+    <string name="lyric_video_tab_lyrics">Tekst</string>
+    <string name="lyric_video_tab_export">Eksportuj</string>
+    <string name="lyric_video_load_failed">Nie udało się wczytać tekstu. Spróbuj ponownie.</string>
+    <string name="lyric_video_no_lyrics">Nie znaleziono tekstu dla tego utworu.</string>
     <string name="poster_add_photo">Dodaj zdjęcie</string>
     <string name="poster_audio_unavailable">Dźwięk utworu jest niedostępny, więc wideo będzie wyciszone.</string>
     <string name="poster_bg_aurora">Aurora</string>

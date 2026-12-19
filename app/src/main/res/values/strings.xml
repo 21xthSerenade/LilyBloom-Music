@@ -1822,6 +1822,11 @@
     <string name="lyric_video_failed">Couldn’t make the video. Try again.</string>
     <string name="lyric_video_silent_note">The song audio couldn’t be included, so this video is silent.</string>
     <string name="lyric_video_unsynced_note">These lines have no timing, so the video will be silent and the words won’t light up in sync.</string>
+    <string name="lyric_video_please_wait">Please wait…</string>
+    <string name="lyric_video_tab_lyrics">Lyrics</string>
+    <string name="lyric_video_tab_export">Export</string>
+    <string name="lyric_video_load_failed">The lyrics could not be loaded. Please try again.</string>
+    <string name="lyric_video_no_lyrics">No lyrics were found for this song.</string>
     <string name="poster_add_photo">Add a photo</string>
     <string name="poster_audio_unavailable">Song audio is unavailable, so the video will be silent.</string>
     <string name="poster_bg_aurora">Aurora</string>

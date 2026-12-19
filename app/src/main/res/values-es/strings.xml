@@ -1921,6 +1921,11 @@
     <string name="lyric_video_failed">No se pudo crear el video. Inténtalo de nuevo.</string>
     <string name="lyric_video_silent_note">No se pudo incluir el audio de la canción, así que este video no tiene sonido.</string>
     <string name="lyric_video_unsynced_note">Estos versos no tienen tiempos, así que el video no tendrá sonido y las palabras no se iluminarán en sincronía.</string>
+    <string name="lyric_video_please_wait">Espere, por favor…</string>
+    <string name="lyric_video_tab_lyrics">Letra</string>
+    <string name="lyric_video_tab_export">Exportar</string>
+    <string name="lyric_video_load_failed">No se pudo cargar la letra. Inténtelo de nuevo, por favor.</string>
+    <string name="lyric_video_no_lyrics">No se encontró la letra de esta canción.</string>
     <string name="poster_add_photo">Añadir una foto</string>
     <string name="poster_audio_unavailable">El audio de la canción no está disponible, por lo que el video será silencioso.</string>
     <string name="poster_bg_aurora">Aurora</string>

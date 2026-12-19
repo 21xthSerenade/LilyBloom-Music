@@ -1944,6 +1944,11 @@
     <string name="lyric_video_failed">वीडियो नहीं बन सका। फिर कोशिश करें।</string>
     <string name="lyric_video_silent_note">गाने का ऑडियो शामिल नहीं हो सका, इसलिए यह वीडियो बिना आवाज़ का है।</string>
     <string name="lyric_video_unsynced_note">इन पंक्तियों का समय नहीं है, इसलिए वीडियो बिना आवाज़ का होगा और शब्द ताल में नहीं चमकेंगे।</string>
+    <string name="lyric_video_please_wait">कृपया प्रतीक्षा करें…</string>
+    <string name="lyric_video_tab_lyrics">गीत के बोल</string>
+    <string name="lyric_video_tab_export">निर्यात करें</string>
+    <string name="lyric_video_load_failed">गीत के बोल लोड नहीं किए जा सके। कृपया पुनः प्रयास करें।</string>
+    <string name="lyric_video_no_lyrics">इस गीत के लिए कोई बोल नहीं मिले।</string>
     <string name="poster_add_photo">फ़ोटो जोड़ें</string>
     <string name="poster_audio_unavailable">गीत का ऑडियो उपलब्ध नहीं है, इसलिए वीडियो मूक रहेगा।</string>
     <string name="poster_bg_aurora">ऑरोरा</string>

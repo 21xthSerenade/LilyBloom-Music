@@ -1921,6 +1921,11 @@
     <string name="lyric_video_failed">สร้างวิดีโอไม่ได้ ลองอีกครั้ง</string>
     <string name="lyric_video_silent_note">ใส่เสียงเพลงไม่ได้ วิดีโอนี้จึงไม่มีเสียง</string>
     <string name="lyric_video_unsynced_note">ท่อนเหล่านี้ไม่มีเวลา วิดีโอจึงไม่มีเสียงและคำจะไม่สว่างตามจังหวะ</string>
+    <string name="lyric_video_please_wait">โปรดรอสักครู่…</string>
+    <string name="lyric_video_tab_lyrics">เนื้อเพลง</string>
+    <string name="lyric_video_tab_export">ส่งออก</string>
+    <string name="lyric_video_load_failed">ไม่สามารถโหลดเนื้อเพลงได้ โปรดลองอีกครั้ง</string>
+    <string name="lyric_video_no_lyrics">ไม่พบเนื้อเพลงสำหรับเพลงนี้</string>
     <string name="poster_add_photo">เพิ่มรูปภาพ</string>
     <string name="poster_audio_unavailable">เสียงเพลงไม่พร้อมใช้งาน วิดีโอจึงจะไม่มีเสียง</string>
     <string name="poster_bg_aurora">ออโรรา</string>

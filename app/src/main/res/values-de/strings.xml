@@ -1944,6 +1944,11 @@
     <string name="lyric_video_failed">Das Video konnte nicht erstellt werden. Versuche es erneut.</string>
     <string name="lyric_video_silent_note">Der Song konnte nicht eingefügt werden, daher ist dieses Video stumm.</string>
     <string name="lyric_video_unsynced_note">Diese Zeilen haben kein Timing, daher ist das Video stumm und die Wörter leuchten nicht synchron auf.</string>
+    <string name="lyric_video_please_wait">Bitte warten…</string>
+    <string name="lyric_video_tab_lyrics">Songtext</string>
+    <string name="lyric_video_tab_export">Exportieren</string>
+    <string name="lyric_video_load_failed">Der Songtext konnte nicht geladen werden. Bitte versuchen Sie es erneut.</string>
+    <string name="lyric_video_no_lyrics">Für diesen Titel wurde kein Songtext gefunden.</string>
     <string name="poster_add_photo">Foto hinzufügen</string>
     <string name="poster_audio_unavailable">Das Audio des Songs ist nicht verfügbar, daher bleibt das Video stumm.</string>
     <string name="poster_bg_aurora">Aurora</string>

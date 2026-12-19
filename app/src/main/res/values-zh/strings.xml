@@ -1915,6 +1915,11 @@
     <string name="lyric_video_failed">无法制作视频，请重试。</string>
     <string name="lyric_video_silent_note">无法加入歌曲音频，因此此视频没有声音。</string>
     <string name="lyric_video_unsynced_note">这些歌词没有时间信息，因此视频没有声音，词语也不会同步亮起。</string>
+    <string name="lyric_video_please_wait">请稍候…</string>
+    <string name="lyric_video_tab_lyrics">歌词</string>
+    <string name="lyric_video_tab_export">导出</string>
+    <string name="lyric_video_load_failed">无法加载歌词，请重试。</string>
+    <string name="lyric_video_no_lyrics">未找到这首歌曲的歌词。</string>
     <string name="poster_add_photo">添加照片</string>
     <string name="poster_audio_unavailable">歌曲音频不可用，因此视频将为静音。</string>
     <string name="poster_bg_aurora">极光</string>

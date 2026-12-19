@@ -1933,6 +1933,11 @@
     <string name="lyric_video_failed">ビデオを作成できませんでした。もう一度お試しください。</string>
     <string name="lyric_video_silent_note">曲の音声を含められなかったため、このビデオは無音です。</string>
     <string name="lyric_video_unsynced_note">この歌詞にはタイミングがないため、ビデオは無音で、単語は同期して光りません。</string>
+    <string name="lyric_video_please_wait">しばらくお待ちください…</string>
+    <string name="lyric_video_tab_lyrics">歌詞</string>
+    <string name="lyric_video_tab_export">書き出し</string>
+    <string name="lyric_video_load_failed">歌詞を読み込めませんでした。もう一度お試しください。</string>
+    <string name="lyric_video_no_lyrics">この曲の歌詞は見つかりませんでした。</string>
     <string name="poster_add_photo">写真を追加</string>
     <string name="poster_audio_unavailable">楽曲の音声を利用できないため、動画は無音になります。</string>
     <string name="poster_bg_aurora">オーロラ</string>

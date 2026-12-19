@@ -1950,6 +1950,11 @@
     <string name="lyric_video_failed">Impossible de créer la vidéo. Réessaie.</string>
     <string name="lyric_video_silent_note">L’audio de la chanson n’a pas pu être inclus, cette vidéo est donc silencieuse.</string>
     <string name="lyric_video_unsynced_note">Ces vers n’ont pas de minutage : la vidéo sera silencieuse et les mots ne s’illumineront pas en rythme.</string>
+    <string name="lyric_video_please_wait">Veuillez patienter…</string>
+    <string name="lyric_video_tab_lyrics">Paroles</string>
+    <string name="lyric_video_tab_export">Exporter</string>
+    <string name="lyric_video_load_failed">Les paroles n’ont pas pu être chargées. Veuillez réessayer.</string>
+    <string name="lyric_video_no_lyrics">Aucune parole n’a été trouvée pour ce titre.</string>
     <string name="poster_add_photo">Ajouter une photo</string>
     <string name="poster_audio_unavailable">L’audio de la chanson est indisponible, la vidéo sera donc silencieuse.</string>
     <string name="poster_bg_aurora">Aurore</string>

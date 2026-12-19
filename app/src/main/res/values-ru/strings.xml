@@ -1988,6 +1988,11 @@
     <string name="lyric_video_failed">Не удалось создать видео. Попробуйте ещё раз.</string>
     <string name="lyric_video_silent_note">Аудио песни включить не удалось, поэтому это видео без звука.</string>
     <string name="lyric_video_unsynced_note">У этих строк нет тайминга, поэтому видео будет без звука, а слова не будут подсвечиваться в такт.</string>
+    <string name="lyric_video_please_wait">Пожалуйста, подождите…</string>
+    <string name="lyric_video_tab_lyrics">Текст песни</string>
+    <string name="lyric_video_tab_export">Экспорт</string>
+    <string name="lyric_video_load_failed">Не удалось загрузить текст песни. Пожалуйста, попробуйте ещё раз.</string>
+    <string name="lyric_video_no_lyrics">Текст для этой песни не найден.</string>
     <string name="poster_add_photo">Добавить фото</string>
     <string name="poster_audio_unavailable">Аудио песни недоступно, поэтому видео будет без звука.</string>
     <string name="poster_bg_aurora">Аврора</string>

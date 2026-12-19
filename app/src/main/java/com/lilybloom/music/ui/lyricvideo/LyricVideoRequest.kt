@@ -9,23 +9,39 @@ import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
 
 /**
- * Builds the lyric video studio's request for the track playing now, for the
- * player's menu: the same lines the lyrics share flow would hand it, fetched
- * the same way the island fetches them (embedded first for a device file,
- * then the listener's chosen sources), with the passage around the current
- * position already picked so the studio opens on something watchable. Every
- * line stays listed in the studio, so the pick can be changed there.
- *
- * Null when the track has no lyrics to stage; the caller says so and nothing
- * else changes. There is no gate on any of this.
+ * How loading the studio's lyrics ended. [NoLyrics] and [Failed] are kept
+ * apart so the loading popup can say which one happened — a song with no
+ * lyrics anywhere is not a failure, and a failed fetch is worth a retry
+ * where a song without lyrics is not.
  */
-internal suspend fun lyricVideoRequestFor(
+internal sealed interface LyricVideoLoad {
+    data class Loaded(
+        val request: LyricsShareRequest,
+        val selected: Set<Int>,
+    ) : LyricVideoLoad
+
+    data object NoLyrics : LyricVideoLoad
+    data object Failed : LyricVideoLoad
+}
+
+/**
+ * Builds the lyric video studio's request for one song: the same lines the
+ * lyrics share flow would hand it, fetched the same way the island fetches
+ * them (embedded first for a device file, then the listener's chosen
+ * sources), with the passage around the current position already picked so
+ * the studio opens on something watchable. Every line stays listed in the
+ * studio, so the pick can be changed there. There is no gate on any of this.
+ *
+ * Suspends on the fetch; the studio route is already on screen behind its
+ * loading popup while this runs, so nothing here blocks the interface.
+ */
+internal suspend fun loadLyricVideo(
     context: Context,
     song: Song,
     durationMs: Long,
     positionMs: Long,
-): Pair<LyricsShareRequest, Set<Int>>? {
-    val found = runCatching {
+): LyricVideoLoad {
+    val found = try {
         val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
         when {
             embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
@@ -42,8 +58,12 @@ internal suspend fun lyricVideoRequestFor(
                 prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
             )?.lines ?: embedded
         }
-    }.getOrNull().orEmpty().filter { it.text.isNotBlank() }
-    if (found.isEmpty()) return null
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (error: Throwable) {
+        return LyricVideoLoad.Failed
+    }.orEmpty().filter { it.text.isNotBlank() }
+    if (found.isEmpty()) return LyricVideoLoad.NoLyrics
 
     val synced = found.any { it.timeMs > 0L }
     val lines = found.mapIndexed { index, line ->
@@ -75,7 +95,7 @@ internal suspend fun lyricVideoRequestFor(
         artworkUrl = song.thumbnailUrl,
         lines = lines,
     )
-    return request to selected
+    return LyricVideoLoad.Loaded(request, selected)
 }
 
 private const val PRESELECTED_LINES = 4
