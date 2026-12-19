@@ -67,6 +67,15 @@
     <string name="clear">消去</string>
     <string name="search_hint">アーティスト、曲、歌詞など</string>
     <string name="identify_song">曲を特定</string>
+    <string name="identify_song_listening">聞き取り中…</string>
+    <string name="identify_song_hint">歌詞を歌うか、曲名やアーティスト名を言うか、近くで曲を再生してください。</string>
+    <string name="identify_song_stop">停止して検索</string>
+    <string name="identify_song_allow_microphone">マイクを許可</string>
+    <string name="identify_song_no_match">その曲を特定できませんでした。歌詞を歌ってみるか、下の Google ハミング検索をご利用ください。</string>
+    <string name="identify_song_mic_denied">マイクへのアクセスが許可されませんでした。LilyBloom のその他の機能は通常どおり使用でき、入力による検索も可能です。</string>
+    <string name="identify_song_unavailable">このデバイスでは曲の特定を利用できません。入力による検索は引き続き可能です。</string>
+    <string name="identify_song_failed">特定に失敗しました。接続を確認して、もう一度お試しください。</string>
+    <string name="identify_song_google_fallback">Google ハミング検索を使う</string>
     <string name="recent_search_edit">「%1$s」を編集</string>
     <string name="recent_search_remove">最近の検索から「%1$s」を削除</string>
     <string name="storage_required_save">曲を保存するにはストレージへのアクセスが必要です</string>

@@ -98,6 +98,15 @@
     <string name="clear">Rensa</string>
     <string name="search_hint">Artister, låtar, texter och mer</string>
     <string name="identify_song">Identifiera låt</string>
+    <string name="identify_song_listening">Lyssnar…</string>
+    <string name="identify_song_hint">Sjung texten, säg titeln eller artisten, eller spela låten i närheten.</string>
+    <string name="identify_song_stop">Stoppa och sök</string>
+    <string name="identify_song_allow_microphone">Tillåt mikrofon</string>
+    <string name="identify_song_no_match">Vi kunde inte identifiera den låten. Försök sjunga texten eller använd Googles nynnsökning nedan.</string>
+    <string name="identify_song_mic_denied">Åtkomst till mikrofonen beviljades inte. Resten av LilyBloom fungerar som vanligt, och du kan fortfarande söka genom att skriva.</string>
+    <string name="identify_song_unavailable">Låtidentifiering är inte tillgänglig på den här enheten. Du kan fortfarande söka genom att skriva.</string>
+    <string name="identify_song_failed">Identifieringen misslyckades. Kontrollera din anslutning och försök igen.</string>
+    <string name="identify_song_google_fallback">Använd Googles nynnsökning</string>
     <string name="settings_search_hint">Sök i inställningar</string>
     <string name="settings_search_empty">Inga inställningar matchar “%1$s”</string>
     <string name="recent_search_edit">Redigera “%1$s”</string>

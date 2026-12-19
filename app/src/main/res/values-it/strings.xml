@@ -89,6 +89,15 @@
     <string name="clear">Cancella</string>
     <string name="search_hint">Artisti, brani, testi e altro</string>
     <string name="identify_song">Identifica brano</string>
+    <string name="identify_song_listening">Ascolto in corso…</string>
+    <string name="identify_song_hint">Canti il testo, dica il titolo o l\'artista, oppure riproduca la canzone nelle vicinanze.</string>
+    <string name="identify_song_stop">Interrompi e cerca</string>
+    <string name="identify_song_allow_microphone">Consenti il microfono</string>
+    <string name="identify_song_no_match">Non siamo riusciti a identificare quella canzone. Provi a cantare il testo oppure usi la ricerca canticchiando di Google qui sotto.</string>
+    <string name="identify_song_mic_denied">L\'accesso al microfono non è stato concesso. Il resto di LilyBloom funziona come al solito e può comunque cercare digitando.</string>
+    <string name="identify_song_unavailable">Il riconoscimento delle canzoni non è disponibile su questo dispositivo. Può comunque cercare digitando.</string>
+    <string name="identify_song_failed">Identificazione non riuscita. Controlli la connessione e riprovi.</string>
+    <string name="identify_song_google_fallback">Usa la ricerca canticchiando di Google</string>
     <string name="recent_search_edit">Modifica “%1$s”</string>
     <string name="recent_search_remove">Rimuovi “%1$s” dalle ricerche recenti</string>
     <string name="storage_required_save">È necessario l\'accesso allo spazio di archiviazione per salvare i brani</string>

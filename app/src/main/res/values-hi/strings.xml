@@ -71,6 +71,15 @@
     <string name="clear">साफ़ करें</string>
     <string name="search_hint">कलाकार, गाने, लिरिक्स और बहुत कुछ</string>
     <string name="identify_song">गाना पहचानें</string>
+    <string name="identify_song_listening">सुन रहे हैं…</string>
+    <string name="identify_song_hint">बोल गाएँ, शीर्षक या कलाकार बताएँ, या गाना पास में चलाएँ।</string>
+    <string name="identify_song_stop">रोकें और खोजें</string>
+    <string name="identify_song_allow_microphone">माइक्रोफ़ोन की अनुमति दें</string>
+    <string name="identify_song_no_match">हम उस गाने की पहचान नहीं कर सके। बोल गाकर देखें, या नीचे Google हम खोज का उपयोग करें।</string>
+    <string name="identify_song_mic_denied">माइक्रोफ़ोन की अनुमति नहीं दी गई। LilyBloom का शेष भाग सामान्य रूप से काम करता है, और आप टाइप करके खोज सकते हैं।</string>
+    <string name="identify_song_unavailable">इस डिवाइस पर गाना पहचान उपलब्ध नहीं है। आप टाइप करके खोज सकते हैं।</string>
+    <string name="identify_song_failed">पहचान विफल रही। कृपया अपना कनेक्शन जाँचें और पुनः प्रयास करें।</string>
+    <string name="identify_song_google_fallback">Google हम खोज का उपयोग करें</string>
     <string name="recent_search_edit">“%1$s” संपादित करें</string>
     <string name="recent_search_remove">हाल की खोजों से “%1$s” हटाएं</string>
     <string name="storage_required_save">गाने सेव करने के लिए स्टोरेज एक्सेस ज़रूरी है</string>

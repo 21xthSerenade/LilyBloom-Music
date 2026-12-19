@@ -72,6 +72,15 @@
     <string name="clear">Borrar</string>
     <string name="search_hint">Artistas, canciones, letras y más</string>
     <string name="identify_song">Identificar canción</string>
+    <string name="identify_song_listening">Escuchando…</string>
+    <string name="identify_song_hint">Cante la letra, diga el título o el artista, o reproduzca la canción cerca.</string>
+    <string name="identify_song_stop">Detener y buscar</string>
+    <string name="identify_song_allow_microphone">Permitir el micrófono</string>
+    <string name="identify_song_no_match">No pudimos identificar esa canción. Intente cantar la letra o use la búsqueda por tarareo de Google a continuación.</string>
+    <string name="identify_song_mic_denied">No se concedió acceso al micrófono. El resto de LilyBloom funciona como de costumbre y aún puede buscar escribiendo.</string>
+    <string name="identify_song_unavailable">La identificación de canciones no está disponible en este dispositivo. Aún puede buscar escribiendo.</string>
+    <string name="identify_song_failed">La identificación falló. Compruebe su conexión e inténtelo de nuevo.</string>
+    <string name="identify_song_google_fallback">Usar la búsqueda por tarareo de Google</string>
     <string name="recent_search_edit">Editar “%1$s”</string>
     <string name="recent_search_remove">Quitar “%1$s” de las búsquedas recientes</string>
     <string name="storage_required_save">Se necesita acceso al almacenamiento para guardar canciones</string>

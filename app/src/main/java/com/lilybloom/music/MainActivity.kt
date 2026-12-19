@@ -342,6 +342,7 @@ import com.lilybloom.music.ui.components.TranslationLanguageDialog
 import com.lilybloom.music.ui.components.HomeLayoutDialog
 import com.lilybloom.music.ui.components.LyricsSourcesDialog
 import com.lilybloom.music.ui.components.ServerEditorHost
+import com.lilybloom.music.ui.components.IdentifySongPopup
 import com.lilybloom.music.ui.components.UpdateAvailableDialog
 import com.lilybloom.music.ui.components.WebDavConflictAlert
 import com.lilybloom.music.ui.components.FieldConfig
@@ -725,6 +726,8 @@ private fun LilyBloomApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    // Identify song's listening popup, raised over Search from its chip.
+    var showIdentifySong by remember { mutableStateOf(false) }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -4202,7 +4205,7 @@ private fun LilyBloomApp(
                                 },
                                 onAddonHistoryRemove = viewModel::removeAddonSearch,
                                 onAddonHistoryClear = viewModel::clearAddonSearchHistory,
-                                onIdentifySong = { openSongIdentification(context) },
+                                onIdentifySong = { showIdentifySong = true },
                                 // The same queue opening the Local Music folder and
                                 // tapping the row there would give.
                                 onLibrarySongClick = { songs, index ->
@@ -6240,6 +6243,20 @@ private fun LilyBloomApp(
             inOwnWindow = playerRaised || songActions != null || browseActions != null,
         )
 
+        if (showIdentifySong) {
+            IdentifySongPopup(
+                hazeState = hazeState,
+                onDismiss = { showIdentifySong = false },
+                onQuery = { term ->
+                    showIdentifySong = false
+                    viewModel.searchFor(term)
+                },
+                onGoogleFallback = {
+                    showIdentifySong = false
+                    openSongIdentificationFallback(context)
+                },
+            )
+        }
     }
 }
 
@@ -7574,17 +7591,19 @@ private fun homeSectionsFor(
 }.distinctBy { it.key }
 
 /**
- * Hands a hummed melody to the app that can name it. Neither YouTube Music
- * nor Google publishes a hum-to-search intent, so this walks the closest
- * real doors in order rather than naming an internal activity that may not
- * exist on the next update: YouTube Music's own search page, where its
- * waveform button sits beside the microphone; Google's voice search, whose
- * sheet carries the "Search a song" button; any other voice search the
- * device offers; and finally the YouTube Music search page in a browser.
- * The receiving app owns the microphone throughout, so LilyBloom needs no
- * recording permission for this.
+ * The last door for Identify song, reached only from the listening
+ * popup after the in-app session has honestly come back empty or the
+ * microphone was refused: Google's hum search, which can name a
+ * wordless melody LilyBloom cannot yet. Neither YouTube Music nor
+ * Google publishes a hum-to-search intent, so this walks the closest
+ * real doors in order rather than naming an internal activity that may
+ * not exist on the next update: YouTube Music's own search page, where
+ * its waveform button sits beside the microphone; Google's voice
+ * search, whose sheet carries the "Search a song" button; any other
+ * voice search the device offers; and finally the YouTube Music
+ * search page in a browser.
  */
-private fun openSongIdentification(context: Context) {
+private fun openSongIdentificationFallback(context: Context) {
     val searchPage = Uri.parse("https://music.youtube.com/search")
     val doors = listOf(
         Intent(Intent.ACTION_VIEW, searchPage)

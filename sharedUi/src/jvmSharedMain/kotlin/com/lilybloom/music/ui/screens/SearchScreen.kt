@@ -174,9 +174,10 @@ fun SearchScreen(
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
     /**
-     * Opens the platform's hum-to-search (YouTube Music / Google) so a song
-     * remembered only as a melody can still be found. Null where the host
-     * has no such hand-off, and the chip is simply not drawn.
+     * Opens the host's in-app Identify song listening popup, so a song
+     * remembered as sung lyrics or a spoken title can be found without
+     * typing. Null where the host has no listener, and the chip is
+     * simply not drawn.
      */
     onIdentifySong: (() -> Unit)? = null,
 ) {
@@ -252,7 +253,7 @@ fun SearchScreen(
                     }
                 }
             }
-            // A melody with no words to type: hand off to hum-to-search.
+            // A song with no words to type: listen for it in-app.
             // Only on the YouTube source and only while the field is empty,
             // beside the switcher it belongs with; once a query is typed the
             // page is about its results and the chip would just push them down.

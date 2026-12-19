@@ -67,6 +67,15 @@
     <string name="clear">Hapus</string>
     <string name="search_hint">Artis, Lagu, Lirik, dan Lainnya</string>
     <string name="identify_song">Kenali lagu</string>
+    <string name="identify_song_listening">Mendengarkan…</string>
+    <string name="identify_song_hint">Nyanyikan liriknya, sebutkan judul atau artisnya, atau putar lagunya di dekat Anda.</string>
+    <string name="identify_song_stop">Berhenti dan cari</string>
+    <string name="identify_song_allow_microphone">Izinkan mikrofon</string>
+    <string name="identify_song_no_match">Kami tidak dapat mengenali lagu tersebut. Coba nyanyikan liriknya, atau gunakan pencarian senandung Google di bawah.</string>
+    <string name="identify_song_mic_denied">Akses mikrofon tidak diberikan. Bagian lain LilyBloom tetap berfungsi seperti biasa, dan Anda tetap dapat mencari dengan mengetik.</string>
+    <string name="identify_song_unavailable">Pengenalan lagu tidak tersedia di perangkat ini. Anda tetap dapat mencari dengan mengetik.</string>
+    <string name="identify_song_failed">Pengenalan gagal. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="identify_song_google_fallback">Gunakan pencarian senandung Google</string>
     <string name="recent_search_edit">Edit “%1$s”</string>
     <string name="recent_search_remove">Hapus “%1$s” dari pencarian terbaru</string>
     <string name="storage_required_save">Akses penyimpanan diperlukan untuk menyimpan lagu</string>

@@ -73,6 +73,15 @@
     <string name="clear">Xóa</string>
     <string name="search_hint">Nghệ sĩ, bài hát, lời bài hát và hơn thế nữa</string>
     <string name="identify_song">Nhận diện bài hát</string>
+    <string name="identify_song_listening">Đang nghe…</string>
+    <string name="identify_song_hint">Hãy hát lời, nói tên bài hát hoặc nghệ sĩ, hoặc phát bài hát ở gần.</string>
+    <string name="identify_song_stop">Dừng và tìm kiếm</string>
+    <string name="identify_song_allow_microphone">Cho phép micrô</string>
+    <string name="identify_song_no_match">Chúng tôi không thể nhận dạng bài hát đó. Hãy thử hát lời, hoặc sử dụng tìm kiếm ngân nga của Google bên dưới.</string>
+    <string name="identify_song_mic_denied">Quyền truy cập micrô chưa được cấp. Phần còn lại của LilyBloom vẫn hoạt động như bình thường và bạn vẫn có thể tìm kiếm bằng cách nhập.</string>
+    <string name="identify_song_unavailable">Nhận dạng bài hát không khả dụng trên thiết bị này. Bạn vẫn có thể tìm kiếm bằng cách nhập.</string>
+    <string name="identify_song_failed">Nhận dạng không thành công. Vui lòng kiểm tra kết nối và thử lại.</string>
+    <string name="identify_song_google_fallback">Sử dụng tìm kiếm ngân nga của Google</string>
     <string name="recent_search_edit">Chỉnh sửa “%1$s”</string>
     <string name="recent_search_remove">Xóa “%1$s” khỏi tìm kiếm gần đây</string>
     <string name="storage_required_save">Cần quyền truy cập bộ nhớ để lưu bài hát</string>

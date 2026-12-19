@@ -45,6 +45,14 @@
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!--
+      Identify song in Search listens inside the app. Asked for only from
+      that popup, and refusing it leaves every other part of the app
+      exactly as usable; nothing else reads the microphone.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <!-- Reading local audio files across the device -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
@@ -71,9 +79,10 @@
     <!-- Android Auto's car-connection provider: whether the phone is in a car. See PlaybackService.inCar. -->
     <queries>
         <provider android:authorities="androidx.car.app.connection" />
-        <!-- Identify song in Search hands the hum to YouTube Music or Google
-             voice search; without these, Android 11+ package visibility
-             hides both from the intent resolver. -->
+        <!-- Identify song listens in-app first; only its last-resort
+             Google hum search fallback leaves the app, and without these
+             Android 11+ package visibility hides it from the resolver.
+             The recognition service query is for the in-app listener. -->
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.google.android.googlequicksearchbox" />
         <intent>
@@ -82,6 +91,9 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 

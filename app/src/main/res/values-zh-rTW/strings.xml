@@ -67,6 +67,15 @@
     <string name="clear">清除</string>
     <string name="search_hint">藝人、歌曲、歌詞等</string>
     <string name="identify_song">識別歌曲</string>
+    <string name="identify_song_listening">正在聆聽…</string>
+    <string name="identify_song_hint">請唱出歌詞、說出歌名或藝人，或在附近播放這首歌。</string>
+    <string name="identify_song_stop">停止並搜尋</string>
+    <string name="identify_song_allow_microphone">允許使用麥克風</string>
+    <string name="identify_song_no_match">我們無法識別這首歌。請嘗試唱出歌詞，或使用下方的 Google 哼唱搜尋。</string>
+    <string name="identify_song_mic_denied">未授予麥克風存取權限。LilyBloom 的其餘功能照常運作，您仍可透過輸入進行搜尋。</string>
+    <string name="identify_song_unavailable">此裝置不支援歌曲識別。您仍可透過輸入進行搜尋。</string>
+    <string name="identify_song_failed">識別失敗。請檢查您的連線並重試。</string>
+    <string name="identify_song_google_fallback">使用 Google 哼唱搜尋</string>
     <string name="recent_search_edit">編輯“%1$s”</string>
     <string name="recent_search_remove">從最近搜尋中移除“%1$s”</string>
     <string name="storage_required_save">需要儲存訪問許可權才能儲存歌曲</string>
