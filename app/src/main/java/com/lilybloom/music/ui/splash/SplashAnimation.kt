@@ -29,6 +29,10 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,14 +42,32 @@ import kotlinx.coroutines.launch
 
 private val SplashEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private const val APP_NAME = "LilyBloom Music"
+private const val APP_SLOGAN = "Your sound in bloom"
+
+// Cormorant Garamond, the elegant serif closest to the GitHub banner
+// lettering, under the SIL Open Font License (see
+// assets/OFL-CormorantGaramond.txt). The name is set bold in it and the
+// slogan regular, exactly as the banner sets the two lines.
+private val SplashSerif = FontFamily(
+    Font(R.font.cormorant_garamond_regular, FontWeight.W400),
+    Font(R.font.cormorant_garamond_bold, FontWeight.W700),
+)
 
 /**
  * Animated launch splash, drawn over the already-composing app so it never
  * delays loading: the lily blooms open through an expanding circular reveal
  * while it settles from a slight scale, the app name fades in letter by
- * letter, then the whole overlay fades away onto Home. A tap skips it at
- * any point, and with reduce animation on it is a brief static mark.
- * The name is the brand itself, so it needs no translation.
+ * letter in bold Cormorant Garamond, the slogan follows under it in the
+ * regular weight, then the whole overlay fades away onto Home. A tap skips
+ * it at any point, and with reduce animation on it is a brief static mark.
+ * The name and slogan are the brand itself, so they need no translation.
+ *
+ * This is the only splash the user sees. The Android 12+ system splash is
+ * a plain background in the same black or white this overlay starts from,
+ * with no icon of its own (see values-v31/themes.xml), so the system phase
+ * and this overlay read as one splash: plain background, the lily blooms,
+ * name and slogan arrive, Home. There is no static mark first and no jump
+ * in icon size or background between the two phases.
  */
 @Composable
 fun SplashAnimation(
@@ -55,6 +77,7 @@ fun SplashAnimation(
 ) {
     val reveal = remember { Animatable(0f) }
     val nameProgress = remember { Animatable(0f) }
+    val sloganProgress = remember { Animatable(0f) }
     val overlayAlpha = remember { Animatable(1f) }
     var finished by remember { mutableStateOf(false) }
 
@@ -69,6 +92,7 @@ fun SplashAnimation(
         if (reduceAnimation) {
             reveal.snapTo(1f)
             nameProgress.snapTo(1f)
+            sloganProgress.snapTo(1f)
             delay(300)
             overlayAlpha.animateTo(0f, tween(200))
             finish()
@@ -77,10 +101,14 @@ fun SplashAnimation(
         launch {
             reveal.animateTo(1f, tween(durationMillis = 750, easing = SplashEasing))
         }
-        delay(380)
-        nameProgress.animateTo(1f, tween(durationMillis = 650, easing = SplashEasing))
-        delay(420)
-        overlayAlpha.animateTo(0f, tween(durationMillis = 380, easing = SplashEasing))
+        delay(320)
+        launch {
+            delay(380)
+            sloganProgress.animateTo(1f, tween(durationMillis = 450, easing = SplashEasing))
+        }
+        nameProgress.animateTo(1f, tween(durationMillis = 600, easing = SplashEasing))
+        delay(300)
+        overlayAlpha.animateTo(0f, tween(durationMillis = 350, easing = SplashEasing))
         finish()
     }
 
@@ -92,7 +120,12 @@ fun SplashAnimation(
             .pointerInput(Unit) { detectTapGestures { finish() } },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = "$APP_NAME. $APP_SLOGAN"
+            },
+        ) {
             val progress = reveal.value
             Image(
                 painter = painterResource(
@@ -132,7 +165,8 @@ fun SplashAnimation(
                         .coerceIn(0f, 1f)
                     Text(
                         text = char.toString(),
-                        fontSize = 30.sp,
+                        fontFamily = SplashSerif,
+                        fontSize = 38.sp,
                         fontWeight = FontWeight.W700,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.graphicsLayer {
@@ -142,6 +176,18 @@ fun SplashAnimation(
                     )
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = APP_SLOGAN,
+                fontFamily = SplashSerif,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.W400,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.graphicsLayer {
+                    alpha = sloganProgress.value
+                    translationY = (1f - sloganProgress.value) * 10f
+                },
+            )
         }
     }
 }
