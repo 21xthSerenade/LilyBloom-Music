@@ -318,18 +318,32 @@ internal fun PosterScreen(
     }
     val audioPreview = remember { PosterAudioPreview(context) }
     var previewingAudio by remember { mutableStateOf(false) }
+    // Where the running preview has reached in the song, in seconds. The
+    // start slider's thumb and timer follow it while the preview plays.
+    var previewPositionSeconds by remember { mutableFloatStateOf(0f) }
     DisposableEffect(Unit) {
         onDispose { audioPreview.release() }
     }
     SideEffect {
-        audioPreview.onEnded = { previewingAudio = false }
+        audioPreview.onEnded = {
+            previewingAudio = false
+            previewPositionSeconds = audioStartSeconds
+        }
     }
-    // Changing the song, its start point or the length ends a running
-    // preview, so what is heard always matches the current choices.
-    LaunchedEffect(audioSong?.videoId, audioStartSeconds, durationSeconds, silent) {
+    LaunchedEffect(previewingAudio) {
+        while (previewingAudio) {
+            previewPositionSeconds = audioPreview.positionMs() / 1000f
+            delay(100L)
+        }
+    }
+    // Changing the song or the length ends a running preview, so what is
+    // heard always matches the current choices. Moving the start point
+    // does not: dragging the slider seeks the preview instead (below).
+    LaunchedEffect(audioSong?.videoId, durationSeconds, silent) {
         if (previewingAudio) {
             audioPreview.stop()
             previewingAudio = false
+            previewPositionSeconds = audioStartSeconds
         }
     }
     LaunchedEffect(audioSong?.videoId, durationSeconds) {
@@ -659,6 +673,7 @@ internal fun PosterScreen(
                 if (previewingAudio) {
                     audioPreview.stop()
                     previewingAudio = false
+                    previewPositionSeconds = audioStartSeconds
                 } else {
                     val song = audioSong ?: selected.firstOrNull()
                     val started = song != null && audioPreview.play(
@@ -667,6 +682,7 @@ internal fun PosterScreen(
                         durationMs = durationSeconds * 1000L,
                     )
                     if (started) {
+                        previewPositionSeconds = audioStartSeconds
                         previewingAudio = true
                     } else {
                         Toast.makeText(
@@ -679,6 +695,28 @@ internal fun PosterScreen(
             },
             audioStartSeconds = audioStartSeconds,
             onAudioStartChange = { audioStartSeconds = it },
+            previewPositionSeconds = previewPositionSeconds,
+            onAudioSeek = { targetSeconds ->
+                // The drag lands on a new start point and the preview
+                // jumps there and plays on for the chosen length, so
+                // what is heard is the stretch that will be exported.
+                audioStartSeconds = targetSeconds
+                previewPositionSeconds = targetSeconds
+                val song = audioSong ?: selected.firstOrNull()
+                val started = song != null && audioPreview.play(
+                    song = song,
+                    startMs = (targetSeconds * 1000).toLong(),
+                    durationMs = durationSeconds * 1000L,
+                )
+                if (!started) {
+                    previewingAudio = false
+                    Toast.makeText(
+                        context,
+                        R.string.poster_audio_unavailable,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
             shortSide = shortSide,
             onShortSideChange = { shortSide = it },
             frameRate = frameRate,
@@ -1802,6 +1840,8 @@ private fun ExportSection(
     onToggleAudioPreview: () -> Unit,
     audioStartSeconds: Float,
     onAudioStartChange: (Float) -> Unit,
+    previewPositionSeconds: Float,
+    onAudioSeek: (Float) -> Unit,
     shortSide: Int,
     onShortSideChange: (Int) -> Unit,
     frameRate: Int,
@@ -1987,6 +2027,21 @@ private fun ExportSection(
                 val maxStart = ((songDurationSeconds ?: 240) - durationSeconds)
                     .coerceAtLeast(0)
                     .toFloat()
+                // While the preview plays the slider is the song's own
+                // clock: the thumb runs with the music and the timer
+                // counts with it. Dragging lands on a new start point
+                // and the preview jumps there on release; at rest the
+                // slider simply sets where the exported stretch begins.
+                var dragSeconds by remember { mutableStateOf<Float?>(null) }
+                LaunchedEffect(previewingAudio) { dragSeconds = null }
+                val shownStart = dragSeconds ?: audioStartSeconds
+                val currentSeconds = dragSeconds
+                    ?: if (previewingAudio) previewPositionSeconds else audioStartSeconds
+                val sliderMax = if (previewingAudio) {
+                    maxStart + durationSeconds
+                } else {
+                    maxStart
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2000,25 +2055,60 @@ private fun ExportSection(
                     Text(
                         stringResource(
                             R.string.poster_sound_range,
-                            formatClock(audioStartSeconds),
-                            formatClock(audioStartSeconds + durationSeconds),
+                            formatClock(shownStart),
+                            formatClock(shownStart + durationSeconds),
                         ),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Slider(
-                    value = audioStartSeconds.coerceIn(0f, maxStart),
-                    onValueChange = { onAudioStartChange(it.roundToInt().toFloat()) },
-                    valueRange = 0f..maxStart.coerceAtLeast(1f),
-                    steps = (maxStart.roundToInt() - 1).coerceAtLeast(0),
+                    value = currentSeconds.coerceIn(0f, sliderMax.coerceAtLeast(1f)),
+                    onValueChange = { raw ->
+                        val target = raw.roundToInt().toFloat()
+                            .coerceIn(0f, maxStart)
+                        dragSeconds = target
+                        if (!previewingAudio) onAudioStartChange(target)
+                    },
+                    onValueChangeFinished = {
+                        val target = dragSeconds
+                        dragSeconds = null
+                        if (previewingAudio && target != null) onAudioSeek(target)
+                    },
+                    valueRange = 0f..sliderMax.coerceAtLeast(1f),
+                    steps = (sliderMax.roundToInt() - 1).coerceAtLeast(0),
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.onSurface,
                         activeTrackColor = MaterialTheme.colorScheme.onSurface,
                         inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
                 )
+                if (previewingAudio) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            formatClock(currentSeconds),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            formatClock(shownStart + durationSeconds),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             SectionLabel(stringResource(R.string.poster_fps))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2427,6 +2517,12 @@ private fun SwitchRow(
     }
 }
 
+/**
+ * One non-time slider with its signed percent beside the label: the
+ * middle of the track is 0%, the left end -100% and the right end +100%,
+ * so left always reads minus and right always reads plus whatever the
+ * underlying range is. Time sliders keep their mm:ss timer instead.
+ */
 @Composable
 private fun SliderRow(
     label: String,
@@ -2434,12 +2530,34 @@ private fun SliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
+    val centre = (valueRange.start + valueRange.endInclusive) / 2f
+    val half = (valueRange.endInclusive - valueRange.start) / 2f
+    val percent = if (half > 0f) {
+        ((value - centre) / half * 100f).roundToInt().coerceIn(-100, 100)
+    } else {
+        0
+    }
     Column {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (percent > 0) "+$percent%" else "$percent%",
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Slider(
             value = value,
             onValueChange = onValueChange,
@@ -2517,6 +2635,9 @@ private fun <T> ChoiceList(
 private class PosterAudioPreview(private val context: android.content.Context) {
     var onEnded: (() -> Unit)? = null
 
+    /** Where the current clip starts in the song, in milliseconds. */
+    private var clipStartMs = 0L
+
     private val playerDelegate = lazy {
         ExoPlayer.Builder(context.applicationContext).build().apply {
             setAudioAttributes(
@@ -2553,10 +2674,21 @@ private class PosterAudioPreview(private val context: android.content.Context) {
         } else {
             DefaultMediaSourceFactory(context).createMediaSource(item)
         }
+        clipStartMs = startMs.coerceAtLeast(0L)
         player.setMediaSource(mediaSource)
         player.prepare()
         player.play()
         return true
+    }
+
+    /**
+     * Where the preview has reached in the song, in milliseconds. The
+     * player's own position counts from the clip's start, so the clip's
+     * offset in the song is added back for the timer and the thumb.
+     */
+    fun positionMs(): Long {
+        if (!playerDelegate.isInitialized()) return clipStartMs
+        return clipStartMs + player.currentPosition.coerceAtLeast(0L)
     }
 
     fun stop() {
