@@ -396,6 +396,7 @@ import com.lilybloom.music.ui.screens.MoodGenrePlaylistsScreen
 import com.lilybloom.music.ui.screens.SearchScreen
 import com.lilybloom.music.data.settings.SongSort
 import com.lilybloom.music.ui.onboarding.OnboardingScreen
+import com.lilybloom.music.ui.splash.SplashAnimation
 import com.lilybloom.music.ui.replay.ReplayScreen
 import com.lilybloom.music.ui.replay.cards
 import com.lilybloom.music.ui.replay.ReplayShareSheet
@@ -547,6 +548,19 @@ class MainActivity : AppCompatActivity() {
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
+                    // Animated launch splash over the composing app; it
+                    // never delays loading, a tap skips it, and it does
+                    // not replay on rotation.
+                    var splashShown by rememberSaveable { mutableStateOf(true) }
+                    val reduceAnimation by AppSettings.reduceAnimation
+                        .collectAsStateWithLifecycle()
+                    if (splashShown) {
+                        SplashAnimation(
+                            darkTheme = darkTheme,
+                            reduceAnimation = reduceAnimation,
+                            onFinish = { splashShown = false },
+                        )
+                    }
                 }
                 }
             }
