@@ -7,9 +7,14 @@
       on the same plain white background, so the hand-off has no blank frame,
       no blink and no jump in size or position: the mark is simply already
       there, with the name and slogan already under it in that same
-      first Compose frame. The icon background is transparent, so there
-      is no disc behind the mark and the icon keeps
-      the no-background 288dp canvas (192dp mask circle, which the mark fits).
+      first Compose frame. There is deliberately no
+      windowSplashScreenIconBackgroundColor, not even a transparent one:
+      setting it at all puts the icon on the with-background 240dp canvas
+      masked to a 160dp circle, which clipped the wide lily's tips for the
+      whole system phase and then handed over to the unclipped mark, the
+      old-splash residue seen at launch. Without it the icon keeps the
+      no-background 288dp canvas and its 192dp mask circle, which the
+      148dp mark fits inside whole.
       The window background carries the same centred mark for the beat
       between the system splash leaving and the first Compose frame.
     -->
@@ -17,6 +22,5 @@
         <item name="android:windowBackground">@drawable/splash_window_background</item>
         <item name="android:windowSplashScreenBackground">@android:color/white</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_lily</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
     </style>
 </resources>

@@ -70,8 +70,6 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,6 +95,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -143,6 +142,12 @@ import com.lilybloom.music.data.matchesSearch
 import com.lilybloom.music.data.sortedForLibrary
 import com.lilybloom.music.data.useTrackTags
 import com.lilybloom.music.ui.components.CoverPlaceholder
+import com.lilybloom.music.ui.components.IosMenuPopover
+import com.lilybloom.music.ui.components.IosMenuRow
+import com.lilybloom.music.ui.components.IosMenuSeparator
+import com.lilybloom.music.ui.components.MenuAnchor
+import com.lilybloom.music.ui.components.iosMenuColors
+import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.data.canvas.AppleArtistArt
 import com.lilybloom.music.data.DebugLog as Log
 import com.lilybloom.music.data.canvas.AppleArtistArtRepository
@@ -312,6 +317,8 @@ private data class PlaylistShortcutUi(
     val selectedCount: Int,
     val canPoster: Boolean,
     val canLyricVideo: Boolean,
+    /** Opens the create menu, hung off the shortcut circle that was tapped. */
+    val onOpenMenu: () -> Unit,
     val onStart: (PlaylistShortcutMode) -> Unit,
     val onCancel: () -> Unit,
     val onConfirm: () -> Unit,
@@ -588,12 +595,21 @@ fun DetailScreen(
             PlaylistShortcutMode.LYRIC_VIDEO -> picked.firstOrNull()?.let { onOpenLyricVideo?.invoke(it) }
         }
     }
+    // The create menu itself: the player's own popover panel, hung off the
+    // shortcut circle and composed over the whole page below, rather than a
+    // stock dropdown squeezed into the header row.
+    var shortcutMenuOpen by remember(page.browseId) { mutableStateOf(false) }
+    var shortcutMenuAnchor by remember(page.browseId) { mutableStateOf<Rect?>(null) }
     val shortcutUi = if (shortcutOffered) {
         PlaylistShortcutUi(
             mode = shortcutMode,
             selectedCount = shortcutPickedIds.size,
             canPoster = onOpenPoster != null,
             canLyricVideo = onOpenLyricVideo != null,
+            onOpenMenu = {
+                shortcutMenuAnchor = MenuAnchor.consume()
+                shortcutMenuOpen = true
+            },
             onStart = { mode ->
                 shortcutPicked = ""
                 shortcutModeName = mode.name
@@ -1051,6 +1067,34 @@ fun DetailScreen(
                     )
                 }
 
+                // The playlist create menu, over the page and hung off the
+                // shortcut circle: the same popover panel, spring and scrim
+                // as the player's three-dot menu. Choosing a row closes it
+                // and starts the picking on this page's own list; the scrim,
+                // Back and a second look at the header all simply close it.
+                shortcutUi?.let { ui ->
+                    IosMenuPopover(
+                        item = ui.takeIf { shortcutMenuOpen },
+                        anchor = shortcutMenuAnchor,
+                        onDismiss = { shortcutMenuOpen = false },
+                    ) { menu ->
+                        PlaylistShortcutMenu(
+                            shortcut = menu,
+                            title = page.title,
+                            artworkUrl = page.thumbnailUrl,
+                            onPick = { mode ->
+                                // The panel stays composed while it plays
+                                // its way out; a second tap in that beat
+                                // must not restart the picking.
+                                if (shortcutMenuOpen) {
+                                    shortcutMenuOpen = false
+                                    menu.onStart(mode)
+                                }
+                            },
+                        )
+                    }
+                }
+
     }
 } else {
     ArtistShelfGridPage(
@@ -1419,72 +1463,108 @@ private fun ReleaseHeader(
 }
 
 /**
- * A playlist's create shortcut: one circle right of the plus, opening a
- * small popup that asks what to make from this playlist — the song poster
- * or the lyric video. Picking the songs themselves happens on the
- * playlist's own list, under the header; this only chooses which studio
- * the pick is for.
+ * A playlist's create shortcut: one circle right of the plus. Tapping it
+ * opens [PlaylistShortcutMenu] over the page, hung off this circle; picking
+ * the songs themselves then happens on the playlist's own list, under the
+ * header, where Shuffle becomes the cancel, Play becomes the selected count
+ * and the plus becomes the confirm.
  */
 @Composable
 private fun PlaylistShortcutButton(shortcut: PlaylistShortcutUi) {
-    var open by remember { mutableStateOf(false) }
-    Box {
+    Box(Modifier.menuAnchor()) {
         CircleIconButton(
             icon = SfIcons.AutoAwesome,
             contentDescription = stringResource(R.string.playlist_shortcut_title),
-            onClick = { open = true },
+            onClick = shortcut.onOpenMenu,
             size = RELEASE_SIDE_BUTTON,
         )
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            modifier = Modifier.widthIn(min = 248.dp),
+    }
+}
+
+/**
+ * What to make from this playlist, in the player's own menu panel: the
+ * playlist's sleeve and name at the head, then the song poster and the
+ * lyric video as full menu rows with what each will ask for underneath.
+ * The rows only choose which studio the pick is for; the picking, its
+ * limits and its confirm all stay on the playlist page itself.
+ */
+@Composable
+private fun PlaylistShortcutMenu(
+    shortcut: PlaylistShortcutUi,
+    title: String,
+    artworkUrl: String?,
+    onPick: (PlaylistShortcutMode) -> Unit,
+) {
+    val colors = iosMenuColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .shadow(6.dp, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.pressed)
+                .thumbnailBorder(RoundedCornerShape(10.dp)),
         ) {
+            if (artworkUrl == null) {
+                CoverPlaceholder(
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    base = colors.pressed,
+                    tint = colors.secondaryLabel,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+            AsyncImage(
+                model = artworkUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = title,
+                color = colors.label,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = stringResource(R.string.playlist_shortcut_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                color = colors.secondaryLabel,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (shortcut.canPoster) {
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(stringResource(R.string.poster_title))
-                            Text(
-                                text = stringResource(R.string.poster_choose_songs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    leadingIcon = { Icon(SfIcons.Appearance, contentDescription = null) },
-                    onClick = {
-                        open = false
-                        shortcut.onStart(PlaylistShortcutMode.POSTER)
-                    },
-                )
-            }
-            if (shortcut.canLyricVideo) {
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(stringResource(R.string.lyric_video_title))
-                            Text(
-                                text = stringResource(R.string.playlist_shortcut_choose_one_song),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    leadingIcon = { Icon(SfIcons.Video, contentDescription = null) },
-                    onClick = {
-                        open = false
-                        shortcut.onStart(PlaylistShortcutMode.LYRIC_VIDEO)
-                    },
-                )
-            }
         }
+    }
+    IosMenuSeparator(colors)
+    if (shortcut.canPoster) {
+        IosMenuRow(
+            label = stringResource(R.string.poster_title),
+            icon = SfIcons.Appearance,
+            description = stringResource(R.string.poster_choose_songs),
+            onClick = { onPick(PlaylistShortcutMode.POSTER) },
+        )
+    }
+    if (shortcut.canLyricVideo) {
+        IosMenuRow(
+            label = stringResource(R.string.lyric_video_title),
+            icon = SfIcons.Video,
+            description = stringResource(R.string.playlist_shortcut_choose_one_song),
+            onClick = { onPick(PlaylistShortcutMode.LYRIC_VIDEO) },
+        )
     }
 }
 

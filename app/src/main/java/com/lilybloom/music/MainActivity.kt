@@ -577,15 +577,17 @@ class MainActivity : AppCompatActivity() {
                         .background(windowBackground),
                 ) {
                     // One splash, one stage. The splash alone composes for
-                    // the first frame, so the system phase hands over to the
-                    // complete splash (lily centred where the system left
-                    // it, name and slogan already under it) as soon as the
-                    // window can draw, instead of holding the system phase
-                    // for as long as the whole app takes to compose and then
-                    // starting a second splash over it. The app then
-                    // composes underneath the resting splash, ready for the
-                    // fade; a tap that skips early lands on the window
-                    // background's same centred lily until that frame is
+                    // the first frame, so the system phase hands over to a
+                    // first Compose frame identical to it (the same lily,
+                    // centred where the system left it, on the same plain
+                    // background) as soon as the window can draw, and the
+                    // bloom, the letter-by-letter name and the slogan carry
+                    // on from there instead of a second splash starting
+                    // over the system one. The app then composes underneath
+                    // the animating splash, ready for the fade onto Home
+                    // or the welcome flow; a tap that skips early lands on
+                    // the window background's same centred lily until that
+                    // frame is
                     // ready, never on a blank screen. Neither state replays
                     // on rotation.
                     var splashShown by rememberSaveable { mutableStateOf(true) }

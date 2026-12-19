@@ -1,8 +1,5 @@
 package com.lilybloom.music.ui.splash
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,14 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,27 +29,52 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lilybloom.music.R
-import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private val SplashEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private const val APP_NAME = "LilyBloom Music"
 private const val APP_SLOGAN = "Your sound in bloom"
 
 /**
  * The mark's box, and so its drawn width: the original lily file is wider
  * than it is tall and fits inside this square. The system splash icon
- * (res/drawable/splash_lily.xml) and the starting window background draw the
- * same file at this same 148dp, centred, which is what makes the phases
- * below one splash instead of two.
+ * (res/drawable/splash_lily.xml, on the platform's 288dp no-background
+ * canvas) and the starting window background draw the same file at this
+ * same 148dp, centred, which is what makes the phases below one splash
+ * instead of two.
  */
 private val MARK_SIZE = 148.dp
+
+// The one timeline, in milliseconds from the first Compose frame. The mark
+// blooms and settles while the name arrives letter by letter and the slogan
+// follows; the whole overlay then fades onto whatever the app opens with
+// (Home, or the welcome flow on a first run).
+private const val BLOOM_START_MS = 120L
+private const val BLOOM_END_MS = 980L
+private const val NAME_START_MS = 260L
+private const val NAME_LETTER_STAGGER_MS = 38L
+private const val NAME_LETTER_MS = 320L
+private const val SLOGAN_START_MS = 860L
+private const val SLOGAN_MS = 380L
+private const val FADE_START_MS = 1_520L
+private const val FADE_MS = 380L
+private const val TOTAL_MS = FADE_START_MS + FADE_MS
+
+// With reduce animation on there is no bloom, no stagger and no rise: the
+// complete splash rests briefly and fades, nothing else.
+private const val REDUCED_REST_MS = 320L
+private const val REDUCED_FADE_MS = 200L
 
 // Cormorant Garamond, the elegant serif closest to the GitHub banner
 // lettering, under the SIL Open Font License (see
@@ -59,8 +85,17 @@ private val SplashSerif = FontFamily(
     Font(R.font.cormorant_garamond_bold, FontWeight.W700),
 )
 
+/** Smooth 0..1 progress of [elapsedMs] through the window [startMs]..[endMs]. */
+private fun progress(elapsedMs: Long, startMs: Long, endMs: Long): Float {
+    if (elapsedMs <= startMs) return 0f
+    if (elapsedMs >= endMs) return 1f
+    val t = (elapsedMs - startMs).toFloat() / (endMs - startMs).toFloat()
+    // Smootherstep: neither end of the motion shows as a kink.
+    return t * t * t * (t * (t * 6f - 15f) + 10f)
+}
+
 /**
- * The launch splash: one stage, complete from its first Compose frame.
+ * The launch splash: one stage, animated from the frame the system left.
  *
  * The Android 12+ system splash (and, before it, the starting window) shows
  * the original line lily centred on plain white by day or AMOLED black by
@@ -74,18 +109,20 @@ private val SplashSerif = FontFamily(
  * the app theme is set to; the fade at the end carries the eye from the
  * splash's appearance to Home's.
  *
- * The mark never moves: it stays centred at [MARK_SIZE], exactly where the
- * system phase left it, with the name in bold and the slogan in regular
- * already under it at full opacity in the first frame. Nothing rises,
- * swells, staggers in letter by letter or fades out and back, so there is
- * no second splash starting over, no blank beat, no blink and no jump in
- * the mark's size or position at the hand-off. The whole splash simply
- * rests briefly, then fades onto Home. A tap skips it at any point; with
- * reduce animation on the rest and the fade are shorter and nothing else
- * changes, because nothing here moves in the first place. The host keeps
- * the shown state saveable and the activity handles rotation itself, so
- * turning the phone neither replays nor restarts it. The name and slogan
- * are the brand itself, so they need no translation.
+ * This overlay's first frame is that same frame: the same original file, at
+ * full opacity, at the same size, in the same centre, on the same
+ * background, with the name and slogan already laid out under the mark at
+ * zero opacity so nothing reflows as they arrive. The animation is a
+ * continuation of the system phase, never a second splash starting over:
+ * the mark blooms a touch and settles back to exactly the size and centre
+ * the system left it at, the name fades in letter by letter in bold, the
+ * slogan follows in regular, and the whole overlay fades onto the app. A
+ * tap skips it at any point. With reduce animation on the complete splash
+ * is simply there from the first frame, rests briefly and fades. The host
+ * keeps the shown state saveable, the activity handles rotation itself, and
+ * the timeline below is anchored to a saveable start time, so turning the
+ * phone neither replays nor restarts it. The name and slogan are the brand
+ * itself, so they need no translation.
  */
 @Composable
 fun SplashAnimation(
@@ -93,8 +130,12 @@ fun SplashAnimation(
     reduceAnimation: Boolean,
     onFinish: () -> Unit,
 ) {
-    val overlayAlpha = remember { Animatable(1f) }
     var finished by remember { mutableStateOf(false) }
+    // Anchored to the frame clock and kept saveable, so a recreation mid
+    // splash (a day/night flip, a font-scale change) resumes the timeline
+    // where it stood instead of replaying it.
+    var startNanos by rememberSaveable { mutableLongStateOf(0L) }
+    var elapsedMs by remember { mutableLongStateOf(0L) }
 
     fun finish() {
         if (!finished) {
@@ -104,21 +145,61 @@ fun SplashAnimation(
     }
 
     LaunchedEffect(Unit) {
-        delay(if (reduceAnimation) 300 else 650)
-        overlayAlpha.animateTo(
-            0f,
-            tween(durationMillis = if (reduceAnimation) 200 else 350, easing = SplashEasing),
-        )
+        val totalMs = if (reduceAnimation) REDUCED_REST_MS + REDUCED_FADE_MS else TOTAL_MS
+        while (!finished) {
+            withFrameNanos { frameNanos ->
+                if (startNanos == 0L) startNanos = frameNanos
+                elapsedMs = (frameNanos - startNanos) / 1_000_000L
+            }
+            if (elapsedMs >= totalMs) break
+        }
         finish()
     }
 
     val background = if (darkTheme) Color.Black else Color.White
     val foreground = if (darkTheme) Color.White else Color.Black
 
+    val overlayAlpha = if (reduceAnimation) {
+        1f - progress(elapsedMs, REDUCED_REST_MS, REDUCED_REST_MS + REDUCED_FADE_MS)
+    } else {
+        1f - progress(elapsedMs, FADE_START_MS, TOTAL_MS)
+    }
+    // A gentle swell that returns to exactly 1: the mark opens like a bloom
+    // and settles where the system phase left it, so neither end of the
+    // splash shows a jump in its size.
+    val bloom = if (reduceAnimation) {
+        0f
+    } else {
+        sin(PI * progress(elapsedMs, BLOOM_START_MS, BLOOM_END_MS)).toFloat()
+    }
+    val markScale = 1f + 0.07f * bloom
+    val sloganAlpha = if (reduceAnimation) {
+        1f
+    } else {
+        progress(elapsedMs, SLOGAN_START_MS, SLOGAN_START_MS + SLOGAN_MS)
+    }
+    // The name, letter by letter, in one text so its layout and kerning are
+    // the finished word's from the first frame; only the letters' opacity
+    // travels. The space takes its turn like any other character, which
+    // keeps the two words' timing even.
+    val name = buildAnnotatedString {
+        APP_NAME.forEachIndexed { index, letter ->
+            val alpha = if (reduceAnimation) {
+                1f
+            } else {
+                val start = NAME_START_MS + index * NAME_LETTER_STAGGER_MS
+                progress(elapsedMs, start, start + NAME_LETTER_MS)
+            }
+            withStyle(SpanStyle(color = foreground.copy(alpha = alpha))) {
+                append(letter)
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = overlayAlpha.value }
+            .graphicsLayer { alpha = overlayAlpha }
             .background(background)
             .pointerInput(Unit) { detectTapGestures { finish() } },
         contentAlignment = Alignment.Center,
@@ -149,11 +230,16 @@ fun SplashAnimation(
                     if (darkTheme) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
                 ),
                 contentDescription = null,
-                modifier = Modifier.size(MARK_SIZE),
+                modifier = Modifier
+                    .size(MARK_SIZE)
+                    .graphicsLayer {
+                        scaleX = markScale
+                        scaleY = markScale
+                    },
             )
             Spacer(Modifier.height(28.dp))
             Text(
-                text = APP_NAME,
+                text = name,
                 fontFamily = SplashSerif,
                 fontSize = 38.sp,
                 fontWeight = FontWeight.W700,
@@ -165,7 +251,12 @@ fun SplashAnimation(
                 fontFamily = SplashSerif,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.W400,
-                color = foreground,
+                color = foreground.copy(alpha = sloganAlpha),
+                // Rises the last few pixels as it fades in; the space it
+                // rises into is already reserved, so nothing below moves.
+                modifier = Modifier.offset {
+                    IntOffset(0, ((1f - sloganAlpha) * 8.dp.toPx()).roundToInt())
+                },
             )
         }
     }
