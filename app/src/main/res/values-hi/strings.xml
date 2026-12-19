@@ -1994,6 +1994,9 @@
     <string name="poster_tab_cards">गीत कार्ड</string>
     <string name="poster_tab_effects">प्रभाव</string>
     <string name="poster_tab_photo">फ़ोटो</string>
+    <string name="playlist_shortcut_choose_one_song">एक गीत चुनें</string>
+    <string name="playlist_shortcut_continue">जारी रखें</string>
+    <string name="playlist_shortcut_title">इस प्लेलिस्ट से बनाएँ</string>
     <string name="poster_title">गीत पोस्टर</string>
     <string name="poster_video_note">वीडियो तैरते कार्डों के पीछे चलता है।</string>
     <string name="poster_watermark">वॉटरमार्क</string>

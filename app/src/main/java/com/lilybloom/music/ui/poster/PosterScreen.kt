@@ -126,6 +126,9 @@ private enum class ExportAction { SAVE, INSTAGRAM, SHARE }
 internal fun PosterScreen(
     seed: Song?,
     recent: List<Song>,
+    // Songs picked before the editor opened — a playlist shortcut's pick, up
+    // to five in pick order. They start selected, ahead of [seed].
+    seeds: List<Song> = emptyList(),
     library: List<Song>,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
@@ -133,8 +136,8 @@ internal fun PosterScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selected by remember(seed?.videoId) {
-        mutableStateOf(listOfNotNull(seed))
+    var selected by remember(seed?.videoId, seeds.map { it.videoId }) {
+        mutableStateOf(seeds.distinctBy { it.videoId }.take(5).ifEmpty { listOfNotNull(seed) })
     }
     var design by remember { mutableStateOf(PosterDesign()) }
     var ratio by remember { mutableStateOf(PosterRatio.STORY) }

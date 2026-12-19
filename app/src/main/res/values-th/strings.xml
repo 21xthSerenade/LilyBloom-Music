@@ -1971,6 +1971,9 @@
     <string name="poster_tab_cards">การ์ดเพลง</string>
     <string name="poster_tab_effects">เอฟเฟกต์</string>
     <string name="poster_tab_photo">รูปภาพ</string>
+    <string name="playlist_shortcut_choose_one_song">เลือกเพลงหนึ่งเพลง</string>
+    <string name="playlist_shortcut_continue">ดำเนินการต่อ</string>
+    <string name="playlist_shortcut_title">สร้างจากเพลย์ลิสต์นี้</string>
     <string name="poster_title">โปสเตอร์เพลง</string>
     <string name="poster_video_note">วิดีโอเล่นอยู่ด้านหลังการ์ดที่ลอยอยู่</string>
     <string name="poster_watermark">ลายน้ำ</string>

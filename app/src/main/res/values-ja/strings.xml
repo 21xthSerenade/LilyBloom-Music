@@ -1983,6 +1983,9 @@
     <string name="poster_tab_cards">曲カード</string>
     <string name="poster_tab_effects">エフェクト</string>
     <string name="poster_tab_photo">写真</string>
+    <string name="playlist_shortcut_choose_one_song">曲を1つ選択</string>
+    <string name="playlist_shortcut_continue">続ける</string>
+    <string name="playlist_shortcut_title">このプレイリストから作成</string>
     <string name="poster_title">ソングポスター</string>
     <string name="poster_video_note">動画は浮かぶカードの後ろで再生されます。</string>
     <string name="poster_watermark">透かし</string>

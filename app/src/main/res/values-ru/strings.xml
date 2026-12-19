@@ -2038,6 +2038,9 @@
     <string name="poster_tab_cards">Карточки песен</string>
     <string name="poster_tab_effects">Эффекты</string>
     <string name="poster_tab_photo">Фото</string>
+    <string name="playlist_shortcut_choose_one_song">Выберите одну песню</string>
+    <string name="playlist_shortcut_continue">Продолжить</string>
+    <string name="playlist_shortcut_title">Создать из этого плейлиста</string>
     <string name="poster_title">Постер песен</string>
     <string name="poster_video_note">Видео воспроизводится за плавающими карточками.</string>
     <string name="poster_watermark">Водяной знак</string>

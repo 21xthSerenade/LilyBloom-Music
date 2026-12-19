@@ -2004,6 +2004,9 @@
     <string name="poster_tab_cards">Cartões de músicas</string>
     <string name="poster_tab_effects">Efeitos</string>
     <string name="poster_tab_photo">Foto</string>
+    <string name="playlist_shortcut_choose_one_song">Escolha uma música</string>
+    <string name="playlist_shortcut_continue">Continuar</string>
+    <string name="playlist_shortcut_title">Criar a partir desta playlist</string>
     <string name="poster_title">Cartaz de músicas</string>
     <string name="poster_video_note">O vídeo reproduz atrás dos cartões flutuantes.</string>
     <string name="poster_watermark">Marca de água</string>

@@ -1971,6 +1971,9 @@
     <string name="poster_tab_cards">Tarjetas de canciones</string>
     <string name="poster_tab_effects">Efectos</string>
     <string name="poster_tab_photo">Foto</string>
+    <string name="playlist_shortcut_choose_one_song">Elige una canción</string>
+    <string name="playlist_shortcut_continue">Continuar</string>
+    <string name="playlist_shortcut_title">Crear desde esta playlist</string>
     <string name="poster_title">Póster de canciones</string>
     <string name="poster_video_note">El video se reproduce detrás de las tarjetas flotantes.</string>
     <string name="poster_watermark">Marca de agua</string>

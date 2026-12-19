@@ -1994,6 +1994,9 @@
     <string name="poster_tab_cards">Songkarten</string>
     <string name="poster_tab_effects">Effekte</string>
     <string name="poster_tab_photo">Foto</string>
+    <string name="playlist_shortcut_choose_one_song">Wählen Sie einen Song</string>
+    <string name="playlist_shortcut_continue">Weiter</string>
+    <string name="playlist_shortcut_title">Aus dieser Playlist erstellen</string>
     <string name="poster_title">Songposter</string>
     <string name="poster_video_note">Das Video läuft hinter den schwebenden Karten.</string>
     <string name="poster_watermark">Wasserzeichen</string>

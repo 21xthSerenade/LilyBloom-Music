@@ -2004,6 +2004,9 @@
     <string name="poster_tab_cards">כרטיסי שירים</string>
     <string name="poster_tab_effects">אפקטים</string>
     <string name="poster_tab_photo">תמונה</string>
+    <string name="playlist_shortcut_choose_one_song">בחירת שיר אחד</string>
+    <string name="playlist_shortcut_continue">המשך</string>
+    <string name="playlist_shortcut_title">יצירה מרשימת ההשמעה הזו</string>
     <string name="poster_title">פוסטר שירים</string>
     <string name="poster_video_note">הסרטון מתנגן מאחורי הכרטיסים המרחפים.</string>
     <string name="poster_watermark">סימן מים</string>
