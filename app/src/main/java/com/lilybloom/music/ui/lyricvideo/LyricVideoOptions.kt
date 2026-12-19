@@ -169,6 +169,13 @@ internal data class LyricVideoOptions(
     val background: LyricVideoBackground = LyricVideoBackground.GLASS,
     val cardStyle: LyricVideoCardStyle = LyricVideoCardStyle.GLASS,
     val effect: LyricVideoEffect = LyricVideoEffect.GLOW,
+    /**
+     * How strongly the effect stages the sung word, 0 to 2. The middle,
+     * 1, is the strength the effects were tuned at; the slider shows it
+     * as a signed percent with that middle at 0%, left weaker, right
+     * stronger. Preview and export read the same value.
+     */
+    val effectIntensity: Float = 1f,
     val font: LyricVideoFont = LyricVideoFont.APP,
     val weight: LyricVideoWeight = LyricVideoWeight.BOLD,
     val quality: LyricVideoQuality = LyricVideoQuality.P1080,

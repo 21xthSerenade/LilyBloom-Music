@@ -38,6 +38,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -624,6 +626,16 @@ internal fun LyricVideoStudio(
                             saved = false
                         },
                     )
+                    if (options.effect != LyricVideoEffect.NONE) {
+                        SignedPercentSliderRow(
+                            label = stringResource(R.string.poster_effect_intensity),
+                            value = options.effectIntensity,
+                            valueRange = 0f..2f,
+                        ) {
+                            options = options.copy(effectIntensity = it)
+                            saved = false
+                        }
+                    }
                 }
 
                 LyricVideoTab.EXPORT -> {
@@ -856,7 +868,10 @@ internal fun LyricVideoStudio(
 /**
  * The preview loop: the painter drawn every frame at the moment of the song
  * the loop has reached, resting a beat on the finished verse before it
- * starts again. A still frame when the lines carry no timing to follow.
+ * starts again, with a seek slider and running timer under the frame.
+ * Dragging the slider shows the frame at the dragged moment at once and
+ * the loop carries on from there on release. A still frame, with no
+ * slider, when the lines carry no timing to follow.
  */
 @Composable
 private fun LyricVideoPreview(
@@ -870,22 +885,159 @@ private fun LyricVideoPreview(
         Image(bitmap = still.asImageBitmap(), contentDescription = null, modifier = modifier)
         return
     }
-    var elapsedNanos by remember(painter, timeline) { mutableLongStateOf(0L) }
-    LaunchedEffect(painter, timeline) {
-        val start = withFrameNanos { it }
-        val lengthNanos = ((durationMs + PREVIEW_REST_MS).coerceAtLeast(1L)) * 1_000_000L
-        while (true) withFrameNanos { elapsedNanos = (it - start) % lengthNanos }
+    val lengthMs = durationMs.coerceAtLeast(1L)
+    // The loop's clock: an anchor moment in the video and the frame it was
+    // anchored on. A seek moves the anchor; the loop runs on from there.
+    // Keyed on the timeline alone, so changing an option (which rebuilds
+    // the painter) never sends the preview back to the start mid-drag.
+    var anchorMs by remember(timeline) { mutableLongStateOf(0L) }
+    var positionMs by remember(timeline) { mutableLongStateOf(0L) }
+    var dragMs by remember(timeline) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(timeline, anchorMs) {
+        val startFrame = withFrameNanos { it }
+        val cycleMs = lengthMs + PREVIEW_REST_MS
+        while (true) {
+            withFrameNanos { frame ->
+                val elapsed = anchorMs + (frame - startFrame) / 1_000_000L
+                // The rest at the end holds the finished verse: the
+                // thumb and timer sit at the total until the loop wraps.
+                positionMs = (elapsed % cycleMs).coerceAtMost(lengthMs)
+            }
+        }
     }
+    val shownMs = (dragMs ?: positionMs).coerceIn(0L, lengthMs)
     val previewBitmap = remember(painter) {
         Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
     }
-    Canvas(modifier) {
-        val at = timeline.trackMsAt(elapsedNanos / 1000L)
-        painter.render(at, previewBitmap)
-        drawImage(
-            image = previewBitmap.asImageBitmap(),
-            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-            filterQuality = FilterQuality.Low,
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(modifier) {
+            val at = timeline.trackMsAt(shownMs * 1000L)
+            painter.render(at, previewBitmap)
+            drawImage(
+                image = previewBitmap.asImageBitmap(),
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.Low,
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) {
+            Slider(
+                value = shownMs.toFloat(),
+                onValueChange = { raw ->
+                    // Land on the nearest tenth of a second; the frame
+                    // above already renders the dragged moment.
+                    dragMs = (raw / 100f).roundToInt() * 100L
+                },
+                onValueChangeFinished = {
+                    dragMs?.let {
+                        anchorMs = it
+                        positionMs = it
+                    }
+                    dragMs = null
+                },
+                valueRange = 0f..lengthMs.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.onSurface,
+                    activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${formatClockMs(shownMs)} / ${formatClockMs(lengthMs)}",
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                // The stretch of the song itself the video carries, in
+                // song time, beside the elapsed timer.
+                val segmentStart = timeline.segments.firstOrNull()?.first
+                val segmentEnd = timeline.segments.lastOrNull()?.second
+                if (segmentStart != null && segmentEnd != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.poster_sound_range,
+                            formatClockMs(segmentStart),
+                            formatClockMs(segmentEnd),
+                        ),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "1:23" (or "1:02:03") for a moment in milliseconds. */
+private fun formatClockMs(ms: Long): String {
+    val total = (ms / 1000L).coerceAtLeast(0L)
+    return if (total >= 3600L) {
+        "%d:%02d:%02d".format(total / 3600, (total % 3600) / 60, total % 60)
+    } else {
+        "%d:%02d".format(total / 60, total % 60)
+    }
+}
+
+/**
+ * One non-time slider with its signed percent beside the label: the
+ * middle of the track is 0%, the left end -100% and the right end +100%,
+ * so left always reads minus and right always reads plus. The preview's
+ * time slider above keeps its mm:ss timer instead.
+ */
+@Composable
+private fun SignedPercentSliderRow(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+) {
+    val centre = (valueRange.start + valueRange.endInclusive) / 2f
+    val half = (valueRange.endInclusive - valueRange.start) / 2f
+    val percent = if (half > 0f) {
+        ((value - centre) / half * 100f).roundToInt().coerceIn(-100, 100)
+    } else {
+        0
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (percent > 0) "+$percent%" else "$percent%",
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.onSurface,
+                activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
         )
     }
 }

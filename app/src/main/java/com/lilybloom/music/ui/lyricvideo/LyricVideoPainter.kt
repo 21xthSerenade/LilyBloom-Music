@@ -761,15 +761,22 @@ internal class LyricVideoPainter(
                     wordState(word, positionMs, colourOverride, accentOverride)
                 val x = startX + row.offsets[position]
                 val wordWidth = wordPaint.measureText(word.text)
-                var y = baseline - rise * size * 0.05f
+                // The effect slider's strength: 1 is the tuned default,
+                // toward 0 the staging fades, toward 2 it doubles.
+                val strength = options.effectIntensity.coerceIn(0f, 2f)
+                var y = baseline - rise * size * 0.05f * strength
                 if (options.effect == LyricVideoEffect.WAVE && lineSung) {
-                    y += sin(positionMs!! / 170f + wordIndex * 0.85f) * size * 0.055f
+                    y += sin(positionMs!! / 170f + wordIndex * 0.85f) *
+                        size * 0.055f * strength
                 }
                 wordPaint.color = colour
                 wordPaint.alpha = (alpha * alphaScale * 255).roundToInt().coerceIn(0, 255)
                 if (rise > 0f && options.effect == LyricVideoEffect.GLOW) {
-                    wordPaint.setShadowLayer(size * 0.16f, 0f, 0f,
-                        ColorUtils.setAlphaComponent(accentOverride ?: wordAccent, 175))
+                    wordPaint.setShadowLayer(size * 0.16f * strength, 0f, 0f,
+                        ColorUtils.setAlphaComponent(
+                            accentOverride ?: wordAccent,
+                            (175f * strength).roundToInt().coerceIn(0, 255),
+                        ))
                 } else if (groundDark) {
                     // Light words on a dark ground keep a soft dark edge,
                     // so a bright pool of colour can never swallow them.
@@ -796,18 +803,24 @@ internal class LyricVideoPainter(
                             (DIM_ALPHA * alphaScale * 255).roundToInt().coerceIn(0, 255)
                         canvas.drawText(word.text, x, y, wordPaint)
                         canvas.save()
+                        // Stronger sweeps the fill ahead of the vocal and
+                        // lays it on fuller; weaker trails it, thinner.
+                        val sweep = (through * (0.5f + 0.5f * strength))
+                            .coerceIn(0f, 1f)
                         canvas.clipRect(
                             x - size * 0.04f, y - size * 1.15f,
-                            x + wordWidth * through, y + size * 0.35f,
+                            x + wordWidth * sweep, y + size * 0.35f,
                         )
                         wordPaint.color = accentOverride ?: wordAccent
-                        wordPaint.alpha =
-                            (alphaScale * 255).roundToInt().coerceIn(0, 255)
+                        wordPaint.alpha = (alphaScale *
+                            (0.6f + 0.4f * strength).coerceAtMost(1f) * 255)
+                            .roundToInt().coerceIn(0, 255)
                         canvas.drawText(word.text, x, y, wordPaint)
                         canvas.restore()
                     }
                     options.effect == LyricVideoEffect.PULSE && singing -> {
-                        val swell = 1f + 0.16f * sin(through * Math.PI.toFloat())
+                        val swell = 1f + 0.16f * strength *
+                            sin(through * Math.PI.toFloat())
                         canvas.save()
                         canvas.scale(swell, swell, x + wordWidth / 2f, y - size * 0.35f)
                         canvas.drawText(word.text, x, y, wordPaint)
