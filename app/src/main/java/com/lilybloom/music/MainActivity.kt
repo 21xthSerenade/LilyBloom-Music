@@ -5095,6 +5095,18 @@ private fun LilyBloomApp(
                 } else {
                     null
                 },
+                // The same equaliser screen Settings opens, reached from the
+                // player's menu: close the menu, lower the player sheet, and
+                // push the route onto the page underneath.
+                onOpenEqualizer = if (fromPlayer && !fromQueue) {
+                    {
+                        songActions = null
+                        dismissPlayer()
+                        navigator.push(AppRoute.Equalizer)
+                    }
+                } else {
+                    null
+                },
                 // The popup lives in the player, so the menu only has to close
                 // and ask for it; it lays the next transition out on its own.
                 onAutomixOverview = if (fromPlayer && !fromQueue && automixOn) {

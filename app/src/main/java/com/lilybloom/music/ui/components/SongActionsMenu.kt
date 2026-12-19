@@ -180,6 +180,12 @@ fun SongActionsMenu(
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
     /**
+     * Opens the equaliser screen. Null hides the row — only the player's
+     * menu passes one, so the equaliser is one tap from the track it is
+     * shaping instead of buried in Settings.
+     */
+    onOpenEqualizer: (() -> Unit)? = null,
+    /**
      * Opens the Automix mix popup on the next transition. Null hides the row —
      * the player passes one only while Automix is on.
      */
@@ -400,7 +406,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {
+        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null || onOpenEqualizer != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -427,6 +433,14 @@ fun SongActionsMenu(
                 ActionRow(
                     icon = SfIcons.Sliders,
                     label = stringResource(R.string.lyrics_offset),
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onOpenEqualizer?.let {
+                ActionRow(
+                    icon = SfIcons.Tune,
+                    label = stringResource(R.string.equalizer),
                     accent = palette.accent,
                     onClick = it,
                 )
