@@ -33,6 +33,21 @@ sealed interface AppRoute {
      * wins over [seed] where both are set.
      */
     data class Poster(val seed: Song? = null, val seeds: List<Song> = emptyList()) : AppRoute
+
+    /**
+     * The lyric video studio for one song, opened as its own full-screen
+     * page like the poster editor. The route is pushed at once and the
+     * lyrics and artwork load behind its loading popup, so opening it
+     * never waits on the network with nothing on screen. [durationMs] and
+     * [positionMs] are the playing track's clock where the caller has one,
+     * so the passage being sung starts picked; a playlist pick passes the
+     * song's stated length and zero.
+     */
+    data class LyricVideo(
+        val song: Song,
+        val durationMs: Long,
+        val positionMs: Long,
+    ) : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute

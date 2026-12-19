@@ -1884,6 +1884,11 @@
     <string name="lyric_video_failed">Video oluşturulamadı. Tekrar dene.</string>
     <string name="lyric_video_silent_note">Şarkı sesi eklenemedi, bu yüzden bu video sessiz.</string>
     <string name="lyric_video_unsynced_note">Bu dizelerin zamanlaması yok, bu yüzden video sessiz olacak ve kelimeler ritimle yanmayacak.</string>
+    <string name="lyric_video_please_wait">Lütfen bekleyin…</string>
+    <string name="lyric_video_tab_lyrics">Şarkı sözleri</string>
+    <string name="lyric_video_tab_export">Dışa aktar</string>
+    <string name="lyric_video_load_failed">Şarkı sözleri yüklenemedi. Lütfen tekrar deneyin.</string>
+    <string name="lyric_video_no_lyrics">Bu şarkı için söz bulunamadı.</string>
     <string name="poster_add_photo">Fotoğraf ekle</string>
     <string name="poster_audio_unavailable">Şarkı sesi kullanılamıyor, bu nedenle video sessiz olacak.</string>
     <string name="poster_bg_aurora">Aurora</string>

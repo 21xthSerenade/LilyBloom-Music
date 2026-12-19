@@ -1774,6 +1774,11 @@
     <string name="lyric_video_failed">비디오를 만들 수 없습니다. 다시 시도하세요.</string>
     <string name="lyric_video_silent_note">노래 오디오를 포함할 수 없어 이 비디오는 소리가 없습니다.</string>
     <string name="lyric_video_unsynced_note">이 가사에는 타이밍이 없어 비디오는 무음이며 단어가 동기화되어 빛나지 않습니다.</string>
+    <string name="lyric_video_please_wait">잠시 기다려 주세요…</string>
+    <string name="lyric_video_tab_lyrics">가사</string>
+    <string name="lyric_video_tab_export">내보내기</string>
+    <string name="lyric_video_load_failed">가사를 불러올 수 없습니다. 다시 시도해 주세요.</string>
+    <string name="lyric_video_no_lyrics">이 곡의 가사를 찾을 수 없습니다.</string>
     <string name="poster_add_photo">사진 추가</string>
     <string name="poster_audio_unavailable">곡 오디오를 사용할 수 없어 동영상이 무음으로 제작됩니다.</string>
     <string name="poster_bg_aurora">오로라</string>

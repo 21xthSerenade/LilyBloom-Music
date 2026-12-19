@@ -187,9 +187,7 @@ import com.lilybloom.music.ui.components.handleDacVolumeKey
 import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
-import com.lilybloom.music.ui.lyricvideo.LyricVideoSheet
-import com.lilybloom.music.ui.lyricvideo.lyricVideoRequestFor
-import com.lilybloom.music.ui.player.LyricsShareRequest
+import com.lilybloom.music.ui.lyricvideo.LyricVideoScreen
 import com.lilybloom.music.ui.poster.PosterScreen
 import com.lilybloom.music.ui.screens.EqualizerPresetPage
 import com.lilybloom.music.ui.screens.SettingsChoicePage
@@ -848,12 +846,10 @@ private fun LilyBloomApp(
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
-    // The lyric video studio opened from the player's menu, with the passage
-    // being sung already picked. Mounted over the player, like the share
-    // flow's own studio, so closing it lands back on the track.
-    var lyricVideoStudio by remember {
-        mutableStateOf<Pair<LyricsShareRequest, Set<Int>>?>(null)
-    }
+    // Whether the song was playing when the lyric video studio opened, so
+    // leaving it resumes exactly what entering it paused — see the effect
+    // beside the route.
+    var resumeAfterLyricStudio by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
      *
@@ -1001,6 +997,11 @@ private fun LilyBloomApp(
     val detailActiveShelf = artistShelfRoute?.shelf
     /** The route on screen, or null when a release page or a tab is. */
     val route = visibleEntry?.route
+    // The lyric video studio is a full-screen page like the poster editor:
+    // while it is up, the bottom and mini bars stay off it, so the preview
+    // and its tabs have the whole foot of the screen. The top bar stays,
+    // carrying the title and the way back, as it does for the poster.
+    val lyricStudioOpen = route is AppRoute.LyricVideo
     /**
      * The release page at the top of its stack, whether or not a route
      * covers it. Most things want [detail] — the one actually on screen.
@@ -2437,25 +2438,16 @@ private fun LilyBloomApp(
         }
         viewModel.setSearchSource(source)
     }
-    // The lyric video studio for a song, shared by the player's menu and
-    // the Library tile: the lyrics are fetched as it opens, with the
-    // passage being sung already picked and every line listed to change
-    // the pick. No lyrics, no studio, and the toast says so.
-    val openLyricVideoStudio: (Song) -> Unit = { song ->
-        val durationMs = controller?.duration?.takeIf { it > 0L } ?: 0L
-        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-        scope.launch {
-            val studio = lyricVideoRequestFor(context, song, durationMs, positionMs)
-            if (studio != null) {
-                lyricVideoStudio = studio
-            } else {
-                Toast.makeText(
-                    context,
-                    R.string.dynamic_island_no_lyrics,
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
+    // The lyric video studio for a song, shared by the player's menu, the
+    // Library tile and a playlist's create shortcut. The route is pushed
+    // at once — a full-screen page like the poster editor — and the lyrics
+    // and artwork load behind its loading popup, with the passage being
+    // sung already picked and every line listed to change the pick. Where
+    // there are no lyrics to stage, the popup says so and offers a retry
+    // or a way out, instead of the tap appearing to do nothing while the
+    // fetch ran.
+    val openLyricVideoStudio: (Song, Long, Long) -> Unit = { song, durationMs, positionMs ->
+        navigator.push(AppRoute.LyricVideo(song, durationMs, positionMs))
     }
     // Shared by the Library tab itself and by a shelf's "Show all" page, so a
     // card opens the same way from either.
@@ -2476,7 +2468,11 @@ private fun LilyBloomApp(
                 // says what to do instead of opening an empty studio.
                 val song = player.song
                 if (song != null) {
-                    openLyricVideoStudio(song)
+                    openLyricVideoStudio(
+                        song,
+                        controller?.duration?.takeIf { it > 0L } ?: song.durationMillis(),
+                        controller?.currentPosition?.coerceAtLeast(0L) ?: 0L,
+                    )
                 } else {
                     Toast.makeText(
                         context,
@@ -2767,6 +2763,20 @@ private fun LilyBloomApp(
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
+    // The lyric video studio pauses the song for the visit: the preview
+    // runs on its own clock and the export cuts its audio from the file,
+    // so the track playing under it would only fight both. Leaving
+    // resumes it where it was playing when the studio opened, and only
+    // then — a song already paused stays paused.
+    LaunchedEffect(lyricStudioOpen) {
+        if (lyricStudioOpen) {
+            resumeAfterLyricStudio = player.isPlaying
+            if (player.isPlaying) controller?.pause()
+        } else if (resumeAfterLyricStudio) {
+            resumeAfterLyricStudio = false
+            controller?.play()
+        }
+    }
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -3555,6 +3565,21 @@ private fun LilyBloomApp(
                                     .orEmpty(),
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute is AppRoute.LyricVideo) {
+                            // Full-screen like the poster editor, with the
+                            // bars hidden by the shell check beside them:
+                            // only the top bar's room is reserved, and the
+                            // studio's own foot handles the bottom inset.
+                            LyricVideoScreen(
+                                song = pageRoute.song,
+                                durationMs = pageRoute.durationMs,
+                                positionMs = pageRoute.positionMs,
+                                hazeState = hazeState,
+                                contentPadding = PaddingValues(
+                                    top = listPadding.calculateTopPadding(),
+                                ),
+                                onClose = { navigator.pop() },
+                            )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
                                 contentPadding = listPadding,
@@ -3833,20 +3858,7 @@ private fun LilyBloomApp(
                                     viewModel.loadHistory()
                                 },
                                 onOpenLyricVideo = { picked ->
-                                    scope.launch {
-                                        val studio = lyricVideoRequestFor(
-                                            context, picked, picked.durationMillis(), 0L,
-                                        )
-                                        if (studio != null) {
-                                            lyricVideoStudio = studio
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                R.string.dynamic_island_no_lyrics,
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                    }
+                                    openLyricVideoStudio(picked, picked.durationMillis(), 0L)
                                 },
                                 contentPadding = listPadding,
                                 reorder = if (reordering != null) {
@@ -4357,6 +4369,7 @@ private fun LilyBloomApp(
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
                         is AppRoute.Poster -> stringResource(R.string.poster_title)
+                        is AppRoute.LyricVideo -> stringResource(R.string.lyric_video_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.Settings -> stringResource(R.string.settings)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
@@ -4683,7 +4696,9 @@ private fun LilyBloomApp(
                 )
 
                 // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
+                // Off while the lyric video studio is up, with the bars it
+                // fades the page into.
+                if (!lyricStudioOpen) BottomFadeScrim(
                     withMiniPlayer = player.song != null,
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
@@ -4695,7 +4710,7 @@ private fun LilyBloomApp(
                 // Whichever bar is drawing reports its height here, for the
                 // guard to read at layout — never in composition, see the guard.
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
-                FloatingBarsTapGuard(
+                if (!lyricStudioOpen) FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -4732,7 +4747,10 @@ private fun LilyBloomApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
+                // The bottom and mini bars stay off the lyric video studio:
+                // it is a full-screen page, and its Save and Share row owns
+                // the foot of the screen while it is up.
+                if (!lyricStudioOpen && glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
@@ -4771,7 +4789,7 @@ private fun LilyBloomApp(
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
                     )
-                } else Column(
+                } else if (!lyricStudioOpen) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         // Capped and centred rather than run to the page's edges
@@ -5276,13 +5294,19 @@ private fun LilyBloomApp(
                     null
                 },
                 // The lyric video studio for the playing track, beside the
-                // poster row: the lyrics are fetched as the menu closes and
-                // the studio opens over the player with the passage being
-                // sung already picked, every line listed to change the pick.
+                // poster row: close the menu, lower the player sheet, and
+                // push the route, with the passage being sung already
+                // picked and every line listed to change the pick. The
+                // clock is read before the sheet lowers; the lyrics load
+                // behind the studio's popup.
                 onOpenLyricVideo = if (fromPlayer && !fromQueue) {
                     {
                         songActions = null
-                        openLyricVideoStudio(song)
+                        val durationMs = controller?.duration?.takeIf { it > 0L }
+                            ?: song.durationMillis()
+                        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        dismissPlayer()
+                        openLyricVideoStudio(song, durationMs, positionMs)
                     }
                 } else {
                     null
@@ -5484,18 +5508,6 @@ private fun LilyBloomApp(
                     }
                 }
             }
-        }
-
-        // ---- Lyric video studio from the player's menu ----
-        // Over the player sheet, in the same drawer the share flow opens it
-        // in, so the track and its controls are still underneath.
-        lyricVideoStudio?.let { (request, selected) ->
-            LyricVideoSheet(
-                hazeState = hazeState,
-                request = request,
-                onDismiss = { lyricVideoStudio = null },
-                initialSelected = selected,
-            )
         }
 
         // ---- Replay stories ----

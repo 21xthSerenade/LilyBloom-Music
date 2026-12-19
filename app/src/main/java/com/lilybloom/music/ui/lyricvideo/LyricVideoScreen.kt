@@ -1,0 +1,322 @@
+package com.lilybloom.music.ui.lyricvideo
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.R
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.ALERT_CORNER
+import com.lilybloom.music.ui.components.ALERT_WIDTH
+import com.lilybloom.music.ui.components.AlertAction
+import com.lilybloom.music.ui.components.AlertRule
+import com.lilybloom.music.ui.components.SCRIM_COLOR
+import com.lilybloom.music.ui.components.optimizedHazeEffect
+import com.lilybloom.music.ui.haptics.Haptic
+import com.lilybloom.music.ui.haptics.rememberHaptics
+import com.lilybloom.music.ui.player.LyricsShareRequest
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
+
+/**
+ * The lyric video studio as its own full-screen page, the way the poster
+ * editor is one: pushed the moment it is asked for, with the lyrics and
+ * the sleeve loading behind a centred popup while the page settles, so
+ * opening it from the Library, a playlist or the player never leaves a
+ * frozen screen waiting on the network. The popup dismisses itself when
+ * the first preview frame is ready; where the lyrics cannot be loaded it
+ * says so plainly and offers a retry or a way out.
+ *
+ * The shell hides its bottom and mini bars while this route is up (see
+ * the route check beside the bars in the main activity), and the song is
+ * paused for the visit there too, resuming on the way out if it was
+ * playing — the export cuts its audio from the file, so neither touches
+ * the rendered video.
+ */
+@Composable
+internal fun LyricVideoScreen(
+    song: Song,
+    durationMs: Long,
+    positionMs: Long,
+    hazeState: HazeState,
+    contentPadding: PaddingValues,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var attempt by remember(song.videoId) { mutableIntStateOf(0) }
+    var load by remember(song.videoId) { mutableStateOf<LyricVideoLoad?>(null) }
+    var cover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
+    var studioReady by remember(song.videoId) { mutableStateOf(false) }
+
+    LaunchedEffect(song.videoId, attempt) {
+        load = null
+        studioReady = false
+        val result = loadLyricVideo(context, song, durationMs, positionMs)
+        // The sleeve loads behind the same popup: the studio's first
+        // frame is the one with the artwork in it, not a placeholder
+        // that swaps a moment later. A sleeve that cannot be fetched
+        // leaves the painter its plain ground, as before.
+        cover = (result as? LyricVideoLoad.Loaded)?.request?.artworkUrl
+            ?.let { loadLyricVideoCover(context, it) }
+        load = result
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        val loaded = load as? LyricVideoLoad.Loaded
+        if (loaded != null) {
+            key(attempt) {
+                LyricVideoStudio(
+                    request = loaded.request,
+                    initialSelected = loaded.selected,
+                    initialCover = cover,
+                    coverPreloaded = true,
+                    onFirstFrameReady = { studioReady = true },
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
+                )
+            }
+        }
+        when {
+            load == null || (loaded != null && !studioReady) ->
+                LyricVideoLoadingPopup(hazeState = hazeState)
+            load is LyricVideoLoad.NoLyrics -> LyricVideoLoadingPopup(
+                hazeState = hazeState,
+                error = stringResource(R.string.lyric_video_no_lyrics),
+                onRetry = { attempt++ },
+                onClose = onClose,
+            )
+            load is LyricVideoLoad.Failed -> LyricVideoLoadingPopup(
+                hazeState = hazeState,
+                error = stringResource(R.string.lyric_video_load_failed),
+                onRetry = { attempt++ },
+                onClose = onClose,
+            )
+        }
+    }
+}
+
+/**
+ * The studio over the player, for the lyrics share flow: the same
+ * full-screen page, with its own title row and close button where the
+ * route's top bar would be, and the same loading popup until the first
+ * frame is ready. The request is already in hand here, so only the
+ * sleeve and the first frame are waited on.
+ */
+@Composable
+internal fun LyricVideoSheet(
+    hazeState: HazeState,
+    request: LyricsShareRequest,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    initialSelected: Set<Int>? = null,
+) {
+    val haptics = rememberHaptics()
+    var studioReady by remember(request) { mutableStateOf(false) }
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.lyric_video_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        )
+                        .clickable(role = Role.Button) {
+                            haptics.play(Haptic.Tap)
+                            onDismiss()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.close),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            LyricVideoStudio(
+                request = request,
+                initialSelected = initialSelected,
+                onFirstFrameReady = { studioReady = true },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (!studioReady) {
+            LyricVideoLoadingPopup(hazeState = hazeState)
+        }
+    }
+}
+
+/**
+ * The wait, in the updater's own shape: a centred frosted card over a
+ * flat scrim, a spinner and a formal "Please wait…" while the lyrics and
+ * artwork load, dismissing itself the moment the studio's first frame is
+ * ready. Where the load ends without lyrics, the same card says so and
+ * stacks its actions under the message — Try Again, then Close — rather
+ * than leaving a spinner turning over a dead end. Nothing here is a
+ * system dialog; the card samples the same haze as the rest of the app.
+ */
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+private fun LyricVideoLoadingPopup(
+    hazeState: HazeState,
+    error: String? = null,
+    onRetry: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
+) {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val shape = RoundedCornerShape(ALERT_CORNER)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SCRIM_COLOR)
+            // The card is the whole of this state; taps behind it do
+            // nothing rather than falling through to the page under it.
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = {},
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(ALERT_WIDTH)
+                .clip(shape)
+                .then(
+                    if (reduceDynamicBlur) {
+                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    } else {
+                        Modifier.optimizedHazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                        )
+                    },
+                )
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = {},
+                ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 19.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (error == null) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 3.dp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.lyric_video_please_wait),
+                        modifier = Modifier.padding(top = 14.dp),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.W600,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.lyric_video_title),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.W600,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (error != null && onRetry != null && onClose != null) {
+                AlertRule()
+                AlertAction(
+                    label = stringResource(R.string.try_again),
+                    emphasised = true,
+                    onClick = onRetry,
+                )
+                AlertRule()
+                AlertAction(
+                    label = stringResource(R.string.close),
+                    emphasised = false,
+                    onClick = onClose,
+                )
+            }
+        }
+    }
+}

@@ -1838,6 +1838,11 @@
     <string name="lyric_video_failed">Không tạo được video. Hãy thử lại.</string>
     <string name="lyric_video_silent_note">Không đưa được âm thanh bài hát vào nên video này không có tiếng.</string>
     <string name="lyric_video_unsynced_note">Các câu này không có thời gian nên video sẽ không có tiếng và các từ không sáng theo nhịp.</string>
+    <string name="lyric_video_please_wait">Vui lòng đợi…</string>
+    <string name="lyric_video_tab_lyrics">Lời bài hát</string>
+    <string name="lyric_video_tab_export">Xuất</string>
+    <string name="lyric_video_load_failed">Không thể tải lời bài hát. Vui lòng thử lại.</string>
+    <string name="lyric_video_no_lyrics">Không tìm thấy lời cho bài hát này.</string>
     <string name="poster_add_photo">Thêm ảnh</string>
     <string name="poster_audio_unavailable">Âm thanh bài hát không khả dụng nên video sẽ im lặng.</string>
     <string name="poster_bg_aurora">Cực quang</string>

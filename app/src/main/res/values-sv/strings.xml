@@ -1792,6 +1792,11 @@
     <string name="lyric_video_failed">Det gick inte att skapa videon. Försök igen.</string>
     <string name="lyric_video_silent_note">Låtens ljud kunde inte tas med, så den här videon är tyst.</string>
     <string name="lyric_video_unsynced_note">De här raderna har ingen timing, så videon blir tyst och orden tänds inte i takt.</string>
+    <string name="lyric_video_please_wait">Vänligen vänta…</string>
+    <string name="lyric_video_tab_lyrics">Låttext</string>
+    <string name="lyric_video_tab_export">Exportera</string>
+    <string name="lyric_video_load_failed">Låttexten kunde inte läsas in. Försök igen.</string>
+    <string name="lyric_video_no_lyrics">Ingen låttext hittades för den här låten.</string>
     <string name="poster_add_photo">Lägg till ett foto</string>
     <string name="poster_audio_unavailable">Låtens ljud är inte tillgängligt, så videon blir tyst.</string>
     <string name="poster_bg_aurora">Norrsken</string>
