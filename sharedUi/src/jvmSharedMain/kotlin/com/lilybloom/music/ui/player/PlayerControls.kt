@@ -555,9 +555,12 @@ internal fun BestPartPill(
      * paying for a second live blur nobody can see.
      */
     overlayOpen: () -> Boolean = { false },
+    /** False while the pill is faded out with the rest of the Canvas chrome,
+     *  so an invisible button never takes the tap that reopens the deck. */
+    enabled: Boolean = true,
 ) {
-    val enabled by PlayerSettings.showBestPart.collectAsStateWithLifecycle()
-    if (!enabled) return
+    val showBestPart by PlayerSettings.showBestPart.collectAsStateWithLifecycle()
+    if (!showBestPart) return
     val start by produceState<Long?>(null, song.videoId) {
         value = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
     }
@@ -603,7 +606,7 @@ internal fun BestPartPill(
                 .padding(top = 8.dp)
                 .clip(shape)
                 .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
-                .clickable(role = Role.Button) {
+                .clickable(enabled = enabled, role = Role.Button) {
                     val target = at ?: return@clickable
                     haptics.play(Haptic.Tap)
                     heard = true

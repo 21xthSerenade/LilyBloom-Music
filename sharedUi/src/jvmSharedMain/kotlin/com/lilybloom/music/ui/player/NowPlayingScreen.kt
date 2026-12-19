@@ -1183,11 +1183,6 @@ fun NowPlayingScreen(
     // Spotify's phone presentation starts with the full control deck over its
     // video. It leaves on a Canvas tap, or after the optional idle timeout.
     var spotifyCanvasControlsOpen by remember(canvas?.url) { mutableStateOf(true) }
-    // Captured while the deck is fully laid out. SlidingPlayerDeck collapses
-    // that deck's measured height, which makes the weighted region grow;
-    // retaining both measurements keeps the credits' destination stationary.
-    var spotifyCanvasDeckHeight by remember(canvas?.url) { mutableStateOf(0.dp) }
-    var spotifyCanvasExpandedTopHeight by remember(canvas?.url) { mutableStateOf(0.dp) }
     // How much of the still artwork the clip is covering, reported by the clip
     // itself. Read from a draw scope rather than in composition: it moves every
     // frame of the fade, and the still art it governs is an AsyncImage whose
@@ -3476,11 +3471,6 @@ fun NowPlayingScreen(
                             .fillMaxWidth()
                             .padding(top = ART_BOX_TOP_PAD, bottom = 18.dp),
                     ) {
-                        if (spotifyCanvasPresentation && playerDeckSettledOpen &&
-                            maxHeight != spotifyCanvasExpandedTopHeight
-                        ) {
-                            SideEffect { spotifyCanvasExpandedTopHeight = maxHeight }
-                        }
                         // The height this box would have if the controls at the foot of
                         // the screen were at their natural size. They aren't: they are
                         // holding [controlSpread] of extra gap, which came out of here,
@@ -3736,9 +3726,19 @@ fun NowPlayingScreen(
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
+                        // Spotify Canvas is a sandbox of its own: the clip owns
+                        // the whole screen, so the credits do not follow the
+                        // sleeve geometry that stranded them mid-screen over
+                        // the video. They anchor to the foot of this box
+                        // instead: just above the progress deck while it is
+                        // up, and travelling down with the box as the deck
+                        // stands down after the idle timeout, until title,
+                        // artist and play/pause are the only chrome left,
+                        // hard against the bottom edge over a clear Canvas.
+                        // Every other picture keeps the locked regular layout.
                         fun regularTitleTop(): Dp = lerp(
-                            if (spotifyCanvasPresentation) {
-                                groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock
+                            if (spotifyCanvasFullscreen) {
+                                (maxHeight - HEADER_HEIGHT).coerceAtLeast(0.dp)
                             } else {
                                 refTitleTop
                             },
@@ -3746,26 +3746,7 @@ fun NowPlayingScreen(
                         )
                         fun lyricsPreviewTop(): Dp =
                             lerp(groupTop + fullArt + ART_TITLE_GAP + LYRICS_DROP, 0.dp, p())
-                        // Once Spotify's control deck has left, keep the only remaining
-                        // player chrome against the bottom edge instead of stranding it
-                        // where the artwork's title normally sits near mid-screen.
-                        val spotifyTitleRange = if (spotifyCanvasPresentation) {
-                            val expandedTopHeight = spotifyCanvasExpandedTopHeight
-                                .takeIf { it > 0.dp }
-                                ?: maxHeight
-                            val collapsedTitleTop = (
-                                expandedTopHeight + spotifyCanvasDeckHeight - HEADER_HEIGHT
-                            ).coerceAtLeast(0.dp)
-                            collapsedTitleTop
-                        } else {
-                            null
-                        }
-                        fun currentTitleTop(): Dp = spotifyTitleRange?.let { collapsedTitleTop ->
-                            // Read in the placement lambda below. This invalidates only
-                            // placement, not composition or measurement, and keeps the
-                            // credits on the deck's exact reveal frame.
-                            lerp(collapsedTitleTop, regularTitleTop(), playerDeckReveal.value)
-                        } ?: regularTitleTop()
+                        fun currentTitleTop(): Dp = regularTitleTop()
                         // Collapsed, the thumbnail is a music video's own shape at
                         // the header's height, as every list shows one — see
                         // [trackArtSize] — and the credits start past it.
@@ -4476,10 +4457,11 @@ fun NowPlayingScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             // Best Part stays on the sleeve's bottom centre; the measured
-                            // stream stats moved over the progress bar. They
-                            // fade away with Spotify's lower control deck rather than
-                            // following the compact credits to the bottom edge.
-                            WhileShown({ !collapsePastHalf }) {
+                            // stream stats moved over the progress bar. Over a
+                            // full-screen Spotify Canvas it leaves the sleeve
+                            // entirely and sits left, just above the title —
+                            // see the Canvas placement after the title row.
+                            WhileShown({ !collapsePastHalf && !spotifyCanvasFullscreen }) {
                                 SleeveNerdStats(
                                     song = song,
                                     modifier = Modifier
@@ -4731,6 +4713,35 @@ fun NowPlayingScreen(
                             )
                         }
 
+                        // Canvas sandbox: Best Part at the left, directly
+                        // above the title, never centred over the video and
+                        // never stacked on the credits. It fades with the
+                        // rest of the chrome when the deck stands down, and
+                        // stops taking taps while invisible so the tap that
+                        // reopens the controls reaches the Canvas instead.
+                        if (spotifyCanvasFullscreen) {
+                            WhileShown({ !collapsePastHalf }) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(bottom = HEADER_HEIGHT + 6.dp)
+                                        .graphicsLayer {
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) *
+                                                spotifyChromeAlpha
+                                        },
+                                ) {
+                                    BestPartPill(
+                                        song = song,
+                                        position = position,
+                                        hazeState = playerHaze,
+                                        onSeek = onSeek,
+                                        overlayOpen = { overlayOpen.value },
+                                        enabled = spotifyCanvasControlsOpen,
+                                    )
+                                }
+                            }
+                        }
+
                         // [lyricsOpen] asked first: a close has already hidden the
                         // panel, and doesn't then listen for the sleeve leaving the
                         // header — which is its first frame of moving.
@@ -4950,14 +4961,6 @@ fun NowPlayingScreen(
                     ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.onSizeChanged { size ->
-                            if (spotifyCanvasPresentation) {
-                                val measuredHeight = with(density) { size.height.toDp() }
-                                if (measuredHeight != spotifyCanvasDeckHeight) {
-                                    spotifyCanvasDeckHeight = measuredHeight
-                                }
-                            }
-                        },
                     ) {
                     Column(
                         modifier = Modifier
