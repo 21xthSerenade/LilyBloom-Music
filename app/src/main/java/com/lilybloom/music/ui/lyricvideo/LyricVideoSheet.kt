@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,10 +22,12 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,10 +65,8 @@ import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.player.PlayerDrawer
 import com.lilybloom.music.ui.player.exportLyricsVideo
 import com.lilybloom.music.ui.player.saveVideoToGallery
-import com.lilybloom.music.ui.player.shareTimeline
 import com.lilybloom.music.ui.player.shareVideoIntent
 import com.lilybloom.music.ui.replay.ShareAction
-import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.screens.SegmentedControl
 import dev.chrisbanes.haze.HazeState
 import java.io.File
@@ -119,13 +120,23 @@ internal fun LyricVideoSheet(
         sungLines.filterIndexed { index, _ -> index in selected }
     }
     var options by remember(request) { mutableStateOf(LyricVideoOptions()) }
-    val timeline = remember(chosenLines) { shareTimeline(chosenLines) }
+    // The passage at the length asked for: trimmed, held, or as sung. The
+    // preview, the painter's progress and the exporter all run on this
+    // one timeline, so the length shown is the length rendered.
+    val timeline = remember(chosenLines, options.duration, options.customDurationSeconds) {
+        lyricVideoTimeline(
+            chosenLines,
+            options.targetDurationMs,
+            songDurationMs(request.song.durationText),
+        )
+    }
+    val outputDurationMs = timeline?.durationMs ?: options.targetDurationMs ?: 10_000L
 
     // The sleeve, loaded once; every option change repaints from it.
     var cover by remember(request) { mutableStateOf<Bitmap?>(null) }
     var coverLoaded by remember(request) { mutableStateOf(false) }
     LaunchedEffect(request) {
-        cover = request.artworkUrl?.let { loadBitmap(context, it) }
+        cover = request.artworkUrl?.let { loadLyricVideoCover(context, it) }
         coverLoaded = true
     }
 
@@ -179,9 +190,12 @@ internal fun LyricVideoSheet(
                 request = request.copy(lines = chosenLines),
                 clip = null,
                 painter = exportPainter,
-                portrait = options.ratio == LyricVideoRatio.STORY,
+                portrait = options.ratio.heightParts >= options.ratio.widthParts,
                 onProgress = { progress = it },
-                bitrate = options.quality.bitrate,
+                bitrate = options.bitrate,
+                frameRate = options.frameRate.fps,
+                timelineOverride = timeline,
+                lengthOverrideMs = options.targetDurationMs,
                 // The painter draws its own opaque background; the still
                 // underneath only sets the video's length.
                 backdropBitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888),
@@ -263,7 +277,9 @@ internal fun LyricVideoSheet(
                 )
             }
 
-            // Favourite lines: trim the player's pick before rendering.
+            // Favourite lines: trim or extend the player's pick before
+            // rendering. Any number can be picked; the staging windows
+            // them around the sung line instead of breaking.
             SectionLabel(stringResource(R.string.lyric_video_lines))
             Text(
                 text = stringResource(R.string.lyric_video_lines_hint),
@@ -271,6 +287,30 @@ internal fun LyricVideoSheet(
                 color = Color.White.copy(alpha = 0.72f),
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.lyric_video_lines_selected, selected.size, sungLines.size,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                    modifier = Modifier.weight(1f),
+                )
+                SmallAction(stringResource(R.string.lyric_video_select_all)) {
+                    haptics.play(Haptic.Select)
+                    selected = sungLines.indices.toSet()
+                    saved = false
+                }
+                SmallAction(stringResource(R.string.lyric_video_clear_selection)) {
+                    haptics.play(Haptic.Select)
+                    selected = emptySet()
+                    saved = false
+                }
+            }
             sungLines.forEachIndexed { index, line ->
                 val isSelected = index in selected
                 Row(
@@ -354,17 +394,96 @@ internal fun LyricVideoSheet(
             )
 
             SectionLabel(stringResource(R.string.lyric_video_background))
-            SegmentedControl(
-                options = listOf(
+            ChipRow(
+                labels = listOf(
                     stringResource(R.string.lyric_video_background_glass),
+                    stringResource(R.string.lyric_video_background_dominant),
+                    stringResource(R.string.lyric_video_background_custom),
                     stringResource(R.string.lyric_video_background_plain),
-                    stringResource(R.string.lyric_video_background_blur),
                     stringResource(R.string.lyric_video_background_gradient),
                 ),
                 selectedIndex = options.background.ordinal,
                 onSelect = {
                     haptics.play(Haptic.Tap)
                     options = options.copy(background = LyricVideoBackground.entries[it])
+                    saved = false
+                },
+            )
+            if (options.background == LyricVideoBackground.CUSTOM) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LYRIC_VIDEO_CUSTOM_COLORS.forEach { colour ->
+                        val isSelected = options.customColor == colour
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(colour))
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        Color.White
+                                    } else {
+                                        Color.White.copy(alpha = 0.35f)
+                                    },
+                                    shape = CircleShape,
+                                )
+                                .clickable(role = Role.RadioButton) {
+                                    haptics.play(Haptic.Select)
+                                    options = options.copy(customColor = colour)
+                                    saved = false
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = if (Color(colour).luminance() > 0.5f) {
+                                        Color(0xFF121212)
+                                    } else {
+                                        Color.White
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionLabel(stringResource(R.string.lyric_video_card_style))
+            ChipRow(
+                labels = listOf(
+                    stringResource(R.string.lyric_video_card_glass),
+                    stringResource(R.string.lyric_video_card_solid),
+                    stringResource(R.string.lyric_video_card_tinted),
+                    stringResource(R.string.lyric_video_card_outline),
+                ),
+                selectedIndex = options.cardStyle.ordinal,
+                onSelect = {
+                    haptics.play(Haptic.Tap)
+                    options = options.copy(cardStyle = LyricVideoCardStyle.entries[it])
+                    saved = false
+                },
+            )
+
+            SectionLabel(stringResource(R.string.lyric_video_effect))
+            ChipRow(
+                labels = listOf(
+                    stringResource(R.string.lyric_video_effect_none),
+                    stringResource(R.string.lyric_video_effect_glow),
+                    stringResource(R.string.lyric_video_effect_karaoke),
+                    stringResource(R.string.lyric_video_effect_wave),
+                    stringResource(R.string.lyric_video_effect_pulse),
+                ),
+                selectedIndex = options.effect.ordinal,
+                onSelect = {
+                    haptics.play(Haptic.Tap)
+                    options = options.copy(effect = LyricVideoEffect.entries[it])
                     saved = false
                 },
             )
@@ -408,6 +527,77 @@ internal fun LyricVideoSheet(
                 onSelect = {
                     haptics.play(Haptic.Tap)
                     options = options.copy(quality = LyricVideoQuality.entries[it])
+                    saved = false
+                },
+            )
+
+            SectionLabel(stringResource(R.string.lyric_video_duration))
+            ChipRow(
+                labels = listOf(
+                    stringResource(R.string.lyric_video_duration_auto),
+                    stringResource(R.string.lyric_video_duration_seconds, 10),
+                    stringResource(R.string.lyric_video_duration_seconds, 15),
+                    stringResource(R.string.lyric_video_duration_seconds, 30),
+                    stringResource(R.string.lyric_video_duration_custom),
+                ),
+                selectedIndex = options.duration.ordinal,
+                onSelect = {
+                    haptics.play(Haptic.Tap)
+                    options = options.copy(duration = LyricVideoDuration.entries[it])
+                    saved = false
+                },
+            )
+            if (options.duration == LyricVideoDuration.CUSTOM) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StepButton(Icons.Rounded.Remove, stringResource(R.string.lyric_video_duration_shorter)) {
+                        haptics.play(Haptic.Tap)
+                        options = options.copy(
+                            customDurationSeconds = (options.customDurationSeconds - 5)
+                                .coerceAtLeast(MIN_CUSTOM_SECONDS),
+                        )
+                        saved = false
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.lyric_video_duration_seconds, options.customDurationSeconds,
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    StepButton(Icons.Rounded.Add, stringResource(R.string.lyric_video_duration_longer)) {
+                        haptics.play(Haptic.Tap)
+                        // No upper limit: the song itself is the only end.
+                        options = options.copy(
+                            customDurationSeconds = options.customDurationSeconds + 5,
+                        )
+                        saved = false
+                    }
+                }
+            }
+            Text(
+                text = stringResource(
+                    R.string.lyric_video_output_duration,
+                    "%d:%02d".format(outputDurationMs / 60_000, (outputDurationMs / 1000) % 60),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.72f),
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+            )
+
+            SectionLabel(stringResource(R.string.lyric_video_frame_rate))
+            ChipRow(
+                labels = LyricVideoFrameRate.entries.map {
+                    stringResource(R.string.lyric_video_frame_rate_value, it.fps)
+                },
+                selectedIndex = options.frameRate.ordinal,
+                onSelect = {
+                    haptics.play(Haptic.Tap)
+                    options = options.copy(frameRate = LyricVideoFrameRate.entries[it])
                     saved = false
                 },
             )
@@ -619,6 +809,48 @@ private fun ChipRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) ->
                 )
             }
         }
+    }
+}
+
+/** A small text action beside a section, such as select all. */
+@Composable
+private fun SmallAction(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White.copy(alpha = 0.9f),
+        )
+    }
+}
+
+/** One step of the custom duration stepper. */
+@Composable
+private fun StepButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

@@ -15,11 +15,16 @@ import android.graphics.Typeface
 import android.os.Build
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.lilybloom.music.R
+import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.player.ShareFramePainter
-import com.lilybloom.music.ui.replay.drawArtwork
 import com.lilybloom.music.ui.replay.ellipsised
 import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.replay.paletteOf
@@ -91,18 +96,30 @@ internal class LyricVideoPainter(
         ColorUtils.HSLToColor(hsl)
     }
     private val ink: Int = if (darkTheme) Color.WHITE else 0xFF141414.toInt()
-    private val onArtwork: Boolean = options.background == LyricVideoBackground.BLUR ||
-        options.background == LyricVideoBackground.GLASS
-    // Words over a blurred sleeve stay white in both themes, under a scrim
-    // dark enough to read on; plain and gradient follow the theme instead.
-    private val wordInk: Int = if (onArtwork) Color.WHITE else ink
-    private val wordAccent: Int = if (onArtwork && !darkTheme) {
+
+    /**
+     * Whether the ground outside the card is dark, which the words' ink
+     * follows. Every ground but a picked colour follows the theme (deep in
+     * dark mode, pale in light); a picked colour is shown as picked, so
+     * its own luminance decides.
+     */
+    private val groundDark: Boolean = when (options.background) {
+        LyricVideoBackground.CUSTOM -> ColorUtils.calculateLuminance(options.customColor) < 0.35
+        else -> darkTheme
+    }
+    private val wordInk: Int = if (groundDark) Color.WHITE else 0xFF141414.toInt()
+    private val wordAccent: Int = run {
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(accent, hsl)
-        hsl[2] = hsl[2].coerceIn(0.68f, 0.8f)
+        hsl[2] = if (groundDark) hsl[2].coerceIn(0.68f, 0.82f) else hsl[2].coerceIn(0.30f, 0.44f)
         ColorUtils.HSLToColor(hsl)
-    } else {
-        accent
+    }
+
+    /** Ink for words inside a card of the chosen style. */
+    private fun cardInk(): Int = when (options.cardStyle) {
+        // An opaque theme surface carries theme ink whatever the ground is.
+        LyricVideoCardStyle.SOLID -> ink
+        else -> wordInk
     }
 
     /** The accent at a lightness that reads on the full-screen card's scrim. */
@@ -112,6 +129,10 @@ internal class LyricVideoPainter(
         hsl[2] = hsl[2].coerceIn(0.68f, 0.8f)
         ColorUtils.HSLToColor(hsl)
     }
+
+    /** Ink inside the full-screen card: white on its scrim, theme ink when solid. */
+    private val fullCardInk: Int
+        get() = if (options.cardStyle == LyricVideoCardStyle.SOLID) ink else Color.WHITE
 
     private val face: Typeface
     private val fakeBold: Boolean
@@ -140,7 +161,13 @@ internal class LyricVideoPainter(
     // still overflows wraps to one more row rather than shrinking further.
     private val focusSize = fittedSize(unit * 0.082f, maxRows = 4)
     private val neighbourSize = focusSize * 0.52f
-    private val lyricsSize = fittedSize(unit * 0.058f, maxRows = 3, fitAllLines = true)
+    // The lyrics staging shows a window of lines around the sung one, so
+    // picking many lines never shrinks the type to nothing or spills the
+    // block off the frame; the window is what the size is fitted to.
+    private val lyricsWindow = min(lines.size, LYRICS_WINDOW_LINES).coerceAtLeast(1)
+    private val lyricsSize = fittedSize(
+        unit * 0.058f, maxRows = 3, fitWindowLines = lyricsWindow,
+    )
     private val cardSize = fittedSize(unit * 0.052f, maxRows = 3)
     private val fullCardSize = fittedSize(unit * 0.052f, maxRows = 3, width = cardLyricsWidth)
     private val fullCardNeighbourSize = fullCardSize * 0.62f
@@ -154,7 +181,7 @@ internal class LyricVideoPainter(
     private val fullCardNeighbourRows =
         lines.indices.map { wrap(it, fullCardNeighbourSize, cardLyricsWidth) }
 
-    private val base: Bitmap = renderBase(cover)
+    private val base: Bitmap = renderBase()
     private val coverBitmap: Bitmap? = cover
 
     override fun render(positionMs: Long?, into: Bitmap?): Bitmap {
@@ -175,44 +202,49 @@ internal class LyricVideoPainter(
 
     private fun drawFocus(canvas: Canvas, active: Int, positionMs: Long?) {
         drawHeader(canvas)
-        if (options.background == LyricVideoBackground.GLASS) {
-            val panel = RectF(margin * 0.55f, height * 0.16f, width - margin * 0.55f, height * 0.88f)
-            drawGlassPanel(canvas, panel)
-        }
+        val panel = RectF(margin * 0.55f, height * 0.16f, width - margin * 0.55f, height * 0.88f)
+        drawCardPanel(canvas, panel)
         val centreY = height * 0.52f
         // The line before, small above; the line after, small below. Both dim,
         // so the eye stays on the line being sung.
         lines.getOrNull(active - 1)?.let {
             drawLineRows(canvas, active - 1, neighbourRows[active - 1], neighbourSize,
                 centreX = width / 2f, bottomY = centreY - focusBlockHeight(active) / 2f - unit * 0.05f,
-                positionMs = null, alphaScale = 0.52f, anchorBottom = true)
+                positionMs = null, alphaScale = 0.52f, anchorBottom = true, colourOverride = cardInk())
         }
         drawLineRows(canvas, active, focusRows.getOrElse(active) { emptyList() }, focusSize,
             centreX = width / 2f, bottomY = centreY, positionMs = positionMs,
-            alphaScale = 1f, anchorBottom = false, centreBlock = true)
+            alphaScale = 1f, anchorBottom = false, centreBlock = true,
+            colourOverride = cardInk())
         lines.getOrNull(active)?.subText?.takeIf { it.isNotBlank() }?.let { sub ->
             drawCentredText(canvas, sub, unit * 0.032f,
-                centreY + focusBlockHeight(active) / 2f + unit * 0.045f, alpha = 0.62f)
+                centreY + focusBlockHeight(active) / 2f + unit * 0.045f, alpha = 0.62f,
+                colour = cardInk())
         }
         lines.getOrNull(active + 1)?.let {
             drawLineRows(canvas, active + 1, neighbourRows[active + 1], neighbourSize,
                 centreX = width / 2f, bottomY = centreY + focusBlockHeight(active) / 2f + unit * 0.11f,
-                positionMs = null, alphaScale = 0.52f, anchorBottom = false)
+                positionMs = null, alphaScale = 0.52f, anchorBottom = false, colourOverride = cardInk())
         }
         drawFooter(canvas)
     }
 
     private fun drawLyrics(canvas: Canvas, active: Int, positionMs: Long?) {
         drawHeader(canvas)
-        if (options.background == LyricVideoBackground.GLASS) {
-            val panel = RectF(margin * 0.55f, height * 0.14f, width - margin * 0.55f, height * 0.90f)
-            drawGlassPanel(canvas, panel)
-        }
+        val panel = RectF(margin * 0.55f, height * 0.14f, width - margin * 0.55f, height * 0.90f)
+        drawCardPanel(canvas, panel)
+        // A window of lines around the sung one, clamped at both ends, so
+        // however many lines were picked the block stays inside the panel
+        // and the sung line is always on screen.
+        val windowSize = min(lines.size, LYRICS_WINDOW_LINES)
+        val first = (active - windowSize / 2).coerceIn(0, (lines.size - windowSize).coerceAtLeast(0))
+        val shown = first until min(lines.size, first + windowSize)
         val gap = lyricsSize * 0.85f
         val blockHeights = lyricsRows.map { it.size * lyricsSize * LINE_HEIGHT }
-        val total = blockHeights.sum() + gap * (lines.size - 1).coerceAtLeast(0)
+        val total = shown.sumOf { blockHeights[it].toDouble() }.toFloat() +
+            gap * (shown.count() - 1).coerceAtLeast(0)
         var y = (height - total) / 2f
-        lines.indices.forEach { index ->
+        shown.forEach { index ->
             val distance = kotlin.math.abs(index - active)
             val alpha = when {
                 positionMs == null -> 1f
@@ -222,7 +254,7 @@ internal class LyricVideoPainter(
             }
             drawLineRows(canvas, index, lyricsRows[index], lyricsSize,
                 centreX = width / 2f, bottomY = y, positionMs = positionMs,
-                alphaScale = alpha, anchorBottom = false)
+                alphaScale = alpha, anchorBottom = false, colourOverride = cardInk())
             y += blockHeights[index] + gap
         }
         drawFooter(canvas)
@@ -232,26 +264,25 @@ internal class LyricVideoPainter(
         val cardWidth = min(contentWidth, unit * 0.92f)
         val left = (width - cardWidth) / 2f
         val pad = cardWidth * 0.07f
-        val art = min(cardWidth - pad * 2, height * 0.30f)
         val titleSize = unit * 0.042f
         val artistSize = unit * 0.034f
         val lyricsBlock = cardSize * LINE_HEIGHT * 3 + cardSize * 0.7f
-        val cardHeight = pad + art + titleSize * 1.5f + artistSize * 1.5f +
+        val fixedHeight = pad + titleSize * 1.5f + artistSize * 1.5f +
             unit * 0.055f + lyricsBlock + pad
-        val top = ((height - cardHeight) / 2f).coerceAtLeast(height * 0.04f)
+        // The sleeve is the card's centrepiece, as large as the frame
+        // leaves room for once title, artist, progress and the words
+        // below it are accounted for, in every ratio.
+        val art = min(
+            cardWidth - pad * 2,
+            (height * 0.92f - fixedHeight).coerceAtLeast(unit * 0.20f),
+        )
+        val cardHeight = fixedHeight + art
+        val top = ((height - cardHeight) / 2f).coerceAtLeast(height * 0.03f)
         val card = RectF(left, top, left + cardWidth, top + cardHeight)
-        // The card itself is the glass when that background is picked, and a
-        // solid theme surface otherwise, so it reads as a player either way.
-        if (options.background == LyricVideoBackground.GLASS) {
-            drawGlassPanel(canvas, card)
-        } else {
-            shapePaint.color = if (darkTheme) 0xE61C1C1E.toInt() else 0xF2FFFFFF.toInt()
-            shapePaint.style = Paint.Style.FILL
-            canvas.drawRoundRect(card, unit * 0.045f, unit * 0.045f, shapePaint)
-        }
-        val cardInk = if (options.background == LyricVideoBackground.GLASS) wordInk else ink
+        drawCardPanel(canvas, card, radius = unit * 0.055f)
+        val cardInk = cardInk()
         val artX = left + (cardWidth - art) / 2f
-        drawArtwork(canvas, coverBitmap, request.song.title, artX, top + pad, art, circular = false)
+        drawCoverArtwork(canvas, artX, top + pad, art)
         var y = top + pad + art + titleSize * 1.35f
         drawCentredText(canvas, request.song.title, titleSize, y, alpha = 1f,
             colour = cardInk, maxWidth = cardWidth - pad * 2, bold = true)
@@ -311,18 +342,47 @@ internal class LyricVideoPainter(
      */
     private fun drawFullCard(canvas: Canvas, active: Int, positionMs: Long?) {
         val radius = unit * 0.07f
-        shapePaint.style = Paint.Style.FILL
-        shapePaint.color = if (darkTheme) 0xE60B0B12.toInt() else 0xD91A1A22.toInt()
-        canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+        // The full card keeps its dark scrim in the glass, tinted and
+        // outline styles so its white words read on any ground; the solid
+        // style is the theme surface, and its words follow below.
+        when (options.cardStyle) {
+            LyricVideoCardStyle.SOLID -> {
+                shapePaint.style = Paint.Style.FILL
+                shapePaint.color = if (darkTheme) 0xFF17171C.toInt() else 0xFFFFFFFF.toInt()
+                canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+            }
+            LyricVideoCardStyle.TINTED -> {
+                shapePaint.style = Paint.Style.FILL
+                shapePaint.color = ColorUtils.setAlphaComponent(
+                    ColorUtils.blendARGB(0xFF0B0B12.toInt(), accent, 0.38f), 235,
+                )
+                canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+            }
+            LyricVideoCardStyle.OUTLINE -> {
+                shapePaint.style = Paint.Style.FILL
+                shapePaint.color = 0x660B0B12
+                canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+            }
+            LyricVideoCardStyle.GLASS -> {
+                shapePaint.style = Paint.Style.FILL
+                shapePaint.color = if (darkTheme) 0xE60B0B12.toInt() else 0xD91A1A22.toInt()
+                canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
+                drawGlassSheen(canvas, cardRect, radius)
+            }
+        }
         shapePaint.style = Paint.Style.STROKE
         shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
-        shapePaint.color = 0x59FFFFFF
+        shapePaint.color = if (options.cardStyle == LyricVideoCardStyle.SOLID && !darkTheme) {
+            0x33000000
+        } else {
+            0x59FFFFFF
+        }
         canvas.drawRoundRect(cardRect, radius, radius, shapePaint)
         shapePaint.style = Paint.Style.FILL
         // The grabber an opened sheet carries, centred at the card's head.
         val grabberW = unit * 0.11f
         val grabberH = (unit * 0.011f).coerceAtLeast(3f)
-        shapePaint.color = 0x66FFFFFF
+        shapePaint.color = ColorUtils.setAlphaComponent(fullCardInk, 102)
         canvas.drawRoundRect(
             RectF(
                 (width - grabberW) / 2f, cardRect.top + cardRect.height() * 0.02f,
@@ -338,7 +398,7 @@ internal class LyricVideoPainter(
         drawFooter(
             canvas,
             forcePill = true,
-            inkOverride = Color.WHITE,
+            inkOverride = fullCardInk,
             baselineOverride = cardRect.bottom - unit * 0.03f,
         )
     }
@@ -408,7 +468,7 @@ internal class LyricVideoPainter(
             RectF(x, y + unit * 0.012f, x + size, y + size + unit * 0.012f),
             size * 0.10f, size * 0.10f, shapePaint,
         )
-        drawArtwork(canvas, coverBitmap, request.song.title, x, y, size, circular = false)
+        drawCoverArtwork(canvas, x, y, size)
     }
 
     /** Title over artist, left aligned as a player sets them; returns the foot. */
@@ -423,14 +483,14 @@ internal class LyricVideoPainter(
         plainPaint.textAlign = Paint.Align.LEFT
         plainPaint.isFakeBoldText = true
         plainPaint.textSize = titleSize
-        plainPaint.color = Color.WHITE
+        plainPaint.color = fullCardInk
         canvas.drawText(
             ellipsised(request.song.title, plainPaint, maxWidth),
             x, top + titleSize, plainPaint,
         )
         plainPaint.isFakeBoldText = false
         plainPaint.textSize = artistSize
-        plainPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 178)
+        plainPaint.color = ColorUtils.setAlphaComponent(fullCardInk, 178)
         val artistBaseline = top + titleSize + artistSize * 1.4f
         canvas.drawText(
             ellipsised(request.song.artist, plainPaint, maxWidth),
@@ -466,7 +526,7 @@ internal class LyricVideoPainter(
                 fullCardNeighbourSize, centreX = area.centerX(),
                 bottomY = activeTop - fullCardSize * 0.45f - neighbourH,
                 positionMs = null, alphaScale = 0.45f, anchorBottom = false,
-                colourOverride = Color.WHITE, accentOverride = cardAccent,
+                colourOverride = fullCardInk, accentOverride = if (options.cardStyle == LyricVideoCardStyle.SOLID) wordAccent else cardAccent,
                 leftX = area.left,
             )
         }
@@ -474,7 +534,7 @@ internal class LyricVideoPainter(
             canvas, active, fullCardRows.getOrElse(active) { emptyList() },
             fullCardSize, centreX = area.centerX(), bottomY = activeTop,
             positionMs = positionMs, alphaScale = 1f, anchorBottom = false,
-            colourOverride = Color.WHITE, accentOverride = cardAccent,
+            colourOverride = fullCardInk, accentOverride = if (options.cardStyle == LyricVideoCardStyle.SOLID) wordAccent else cardAccent,
             leftX = area.left,
         )
         lines.getOrNull(active + 1)?.let {
@@ -483,7 +543,7 @@ internal class LyricVideoPainter(
                 fullCardNeighbourSize, centreX = area.centerX(),
                 bottomY = activeTop + activeH + fullCardSize * 0.45f,
                 positionMs = null, alphaScale = 0.45f, anchorBottom = false,
-                colourOverride = Color.WHITE, accentOverride = cardAccent,
+                colourOverride = fullCardInk, accentOverride = if (options.cardStyle == LyricVideoCardStyle.SOLID) wordAccent else cardAccent,
                 leftX = area.left,
             )
         }
@@ -502,12 +562,12 @@ internal class LyricVideoPainter(
         val (elapsed, total) = progressAt(positionMs)
         val barH = (unit * 0.009f * scale).coerceAtLeast(3f)
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = 0x4DFFFFFF
+        shapePaint.color = ColorUtils.setAlphaComponent(fullCardInk, 77)
         canvas.drawRoundRect(
             RectF(x, y, x + barWidth, y + barH), barH / 2f, barH / 2f, shapePaint,
         )
         val through = if (total > 0) (elapsed.toFloat() / total).coerceIn(0f, 1f) else 0f
-        shapePaint.color = Color.WHITE
+        shapePaint.color = fullCardInk
         if (through > 0f) {
             canvas.drawRoundRect(
                 RectF(x, y, x + barWidth * through, y + barH),
@@ -518,7 +578,7 @@ internal class LyricVideoPainter(
         val timeSize = unit * 0.026f * scale
         plainPaint.textSize = timeSize
         plainPaint.isFakeBoldText = false
-        plainPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 178)
+        plainPaint.color = ColorUtils.setAlphaComponent(fullCardInk, 178)
         plainPaint.textAlign = Paint.Align.LEFT
         canvas.drawText(formatTime(elapsed), x, y + barH + timeSize * 1.45f, plainPaint)
         plainPaint.textAlign = Paint.Align.RIGHT
@@ -545,7 +605,7 @@ internal class LyricVideoPainter(
         drawSkipGlyph(canvas, centreX - spacing, centreY, unit * 0.058f * scale, forward = false)
         drawSkipGlyph(canvas, centreX + spacing, centreY, unit * 0.058f * scale, forward = true)
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = Color.WHITE
+        shapePaint.color = fullCardInk
         val glyph = unit * 0.075f * scale
         if (playing) {
             val barW = glyph * 0.30f
@@ -581,7 +641,7 @@ internal class LyricVideoPainter(
     ) {
         val direction = if (forward) 1f else -1f
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 230)
+        shapePaint.color = ColorUtils.setAlphaComponent(fullCardInk, 230)
         val barW = glyph * 0.20f
         val barX = centreX + direction * glyph * 0.34f
         canvas.drawRoundRect(
@@ -630,17 +690,23 @@ internal class LyricVideoPainter(
     private fun fittedSize(
         start: Float,
         maxRows: Int,
-        fitAllLines: Boolean = false,
+        fitWindowLines: Int = 0,
         width: Float = contentWidth,
     ): Float {
         var size = start
-        val floor = start * 0.55f
+        val floor = start * 0.42f
         while (size > floor) {
             val fits = lines.indices.all { wrap(it, size, width).size <= maxRows }
-            val heightFits = !fitAllLines || run {
-                val totalRows = lines.indices.sumOf { wrap(it, size, width).size }
-                totalRows * size * LINE_HEIGHT + (lines.size - 1).coerceAtLeast(0) * size * 0.85f <=
-                    height * 0.68f
+            // The tallest window of [fitWindowLines] consecutive lines, at
+            // this size, must sit inside the frame with room for the
+            // header and the watermark.
+            val heightFits = fitWindowLines <= 0 || run {
+                val rows = lines.indices.map { wrap(it, size, width).size }
+                val tallest = (0..(rows.size - fitWindowLines).coerceAtLeast(0)).maxOf { from ->
+                    rows.subList(from, min(rows.size, from + fitWindowLines)).sum()
+                }
+                tallest * size * LINE_HEIGHT +
+                    (fitWindowLines - 1).coerceAtLeast(0) * size * 0.85f <= height * 0.66f
             }
             if (fits && heightFits) return size
             size *= 0.92f
@@ -682,27 +748,73 @@ internal class LyricVideoPainter(
         }
         val words = timed.getOrElse(lineIndex) { emptyList() }
         wordPaint.textSize = size
+        // The wave rides only the line being sung, never the whole block.
+        val lineStart = words.firstOrNull()?.startMs ?: 0L
+        val lineEnd = words.lastOrNull()?.endMs ?: 0L
+        val lineSung = positionMs != null && lineEnd > lineStart &&
+            positionMs in lineStart until lineEnd
         rows.forEach { row ->
             val startX = leftX ?: (centreX - row.width / 2f)
             row.words.forEachIndexed { position, wordIndex ->
                 val word = words[wordIndex]
                 val (colour, alpha, rise) =
                     wordState(word, positionMs, colourOverride, accentOverride)
+                val x = startX + row.offsets[position]
+                val wordWidth = wordPaint.measureText(word.text)
+                var y = baseline - rise * size * 0.05f
+                if (options.effect == LyricVideoEffect.WAVE && lineSung) {
+                    y += sin(positionMs!! / 170f + wordIndex * 0.85f) * size * 0.055f
+                }
                 wordPaint.color = colour
                 wordPaint.alpha = (alpha * alphaScale * 255).roundToInt().coerceIn(0, 255)
-                if (rise > 0f) {
-                    wordPaint.setShadowLayer(size * 0.14f, 0f, 0f,
-                        ColorUtils.setAlphaComponent(accentOverride ?: wordAccent, 160))
-                } else if (onArtwork) {
-                    // White words over a sleeve keep a dark edge, so a bright
-                    // cover can never swallow them.
-                    wordPaint.setShadowLayer(size * 0.055f, 0f, size * 0.022f,
-                        0x8C000000.toInt())
+                if (rise > 0f && options.effect == LyricVideoEffect.GLOW) {
+                    wordPaint.setShadowLayer(size * 0.16f, 0f, 0f,
+                        ColorUtils.setAlphaComponent(accentOverride ?: wordAccent, 175))
+                } else if (groundDark) {
+                    // Light words on a dark ground keep a soft dark edge,
+                    // so a bright pool of colour can never swallow them.
+                    wordPaint.setShadowLayer(size * 0.05f, 0f, size * 0.02f,
+                        0x66000000)
                 } else {
                     wordPaint.clearShadowLayer()
                 }
-                canvas.drawText(word.text, startX + row.offsets[position],
-                    baseline - rise * size * 0.05f, wordPaint)
+                val singing = positionMs != null && word.endMs > word.startMs &&
+                    positionMs in word.startMs until word.endMs
+                val through = if (singing) {
+                    ((positionMs!! - word.startMs).toFloat() /
+                        (word.endMs - word.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                when {
+                    options.effect == LyricVideoEffect.KARAOKE && singing -> {
+                        // The word fills with the accent as it is sung: the
+                        // dim word first, then the accent clipped to how
+                        // far through the word the vocal has reached.
+                        wordPaint.color = colourOverride ?: wordInk
+                        wordPaint.alpha =
+                            (DIM_ALPHA * alphaScale * 255).roundToInt().coerceIn(0, 255)
+                        canvas.drawText(word.text, x, y, wordPaint)
+                        canvas.save()
+                        canvas.clipRect(
+                            x - size * 0.04f, y - size * 1.15f,
+                            x + wordWidth * through, y + size * 0.35f,
+                        )
+                        wordPaint.color = accentOverride ?: wordAccent
+                        wordPaint.alpha =
+                            (alphaScale * 255).roundToInt().coerceIn(0, 255)
+                        canvas.drawText(word.text, x, y, wordPaint)
+                        canvas.restore()
+                    }
+                    options.effect == LyricVideoEffect.PULSE && singing -> {
+                        val swell = 1f + 0.16f * sin(through * Math.PI.toFloat())
+                        canvas.save()
+                        canvas.scale(swell, swell, x + wordWidth / 2f, y - size * 0.35f)
+                        canvas.drawText(word.text, x, y, wordPaint)
+                        canvas.restore()
+                    }
+                    else -> canvas.drawText(word.text, x, y, wordPaint)
+                }
             }
             baseline += lineHeight
         }
@@ -736,7 +848,13 @@ internal class LyricVideoPainter(
                 Triple(
                     accentOverride ?: wordAccent,
                     DIM_ALPHA + (1f - DIM_ALPHA) * eased,
-                    sin(through * Math.PI.toFloat()),
+                    // Only the glow lifts the word; the other effects stage
+                    // it their own way in the draw loop.
+                    if (options.effect == LyricVideoEffect.GLOW) {
+                        sin(through * Math.PI.toFloat())
+                    } else {
+                        0f
+                    },
                 )
             }
         }
@@ -745,9 +863,9 @@ internal class LyricVideoPainter(
     // ── Chrome ───────────────────────────────────────────────────────────────
 
     private fun drawHeader(canvas: Canvas) {
-        val artSize = unit * 0.085f
+        val artSize = unit * 0.105f
         val top = height * 0.045f
-        drawArtwork(canvas, coverBitmap, request.song.title, margin, top, artSize, circular = false)
+        drawCoverArtwork(canvas, margin, top, artSize)
         val titleSize = unit * 0.034f
         val artistSize = unit * 0.029f
         val textX = margin + artSize + unit * 0.03f
@@ -776,9 +894,10 @@ internal class LyricVideoPainter(
         inkOverride: Int? = null,
         baselineOverride: Float? = null,
     ) {
-        val pill = onArtwork || forcePill
-        val footerInk = inkOverride ?: wordInk
-        val textSize = unit * 0.033f
+        val pill = true
+        // The pill is dark on every ground, so the mark on it is white.
+        val footerInk = Color.WHITE
+        val textSize = unit * 0.037f
         plainPaint.textSize = textSize
         plainPaint.isFakeBoldText = true
         plainPaint.textAlign = Paint.Align.LEFT
@@ -845,17 +964,100 @@ internal class LyricVideoPainter(
         plainPaint.isFakeBoldText = false
     }
 
-    private fun drawGlassPanel(canvas: Canvas, panel: RectF) {
-        val radius = unit * 0.05f
-        // Dark-tinted glass in both themes: the sleeve glows through, and
-        // the white words on it stay readable over a bright cover.
+    /**
+     * The card or panel the words sit in, surfaced as the chosen card
+     * style says. Liquid glass is translucent with a lit top edge and a
+     * diagonal sheen, so the ground's colour glows through it; solid is
+     * an opaque theme surface; tinted carries the sleeve's accent;
+     * outline is nearly clear inside its border.
+     */
+    private fun drawCardPanel(canvas: Canvas, panel: RectF, radius: Float = unit * 0.05f) {
+        // A soft shadow lifts the card off the ground in every style.
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = 0x590B0B12.toInt()
+        shapePaint.color = 0x38000000
+        canvas.drawRoundRect(
+            RectF(panel.left, panel.top + unit * 0.014f, panel.right, panel.bottom + unit * 0.014f),
+            radius, radius, shapePaint,
+        )
+        shapePaint.color = when (options.cardStyle) {
+            LyricVideoCardStyle.GLASS ->
+                if (groundDark) 0x33FFFFFF else 0x59FFFFFF
+            LyricVideoCardStyle.SOLID ->
+                if (darkTheme) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt()
+            LyricVideoCardStyle.TINTED ->
+                ColorUtils.setAlphaComponent(accent, if (groundDark) 92 else 70)
+            LyricVideoCardStyle.OUTLINE ->
+                if (groundDark) 0x14FFFFFF else 0x14000000
+        }
         canvas.drawRoundRect(panel, radius, radius, shapePaint)
+        if (options.cardStyle == LyricVideoCardStyle.GLASS) {
+            drawGlassSheen(canvas, panel, radius)
+        }
         shapePaint.style = Paint.Style.STROKE
-        shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
-        shapePaint.color = 0x66FFFFFF
+        shapePaint.strokeWidth = (unit * 0.0024f).coerceAtLeast(1f)
+        shapePaint.color = when (options.cardStyle) {
+            LyricVideoCardStyle.OUTLINE ->
+                ColorUtils.setAlphaComponent(wordInk, 150)
+            LyricVideoCardStyle.SOLID ->
+                if (darkTheme) 0x33FFFFFF else 0x1F000000
+            else -> if (groundDark) 0x66FFFFFF else 0x59FFFFFF
+        }
         canvas.drawRoundRect(panel, radius, radius, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+    }
+
+    /** The diagonal light liquid glass catches, clipped to [panel]. */
+    private fun drawGlassSheen(canvas: Canvas, panel: RectF, radius: Float) {
+        canvas.save()
+        val clip = Path().apply { addRoundRect(panel, radius, radius, Path.Direction.CW) }
+        canvas.clipPath(clip)
+        shapePaint.shader = LinearGradient(
+            panel.left, panel.top, panel.right, panel.bottom,
+            intArrayOf(0x2EFFFFFF, 0x0AFFFFFF, Color.TRANSPARENT),
+            floatArrayOf(0f, 0.42f, 0.72f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(panel, shapePaint)
+        shapePaint.shader = null
+        // The lit top edge.
+        shapePaint.color = 0x59FFFFFF
+        canvas.drawRect(
+            panel.left + radius * 0.6f, panel.top,
+            panel.right - radius * 0.6f, panel.top + (unit * 0.0028f).coerceAtLeast(1.5f),
+            shapePaint,
+        )
+        canvas.restore()
+    }
+
+    /**
+     * The sleeve inside the card, centre-cropped and filtered, so a large
+     * cover stays sharp at the size it is drawn. The bitmap is loaded at
+     * card resolution (see [loadLyricVideoCover]); it is never stretched
+     * across the frame as a backdrop.
+     */
+    private fun drawCoverArtwork(canvas: Canvas, x: Float, y: Float, size: Float) {
+        val bounds = RectF(x, y, x + size, y + size)
+        val radius = size * 0.10f
+        val cover = coverBitmap
+        if (cover == null || cover.width <= 0 || cover.height <= 0) {
+            shapePaint.style = Paint.Style.FILL
+            shapePaint.color = ColorUtils.setAlphaComponent(accent, 200)
+            canvas.drawRoundRect(bounds, radius, radius, shapePaint)
+            return
+        }
+        val side = min(cover.width, cover.height)
+        val src = Rect(
+            (cover.width - side) / 2, (cover.height - side) / 2,
+            (cover.width + side) / 2, (cover.height + side) / 2,
+        )
+        canvas.save()
+        val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+        canvas.clipPath(clip)
+        canvas.drawBitmap(cover, src, bounds, bitmapPaint)
+        canvas.restore()
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (unit * 0.0018f).coerceAtLeast(1f)
+        shapePaint.color = 0x2EFFFFFF
+        canvas.drawRoundRect(bounds, radius, radius, shapePaint)
         shapePaint.style = Paint.Style.FILL
     }
 
@@ -884,10 +1086,53 @@ internal class LyricVideoPainter(
 
     // ── Background ───────────────────────────────────────────────────────────
 
-    private fun renderBase(cover: Bitmap?): Bitmap {
+    /**
+     * The ground outside the card: colour only, never the sleeve bitmap.
+     * Stretching a small cover across the frame is what made the old
+     * backdrop look blocky and banded; the sleeve now lives large and
+     * sharp inside the card, and the ground is its dominant colours, a
+     * picked colour, or the theme's plain ground.
+     */
+    private fun renderBase(): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         when (options.background) {
+            LyricVideoBackground.GLASS -> {
+                // Deep (or pale) dominant colour with soft pools of the
+                // rest of the palette glowing through the glass card.
+                canvas.drawColor(tuned(palette.first(), dark = darkTheme, deep = true))
+                drawPalettePools(canvas, alpha = if (darkTheme) 165 else 120)
+                drawVignette(canvas)
+            }
+            LyricVideoBackground.DOMINANT -> {
+                val dominant = tuned(palette.first(), dark = darkTheme, deep = false)
+                shapePaint.shader = LinearGradient(
+                    0f, 0f, 0f, height.toFloat(),
+                    intArrayOf(
+                        dominant,
+                        ColorUtils.blendARGB(dominant, Color.BLACK, if (darkTheme) 0.34f else 0.10f),
+                    ),
+                    null, Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shapePaint)
+                shapePaint.shader = null
+                drawVignette(canvas)
+            }
+            LyricVideoBackground.CUSTOM -> {
+                // The picked colour as picked, falling to a deeper shade
+                // of itself at the foot.
+                shapePaint.shader = LinearGradient(
+                    0f, 0f, width.toFloat(), height.toFloat(),
+                    intArrayOf(
+                        options.customColor,
+                        ColorUtils.blendARGB(options.customColor, Color.BLACK, 0.30f),
+                    ),
+                    null, Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shapePaint)
+                shapePaint.shader = null
+                drawVignette(canvas)
+            }
             LyricVideoBackground.PLAIN -> {
                 canvas.drawColor(if (darkTheme) 0xFF0B0B0D.toInt() else 0xFFF4F4F6.toInt())
                 // A whisper of the sleeve's accent at the foot, so plain is
@@ -899,20 +1144,48 @@ internal class LyricVideoPainter(
                 shapePaint.shader = null
             }
             LyricVideoBackground.GRADIENT -> drawGradient(canvas)
-            LyricVideoBackground.BLUR -> {
-                drawBlurredCover(canvas, cover)
-                canvas.drawColor(0x8C000000.toInt())
-            }
-            LyricVideoBackground.GLASS -> {
-                if (cover != null) {
-                    drawBlurredCover(canvas, cover)
-                    canvas.drawColor(0x73000000)
-                } else {
-                    drawGradient(canvas)
-                }
-            }
         }
         return bitmap
+    }
+
+    /** [colour] at a lightness that reads as a ground in the theme. */
+    private fun tuned(colour: Int, dark: Boolean, deep: Boolean): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(colour, hsl)
+        hsl[1] = hsl[1].coerceIn(0.28f, 0.85f)
+        hsl[2] = when {
+            dark && deep -> hsl[2].coerceIn(0.07f, 0.16f)
+            dark -> hsl[2].coerceIn(0.14f, 0.26f)
+            deep -> hsl[2].coerceIn(0.84f, 0.92f)
+            else -> hsl[2].coerceIn(0.78f, 0.88f)
+        }
+        return ColorUtils.HSLToColor(hsl)
+    }
+
+    /** Soft pools of the palette colours, for the liquid glass ground. */
+    private fun drawPalettePools(canvas: Canvas, alpha: Int) {
+        val anchors = listOf(0.16f to 0.12f, 0.88f to 0.30f, 0.24f to 0.88f, 0.84f to 0.92f)
+        anchors.forEachIndexed { index, (fx, fy) ->
+            val colour = tuned(palette[index % palette.size], dark = darkTheme, deep = false)
+            shapePaint.shader = RadialGradient(
+                width * fx, height * fy, unit * 0.78f,
+                intArrayOf(ColorUtils.setAlphaComponent(colour, alpha), Color.TRANSPARENT),
+                null, Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(width * fx, height * fy, unit * 0.78f, shapePaint)
+        }
+        shapePaint.shader = null
+    }
+
+    /** A gentle darkening at the foot, where the watermark sits. */
+    private fun drawVignette(canvas: Canvas) {
+        shapePaint.shader = LinearGradient(
+            0f, height * 0.72f, 0f, height.toFloat(),
+            intArrayOf(Color.TRANSPARENT, 0x38000000),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shapePaint)
+        shapePaint.shader = null
     }
 
     private fun drawGradient(canvas: Canvas) {
@@ -926,45 +1199,13 @@ internal class LyricVideoPainter(
             intArrayOf(colours[0], colours[2], colours[1]), null, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shapePaint)
         shapePaint.shader = null
-        // Two soft pools of the remaining palette colours, as the player's
-        // backdrop does, so the gradient has somewhere for the eye to rest.
-        val anchors = listOf(0.18f to 0.14f, 0.86f to 0.82f)
-        anchors.forEachIndexed { index, (fx, fy) ->
-            val colour = colours[(index + 1) % colours.size]
-            shapePaint.shader = RadialGradient(width * fx, height * fy, unit * 0.85f,
-                intArrayOf(ColorUtils.setAlphaComponent(colour, 150), Color.TRANSPARENT),
-                null, Shader.TileMode.CLAMP)
-            canvas.drawCircle(width * fx, height * fy, unit * 0.85f, shapePaint)
-        }
-        shapePaint.shader = null
-    }
-
-    /**
-     * The sleeve blurred by being shrunk to a thumbnail and stretched back:
-     * the same picture a heavy Gaussian gives, at a fraction of the cost, and
-     * rendered once into the base rather than per frame.
-     */
-    private fun drawBlurredCover(canvas: Canvas, cover: Bitmap?) {
-        if (cover == null) {
-            drawGradient(canvas)
-            return
-        }
-        val side = min(cover.width, cover.height)
-        val crop = Bitmap.createBitmap(cover, (cover.width - side) / 2,
-            (cover.height - side) / 2, side, side)
-        val tiny = Bitmap.createScaledBitmap(crop, 40, 40, true)
-        // Centre-crop the square thumbnail to the frame's shape.
-        val scale = maxOf(width / 40f, height / 40f)
-        val drawnW = 40f * scale
-        val drawnH = 40f * scale
-        val dest = RectF((width - drawnW) / 2f, (height - drawnH) / 2f,
-            (width + drawnW) / 2f, (height + drawnH) / 2f)
-        canvas.drawBitmap(tiny, Rect(0, 0, 40, 40), dest, bitmapPaint)
+        drawPalettePools(canvas, alpha = 130)
     }
 
     private companion object {
         const val LINE_HEIGHT = 1.28f
         const val DIM_ALPHA = 0.44f
+        const val LYRICS_WINDOW_LINES = 7
     }
 }
 
@@ -1026,6 +1267,30 @@ internal suspend fun lyricVideoPainter(
     cover: Bitmap? = null,
     coverLoaded: Boolean = false,
 ): LyricVideoPainter = withContext(Dispatchers.Default) {
-    val sleeve = if (coverLoaded) cover else request.artworkUrl?.let { loadBitmap(context, it) }
+    val sleeve = if (coverLoaded) cover else request.artworkUrl?.let {
+        loadLyricVideoCover(context, it)
+    }
     LyricVideoPainter(context, request, lines, options, darkTheme, sleeve, segments)
 }
+
+/**
+ * The sleeve at card resolution for the lyric video: the artwork is drawn
+ * large inside the card, so it is asked for at 1200px rather than the
+ * share card's 480, and the smaller load is only the fallback when the
+ * large rendition cannot be had. Preview and export share this bitmap,
+ * so they cannot disagree about the sleeve either.
+ */
+internal suspend fun loadLyricVideoCover(context: Context, url: String): Bitmap? {
+    val large = runCatching {
+        val request = ImageRequest.Builder(context)
+            .data(url.artworkAt(COVER_PX) ?: url)
+            .allowHardware(false)
+            .build()
+        (SingletonImageLoader.get(context).execute(request) as? SuccessResult)
+            ?.image?.toBitmap()
+    }.getOrNull()
+    return large ?: loadBitmap(context, url)
+}
+
+/** The sleeve size asked for: large enough for the card at 1080p. */
+private const val COVER_PX = 1200

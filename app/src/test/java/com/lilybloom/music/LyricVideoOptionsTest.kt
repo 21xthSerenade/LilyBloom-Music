@@ -2,7 +2,12 @@ package com.lilybloom.music
 
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricWord
+import com.lilybloom.music.ui.lyricvideo.LyricVideoBackground
+import com.lilybloom.music.ui.lyricvideo.LyricVideoDuration
+import com.lilybloom.music.ui.lyricvideo.LyricVideoFrameRate
 import com.lilybloom.music.ui.lyricvideo.LyricVideoOptions
+import com.lilybloom.music.ui.lyricvideo.lyricVideoTimeline
+import com.lilybloom.music.ui.lyricvideo.songDurationMs
 import com.lilybloom.music.ui.lyricvideo.LyricVideoQuality
 import com.lilybloom.music.ui.lyricvideo.LyricVideoRatio
 import com.lilybloom.music.ui.lyricvideo.LyricVideoStyle
@@ -95,5 +100,79 @@ class LyricVideoOptionsTest {
         assertEquals(0, activeLineIndex(lines, 0L))
         assertEquals(1, activeLineIndex(lines, 5_000L))
         assertEquals(2, activeLineIndex(lines, 60_000L))
+    }
+
+    private fun passage(): List<LyricsShareLine> =
+        listOf(0L, 4_000L, 8_000L).mapIndexed { index, start ->
+            LyricsShareLine(
+                text = "line $index", subText = null,
+                startMs = start, endMs = start + 4_000L,
+            )
+        }
+
+    @Test fun fixedDurationTrimsThePassage() {
+        val timeline = lyricVideoTimeline(passage(), targetDurationMs = 10_000L)
+        assertEquals(10_000L, timeline?.durationMs)
+        assertEquals(listOf(0L to 10_000L), timeline?.segments)
+    }
+
+    @Test fun fixedDurationHoldsTheLastLineWhileTheSongPlaysOn() {
+        val timeline = lyricVideoTimeline(
+            passage(), targetDurationMs = 30_000L, songDurationMs = 180_000L,
+        )
+        assertEquals(30_000L, timeline?.durationMs)
+        assertEquals(30_000L, timeline?.segments?.last()?.second)
+    }
+
+    @Test fun holdingStopsAtTheSongsOwnEnd() {
+        val timeline = lyricVideoTimeline(
+            passage(), targetDurationMs = 600_000L, songDurationMs = 20_000L,
+        )
+        assertEquals(20_000L, timeline?.durationMs)
+    }
+
+    @Test fun autoDurationIsThePassageAsSungWithNoCap() {
+        val long = (0 until 60).map { index ->
+            LyricsShareLine(
+                text = "line $index", subText = null,
+                startMs = index * 4_000L, endMs = index * 4_000L + 4_000L,
+            )
+        }
+        // Four minutes of picked lines: past the share card's safety stop,
+        // and the lyric video keeps all of it.
+        assertEquals(240_000L, lyricVideoTimeline(long, targetDurationMs = null)?.durationMs)
+    }
+
+    @Test fun durationAndFrameRateChoicesAreUngated() {
+        assertEquals(
+            listOf(24, 30, 60, 90, 120),
+            LyricVideoFrameRate.entries.map { it.fps },
+        )
+        assertEquals(10_000L, LyricVideoOptions(duration = LyricVideoDuration.S10).targetDurationMs)
+        assertEquals(15_000L, LyricVideoOptions(duration = LyricVideoDuration.S15).targetDurationMs)
+        assertEquals(30_000L, LyricVideoOptions(duration = LyricVideoDuration.S30).targetDurationMs)
+        // A custom length has no upper limit.
+        assertEquals(
+            3_600_000L,
+            LyricVideoOptions(
+                duration = LyricVideoDuration.CUSTOM, customDurationSeconds = 3600,
+            ).targetDurationMs,
+        )
+        assertEquals(null, LyricVideoOptions().targetDurationMs)
+    }
+
+    @Test fun backgroundsNeverStretchTheSleeve() {
+        // No blurred-cover backdrop: the ground is colour, the sleeve
+        // lives large inside the card.
+        assertTrue(LyricVideoBackground.entries.none { it.name == "BLUR" })
+        assertTrue(LyricVideoBackground.entries.contains(LyricVideoBackground.DOMINANT))
+        assertTrue(LyricVideoBackground.entries.contains(LyricVideoBackground.CUSTOM))
+    }
+
+    @Test fun songDurationParsesStatedLengths() {
+        assertEquals(225_000L, songDurationMs("3:45"))
+        assertEquals(3_723_000L, songDurationMs("1:02:03"))
+        assertEquals(null, songDurationMs(null))
+        assertEquals(null, songDurationMs("live"))
     }
 }

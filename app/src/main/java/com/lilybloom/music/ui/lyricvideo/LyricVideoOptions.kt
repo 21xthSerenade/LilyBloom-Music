@@ -1,6 +1,9 @@
 package com.lilybloom.music.ui.lyricvideo
 
+import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
+import com.lilybloom.music.ui.player.ShareTimeline
+import com.lilybloom.music.ui.player.shareTimeline
 
 /**
  * The choices a lyric video is made from, gathered in one value so the sheet,
@@ -40,20 +43,98 @@ internal enum class LyricVideoRatio(val widthParts: Int, val heightParts: Int, v
     WIDE(16, 9, "16:9"),
 }
 
-/** What the words sit on. */
+/**
+ * What the card sits on. None of these stretches the sleeve bitmap across
+ * the frame: a small cover upscaled as a backdrop turns blocky and banded,
+ * so the ground outside the card is colour only (the sleeve's own palette,
+ * a colour the listener picked, or the theme's plain ground), and the
+ * sleeve itself is drawn large and sharp inside the card.
+ */
 internal enum class LyricVideoBackground {
-    /** Frosted panel over the sleeve's colours. */
+    /** Liquid glass over the sleeve's dominant colours. */
     GLASS,
+
+    /** The sleeve's dominant colour, flat. */
+    DOMINANT,
+
+    /** A colour the listener picked. */
+    CUSTOM,
 
     /** One flat colour, following the app's light or dark theme. */
     PLAIN,
 
-    /** The sleeve itself, blurred hard and dimmed for legibility. */
-    BLUR,
-
     /** The sleeve's palette as a soft gradient. */
     GRADIENT,
 }
+
+/** How the card or panel the words sit in is surfaced. */
+internal enum class LyricVideoCardStyle {
+    /** Translucent liquid glass: the ground glows through, edged in light. */
+    GLASS,
+
+    /** An opaque theme surface. */
+    SOLID,
+
+    /** Translucent, tinted with the sleeve's accent. */
+    TINTED,
+
+    /** Nearly clear, held by its outline alone. */
+    OUTLINE,
+}
+
+/** How the word being sung is staged. */
+internal enum class LyricVideoEffect {
+    /** Lit in the accent, nothing more. */
+    NONE,
+
+    /** Lit in the accent with a soft glow and a small lift. */
+    GLOW,
+
+    /** Swept across in the accent as it is sung, karaoke style. */
+    KARAOKE,
+
+    /** The sung line rides a gentle wave. */
+    WAVE,
+
+    /** The sung word swells as it lands. */
+    PULSE,
+}
+
+/**
+ * How long the finished video runs. [AUTO] is the picked passage as sung;
+ * the fixed lengths and [CUSTOM] trim a longer passage or hold the last
+ * line while the song plays on under it. There is no upper limit on a
+ * custom length; the song itself is the only end there is.
+ */
+internal enum class LyricVideoDuration(val seconds: Int?) {
+    AUTO(null),
+    S10(10),
+    S15(15),
+    S30(30),
+    CUSTOM(null),
+}
+
+/** Export frame rates. Every rate is offered to everyone; none is gated. */
+internal enum class LyricVideoFrameRate(val fps: Int) {
+    FPS24(24),
+    FPS30(30),
+    FPS60(60),
+    FPS90(90),
+    FPS120(120),
+}
+
+/** The custom background colours on offer, as ARGB. */
+internal val LYRIC_VIDEO_CUSTOM_COLORS: List<Int> = listOf(
+    0xFF0F766E.toInt(), // teal
+    0xFF1D4ED8.toInt(), // blue
+    0xFF6D28D9.toInt(), // violet
+    0xFFBE185D.toInt(), // pink
+    0xFFB91C1C.toInt(), // red
+    0xFFB45309.toInt(), // amber
+    0xFF15803D.toInt(), // green
+    0xFF111827.toInt(), // near black
+    0xFFF8FAFC.toInt(), // near white
+)
 
 /** The face the words are set in. All three ship with the app or the system. */
 internal enum class LyricVideoFont {
@@ -86,10 +167,32 @@ internal data class LyricVideoOptions(
     val style: LyricVideoStyle = LyricVideoStyle.FOCUS,
     val ratio: LyricVideoRatio = LyricVideoRatio.STORY,
     val background: LyricVideoBackground = LyricVideoBackground.GLASS,
+    val cardStyle: LyricVideoCardStyle = LyricVideoCardStyle.GLASS,
+    val effect: LyricVideoEffect = LyricVideoEffect.GLOW,
     val font: LyricVideoFont = LyricVideoFont.APP,
     val weight: LyricVideoWeight = LyricVideoWeight.BOLD,
     val quality: LyricVideoQuality = LyricVideoQuality.P1080,
+    val duration: LyricVideoDuration = LyricVideoDuration.AUTO,
+    /** The listener's own length in seconds, when [duration] is CUSTOM. */
+    val customDurationSeconds: Int = 20,
+    val frameRate: LyricVideoFrameRate = LyricVideoFrameRate.FPS60,
+    /** The picked ground colour, when [background] is CUSTOM. ARGB. */
+    val customColor: Int = LYRIC_VIDEO_CUSTOM_COLORS.first(),
 ) {
+    /** The length asked for, or null when the passage sets it. */
+    val targetDurationMs: Long?
+        get() = when (duration) {
+            LyricVideoDuration.AUTO -> null
+            LyricVideoDuration.CUSTOM ->
+                customDurationSeconds.coerceAtLeast(MIN_CUSTOM_SECONDS) * 1000L
+            else -> duration.seconds!! * 1000L
+        }
+
+    /** Encoder bitrate for the quality, scaled with the frame rate. */
+    val bitrate: Int
+        get() = (quality.bitrate.toLong() * frameRate.fps / 60L)
+            .coerceIn(2_000_000L, 40_000_000L).toInt()
+
     /** Frame width in pixels for [quality] (even, as H.264 requires). */
     val width: Int get() = frameSize().first
 
@@ -164,4 +267,64 @@ internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Long): In
         if (positionMs >= start) active = index
     }
     return active
+}
+
+/** The shortest custom length the stepper offers; there is no longest. */
+internal const val MIN_CUSTOM_SECONDS = 3
+
+/** A song's stated length ("3:45", "1:02:03") in milliseconds, or null. */
+internal fun songDurationMs(durationText: String?): Long? {
+    val parts = durationText?.trim()?.split(':')?.map { it.toLongOrNull() ?: return null }
+        ?: return null
+    if (parts.isEmpty() || parts.size > 3 || parts.any { it < 0L }) return null
+    return parts.fold(0L) { total, part -> total * 60L + part } * 1000L
+}
+
+/**
+ * The picked passage on the video's clock, at the length asked for.
+ *
+ * The share timeline's own three-minute safety stop does not apply here: a
+ * lyric video is as long as its picked lines (or its custom length) say,
+ * with no cap. A fixed length shorter than the passage trims the stretches
+ * that play; a longer one holds the last line while the song plays on
+ * under it, stopping at the song's own end when that is known, so the
+ * audio cut never asks past the track. Null when the lines carry no
+ * timing, exactly as [shareTimeline] leaves unsynced lyrics.
+ */
+internal fun lyricVideoTimeline(
+    lines: List<LyricsShareLine>,
+    targetDurationMs: Long?,
+    songDurationMs: Long? = null,
+): ShareTimeline? {
+    val timeline = shareTimeline(lines, maxMs = Long.MAX_VALUE / 4L) ?: return null
+    if (targetDurationMs == null || targetDurationMs == timeline.durationMs) return timeline
+    if (targetDurationMs < timeline.durationMs) {
+        val segments = mutableListOf<Pair<Long, Long>>()
+        var left = targetDurationMs
+        for ((start, end) in timeline.segments) {
+            if (left <= 0L) break
+            val kept = minOf(end - start, left)
+            if (kept > 0L) segments += start to (start + kept)
+            left -= kept
+        }
+        val limitUs = targetDurationMs * 1000L
+        val windows = timeline.windows.mapNotNull { window ->
+            if (window.fromUs >= limitUs) null
+            else LineWindow(window.line, window.fromUs, minOf(window.toUs, limitUs))
+        }
+        return ShareTimeline(segments, windows, targetDurationMs)
+    }
+    val last = timeline.segments.lastOrNull() ?: return timeline
+    val room = songDurationMs?.let { (it - last.second).coerceAtLeast(0L) }
+    val extension = minOf(targetDurationMs - timeline.durationMs, room ?: Long.MAX_VALUE)
+    if (extension <= 0L) return timeline
+    val segments = timeline.segments.dropLast(1) + (last.first to last.second + extension)
+    val windows = timeline.windows.mapIndexed { index, window ->
+        if (index == timeline.windows.lastIndex) {
+            LineWindow(window.line, window.fromUs, window.toUs + extension * 1000L)
+        } else {
+            window
+        }
+    }
+    return ShareTimeline(segments, windows, timeline.durationMs + extension)
 }
