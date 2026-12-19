@@ -1,6 +1,8 @@
 package com.lilybloom.music
 
 import coil3.network.HttpException
+import coil3.network.NetworkHeaders
+import coil3.network.NetworkResponse
 import com.lilybloom.music.data.MAX_RETRIES
 import com.lilybloom.music.data.RetryBudget
 import com.lilybloom.music.data.thumbnailRetryDelayMs
@@ -8,9 +10,6 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,15 +26,15 @@ class ThumbnailRetryTest {
 
     private val url = "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg"
 
-    private fun http(code: Int, retryAfter: String? = null): HttpException {
-        val builder = Response.Builder()
-            .request(Request.Builder().url(url).build())
-            .protocol(Protocol.HTTP_1_1)
-            .code(code)
-            .message("test")
-        if (retryAfter != null) builder.header("Retry-After", retryAfter)
-        return HttpException(builder.build())
-    }
+    private fun http(code: Int, retryAfter: String? = null): HttpException =
+        HttpException(
+            NetworkResponse(
+                code = code,
+                headers = NetworkHeaders.Builder()
+                    .apply { if (retryAfter != null) add("Retry-After", retryAfter) }
+                    .build(),
+            ),
+        )
 
     @Test
     fun `a dropped connection is retried with a growing wait`() {

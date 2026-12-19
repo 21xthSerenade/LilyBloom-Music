@@ -80,7 +80,9 @@ internal fun thumbnailRetryDelayMs(attempt: Int, throwable: Throwable, url: Stri
     val retryAfterMs = when (throwable) {
         is HttpException -> {
             if (throwable.response.code !in RETRYABLE_HTTP_CODES) return null
-            throwable.response.header("Retry-After")?.toLongOrNull()
+            throwable.response.headers.asMap().entries
+                .firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }
+                ?.value?.firstOrNull()?.toLongOrNull()
                 ?.times(1_000L)
                 ?.coerceIn(0L, MAX_RETRY_AFTER_MS)
         }
