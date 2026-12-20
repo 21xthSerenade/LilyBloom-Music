@@ -28,7 +28,7 @@ class PosterArrangementsTest {
     }
 
     @Test
-    fun applyingKeepsStyleAnd3dTurnPerCard() {
+    fun applyingKeepsStyleAndSetsThePreset3dTurn() {
         val existing = mapOf(
             "a" to PosterCardTransform(style = PosterCardStyle.GLASS, tilt3d = 18f),
             "b" to PosterCardTransform(style = PosterCardStyle.OUTLINE, tilt3d = -12f),
@@ -40,10 +40,13 @@ class PosterArrangementsTest {
             anchorX = 0.5f,
             anchorY = 0.47f,
         )
+        // Style is the card's own and survives; the 3D turn is the
+        // preset's star effect and lands over the earlier edit.
         assertEquals(PosterCardStyle.GLASS, applied.getValue("a").style)
-        assertEquals(18f, applied.getValue("a").tilt3d, 0.001f)
         assertEquals(PosterCardStyle.OUTLINE, applied.getValue("b").style)
-        assertEquals(-12f, applied.getValue("b").tilt3d, 0.001f)
+        val places = PosterArrangement.GRID.slots(2)
+        assertEquals(places[0].tilt3d, applied.getValue("a").tilt3d, 0.001f)
+        assertEquals(places[1].tilt3d, applied.getValue("b").tilt3d, 0.001f)
     }
 
     @Test

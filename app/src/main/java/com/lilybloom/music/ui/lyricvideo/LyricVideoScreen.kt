@@ -166,7 +166,8 @@ internal fun LyricVideoScreen(
                     initialCover = cover,
                     coverPreloaded = true,
                     onFirstFrameReady = { studioReady = true },
-                    modifier = Modifier.fillMaxSize().padding(contentPadding),
+                    contentPadding = contentPadding,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

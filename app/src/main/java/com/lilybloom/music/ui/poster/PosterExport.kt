@@ -11,6 +11,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -45,6 +46,8 @@ import java.io.OutputStream
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -78,21 +81,63 @@ internal data class PosterExportResult(
 )
 
 private const val SHARE_FOLDER = "shared"
+private const val EXPORT_TAG = "PosterExport"
 
-/** The still poster at the chosen quality, written to the share folder. */
+/**
+ * The last export failure in plain detail: stage, encoder and cause.
+ * Every export path used to swallow its exception into a bare null, so
+ * a failed motion photo, image, GIF and video all read as the same
+ * unexplained error and the real cause was nowhere to be found. The
+ * editor can show this beside its failure message; it is also logged.
+ */
+@Volatile
+private var lastPosterExportError: String? = null
+
+internal fun posterExportLastError(): String? = lastPosterExportError
+
+internal fun recordPosterExportError(detail: String) {
+    lastPosterExportError = detail
+    Log.e(EXPORT_TAG, detail)
+}
+
+private fun clearPosterExportError() {
+    lastPosterExportError = null
+}
+
+/**
+ * The still poster at the chosen quality, written to the share folder.
+ * JPEG at high quality: the poster is opaque, and PNG compression of a
+ * 1080 by 1920 frame took seconds on a weak phone for a file several
+ * times larger, with no progress to show for it. Rendering runs on a
+ * snapshot of the editor's renderer, so the export never races the
+ * preview's per-frame drawing over shared caches.
+ */
 internal suspend fun exportPosterImage(
     context: Context,
     renderer: PosterRenderer,
     ratio: PosterRatio,
     shortSide: Int,
+    onProgress: (Int) -> Unit = {},
 ): PosterExportResult? = withContext(Dispatchers.Default) {
+    clearPosterExportError()
+    onProgress(5)
     runCatching {
         val (w, h) = ratio.size(shortSide)
-        val bitmap = renderer.render(w, h, timeSeconds = 0f)
+        val bitmap = renderer.snapshot().render(w, h, timeSeconds = 0f)
+        onProgress(55)
         val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
-        val file = File(folder, "poster.png")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        PosterExportResult(file, "image/png")
+        val file = File(folder, "poster.jpg")
+        file.outputStream().buffered().use { out ->
+            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)) {
+                "JPEG encode failed"
+            }
+        }
+        check(file.length() > 0L) { "image file is empty" }
+        onProgress(100)
+        PosterExportResult(file, "image/jpeg")
+    }.onFailure { error ->
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        recordPosterExportError("image: ${error.message ?: error.javaClass.simpleName}")
     }.getOrNull()
 }
 
@@ -102,6 +147,12 @@ internal suspend fun exportPosterImage(
  * and 12 frames a second because that is what the format carries well,
  * and the export says so by its size rather than pretending otherwise.
  * The motion photo choice beside it carries the full quality video.
+ *
+ * Frames render into one reused bitmap on a renderer snapshot, the
+ * pixel and index buffers are reused, and the LZW table is a flat
+ * stamped array instead of a hash map rebuilt per frame: the old path
+ * allocated all three per frame and competed with the preview for the
+ * same renderer caches, which read as a slow export that then failed.
  */
 internal suspend fun exportPosterGif(
     context: Context,
@@ -110,36 +161,60 @@ internal suspend fun exportPosterGif(
     durationSeconds: Int,
     onProgress: (Int) -> Unit,
 ): PosterExportResult? = withContext(Dispatchers.Default) {
+    clearPosterExportError()
     runCatching {
         val (w, h) = ratio.size(540)
         val fps = 12
         // A custom duration can be long; count frames in Long so the loop
         // itself never overflows, however long the user asked for.
         val frames = durationSeconds.toLong() * fps
+        require(frames > 0L) { "duration must be positive" }
         val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
         val file = File(folder, "poster.gif")
+        val snapshot = renderer.snapshot()
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         file.outputStream().buffered().use { out ->
             val gif = GifWriter(out, w, h)
             gif.writeHeader()
             var frame = 0L
+            var lastProgress = -1
             while (frame < frames) {
-                val bitmap = renderer.render(w, h, timeSeconds = frame.toFloat() / fps)
+                currentCoroutineContext().ensureActive()
+                snapshot.renderInto(bitmap, timeSeconds = frame.toFloat() / fps)
                 gif.writeFrame(bitmap, delayCentiseconds = 100 / fps)
-                onProgress((((frame + 1) * 100) / frames).toInt())
+                val progress = (((frame + 1) * 100) / frames).toInt()
+                if (progress != lastProgress) {
+                    lastProgress = progress
+                    onProgress(progress)
+                }
                 frame++
             }
             gif.writeTrailer()
         }
+        check(file.length() > 0L) { "GIF file is empty" }
+        onProgress(100)
         PosterExportResult(file, "image/gif")
+    }.onFailure { error ->
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        recordPosterExportError("gif: ${error.message ?: error.javaClass.simpleName}")
     }.getOrNull()
 }
 
 /**
  * The poster as a video. [userVideo] plays behind the cards when given;
- * otherwise the poster's background is held still and the cards and person
- * move over it. [song] supplies the audio from [audioStartMs] unless
- * [silent]; a song whose audio cannot be reached exports silent and says so
- * in the result instead of failing the whole export.
+ * otherwise the poster's own scene is encoded frame by frame through
+ * the hardware MediaCodec encoder on a background thread. [song]
+ * supplies the audio from [audioStartMs] unless [silent]; a song whose
+ * audio cannot be reached exports silent and says so in the result
+ * instead of failing the whole export.
+ *
+ * Failure is classified, not retried blindly. The old path tried every
+ * frame rate, both portrait modes and both audio choices in sequence,
+ * up to twenty full encodes, discarding each error, so a failure that
+ * could never succeed took minutes and still said nothing. Now the
+ * direct encoder steps its rate down only when an encoder refuses a
+ * configuration, the Transformer fallback runs once, and the detail of
+ * the last failure is kept for the editor to show.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal suspend fun exportPosterVideo(
@@ -156,20 +231,88 @@ internal suspend fun exportPosterVideo(
     audioStartMs: Long,
     onProgress: (Int) -> Unit,
 ): PosterExportResult? {
+    clearPosterExportError()
     val (width, height) = ratio.size(shortSide)
-    val durationMs = durationSeconds * 1000L
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, "poster.mp4")
+    val audio = if (!silent && song != null) posterAudioFor(song) else null
+    if (userVideo == null) {
+        try {
+            val direct = encodePosterVideoDirect(
+                context = context,
+                renderer = renderer.snapshot(),
+                width = width,
+                height = height,
+                durationSeconds = durationSeconds,
+                frameRate = frameRate,
+                shortSide = shortSide,
+                audio = audio,
+                audioStartMs = audioStartMs,
+                out = out,
+                onProgress = onProgress,
+            )
+            return PosterExportResult(
+                out, "video/mp4",
+                audioIncluded = direct.audioIncluded || silent || song == null,
+                frameRateUsed = direct.frameRateUsed,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordPosterExportError(
+                "direct encoder: ${e.message ?: e.javaClass.simpleName}; trying fallback",
+            )
+        }
+    }
+    return exportPosterVideoViaTransformer(
+        context, renderer.snapshot(), width, height, shortSide, durationSeconds,
+        frameRate, userVideo, userVideoDurationMs, audio, silent || song == null,
+        audioStartMs, out, onProgress,
+    )
+}
 
-    // The still backdrop is written once; each frame-rate attempt below
-    // builds its own base sequence over it.
+/**
+ * The Transformer path: the user's clip behind the cards, or the
+ * fallback when the direct encoder cannot run on this device. One
+ * attempt with the song, one silent attempt if the audio is what
+ * failed, and a frame rate step-down only on an encoder refusal.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private suspend fun exportPosterVideoViaTransformer(
+    context: Context,
+    renderer: PosterRenderer,
+    width: Int,
+    height: Int,
+    shortSide: Int,
+    durationSeconds: Int,
+    frameRate: Int,
+    userVideo: Uri?,
+    userVideoDurationMs: Long,
+    audio: PosterAudio?,
+    silentExpected: Boolean,
+    audioStartMs: Long,
+    out: File,
+    onProgress: (Int) -> Unit,
+): PosterExportResult? {
+    val durationMs = durationSeconds * 1000L
+    val folder = out.parentFile ?: context.cacheDir
+    // The still backdrop is written once as JPEG, which the decoder
+    // opens far faster than the PNG this used to be.
     val backdropFile: File? = if (userVideo == null) {
         withContext(Dispatchers.IO) {
             runCatching {
-                val file = File(folder, "poster-backdrop.png")
-                val picture = renderer.render(width, height, mode = PosterRenderer.Mode.BACKGROUND)
-                file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val file = File(folder, "poster-backdrop.jpg")
+                val picture = renderer.render(
+                    width, height, mode = PosterRenderer.Mode.BACKGROUND,
+                )
+                file.outputStream().buffered().use { sink ->
+                    check(picture.compress(Bitmap.CompressFormat.JPEG, 92, sink)) {
+                        "backdrop JPEG encode failed"
+                    }
+                }
                 file
+            }.onFailure { error ->
+                recordPosterExportError("backdrop: ${error.message}")
             }.getOrNull()
         } ?: return null
     } else {
@@ -186,7 +329,6 @@ internal suspend fun exportPosterVideo(
             1
         }
         val items = List(repeats) { index ->
-            val start = 0L
             val end = if (index == repeats - 1) {
                 minOf(clipMs, durationMs - userVideoDurationMs * (repeats - 1))
             } else {
@@ -197,7 +339,7 @@ internal suspend fun exportPosterVideo(
                     .setUri(userVideo)
                     .setClippingConfiguration(
                         MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(start)
+                            .setStartPositionMs(0L)
                             .setEndPositionMs(end.coerceAtLeast(1L))
                             .build(),
                     )
@@ -205,16 +347,6 @@ internal suspend fun exportPosterVideo(
             )
                 .setFrameRate(fps)
                 .setRemoveAudio(true)
-                .setEffects(
-                    Effects(
-                        emptyList(),
-                        listOf(
-                            Presentation.createForWidthAndHeight(
-                                width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
-                            ),
-                        ),
-                    ),
-                )
                 .build()
         }
         EditedMediaItemSequence.Builder(items).build()
@@ -222,32 +354,20 @@ internal suspend fun exportPosterVideo(
         val still = EditedMediaItem.Builder(
             MediaItem.Builder()
                 .setUri(Uri.fromFile(backdropFile!!))
-                .setMimeType(MimeTypes.IMAGE_PNG)
+                .setMimeType(MimeTypes.IMAGE_JPEG)
                 .setImageDurationMs(durationMs)
                 .build(),
         )
             .setFrameRate(fps)
-            .setEffects(
-                Effects(
-                    emptyList(),
-                    listOf(
-                        Presentation.createForWidthAndHeight(
-                            width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
-                        ),
-                    ),
-                ),
-            )
             .build()
         EditedMediaItemSequence.Builder(still).build()
     }
 
-    val audio = if (!silent && song != null) posterAudioFor(song) else null
-
-    suspend fun attempt(withAudio: Boolean, fps: Int): Boolean {
+    suspend fun attempt(withAudio: Boolean, fps: Int): TransformOutcome {
         val sequences = mutableListOf(baseSequence(fps))
         var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
         if (withAudio) {
-            val source = audio ?: return false
+            val source = audio ?: return TransformOutcome(false, "no audio source", false)
             val item = EditedMediaItem.Builder(
                 MediaItem.Builder()
                     .setUri(source.uri)
@@ -265,9 +385,10 @@ internal suspend fun exportPosterVideo(
             sequences += EditedMediaItemSequence.Builder(item).build()
             source.factory?.let { songFactory = DefaultMediaSourceFactory(it) }
         }
-        // The overlay, then a final presentation at exactly the picked
-        // ratio, so the encoded frame is the preview's shape whatever the
-        // base sequence was.
+        // One presentation at exactly the picked ratio, after the
+        // overlay. The base sequence used to carry its own presentation
+        // as well, so every frame was scaled twice through the effect
+        // chain before it reached the encoder.
         val composition = Composition.Builder(sequences)
             .setEffects(
                 Effects(
@@ -282,45 +403,47 @@ internal suspend fun exportPosterVideo(
             )
             .build()
         // Portrait frames encoded as portrait, upright in the file itself.
-        // Media3's default stores them landscape with a rotation flag, and
-        // players that ignore the flag show the poster sideways. A device
-        // whose encoder refuses true portrait falls back to that default
-        // rather than failing the export.
-        if (transformPoster(context, composition, songFactory, out, shortSide, fps, true, onProgress)) {
-            return true
-        }
-        return height > width &&
-            transformPoster(context, composition, songFactory, out, shortSide, fps, false, onProgress)
+        // A device whose encoder refuses true portrait falls back to the
+        // rotation-flag default rather than failing the export.
+        val portrait = transformPoster(
+            context, composition, songFactory, out, shortSide, fps, true, onProgress,
+        )
+        if (portrait.success || height <= width || !portrait.encoderRefusal) return portrait
+        return transformPoster(
+            context, composition, songFactory, out, shortSide, fps, false, onProgress,
+        )
     }
 
-    // Every frame rate is offered on every device. When this device's
-    // encoder refuses the requested rate, the export steps down through
-    // the lower rates instead of failing, and the result names the rate
-    // that actually encoded so the editor can say so plainly. The song is
-    // kept through the whole step-down before silence is tried at all.
-    val frameRateAttempts =
-        (listOf(frameRate) + POSTER_FRAME_RATES.filter { it < frameRate }.sortedDescending())
-            .distinct()
-    if (audio != null) {
-        for (fps in frameRateAttempts) {
-            if (attempt(withAudio = true, fps = fps)) {
-                return PosterExportResult(
-                    out, "video/mp4", audioIncluded = true, frameRateUsed = fps,
-                )
-            }
+    var withAudio = audio != null
+    for (fps in posterFrameRateAttempts(frameRate)) {
+        var outcome = attempt(withAudio, fps)
+        if (!outcome.success && withAudio && !outcome.encoderRefusal) {
+            // The audio is what failed; the same rate silent is the one
+            // retry that can change the answer.
+            recordPosterExportError("video audio: ${outcome.error}; exporting silent")
+            withAudio = false
+            outcome = attempt(false, fps)
         }
-    }
-    for (fps in frameRateAttempts) {
-        if (attempt(withAudio = false, fps = fps)) {
+        if (outcome.success) {
             return PosterExportResult(
                 out, "video/mp4",
-                audioIncluded = silent || song == null,
+                audioIncluded = withAudio || silentExpected,
                 frameRateUsed = fps,
             )
         }
+        recordPosterExportError("video at $fps fps: ${outcome.error}")
+        if (!outcome.encoderRefusal) return null
     }
     return null
 }
+
+/** One Transformer run: success, or the failure with its kind. */
+private data class TransformOutcome(
+    val success: Boolean,
+    val error: String?,
+    /** True when an encoder refused, so a lower rate may succeed. */
+    val encoderRefusal: Boolean,
+)
 
 /**
  * The poster as a motion photo, in the Android Motion Photo format 1.0:
@@ -354,9 +477,30 @@ internal suspend fun exportPosterMotionPhoto(
     audioStartMs: Long,
     onProgress: (Int) -> Unit,
 ): PosterExportResult? {
-    // The video first, through the plain video export whole: user clip
-    // behind the cards, song or silence, frame rate step-down and all.
-    // Its progress is mapped onto most of the bar; the wrap is quick.
+    clearPosterExportError()
+    val (width, height) = ratio.size(shortSide)
+    // The still first, on a background thread through a snapshot: one
+    // frame, quick, and a still that cannot render fails before the
+    // long video encode starts instead of after it.
+    onProgress(2)
+    val jpeg = withContext(Dispatchers.Default) {
+        runCatching {
+            val still = stillRenderer.snapshot().render(width, height, timeSeconds = 0f)
+            ByteArrayOutputStream().use { sink ->
+                check(still.compress(Bitmap.CompressFormat.JPEG, 95, sink)) {
+                    "JPEG encode failed"
+                }
+                sink.toByteArray()
+            }
+        }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            recordPosterExportError("motion still: ${error.message}")
+        }.getOrNull()
+    } ?: return null
+    onProgress(8)
+    // The video through the plain video export whole: user clip behind
+    // the cards, song or silence, hardware encoder and all. Its
+    // progress is mapped onto most of the bar; the wrap is quick.
     val video = exportPosterVideo(
         context = context,
         renderer = videoRenderer,
@@ -369,25 +513,20 @@ internal suspend fun exportPosterMotionPhoto(
         song = song,
         silent = silent,
         audioStartMs = audioStartMs,
-    ) { progress -> onProgress((progress * 92) / 100) } ?: return null
+    ) { progress -> onProgress(8 + (progress * 84) / 100) } ?: return null
     return withContext(Dispatchers.IO) {
         runCatching {
-            val (width, height) = ratio.size(shortSide)
-            // The still is the poster's first frame, the very frame the
-            // video opens on, so its presentation timestamp is zero.
-            val still = stillRenderer.render(width, height, timeSeconds = 0f)
-            val jpeg = ByteArrayOutputStream().use { sink ->
-                check(still.compress(Bitmap.CompressFormat.JPEG, 95, sink)) {
-                    "jpeg encode failed"
-                }
-                sink.toByteArray()
-            }
-            val mp4 = video.file.readBytes()
-            check(mp4.isNotEmpty()) { "empty video" }
-            val wrapped = wrapMotionPhoto(jpeg, mp4, presentationTimestampUs = 0L)
+            check(video.file.length() > 0L) { "empty video" }
             val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
             val file = File(folder, "poster.MP.jpg")
-            file.writeBytes(wrapped)
+            // Streamed wrap: the MP4 is copied through a buffer, never
+            // held whole in memory beside a second wrapped copy. A
+            // long or high-rate motion photo used to need both, which
+            // is where weak phones ran out of heap and failed.
+            file.outputStream().buffered().use { out ->
+                writeMotionPhoto(out, jpeg, video.file, presentationTimestampUs = 0L)
+            }
+            check(file.length() > video.file.length()) { "wrapped file is short" }
             // The plain MP4 was only the motion photo's moving half;
             // it does not linger as a second export beside it.
             runCatching { video.file.delete() }
@@ -399,8 +538,66 @@ internal suspend fun exportPosterMotionPhoto(
                 frameRateUsed = video.frameRateUsed,
                 motionPhoto = true,
             )
+        }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            recordPosterExportError("motion wrap: ${error.message}")
         }.getOrNull()
     }
+}
+
+/**
+ * [jpeg] and the MP4 in [mp4File] written to [out] as one motion
+ * photo: the XMP APP1 segment after the start-of-image marker, the
+ * still whole, then the MP4 streamed directly behind its end marker.
+ * The declared video length is the file's exact length.
+ */
+internal fun writeMotionPhoto(
+    out: OutputStream,
+    jpeg: ByteArray,
+    mp4File: File,
+    presentationTimestampUs: Long,
+) {
+    val header = motionPhotoHeader(jpeg, mp4File.length(), presentationTimestampUs)
+    out.write(header)
+    mp4File.inputStream().buffered().use { it.copyTo(out) }
+    out.flush()
+}
+
+/** The JPEG still with its XMP segment, ready for the MP4 to follow. */
+internal fun motionPhotoHeader(
+    jpeg: ByteArray,
+    videoLength: Long,
+    presentationTimestampUs: Long,
+): ByteArray {
+    require(jpeg.size > 4) { "jpeg too small" }
+    require(videoLength > 0L) { "mp4 empty" }
+    require(
+        jpeg[0] == 0xFF.toByte() && jpeg[1] == 0xD8.toByte(),
+    ) { "not a jpeg" }
+    var eoi = -1
+    for (i in jpeg.size - 2 downTo 2) {
+        if (jpeg[i] == 0xFF.toByte() && jpeg[i + 1] == 0xD9.toByte()) {
+            eoi = i
+            break
+        }
+    }
+    require(eoi > 0) { "jpeg has no end marker" }
+    val stillLength = eoi + 2
+    val xmp = motionPhotoXmp(videoLength, presentationTimestampUs)
+        .toByteArray(Charsets.UTF_8)
+    val identifier = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.US_ASCII)
+    val segmentLength = 2 + identifier.size + xmp.size
+    require(segmentLength <= 0xFFFF) { "xmp too large for one APP1 segment" }
+    val out = ByteArrayOutputStream(stillLength + segmentLength + 2)
+    out.write(jpeg, 0, 2)
+    out.write(0xFF)
+    out.write(0xE1)
+    out.write((segmentLength shr 8) and 0xFF)
+    out.write(segmentLength and 0xFF)
+    out.write(identifier)
+    out.write(xmp)
+    out.write(jpeg, 2, stillLength - 2)
+    return out.toByteArray()
 }
 
 /**
@@ -452,38 +649,10 @@ internal fun wrapMotionPhoto(
     mp4: ByteArray,
     presentationTimestampUs: Long,
 ): ByteArray {
-    require(jpeg.size > 4) { "jpeg too small" }
     require(mp4.isNotEmpty()) { "mp4 empty" }
-    require(
-        jpeg[0] == 0xFF.toByte() && jpeg[1] == 0xD8.toByte(),
-    ) { "not a jpeg" }
-    // The end-of-image marker: the last FF D9 in the file. Entropy data
-    // stuffs a zero after every FF, so no earlier pair can be mistaken
-    // for it inside the scan.
-    var eoi = -1
-    for (i in jpeg.size - 2 downTo 2) {
-        if (jpeg[i] == 0xFF.toByte() && jpeg[i + 1] == 0xD9.toByte()) {
-            eoi = i
-            break
-        }
-    }
-    require(eoi > 0) { "jpeg has no end marker" }
-    val stillLength = eoi + 2
-    val xmp = motionPhotoXmp(mp4.size.toLong(), presentationTimestampUs)
-        .toByteArray(Charsets.UTF_8)
-    val identifier = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.US_ASCII)
-    // Segment length counts its own two bytes and must fit a JPEG APP1.
-    val segmentLength = 2 + identifier.size + xmp.size
-    require(segmentLength <= 0xFFFF) { "xmp too large for one APP1 segment" }
-    val out = ByteArrayOutputStream(stillLength + segmentLength + 2 + mp4.size)
-    out.write(jpeg, 0, 2)
-    out.write(0xFF)
-    out.write(0xE1)
-    out.write((segmentLength shr 8) and 0xFF)
-    out.write(segmentLength and 0xFF)
-    out.write(identifier)
-    out.write(xmp)
-    out.write(jpeg, 2, stillLength - 2)
+    val header = motionPhotoHeader(jpeg, mp4.size.toLong(), presentationTimestampUs)
+    val out = ByteArrayOutputStream(header.size + mp4.size)
+    out.write(header)
     out.write(mp4)
     return out.toByteArray()
 }
@@ -555,6 +724,50 @@ private class PosterRoutingSourceFactory(
         else plain.createMediaSource(mediaItem)
 }
 
+/**
+ * The song's chosen stretch as an AAC file, cut through the same
+ * source chain the video export reads, for the direct encoder to
+ * remux beside its video. True only when a non-empty file stands.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal suspend fun transformPosterAudio(
+    context: Context,
+    audio: PosterAudio,
+    audioStartMs: Long,
+    durationMs: Long,
+    out: File,
+    onProgress: (Int) -> Unit,
+): Boolean {
+    val item = EditedMediaItem.Builder(
+        MediaItem.Builder()
+            .setUri(audio.uri)
+            .setTag(PosterSongAudio)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(audioStartMs)
+                    .setEndPositionMs(audioStartMs + durationMs)
+                    .build(),
+            )
+            .build(),
+    )
+        .setRemoveVideo(true)
+        .build()
+    val composition = Composition.Builder(
+        listOf(EditedMediaItemSequence.Builder(item).build()),
+    ).build()
+    val songFactory: MediaSource.Factory = audio.factory
+        ?.let { DefaultMediaSourceFactory(it) }
+        ?: DefaultMediaSourceFactory(context)
+    val outcome = transformPoster(
+        context, composition, songFactory, out, 720, 30, true, onProgress,
+    )
+    if (!outcome.success) {
+        recordPosterExportError("audio cut: ${outcome.error}")
+        return false
+    }
+    return out.length() > 0L
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 private suspend fun transformPoster(
     context: Context,
@@ -565,7 +778,7 @@ private suspend fun transformPoster(
     frameRate: Int,
     portraitEncoding: Boolean,
     onProgress: (Int) -> Unit,
-): Boolean = withContext(Dispatchers.Main) {
+): TransformOutcome = withContext(Dispatchers.Main) {
     suspendCancellableCoroutine { continuation ->
         val progressHolder = ProgressHolder()
         val handler = Handler(Looper.getMainLooper())
@@ -603,6 +816,9 @@ private suspend fun transformPoster(
             )
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(context)
+                    // Encoder fallback on, so a refused format steps to
+                    // one the device accepts instead of failing whole.
+                    .setEnableFallback(true)
                     .setRequestedVideoEncoderSettings(
                         VideoEncoderSettings.Builder()
                             // The bitrate follows the frame rate, so a
@@ -620,7 +836,9 @@ private suspend fun transformPoster(
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     handler.removeCallbacks(progressRunnable)
                     onProgress(100)
-                    if (continuation.isActive) continuation.resume(true)
+                    if (continuation.isActive) {
+                        continuation.resume(TransformOutcome(true, null, false))
+                    }
                 }
 
                 override fun onError(
@@ -629,7 +847,27 @@ private suspend fun transformPoster(
                     exportException: ExportException,
                 ) {
                     handler.removeCallbacks(progressRunnable)
-                    if (continuation.isActive) continuation.resume(false)
+                    if (continuation.isActive) {
+                        // The error code and cause are the difference
+                        // between an encoder refusal a lower rate can
+                        // fix and a source failure it cannot; both are
+                        // kept instead of discarded into a bare false.
+                        val detail = buildString {
+                            append("code ")
+                            append(exportException.errorCode)
+                            exportException.message?.let { append(": ").append(it) }
+                            exportException.cause?.message?.let {
+                                append(" (").append(it).append(')')
+                            }
+                        }
+                        val encoderRefusal =
+                            exportException.errorCode == ExportException.ERROR_CODE_ENCODER_INIT_FAILED ||
+                                exportException.errorCode == ExportException.ERROR_CODE_ENCODING_FAILED ||
+                                exportException.errorCode == ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED
+                        continuation.resume(
+                            TransformOutcome(false, detail, encoderRefusal),
+                        )
+                    }
                 }
             })
             .build()
@@ -662,8 +900,18 @@ internal suspend fun savePosterToGallery(
         }
         // A motion photo keeps the MP filename pattern the format
         // specification asks writers for; readers may ignore the
-        // appended video when the name does not carry it.
-        val stem = "lilybloom-poster-${label.replace(' ', '-').lowercase(Locale.ROOT)}"
+        // appended video when the name does not carry it. The label is
+        // a song title, so anything a filename cannot carry is folded
+        // away, and a timestamp keeps a second save of the same poster
+        // from colliding with the first in the same folder, which some
+        // gallery providers refuse outright.
+        val cleanLabel = label.lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+            .take(48)
+            .ifEmpty { "poster" }
+        val stamp = System.currentTimeMillis()
+        val stem = "lilybloom-poster-$cleanLabel-$stamp"
         val name = if (result.motionPhoto) "${stem}MP.$extension" else "$stem.$extension"
         val collection = if (isVideo) {
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -699,11 +947,16 @@ internal suspend fun savePosterToGallery(
             throw e
         }
         true
+    }.onFailure { error ->
+        recordPosterExportError("save to gallery: ${error.message ?: error.javaClass.simpleName}")
     }.getOrDefault(false)
 }
 
 private fun posterShareUri(context: Context, result: PosterExportResult): Uri? = runCatching {
+    check(result.file.exists() && result.file.length() > 0L) { "export file is missing" }
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", result.file)
+}.onFailure { error ->
+    recordPosterExportError("share: ${error.message ?: error.javaClass.simpleName}")
 }.getOrNull()
 
 /** The system share sheet, for any app that takes the poster's type. */
@@ -755,6 +1008,11 @@ private class GifWriter(
     private val width: Int,
     private val height: Int,
 ) {
+    // Held across frames: a fresh pixel array, index array and hash
+    // table per frame was most of the GIF export's allocation churn.
+    private val pixels = IntArray(width * height)
+    private val indices = ByteArray(width * height)
+    private val lzw = GifLzw()
     fun writeHeader() {
         out.write("GIF89a".toByteArray(Charsets.US_ASCII))
         writeShort(width)
@@ -797,9 +1055,7 @@ private class GifWriter(
         writeShort(width)
         writeShort(height)
         out.write(0)
-        val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val indices = ByteArray(pixels.size)
         for (i in pixels.indices) {
             val colour = pixels[i]
             indices[i] = (((Color.red(colour) shr 5) shl 5) or
@@ -807,7 +1063,7 @@ private class GifWriter(
                 (Color.blue(colour) shr 6)).toByte()
         }
         out.write(8) // LZW minimum code size
-        val compressed = lzwCompress(indices)
+        val compressed = lzw.compress(indices)
         var offset = 0
         while (offset < compressed.size) {
             val block = minOf(255, compressed.size - offset)
@@ -828,16 +1084,33 @@ private class GifWriter(
         out.write((value shr 8) and 0xFF)
     }
 
-    private fun lzwCompress(indices: ByteArray): ByteArray {
+}
+
+/**
+ * GIF LZW over 3-3-2 indices. The dictionary is a flat array indexed
+ * by (prefix, next) with a generation stamp per entry, so clearing it
+ * between frames is one increment instead of a hash map rebuilt from
+ * empty: at 540 by 960 and twelve frames a second the map was the
+ * export's main cost after rendering itself.
+ */
+internal class GifLzw {
+    private val table = IntArray(4096 * 256)
+    private val stamps = IntArray(4096 * 256)
+    private var generation = 0
+
+    fun compress(indices: ByteArray): ByteArray {
         val clearCode = 256
         val endCode = 257
-        val output = ByteArrayOutputStream()
+        val output = ByteArrayOutputStream(indices.size / 2 + 64)
         var bitBuffer = 0
         var bitCount = 0
         var codeSize = 9
         var nextCode = 258
-        val table = HashMap<Int, Int>()
-
+        generation++
+        if (generation == Int.MAX_VALUE) {
+            stamps.fill(0)
+            generation = 1
+        }
         fun emit(code: Int) {
             bitBuffer = bitBuffer or (code shl bitCount)
             bitCount += codeSize
@@ -847,7 +1120,6 @@ private class GifWriter(
                 bitCount -= 8
             }
         }
-
         emit(clearCode)
         if (indices.isEmpty()) {
             emit(endCode)
@@ -856,17 +1128,17 @@ private class GifWriter(
             for (i in 1 until indices.size) {
                 val next = indices[i].toInt() and 0xFF
                 val key = (prefix shl 8) or next
-                val existing = table[key]
-                if (existing != null) {
-                    prefix = existing
+                if (stamps[key] == generation) {
+                    prefix = table[key]
                 } else {
                     emit(prefix)
                     if (nextCode < 4096) {
+                        stamps[key] = generation
                         table[key] = nextCode++
                         if (nextCode > (1 shl codeSize) && codeSize < 12) codeSize++
                     } else {
                         emit(clearCode)
-                        table.clear()
+                        generation++
                         codeSize = 9
                         nextCode = 258
                     }

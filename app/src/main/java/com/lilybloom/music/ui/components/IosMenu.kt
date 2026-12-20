@@ -17,6 +17,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -65,6 +71,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -127,6 +134,129 @@ private val LightMenu = IosMenuColors(
     separator = Color.Black.copy(alpha = 0.09f),
     pressed = Color.Black.copy(alpha = 0.07f),
 )
+
+
+/**
+ * The rows of one open menu, registered by window bounds, so a finger
+ * that presses, holds and drags can highlight the row it slides onto and
+ * pick it on release — the iOS menu gesture, whether the finger started
+ * on the ⋮ that opened the menu (see [MenuAnchor]'s drag session) or on
+ * a row of the already-open panel. Plain taps never touch this: they
+ * land through each row's own click as before.
+ */
+internal class MenuDragRegistry {
+    class Entry(
+        val bounds: () -> Rect?,
+        val onClick: () -> (() -> Unit)?,
+        val enabled: () -> Boolean,
+    )
+
+    val entries = mutableMapOf<Any, Entry>()
+    val highlighted = mutableStateOf<Any?>(null)
+
+    private fun entryAt(position: Offset): Map.Entry<Any, Entry>? =
+        entries.entries.firstOrNull { (_, entry) ->
+            entry.enabled() && entry.onClick() != null &&
+                entry.bounds()?.contains(position) == true
+        }
+
+    fun highlightAt(position: Offset) {
+        highlighted.value = entryAt(position)?.key
+    }
+
+    /** Picks the row under [position]; true when one was picked. */
+    fun selectAt(position: Offset): Boolean {
+        val entry = entryAt(position) ?: return false
+        highlighted.value = null
+        entry.value.onClick()?.invoke()
+        return true
+    }
+}
+
+internal val LocalMenuDragRegistry = compositionLocalOf<MenuDragRegistry?> { null }
+
+/** One row's registration with the open menu's [MenuDragRegistry]. */
+internal class MenuDragTargetState {
+    val id = Any()
+    var bounds: Rect? = null
+}
+
+@Composable
+internal fun rememberMenuDragTarget(
+    onClick: (() -> Unit)?,
+    enabled: Boolean,
+): Pair<MenuDragRegistry?, MenuDragTargetState?> {
+    val registry = LocalMenuDragRegistry.current
+    val state = remember { MenuDragTargetState() }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentEnabled by rememberUpdatedState(enabled)
+    DisposableEffect(registry, state) {
+        registry?.entries?.put(
+            state.id,
+            MenuDragRegistry.Entry(
+                bounds = { state.bounds },
+                onClick = { currentOnClick },
+                enabled = { currentEnabled },
+            ),
+        )
+        onDispose {
+            registry?.entries?.remove(state.id)
+            if (registry?.highlighted?.value == state.id) {
+                registry.highlighted.value = null
+            }
+        }
+    }
+    return registry to state.takeIf { registry != null }
+}
+
+/**
+ * Press-hold-drag on a menu row: nothing is consumed until the finger
+ * travels past the touch slop, so a tap (and a trailing switch) behaves
+ * exactly as before; past it, the highlight follows the finger across
+ * rows and the release picks the row it rests on.
+ */
+internal fun Modifier.menuDragSelect(
+    registry: MenuDragRegistry?,
+    state: MenuDragTargetState?,
+): Modifier {
+    if (registry == null || state == null) return this
+    return this
+        .onGloballyPositioned { state.bounds = it.boundsInWindow() }
+        .pointerInput(registry, state) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // A trailing control took this press; it is not a drag.
+                if (down.isConsumed) return@awaitEachGesture
+                var dragging = false
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                        ?: event.changes.firstOrNull()
+                    if (change == null) break
+                    val windowPosition = (state.bounds?.topLeft ?: Offset.Zero) +
+                        change.position
+                    if (!change.pressed) {
+                        if (dragging) {
+                            change.consume()
+                            registry.selectAt(windowPosition)
+                        }
+                        break
+                    }
+                    if (!dragging &&
+                        (change.position - down.position).getDistance() >
+                        viewConfiguration.touchSlop
+                    ) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        change.consume()
+                        registry.highlightAt(windowPosition)
+                    }
+                }
+                if (dragging) registry.highlighted.value = null
+            }
+        }
+}
 
 /** The panel colours for the theme in force. */
 @Composable
@@ -279,13 +409,19 @@ fun RowScope.IosMenuQuickAction(
     val colors = iosMenuColors()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val (dragRegistry, dragTarget) = rememberMenuDragTarget(onClick, enabled)
+    val dragHighlighted = dragTarget != null &&
+        dragRegistry?.highlighted?.value == dragTarget.id
     val color = if (enabled) colors.label else colors.secondaryLabel
     Column(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (pressed) colors.pressed else Color.Transparent)
+            .background(
+                if (pressed || dragHighlighted) colors.pressed else Color.Transparent,
+            )
+            .menuDragSelect(dragRegistry, dragTarget)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -335,6 +471,9 @@ fun IosMenuRow(
     val colors = iosMenuColors()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val (dragRegistry, dragTarget) = rememberMenuDragTarget(onClick, enabled)
+    val dragHighlighted = dragTarget != null &&
+        dragRegistry?.highlighted?.value == dragTarget.id
     val alpha = if (enabled) 1f else 0.4f
     val foreground = labelColor ?: colors.label
     Row(
@@ -342,7 +481,10 @@ fun IosMenuRow(
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (pressed) colors.pressed else Color.Transparent)
+            .background(
+                if (pressed || dragHighlighted) colors.pressed else Color.Transparent,
+            )
+            .menuDragSelect(dragRegistry, dragTarget)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -443,6 +585,31 @@ fun <T : Any> IosMenuPopover(
     val shown = requested ?: last ?: return
     val (menuItem, menuAnchor) = shown
     val open = item != null
+
+    // Press-hold-drag: rows register their bounds here, the anchor's
+    // held finger highlights through MenuAnchor's session, and its
+    // release picks the row it lifts over.
+    val dragRegistry = remember(menuItem) { MenuDragRegistry() }
+    val anchorDrag by MenuAnchor.dragPositionState
+    LaunchedEffect(anchorDrag, open) {
+        val position = anchorDrag
+        if (open && position != null) {
+            MenuAnchor.armHeldRelease()
+            dragRegistry.highlightAt(position)
+        } else if (position == null) {
+            dragRegistry.highlighted.value = null
+        }
+    }
+    val heldRelease by MenuAnchor.heldReleaseState
+    LaunchedEffect(heldRelease, open) {
+        val release = heldRelease
+        if (open && release != null &&
+            System.nanoTime() - release.second < 1_000_000_000L &&
+            dragRegistry.selectAt(release.first)
+        ) {
+            MenuAnchor.consumeHeldRelease()
+        }
+    }
 
     val context = LocalContext.current
     val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -549,6 +716,7 @@ fun <T : Any> IosMenuPopover(
                 // and only scaled. On a dark panel that layer is the blend's
                 // own, added onto the frost; on a light one it would wash the
                 // dark labels out, so it stays plain.
+                CompositionLocalProvider(LocalMenuDragRegistry provides dragRegistry) {
                 Column(
                     Modifier
                         .then(
@@ -561,6 +729,7 @@ fun <T : Any> IosMenuPopover(
                         .padding(vertical = 8.dp),
                 ) {
                     content(menuItem)
+                }
                 }
             }
         },

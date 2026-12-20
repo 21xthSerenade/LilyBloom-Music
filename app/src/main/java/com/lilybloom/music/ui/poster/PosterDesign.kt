@@ -116,9 +116,10 @@ internal data class PosterCardTransform(
     val tilt3d: Float = 0f,
     /**
      * True when this card floats in front of the person's photo. The deck
-     * starts behind the photo, exactly as it always has.
+     * starts in front of the photo: a card the user just picked must never
+     * open hidden behind the subject. Behind is an explicit layer choice.
      */
-    val frontOfPhoto: Boolean = false,
+    val frontOfPhoto: Boolean = true,
     /** This card's own surface, or null to follow the poster's card style. */
     val style: PosterCardStyle? = null,
     /** This card's own finish, or null to follow the poster's card effect. */
@@ -308,7 +309,8 @@ internal data class PosterScene(
      * the brightness choice tints the overlay instead of a drawn background.
      */
     val overlayBrightness: Boolean = false,
-    val watermark: Boolean = true,
+    // No watermark choice lives here: the LilyBloom Music mark is part of
+    // every finished poster and the renderer always draws it.
     /**
      * The imported font file for [PosterFont.IMPORTED], by absolute path
      * inside filesDir/imported_fonts, or null when none is selected. The
