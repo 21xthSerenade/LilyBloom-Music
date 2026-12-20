@@ -106,7 +106,7 @@ object NerdStats {
         val isLossless: Boolean
             get() = isLosslessMime(mimeType)
 
-        /** Dolby Atmos, carried as E-AC-3 JOC or AC-4; deliberately distinct from lossless. */
+        /** Dolby Atmos, carried as E-AC-3 JOC; deliberately distinct from lossless. */
         val isDolbyAtmos: Boolean
             get() = isDolbyAtmosMime(mimeType)
 
@@ -188,12 +188,17 @@ object NerdStats {
         if (hz < 1_000_000) null
         else java.math.BigDecimal(hz).movePointLeft(6).stripTrailingZeros().toPlainString() + " MHz"
 
+    /**
+     * Whether [mimeType] alone proves a Dolby Atmos mix. Only E-AC-3 JOC
+     * does: plain E-AC-3 is Dolby Digital Plus (a 5.1 core with no height
+     * objects), and AC-4 likewise carries ordinary channel audio, so either
+     * one badged as Atmos would claim a mix the stream may not contain.
+     * The decoder may still render a JOC stream through its E-AC-3 core on
+     * a device without a JOC decoder; that is a capability question for
+     * the source gate, not a reason to rename plain E-AC-3.
+     */
     fun isDolbyAtmosMime(mimeType: String?): Boolean =
-        mimeType != null &&
-            (
-                mimeType.endsWith("eac3-joc") || mimeType.endsWith("eac3") ||
-                    mimeType.endsWith("ac4")
-            )
+        mimeType != null && mimeType.endsWith("eac3-joc", ignoreCase = true)
 
     fun isRawPcm(mimeType: String?): Boolean =
         mimeType != null && (mimeType == "audio/raw" || mimeType.endsWith("wav", ignoreCase = true) || mimeType == "audio/x-wav")
@@ -220,6 +225,10 @@ object NerdStats {
             mimeType.endsWith("mp4a-latm", ignoreCase = true) || mimeType.endsWith("aac", ignoreCase = true) -> "AAC"
             mimeType.endsWith("mpeg", ignoreCase = true) || mimeType.endsWith("mp3", ignoreCase = true) -> "MP3"
             mimeType.endsWith("alac", ignoreCase = true) -> "ALAC"
+            mimeType.endsWith("x-wav", ignoreCase = true) ||
+                mimeType.endsWith("vnd.wave", ignoreCase = true) ||
+                mimeType.endsWith("wav", ignoreCase = true) -> "WAV"
+            mimeType.endsWith("aiff", ignoreCase = true) -> "AIFF"
             mimeType.endsWith("raw", ignoreCase = true) -> "PCM"
             mimeType.startsWith("audio/dsd", ignoreCase = true) -> mimeType.substringAfter('/').uppercase()
             mimeType.endsWith("vorbis", ignoreCase = true) -> "Vorbis"

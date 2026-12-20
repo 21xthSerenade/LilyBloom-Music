@@ -923,6 +923,50 @@ fun SettingsScreen(
             category = stringResource(R.string.playback), subgroup = true,
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
+            // Information only, and measured only: the decoder's own codec,
+            // bitrate, sample rate and (for lossless) bit depth. A lossy
+            // stream is never dressed up with a bit depth, and no tier
+            // badge appears that the measurements do not earn, so an Opus
+            // stream reads as Opus here exactly as it does on the player.
+            val nowPlayingFormatTitle = stringResource(R.string.now_playing_format)
+            row(nowPlayingFormatTitle, "codec", "bitrate", "sample rate", "bit depth", "hi-res", "lossless", "opus", "flac") {
+                SettingsRow(
+                    icon = SfIcons.MusicNote,
+                    title = nowPlayingFormatTitle,
+                    subtitle = playingFormat?.let { format ->
+                        listOfNotNull(
+                            NerdStats.codecLabel(format.mimeType)
+                                ?.let { codec ->
+                                    when {
+                                        format.container == null -> codec
+                                        codec == "PCM" -> format.container
+                                        else -> "$codec (${format.container})"
+                                    }
+                                },
+                            format.bitDepth?.takeIf { format.isLossless }?.let { "$it-bit" },
+                            format.sampleRateHz?.let { rate ->
+                                NerdStats.megahertzLabel(rate)
+                                    ?: "${"%.1f".format(java.util.Locale.ROOT, rate / 1000f).removeSuffix(".0")} kHz"
+                            },
+                            format.bitrateKbps?.let { "$it kbps" },
+                            format.channels?.let { channels ->
+                                when (channels) {
+                                    1 -> stringResource(R.string.mono)
+                                    2 -> stringResource(R.string.stereo)
+                                    else -> "$channels ch"
+                                }
+                            },
+                        ).joinToString(" · ").ifEmpty { null }
+                    } ?: stringResource(R.string.now_playing_format_none),
+                    value = when {
+                        playingFormat?.isHiRes == true -> stringResource(R.string.hi_res_lossless)
+                        playingFormat?.isLossless == true -> stringResource(R.string.lossless)
+                        playingFormat?.isDolbyAtmos == true -> stringResource(R.string.dolby_atmos)
+                        playingFormat?.isHiQuality == true -> stringResource(R.string.high_quality)
+                        else -> null
+                    },
+                )
+            }
             val outputPrecisionTitle = stringResource(R.string.output_precision)
             row(outputPrecisionTitle, "pcm", "bit depth", "sample rate", "dac") {
                 SettingsRow(
@@ -3107,9 +3151,37 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
         "%.1f".format(status.sampleRateHz / 1000.0),
         status.outputBits,
     )
-    status.fallbackReason != null -> stringResource(R.string.bit_perfect_status_unavailable, status.fallbackReason)
+    status.fallbackReason != null -> stringResource(
+        R.string.bit_perfect_status_unavailable,
+        bitPerfectFallbackLabel(status.fallbackReason),
+    )
     else -> stringResource(R.string.bit_perfect_status_waiting)
 }
+
+/**
+ * A fallback reason as a sentence a listener can act on. The transports
+ * report short internal codes ("no_usb", "permission_denied"); printing
+ * one verbatim in Settings would be honest but useless, and the raw
+ * driver messages behind the generic case belong in the log, not here.
+ * Every label names the fallback that actually happened, so a track on
+ * normal output is never left looking bit-perfect.
+ */
+@Composable
+private fun bitPerfectFallbackLabel(reason: String): String = stringResource(
+    when (reason) {
+        "no_usb", "cannot_open_usb", "no_descriptors", "device_changed" ->
+            R.string.bit_perfect_fallback_no_usb
+        "permission_denied" -> R.string.bit_perfect_fallback_permission
+        "unsupported", "format", "volume_unavailable", "volume_restore" ->
+            R.string.bit_perfect_fallback_unsupported
+        "android_version" -> R.string.bit_perfect_fallback_android_version
+        "no_wired_output" -> R.string.bit_perfect_fallback_no_wired
+        "exclusive_unavailable", "exclusive_device_mismatch" ->
+            R.string.bit_perfect_fallback_exclusive
+        "busy" -> R.string.bit_perfect_fallback_busy
+        else -> R.string.bit_perfect_fallback_generic
+    },
+)
 
 // ---- Building blocks --------------------------------------------------------
 

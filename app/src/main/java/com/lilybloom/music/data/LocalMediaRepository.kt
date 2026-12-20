@@ -32,8 +32,23 @@ object LocalMediaRepository {
     // and Apple music downloads come as (AC-4, E-AC-3, ALAC). `dsf`/`dff` are
     // DSD, which DsdExtractor plays.
     private val localMusicExtensions = setOf(
-        "mp3", "m4a", "mp4", "flac", "ogg", "opus", "aac", "webm", "dsf", "dff",
+        "mp3", "m4a", "mp4", "flac", "wav", "ogg", "opus", "aac", "webm", "dsf", "dff",
     )
+
+    /**
+     * The quality tier a local file's name alone can honestly state.
+     * FLAC and WAV are lossless containers, so the row may say Lossless;
+     * it may never say Hi-Res, because neither extension states a bit
+     * depth or sample rate, and an `.m4a` may hold AAC or ALAC, so it
+     * states nothing at all. The measured Hi-Res verdict belongs to the
+     * player badge once the decoder reports the real figures.
+     */
+    internal fun localSourceQuality(fileName: String): String? =
+        when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+            "flac" -> "FLAC"
+            "wav" -> "WAV"
+            else -> null
+        }
 
     private val nonMusicPathSegments = listOf(
         "/alarms/",
@@ -326,6 +341,7 @@ object LocalMediaRepository {
                 localDateAddedSeconds = cursor.getLong(dateAdded),
                 localDateModifiedSeconds = cursor.getLong(dateModified),
                 trackNumber = trackNumber,
+                sourceQuality = localSourceQuality(name),
             )
         }
     }
@@ -564,6 +580,7 @@ object LocalMediaRepository {
             localDateAddedSeconds = scanned?.dateAddedSeconds,
             localDateModifiedSeconds = scanned?.dateModifiedSeconds,
             trackNumber = trackNumber,
+            sourceQuality = localSourceQuality(fileName),
         )
     }
 
