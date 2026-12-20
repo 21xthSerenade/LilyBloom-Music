@@ -1715,7 +1715,7 @@
     <string name="streak_tier_galaxy">Galaxy</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">A music capsule over the camera while music plays</string>
-    <string name="dynamic_island_footer">It hides while LilyBloom Music is in front and disappears when playback stops. Tap the capsule or drag it down to expand it, drag up or tap outside to fold it back, and flick sideways to change track. The expanded island stays open until you fold it.</string>
+    <string name="dynamic_island_footer">It hides while LilyBloom Music is in front. After a long pause it leaves the screen on its own and returns when music plays again, when you pull the notification shade down, or when you open LilyBloom Music. Tap the capsule or drag it down to expand it, drag up or tap outside to fold it back, and flick sideways to change track. The expanded island stays open until you fold it.</string>
     <string name="dynamic_island_permission_title">Accessibility service</string>
     <string name="dynamic_island_permission_body">The Dynamic Island rests on the status bar line over the camera, which Android only allows through an accessibility service. It is used only to draw the island and to fold it when you tap elsewhere; it cannot read what is on your screen. LilyBloom Music works fully without it.</string>
     <string name="dynamic_island_permission_grant">Open accessibility settings</string>
@@ -1826,6 +1826,13 @@
     <string name="island_gradient_intensity">Gradient intensity</string>
     <string name="island_gradient_custom_start">Gradient start colour</string>
     <string name="island_gradient_custom_end">Gradient end colour</string>
+    <string name="island_idle_hide">Hide when idle</string>
+    <string name="island_idle_hide_subtitle">After music has been paused or stopped this long, the island leaves the screen. It returns when music plays again, when you pull the notification shade down, or when you open LilyBloom Music.</string>
+    <string name="island_idle_1_minute">After 1 minute</string>
+    <string name="island_idle_5_minutes">After 5 minutes</string>
+    <string name="island_idle_15_minutes">After 15 minutes</string>
+    <string name="island_idle_30_minutes">After 30 minutes</string>
+    <string name="island_idle_never">Never</string>
     <string name="dynamic_island_shape">Shape</string>
     <string name="dynamic_island_shape_pill">Pill</string>
     <string name="dynamic_island_shape_cutout">Cutout</string>
