@@ -26,6 +26,14 @@ import com.lilybloom.music.R
  * system launches the intent instead of merely posting the
  * notification.
  *
+ * This is the fallback door. The primary one is
+ * [AmbientLockWatcher]: the shared accessibility service sees the
+ * keyguard while music plays and launches the player directly,
+ * which lands on phones whose lock screen never honours the
+ * full-screen intent even with every allowance granted. This
+ * notification still covers play pressed with the screen off and
+ * phones where the accessibility service is not enabled.
+ *
  * That intent rides on its own notification, never on the media
  * notification. The media card is the ongoing playback surface and
  * stays on its quiet channel; borrowing it for ambient meant raising
@@ -237,14 +245,17 @@ object AmbientFullScreen {
      * means a second delivery while ambient is already up is a
      * no-op rather than a second copy of the screen.
      */
-    fun pendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, AmbientActivity::class.java).apply {
+    /** The launch itself, shared by the notification and the watcher. */
+    fun activityIntent(context: Context): Intent =
+        Intent(context, AmbientActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+
+    fun pendingIntent(context: Context): PendingIntent {
         return PendingIntent.getActivity(
             context,
             REQUEST_CODE,
-            intent,
+            activityIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
@@ -279,7 +290,11 @@ object AmbientFullScreen {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSilent(true)
+            // Deliberately not setSilent(true): a silent notification
+            // is kept from peeking whatever its importance, which
+            // can also keep its full-screen intent from launching.
+            // The channel itself is silent (no sound, no vibration),
+            // so nothing is heard either way.
             // Not the media card: not ongoing, swipeable, and gone
             // on its own once it has done its one job.
             .setOngoing(false)

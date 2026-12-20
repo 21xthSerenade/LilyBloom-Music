@@ -40,6 +40,7 @@ object AmbientPreferences {
         _enabled.value = value
     }
 
-    private fun prefs(context: Context): SharedPreferences =
+    /** Watched by [AmbientLockWatcher] so toggling ambient re-arms it. */
+    fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 }

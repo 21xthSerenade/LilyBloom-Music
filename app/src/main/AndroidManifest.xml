@@ -834,11 +834,15 @@
         <!-- Dynamic Island accessibility service. Optional and off until the
              listener turns the island on in Settings and enables it on the
              system screen; refusing it leaves the rest of the app fully
-             usable. It exists only so the capsule can rest on the status
-             bar line over the camera cutout in an accessibility overlay
-             window. The configuration requests window state changes and
-             view clicks only, with window content retrieval disabled, so
-             the expanded island can fold when the listener taps elsewhere. -->
+             usable. The capsule rests on the status bar line over the
+             camera cutout in an accessibility overlay window, and the
+             same service hosts the ambient lock-screen watcher, which
+             notices the keyguard while music plays and opens the
+             ambient player over it. The configuration requests window
+             state changes and view clicks only, with window content
+             retrieval disabled, so the expanded island can fold when
+             the listener taps elsewhere and ambient can tell the
+             keyguard is up. -->
         <service
             android:name=".island.DynamicIslandAccessibilityService"
             android:exported="true"

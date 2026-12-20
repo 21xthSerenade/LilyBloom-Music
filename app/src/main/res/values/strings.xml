@@ -1756,7 +1756,7 @@
     <string name="dynamic_island_no_lyrics">No lyrics for this track</string>
     <string name="dynamic_island_notifications">Collapse for notifications</string>
     <string name="dynamic_island_notifications_subtitle">Optional notification access lets the expanded island fold back into its pill when another app posts a notification, so the two do not collide. Everything works without it.</string>
-    <string name="dynamic_island_accessibility_description">Draws the Dynamic Island music capsule over the camera while music plays, and folds it back when you tap elsewhere. It cannot read what is on your screen.</string>
+    <string name="dynamic_island_accessibility_description">Draws the Dynamic Island music capsule over the camera while music plays, folds it back when you tap elsewhere, and opens the ambient player over the lock screen while music plays on the locked phone. It cannot read what is on your screen.</string>
     <string name="dynamic_island_calibration">Calibration</string>
     <string name="dynamic_island_calibration_subtitle">The capsule is placed automatically over the camera. Use these only to correct its position; a tap moves 0.1 dp, a long press 1.0 dp.</string>
     <string name="dynamic_island_offset_x">Horizontal shift</string>
@@ -2116,6 +2116,11 @@
     <string name="widget_config_wide">Wide</string>
     <string name="widget_config_large">Large</string>
     <string name="ambient_display">Ambient display</string>
+    <string name="ambient_menu">Ambient</string>
+    <string name="ambient_accessibility_title">Open over the lock screen</string>
+    <string name="ambient_accessibility_subtitle">The accessibility service sees the locked phone while music plays and opens ambient directly. It cannot read what is on your screen.</string>
+    <string name="ambient_accessibility_missing">Not allowed yet. This is the route that works on phones whose lock screen ignores full-screen notifications. Tap for the guide.</string>
+    <string name="ambient_step_accessibility">Allow the LilyBloom accessibility service so ambient can open over the lock screen while music plays. It cannot read what is on your screen, and the Dynamic Island uses the same service.</string>
     <string name="lyric_video_font_sans_light">Sans light</string>
     <string name="lyric_video_font_sans_medium">Sans medium</string>
     <string name="lyric_video_font_condensed">Condensed</string>
@@ -2146,7 +2151,7 @@
     <string name="ambient_alerts_missing">Not allowed yet. Tap to allow notifications and set this channel to High.</string>
     <string name="ambient_alerts_body">Android needs notifications allowed, with the Ambient display channel set to High, before LilyBloom can open the ambient player by itself on the locked phone. It stays silent. Without it, ambient still opens from a widget button.</string>
     <string name="ambient_blocked_title">Ambient needs one more step</string>
-    <string name="ambient_blocked_body">Ambient is on, but Android is holding back its automatic appearance on the lock screen. Work through the steps below; it still opens from a widget button either way.</string>
+    <string name="ambient_blocked_body">Ambient is on. The accessibility service is the reliable way it opens by itself on the lock screen; without it, some phones keep the ordinary media card instead. Work through the steps below; it still opens from a widget button either way.</string>
     <string name="ambient_step_notifications_off">Notifications for LilyBloom are off. Allow them, then set the Ambient display channel to High.</string>
     <string name="ambient_step_channel_blocked">The Ambient display notification channel is turned off. Turn it back on and set it to High; it stays silent.</string>
     <string name="ambient_step_channel_quiet">The Ambient display channel is below High, so Android will not open it full-screen. Set it to High; it stays silent.</string>

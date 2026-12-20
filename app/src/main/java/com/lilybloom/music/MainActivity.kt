@@ -143,6 +143,11 @@ import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.island.DynamicIslandController
+import com.lilybloom.music.lockscreen.AmbientFullScreen
+import com.lilybloom.music.lockscreen.AmbientLockWatcher
+import com.lilybloom.music.lockscreen.AmbientPermissionPopup
+import com.lilybloom.music.lockscreen.AmbientPreferences
+import com.lilybloom.music.widget.MediaWidget
 import com.lilybloom.music.data.LocalMediaRepository
 import com.lilybloom.music.data.listentogether.JamInviteLink
 import com.lilybloom.music.data.listentogether.ListenTogether
@@ -5086,6 +5091,38 @@ private fun LilyBloomApp(
             // Re-asked when the cache changes, which is what drops the row
             // once the track has gone.
             val automixOn by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+            // The ambient lock-screen switch in the menu's top row.
+            // Loaded once so the flow starts from the saved value,
+            // then observed, so the tile and Settings never disagree.
+            remember(context) { AmbientPreferences.isEnabled(context) }
+            val ambientOn by AmbientPreferences.enabled.collectAsStateWithLifecycle()
+            var showAmbientGuide by remember { mutableStateOf(false) }
+            if (showAmbientGuide) {
+                val ambientBlocked = AmbientFullScreen.blocked(context)
+                val ambientAccessibility = AmbientLockWatcher.isServiceEnabled(context)
+                AmbientPermissionPopup(
+                    blocked = ambientBlocked,
+                    fullScreenGranted = ambientBlocked !=
+                        AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
+                        AmbientFullScreen.canUse(context),
+                    accessibilityGranted = ambientAccessibility,
+                    onOpenSettings = {
+                        showAmbientGuide = false
+                        songActions = null
+                        val intent = when {
+                            !ambientAccessibility ->
+                                AmbientLockWatcher.accessibilitySettingsIntent()
+                            ambientBlocked ==
+                                AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED ->
+                                AmbientFullScreen.settingsIntent(context)
+                                    ?: AmbientFullScreen.channelSettingsIntent(context)
+                            else -> AmbientFullScreen.channelSettingsIntent(context)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    },
+                    onDismiss = { showAmbientGuide = false },
+                )
+            }
             val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
             val inCache by produceState(false, song.videoId, cacheVersion) {
                 value = song.localUri == null &&
@@ -5359,6 +5396,30 @@ private fun LilyBloomApp(
                     {
                         songActions = null
                         MixViewRequest.open = true
+                    }
+                } else {
+                    null
+                },
+                // The ambient switch rides the top quick-actions row,
+                // player only. The menu stays up so the tile shows
+                // its new state; turning ambient on without the
+                // accessibility service opens the permission guide,
+                // because the full-screen fallback alone is the route
+                // some lock screens silently ignore.
+                ambientEnabled = if (fromPlayer && !fromQueue) ambientOn else null,
+                onToggleAmbient = if (fromPlayer && !fromQueue) {
+                    {
+                        val turningOn = !ambientOn
+                        AmbientPreferences.setEnabled(context, turningOn)
+                        MediaWidget.refresh(context)
+                        if (turningOn) {
+                            AmbientFullScreen.ensureChannel(context)
+                            if (!AmbientLockWatcher.isServiceEnabled(context)) {
+                                showAmbientGuide = true
+                            }
+                        } else {
+                            AmbientFullScreen.cancel(context)
+                        }
                     }
                 } else {
                     null
