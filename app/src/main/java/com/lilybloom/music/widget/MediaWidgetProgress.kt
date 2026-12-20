@@ -134,7 +134,7 @@ internal object MediaWidgetProgress {
         // the same beat, and its glyph is re-asserted on the full beat.
         val pillIds = runCatching {
             manager.getAppWidgetIds(ComponentName(context, MediaWidgetPill::class.java))
-        }.getOrNull().orEmpty()
+        }.getOrNull() ?: intArrayOf()
         for (id in pillIds) {
             anyWidget = true
             val vinyl = MediaWidgetPill.vinylVisible(id)
