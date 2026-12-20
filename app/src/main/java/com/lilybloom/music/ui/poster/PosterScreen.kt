@@ -40,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -64,9 +66,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -129,6 +131,9 @@ import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.components.LiquidBubbleSlider
+import com.lilybloom.music.ui.components.StudioPillTab
+import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
 import com.lilybloom.music.ui.replay.year.BestParts
 import com.lilybloom.music.data.model.POSTER_ART_PX
@@ -170,6 +175,7 @@ private enum class ExportAction { SAVE, INSTAGRAM, SHARE }
 private val PosterSelectedBackground = Color.White
 private val PosterSelectedForeground = Color(0xFF111114)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PosterScreen(
     seed: Song?,
@@ -208,6 +214,11 @@ internal fun PosterScreen(
     var design by designState
     var ratio by remember { mutableStateOf(PosterRatio.STORY) }
     var tab by remember { mutableStateOf(PosterTab.PHOTO) }
+    // The export choices live behind the check at the top right, in a
+    // bottom sheet, so the setup below the preview is only editing.
+    var exportSheetOpen by remember { mutableStateOf(false) }
+    // The arrangement preset last applied, for its tile's selected state.
+    var arrangement by remember { mutableStateOf<PosterArrangement?>(null) }
 
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
@@ -588,7 +599,8 @@ internal fun PosterScreen(
             val result = try {
                 when (exportKind) {
                     PosterExportKind.IMAGE -> exportPosterImage(context, renderer, ratio, shortSide)
-                    PosterExportKind.MOVING -> exportPosterMoving(
+                    PosterExportKind.MOVING, PosterExportKind.MOTION_PHOTO ->
+                        exportPosterMoving(
                         context, renderer, ratio, durationSeconds,
                     ) { exportProgress = it }
                     PosterExportKind.VIDEO -> {
@@ -681,7 +693,7 @@ internal fun PosterScreen(
     val shrinkReserveDp = (previewHeights.first - previewHeights.second)
         .coerceAtLeast(0f)
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .padding(
@@ -698,6 +710,7 @@ internal fun PosterScreen(
                 bottom = contentPadding.calculateBottomPadding(),
             ),
     ) {
+    Column(Modifier.fillMaxSize()) {
         // The preview takes its moving values as state and its
         // callbacks remembered once: a card drag, a person drag or a
         // slider tick then redraws the preview's canvas without
@@ -782,6 +795,7 @@ internal fun PosterScreen(
                             font = design.font,
                         )
                         cardTransforms = emptyMap()
+                        arrangement = null
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -791,29 +805,6 @@ internal fun PosterScreen(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val tabs = remember {
-                listOf(
-                    PosterTab.PHOTO to R.string.poster_tab_photo,
-                    PosterTab.CARDS to R.string.poster_tab_cards,
-                    PosterTab.CARD_STYLE to R.string.poster_tab_card_style,
-                    PosterTab.BACKGROUND to R.string.poster_tab_background,
-                    PosterTab.EFFECTS to R.string.poster_tab_effects,
-                )
-            }
-            tabs.forEach { (option, label) ->
-                ChoiceChip(
-                    label = stringResource(label),
-                    selected = tab == option,
-                ) { tab = option }
             }
         }
 
@@ -914,7 +905,37 @@ internal fun PosterScreen(
                 onCardTransform = { videoId, transform ->
                     cardTransforms = cardTransforms + (videoId to transform)
                 },
-                onResetAllCards = { cardTransforms = emptyMap() },
+                onCardTransforms = { updates ->
+                    cardTransforms = cardTransforms + updates
+                },
+                arrangement = arrangement,
+                onApplyArrangement = { picked ->
+                    arrangement = picked
+                    // A preset lands exactly on its slots only with the
+                    // rolled deck settled: scatter to zero takes the
+                    // jitter and tilt out from under the offsets.
+                    design = design.copy(scatter = 0f)
+                    val wide = ratio.widthRatio > ratio.heightRatio * 1.05f
+                    val personInFront = cutoutOn && person != null && videoUri == null
+                    val hasBackdrop = photo != null || backgroundPhoto != null ||
+                        videoInfo?.frame != null
+                    cardTransforms = picked.applyTo(
+                        songIds = selectedIds,
+                        existing = cardTransforms,
+                        ratio = ratio,
+                        anchorX = if (wide && personInFront) 0.40f else 0.50f,
+                        anchorY = when {
+                            wide -> 0.50f
+                            personInFront || hasBackdrop -> 0.40f
+                            else -> 0.47f
+                        },
+                        seed = System.currentTimeMillis(),
+                    )
+                },
+                onResetAllCards = {
+                    cardTransforms = emptyMap()
+                    arrangement = null
+                },
             )
             PosterTab.BACKGROUND -> BackgroundTab(
                 designState = designState,
@@ -939,80 +960,164 @@ internal fun PosterScreen(
             )
         }
 
-        ExportSection(
-            kind = exportKind,
-            onKindChange = { exportKind = it },
-            durationSeconds = durationSeconds,
-            onDurationChange = { durationSeconds = it },
-            silent = silent,
-            onSilentChange = { silent = it },
-            audioSong = audioSong,
-            onAudioSongChange = { audioSong = it },
-            selectedSongs = selected,
-            recent = recent,
-            library = library,
-            previewingAudio = previewingAudio,
-            onToggleAudioPreview = {
-                if (previewingAudio) {
-                    audioPreview.stop()
-                    previewingAudio = false
-                    previewPositionSeconds = audioStartSeconds
-                } else {
+        // Air under the last row, plus the preview's shrink travel
+        // reserved whole (see above) and room for the floating pill:
+        // the last rows can always be scrolled clear of both, and the
+        // scroll clamps exactly at its end with the frame still shrunk.
+        Spacer(Modifier.height((120f + shrinkReserveDp).dp))
+        }
+    }
+        // The check at the top right, level with the back button: it
+        // opens the export sheet, the studio's one finishing action.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 18.dp)
+                .size(44.dp)
+                .shadow(10.dp, CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(PosterSelectedBackground)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = CircleShape,
+                )
+                .clickable { exportSheetOpen = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = stringResource(R.string.poster_export_options),
+                tint = PosterSelectedForeground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        // The tabs as a floating pill at the foot, in the Home pill's
+        // shape: Foto, Lagu, Kartu, Latar, Efek.
+        StudioPillTabs(
+            tabs = listOf(
+                StudioPillTab(
+                    PosterTab.PHOTO,
+                    stringResource(R.string.poster_pill_photo),
+                    Icons.Rounded.PhotoLibrary,
+                ),
+                StudioPillTab(
+                    PosterTab.CARDS,
+                    stringResource(R.string.poster_pill_songs),
+                    Icons.Rounded.MusicNote,
+                ),
+                StudioPillTab(
+                    PosterTab.CARD_STYLE,
+                    stringResource(R.string.poster_pill_cards),
+                    Icons.Rounded.Style,
+                ),
+                StudioPillTab(
+                    PosterTab.BACKGROUND,
+                    stringResource(R.string.poster_pill_backdrop),
+                    Icons.Rounded.Wallpaper,
+                ),
+                StudioPillTab(
+                    PosterTab.EFFECTS,
+                    stringResource(R.string.poster_pill_effects),
+                    Icons.Rounded.AutoAwesome,
+                ),
+            ),
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 19.dp)
+                .padding(bottom = 10.dp),
+        )
+    }
+    if (exportSheetOpen) {
+        // The elegant sheet: rounded top, the app's own surface, every
+        // export choice (format, quality, duration, sound) and the save
+        // and share actions, wired to the same export as before.
+        ModalBottomSheet(
+            onDismissRequest = { exportSheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 28.dp),
+            ) {
+            ExportSection(
+                kind = exportKind,
+                onKindChange = { exportKind = it },
+                durationSeconds = durationSeconds,
+                onDurationChange = { durationSeconds = it },
+                silent = silent,
+                onSilentChange = { silent = it },
+                audioSong = audioSong,
+                onAudioSongChange = { audioSong = it },
+                selectedSongs = selected,
+                recent = recent,
+                library = library,
+                previewingAudio = previewingAudio,
+                onToggleAudioPreview = {
+                    if (previewingAudio) {
+                        audioPreview.stop()
+                        previewingAudio = false
+                        previewPositionSeconds = audioStartSeconds
+                    } else {
+                        val song = audioSong ?: selected.firstOrNull()
+                        val started = song != null && audioPreview.play(
+                            song = song,
+                            startMs = (audioStartSeconds * 1000).toLong(),
+                            durationMs = durationSeconds * 1000L,
+                        )
+                        if (started) {
+                            previewPositionSeconds = audioStartSeconds
+                            previewingAudio = true
+                        } else {
+                            Toast.makeText(
+                                context,
+                                R.string.poster_audio_unavailable,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                },
+                audioStartSeconds = audioStartSeconds,
+                onAudioStartChange = { audioStartSeconds = it },
+                previewPositionSeconds = previewPositionState,
+                onAudioSeek = { targetSeconds ->
+                    // The drag lands on a new start point and the preview
+                    // jumps there and plays on for the chosen length, so
+                    // what is heard is the stretch that will be exported.
+                    audioStartSeconds = targetSeconds
+                    previewPositionSeconds = targetSeconds
                     val song = audioSong ?: selected.firstOrNull()
                     val started = song != null && audioPreview.play(
                         song = song,
-                        startMs = (audioStartSeconds * 1000).toLong(),
+                        startMs = (targetSeconds * 1000).toLong(),
                         durationMs = durationSeconds * 1000L,
                     )
-                    if (started) {
-                        previewPositionSeconds = audioStartSeconds
-                        previewingAudio = true
-                    } else {
+                    if (!started) {
+                        previewingAudio = false
                         Toast.makeText(
                             context,
                             R.string.poster_audio_unavailable,
                             Toast.LENGTH_LONG,
                         ).show()
                     }
-                }
-            },
-            audioStartSeconds = audioStartSeconds,
-            onAudioStartChange = { audioStartSeconds = it },
-            previewPositionSeconds = previewPositionState,
-            onAudioSeek = { targetSeconds ->
-                // The drag lands on a new start point and the preview
-                // jumps there and plays on for the chosen length, so
-                // what is heard is the stretch that will be exported.
-                audioStartSeconds = targetSeconds
-                previewPositionSeconds = targetSeconds
-                val song = audioSong ?: selected.firstOrNull()
-                val started = song != null && audioPreview.play(
-                    song = song,
-                    startMs = (targetSeconds * 1000).toLong(),
-                    durationMs = durationSeconds * 1000L,
-                )
-                if (!started) {
-                    previewingAudio = false
-                    Toast.makeText(
-                        context,
-                        R.string.poster_audio_unavailable,
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            },
-            shortSide = shortSide,
-            onShortSideChange = { shortSide = it },
-            frameRate = frameRate,
-            onFrameRateChange = { frameRate = it },
-            exporting = exporting,
-            exportProgress = exportProgressState,
-            onExport = ::runExport,
-        )
-        // Air under the last row, plus the preview's shrink travel
-        // reserved whole (see above): the export and share rows can
-        // always be scrolled clear of the mini preview, and the scroll
-        // clamps exactly at its end with the frame still shrunk.
-        Spacer(Modifier.height((24f + shrinkReserveDp).dp))
+                },
+                shortSide = shortSide,
+                onShortSideChange = { shortSide = it },
+                frameRate = frameRate,
+                onFrameRateChange = { frameRate = it },
+                exporting = exporting,
+                exportProgress = exportProgressState,
+                onExport = ::runExport,
+            )
+            }
         }
     }
     }
@@ -1848,9 +1953,16 @@ private fun CardStyleTab(
     onImportedFontDeleted: (String) -> Unit,
     onEditingCardChange: (String) -> Unit,
     onCardTransform: (String, PosterCardTransform) -> Unit,
+    onCardTransforms: (Map<String, PosterCardTransform>) -> Unit,
+    arrangement: PosterArrangement?,
+    onApplyArrangement: (PosterArrangement) -> Unit,
     onResetAllCards: () -> Unit,
 ) {
     var pickerOpen by remember { mutableStateOf(false) }
+    // Bulk scope: whether a change below lands on the editing card alone,
+    // on every card, or on a picked set of cards.
+    var bulkScope by remember { mutableStateOf(PosterBulkScope.THIS_CARD) }
+    var bulkSelectedIds by remember { mutableStateOf(emptySet<String>()) }
     // Read here, inside the tab, so a card slider recomposes this tab
     // alone rather than the studio around it.
     val cardStyle = design.value.cardStyle
@@ -1866,7 +1978,31 @@ private fun CardStyleTab(
         return
     }
     val transform = transforms[editing.videoId] ?: PosterCardTransform()
-    fun update(next: PosterCardTransform) = onCardTransform(editing.videoId, next)
+    // The cards a change lands on, by scope. Each keeps its own transform
+    // and only the changed field is written across, so a bulk size does
+    // not flatten positions a preset or a drag gave each card.
+    fun bulkTargets(): List<String> = when (bulkScope) {
+        PosterBulkScope.THIS_CARD -> listOf(editing.videoId)
+        PosterBulkScope.ALL_CARDS -> songs.map { it.videoId }
+        PosterBulkScope.SELECTED_CARDS ->
+            songs.map { it.videoId }.filter { it in bulkSelectedIds }
+                .ifEmpty { listOf(editing.videoId) }
+    }
+    fun update(change: (PosterCardTransform) -> PosterCardTransform) {
+        val targets = bulkTargets()
+        if (targets.size == 1) {
+            onCardTransform(
+                targets.first(),
+                change(transforms[targets.first()] ?: PosterCardTransform()),
+            )
+        } else {
+            onCardTransforms(
+                targets.associateWith { id ->
+                    change(transforms[id] ?: PosterCardTransform())
+                },
+            )
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -1917,6 +2053,114 @@ private fun CardStyleTab(
                 modifier = Modifier.size(22.dp),
             )
         }
+        SectionLabel(stringResource(R.string.poster_arrangement))
+        Text(
+            stringResource(R.string.poster_arrangement_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PosterArrangement.entries.forEach { preset ->
+                ArrangementTile(
+                    preset = preset,
+                    cardCount = songs.size,
+                    selected = arrangement == preset,
+                ) { onApplyArrangement(preset) }
+            }
+        }
+        SectionLabel(stringResource(R.string.poster_bulk_scope))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(
+                label = stringResource(R.string.poster_bulk_this),
+                selected = bulkScope == PosterBulkScope.THIS_CARD,
+                modifier = Modifier.weight(1f),
+            ) { bulkScope = PosterBulkScope.THIS_CARD }
+            ChoiceChip(
+                label = stringResource(R.string.poster_bulk_all),
+                selected = bulkScope == PosterBulkScope.ALL_CARDS,
+                modifier = Modifier.weight(1f),
+            ) { bulkScope = PosterBulkScope.ALL_CARDS }
+            ChoiceChip(
+                label = stringResource(R.string.poster_bulk_selected),
+                selected = bulkScope == PosterBulkScope.SELECTED_CARDS,
+                modifier = Modifier.weight(1f),
+            ) {
+                bulkScope = PosterBulkScope.SELECTED_CARDS
+                if (bulkSelectedIds.isEmpty()) {
+                    bulkSelectedIds = setOf(editing.videoId)
+                }
+            }
+        }
+        if (bulkScope == PosterBulkScope.SELECTED_CARDS) {
+            Text(
+                stringResource(R.string.poster_bulk_pick_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                songs.forEach { song ->
+                    val picked = song.videoId in bulkSelectedIds
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                width = if (picked) 2.dp else 1.dp,
+                                color = if (picked) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                            .clickable {
+                                bulkSelectedIds = if (picked) {
+                                    bulkSelectedIds - song.videoId
+                                } else {
+                                    bulkSelectedIds + song.videoId
+                                }
+                            },
+                    ) {
+                        AsyncImage(
+                            model = song.artworkAt(ROW_ART_PX),
+                            contentDescription = song.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                        if (picked) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(3.dp)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(PosterSelectedBackground),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = PosterSelectedForeground,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         ChoicePopupRow(
             title = stringResource(R.string.poster_tab_card_style),
             options = listOf(
@@ -1927,7 +2171,7 @@ private fun CardStyleTab(
                 PosterCardStyle.MINIMAL to R.string.poster_card_style_minimal,
             ),
             selected = transform.style ?: cardStyle,
-        ) { update(transform.copy(style = it)) }
+        ) { picked -> update { it.copy(style = picked) } }
         PosterFontRow(
             font = font,
             importedFontPath = importedFontPath,
@@ -1939,50 +2183,50 @@ private fun CardStyleTab(
             label = stringResource(R.string.poster_card_offset_x),
             value = transform.offsetX,
             valueRange = -0.65f..0.65f,
-        ) { update(transform.copy(offsetX = it)) }
+        ) { value -> update { it.copy(offsetX = value) } }
         SliderRow(
             label = stringResource(R.string.poster_card_offset_y),
             value = transform.offsetY,
             valueRange = -0.65f..0.65f,
-        ) { update(transform.copy(offsetY = it)) }
+        ) { value -> update { it.copy(offsetY = value) } }
         SliderRow(
             label = stringResource(R.string.poster_size),
             value = transform.scale,
             valueRange = 0.45f..2.2f,
             neutralValue = 1f,
-        ) { update(transform.copy(scale = it)) }
+        ) { value -> update { it.copy(scale = value) } }
         SliderRow(
             label = stringResource(R.string.poster_card_angle),
             value = transform.rotation,
             valueRange = -60f..60f,
-        ) { update(transform.copy(rotation = it)) }
+        ) { value -> update { it.copy(rotation = value) } }
         SliderRow(
             label = stringResource(R.string.poster_card_angle_3d),
             value = transform.tilt3d,
             valueRange = -45f..45f,
-        ) { update(transform.copy(tilt3d = it)) }
+        ) { value -> update { it.copy(tilt3d = value) } }
         SectionLabel(stringResource(R.string.poster_card_layer))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoiceChip(
                 label = stringResource(R.string.poster_card_behind_photo),
                 selected = !transform.frontOfPhoto,
                 modifier = Modifier.weight(1f),
-            ) { update(transform.copy(frontOfPhoto = false)) }
+            ) { update { it.copy(frontOfPhoto = false) } }
             ChoiceChip(
                 label = stringResource(R.string.poster_card_front_photo),
                 selected = transform.frontOfPhoto,
                 modifier = Modifier.weight(1f),
-            ) { update(transform.copy(frontOfPhoto = true)) }
+            ) { update { it.copy(frontOfPhoto = true) } }
         }
         ActionChip(
             icon = Icons.Rounded.RestartAlt,
             label = stringResource(R.string.poster_card_reset),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            // This card alone, back to its own default preset whole:
-            // position, size, both angles, layer and style. Every other
-            // card keeps the preset saved under its own song id.
-            update(PosterCardTransform())
+            // The scoped cards, back to the default preset whole:
+            // position, size, both angles, layer and style. Cards
+            // outside the scope keep the preset under their own song id.
+            update { PosterCardTransform() }
         }
         ActionChip(
             icon = Icons.Rounded.RestartAlt,
@@ -2076,6 +2320,112 @@ private fun CardStyleTab(
                 }
             }
         }
+    }
+}
+
+/** The name a preset tile carries. */
+private fun arrangementLabelRes(preset: PosterArrangement): Int = when (preset) {
+    PosterArrangement.GRID -> R.string.poster_arrange_grid
+    PosterArrangement.SHELF -> R.string.poster_arrange_shelf
+    PosterArrangement.TOWER -> R.string.poster_arrange_tower
+    PosterArrangement.HERO -> R.string.poster_arrange_hero
+    PosterArrangement.RING -> R.string.poster_arrange_ring
+    PosterArrangement.CAROUSEL -> R.string.poster_arrange_carousel
+    PosterArrangement.STACK -> R.string.poster_arrange_stack
+    PosterArrangement.STAIRS -> R.string.poster_arrange_stairs
+    PosterArrangement.DIAGONAL -> R.string.poster_arrange_diagonal
+    PosterArrangement.FAN -> R.string.poster_arrange_fan
+    PosterArrangement.VORTEX -> R.string.poster_arrange_vortex
+    PosterArrangement.GALLERY -> R.string.poster_arrange_gallery
+    PosterArrangement.POLAROID -> R.string.poster_arrange_polaroid
+    PosterArrangement.MAGAZINE -> R.string.poster_arrange_magazine
+    PosterArrangement.CONCERT -> R.string.poster_arrange_concert
+    PosterArrangement.RANDOM -> R.string.poster_arrange_random
+}
+
+/**
+ * One arrangement preset as a tile: a mini preview of where the current
+ * cards would stand, drawn from the very slots applying it writes, over
+ * its name. The chosen tile carries the white selected surface.
+ */
+@Composable
+private fun ArrangementTile(
+    preset: PosterArrangement,
+    cardCount: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val cardColor = if (selected) {
+        PosterSelectedForeground
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val leadColor = if (selected) {
+        PosterSelectedForeground.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(72.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 72.dp, height = 96.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (selected) {
+                        PosterSelectedBackground
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.outlineVariant
+                    } else {
+                        Color.Transparent
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                )
+                .clickable(onClick = onClick),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val places = preset.slots(cardCount.coerceAtLeast(1))
+                // Back of the deck first, lead card foremost, as rendered.
+                for (index in places.indices.reversed()) {
+                    val place = places[index]
+                    val cardW = place.widthShare * size.width * 0.92f
+                    val cardH = cardW * 1.42f * 0.72f
+                    val center = Offset(
+                        place.centerX * size.width,
+                        place.centerY * size.height,
+                    )
+                    rotate(place.rotation, center) {
+                        drawRoundRect(
+                            color = if (index == 0) leadColor else cardColor.copy(alpha = 0.45f),
+                            topLeft = Offset(center.x - cardW / 2f, center.y - cardH / 2f),
+                            size = Size(cardW, cardH),
+                            cornerRadius = CornerRadius(cardW * 0.14f, cardW * 0.14f),
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            stringResource(arrangementLabelRes(preset)),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -2283,6 +2633,7 @@ private fun ExportSection(
     var audioPickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.poster_export))
+        // The export format: image, moving photo, motion photo, video.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoiceChip(
                 label = stringResource(R.string.poster_export_image),
@@ -2294,6 +2645,13 @@ private fun ExportSection(
                 selected = kind == PosterExportKind.MOVING,
                 modifier = Modifier.weight(1f),
             ) { onKindChange(PosterExportKind.MOVING) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(
+                label = stringResource(R.string.poster_export_motion_photo),
+                selected = kind == PosterExportKind.MOTION_PHOTO,
+                modifier = Modifier.weight(1f),
+            ) { onKindChange(PosterExportKind.MOTION_PHOTO) }
             ChoiceChip(
                 label = stringResource(R.string.poster_export_video),
                 selected = kind == PosterExportKind.VIDEO,
@@ -2551,6 +2909,7 @@ private fun ExportSection(
                         if (previewingAudio && target != null) onAudioSeek(target)
                     },
                     valueRange = 0f..songSeconds.coerceAtLeast(1f),
+                    bubbleLabel = formatClock(shownStart),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2639,7 +2998,8 @@ private fun ExportSection(
             Icon(
                 when (kind) {
                     PosterExportKind.IMAGE -> Icons.Rounded.Image
-                    PosterExportKind.MOVING -> Icons.Rounded.Animation
+                    PosterExportKind.MOVING, PosterExportKind.MOTION_PHOTO ->
+                        Icons.Rounded.Animation
                     PosterExportKind.VIDEO -> Icons.Rounded.Movie
                 },
                 contentDescription = null,
@@ -3320,13 +3680,9 @@ private fun SwitchRow(
 }
 
 /**
- * The iOS slider model: a thick rounded track, the travelled part in
- * the foreground colour, and a large white thumb with a soft shadow
- * riding it, the same in light and dark. A centre mark stands where
- * the neutral value rests, so minus and plus read off the middle of
- * the track at a glance. No step ticks, no end-stop dot.
+ * The poster's slider: the shared liquid bubble slider, so a held thumb
+ * grows its glass bubble with the value in both studios alike.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PosterIosSlider(
     value: Float,
@@ -3334,80 +3690,15 @@ private fun PosterIosSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChangeFinished: (() -> Unit)? = null,
     centreMark: Boolean = false,
+    bubbleLabel: String? = null,
 ) {
-    val active = MaterialTheme.colorScheme.onSurface
-    val inactive = MaterialTheme.colorScheme.surfaceVariant
-    val mark = MaterialTheme.colorScheme.onSurfaceVariant
-    Slider(
+    LiquidBubbleSlider(
         value = value,
         onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
         valueRange = valueRange,
-        colors = SliderDefaults.colors(
-            thumbColor = Color.White,
-            activeTrackColor = active,
-            inactiveTrackColor = inactive,
-        ),
-        thumb = {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .shadow(3.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(
-                        width = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = CircleShape,
-                    ),
-            )
-        },
-        track = { state ->
-            val range = state.valueRange
-            val fraction = if (range.endInclusive > range.start) {
-                ((state.value - range.start) / (range.endInclusive - range.start))
-                    .coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp),
-            ) {
-                // The thumb centre travels inset by its radius; the track
-                // is drawn on that same travel so its filled end always
-                // meets the thumb's centre.
-                val inset = 14.dp.toPx()
-                val travel = (size.width - inset * 2f).coerceAtLeast(0f)
-                val trackHeight = 8.dp.toPx()
-                val top = (size.height - trackHeight) / 2f
-                val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-                drawRoundRect(
-                    color = inactive,
-                    topLeft = Offset(inset, top),
-                    size = Size(travel, trackHeight),
-                    cornerRadius = corner,
-                )
-                if (fraction > 0f) {
-                    drawRoundRect(
-                        color = active,
-                        topLeft = Offset(inset, top),
-                        size = Size(travel * fraction, trackHeight),
-                        cornerRadius = corner,
-                    )
-                }
-                if (centreMark) {
-                    val centreX = inset + travel / 2f
-                    drawRoundRect(
-                        color = mark.copy(alpha = 0.55f),
-                        topLeft = Offset(centreX - 1.dp.toPx(), size.height / 2f - 7.dp.toPx()),
-                        size = Size(2.dp.toPx(), 14.dp.toPx()),
-                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
-                    )
-                }
-            }
-        },
+        onValueChangeFinished = onValueChangeFinished,
+        centreMark = centreMark,
+        bubbleLabel = bubbleLabel,
     )
 }
 
@@ -3481,6 +3772,7 @@ private fun SliderRow(
             },
             valueRange = if (neutral <= start) 0f..1f else -1f..1f,
             centreMark = neutral > start,
+            bubbleLabel = if (percent > 0) "+$percent%" else "$percent%",
         )
     }
 }

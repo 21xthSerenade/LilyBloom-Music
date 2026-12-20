@@ -28,11 +28,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
@@ -40,8 +44,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -78,6 +80,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.components.IosAlertPopup
+import com.lilybloom.music.ui.components.LiquidBubbleSlider
+import com.lilybloom.music.ui.components.StudioPillTab
+import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
@@ -340,7 +345,8 @@ internal fun LyricVideoStudio(
     val setupScroll = rememberScrollState()
     val configuration = LocalConfiguration.current
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         StickyPreviewFrame(
             scrollState = setupScroll,
             ratio = options.ratio,
@@ -387,31 +393,6 @@ internal fun LyricVideoStudio(
                     previewTick = previewTick,
                     frameModifier = preview,
                 )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val tabs = listOf(
-                LyricVideoTab.LYRICS to R.string.lyric_video_tab_lyrics,
-                LyricVideoTab.CARD_STYLE to R.string.poster_tab_card_style,
-                LyricVideoTab.BACKGROUND to R.string.poster_tab_background,
-                LyricVideoTab.EFFECTS to R.string.poster_tab_effects,
-                LyricVideoTab.EXPORT to R.string.lyric_video_tab_export,
-            )
-            tabs.forEach { (option, label) ->
-                TabChip(
-                    label = stringResource(label),
-                    selected = tab == option,
-                ) {
-                    haptics.play(Haptic.Tap)
-                    tab = option
-                }
             }
         }
 
@@ -801,7 +782,7 @@ internal fun LyricVideoStudio(
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(96.dp))
         }
 
         Column(
@@ -934,6 +915,49 @@ internal fun LyricVideoStudio(
                 )
             }
         }
+    }
+        // The tabs as a floating pill, in the Home pill's shape and the
+        // poster studio's: Lirik, Kartu, Latar, Efek, Ekspor. It floats
+        // over the setup's foot, above the pinned save and share row.
+        StudioPillTabs(
+            tabs = listOf(
+                StudioPillTab(
+                    LyricVideoTab.LYRICS,
+                    stringResource(R.string.lyric_video_tab_lyrics),
+                    Icons.Rounded.MusicNote,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.CARD_STYLE,
+                    stringResource(R.string.poster_pill_cards),
+                    Icons.Rounded.Style,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.BACKGROUND,
+                    stringResource(R.string.poster_pill_backdrop),
+                    Icons.Rounded.Wallpaper,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.EFFECTS,
+                    stringResource(R.string.poster_pill_effects),
+                    Icons.Rounded.AutoAwesome,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.EXPORT,
+                    stringResource(R.string.lyric_video_tab_export),
+                    Icons.Rounded.IosShare,
+                ),
+            ),
+            selected = tab,
+            onSelect = {
+                haptics.play(Haptic.Tap)
+                tab = it
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 19.dp)
+                .padding(bottom = 92.dp),
+        )
     }
 }
 
@@ -1251,7 +1275,7 @@ private fun PreviewTransport(
                     modifier = Modifier.size(22.dp),
                 )
             }
-            Slider(
+            LiquidBubbleSlider(
                 value = shownMs.toFloat(),
                 onValueChange = { raw ->
                     dragState.value = (raw / 100f).roundToInt() * 100L
@@ -1261,11 +1285,7 @@ private fun PreviewTransport(
                     dragState.value = null
                 },
                 valueRange = 0f..lengthMs.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.onSurface,
-                    activeTrackColor = MaterialTheme.colorScheme.onSurface,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                bubbleLabel = formatClockMs(shownMs),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -1434,7 +1454,7 @@ private fun SignedPercentSliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Slider(
+        LiquidBubbleSlider(
             value = local,
             onValueChange = {
                 local = it
@@ -1442,11 +1462,8 @@ private fun SignedPercentSliderRow(
             },
             onValueChangeFinished = { onValueChangeFinished(local) },
             valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.onSurface,
-                activeTrackColor = MaterialTheme.colorScheme.onSurface,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-            ),
+            centreMark = true,
+            bubbleLabel = if (percent > 0) "+$percent%" else "$percent%",
         )
     }
 }
@@ -1471,46 +1488,6 @@ private fun Note(text: String) {
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     )
-}
-
-/** A studio tab, in the poster studio's chip shape. */
-@Composable
-private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) {
-                    StudioSelectedBackground
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                },
-            )
-            .border(
-                width = 1.dp,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.outlineVariant
-                } else {
-                    Color.Transparent
-                },
-                shape = RoundedCornerShape(50),
-            )
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) {
-                StudioSelectedForeground
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1,
-        )
-    }
 }
 
 /**

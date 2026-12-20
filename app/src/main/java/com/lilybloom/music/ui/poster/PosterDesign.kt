@@ -77,8 +77,16 @@ internal enum class PosterFont {
     IMPORTED,
 }
 
-/** What the export button produces. */
-internal enum class PosterExportKind { IMAGE, MOVING, VIDEO }
+/**
+ * What the export button produces. [MOTION_PHOTO] is the motion photo
+ * choice in the export sheet: a still carrying a short moving clip. Until
+ * its own encoder lands it rides the moving photo export, so the choice is
+ * real and selectable rather than a label with nothing behind it.
+ */
+internal enum class PosterExportKind { IMAGE, MOVING, MOTION_PHOTO, VIDEO }
+
+/** Which cards a card-tab change lands on: one, every card, or a picked set. */
+internal enum class PosterBulkScope { THIS_CARD, ALL_CARDS, SELECTED_CARDS }
 
 /**
  * Where the user dragged one card away from its rolled place: offsets as
