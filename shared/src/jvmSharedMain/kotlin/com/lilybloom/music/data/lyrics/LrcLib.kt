@@ -96,7 +96,12 @@ object LrcLib {
      * with nothing after it closes the final line, so it always survives.
      */
     fun parseLrc(lrc: String): List<LyricLine> {
-        val all = lrc.lineSequence().flatMap { line ->
+        val all = lrc.lineSequence().flatMap { rawLine ->
+            // A `[bg:]` line is the answering vocal on a row of its own; the
+            // tag comes out here and the line is folded under its lead below,
+            // once every stamp is known. See [stripBackgroundTag].
+            val (line, isBackground) = stripBackgroundTag(rawLine)
+                .let { it.line to it.isBackground }
             // `[00:12.00][00:45.00]Chorus` is one line sung at each stamp: the
             // compressed form many LRC files use for a repeated chorus.
             // Some writers put a space between the stamps; only words end the run.
@@ -123,7 +128,7 @@ object LrcLib {
                     3 -> fraction.toLong()
                     else -> 0L
                 }
-                singer to LyricLine(
+                Triple(singer, isBackground, LyricLine(
                     timeMs = minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs,
                     // Stripped rather than rebuilt from the runs below: the spacing
                     // and punctuation between two words belong to the line, and
@@ -132,14 +137,22 @@ object LrcLib {
                     text = EnhancedLrc.decodeEntities(text.replace(WORD_STAMP, "")).trim(),
                     words = parseWordRuns(text),
                     alignment = alignment,
-                )
+                ))
             }
-        }.sortedBy { it.second.timeMs }.toList()
+        }.sortedBy { it.third.timeMs }.toList()
             .let { voiced ->
-                if (voiced.none { it.first != null }) return@let voiced.map { it.second }
-                // Sides from the singers, the same rule TTML duets are laid out by.
-                val sides = lineAlignments(voiced.map { it.first }, emptyMap())
-                voiced.mapIndexed { i, (voice, line) -> if (voice == null) line else line.copy(alignment = sides[i]) }
+                val aligned = if (voiced.none { it.first != null }) {
+                    voiced.map { it.third to it.second }
+                } else {
+                    // Sides from the singers, the same rule TTML duets are laid out by.
+                    val sides = lineAlignments(voiced.map { it.first }, emptyMap())
+                    voiced.mapIndexed { i, (voice, isBackground, line) ->
+                        (if (voice == null) line else line.copy(alignment = sides[i])) to isBackground
+                    }
+                }
+                // Before the gap pass, so an instrumental break is measured
+                // between leads, not between a lead and its own answer.
+                aligned.foldTaggedBackground()
             }
 
         val kept = all.filterIndexed { index, line ->

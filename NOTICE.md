@@ -7,6 +7,12 @@ Original work is licensed under GNU GPL-3.0. LilyBloom Music is distributed
 under the same GPL-3.0 license; see LICENSE. All original copyright
 notices are retained. YouTube Music endpoints are unchanged from upstream.
 
+Two behaviours follow upstream BitChord v1.11.1, reimplemented in
+LilyBloom's own code rather than merged: LRC background-vocal lines tagged
+`[bg:]` are shown as the small answering line under the lead lyric, and a
+YouTube stream connection that is refused is retried once with IPv4
+forced.
+
 The song poster editor's photo cut-out uses Google ML Kit subject
 segmentation (com.google.android.gms:play-services-mlkit-subject-segmentation),
 whose model is delivered by Google Play services and runs on device.
