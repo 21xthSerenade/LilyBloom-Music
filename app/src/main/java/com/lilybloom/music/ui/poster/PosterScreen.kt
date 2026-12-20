@@ -39,14 +39,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GifBox
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MotionPhotosOn
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -588,9 +589,37 @@ internal fun PosterScreen(
             val result = try {
                 when (exportKind) {
                     PosterExportKind.IMAGE -> exportPosterImage(context, renderer, ratio, shortSide)
-                    PosterExportKind.MOVING -> exportPosterMoving(
+                    PosterExportKind.GIF -> exportPosterGif(
                         context, renderer, ratio, durationSeconds,
                     ) { exportProgress = it }
+                    PosterExportKind.MOTION -> {
+                        // The still keeps the whole scene, the user's
+                        // video frame as its backdrop included; the
+                        // moving half is the video export's own overlay
+                        // scene, wrapped behind that still as a JPEG.
+                        val videoScene = if (videoUri != null) {
+                            scene.copy(
+                                person = null, photo = null, cutout = false,
+                                overlayBrightness = true,
+                            )
+                        } else {
+                            scene
+                        }
+                        exportPosterMotionPhoto(
+                            context = context,
+                            stillRenderer = PosterRenderer(context, scene, artwork),
+                            videoRenderer = PosterRenderer(context, videoScene, artwork),
+                            ratio = ratio,
+                            shortSide = shortSide,
+                            durationSeconds = durationSeconds,
+                            frameRate = frameRate,
+                            userVideo = videoUri,
+                            userVideoDurationMs = videoInfo?.durationMs ?: 0L,
+                            song = audioSong ?: selected.firstOrNull(),
+                            silent = silent,
+                            audioStartMs = (audioStartSeconds * 1000).toLong(),
+                        ) { exportProgress = it }
+                    }
                     PosterExportKind.VIDEO -> {
                         // Over the user's video only the cards move; the
                         // person is in the video itself.
@@ -628,7 +657,8 @@ internal fun PosterScreen(
             if (!result.audioIncluded) {
                 Toast.makeText(context, R.string.poster_audio_unavailable, Toast.LENGTH_LONG).show()
             }
-            if (exportKind == PosterExportKind.VIDEO &&
+            if ((exportKind == PosterExportKind.VIDEO ||
+                    exportKind == PosterExportKind.MOTION) &&
                 result.frameRateUsed in 1 until frameRate
             ) {
                 // The encoder refused the requested rate and the export
@@ -779,6 +809,11 @@ internal fun PosterScreen(
                             backgroundBrightness = design.backgroundBrightness,
                             customGradientAngle = design.customGradientAngle,
                             effectIntensity = design.effectIntensity,
+                            cardEffect = design.cardEffect,
+                            cardEffectIntensity = design.cardEffectIntensity,
+                            cardEffectSpeed = design.cardEffectSpeed,
+                            subjectBlend = design.subjectBlend,
+                            subjectBlendAmount = design.subjectBlendAmount,
                             font = design.font,
                         )
                         cardTransforms = emptyMap()
@@ -856,6 +891,12 @@ internal fun PosterScreen(
                 // original photo object, untouched.
                 onCutoutChange = { wanted -> cutoutOn = wanted && person != null },
                 onRestoreBackground = { cutoutOn = false },
+                subjectBlend = design.subjectBlend,
+                subjectBlendAmount = design.subjectBlendAmount,
+                onSubjectBlendChange = { design = design.copy(subjectBlend = it) },
+                onSubjectBlendAmountChange = {
+                    design = design.copy(subjectBlendAmount = it)
+                },
                 onEnhanceChange = { enhance = it },
                 onPersonSizeChange = { personSize = it },
                 onPersonShiftChange = { personShift = it },
@@ -914,6 +955,8 @@ internal fun PosterScreen(
                 onCardTransform = { videoId, transform ->
                     cardTransforms = cardTransforms + (videoId to transform)
                 },
+                onDesignChange = { design = it },
+                onCardTransformsChange = { cardTransforms = it },
                 onResetAllCards = { cardTransforms = emptyMap() },
             )
             PosterTab.BACKGROUND -> BackgroundTab(
@@ -1527,6 +1570,10 @@ private fun PhotoTab(
     onRemoveMedia: () -> Unit,
     onCutoutChange: (Boolean) -> Unit,
     onRestoreBackground: () -> Unit,
+    subjectBlend: Boolean,
+    subjectBlendAmount: Float,
+    onSubjectBlendChange: (Boolean) -> Unit,
+    onSubjectBlendAmountChange: (Float) -> Unit,
     onEnhanceChange: (PosterEnhance) -> Unit,
     onPersonSizeChange: (Float) -> Unit,
     onPersonShiftChange: (Float) -> Unit,
@@ -1594,6 +1641,27 @@ private fun PhotoTab(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRestoreBackground,
                 )
+            }
+            if (cutoutAvailable) {
+                // Optional, off by default: feather the subject into
+                // the background instead of the crisp cut. Remove and
+                // restore background above keep working either way,
+                // and so does any custom background behind them.
+                SwitchRow(
+                    label = stringResource(R.string.poster_subject_blend),
+                    checked = subjectBlend,
+                    enabled = cutoutOn && !cutting,
+                    onCheckedChange = onSubjectBlendChange,
+                )
+                if (subjectBlend && cutoutOn) {
+                    SliderRow(
+                        label = stringResource(R.string.poster_subject_blend_amount),
+                        value = subjectBlendAmount,
+                        valueRange = 0f..1f,
+                        neutralValue = 0.6f,
+                        onValueChange = onSubjectBlendAmountChange,
+                    )
+                }
             }
         }
         if (hasPhoto || hasVideo) {
@@ -1848,13 +1916,21 @@ private fun CardStyleTab(
     onImportedFontDeleted: (String) -> Unit,
     onEditingCardChange: (String) -> Unit,
     onCardTransform: (String, PosterCardTransform) -> Unit,
+    onDesignChange: (PosterDesign) -> Unit,
+    onCardTransformsChange: (Map<String, PosterCardTransform>) -> Unit,
     onResetAllCards: () -> Unit,
 ) {
     var pickerOpen by remember { mutableStateOf(false) }
+    // The cards a bulk apply to selected cards will update, by video
+    // id. Empty until the user picks; applying to all needs no pick.
+    var bulkSelectedIds by remember(songs.map { it.videoId }) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
     // Read here, inside the tab, so a card slider recomposes this tab
     // alone rather than the studio around it.
-    val cardStyle = design.value.cardStyle
-    val font = design.value.font
+    val designNow = design.value
+    val cardStyle = designNow.cardStyle
+    val font = designNow.font
     val transforms = cardTransforms.value
     val editing = songs.firstOrNull { it.videoId == editingCardId } ?: songs.firstOrNull()
     if (editing == null) {
@@ -1928,6 +2004,35 @@ private fun CardStyleTab(
             ),
             selected = transform.style ?: cardStyle,
         ) { update(transform.copy(style = it)) }
+        val cardEffect = transform.resolvedEffect(designNow)
+        val cardEffectIntensity = transform.resolvedEffectIntensity(designNow)
+        val cardEffectSpeed = transform.resolvedEffectSpeed(designNow)
+        ChoicePopupRow(
+            title = stringResource(R.string.poster_card_effect),
+            options = listOf(
+                PosterCardEffect.NONE to R.string.poster_effect_none,
+                PosterCardEffect.GLASS_SHINE to R.string.poster_card_effect_glass_shine,
+                PosterCardEffect.BUBBLES to R.string.poster_card_effect_bubbles,
+                PosterCardEffect.HOLOGRAM to R.string.poster_card_effect_hologram,
+                PosterCardEffect.RIM to R.string.poster_card_effect_rim,
+                PosterCardEffect.MATTE to R.string.poster_card_effect_matte,
+            ),
+            selected = cardEffect,
+        ) { update(transform.copy(effect = it)) }
+        if (cardEffect != PosterCardEffect.NONE) {
+            SliderRow(
+                label = stringResource(R.string.poster_effect_intensity),
+                value = cardEffectIntensity,
+                valueRange = 0f..1f,
+                neutralValue = 0.7f,
+            ) { update(transform.copy(effectIntensity = it)) }
+            SliderRow(
+                label = stringResource(R.string.poster_card_effect_speed),
+                value = cardEffectSpeed,
+                valueRange = 0f..2f,
+                neutralValue = 1f,
+            ) { update(transform.copy(effectSpeed = it)) }
+        }
         PosterFontRow(
             font = font,
             importedFontPath = importedFontPath,
@@ -1973,6 +2078,78 @@ private fun CardStyleTab(
                 selected = transform.frontOfPhoto,
                 modifier = Modifier.weight(1f),
             ) { update(transform.copy(frontOfPhoto = true)) }
+        }
+        // Bulk apply of this card's style and effect. To all cards it
+        // becomes the shared look and a card with its own override
+        // keeps that override; to the selected cards it lands as each
+        // picked card's own override, placement and layer preserved.
+        SectionLabel(stringResource(R.string.poster_bulk_apply))
+        if (songs.size > 1) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                songs.forEach { song ->
+                    val picked = song.videoId in bulkSelectedIds
+                    ChoiceChip(
+                        label = song.title.take(18),
+                        selected = picked,
+                    ) {
+                        bulkSelectedIds = if (picked) {
+                            bulkSelectedIds - song.videoId
+                        } else {
+                            bulkSelectedIds + song.videoId
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionChip(
+                icon = Icons.Rounded.Check,
+                label = stringResource(R.string.poster_bulk_apply_all),
+                modifier = Modifier.weight(1f),
+            ) {
+                onDesignChange(
+                    applyCardLookToAll(
+                        designNow,
+                        transform.resolvedStyle(designNow),
+                        cardEffect,
+                        cardEffectIntensity,
+                        cardEffectSpeed,
+                    ),
+                )
+            }
+            ActionChip(
+                icon = Icons.Rounded.Check,
+                label = stringResource(R.string.poster_bulk_apply_selected),
+                modifier = Modifier.weight(1f),
+                enabled = bulkSelectedIds.isNotEmpty(),
+            ) {
+                onCardTransformsChange(
+                    applyCardLookToCards(
+                        transforms,
+                        bulkSelectedIds,
+                        transform.resolvedStyle(designNow),
+                        cardEffect,
+                        cardEffectIntensity,
+                        cardEffectSpeed,
+                    ),
+                )
+            }
+        }
+        if (transform.style != null || transform.effect != null ||
+            transform.effectIntensity != null || transform.effectSpeed != null
+        ) {
+            ActionChip(
+                icon = Icons.Rounded.RestartAlt,
+                label = stringResource(R.string.poster_card_follow_shared),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                onCardTransformsChange(
+                    clearCardLookOverrides(transforms, listOf(editing.videoId)),
+                )
+            }
         }
         ActionChip(
             icon = Icons.Rounded.RestartAlt,
@@ -2283,22 +2460,33 @@ private fun ExportSection(
     var audioPickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.poster_export))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             ChoiceChip(
                 label = stringResource(R.string.poster_export_image),
                 selected = kind == PosterExportKind.IMAGE,
-                modifier = Modifier.weight(1f),
             ) { onKindChange(PosterExportKind.IMAGE) }
             ChoiceChip(
                 label = stringResource(R.string.poster_export_moving),
-                selected = kind == PosterExportKind.MOVING,
-                modifier = Modifier.weight(1f),
-            ) { onKindChange(PosterExportKind.MOVING) }
+                selected = kind == PosterExportKind.MOTION,
+            ) { onKindChange(PosterExportKind.MOTION) }
+            ChoiceChip(
+                label = stringResource(R.string.poster_export_gif),
+                selected = kind == PosterExportKind.GIF,
+            ) { onKindChange(PosterExportKind.GIF) }
             ChoiceChip(
                 label = stringResource(R.string.poster_export_video),
                 selected = kind == PosterExportKind.VIDEO,
-                modifier = Modifier.weight(1f),
             ) { onKindChange(PosterExportKind.VIDEO) }
+        }
+        if (kind == PosterExportKind.MOTION) {
+            Text(
+                stringResource(R.string.poster_export_motion_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (kind != PosterExportKind.IMAGE) {
             Row(
@@ -2369,7 +2557,7 @@ private fun ExportSection(
                 }
             }
         }
-        if (kind == PosterExportKind.VIDEO) {
+        if (kind == PosterExportKind.VIDEO || kind == PosterExportKind.MOTION) {
             SectionLabel(stringResource(R.string.poster_sound))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceChip(
@@ -2585,7 +2773,7 @@ private fun ExportSection(
                 }
             }
         }
-        if (kind != PosterExportKind.MOVING) {
+        if (kind != PosterExportKind.GIF) {
             SectionLabel(stringResource(R.string.poster_quality))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceChip(
@@ -2639,7 +2827,8 @@ private fun ExportSection(
             Icon(
                 when (kind) {
                     PosterExportKind.IMAGE -> Icons.Rounded.Image
-                    PosterExportKind.MOVING -> Icons.Rounded.Animation
+                    PosterExportKind.MOTION -> Icons.Rounded.MotionPhotosOn
+                    PosterExportKind.GIF -> Icons.Rounded.GifBox
                     PosterExportKind.VIDEO -> Icons.Rounded.Movie
                 },
                 contentDescription = null,
