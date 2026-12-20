@@ -680,7 +680,8 @@ internal fun PosterScreen(
                             song = audioSong ?: selected.firstOrNull(),
                             silent = silent,
                             audioStartMs = (audioStartSeconds * 1000).toLong(),
-                        ) { exportProgress = it }
+                            onProgress = { exportProgress = it },
+                        )
                     }
                     PosterExportKind.VIDEO -> {
                         // Over the user's video only the cards move; the
@@ -705,7 +706,8 @@ internal fun PosterScreen(
                             song = audioSong ?: selected.firstOrNull(),
                             silent = silent,
                             audioStartMs = (audioStartSeconds * 1000).toLong(),
-                        ) { exportProgress = it }
+                            onProgress = { exportProgress = it },
+                        )
                     }
                 }
             } catch (e: Exception) {

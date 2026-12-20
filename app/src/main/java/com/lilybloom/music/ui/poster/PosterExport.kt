@@ -645,7 +645,8 @@ internal suspend fun exportPosterMotionPhoto(
         silent = silent,
         audioStartMs = audioStartMs,
         motionPhoto = true,
-    ) { progress -> onProgress(8 + (progress * 84) / 100) } ?: return null
+        onProgress = { progress -> onProgress(8 + (progress * 84) / 100) },
+    ) ?: return null
     return withContext(Dispatchers.IO) {
         runCatching {
             check(video.file.length() > 0L) { "empty video" }
