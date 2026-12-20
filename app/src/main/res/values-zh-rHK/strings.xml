@@ -919,6 +919,18 @@
     <string name="manage_accounts">管理賬號</string>
 
     <string name="output_precision">輸出精度</string>
+    <string name="now_playing_format">目前播放格式</string>
+    <string name="now_playing_format_none">尚未測量到任何內容。播放一首歌曲，其真實的編解碼器、位元率和取樣率將顯示在這裡。</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">高品質</string>
+    <string name="bit_perfect_fallback_no_usb">未連接 USB DAC，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_permission">未授予 USB 權限，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_unsupported">此 DAC 不提供這首歌曲的格式，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_android_version">此 Android 版本無法以位元完美方式開啟 DAC，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_no_wired">未連接有線輸出，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_exclusive">未獲授予獨佔輸出，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_busy">DAC 正被另一個播放器佔用，正在透過一般輸出播放</string>
+    <string name="bit_perfect_fallback_generic">無法開啟 DAC，正在透過一般輸出播放</string>
 
     <string name="personal">個人</string>
 
@@ -2336,4 +2348,48 @@
     <string name="ambient_accent_colour">強調色</string>
     <string name="ambient_accent_colour_subtitle">卡拉OK掃光和進度條會以此顏色點亮。</string>
     <string name="ambient_reset_style">重設 Ambient 樣式</string>
+    <string name="floating_lyrics">懸浮歌詞</string>
+    <string name="floating_lyrics_subtitle">一個帶有應用程式圖示的氣泡懸浮在其他應用程式上方。點按它可開啟播放器和卡拉OK歌詞，將它拖到任意位置，或拖到底部的叉號處將其關閉。</string>
+    <string name="floating_menu">懸浮</string>
+    <string name="floating_turn_off">關閉懸浮歌詞</string>
+    <string name="floating_previous">上一首</string>
+    <string name="floating_next">下一首</string>
+    <string name="floating_seek">拖動進度</string>
+    <string name="floating_settings">懸浮歌詞設定</string>
+    <string name="floating_back_to_lyrics">返回歌詞</string>
+    <string name="floating_no_lyrics">這首歌曲沒有同步歌詞</string>
+    <string name="floating_lyrics_loading">正在載入歌詞</string>
+    <string name="floating_translate_on">翻譯歌詞已開啟。點按以顯示原始歌詞。</string>
+    <string name="floating_translate_off">翻譯歌詞已關閉。點按以翻譯歌詞。</string>
+    <string name="floating_romanize_on">羅馬字歌詞已開啟。點按以顯示原始歌詞。</string>
+    <string name="floating_romanize_off">羅馬字歌詞已關閉。點按以將歌詞轉換為羅馬字。</string>
+    <string name="floating_permission_title">讓 LilyBloom 懸浮在其他應用程式上方</string>
+    <string name="floating_permission_body">懸浮歌詞需要 Android 的顯示在其他應用程式上方的權限，只會詢問一次。LilyBloom 的其他所有功能無需此權限即可運作，您也可以隨時在系統設定中撤銷它。</string>
+    <string name="floating_permission_step">允許 LilyBloom Music 顯示在其他應用程式上方</string>
+    <string name="floating_permission_ready">顯示在其他應用程式上方：已就緒</string>
+    <string name="floating_permission_continue">開啟系統設定</string>
+    <string name="floating_permission_done_title">懸浮歌詞已就緒</string>
+    <string name="floating_permission_done_body">氣泡已在螢幕上。點按它可查看歌詞，將它拖到任意位置，或拖到底部的叉號處將其關閉。</string>
+    <string name="floating_permission_row">顯示在其他應用程式上方</string>
+    <string name="floating_permission_row_subtitle">這是氣泡唯一需要的權限。應用程式中的其他任何功能都不依賴它。</string>
+    <string name="floating_width">彈出視窗寬度</string>
+    <string name="floating_wide">寬彈出視窗</string>
+    <string name="floating_background">背景</string>
+    <string name="floating_background_amoled">AMOLED 純黑</string>
+    <string name="floating_background_automatic">根據封面自動</string>
+    <string name="floating_background_blur">封面模糊</string>
+    <string name="floating_background_preset">顏色預設</string>
+    <string name="floating_background_custom">自訂顏色</string>
+    <string name="floating_opacity">不透明度</string>
+    <string name="floating_blur">模糊程度</string>
+    <string name="floating_lock_touch_through">鎖定觸摸穿透</string>
+    <string name="floating_lock_touch_through_subtitle">觸摸將穿過已開啟的彈出視窗到達下方的應用程式。氣泡仍可觸摸：點按它可摺疊，長按可解鎖。</string>
+    <string name="floating_hide_when_paused">暫停時隱藏</string>
+    <string name="floating_hide_when_paused_subtitle">播放暫停時氣泡會退到一旁，音樂播放時則會返回。</string>
+    <string name="floating_reset_style">重設懸浮樣式</string>
+    <string name="floating_color_red">紅色</string>
+    <string name="floating_color_green">綠色</string>
+    <string name="floating_color_blue">藍色</string>
+    <string name="floating_style_group">懸浮樣式</string>
+    <string name="floating_behaviour_group">懸浮行為</string>
 </resources>

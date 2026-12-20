@@ -1151,6 +1151,18 @@
 
 
     <string name="output_precision">ความแม่นยำของเอาต์พุต</string>
+    <string name="now_playing_format">รูปแบบที่กำลังเล่น</string>
+    <string name="now_playing_format_none">ยังไม่ได้วัดอะไรเลย เล่นเพลงหนึ่งเพลง แล้วโคเดก บิตเรต และอัตราการสุ่มตัวอย่างจริงของเพลงจะปรากฏที่นี่</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">คุณภาพสูง</string>
+    <string name="bit_perfect_fallback_no_usb">ไม่ได้เชื่อมต่อ DAC แบบ USB กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_permission">ไม่ได้รับอนุญาต USB กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_unsupported">DAC นี้ไม่มีรูปแบบของเพลงนี้ กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_android_version">Android เวอร์ชันนี้ไม่สามารถเปิด DAC แบบ bit-perfect ได้ กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_no_wired">ไม่ได้เชื่อมต่อเอาต์พุตแบบมีสาย กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_exclusive">ไม่ได้รับเอาต์พุตเฉพาะ กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_busy">DAC กำลังใช้งานกับเด็คอื่น กำลังเล่นผ่านเอาต์พุตปกติ</string>
+    <string name="bit_perfect_fallback_generic">ไม่สามารถเปิด DAC ได้ กำลังเล่นผ่านเอาต์พุตปกติ</string>
 
 
     <string name="prefer_usb_dac">เลือก USB DAC ก่อน</string>
@@ -2342,4 +2354,48 @@
     <string name="ambient_accent_colour">สีเน้น</string>
     <string name="ambient_accent_colour_subtitle">การกวาดคาราโอเกะและแถบความคืบหน้าจะสว่างด้วยสีนี้</string>
     <string name="ambient_reset_style">รีเซ็ตรูปแบบ Ambient</string>
+    <string name="floating_lyrics">เนื้อเพลงลอย</string>
+    <string name="floating_lyrics_subtitle">ฟองที่มีไอคอนแอปของคุณจะลอยอยู่เหนือแอปอื่น แตะเพื่อเปิดเครื่องเล่นและเนื้อเพลงคาราโอเกะ ลากไปไว้ที่ใดก็ได้ หรือลากไปที่กากบาทด้านล่างเพื่อปิด</string>
+    <string name="floating_menu">ลอย</string>
+    <string name="floating_turn_off">ปิดเนื้อเพลงลอย</string>
+    <string name="floating_previous">เพลงก่อนหน้า</string>
+    <string name="floating_next">เพลงถัดไป</string>
+    <string name="floating_seek">เลื่อนตำแหน่งเพลง</string>
+    <string name="floating_settings">การตั้งค่าเนื้อเพลงลอย</string>
+    <string name="floating_back_to_lyrics">กลับไปที่เนื้อเพลง</string>
+    <string name="floating_no_lyrics">ไม่มีเนื้อเพลงที่ซิงค์สำหรับเพลงนี้</string>
+    <string name="floating_lyrics_loading">กำลังโหลดเนื้อเพลง</string>
+    <string name="floating_translate_on">เปิดเนื้อเพลงที่แปลแล้ว แตะเพื่อแสดงเนื้อเพลงต้นฉบับ</string>
+    <string name="floating_translate_off">ปิดเนื้อเพลงที่แปลแล้ว แตะเพื่อแปลเนื้อเพลง</string>
+    <string name="floating_romanize_on">เปิดเนื้อเพลงแบบโรมันแล้ว แตะเพื่อแสดงเนื้อเพลงต้นฉบับ</string>
+    <string name="floating_romanize_off">ปิดเนื้อเพลงแบบโรมันแล้ว แตะเพื่อถอดเสียงเนื้อเพลงเป็นอักษรโรมัน</string>
+    <string name="floating_permission_title">อนุญาตให้ LilyBloom ลอยเหนือแอปอื่น</string>
+    <string name="floating_permission_body">เนื้อเพลงลอยต้องการสิทธิ์ของ Android ในการแสดงเหนือแอปอื่น ซึ่งจะขอเพียงครั้งเดียว ทุกอย่างอื่นใน LilyBloom ทำงานได้โดยไม่มีสิทธิ์นี้ และคุณสามารถเพิกถอนได้ในการตั้งค่าระบบได้ทุกเมื่อ</string>
+    <string name="floating_permission_step">อนุญาตการแสดงเหนือแอปอื่นสำหรับ LilyBloom Music</string>
+    <string name="floating_permission_ready">การแสดงเหนือแอปอื่น: พร้อม</string>
+    <string name="floating_permission_continue">เปิดการตั้งค่าระบบ</string>
+    <string name="floating_permission_done_title">เนื้อเพลงลอยพร้อมแล้ว</string>
+    <string name="floating_permission_done_body">ฟองอยู่บนหน้าจอแล้ว แตะเพื่อดูเนื้อเพลง ลากไปไว้ที่ใดก็ได้ หรือลากไปที่กากบาทด้านล่างเพื่อปิด</string>
+    <string name="floating_permission_row">การแสดงเหนือแอปอื่น</string>
+    <string name="floating_permission_row_subtitle">สิทธิ์เพียงอย่างเดียวที่ฟองต้องการ ไม่มีสิ่งอื่นในแอปที่ขึ้นอยู่กับสิทธิ์นี้</string>
+    <string name="floating_width">ความกว้างของป๊อปอัป</string>
+    <string name="floating_wide">ป๊อปอัปกว้าง</string>
+    <string name="floating_background">พื้นหลัง</string>
+    <string name="floating_background_amoled">สีดำ AMOLED</string>
+    <string name="floating_background_automatic">อัตโนมัติจากปก</string>
+    <string name="floating_background_blur">ปกเบลอ</string>
+    <string name="floating_background_preset">สีที่ตั้งไว้ล่วงหน้า</string>
+    <string name="floating_background_custom">สีที่กำหนดเอง</string>
+    <string name="floating_opacity">ความทึบ</string>
+    <string name="floating_blur">ระดับความเบลอ</string>
+    <string name="floating_lock_touch_through">ล็อกการแตะทะลุ</string>
+    <string name="floating_lock_touch_through_subtitle">การแตะจะทะลุผ่านป๊อปอัปที่เปิดอยู่ไปยังแอปด้านล่าง ฟองยังคงแตะได้: แตะเพื่อพับเก็บ หรือกดค้างเพื่อปลดล็อก</string>
+    <string name="floating_hide_when_paused">ซ่อนเมื่อหยุดชั่วคราว</string>
+    <string name="floating_hide_when_paused_subtitle">ฟองจะหลบไปในขณะที่การเล่นหยุดชั่วคราว และกลับมาเมื่อเพลงเล่น</string>
+    <string name="floating_reset_style">รีเซ็ตรูปแบบลอย</string>
+    <string name="floating_color_red">สีแดง</string>
+    <string name="floating_color_green">สีเขียว</string>
+    <string name="floating_color_blue">สีน้ำเงิน</string>
+    <string name="floating_style_group">รูปแบบลอย</string>
+    <string name="floating_behaviour_group">พฤติกรรมลอย</string>
 </resources>

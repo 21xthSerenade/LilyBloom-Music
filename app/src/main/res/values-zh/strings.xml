@@ -919,6 +919,18 @@
     <string name="manage_accounts">管理账号</string>
 
     <string name="output_precision">输出精度</string>
+    <string name="now_playing_format">当前播放格式</string>
+    <string name="now_playing_format_none">尚未测量到任何内容。播放一首歌曲，其真实的编解码器、比特率和采样率将显示在这里。</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">高品质</string>
+    <string name="bit_perfect_fallback_no_usb">未连接 USB DAC，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_permission">未授予 USB 权限，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_unsupported">此 DAC 不提供这首歌曲的格式，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_android_version">此 Android 版本无法以位完美方式打开 DAC，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_no_wired">未连接有线输出，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_exclusive">未获授予独占输出，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_busy">DAC 正被另一个播放器占用，正在通过普通输出播放</string>
+    <string name="bit_perfect_fallback_generic">无法打开 DAC，正在通过普通输出播放</string>
 
     <string name="personal">个人</string>
 
@@ -2336,4 +2348,48 @@
     <string name="ambient_accent_colour">强调色</string>
     <string name="ambient_accent_colour_subtitle">卡拉OK扫光和进度条会以此颜色点亮。</string>
     <string name="ambient_reset_style">重置 Ambient 样式</string>
+    <string name="floating_lyrics">悬浮歌词</string>
+    <string name="floating_lyrics_subtitle">一个带有应用图标的气泡悬浮在其他应用上方。点按它可打开播放器和卡拉OK歌词，将它拖到任意位置，或拖到底部的叉号处将其关闭。</string>
+    <string name="floating_menu">悬浮</string>
+    <string name="floating_turn_off">关闭悬浮歌词</string>
+    <string name="floating_previous">上一首</string>
+    <string name="floating_next">下一首</string>
+    <string name="floating_seek">拖动进度</string>
+    <string name="floating_settings">悬浮歌词设置</string>
+    <string name="floating_back_to_lyrics">返回歌词</string>
+    <string name="floating_no_lyrics">这首歌曲没有同步歌词</string>
+    <string name="floating_lyrics_loading">正在加载歌词</string>
+    <string name="floating_translate_on">翻译歌词已开启。点按以显示原始歌词。</string>
+    <string name="floating_translate_off">翻译歌词已关闭。点按以翻译歌词。</string>
+    <string name="floating_romanize_on">罗马字歌词已开启。点按以显示原始歌词。</string>
+    <string name="floating_romanize_off">罗马字歌词已关闭。点按以将歌词转换为罗马字。</string>
+    <string name="floating_permission_title">让 LilyBloom 悬浮在其他应用上方</string>
+    <string name="floating_permission_body">悬浮歌词需要 Android 的显示在其他应用上方的权限，只会询问一次。LilyBloom 的其他所有功能无需此权限即可运行，您也可以随时在系统设置中撤销它。</string>
+    <string name="floating_permission_step">允许 LilyBloom Music 显示在其他应用上方</string>
+    <string name="floating_permission_ready">显示在其他应用上方：已就绪</string>
+    <string name="floating_permission_continue">打开系统设置</string>
+    <string name="floating_permission_done_title">悬浮歌词已就绪</string>
+    <string name="floating_permission_done_body">气泡已在屏幕上。点按它可查看歌词，将它拖到任意位置，或拖到底部的叉号处将其关闭。</string>
+    <string name="floating_permission_row">显示在其他应用上方</string>
+    <string name="floating_permission_row_subtitle">这是气泡唯一需要的权限。应用中的其他任何功能都不依赖它。</string>
+    <string name="floating_width">弹窗宽度</string>
+    <string name="floating_wide">宽弹窗</string>
+    <string name="floating_background">背景</string>
+    <string name="floating_background_amoled">AMOLED 纯黑</string>
+    <string name="floating_background_automatic">根据封面自动</string>
+    <string name="floating_background_blur">封面模糊</string>
+    <string name="floating_background_preset">颜色预设</string>
+    <string name="floating_background_custom">自定义颜色</string>
+    <string name="floating_opacity">不透明度</string>
+    <string name="floating_blur">模糊程度</string>
+    <string name="floating_lock_touch_through">锁定触摸穿透</string>
+    <string name="floating_lock_touch_through_subtitle">触摸将穿过已打开的弹窗到达下方的应用。气泡仍可触摸：点按它可折叠，长按可解锁。</string>
+    <string name="floating_hide_when_paused">暂停时隐藏</string>
+    <string name="floating_hide_when_paused_subtitle">播放暂停时气泡会退到一旁，音乐播放时则会返回。</string>
+    <string name="floating_reset_style">重置悬浮样式</string>
+    <string name="floating_color_red">红色</string>
+    <string name="floating_color_green">绿色</string>
+    <string name="floating_color_blue">蓝色</string>
+    <string name="floating_style_group">悬浮样式</string>
+    <string name="floating_behaviour_group">悬浮行为</string>
 </resources>

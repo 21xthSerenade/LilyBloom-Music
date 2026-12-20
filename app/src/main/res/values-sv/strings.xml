@@ -1040,6 +1040,18 @@
     <string name="playlist_updates_channel">Spellisteuppdateringar</string>
 
     <string name="output_precision">Utgångsprecision</string>
+    <string name="now_playing_format">Format för aktuell uppspelning</string>
+    <string name="now_playing_format_none">Inget har mätts ännu. Spela ett spår så visas dess verkliga codec, bithastighet och samplingsfrekvens här.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Hög kvalitet</string>
+    <string name="bit_perfect_fallback_no_usb">ingen USB-DAC ansluten, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_permission">USB-behörighet beviljades inte, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_unsupported">denna DAC erbjuder inte det här spårets format, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_android_version">denna Android-version kan inte öppna DAC:en bitperfekt, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_no_wired">ingen trådbunden utgång ansluten, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_exclusive">exklusiv utgång beviljades inte, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_busy">DAC:en är upptagen med det andra däcket, spelar via normal utgång</string>
+    <string name="bit_perfect_fallback_generic">DAC:en kunde inte öppnas, spelar via normal utgång</string>
 
     <string name="prefer_usb_dac">Föredra USB-DAC</string>
 
@@ -2230,4 +2242,48 @@
     <string name="ambient_accent_colour">Accentfärg</string>
     <string name="ambient_accent_colour_subtitle">Karaoke-svepet och förloppsfältet lyser i den här färgen.</string>
     <string name="ambient_reset_style">Återställ Ambient-stilen</string>
+    <string name="floating_lyrics">Flytande låttext</string>
+    <string name="floating_lyrics_subtitle">En bubbla med appikonen svävar över andra appar. Tryck på den för spelaren och karaoketexten, dra den vart som helst eller dra den till krysset längst ned för att stänga av den.</string>
+    <string name="floating_menu">Flytande</string>
+    <string name="floating_turn_off">Stäng av flytande låttext</string>
+    <string name="floating_previous">Föregående spår</string>
+    <string name="floating_next">Nästa spår</string>
+    <string name="floating_seek">Spola i spåret</string>
+    <string name="floating_settings">Inställningar för flytande låttext</string>
+    <string name="floating_back_to_lyrics">Tillbaka till låttexten</string>
+    <string name="floating_no_lyrics">Ingen synkroniserad låttext för det här spåret</string>
+    <string name="floating_lyrics_loading">Laddar låttext</string>
+    <string name="floating_translate_on">Översatt låttext på. Tryck för att visa originaltexten.</string>
+    <string name="floating_translate_off">Översatt låttext av. Tryck för att översätta låttexten.</string>
+    <string name="floating_romanize_on">Romaniserad låttext på. Tryck för att visa originaltexten.</string>
+    <string name="floating_romanize_off">Romaniserad låttext av. Tryck för att romanisera låttexten.</string>
+    <string name="floating_permission_title">Låt LilyBloom sväva över andra appar</string>
+    <string name="floating_permission_body">Flytande låttext behöver Android-behörigheten att visas över andra appar, som efterfrågas en gång. Allt annat i LilyBloom fungerar utan den, och du kan återkalla den i systeminställningarna när som helst.</string>
+    <string name="floating_permission_step">Tillåt visning över andra appar för LilyBloom Music</string>
+    <string name="floating_permission_ready">Visning över andra appar: redo</string>
+    <string name="floating_permission_continue">Öppna systeminställningarna</string>
+    <string name="floating_permission_done_title">Flytande låttext är redo</string>
+    <string name="floating_permission_done_body">Bubblan är på skärmen. Tryck på den för låttexten, dra den vart som helst eller dra den till krysset längst ned för att stänga av den.</string>
+    <string name="floating_permission_row">Visning över andra appar</string>
+    <string name="floating_permission_row_subtitle">Den enda behörighet bubblan behöver. Inget annat i appen är beroende av den.</string>
+    <string name="floating_width">Popup-bredd</string>
+    <string name="floating_wide">Bred popup</string>
+    <string name="floating_background">Bakgrund</string>
+    <string name="floating_background_amoled">AMOLED-svart</string>
+    <string name="floating_background_automatic">Automatiskt från omslaget</string>
+    <string name="floating_background_blur">Omslagsoskärpa</string>
+    <string name="floating_background_preset">Färgförinställning</string>
+    <string name="floating_background_custom">Anpassad färg</string>
+    <string name="floating_opacity">Opacitet</string>
+    <string name="floating_blur">Oskärpans styrka</string>
+    <string name="floating_lock_touch_through">Lås genomtryckning</string>
+    <string name="floating_lock_touch_through_subtitle">Tryckningar går genom den öppna popupen till appen under. Bubblan förblir tryckbar: tryck på den för att fälla ihop den eller långtryck för att låsa upp.</string>
+    <string name="floating_hide_when_paused">Dölj vid paus</string>
+    <string name="floating_hide_when_paused_subtitle">Bubblan drar sig undan medan uppspelningen är pausad och återkommer när musiken spelas.</string>
+    <string name="floating_reset_style">Återställ flytande stil</string>
+    <string name="floating_color_red">Röd</string>
+    <string name="floating_color_green">Grön</string>
+    <string name="floating_color_blue">Blå</string>
+    <string name="floating_style_group">Flytande stil</string>
+    <string name="floating_behaviour_group">Flytande beteende</string>
 </resources>

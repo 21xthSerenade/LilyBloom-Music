@@ -922,6 +922,18 @@
     <string name="manage_accounts">Kelola akun</string>
 
     <string name="output_precision">Presisi output</string>
+    <string name="now_playing_format">Format yang sedang diputar</string>
+    <string name="now_playing_format_none">Belum ada yang terukur. Putar sebuah lagu dan codec, bitrate, serta sample rate aslinya akan muncul di sini.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Kualitas tinggi</string>
+    <string name="bit_perfect_fallback_no_usb">tidak ada DAC USB yang terhubung, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_permission">izin USB tidak diberikan, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_unsupported">DAC ini tidak menyediakan format lagu ini, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_android_version">versi Android ini tidak dapat membuka DAC secara bit-perfect, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_no_wired">tidak ada output kabel yang terhubung, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_exclusive">output eksklusif tidak diberikan, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_busy">DAC sedang dipakai deck lain, memutar melalui output normal</string>
+    <string name="bit_perfect_fallback_generic">DAC tidak dapat dibuka, memutar melalui output normal</string>
 
     <string name="personal">Pribadi</string>
 
@@ -2336,4 +2348,48 @@
     <string name="ambient_accent_colour">Warna aksen</string>
     <string name="ambient_accent_colour_subtitle">Sapuan karaoke dan bilah kemajuan menyala dengan warna ini.</string>
     <string name="ambient_reset_style">Atur ulang gaya ambient</string>
+    <string name="floating_lyrics">Lirik mengambang</string>
+    <string name="floating_lyrics_subtitle">Sebuah gelembung dengan ikon aplikasi Anda mengambang di atas aplikasi lain. Ketuk untuk pemutar dan lirik karaoke, seret ke mana saja, atau seret ke tanda silang di bagian bawah untuk mematikannya.</string>
+    <string name="floating_menu">Mengambang</string>
+    <string name="floating_turn_off">Matikan lirik mengambang</string>
+    <string name="floating_previous">Lagu sebelumnya</string>
+    <string name="floating_next">Lagu berikutnya</string>
+    <string name="floating_seek">Geser posisi lagu</string>
+    <string name="floating_settings">Pengaturan lirik mengambang</string>
+    <string name="floating_back_to_lyrics">Kembali ke lirik</string>
+    <string name="floating_no_lyrics">Tidak ada lirik tersinkron untuk lagu ini</string>
+    <string name="floating_lyrics_loading">Memuat lirik</string>
+    <string name="floating_translate_on">Lirik terjemahan aktif. Ketuk untuk menampilkan lirik asli.</string>
+    <string name="floating_translate_off">Lirik terjemahan nonaktif. Ketuk untuk menerjemahkan lirik.</string>
+    <string name="floating_romanize_on">Lirik romanisasi aktif. Ketuk untuk menampilkan lirik asli.</string>
+    <string name="floating_romanize_off">Lirik romanisasi nonaktif. Ketuk untuk meromanisasi lirik.</string>
+    <string name="floating_permission_title">Izinkan LilyBloom mengambang di atas aplikasi lain</string>
+    <string name="floating_permission_body">Lirik mengambang memerlukan izin Android untuk tampil di atas aplikasi lain, yang diminta satu kali. Semua hal lain di LilyBloom berfungsi tanpanya, dan Anda dapat mencabutnya di pengaturan sistem kapan saja.</string>
+    <string name="floating_permission_step">Izinkan tampil di atas aplikasi lain untuk LilyBloom Music</string>
+    <string name="floating_permission_ready">Tampil di atas aplikasi lain: siap</string>
+    <string name="floating_permission_continue">Buka pengaturan sistem</string>
+    <string name="floating_permission_done_title">Lirik mengambang siap</string>
+    <string name="floating_permission_done_body">Gelembung sudah ada di layar. Ketuk untuk lirik, seret ke mana saja, atau seret ke tanda silang di bagian bawah untuk mematikannya.</string>
+    <string name="floating_permission_row">Tampil di atas aplikasi lain</string>
+    <string name="floating_permission_row_subtitle">Satu-satunya izin yang dibutuhkan gelembung. Tidak ada hal lain di aplikasi yang bergantung padanya.</string>
+    <string name="floating_width">Lebar popup</string>
+    <string name="floating_wide">Popup lebar</string>
+    <string name="floating_background">Latar belakang</string>
+    <string name="floating_background_amoled">Hitam AMOLED</string>
+    <string name="floating_background_automatic">Otomatis dari karya seni</string>
+    <string name="floating_background_blur">Karya seni buram</string>
+    <string name="floating_background_preset">Preset warna</string>
+    <string name="floating_background_custom">Warna kustom</string>
+    <string name="floating_opacity">Opasitas</string>
+    <string name="floating_blur">Tingkat keburaman</string>
+    <string name="floating_lock_touch_through">Kunci sentuh tembus</string>
+    <string name="floating_lock_touch_through_subtitle">Sentuhan menembus popup yang terbuka ke aplikasi di bawahnya. Gelembung tetap dapat disentuh: ketuk untuk melipatnya, atau tekan lama untuk membuka kuncinya.</string>
+    <string name="floating_hide_when_paused">Sembunyikan saat dijeda</string>
+    <string name="floating_hide_when_paused_subtitle">Gelembung menyingkir selama pemutaran dijeda dan kembali saat musik diputar.</string>
+    <string name="floating_reset_style">Atur ulang gaya mengambang</string>
+    <string name="floating_color_red">Merah</string>
+    <string name="floating_color_green">Hijau</string>
+    <string name="floating_color_blue">Biru</string>
+    <string name="floating_style_group">Gaya mengambang</string>
+    <string name="floating_behaviour_group">Perilaku mengambang</string>
 </resources>

@@ -978,6 +978,18 @@
     <string name="manage_accounts">Zarządzaj kontami</string>
 
     <string name="output_precision">Precyzja wyjścia</string>
+    <string name="now_playing_format">Format bieżącego odtwarzania</string>
+    <string name="now_playing_format_none">Nic jeszcze nie zmierzono. Odtwórz utwór, a jego rzeczywisty kodek, przepływność i częstotliwość próbkowania pojawią się tutaj.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Wysoka jakość</string>
+    <string name="bit_perfect_fallback_no_usb">nie podłączono DAC-a USB, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_permission">nie udzielono uprawnienia USB, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_unsupported">ten DAC nie oferuje formatu tego utworu, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_android_version">ta wersja Androida nie może otworzyć DAC-a w trybie bit-perfect, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_no_wired">nie podłączono wyjścia przewodowego, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_exclusive">nie udzielono wyjścia wyłącznego, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_busy">DAC jest zajęty przez drugi deck, odtwarzanie przez normalne wyjście</string>
+    <string name="bit_perfect_fallback_generic">nie udało się otworzyć DAC-a, odtwarzanie przez normalne wyjście</string>
 
     <string name="personal">Osobisty</string>
 
@@ -2417,4 +2429,48 @@
     <string name="ambient_accent_colour">Kolor akcentu</string>
     <string name="ambient_accent_colour_subtitle">Podświetlenie karaoke i pasek postępu świecą tym kolorem.</string>
     <string name="ambient_reset_style">Resetuj styl ambient</string>
+    <string name="floating_lyrics">Pływający tekst</string>
+    <string name="floating_lyrics_subtitle">Bąbelek z ikoną aplikacji unosi się nad innymi aplikacjami. Dotknij go, aby otworzyć odtwarzacz i tekst karaoke, przeciągnij go w dowolne miejsce albo przeciągnij na krzyżyk u dołu, aby go wyłączyć.</string>
+    <string name="floating_menu">Pływający</string>
+    <string name="floating_turn_off">Wyłącz pływający tekst</string>
+    <string name="floating_previous">Poprzedni utwór</string>
+    <string name="floating_next">Następny utwór</string>
+    <string name="floating_seek">Przewijanie utworu</string>
+    <string name="floating_settings">Ustawienia pływającego tekstu</string>
+    <string name="floating_back_to_lyrics">Wróć do tekstu</string>
+    <string name="floating_no_lyrics">Brak zsynchronizowanego tekstu dla tego utworu</string>
+    <string name="floating_lyrics_loading">Ładowanie tekstu</string>
+    <string name="floating_translate_on">Przetłumaczony tekst włączony. Dotknij, aby pokazać oryginalny tekst.</string>
+    <string name="floating_translate_off">Przetłumaczony tekst wyłączony. Dotknij, aby przetłumaczyć tekst.</string>
+    <string name="floating_romanize_on">Tekst w romanizacji włączony. Dotknij, aby pokazać oryginalny tekst.</string>
+    <string name="floating_romanize_off">Tekst w romanizacji wyłączony. Dotknij, aby zapisać tekst w romanizacji.</string>
+    <string name="floating_permission_title">Pozwól LilyBloom unosić się nad innymi aplikacjami</string>
+    <string name="floating_permission_body">Pływający tekst wymaga uprawnienia Androida do wyświetlania nad innymi aplikacjami, o które aplikacja prosi tylko raz. Wszystko inne w LilyBloom działa bez niego, a uprawnienie można cofnąć w ustawieniach systemowych w dowolnym momencie.</string>
+    <string name="floating_permission_step">Zezwól na wyświetlanie nad innymi aplikacjami dla LilyBloom Music</string>
+    <string name="floating_permission_ready">Wyświetlanie nad innymi aplikacjami: gotowe</string>
+    <string name="floating_permission_continue">Otwórz ustawienia systemowe</string>
+    <string name="floating_permission_done_title">Pływający tekst jest gotowy</string>
+    <string name="floating_permission_done_body">Bąbelek jest na ekranie. Dotknij go, aby zobaczyć tekst, przeciągnij go w dowolne miejsce albo przeciągnij na krzyżyk u dołu, aby go wyłączyć.</string>
+    <string name="floating_permission_row">Wyświetlanie nad innymi aplikacjami</string>
+    <string name="floating_permission_row_subtitle">Jedyne uprawnienie, którego potrzebuje bąbelek. Nic innego w aplikacji od niego nie zależy.</string>
+    <string name="floating_width">Szerokość okna</string>
+    <string name="floating_wide">Szerokie okno</string>
+    <string name="floating_background">Tło</string>
+    <string name="floating_background_amoled">Czerń AMOLED</string>
+    <string name="floating_background_automatic">Automatycznie z okładki</string>
+    <string name="floating_background_blur">Rozmyta okładka</string>
+    <string name="floating_background_preset">Gotowy kolor</string>
+    <string name="floating_background_custom">Kolor niestandardowy</string>
+    <string name="floating_opacity">Krycie</string>
+    <string name="floating_blur">Siła rozmycia</string>
+    <string name="floating_lock_touch_through">Blokada przepuszczania dotyku</string>
+    <string name="floating_lock_touch_through_subtitle">Dotyki przechodzą przez otwarte okno do aplikacji pod spodem. Bąbelek nadal reaguje na dotyk: dotknij go, aby go zwinąć, albo przytrzymaj, aby odblokować.</string>
+    <string name="floating_hide_when_paused">Ukrywaj podczas pauzy</string>
+    <string name="floating_hide_when_paused_subtitle">Bąbelek usuwa się na bok, gdy odtwarzanie jest wstrzymane, i wraca, gdy gra muzyka.</string>
+    <string name="floating_reset_style">Resetuj styl pływający</string>
+    <string name="floating_color_red">Czerwony</string>
+    <string name="floating_color_green">Zielony</string>
+    <string name="floating_color_blue">Niebieski</string>
+    <string name="floating_style_group">Styl pływający</string>
+    <string name="floating_behaviour_group">Zachowanie pływające</string>
 </resources>

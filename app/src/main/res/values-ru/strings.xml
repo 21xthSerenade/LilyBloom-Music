@@ -968,6 +968,18 @@
     <string name="manage_accounts">Управление аккаунтами</string>
 
     <string name="output_precision">Точность вывода</string>
+    <string name="now_playing_format">Формат текущего воспроизведения</string>
+    <string name="now_playing_format_none">Пока ничего не измерено. Воспроизведите трек, и здесь появятся его настоящий кодек, битрейт и частота дискретизации.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Высокое качество</string>
+    <string name="bit_perfect_fallback_no_usb">USB-ЦАП не подключён, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_permission">разрешение USB не предоставлено, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_unsupported">этот ЦАП не предлагает формат этого трека, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_android_version">эта версия Android не может открыть ЦАП в режиме bit-perfect, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_no_wired">проводной выход не подключён, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_exclusive">эксклюзивный выход не был предоставлен, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_busy">ЦАП занят другой декой, воспроизведение через обычный выход</string>
+    <string name="bit_perfect_fallback_generic">не удалось открыть ЦАП, воспроизведение через обычный выход</string>
 
     <string name="personal">Личный</string>
 
@@ -2409,4 +2421,48 @@
     <string name="ambient_accent_colour">Акцентный цвет</string>
     <string name="ambient_accent_colour_subtitle">Подсветка караоке и полоса прогресса светятся этим цветом.</string>
     <string name="ambient_reset_style">Сбросить стиль Ambient</string>
+    <string name="floating_lyrics">Плавающий текст песни</string>
+    <string name="floating_lyrics_subtitle">Пузырь со значком приложения плавает поверх других приложений. Нажмите на него, чтобы открыть плеер и караоке-текст, перетащите его куда угодно или перетащите на крестик внизу, чтобы выключить.</string>
+    <string name="floating_menu">Плавающий</string>
+    <string name="floating_turn_off">Выключить плавающий текст песни</string>
+    <string name="floating_previous">Предыдущий трек</string>
+    <string name="floating_next">Следующий трек</string>
+    <string name="floating_seek">Перемотка трека</string>
+    <string name="floating_settings">Настройки плавающего текста песни</string>
+    <string name="floating_back_to_lyrics">Назад к тексту песни</string>
+    <string name="floating_no_lyrics">Нет синхронизированного текста для этого трека</string>
+    <string name="floating_lyrics_loading">Загрузка текста песни</string>
+    <string name="floating_translate_on">Переведённый текст включён. Нажмите, чтобы показать оригинальный текст.</string>
+    <string name="floating_translate_off">Переведённый текст выключен. Нажмите, чтобы перевести текст песни.</string>
+    <string name="floating_romanize_on">Романизированный текст включён. Нажмите, чтобы показать оригинальный текст.</string>
+    <string name="floating_romanize_off">Романизированный текст выключен. Нажмите, чтобы романизировать текст песни.</string>
+    <string name="floating_permission_title">Разрешить LilyBloom плавать поверх других приложений</string>
+    <string name="floating_permission_body">Плавающему тексту песни нужно разрешение Android на отображение поверх других приложений, которое запрашивается один раз. Всё остальное в LilyBloom работает без него, и вы можете отозвать его в системных настройках в любое время.</string>
+    <string name="floating_permission_step">Разрешить отображение поверх других приложений для LilyBloom Music</string>
+    <string name="floating_permission_ready">Отображение поверх других приложений: готово</string>
+    <string name="floating_permission_continue">Открыть системные настройки</string>
+    <string name="floating_permission_done_title">Плавающий текст песни готов</string>
+    <string name="floating_permission_done_body">Пузырь на экране. Нажмите на него, чтобы увидеть текст, перетащите его куда угодно или перетащите на крестик внизу, чтобы выключить.</string>
+    <string name="floating_permission_row">Отображение поверх других приложений</string>
+    <string name="floating_permission_row_subtitle">Единственное разрешение, которое нужно пузырю. Ничто другое в приложении от него не зависит.</string>
+    <string name="floating_width">Ширина всплывающего окна</string>
+    <string name="floating_wide">Широкое всплывающее окно</string>
+    <string name="floating_background">Фон</string>
+    <string name="floating_background_amoled">Чёрный AMOLED</string>
+    <string name="floating_background_automatic">Автоматически по обложке</string>
+    <string name="floating_background_blur">Размытая обложка</string>
+    <string name="floating_background_preset">Готовый цвет</string>
+    <string name="floating_background_custom">Пользовательский цвет</string>
+    <string name="floating_opacity">Непрозрачность</string>
+    <string name="floating_blur">Сила размытия</string>
+    <string name="floating_lock_touch_through">Заблокировать сквозные касания</string>
+    <string name="floating_lock_touch_through_subtitle">Касания проходят сквозь открытое всплывающее окно к приложению под ним. Пузырь остаётся доступным для касаний: нажмите на него, чтобы свернуть, или удерживайте, чтобы разблокировать.</string>
+    <string name="floating_hide_when_paused">Скрывать при паузе</string>
+    <string name="floating_hide_when_paused_subtitle">Пузырь уходит в сторону, пока воспроизведение приостановлено, и возвращается, когда играет музыка.</string>
+    <string name="floating_reset_style">Сбросить плавающий стиль</string>
+    <string name="floating_color_red">Красный</string>
+    <string name="floating_color_green">Зелёный</string>
+    <string name="floating_color_blue">Синий</string>
+    <string name="floating_style_group">Плавающий стиль</string>
+    <string name="floating_behaviour_group">Плавающее поведение</string>
 </resources>

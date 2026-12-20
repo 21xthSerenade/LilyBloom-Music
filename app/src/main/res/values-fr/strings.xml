@@ -941,6 +941,18 @@
     <string name="manage_accounts">Gérer les comptes</string>
 
     <string name="output_precision">Précision de sortie</string>
+    <string name="now_playing_format">Format de lecture en cours</string>
+    <string name="now_playing_format_none">Rien n\'a encore été mesuré. Lisez un titre et son codec, son débit et sa fréquence d\'échantillonnage réels apparaîtront ici.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Haute qualité</string>
+    <string name="bit_perfect_fallback_no_usb">aucun DAC USB connecté, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_permission">autorisation USB non accordée, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_unsupported">ce DAC ne propose pas le format de ce titre, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_android_version">cette version d\'Android ne peut pas ouvrir le DAC en mode bit-perfect, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_no_wired">aucune sortie filaire connectée, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_exclusive">la sortie exclusive n\'a pas été accordée, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_busy">le DAC est occupé par l\'autre platine, lecture par la sortie normale</string>
+    <string name="bit_perfect_fallback_generic">le DAC n\'a pas pu être ouvert, lecture par la sortie normale</string>
 
     <string name="personal">Personnel</string>
 
@@ -2371,4 +2383,48 @@
     <string name="ambient_accent_colour">Couleur d’accent</string>
     <string name="ambient_accent_colour_subtitle">Le balayage karaoké et la barre de progression s’éclairent dans cette couleur.</string>
     <string name="ambient_reset_style">Réinitialiser le style ambiant</string>
+    <string name="floating_lyrics">Paroles flottantes</string>
+    <string name="floating_lyrics_subtitle">Une bulle portant l\'icône de l\'application flotte au-dessus des autres applications. Touchez-la pour le lecteur et les paroles karaoké, déplacez-la où vous voulez, ou faites-la glisser jusqu\'à la croix en bas pour la désactiver.</string>
+    <string name="floating_menu">Flottant</string>
+    <string name="floating_turn_off">Désactiver les paroles flottantes</string>
+    <string name="floating_previous">Titre précédent</string>
+    <string name="floating_next">Titre suivant</string>
+    <string name="floating_seek">Recherche dans le titre</string>
+    <string name="floating_settings">Paramètres des paroles flottantes</string>
+    <string name="floating_back_to_lyrics">Retour aux paroles</string>
+    <string name="floating_no_lyrics">Aucune parole synchronisée pour ce titre</string>
+    <string name="floating_lyrics_loading">Chargement des paroles</string>
+    <string name="floating_translate_on">Paroles traduites activées. Touchez pour afficher les paroles originales.</string>
+    <string name="floating_translate_off">Paroles traduites désactivées. Touchez pour traduire les paroles.</string>
+    <string name="floating_romanize_on">Paroles romanisées activées. Touchez pour afficher les paroles originales.</string>
+    <string name="floating_romanize_off">Paroles romanisées désactivées. Touchez pour romaniser les paroles.</string>
+    <string name="floating_permission_title">Laisser LilyBloom flotter au-dessus des autres applications</string>
+    <string name="floating_permission_body">Les paroles flottantes nécessitent l\'autorisation Android d\'affichage au-dessus des autres applications, demandée une seule fois. Tout le reste de LilyBloom fonctionne sans elle, et vous pouvez la retirer à tout moment dans les paramètres du système.</string>
+    <string name="floating_permission_step">Autoriser l\'affichage au-dessus des autres applications pour LilyBloom Music</string>
+    <string name="floating_permission_ready">Affichage au-dessus des autres applications : prêt</string>
+    <string name="floating_permission_continue">Ouvrir les paramètres du système</string>
+    <string name="floating_permission_done_title">Les paroles flottantes sont prêtes</string>
+    <string name="floating_permission_done_body">La bulle est à l\'écran. Touchez-la pour les paroles, déplacez-la où vous voulez, ou faites-la glisser jusqu\'à la croix en bas pour la désactiver.</string>
+    <string name="floating_permission_row">Affichage au-dessus des autres applications</string>
+    <string name="floating_permission_row_subtitle">La seule autorisation dont la bulle a besoin. Rien d\'autre dans l\'application n\'en dépend.</string>
+    <string name="floating_width">Largeur de la fenêtre</string>
+    <string name="floating_wide">Fenêtre large</string>
+    <string name="floating_background">Arrière-plan</string>
+    <string name="floating_background_amoled">Noir AMOLED</string>
+    <string name="floating_background_automatic">Automatique selon la pochette</string>
+    <string name="floating_background_blur">Pochette floue</string>
+    <string name="floating_background_preset">Couleur prédéfinie</string>
+    <string name="floating_background_custom">Couleur personnalisée</string>
+    <string name="floating_opacity">Opacité</string>
+    <string name="floating_blur">Intensité du flou</string>
+    <string name="floating_lock_touch_through">Verrouiller le passage des touchers</string>
+    <string name="floating_lock_touch_through_subtitle">Les touchers traversent la fenêtre ouverte jusqu\'à l\'application située en dessous. La bulle reste tactile : touchez-la pour la replier, ou maintenez-la appuyée pour la déverrouiller.</string>
+    <string name="floating_hide_when_paused">Masquer en pause</string>
+    <string name="floating_hide_when_paused_subtitle">La bulle s\'efface pendant que la lecture est en pause et revient lorsque la musique joue.</string>
+    <string name="floating_reset_style">Réinitialiser le style flottant</string>
+    <string name="floating_color_red">Rouge</string>
+    <string name="floating_color_green">Vert</string>
+    <string name="floating_color_blue">Bleu</string>
+    <string name="floating_style_group">Style flottant</string>
+    <string name="floating_behaviour_group">Comportement flottant</string>
 </resources>

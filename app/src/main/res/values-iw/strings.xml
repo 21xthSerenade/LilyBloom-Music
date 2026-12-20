@@ -949,6 +949,18 @@
     <string name="manage_accounts">נהל חשבונות</string>
 
     <string name="output_precision">דיוק פלט</string>
+    <string name="now_playing_format">פורמט הניגון הנוכחי</string>
+    <string name="now_playing_format_none">עדיין לא נמדד דבר. נגנו רצועה והקודק, קצב הסיביות וקצב הדגימה האמיתיים שלה יופיעו כאן.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">איכות גבוהה</string>
+    <string name="bit_perfect_fallback_no_usb">לא מחובר DAC ב-USB, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_permission">הרשאת ה-USB לא ניתנה, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_unsupported">ה-DAC הזה אינו מציע את הפורמט של הרצועה הזו, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_android_version">גרסת ה-Android הזו אינה יכולה לפתוח את ה-DAC במצב bit-perfect, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_no_wired">לא מחובר פלט חוטי, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_exclusive">הפלט הבלעדי לא ניתן, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_busy">ה-DAC עסוק בדק האחר, מנגן דרך הפלט הרגיל</string>
+    <string name="bit_perfect_fallback_generic">לא ניתן היה לפתוח את ה-DAC, מנגן דרך הפלט הרגיל</string>
 
     <string name="personal">אישי</string>
 
@@ -2375,4 +2387,48 @@
     <string name="ambient_accent_colour">צבע הדגשה</string>
     <string name="ambient_accent_colour_subtitle">סריקת הקריוקי וסרגל ההתקדמות מוארים בצבע זה.</string>
     <string name="ambient_reset_style">אפס את סגנון ה-Ambient</string>
+    <string name="floating_lyrics">מילים צפות</string>
+    <string name="floating_lyrics_subtitle">בועה עם סמל האפליקציה מרחפת מעל אפליקציות אחרות. הקישו עליה לנגן ולמילות הקריוקי, גררו אותה לכל מקום, או גררו אותה אל האיקס בתחתית כדי לכבות אותה.</string>
+    <string name="floating_menu">צף</string>
+    <string name="floating_turn_off">כיבוי המילים הצפות</string>
+    <string name="floating_previous">הרצועה הקודמת</string>
+    <string name="floating_next">הרצועה הבאה</string>
+    <string name="floating_seek">חיפוש ברצועה</string>
+    <string name="floating_settings">הגדרות המילים הצפות</string>
+    <string name="floating_back_to_lyrics">חזרה למילים</string>
+    <string name="floating_no_lyrics">אין מילים מסונכרנות לרצועה הזו</string>
+    <string name="floating_lyrics_loading">טוען מילים</string>
+    <string name="floating_translate_on">מילים מתורגמות מופעלות. הקישו כדי להציג את המילים המקוריות.</string>
+    <string name="floating_translate_off">מילים מתורגמות כבויות. הקישו כדי לתרגם את המילים.</string>
+    <string name="floating_romanize_on">מילים ברומניזציה מופעלות. הקישו כדי להציג את המילים המקוריות.</string>
+    <string name="floating_romanize_off">מילים ברומניזציה כבויות. הקישו כדי לרומן את המילים.</string>
+    <string name="floating_permission_title">אפשרו ל-LilyBloom לרחף מעל אפליקציות אחרות</string>
+    <string name="floating_permission_body">המילים הצפות זקוקות להרשאת ה-Android להצגה מעל אפליקציות אחרות, המתבקשת פעם אחת. כל השאר ב-LilyBloom עובד בלעדיה, ותוכלו לבטל אותה בהגדרות המערכת בכל עת.</string>
+    <string name="floating_permission_step">אפשרו הצגה מעל אפליקציות אחרות עבור LilyBloom Music</string>
+    <string name="floating_permission_ready">הצגה מעל אפליקציות אחרות: מוכן</string>
+    <string name="floating_permission_continue">פתיחת הגדרות המערכת</string>
+    <string name="floating_permission_done_title">המילים הצפות מוכנות</string>
+    <string name="floating_permission_done_body">הבועה על המסך. הקישו עליה למילים, גררו אותה לכל מקום, או גררו אותה אל האיקס בתחתית כדי לכבות אותה.</string>
+    <string name="floating_permission_row">הצגה מעל אפליקציות אחרות</string>
+    <string name="floating_permission_row_subtitle">ההרשאה היחידה שהבועה זקוקה לה. שום דבר אחר באפליקציה אינו תלוי בה.</string>
+    <string name="floating_width">רוחב החלון הקופץ</string>
+    <string name="floating_wide">חלון קופץ רחב</string>
+    <string name="floating_background">רקע</string>
+    <string name="floating_background_amoled">שחור AMOLED</string>
+    <string name="floating_background_automatic">אוטומטי מהעטיפה</string>
+    <string name="floating_background_blur">עטיפה מטושטשת</string>
+    <string name="floating_background_preset">צבע מוגדר מראש</string>
+    <string name="floating_background_custom">צבע מותאם אישית</string>
+    <string name="floating_opacity">אטימות</string>
+    <string name="floating_blur">עוצמת הטשטוש</string>
+    <string name="floating_lock_touch_through">נעילת מעבר מגע</string>
+    <string name="floating_lock_touch_through_subtitle">מגעים עוברים דרך החלון הקופץ הפתוח אל האפליקציה שמתחתיו. הבועה נשארת ניתנת למגע: הקישו עליה כדי לקפל אותה, או לחצו לחיצה ארוכה כדי לפתוח את הנעילה.</string>
+    <string name="floating_hide_when_paused">הסתרה בהשהיה</string>
+    <string name="floating_hide_when_paused_subtitle">הבועה זזה הצידה בזמן שהניגון מושהה וחוזרת כשהמוזיקה מתנגנת.</string>
+    <string name="floating_reset_style">איפוס הסגנון הצף</string>
+    <string name="floating_color_red">אדום</string>
+    <string name="floating_color_green">ירוק</string>
+    <string name="floating_color_blue">כחול</string>
+    <string name="floating_style_group">סגנון צף</string>
+    <string name="floating_behaviour_group">התנהגות צפה</string>
 </resources>

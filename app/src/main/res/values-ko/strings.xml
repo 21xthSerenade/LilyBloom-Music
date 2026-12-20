@@ -1082,6 +1082,18 @@
     <string name="playlist_updates_channel">재생목록 업데이트</string>
 
     <string name="output_precision">출력 정확도</string>
+    <string name="now_playing_format">현재 재생 형식</string>
+    <string name="now_playing_format_none">아직 측정된 것이 없습니다. 트랙을 재생하면 실제 코덱, 비트레이트, 샘플 레이트가 여기에 표시됩니다.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">고음질</string>
+    <string name="bit_perfect_fallback_no_usb">USB DAC가 연결되지 않아 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_permission">USB 권한이 부여되지 않아 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_unsupported">이 DAC는 이 트랙의 형식을 제공하지 않아 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_android_version">이 Android 버전에서는 DAC를 비트 퍼펙트로 열 수 없어 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_no_wired">유선 출력이 연결되지 않아 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_exclusive">독점 출력이 부여되지 않아 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_busy">DAC가 다른 데크에서 사용 중이라 일반 출력으로 재생 중입니다</string>
+    <string name="bit_perfect_fallback_generic">DAC를 열 수 없어 일반 출력으로 재생 중입니다</string>
 
     <string name="prefer_usb_dac">USB DAC 우선</string>
 
@@ -2212,4 +2224,48 @@
     <string name="ambient_accent_colour">강조 색상</string>
     <string name="ambient_accent_colour_subtitle">노래방 스윕과 진행 표시줄이 이 색상으로 빛납니다.</string>
     <string name="ambient_reset_style">앰비언트 스타일 재설정</string>
+    <string name="floating_lyrics">플로팅 가사</string>
+    <string name="floating_lyrics_subtitle">앱 아이콘이 있는 버블이 다른 앱 위에 떠 있습니다. 탭하면 플레이어와 노래방 가사가 열리고, 원하는 곳으로 드래그하거나 하단의 X 표시로 드래그해 끌 수 있습니다.</string>
+    <string name="floating_menu">플로팅</string>
+    <string name="floating_turn_off">플로팅 가사 끄기</string>
+    <string name="floating_previous">이전 트랙</string>
+    <string name="floating_next">다음 트랙</string>
+    <string name="floating_seek">탐색</string>
+    <string name="floating_settings">플로팅 가사 설정</string>
+    <string name="floating_back_to_lyrics">가사로 돌아가기</string>
+    <string name="floating_no_lyrics">이 트랙에는 동기화된 가사가 없습니다</string>
+    <string name="floating_lyrics_loading">가사 불러오는 중</string>
+    <string name="floating_translate_on">번역 가사가 켜져 있습니다. 탭하면 원본 가사가 표시됩니다.</string>
+    <string name="floating_translate_off">번역 가사가 꺼져 있습니다. 탭하면 가사가 번역됩니다.</string>
+    <string name="floating_romanize_on">로마자 가사가 켜져 있습니다. 탭하면 원본 가사가 표시됩니다.</string>
+    <string name="floating_romanize_off">로마자 가사가 꺼져 있습니다. 탭하면 가사가 로마자로 변환됩니다.</string>
+    <string name="floating_permission_title">LilyBloom이 다른 앱 위에 떠 있도록 허용</string>
+    <string name="floating_permission_body">플로팅 가사에는 다른 앱 위에 표시하는 Android 권한이 필요하며, 한 번만 요청합니다. LilyBloom의 나머지 모든 기능은 이 권한 없이 작동하고, 시스템 설정에서 언제든지 권한을 취소할 수 있습니다.</string>
+    <string name="floating_permission_step">LilyBloom Music의 다른 앱 위 표시 허용</string>
+    <string name="floating_permission_ready">다른 앱 위에 표시: 준비 완료</string>
+    <string name="floating_permission_continue">시스템 설정 열기</string>
+    <string name="floating_permission_done_title">플로팅 가사가 준비되었습니다</string>
+    <string name="floating_permission_done_body">버블이 화면에 있습니다. 탭하면 가사가 열리고, 원하는 곳으로 드래그하거나 하단의 X 표시로 드래그해 끌 수 있습니다.</string>
+    <string name="floating_permission_row">다른 앱 위에 표시</string>
+    <string name="floating_permission_row_subtitle">버블에 필요한 유일한 권한입니다. 앱의 다른 어떤 기능도 이 권한에 의존하지 않습니다.</string>
+    <string name="floating_width">팝업 너비</string>
+    <string name="floating_wide">넓은 팝업</string>
+    <string name="floating_background">배경</string>
+    <string name="floating_background_amoled">AMOLED 블랙</string>
+    <string name="floating_background_automatic">표지에서 자동</string>
+    <string name="floating_background_blur">표지 흐림</string>
+    <string name="floating_background_preset">색상 프리셋</string>
+    <string name="floating_background_custom">사용자 지정 색상</string>
+    <string name="floating_opacity">불투명도</string>
+    <string name="floating_blur">흐림 정도</string>
+    <string name="floating_lock_touch_through">터치 통과 잠금</string>
+    <string name="floating_lock_touch_through_subtitle">열린 팝업에 대한 터치는 아래 앱으로 통과합니다. 버블은 계속 터치할 수 있습니다. 탭하면 접히고, 길게 누르면 잠금이 해제됩니다.</string>
+    <string name="floating_hide_when_paused">일시 정지 시 숨기기</string>
+    <string name="floating_hide_when_paused_subtitle">재생이 일시 정지된 동안 버블은 비켜 있다가 음악이 재생되면 돌아옵니다.</string>
+    <string name="floating_reset_style">플로팅 스타일 재설정</string>
+    <string name="floating_color_red">빨강</string>
+    <string name="floating_color_green">초록</string>
+    <string name="floating_color_blue">파랑</string>
+    <string name="floating_style_group">플로팅 스타일</string>
+    <string name="floating_behaviour_group">플로팅 동작</string>
 </resources>

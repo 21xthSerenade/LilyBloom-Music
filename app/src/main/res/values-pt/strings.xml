@@ -945,6 +945,18 @@
     <string name="manage_accounts">Gerenciar contas</string>
 
     <string name="output_precision">Precisão de saída</string>
+    <string name="now_playing_format">Formato de reprodução atual</string>
+    <string name="now_playing_format_none">Ainda nada foi medido. Reproduza uma faixa e o seu codec, taxa de bits e taxa de amostragem reais aparecerão aqui.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Alta qualidade</string>
+    <string name="bit_perfect_fallback_no_usb">nenhum DAC USB ligado, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_permission">permissão USB não concedida, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_unsupported">este DAC não oferece o formato desta faixa, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_android_version">esta versão do Android não consegue abrir o DAC em modo bit-perfect, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_no_wired">nenhuma saída com fios ligada, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_exclusive">a saída exclusiva não foi concedida, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_busy">o DAC está ocupado com o outro deck, a reproduzir pela saída normal</string>
+    <string name="bit_perfect_fallback_generic">não foi possível abrir o DAC, a reproduzir pela saída normal</string>
 
     <string name="personal">Pessoal</string>
 
@@ -2375,4 +2387,48 @@
     <string name="ambient_accent_colour">Cor de destaque</string>
     <string name="ambient_accent_colour_subtitle">A varredura de karaokê e a barra de progresso acendem nesta cor.</string>
     <string name="ambient_reset_style">Redefinir o estilo ambiente</string>
+    <string name="floating_lyrics">Letras flutuantes</string>
+    <string name="floating_lyrics_subtitle">Uma bolha com o ícone da aplicação flutua sobre outras aplicações. Toque-lhe para o reprodutor e a letra de karaoke, arraste-a para qualquer lugar ou arraste-a até à cruz na parte inferior para a desligar.</string>
+    <string name="floating_menu">Flutuante</string>
+    <string name="floating_turn_off">Desligar as letras flutuantes</string>
+    <string name="floating_previous">Faixa anterior</string>
+    <string name="floating_next">Faixa seguinte</string>
+    <string name="floating_seek">Procurar na faixa</string>
+    <string name="floating_settings">Definições das letras flutuantes</string>
+    <string name="floating_back_to_lyrics">Voltar à letra</string>
+    <string name="floating_no_lyrics">Sem letra sincronizada para esta faixa</string>
+    <string name="floating_lyrics_loading">A carregar a letra</string>
+    <string name="floating_translate_on">Letra traduzida ativada. Toque para mostrar a letra original.</string>
+    <string name="floating_translate_off">Letra traduzida desativada. Toque para traduzir a letra.</string>
+    <string name="floating_romanize_on">Letra romanizada ativada. Toque para mostrar a letra original.</string>
+    <string name="floating_romanize_off">Letra romanizada desativada. Toque para romanizar a letra.</string>
+    <string name="floating_permission_title">Deixar o LilyBloom flutuar sobre outras aplicações</string>
+    <string name="floating_permission_body">As letras flutuantes precisam da permissão do Android para apresentação sobre outras aplicações, pedida uma única vez. Tudo o resto no LilyBloom funciona sem ela, e pode retirá-la nas definições do sistema a qualquer momento.</string>
+    <string name="floating_permission_step">Permitir a apresentação sobre outras aplicações para o LilyBloom Music</string>
+    <string name="floating_permission_ready">Apresentação sobre outras aplicações: pronta</string>
+    <string name="floating_permission_continue">Abrir as definições do sistema</string>
+    <string name="floating_permission_done_title">As letras flutuantes estão prontas</string>
+    <string name="floating_permission_done_body">A bolha está no ecrã. Toque-lhe para ver a letra, arraste-a para qualquer lugar ou arraste-a até à cruz na parte inferior para a desligar.</string>
+    <string name="floating_permission_row">Apresentação sobre outras aplicações</string>
+    <string name="floating_permission_row_subtitle">A única permissão de que a bolha precisa. Nada mais na aplicação depende dela.</string>
+    <string name="floating_width">Largura da janela</string>
+    <string name="floating_wide">Janela larga</string>
+    <string name="floating_background">Fundo</string>
+    <string name="floating_background_amoled">Preto AMOLED</string>
+    <string name="floating_background_automatic">Automático a partir da capa</string>
+    <string name="floating_background_blur">Capa desfocada</string>
+    <string name="floating_background_preset">Cor predefinida</string>
+    <string name="floating_background_custom">Cor personalizada</string>
+    <string name="floating_opacity">Opacidade</string>
+    <string name="floating_blur">Intensidade do desfoque</string>
+    <string name="floating_lock_touch_through">Bloquear a passagem de toques</string>
+    <string name="floating_lock_touch_through_subtitle">Os toques atravessam a janela aberta até à aplicação por baixo. A bolha continua a responder ao toque: toque-lhe para a fechar ou mantenha-a premida para a desbloquear.</string>
+    <string name="floating_hide_when_paused">Ocultar em pausa</string>
+    <string name="floating_hide_when_paused_subtitle">A bolha afasta-se enquanto a reprodução está em pausa e regressa quando a música toca.</string>
+    <string name="floating_reset_style">Redefinir o estilo flutuante</string>
+    <string name="floating_color_red">Vermelho</string>
+    <string name="floating_color_green">Verde</string>
+    <string name="floating_color_blue">Azul</string>
+    <string name="floating_style_group">Estilo flutuante</string>
+    <string name="floating_behaviour_group">Comportamento flutuante</string>
 </resources>

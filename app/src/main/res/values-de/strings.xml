@@ -940,6 +940,18 @@
     <string name="manage_accounts">Konten verwalten</string>
 
     <string name="output_precision">Ausgabegenauigkeit</string>
+    <string name="now_playing_format">Format der aktuellen Wiedergabe</string>
+    <string name="now_playing_format_none">Noch nichts gemessen. Spielen Sie einen Titel ab, dann erscheinen hier sein tatsächlicher Codec, seine Bitrate und seine Abtastrate.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">Hohe Qualität</string>
+    <string name="bit_perfect_fallback_no_usb">kein USB-DAC verbunden, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_permission">USB-Berechtigung nicht erteilt, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_unsupported">dieser DAC bietet das Format dieses Titels nicht an, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_android_version">diese Android-Version kann den DAC nicht bitgenau öffnen, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_no_wired">keine kabelgebundene Ausgabe verbunden, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_exclusive">exklusive Ausgabe wurde nicht gewährt, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_busy">der DAC ist mit dem anderen Deck beschäftigt, Wiedergabe über die normale Ausgabe</string>
+    <string name="bit_perfect_fallback_generic">der DAC konnte nicht geöffnet werden, Wiedergabe über die normale Ausgabe</string>
 
     <string name="personal">Persönlich</string>
 
@@ -2365,4 +2377,48 @@
     <string name="ambient_accent_colour">Akzentfarbe</string>
     <string name="ambient_accent_colour_subtitle">Die Karaoke-Beleuchtung und die Fortschrittsleiste leuchten in dieser Farbe.</string>
     <string name="ambient_reset_style">Ambient-Stil zurücksetzen</string>
+    <string name="floating_lyrics">Schwebende Liedtexte</string>
+    <string name="floating_lyrics_subtitle">Eine Blase mit dem App-Symbol schwebt über anderen Apps. Tippen Sie darauf für Player und Karaoke-Liedtext, ziehen Sie sie an eine beliebige Stelle oder ziehen Sie sie auf das Kreuz unten, um sie auszuschalten.</string>
+    <string name="floating_menu">Schwebend</string>
+    <string name="floating_turn_off">Schwebende Liedtexte ausschalten</string>
+    <string name="floating_previous">Vorheriger Titel</string>
+    <string name="floating_next">Nächster Titel</string>
+    <string name="floating_seek">Spulen</string>
+    <string name="floating_settings">Einstellungen für schwebende Liedtexte</string>
+    <string name="floating_back_to_lyrics">Zurück zum Liedtext</string>
+    <string name="floating_no_lyrics">Kein synchronisierter Liedtext für diesen Titel</string>
+    <string name="floating_lyrics_loading">Liedtext wird geladen</string>
+    <string name="floating_translate_on">Übersetzter Liedtext ein. Tippen Sie, um den Originaltext anzuzeigen.</string>
+    <string name="floating_translate_off">Übersetzter Liedtext aus. Tippen Sie, um den Liedtext zu übersetzen.</string>
+    <string name="floating_romanize_on">Romanisierter Liedtext ein. Tippen Sie, um den Originaltext anzuzeigen.</string>
+    <string name="floating_romanize_off">Romanisierter Liedtext aus. Tippen Sie, um den Liedtext zu romanisieren.</string>
+    <string name="floating_permission_title">LilyBloom über anderen Apps schweben lassen</string>
+    <string name="floating_permission_body">Schwebende Liedtexte benötigen die Android-Berechtigung zur Anzeige über anderen Apps, die nur einmal abgefragt wird. Alles andere in LilyBloom funktioniert auch ohne sie, und Sie können sie jederzeit in den Systemeinstellungen widerrufen.</string>
+    <string name="floating_permission_step">Anzeige über anderen Apps für LilyBloom Music erlauben</string>
+    <string name="floating_permission_ready">Anzeige über anderen Apps: bereit</string>
+    <string name="floating_permission_continue">Systemeinstellungen öffnen</string>
+    <string name="floating_permission_done_title">Schwebende Liedtexte sind bereit</string>
+    <string name="floating_permission_done_body">Die Blase ist auf dem Bildschirm. Tippen Sie darauf für den Liedtext, ziehen Sie sie an eine beliebige Stelle oder ziehen Sie sie auf das Kreuz unten, um sie auszuschalten.</string>
+    <string name="floating_permission_row">Anzeige über anderen Apps</string>
+    <string name="floating_permission_row_subtitle">Die einzige Berechtigung, die die Blase benötigt. Nichts anderes in der App hängt von ihr ab.</string>
+    <string name="floating_width">Popup-Breite</string>
+    <string name="floating_wide">Breites Popup</string>
+    <string name="floating_background">Hintergrund</string>
+    <string name="floating_background_amoled">AMOLED-Schwarz</string>
+    <string name="floating_background_automatic">Automatisch nach Cover</string>
+    <string name="floating_background_blur">Cover-Unschärfe</string>
+    <string name="floating_background_preset">Farbvorlage</string>
+    <string name="floating_background_custom">Benutzerdefinierte Farbe</string>
+    <string name="floating_opacity">Deckkraft</string>
+    <string name="floating_blur">Stärke der Unschärfe</string>
+    <string name="floating_lock_touch_through">Touch-Through-Sperre</string>
+    <string name="floating_lock_touch_through_subtitle">Berührungen gehen durch das geöffnete Popup hindurch an die App darunter. Die Blase bleibt berührbar: Tippen Sie darauf, um sie einzuklappen, oder halten Sie sie gedrückt, um die Sperre aufzuheben.</string>
+    <string name="floating_hide_when_paused">Bei Pause ausblenden</string>
+    <string name="floating_hide_when_paused_subtitle">Die Blase tritt zurück, solange die Wiedergabe pausiert ist, und kehrt zurück, wenn Musik spielt.</string>
+    <string name="floating_reset_style">Schwebenden Stil zurücksetzen</string>
+    <string name="floating_color_red">Rot</string>
+    <string name="floating_color_green">Grün</string>
+    <string name="floating_color_blue">Blau</string>
+    <string name="floating_style_group">Schwebender Stil</string>
+    <string name="floating_behaviour_group">Schwebendes Verhalten</string>
 </resources>

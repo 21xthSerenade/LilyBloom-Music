@@ -940,6 +940,18 @@
     <string name="manage_accounts">खाते प्रबंधित करें</string>
 
     <string name="output_precision">आउटपुट परिशुद्धता</string>
+    <string name="now_playing_format">वर्तमान में चल रहा फ़ॉर्मेट</string>
+    <string name="now_playing_format_none">अभी कुछ नहीं मापा गया है। कोई ट्रैक चलाएँ और उसका असली कोडेक, बिटरेट और सैंपल रेट यहाँ दिखाई देगा।</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">उच्च गुणवत्ता</string>
+    <string name="bit_perfect_fallback_no_usb">कोई USB DAC जुड़ा नहीं है, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_permission">USB अनुमति नहीं दी गई, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_unsupported">यह DAC इस ट्रैक का फ़ॉर्मेट नहीं देता, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_android_version">यह Android संस्करण DAC को बिट-परफ़ेक्ट नहीं खोल सकता, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_no_wired">कोई वायर्ड आउटपुट जुड़ा नहीं है, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_exclusive">एक्सक्लूसिव आउटपुट नहीं दिया गया, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_busy">DAC दूसरे डेक में व्यस्त है, सामान्य आउटपुट से चल रहा है</string>
+    <string name="bit_perfect_fallback_generic">DAC खोला नहीं जा सका, सामान्य आउटपुट से चल रहा है</string>
 
     <string name="personal">व्यक्तिगत</string>
 
@@ -2365,4 +2377,48 @@
     <string name="ambient_accent_colour">एक्सेंट रंग</string>
     <string name="ambient_accent_colour_subtitle">कराओके स्वीप और प्रगति पट्टी इसी रंग में روشن होते हैं।</string>
     <string name="ambient_reset_style">एम्बिएंट शैली रीसेट करें</string>
+    <string name="floating_lyrics">तैरते गीत बोल</string>
+    <string name="floating_lyrics_subtitle">आपके ऐप आइकन वाला एक बबल अन्य ऐप्स के ऊपर तैरता है। प्लेयर और कराओके बोलों के लिए उसे छुएँ, उसे कहीं भी खींचें, या बंद करने के लिए नीचे बने क्रॉस तक खींचें।</string>
+    <string name="floating_menu">तैरता</string>
+    <string name="floating_turn_off">तैरते गीत बोल बंद करें</string>
+    <string name="floating_previous">पिछला ट्रैक</string>
+    <string name="floating_next">अगला ट्रैक</string>
+    <string name="floating_seek">ट्रैक में आगे-पीछे करें</string>
+    <string name="floating_settings">तैरते गीत बोलों की सेटिंग</string>
+    <string name="floating_back_to_lyrics">गीत बोलों पर वापस जाएँ</string>
+    <string name="floating_no_lyrics">इस ट्रैक के लिए सिंक किए गए बोल नहीं हैं</string>
+    <string name="floating_lyrics_loading">गीत बोल लोड हो रहे हैं</string>
+    <string name="floating_translate_on">अनूदित बोल चालू हैं। मूल बोल दिखाने के लिए छुएँ।</string>
+    <string name="floating_translate_off">अनूदित बोल बंद हैं। गीत बोलों का अनुवाद करने के लिए छुएँ।</string>
+    <string name="floating_romanize_on">रोमनकृत बोल चालू हैं। मूल बोल दिखाने के लिए छुएँ।</string>
+    <string name="floating_romanize_off">रोमनकृत बोल बंद हैं। गीत बोलों को रोमनकृत करने के लिए छुएँ।</string>
+    <string name="floating_permission_title">LilyBloom को अन्य ऐप्स के ऊपर तैरने दें</string>
+    <string name="floating_permission_body">तैरते गीत बोलों को अन्य ऐप्स के ऊपर दिखने की Android अनुमति चाहिए, जो एक बार पूछी जाती है। LilyBloom में बाकी सब इसके बिना काम करता है, और आप इसे कभी भी सिस्टम सेटिंग में वापस ले सकते हैं।</string>
+    <string name="floating_permission_step">LilyBloom Music के लिए अन्य ऐप्स के ऊपर दिखने की अनुमति दें</string>
+    <string name="floating_permission_ready">अन्य ऐप्स के ऊपर दिखना: तैयार</string>
+    <string name="floating_permission_continue">सिस्टम सेटिंग खोलें</string>
+    <string name="floating_permission_done_title">तैरते गीत बोल तैयार हैं</string>
+    <string name="floating_permission_done_body">बबल स्क्रीन पर है। बोलों के लिए उसे छुएँ, उसे कहीं भी खींचें, या बंद करने के लिए नीचे बने क्रॉस तक खींचें।</string>
+    <string name="floating_permission_row">अन्य ऐप्स के ऊपर दिखना</string>
+    <string name="floating_permission_row_subtitle">वह एकमात्र अनुमति जिसकी बबल को ज़रूरत है। ऐप में और कुछ उस पर निर्भर नहीं है।</string>
+    <string name="floating_width">पॉपअप की चौड़ाई</string>
+    <string name="floating_wide">चौड़ा पॉपअप</string>
+    <string name="floating_background">पृष्ठभूमि</string>
+    <string name="floating_background_amoled">AMOLED काला</string>
+    <string name="floating_background_automatic">कवर से स्वचालित</string>
+    <string name="floating_background_blur">कवर धुंधला</string>
+    <string name="floating_background_preset">रंग प्रीसेट</string>
+    <string name="floating_background_custom">कस्टम रंग</string>
+    <string name="floating_opacity">अपारदर्शिता</string>
+    <string name="floating_blur">धुंधलापन की मात्रा</string>
+    <string name="floating_lock_touch_through">टच-थ्रू लॉक करें</string>
+    <string name="floating_lock_touch_through_subtitle">स्पर्श खुले पॉपअप से होकर नीचे वाले ऐप तक जाते हैं। बबल छूने योग्य बना रहता है: उसे समेटने के लिए छुएँ, या अनलॉक करने के लिए देर तक दबाएँ।</string>
+    <string name="floating_hide_when_paused">रुके होने पर छिपाएँ</string>
+    <string name="floating_hide_when_paused_subtitle">प्लेबैक रुका रहने पर बबल किनारे हो जाता है और संगीत चलने पर वापस आ जाता है।</string>
+    <string name="floating_reset_style">तैरती शैली रीसेट करें</string>
+    <string name="floating_color_red">लाल</string>
+    <string name="floating_color_green">हरा</string>
+    <string name="floating_color_blue">नीला</string>
+    <string name="floating_style_group">तैरती शैली</string>
+    <string name="floating_behaviour_group">तैरता व्यवहार</string>
 </resources>
