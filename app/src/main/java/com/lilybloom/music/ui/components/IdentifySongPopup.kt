@@ -76,7 +76,7 @@ private enum class IdentifyState {
 }
 
 /**
- * Identify song, inside LilyBloom: the Kenali lagu chip in Search opens
+ * Identify song, inside LilyBloom: the Identify song chip in Search opens
  * this popup — the updater alert's own card, per the popup rule — and
  * the app listens here rather than handing the melody to another app.
  * Words it hears (sung lyrics, a spoken title) become a search query
