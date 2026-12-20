@@ -4062,6 +4062,7 @@ private fun LilyBloomApp(
                     onFolderMenuOpen = { folderMenuOpen = true },
                     onSongSortMenuOpen = { songSortMenuOpen = true },
                     openBrowseMenu = openBrowseMenu,
+                    downloadIdFor = downloadIdFor,
                     songSort = songSort,
                     account = account,
                     signedIn = signedIn,
@@ -6204,6 +6205,7 @@ private fun DetailRoutePage(
  * JVM 64 KB method-size limit. A [BoxScope] extension, called from the
  * same spot in the root box, so the alignment is unchanged.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BoxScope.TopChromeHost(
     route: AppRoute?,
@@ -6247,6 +6249,7 @@ private fun BoxScope.TopChromeHost(
     onFolderMenuOpen: () -> Unit,
     onSongSortMenuOpen: () -> Unit,
     openBrowseMenu: (BrowseTarget) -> Unit,
+    downloadIdFor: (String?) -> String?,
     songSort: SongSort,
     account: Account?,
     signedIn: Boolean,
