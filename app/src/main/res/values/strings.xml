@@ -2083,6 +2083,7 @@
     <string name="poster_font_preview">Aa LilyBloom</string>
     <string name="poster_export_gif">GIF</string>
     <string name="poster_export_motion_note">A motion photo for galleries that support it: a JPEG still with the video inside.</string>
+    <string name="poster_export_estimate">Estimated size: about %1$s MB</string>
     <string name="poster_subject_blend">Blend subject into background</string>
     <string name="poster_subject_blend_amount">Blend strength</string>
     <string name="poster_card_effect">Card effect</string>

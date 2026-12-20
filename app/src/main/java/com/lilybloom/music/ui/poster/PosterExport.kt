@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
@@ -45,6 +46,8 @@ import java.io.File
 import java.io.OutputStream
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -102,6 +105,109 @@ internal fun recordPosterExportError(detail: String) {
 
 private fun clearPosterExportError() {
     lastPosterExportError = null
+}
+
+/** JPEG quality of a motion photo's still: gallery grade, not archive grade. */
+internal const val MOTION_PHOTO_JPEG_QUALITY = 88
+
+/** AAC bitrate inside a motion photo; the song stays clear at this rate. */
+internal const val MOTION_PHOTO_AUDIO_BITRATE = 96_000
+
+/** AAC bitrate inside a plain poster video. */
+internal const val POSTER_VIDEO_AUDIO_BITRATE = 128_000
+
+/**
+ * The moving half of a motion photo is budgeted, not open ended. A
+ * gallery motion photo is a few seconds of gentle motion; a poster the
+ * user stretched to thirty seconds at 1080p and 60 fps used to encode
+ * at 24 Mbps and land as a 91 MB JPEG no gallery wants. The budget
+ * below holds the video near six megabytes however long the chosen
+ * stretch is, down to a quality floor a mostly still poster still
+ * reads cleanly at, so the finished file stays a few megabytes.
+ */
+internal const val MOTION_PHOTO_VIDEO_BUDGET_BYTES = 6_000_000L
+
+/**
+ * H.264 bitrate for a poster frame of [width] by [height] at
+ * [frameRate] over [durationSeconds]. The poster is mostly still, the
+ * cards bobbing and an effect running over a held ground, so inter
+ * frame prediction carries it far below camera footage rates: the
+ * budget is bits per pixel, not a fixed ladder. Above 30 fps the
+ * effective rate grows with the square root of the frame rate, because
+ * neighbouring frames at 60 or 120 fps differ half as much again and
+ * the encoder does not need twice the bits to say so. A motion photo
+ * additionally caps the whole video at
+ * [MOTION_PHOTO_VIDEO_BUDGET_BYTES], with a floor so a very long
+ * custom duration softens instead of collapsing into blocks. A plain
+ * video keeps the richer rate the user asked for, still well under
+ * the old fixed 12 to 30 Mbps ladder that starved nothing and bloated
+ * everything.
+ */
+internal fun posterVideoBitrate(
+    width: Int,
+    height: Int,
+    frameRate: Int,
+    durationSeconds: Int,
+    motionPhoto: Boolean,
+): Int {
+    val pixels = width.toLong() * height.toLong()
+    val fps = frameRate.coerceAtLeast(1).toFloat()
+    val effectiveFps = if (fps <= 30f) fps else 30f * sqrt(fps / 30f)
+    val bitsPerPixel = if (motionPhoto) 0.06f else 0.10f
+    var bitrate = pixels * effectiveFps * bitsPerPixel
+    if (motionPhoto) {
+        val seconds = durationSeconds.coerceAtLeast(1).toFloat()
+        val budgetBitrate = MOTION_PHOTO_VIDEO_BUDGET_BYTES * 8f / seconds
+        // The floor stops growing past 45 effective frames: at 120
+        // fps neighbouring frames differ so little that a floor
+        // scaled to the full rate would spend megabytes saying
+        // almost nothing, which is how the file got large.
+        val floorBitrate = pixels * minOf(effectiveFps, 45f) * 0.022f
+        bitrate = minOf(bitrate, maxOf(budgetBitrate, floorBitrate))
+        bitrate = minOf(bitrate, 6_000_000f)
+    } else {
+        bitrate = minOf(bitrate, 12_000_000f)
+    }
+    return bitrate.roundToInt().coerceAtLeast(200_000)
+}
+
+/** The AAC bitrate an export of this kind carries beside its video. */
+internal fun posterAudioBitrate(motionPhoto: Boolean): Int =
+    if (motionPhoto) MOTION_PHOTO_AUDIO_BITRATE else POSTER_VIDEO_AUDIO_BITRATE
+
+/**
+ * Estimated finished size in bytes for a video or motion photo export,
+ * from the same bitrate the encoder is handed, so the number the
+ * editor shows before the export is the number the file lands near.
+ * The motion photo adds its JPEG still at
+ * [MOTION_PHOTO_JPEG_QUALITY], roughly a seventh of a byte a pixel for
+ * a photographic poster frame. Variable bitrate encoding and the
+ * container move the real file around this figure; it is an estimate,
+ * shown as one.
+ */
+internal fun posterExportEstimateBytes(
+    width: Int,
+    height: Int,
+    frameRate: Int,
+    durationSeconds: Int,
+    motionPhoto: Boolean,
+    silent: Boolean,
+): Long {
+    val seconds = durationSeconds.coerceAtLeast(1).toLong()
+    val video = posterVideoBitrate(
+        width, height, frameRate, durationSeconds, motionPhoto,
+    ).toLong() * seconds / 8L
+    val audio = if (silent) {
+        0L
+    } else {
+        posterAudioBitrate(motionPhoto).toLong() * seconds / 8L
+    }
+    val still = if (motionPhoto) {
+        (width.toLong() * height.toLong() * 0.14f).toLong()
+    } else {
+        0L
+    }
+    return ((video + audio + still) * 1.015f).toLong()
 }
 
 /**
@@ -230,9 +336,13 @@ internal suspend fun exportPosterVideo(
     silent: Boolean,
     audioStartMs: Long,
     onProgress: (Int) -> Unit,
+    motionPhoto: Boolean = false,
 ): PosterExportResult? {
     clearPosterExportError()
     val (width, height) = ratio.size(shortSide)
+    val videoBitrate = posterVideoBitrate(
+        width, height, frameRate, durationSeconds, motionPhoto,
+    )
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, "poster.mp4")
     val audio = if (!silent && song != null) posterAudioFor(song) else null
@@ -245,7 +355,9 @@ internal suspend fun exportPosterVideo(
                 height = height,
                 durationSeconds = durationSeconds,
                 frameRate = frameRate,
-                shortSide = shortSide,
+                videoBitrate = videoBitrate,
+                audioBitrate = posterAudioBitrate(motionPhoto),
+                iFrameIntervalSeconds = if (motionPhoto) 2 else 1,
                 audio = audio,
                 audioStartMs = audioStartMs,
                 out = out,
@@ -265,9 +377,10 @@ internal suspend fun exportPosterVideo(
         }
     }
     return exportPosterVideoViaTransformer(
-        context, renderer.snapshot(), width, height, shortSide, durationSeconds,
+        context, renderer.snapshot(), width, height, durationSeconds,
         frameRate, userVideo, userVideoDurationMs, audio, silent || song == null,
-        audioStartMs, out, onProgress,
+        audioStartMs, out, onProgress, videoBitrate, posterAudioBitrate(motionPhoto),
+        if (motionPhoto) 2f else 1f,
     )
 }
 
@@ -283,7 +396,6 @@ private suspend fun exportPosterVideoViaTransformer(
     renderer: PosterRenderer,
     width: Int,
     height: Int,
-    shortSide: Int,
     durationSeconds: Int,
     frameRate: Int,
     userVideo: Uri?,
@@ -293,6 +405,9 @@ private suspend fun exportPosterVideoViaTransformer(
     audioStartMs: Long,
     out: File,
     onProgress: (Int) -> Unit,
+    videoBitrate: Int,
+    audioBitrate: Int,
+    iFrameIntervalSeconds: Float,
 ): PosterExportResult? {
     val durationMs = durationSeconds * 1000L
     val folder = out.parentFile ?: context.cacheDir
@@ -405,12 +520,17 @@ private suspend fun exportPosterVideoViaTransformer(
         // Portrait frames encoded as portrait, upright in the file itself.
         // A device whose encoder refuses true portrait falls back to the
         // rotation-flag default rather than failing the export.
+        // A stepped down frame rate keeps the same total budget: the
+        // bitrate was chosen for the duration and frame, and fewer
+        // frames only spend it more richly each.
         val portrait = transformPoster(
-            context, composition, songFactory, out, shortSide, fps, true, onProgress,
+            context, composition, songFactory, out, videoBitrate, audioBitrate,
+            iFrameIntervalSeconds, true, onProgress,
         )
         if (portrait.success || height <= width || !portrait.encoderRefusal) return portrait
         return transformPoster(
-            context, composition, songFactory, out, shortSide, fps, false, onProgress,
+            context, composition, songFactory, out, videoBitrate, audioBitrate,
+            iFrameIntervalSeconds, false, onProgress,
         )
     }
 
@@ -455,7 +575,9 @@ private data class TransformOutcome(
  * gallery that knows the format plays the motion on a long press while
  * every other viewer simply shows the still. Duration, frame rate,
  * quality and the song are the user's choices, exactly as for video;
- * nothing here caps them.
+ * the one cap is the file itself, budgeted by [posterVideoBitrate] so
+ * a long, fast motion photo stays a few megabytes a gallery will
+ * actually play instead of a 91 MB JPEG.
  *
  * [stillRenderer] draws the JPEG: over the user's own video that is the
  * scene with the video's first frame as its backdrop, while
@@ -487,7 +609,16 @@ internal suspend fun exportPosterMotionPhoto(
         runCatching {
             val still = stillRenderer.snapshot().render(width, height, timeSeconds = 0f)
             ByteArrayOutputStream().use { sink ->
-                check(still.compress(Bitmap.CompressFormat.JPEG, 95, sink)) {
+                // Quality 88, not the still image export's 95: the
+                // still shares the file with a whole video, and at
+                // 1080 by 1920 the last seven points roughly double
+                // the JPEG for a difference a gallery preview never
+                // shows.
+                check(
+                    still.compress(
+                        Bitmap.CompressFormat.JPEG, MOTION_PHOTO_JPEG_QUALITY, sink,
+                    ),
+                ) {
                     "JPEG encode failed"
                 }
                 sink.toByteArray()
@@ -513,6 +644,7 @@ internal suspend fun exportPosterMotionPhoto(
         song = song,
         silent = silent,
         audioStartMs = audioStartMs,
+        motionPhoto = true,
     ) { progress -> onProgress(8 + (progress * 84) / 100) } ?: return null
     return withContext(Dispatchers.IO) {
         runCatching {
@@ -737,6 +869,7 @@ internal suspend fun transformPosterAudio(
     durationMs: Long,
     out: File,
     onProgress: (Int) -> Unit,
+    audioBitrate: Int = POSTER_VIDEO_AUDIO_BITRATE,
 ): Boolean {
     val item = EditedMediaItem.Builder(
         MediaItem.Builder()
@@ -759,7 +892,8 @@ internal suspend fun transformPosterAudio(
         ?.let { DefaultMediaSourceFactory(it) }
         ?: DefaultMediaSourceFactory(context)
     val outcome = transformPoster(
-        context, composition, songFactory, out, 720, 30, true, onProgress,
+        context, composition, songFactory, out, 0, audioBitrate, 1f, true,
+        onProgress,
     )
     if (!outcome.success) {
         recordPosterExportError("audio cut: ${outcome.error}")
@@ -774,8 +908,9 @@ private suspend fun transformPoster(
     composition: Composition,
     songFactory: MediaSource.Factory,
     out: File,
-    shortSide: Int,
-    frameRate: Int,
+    videoBitrate: Int,
+    audioBitrate: Int,
+    iFrameIntervalSeconds: Float,
     portraitEncoding: Boolean,
     onProgress: (Int) -> Unit,
 ): TransformOutcome = withContext(Dispatchers.Main) {
@@ -819,15 +954,20 @@ private suspend fun transformPoster(
                     // Encoder fallback on, so a refused format steps to
                     // one the device accepts instead of failing whole.
                     .setEnableFallback(true)
+                    // The bitrate [posterVideoBitrate] chose for this
+                    // frame, rate and duration; the encoder still has
+                    // the last word. The audio rate is named too, so
+                    // a motion photo's song cannot quietly take a
+                    // camera sized share of a budgeted file.
                     .setRequestedVideoEncoderSettings(
                         VideoEncoderSettings.Builder()
-                            // The bitrate follows the frame rate, so a
-                            // 120 fps export is not starved to a 30 fps
-                            // budget; the encoder still has the last word.
-                            .setBitrate(
-                                ((if (shortSide >= 1080) 12_000_000 else 7_000_000) *
-                                    (frameRate / 30f).coerceIn(1f, 2.5f)).toInt(),
-                            )
+                            .setBitrate(videoBitrate.coerceAtLeast(200_000))
+                            .setiFrameIntervalSeconds(iFrameIntervalSeconds)
+                            .build(),
+                    )
+                    .setRequestedAudioEncoderSettings(
+                        AudioEncoderSettings.Builder()
+                            .setBitrate(audioBitrate)
                             .build(),
                     )
                     .build(),

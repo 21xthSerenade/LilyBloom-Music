@@ -2151,6 +2151,7 @@
     <string name="poster_font_preview">Aa LilyBloom</string>
     <string name="poster_export_gif">GIF</string>
     <string name="poster_export_motion_note">Foto bergerak untuk galeri yang mendukungnya: gambar JPEG dengan video di dalamnya.</string>
+    <string name="poster_export_estimate">Perkiraan ukuran: sekitar %1$s MB</string>
     <string name="poster_subject_blend">Padukan subjek ke latar</string>
     <string name="poster_subject_blend_amount">Kekuatan paduan</string>
     <string name="poster_card_effect">Efek kartu</string>
