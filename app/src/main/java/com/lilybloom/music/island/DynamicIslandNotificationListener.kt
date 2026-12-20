@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
+import com.lilybloom.music.lockscreen.AmbientNotifications
 
 /**
  * The bridge between [DynamicIslandNotificationListener] and the island.
@@ -33,10 +34,44 @@ internal object DynamicIslandNotificationSignal {
  * other part of the island, and of the app, works exactly the same. The
  * listener reads nothing from the notifications it hears about: not their
  * text, not their sender, only that one was posted by another app.
+ *
+ * The same grant also feeds the ambient lock-screen player's row of
+ * notification icons ([AmbientNotifications]): the package names with a
+ * live notification, nothing about their contents. One optional access,
+ * two optional extras, neither of them a gate on anything.
  */
 class DynamicIslandNotificationListener : NotificationListenerService() {
 
+    override fun onListenerConnected() {
+        publishAmbientIcons()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        publishAmbientIcons()
+    }
+
+    /**
+     * The active set, as the ambient player draws it: other apps only,
+     * group summaries folded into the notification they summarise.
+     * Guarded because the active set is only readable while connected,
+     * and a throw here would take the island's signal down with it.
+     */
+    private fun publishAmbientIcons() {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        AmbientNotifications.publish(
+            this,
+            active
+                .filter { it.packageName != packageName }
+                .filter {
+                    it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0
+                }
+                .sortedBy { it.postTime }
+                .map { it.packageName },
+        )
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        publishAmbientIcons()
         // Our own playback notification reposts as the track changes; folding
         // the island for it would fold it for the music it exists to show.
         if (sbn == null || sbn.packageName == packageName) return

@@ -2162,8 +2162,13 @@
     <string name="identify_song_searching">Mencari lagu…</string>
     <string name="widget_large_label">Sedang diputar 4×4</string>
     <string name="widget_large_description">Karya seni piringan hitam, lirik, dan kontrol pemutaran, besar.</string>
+    <string name="widget_config_style">Gaya</string>
+    <string name="widget_config_minimal">Minimal</string>
+    <string name="widget_config_size">Ukuran</string>
+    <string name="widget_config_compact">Ringkas</string>
+    <string name="widget_config_wide">Lebar</string>
+    <string name="widget_config_large">Besar</string>
     <string name="ambient_display">Tampilan ambient</string>
-    <string name="ambient_display_subtitle">Jam redup, karya seni, dan lirik untuk layar kunci, dibuka dari widget besar.</string>
     <string name="lyric_video_font_sans_light">Sans ringan</string>
     <string name="lyric_video_font_sans_medium">Sans medium</string>
     <string name="lyric_video_font_condensed">Kondensasi</string>
@@ -2182,4 +2187,7 @@
     <string name="font_preview_sample">Setiap kata yang kaunyanyikan, kata demi kata</string>
     <string name="lyric_video_font_system_serif">Serif sistem</string>
     <string name="font_search_hint">Cari font</string>
+    <string name="ambient_display_subtitle">Pemutar ringkas layar kunci di atas karya seni penuh, dibuka dari widget.</string>
+    <string name="ambient_notifications">Ikon notifikasi</string>
+    <string name="ambient_notifications_subtitle">Akses notifikasi opsional menampilkan ikon notifikasi aplikasi lain di bagian bawah pemutar ambient. Semuanya tetap berjalan tanpanya.</string>
 </resources>

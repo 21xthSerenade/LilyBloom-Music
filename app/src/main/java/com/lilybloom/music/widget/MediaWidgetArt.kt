@@ -18,6 +18,7 @@ import android.util.LruCache
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Precision
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.data.model.CARD_ART_PX
@@ -26,6 +27,7 @@ import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
+import com.lilybloom.music.data.ArtworkSharpen
 import com.lilybloom.music.data.model.artworkAt
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
@@ -95,22 +97,33 @@ internal object MediaWidgetArt {
         key: String?,
         cornerRadiusPx: Float,
         darkMode: Boolean = true,
+        minimal: Boolean = false,
+        clearGlass: Boolean = false,
     ): Bitmap {
-        peek(key, widthPx, heightPx, bandPx, darkMode)?.let { return it }
-        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, darkMode) }
+        peek(key, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass)?.let { return it }
+        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass) }
 
-        val cover = if (isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
+        // Minimal is a chosen look, not a failure: no cover is fetched,
+        // and the placeholder below is the finished picture, cached as one.
+        val cover = if (minimal || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
         // A cover that was asked for and didn't arrive is a failure, not an
         // answer. The composite is still drawn — the caller has a widget to
         // fill either way — but it must not be remembered, or one dropped
         // connection would pin the placeholder to this track for as long as the
         // process lives and no amount of reconnecting would shift it. See the
         // `put` at the end.
-        val failed = cover == null && !artworkUrl.isNullOrBlank()
+        val failed = !minimal && cover == null && !artworkUrl.isNullOrBlank()
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
         val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composed)
         if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder(darkMode)
+        // A cover smaller than the widget was upscaled into it and reads
+        // soft; a cached unsharp pass puts the edge contrast back. Only
+        // then: a cover that arrived at size is already sharp, and
+        // sharpening it would only halo the type on the sleeve.
+        if (cover != null && (cover.width < widthPx || cover.height < heightPx)) {
+            ArtworkSharpen.sharpen(composed)
+        }
 
         // Taller than the band, so the ramp has room to start invisibly above
         // it — but never taller than the widget. On two cells the band is more
@@ -119,7 +132,7 @@ internal object MediaWidgetArt {
         // untouched.
         val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
         canvas.blurBottom(composed, blurRegion, bandPx)
-        canvas.scrimBottom(bandPx, darkMode)
+        canvas.scrimBottom(bandPx, darkMode, clearGlass)
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
         composed.recycle()
@@ -137,8 +150,17 @@ internal object MediaWidgetArt {
      * two shows: a play/pause tap — which changes one glyph and nothing else —
      * would blink the cover away and back again.
      */
-    fun peek(key: String?, widthPx: Int, heightPx: Int, bandPx: Int, darkMode: Boolean = true): Bitmap? =
-        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, darkMode)] }?.takeIf { !it.isRecycled }
+    fun peek(
+        key: String?,
+        widthPx: Int,
+        heightPx: Int,
+        bandPx: Int,
+        darkMode: Boolean = true,
+        minimal: Boolean = false,
+        clearGlass: Boolean = false,
+    ): Bitmap? =
+        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass)] }
+            ?.takeIf { !it.isRecycled }
 
     /**
      * The cover cut to a [sizePx] circle, for the 4×1 widget.
@@ -158,6 +180,7 @@ internal object MediaWidgetArt {
         }
         val square = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         Canvas(square).fillCentreCropped(cover)
+        if (cover.width < sizePx || cover.height < sizePx) ArtworkSharpen.sharpen(square)
         val round = square.withRoundedCorners(sizePx / 2f)
         square.recycle()
         composites.put(circleKey(key, sizePx), round)
@@ -240,6 +263,7 @@ internal object MediaWidgetArt {
             Bitmap.Config.ARGB_8888,
         )
         Canvas(label).fillCentreCropped(cover)
+        if (cover.width < label.width || cover.height < label.height) ArtworkSharpen.sharpen(label)
         val roundLabel = label.withRoundedCorners(labelRadius)
         label.recycle()
         canvas.drawBitmap(
@@ -291,16 +315,29 @@ internal object MediaWidgetArt {
      * this hard it has none, so sampling it up is invisible. Null key or a
      * failed cover gives the placeholder gradient, uncached.
      */
-    suspend fun pill(context: Context, artworkUrl: String?, widthPx: Int, heightPx: Int, key: String?): Bitmap {
-        key?.let { peekPill(it, widthPx, heightPx) }?.let { return it }
-        val cover = if (key == null || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, ROW_ART_PX)
-        val failed = cover == null && !artworkUrl.isNullOrBlank()
+    suspend fun pill(
+        context: Context,
+        artworkUrl: String?,
+        widthPx: Int,
+        heightPx: Int,
+        key: String?,
+        minimal: Boolean = false,
+        darkMode: Boolean = true,
+        clearGlass: Boolean = false,
+    ): Bitmap {
+        key?.let { peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass) }?.let { return it }
+        val cover = if (minimal || key == null || isCoolingOff(key)) {
+            null
+        } else {
+            loadArtwork(context, artworkUrl, ROW_ART_PX)
+        }
+        val failed = !minimal && cover == null && !artworkUrl.isNullOrBlank()
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
 
         val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composed)
         if (cover == null) {
-            canvas.fillPlaceholder()
+            canvas.fillPlaceholder(darkMode)
         } else {
             val workW = PILL_WORKING_WIDTH_PX
             val workH = (workW * heightPx / widthPx.coerceAtLeast(1)).coerceAtLeast(4)
@@ -326,6 +363,14 @@ internal object MediaWidgetArt {
         }
         // Heavier than the player's 6–30%: that backdrop carries large type,
         // this one a 16sp title and thin glyphs, over sleeves that can be white.
+        val scrimTop: Int
+        val scrimBottom: Int
+        when {
+            clearGlass && darkMode -> { scrimTop = 0x14000000; scrimBottom = 0x2E000000 }
+            clearGlass -> { scrimTop = 0x14FFFFFF; scrimBottom = 0x2EFFFFFF }
+            darkMode -> { scrimTop = 0x40000000; scrimBottom = 0x70000000 }
+            else -> { scrimTop = 0x59FFFFFF; scrimBottom = 0x8CFFFFFF }
+        }
         canvas.drawRect(
             0f,
             0f,
@@ -334,7 +379,7 @@ internal object MediaWidgetArt {
             Paint().apply {
                 shader = LinearGradient(
                     0f, 0f, 0f, heightPx.toFloat(),
-                    0x40000000, 0x70000000, Shader.TileMode.CLAMP,
+                    scrimTop, scrimBottom, Shader.TileMode.CLAMP,
                 )
             },
         )
@@ -343,15 +388,30 @@ internal object MediaWidgetArt {
         // the home screen rather than being pasted over it.
         val rounded = composed.withRoundedCorners(heightPx / 2f, PILL_ALPHA)
         composed.recycle()
-        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx), rounded)
+        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass), rounded)
         return rounded
     }
 
     /** [pill]'s result if it has already been drawn. @see peek */
-    fun peekPill(key: String, widthPx: Int, heightPx: Int): Bitmap? =
-        composites[pillKey(key, widthPx, heightPx)]?.takeIf { !it.isRecycled }
+    fun peekPill(
+        key: String,
+        widthPx: Int,
+        heightPx: Int,
+        minimal: Boolean = false,
+        darkMode: Boolean = true,
+        clearGlass: Boolean = false,
+    ): Bitmap? =
+        composites[pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass)]?.takeIf { !it.isRecycled }
 
-    private fun pillKey(key: String, widthPx: Int, heightPx: Int) = "pill|$key|$widthPx|$heightPx"
+    private fun pillKey(
+        key: String,
+        widthPx: Int,
+        heightPx: Int,
+        minimal: Boolean,
+        darkMode: Boolean,
+        clearGlass: Boolean,
+    ) = "pill|$key|$widthPx|$heightPx|${if (darkMode) "dark" else "light"}" +
+        "${if (minimal) "|minimal" else ""}${if (clearGlass) "|clear" else ""}"
 
     /** Drops every remembered composite — the last widget has just been removed. */
     fun clear() {
@@ -382,8 +442,16 @@ internal object MediaWidgetArt {
         return false
     }
 
-    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int, darkMode: Boolean) =
-        "$key|$widthPx|$heightPx|$bandPx|${if (darkMode) "dark" else "light"}"
+    private fun cacheKey(
+        key: String,
+        widthPx: Int,
+        heightPx: Int,
+        bandPx: Int,
+        darkMode: Boolean,
+        minimal: Boolean,
+        clearGlass: Boolean,
+    ) = "$key|$widthPx|$heightPx|$bandPx|${if (darkMode) "dark" else "light"}" +
+        "${if (minimal) "|minimal" else ""}${if (clearGlass) "|clear" else ""}"
 
     // ---- artwork ----
 
@@ -417,6 +485,10 @@ internal object MediaWidgetArt {
                     memoryCacheKeyExtra(PLAYER_ART_MEMORY_CACHE_KEY_EXTRA, px.toString())
                 }
             }
+            // Exact, pinned: a decode below the rung, stretched back up
+            // into the composite, is exactly the softness the ladder
+            // exists to avoid.
+            .precision(Precision.EXACT)
             .allowHardware(false) // the blur below reads pixels
             .build()
         val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
@@ -710,15 +782,20 @@ internal object MediaWidgetArt {
      * panel being avoided. Weighted towards the very bottom so the artwork keeps
      * as much of its own brightness as it can.
      */
-    private fun Canvas.scrimBottom(bandPx: Int, darkMode: Boolean = true) {
+    private fun Canvas.scrimBottom(bandPx: Int, darkMode: Boolean = true, clearGlass: Boolean = false) {
         val top = (height - bandPx * SCRIM_SCALE).coerceAtLeast(0f)
         // Light mode frosts the glass the other way: a white wash the dark
         // text and glyphs read against, at the same weights, so the artwork
         // keeps the same share of itself in both modes.
-        val stops = if (darkMode) {
-            intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt())
-        } else {
-            intArrayOf(Color.TRANSPARENT, 0x40FFFFFF, 0xC7FFFFFF.toInt())
+        val stops = when {
+            clearGlass && darkMode ->
+                intArrayOf(Color.TRANSPARENT, 0x14000000, 0x47000000)
+            clearGlass ->
+                intArrayOf(Color.TRANSPARENT, 0x14FFFFFF, 0x47FFFFFF)
+            darkMode ->
+                intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt())
+            else ->
+                intArrayOf(Color.TRANSPARENT, 0x40FFFFFF, 0xC7FFFFFF.toInt())
         }
         drawRect(
             0f,

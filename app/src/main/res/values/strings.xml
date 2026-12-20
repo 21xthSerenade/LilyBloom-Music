@@ -2069,8 +2069,13 @@
     <string name="identify_song_searching">Searching for the song…</string>
     <string name="widget_large_label">Now playing 4×4</string>
     <string name="widget_large_description">Vinyl artwork, lyrics and playback controls, large.</string>
+    <string name="widget_config_style">Style</string>
+    <string name="widget_config_minimal">Minimal</string>
+    <string name="widget_config_size">Size</string>
+    <string name="widget_config_compact">Compact</string>
+    <string name="widget_config_wide">Wide</string>
+    <string name="widget_config_large">Large</string>
     <string name="ambient_display">Ambient display</string>
-    <string name="ambient_display_subtitle">A dim clock, artwork and lyrics for the lock screen, opened from the large widget.</string>
     <string name="lyric_video_font_sans_light">Sans light</string>
     <string name="lyric_video_font_sans_medium">Sans medium</string>
     <string name="lyric_video_font_condensed">Condensed</string>
@@ -2089,4 +2094,7 @@
     <string name="font_preview_sample">Every word you sing, word by word</string>
     <string name="lyric_video_font_system_serif">System serif</string>
     <string name="font_search_hint">Search fonts</string>
+    <string name="ambient_display_subtitle">A compact lock-screen player over the full artwork, opened from a widget.</string>
+    <string name="ambient_notifications">Notification icons</string>
+    <string name="ambient_notifications_subtitle">Optional notification access shows other apps' notification icons at the bottom of the ambient player. Everything works without it.</string>
 </resources>

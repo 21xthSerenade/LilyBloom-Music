@@ -7,16 +7,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The ambient always-on display's switch, in its own preferences file the
- * way the Dynamic Island keeps its own — nothing here needs a permission,
- * and switching it off only hides the entry points (the large widget's
- * ambient button) and stops [AmbientActivity] from opening. Playback, the
- * lock-screen media card and the widgets are untouched either way: there
- * is no gate on any of them.
+ * The ambient lock-screen player's switch, in its own preferences file
+ * the way the Dynamic Island keeps its own — nothing here needs a
+ * permission, and switching it off only hides the entry points (the
+ * widgets' ambient buttons) and stops [AmbientActivity] from opening.
+ * Playback, the lock-screen media card and the widgets are untouched
+ * either way: there is no gate on any of them. The optional
+ * notification access for the icon row is separate, in Settings.
  *
- * On by default: the display only ever appears when the listener asks for
- * it from the widget, so the switch is there to remove the button, not to
- * unlock the feature.
+ * On by default: the player only ever appears when the listener asks
+ * for it from a widget, so the switch is there to remove the button,
+ * not to unlock the feature.
  */
 object AmbientPreferences {
 

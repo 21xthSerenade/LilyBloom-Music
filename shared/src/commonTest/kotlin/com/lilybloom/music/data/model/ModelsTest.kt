@@ -64,6 +64,38 @@ class ModelsTest {
     }
 
     @Test
+    fun spotifyDeezerAndTidalCoversAskForTheDrawnRung() {
+        // Spotify's size code: the 64px copy a catalogue row carries must
+        // not be the one a card or the player draws large.
+        assertEquals(
+            "https://i.scdn.co/image/ab67616d0000b27351e02f0c39f4a1b2c3d4e5f6a7b8c9d0",
+            "https://i.scdn.co/image/ab67616d00001e0251e02f0c39f4a1b2c3d4e5f6a7b8c9d0".artworkAt(720),
+        )
+        assertEquals(
+            "https://i.scdn.co/image/ab67616d0000485151e02f0c39f4a1b2c3d4e5f6a7b8c9d0",
+            "https://i.scdn.co/image/ab67616d0000b27351e02f0c39f4a1b2c3d4e5f6a7b8c9d0".artworkAt(320),
+        )
+        // Other Spotify families keep their own codes.
+        assertEquals(
+            "https://i.scdn.co/image/ab6761610000e5eb51e02f0c39f4a1b2c3d4e5f6a7b8",
+            "https://i.scdn.co/image/ab6761610000e5eb51e02f0c39f4a1b2c3d4e5f6a7b8".artworkAt(720),
+        )
+        assertEquals(
+            "https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg",
+            "https://e-cdns-images.dzcdn.net/images/cover/abc/250x250-000000-80-0-0.jpg".artworkAt(1000),
+        )
+        assertEquals(
+            "https://resources.tidal.com/images/aa/bb/1280x720.jpg",
+            "https://resources.tidal.com/images/aa/bb/320x180.jpg".artworkAt(1280),
+        )
+        // A size-shaped segment on any other host is left alone.
+        assertEquals(
+            "https://example.test/cover/250x250.jpg",
+            "https://example.test/cover/250x250.jpg".artworkAt(1000),
+        )
+    }
+
+    @Test
     fun anUpgradedYouTubeCoverComesBackDownForARow() {
         // Read back off the lock screen's artwork, the URL already names the
         // large copy; a row must not load it.

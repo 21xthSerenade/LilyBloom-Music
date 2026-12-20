@@ -11,6 +11,7 @@
   extract it with the label in the manifest when strings are next touched.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.lilybloom.music.widget.MediaWidgetConfigActivity"
     android:description="@string/widget_large_description"
     android:initialLayout="@layout/widget_media_large"
     android:maxResizeHeight="288dp"
@@ -25,4 +26,5 @@
     android:targetCellHeight="4"
     android:targetCellWidth="4"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

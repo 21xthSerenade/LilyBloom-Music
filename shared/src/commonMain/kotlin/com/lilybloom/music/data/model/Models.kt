@@ -352,6 +352,44 @@ fun String?.artworkAt(px: Int): String? {
         }
         return this
     }
+    // Spotify encodes the rendition in the image id itself
+    // (`ab67616d00001e02…` is the 64px copy, `…00004851…` 300px,
+    // `…0000b273…` 640px), and catalogue rows routinely carry the small
+    // one. Left alone, every surface drew that 64px copy large and soft;
+    // swapping the size code asks the same CDN object for the rung this
+    // surface draws. Only the album-art family (ab67616d) is rewritten:
+    // other families name different renditions with different codes.
+    if (hostEndsWith("scdn.co")) {
+        val match = SPOTIFY_ART_REGEX.find(this)
+        if (match != null) {
+            val code = when {
+                px >= 480 -> "0000b273"
+                px >= 200 -> "00004851"
+                else -> "00001e02"
+            }
+            return replaceRange(match.range, "ab67616d$code")
+        }
+        return this
+    }
+    // Deezer and Tidal name the size as a `500x500` path segment. The
+    // stored copy is whatever the catalogue listed, often below the rung
+    // a card or header draws, so it was upscaled and soft. Aspect is
+    // kept the way the Apple branch keeps it. Host-scoped, because a
+    // bare `123x456` segment means nothing on an arbitrary server.
+    if (hostEndsWith("dzcdn.net") || hostEndsWith("tidal.com")) {
+        val match = SEGMENT_SIZE_REGEX.find(this)
+        if (match != null) {
+            val width = match.groupValues[1].toInt()
+            val height = match.groupValues[2].toInt()
+            val longest = maxOf(width, height)
+            if (longest > 0) {
+                val scaledWidth = (width.toLong() * px / longest).toInt().coerceAtLeast(1)
+                val scaledHeight = (height.toLong() * px / longest).toInt().coerceAtLeast(1)
+                return replaceRange(match.range, "/${scaledWidth}x${scaledHeight}")
+            }
+        }
+        return this
+    }
     val sized = this.replace(SIZE_HINT, "w$px-h$px")
     return when {
         isGoogleImageHost(this) -> sized.replace(PARAM_SIZE_HINT, "=s$px")
@@ -361,6 +399,23 @@ fun String?.artworkAt(px: Int): String? {
 }
 
 private val MZSTATIC_SIZE_REGEX = Regex("""/(\d+)x(\d+)([a-zA-Z][a-zA-Z0-9-]*)\.(jpg|jpeg|png|webp)(?=$|[?#])""")
+
+/** Spotify album art: family `ab67616d` plus the 8-hex-digit size code. */
+private val SPOTIFY_ART_REGEX = Regex("""ab67616d[0-9a-fA-F]{8}""")
+
+/** A `500x500` size segment in the path, as Deezer and Tidal write it. */
+private val SEGMENT_SIZE_REGEX = Regex("""/(\d+)x(\d+)(?=[/.?#]|$)""")
+
+/** Whether this URL's host is [domain] or a subdomain of it. */
+private fun String.hostEndsWith(domain: String): Boolean {
+    val host = substringAfter("://", "")
+        .ifEmpty { substringAfter("//", "") }
+        .substringBefore('/')
+        .substringBefore(':')
+        .substringBefore('?')
+        .lowercase()
+    return host == domain || host.endsWith(".$domain")
+}
 
 private fun isGoogleImageHost(url: String): Boolean {
     val host = url.substringAfter("://", "")

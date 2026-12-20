@@ -44,6 +44,18 @@
         android:contentDescription="@string/widget_artwork"
         android:scaleType="fitXY" />
 
+    <!-- The vinyl disc, only when this instance's style asks for it
+         (MediaWidgetConfig); gone in the shipped look. -->
+    <ImageView
+        android:id="@+id/widget_vinyl"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="6dp"
+        android:contentDescription="@string/vinyl_artwork"
+        android:src="@drawable/widget_vinyl_placeholder"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/widget_band"
         android:layout_width="match_parent"
@@ -126,6 +138,30 @@
                 android:contentDescription="@string/widget_next"
                 android:padding="9dp"
                 android:src="@drawable/ic_widget_next" />
+
+            <!-- Opt-in from the configuration screen; gone by default, so
+                 the shipped three-button row keeps its touch targets. -->
+            <ImageView
+                android:id="@+id/widget_shuffle"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/widget_button_compact"
+                android:layout_weight="1"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/shuffle_off"
+                android:padding="9dp"
+                android:src="@drawable/ic_widget_shuffle"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_ambient"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/widget_button_compact"
+                android:layout_weight="1"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/always_on"
+                android:padding="9dp"
+                android:src="@drawable/ic_widget_ambient"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

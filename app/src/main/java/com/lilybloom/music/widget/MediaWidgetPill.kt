@@ -13,6 +13,8 @@ import android.view.View
 import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
+import com.lilybloom.music.lockscreen.AmbientActivity
+import com.lilybloom.music.lockscreen.AmbientPreferences
 import com.lilybloom.music.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +51,10 @@ class MediaWidgetPill : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        for (id in ids) lastBody.remove(id)
+        for (id in ids) {
+            lastBody.remove(id)
+            MediaWidgetConfig.delete(context, id)
+        }
     }
 
     private fun renderAsync(context: Context, ids: IntArray) {
@@ -93,26 +98,67 @@ class MediaWidgetPill : AppWidgetProvider() {
             val discPx = resources.getDimensionPixelSize(R.dimen.widget_pill_art)
             val heightPx = resources.getDimensionPixelSize(R.dimen.widget_pill_height)
             for (id in ids) {
+                val config = MediaWidgetConfig.load(context, id, pill = true)
+                val minimal = config.style == WidgetStyle.MINIMAL
+                val clearGlass = config.glass == WidgetGlass.CLEAR
+                val systemDark = (context.resources.configuration.uiMode and
+                    Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                val darkMode = when (config.glass) {
+                    WidgetGlass.DARK -> true
+                    WidgetGlass.LIGHT -> false
+                    WidgetGlass.AUTO, WidgetGlass.CLEAR -> systemDark
+                }
                 val widthPx = widthPx(context, manager, id)
-                val cachedDisc = key?.let { MediaWidgetArt.peekCircle(it, discPx) }
-                val cachedBody = key?.let { MediaWidgetArt.peekPill(it, widthPx, heightPx) }
+                // The disc: the round cover as shipped, the vinyl record
+                // when the style asks for it, the placeholder when minimal.
+                val cachedDisc = if (minimal) {
+                    null
+                } else {
+                    key?.let {
+                        if (config.style == WidgetStyle.VINYL) {
+                            MediaWidgetArt.peekVinyl(it, discPx, 0)
+                        } else {
+                            MediaWidgetArt.peekCircle(it, discPx)
+                        }
+                    }
+                }
+                val cachedBody = key?.let {
+                    MediaWidgetArt.peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass)
+                }
                 if (cachedDisc == null || cachedBody == null) {
                     // With what this widget last drew, not with nothing: a
                     // RemoteViews replaces the whole tree. See MediaWidget.render.
-                    manager.push(id, views(context, snapshot, cachedDisc ?: lastDisc, cachedBody ?: lastBody[id]))
+                    manager.push(
+                        id,
+                        views(
+                            context, snapshot, config, darkMode,
+                            cachedDisc ?: lastDisc.takeUnless { minimal },
+                            cachedBody ?: lastBody[id],
+                        ),
+                    )
                 }
                 val drawn = withTimeoutOrNull(RENDER_TIMEOUT_MS) {
-                    val disc = cachedDisc ?: key?.let {
-                        MediaWidgetArt.circle(context, snapshot.artworkUrl, discPx, it)
+                    val disc = cachedDisc ?: if (minimal) {
+                        null
+                    } else {
+                        key?.let {
+                            if (config.style == WidgetStyle.VINYL) {
+                                MediaWidgetArt.vinyl(context, snapshot.artworkUrl, discPx, it, 0)
+                            } else {
+                                MediaWidgetArt.circle(context, snapshot.artworkUrl, discPx, it)
+                            }
+                        }
                     }
-                    disc to (cachedBody ?: MediaWidgetArt.pill(context, snapshot.artworkUrl, widthPx, heightPx, key))
+                    disc to (cachedBody ?: MediaWidgetArt.pill(
+                        context, snapshot.artworkUrl, widthPx, heightPx, key, minimal, darkMode, clearGlass,
+                    ))
                 } ?: continue
                 val (disc, body) = drawn
                 // A track with no cover, or one that failed, shows the
                 // placeholder disc rather than the previous track's picture.
                 lastDisc = disc
                 lastBody[id] = body
-                manager.push(id, views(context, snapshot, disc, body))
+                manager.push(id, views(context, snapshot, config, darkMode, disc, body))
             }
         }
 
@@ -135,6 +181,8 @@ class MediaWidgetPill : AppWidgetProvider() {
         private fun views(
             context: Context,
             snapshot: MediaWidgetSnapshot,
+            config: MediaWidgetConfig,
+            darkMode: Boolean,
             disc: Bitmap?,
             body: Bitmap?,
         ): RemoteViews {
@@ -151,10 +199,23 @@ class MediaWidgetPill : AppWidgetProvider() {
                 R.id.widget_title,
                 when {
                     !snapshot.hasTrack -> context.getString(R.string.widget_nothing_played)
+                    // The lyric line in place of the track, when this
+                    // instance asked for lyrics and one is running.
+                    config.showLyrics && snapshot.lyricLine.isNotBlank() -> "♪ ${snapshot.lyricLine}"
                     snapshot.artist.isBlank() -> snapshot.title
                     else -> "${snapshot.title} - ${snapshot.artist}"
                 },
             )
+            // Ink follows the glass: dark text and glyphs on a light
+            // capsule, white on the shipped dark one.
+            val ink = if (darkMode) 0xFFFFFFFF.toInt() else 0xFF111318.toInt()
+            views.setTextColor(R.id.widget_title, ink)
+            for (button in intArrayOf(
+                R.id.widget_like, R.id.widget_previous, R.id.widget_toggle,
+                R.id.widget_next, R.id.widget_shuffle, R.id.widget_ambient,
+            )) {
+                views.setInt(button, "setColorFilter", if (darkMode) 0 else ink)
+            }
 
             views.setImageViewResource(
                 R.id.widget_toggle,
@@ -166,7 +227,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             // Hidden rather than greyed, like the player's: the spacers either
             // side of the transport share the room out evenly without it.
-            views.setViewVisibility(R.id.widget_like, if (snapshot.canLike) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_like, if (config.showLike && snapshot.canLike) View.VISIBLE else View.GONE)
             views.setImageViewResource(
                 R.id.widget_like,
                 if (snapshot.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
@@ -184,6 +245,17 @@ class MediaWidgetPill : AppWidgetProvider() {
                 R.id.widget_shuffle,
                 context.getString(if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off),
             )
+            views.setViewVisibility(
+                R.id.widget_shuffle,
+                if (config.showShuffle) View.VISIBLE else View.GONE,
+            )
+            // The ambient door, opt-in on the capsule. See MediaWidget.
+            val ambientOn = config.configured && config.showAmbient &&
+                AmbientPreferences.isEnabled(context)
+            views.setViewVisibility(R.id.widget_ambient, if (ambientOn) View.VISIBLE else View.GONE)
+            if (ambientOn) {
+                views.setOnClickPendingIntent(R.id.widget_ambient, openAmbient(context))
+            }
 
             val open = openPlayer(context)
             views.setOnClickPendingIntent(R.id.widget_pill, open)
@@ -230,6 +302,18 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
         }
 
+        /** Opens the ambient always-on display. See AmbientActivity. */
+        private fun openAmbient(context: Context): PendingIntent {
+            val intent = Intent(context, AmbientActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            return PendingIntent.getActivity(
+                context,
+                REQUEST_OPEN_AMBIENT,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
         private fun AppWidgetManager.push(id: Int, views: RemoteViews) {
             runCatching { updateAppWidget(id, views) }
         }
@@ -263,5 +347,6 @@ class MediaWidgetPill : AppWidgetProvider() {
         private const val ALPHA_DISABLED = 90
 
         private const val REQUEST_OPEN_PLAYER = 0
+        private const val REQUEST_OPEN_AMBIENT = 1
     }
 }
