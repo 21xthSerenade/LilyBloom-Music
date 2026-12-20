@@ -34,51 +34,156 @@ import kotlinx.coroutines.withContext
  * even that finds no clear subject the original photo is used as it is.
  */
 
-/** Longest side a picked photo is decoded to: plenty for a 1080p poster. */
-private const val MAX_PHOTO_SIDE = 2048
+/**
+ * Longest side a picked main photo is decoded to. The cut-out model and
+ * the flood-fill both walk every pixel, so the main photo keeps a high
+ * but bounded side; a background photo is only ever drawn, so it keeps
+ * more of the original (below).
+ */
+internal const val MAX_PHOTO_SIDE = 3072
 
-/** Decodes [uri] upright (EXIF rotation applied), bounded to [MAX_PHOTO_SIDE]. */
-internal suspend fun loadPosterPhoto(context: Context, uri: Uri): Bitmap? =
+/**
+ * Longest side an uploaded background photo is decoded to. A background
+ * fills the whole exported frame and is cropped by the cover fit, so it
+ * is held close to the original resolution: a 1080-wide story export
+ * crops a tall slice out of it, and a small decode would be stretched
+ * back up over that slice and read as soft, banded, eight-bit colour.
+ * The bound is a performance guard, not a quality step-down — together
+ * with the pixel budget below it caps the held bitmap near 64 MB in the
+ * worst case while ordinary phone photos pass through untouched.
+ */
+internal const val MAX_BACKGROUND_PHOTO_SIDE = 4096
+
+/** Held-pixel budget for any picked photo, whatever its shape. */
+private const val MAX_PHOTO_PIXELS = 16_000_000L
+
+/**
+ * Decodes [uri] upright (EXIF orientation applied, flips included),
+ * bounded to [maxSide] and the pixel budget. The decode is full colour
+ * depth (ARGB_8888, never a 565 or alpha-only step-down) and unscaled by
+ * density, so what is held is the photo as picked; when a bound does
+ * bite, the shrink steps down by halves before the final size, which
+ * keeps edges and gradients clean instead of aliasing them in one jump.
+ * The same held bitmap backs the preview and the export.
+ */
+internal suspend fun loadPosterPhoto(
+    context: Context,
+    uri: Uri,
+    maxSide: Int = MAX_PHOTO_SIDE,
+): Bitmap? =
     withContext(Dispatchers.IO) {
         runCatching {
             val resolver = context.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            // The largest size the bounds allow: the side bound and the
+            // pixel budget, whichever bites first, aspect untouched.
+            var targetW = bounds.outWidth
+            var targetH = bounds.outHeight
+            val sideScale = maxSide.toFloat() / maxOf(targetW, targetH)
+            if (sideScale < 1f) {
+                targetW = (targetW * sideScale).roundToInt().coerceAtLeast(1)
+                targetH = (targetH * sideScale).roundToInt().coerceAtLeast(1)
+            }
+            val pixels = targetW.toLong() * targetH.toLong()
+            if (pixels > MAX_PHOTO_PIXELS) {
+                val budgetScale = sqrt(MAX_PHOTO_PIXELS.toDouble() / pixels).toFloat()
+                targetW = (targetW * budgetScale).roundToInt().coerceAtLeast(1)
+                targetH = (targetH * budgetScale).roundToInt().coerceAtLeast(1)
+            }
+            // Sample by powers of two only while the sampled decode still
+            // stands at or above the target, so the decoder never throws
+            // away resolution the target would have kept.
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_PHOTO_SIDE) {
+            while (bounds.outWidth / (sample * 2) >= targetW &&
+                bounds.outHeight / (sample * 2) >= targetH
+            ) {
                 sample *= 2
             }
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inScaled = false
+            }
             var bitmap = resolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, options)
             } ?: return@runCatching null
-            val rotation = resolver.openInputStream(uri)?.use { stream ->
-                when (ExifInterface(stream).getAttributeInt(
+            val orientation = resolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
                     ExifInterface.TAG_ORIENTATION,
                     ExifInterface.ORIENTATION_NORMAL,
-                )) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-            } ?: 0f
-            if (rotation != 0f) {
-                val matrix = Matrix().apply { postRotate(rotation) }
-                bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-            }
-            if (maxOf(bitmap.width, bitmap.height) > MAX_PHOTO_SIDE) {
-                val scale = MAX_PHOTO_SIDE.toFloat() / maxOf(bitmap.width, bitmap.height)
-                bitmap = Bitmap.createScaledBitmap(
-                    bitmap,
-                    (bitmap.width * scale).roundToInt().coerceAtLeast(1),
-                    (bitmap.height * scale).roundToInt().coerceAtLeast(1),
-                    true,
                 )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.postRotate(90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.postRotate(270f)
+                    matrix.postScale(-1f, 1f)
+                }
+            }
+            if (!matrix.isIdentity) {
+                val upright = Bitmap.createBitmap(
+                    bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true,
+                )
+                if (upright !== bitmap) bitmap = upright
+            }
+            // Bounds were read unrotated; a quarter turn swaps the target.
+            val turned = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+                orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
+                orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+                orientation == ExifInterface.ORIENTATION_TRANSVERSE
+            val finalW = if (turned) targetH else targetW
+            val finalH = if (turned) targetW else targetH
+            if (bitmap.width > finalW || bitmap.height > finalH) {
+                bitmap = scaleDownCleanly(bitmap, finalW, finalH)
             }
             bitmap
         }.getOrNull()
     }
+
+/**
+ * Shrinks [source] to fit [targetW] by [targetH] in halving steps before
+ * the final size. One bilinear jump from a large photo aliases edges and
+ * bands gradients; stepping down keeps the result sharp and full-toned.
+ */
+private fun scaleDownCleanly(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
+    var bitmap = source
+    while (bitmap.width > targetW * 2 && bitmap.height > targetH * 2) {
+        bitmap = Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width / 2).coerceAtLeast(1),
+            (bitmap.height / 2).coerceAtLeast(1),
+            true,
+        )
+    }
+    if (bitmap.width != targetW || bitmap.height != targetH) {
+        // Keep the source aspect: the target was derived from it, so this
+        // only trims the decoder's sampling remainder.
+        val scale = minOf(
+            targetW.toFloat() / bitmap.width,
+            targetH.toFloat() / bitmap.height,
+        )
+        if (scale < 1f) {
+            bitmap = Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).roundToInt().coerceAtLeast(1),
+                (bitmap.height * scale).roundToInt().coerceAtLeast(1),
+                true,
+            )
+        }
+    }
+    return bitmap
+}
 
 /** A picked video's first frame and length, for the preview and the export. */
 internal data class PosterVideoInfo(val frame: Bitmap?, val durationMs: Long)
