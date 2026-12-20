@@ -2096,5 +2096,5 @@
     <string name="font_search_hint">Search fonts</string>
     <string name="ambient_display_subtitle">A compact lock-screen player over the full artwork, opened from a widget.</string>
     <string name="ambient_notifications">Notification icons</string>
-    <string name="ambient_notifications_subtitle">Optional notification access shows other apps' notification icons at the bottom of the ambient player. Everything works without it.</string>
+    <string name="ambient_notifications_subtitle">Optional notification access shows other apps\' notification icons at the bottom of the ambient player. Everything works without it.</string>
 </resources>
