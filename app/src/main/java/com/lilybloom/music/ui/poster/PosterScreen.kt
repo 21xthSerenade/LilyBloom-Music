@@ -2908,11 +2908,16 @@ private fun ExportSection(
     var audioPickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.poster_export))
-        // The export format: image, moving photo, motion photo, video.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The export format as an even 2x2 grid: image, motion photo,
+        // GIF, video, every cell the same width whatever its label.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             ChoiceChip(
                 label = stringResource(R.string.poster_export_image),
                 selected = kind == PosterExportKind.IMAGE,
+                modifier = Modifier.weight(1f),
             ) { onKindChange(PosterExportKind.IMAGE) }
             ChoiceChip(
                 label = stringResource(R.string.poster_export_motion_photo),
@@ -2920,7 +2925,10 @@ private fun ExportSection(
                 modifier = Modifier.weight(1f),
             ) { onKindChange(PosterExportKind.MOTION) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             ChoiceChip(
                 label = stringResource(R.string.poster_export_gif),
                 selected = kind == PosterExportKind.GIF,
@@ -2929,6 +2937,7 @@ private fun ExportSection(
             ChoiceChip(
                 label = stringResource(R.string.poster_export_video),
                 selected = kind == PosterExportKind.VIDEO,
+                modifier = Modifier.weight(1f),
             ) { onKindChange(PosterExportKind.VIDEO) }
         }
         if (kind == PosterExportKind.MOTION) {

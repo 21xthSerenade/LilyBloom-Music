@@ -70,7 +70,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -112,8 +111,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The studio's tabs, in the order they are worked through. */
-private enum class LyricVideoTab { LYRICS, CARD_STYLE, BACKGROUND, EFFECTS }
+/**
+ * The studio's pill entries, in the order they are worked through. The
+ * first four are editing tabs; [EXPORT] is the finishing action, opening
+ * the export bottom sheet instead of switching the setup below, so the
+ * editing tab underneath stays where it was when the sheet closes.
+ */
+private enum class LyricVideoTab { LYRICS, CARD_STYLE, BACKGROUND, EFFECTS, EXPORT }
 
 /**
  * The chosen state: white with near-black type in both themes, outlined so
@@ -129,10 +133,11 @@ private val StudioSelectedForeground = Color(0xFF111114)
  * word by word. A full-screen page in the poster studio's shape — the live
  * preview stays put at the top with its top edge level with the back
  * button, the ratio sits under it, and the choices are tabbed below
- * (lyrics, card style, background, effects). Export lives behind the
- * check at the top right, in a bottom sheet carrying the quality,
- * duration and frame rate with Save and Share, exactly as the poster
- * studio finishes.
+ * (lyrics, card style, background, effects). Export is the fifth pill
+ * in the bottom bar; it opens a bottom sheet carrying the quality,
+ * duration and frame rate with Save and Share. There is no check at
+ * the top right: that corner is the shell's own, and a second icon
+ * there sat over the profile and the preview's corner.
  *
  * Rendering reuses the share video's exporter, audio cut and all, at
  * whatever quality was picked; there is no device or plan gate on any of
@@ -203,9 +208,9 @@ internal fun LyricVideoStudio(
         )
     }
     var tab by remember(request) { mutableStateOf(LyricVideoTab.LYRICS) }
-    // The export choices and Save/Share live behind the check at the top
-    // right, in a bottom sheet, so the setup below the preview is only
-    // editing — the poster studio's finishing shape.
+    // The export choices and Save/Share live in a bottom sheet opened
+    // from the Export pill, so the setup below the preview is only
+    // editing and Save/Share can never end up stuck under the pill bar.
     var exportSheetOpen by remember(request) { mutableStateOf(false) }
     // The passage at the length asked for: trimmed, held, or as sung. The
     // preview, the painter's progress and the exporter all run on this
@@ -732,43 +737,21 @@ internal fun LyricVideoStudio(
                         )
                     }
                 }
-
+                // Never the selected tab: the Export pill opens the
+                // bottom sheet and leaves the editing tab in place.
+                LyricVideoTab.EXPORT -> Unit
             }
             Spacer(Modifier.height(120.dp))
         }
 
     }
-        // The check at the top right, level with the back button: it
-        // opens the export sheet, the studio's one finishing action.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 18.dp)
-                .size(44.dp)
-                .shadow(10.dp, CircleShape, clip = false)
-                .clip(CircleShape)
-                .background(StudioSelectedBackground)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = CircleShape,
-                )
-                .clickable(role = Role.Button) {
-                    haptics.play(Haptic.Tap)
-                    exportSheetOpen = true
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = stringResource(R.string.poster_export_options),
-                tint = StudioSelectedForeground,
-                modifier = Modifier.size(24.dp),
-            )
-        }
         // The tabs as a floating pill, in the Home pill's shape and the
-        // poster studio's: Lirik, Kartu, Latar, Efek. Export is the
-        // check at the top right, not a tab.
+        // poster studio's: Lirik, Kartu, Latar, Efek, Ekspor. The first
+        // four switch the setup; Ekspor opens the export bottom sheet
+        // with Save and Share inside it, and the editing tab stays
+        // selected underneath. No icon floats at the top right any
+        // more, so nothing overlaps the shell's profile or the
+        // preview's corner.
         StudioPillTabs(
             tabs = listOf(
                 StudioPillTab(
@@ -791,11 +774,20 @@ internal fun LyricVideoStudio(
                     stringResource(R.string.poster_pill_effects),
                     Icons.Rounded.AutoAwesome,
                 ),
+                StudioPillTab(
+                    LyricVideoTab.EXPORT,
+                    stringResource(R.string.lyric_video_tab_export),
+                    Icons.Rounded.IosShare,
+                ),
             ),
             selected = tab,
             onSelect = {
                 haptics.play(Haptic.Tap)
-                tab = it
+                if (it == LyricVideoTab.EXPORT) {
+                    exportSheetOpen = true
+                } else {
+                    tab = it
+                }
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
