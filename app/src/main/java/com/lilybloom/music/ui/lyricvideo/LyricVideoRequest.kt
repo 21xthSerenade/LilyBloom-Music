@@ -2,8 +2,10 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Context
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
+import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
@@ -28,35 +30,56 @@ internal sealed interface LyricVideoLoad {
  * Builds the lyric video studio's request for one song: the same lines the
  * lyrics share flow would hand it, fetched the same way the island fetches
  * them (embedded first for a device file, then the listener's chosen
- * sources), with the passage around the current position already picked so
- * the studio opens on something watchable. Every line stays listed in the
- * studio, so the pick can be changed there. There is no gate on any of this.
+ * sources in the listener's order), with the passage around the current
+ * position already picked so the studio opens on something watchable.
+ * Every line stays listed in the studio, so the pick can be changed there.
+ * There is no gate on any of this.
  *
- * Suspends on the fetch; the studio route is already on screen behind its
- * loading popup while this runs, so nothing here blocks the interface.
+ * Opening the studio is itself the request for lyrics, so the fetch always
+ * runs: neither the player's synced-lyrics switch nor a missing duration
+ * may short-circuit it. That short-circuit was the playlist bug — a
+ * playlist row often carries no duration text, the route handed over 0,
+ * and the studio answered "no lyrics" without asking a single source.
+ * The duration is therefore settled here from the song itself when the
+ * caller could not state one, and a first pass that finds nothing is
+ * retried once with the duration left unstated, so a wrong or
+ * different-edit length cannot make every source refuse the match. Only
+ * after every enabled source has missed on both passes does the studio
+ * say there are no lyrics. Which sources may be contacted at all stays
+ * the listener's Settings choice; a source switched off there is never
+ * asked, retry or not.
+ *
+ * [onSource] names the source being asked, for the loading popup, so the
+ * wait shows the fetch working through the listener's order instead of a
+ * bare spinner. Suspends on the fetch; the studio route is already on
+ * screen behind its loading popup while this runs, so nothing here blocks
+ * the interface.
  */
 internal suspend fun loadLyricVideo(
     context: Context,
     song: Song,
     durationMs: Long,
     positionMs: Long,
+    onSource: (String?) -> Unit = {},
 ): LyricVideoLoad {
+    // The request's identity, settled once: the video id the id-keyed
+    // sources match on, the title and artist the name-keyed ones search
+    // by (the credited artists when the row's byline came back blank, as
+    // playlist rows sometimes do), and the length from the caller or,
+    // failing that, from the song's own stated duration.
+    val title = song.title.trim()
+    val artist = song.artist.trim().ifBlank {
+        song.artists.joinToString(", ") { it.name.trim() }.trim()
+    }
+    val lengthMs = durationMs.takeIf { it > 0L } ?: song.durationMillis()
+
     val found = try {
         val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
         when {
             embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
-            !AppSettings.syncedLyrics.value -> embedded
-            durationMs <= 0L -> embedded
-            else -> LyricsRepository.lyrics(
-                videoId = song.videoId,
-                title = song.title,
-                artist = song.artist,
-                durationMs = durationMs,
-                album = song.albumName,
-                sources = AppSettings.lyricsSources.value,
-                order = AppSettings.lyricsSourceOrder.value,
-                prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
-            )?.lines ?: embedded
+            title.isBlank() -> embedded
+            else -> fetchLyrics(song, title, artist, lengthMs, onSource)
+                ?: embedded
         }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
@@ -96,6 +119,49 @@ internal suspend fun loadLyricVideo(
         lines = lines,
     )
     return LyricVideoLoad.Loaded(request, selected)
+}
+
+/**
+ * The network half of [loadLyricVideo]: every source the listener left
+ * enabled, in their order, first against the stated length and then —
+ * only if that found nothing — once more with no length stated. The
+ * second pass is the retry that matters: several sources refuse
+ * candidates whose filed length drifts from the stated one, so a
+ * playlist row carrying a different edit's duration (or a rounded one)
+ * can miss everywhere on the first pass and match on the second. When
+ * no length was known to begin with, the retry is a plain second ask,
+ * which still covers a source that was briefly unreachable. Null only
+ * when every enabled source missed on both passes.
+ */
+private suspend fun fetchLyrics(
+    song: Song,
+    title: String,
+    artist: String,
+    lengthMs: Long,
+    onSource: (String?) -> Unit,
+): List<LyricLine>? {
+    val sources = AppSettings.lyricsSources.value
+    if (sources.isEmpty()) return null
+    val order = AppSettings.lyricsSourceOrder.value
+    // The popup names sources in the listener's order as the race reaches
+    // them; the repository reports each start, and the latest name is
+    // the one still being waited on.
+    suspend fun pass(durationMs: Long): List<LyricLine>? =
+        LyricsRepository.lyrics(
+            videoId = song.videoId,
+            title = title,
+            artist = artist,
+            durationMs = durationMs,
+            album = song.albumName,
+            sources = sources,
+            order = order,
+            prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+            onSourceStarted = { source -> onSource(source.label) },
+        )?.lines?.takeIf { lines -> lines.any { it.text.isNotBlank() } }
+
+    pass(lengthMs)?.let { return it }
+    onSource(null)
+    return pass(0L)
 }
 
 private const val PRESELECTED_LINES = 4

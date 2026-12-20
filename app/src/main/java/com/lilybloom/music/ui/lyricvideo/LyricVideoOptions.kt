@@ -44,11 +44,13 @@ internal enum class LyricVideoRatio(val widthParts: Int, val heightParts: Int, v
 }
 
 /**
- * What the card sits on. None of these stretches the sleeve bitmap across
- * the frame: a small cover upscaled as a backdrop turns blocky and banded,
- * so the ground outside the card is colour only (the sleeve's own palette,
- * a colour the listener picked, or the theme's plain ground), and the
- * sleeve itself is drawn large and sharp inside the card.
+ * What the card sits on. The colour grounds are the sleeve's own palette,
+ * a colour the listener picked, or a neutral; the artwork grounds lay the
+ * sleeve itself across the frame — blurred soft, sharp as photographed,
+ * or in mono — under a scrim the words' ink is chosen against, so the
+ * sleeve as backdrop is a choice the listener makes rather than the only
+ * look on offer. The sleeve is loaded at card resolution, large enough
+ * that even the sharp ground stays clean at export size.
  */
 internal enum class LyricVideoBackground {
     /** Liquid glass over the sleeve's dominant colours. */
@@ -65,6 +67,24 @@ internal enum class LyricVideoBackground {
 
     /** The sleeve's palette as a soft gradient. */
     GRADIENT,
+
+    /** The sleeve itself, blurred soft across the whole frame. */
+    ARTWORK_BLUR,
+
+    /** The sleeve itself, sharp across the whole frame. */
+    ARTWORK_SHARP,
+
+    /** The sleeve itself in black and white, neutral under any card. */
+    ARTWORK_MONO,
+
+    /** Near black, with the palette kept to a whisper. */
+    NOIR,
+
+    /** Near white, whatever the theme: a porcelain ground. */
+    PORCELAIN,
+
+    /** Pale neutral pools of the palette, light in both themes. */
+    MESH,
 }
 
 /** How the card or panel the words sit in is surfaced. */
@@ -80,6 +100,18 @@ internal enum class LyricVideoCardStyle {
 
     /** Nearly clear, held by its outline alone. */
     OUTLINE,
+
+    /** Opaque white in both themes, with near-black words. */
+    PORCELAIN,
+
+    /** Opaque near black in both themes, with white words. */
+    NOIR,
+
+    /** A strong white frost: the ground glows through, words stay dark. */
+    FROST,
+
+    /** A dark smoke scrim: the ground glows through, words stay white. */
+    SMOKE,
 }
 
 /** How the word being sung is staged. */
@@ -98,6 +130,21 @@ internal enum class LyricVideoEffect {
 
     /** The sung word swells as it lands. */
     PULSE,
+
+    /** An accent rule draws itself under the sung word. */
+    UNDERLINE,
+
+    /** A marker pill sits behind the sung word, ink unchanged. */
+    HIGHLIGHT,
+
+    /** The sung word rises into place as it fades in, no glow. */
+    RISE,
+
+    /** Everything unsung dims away; the sung word alone is lit. */
+    SPOTLIGHT,
+
+    /** The sung word catches a moving sheen of the accent. */
+    SHIMMER,
 }
 
 /**
@@ -123,17 +170,22 @@ internal enum class LyricVideoFrameRate(val fps: Int) {
     FPS120(120),
 }
 
-/** The custom background colours on offer, as ARGB. */
+/**
+ * The custom background colours on offer, as ARGB: neutrals first, then
+ * muted tones that sit quietly under white or near-black words. No
+ * saturated violet or pink — the ground is a stage, not the show.
+ */
 internal val LYRIC_VIDEO_CUSTOM_COLORS: List<Int> = listOf(
-    0xFF0F766E.toInt(), // teal
-    0xFF1D4ED8.toInt(), // blue
-    0xFF6D28D9.toInt(), // violet
-    0xFFBE185D.toInt(), // pink
-    0xFFB91C1C.toInt(), // red
-    0xFFB45309.toInt(), // amber
-    0xFF15803D.toInt(), // green
-    0xFF111827.toInt(), // near black
     0xFFF8FAFC.toInt(), // near white
+    0xFFE7E2D9.toInt(), // porcelain sand
+    0xFFD6D3CE.toInt(), // stone
+    0xFF8A8D91.toInt(), // mid grey
+    0xFF3A3D42.toInt(), // charcoal
+    0xFF111114.toInt(), // near black
+    0xFF0F766E.toInt(), // muted teal
+    0xFF33546D.toInt(), // slate blue
+    0xFF5B6236.toInt(), // olive
+    0xFF8C4A32.toInt(), // clay
 )
 
 /** The face the words are set in. All three ship with the app or the system. */
