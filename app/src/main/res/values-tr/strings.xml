@@ -2243,6 +2243,15 @@
     <string name="ambient_oem_huawei">Huawei ve Honor\'da ortam görünmezse Uygulama bilgisinde LilyBloom için “Kilit ekranında göster” seçeneğine de izin verin.</string>
     <string name="ambient_oem_transsion">Infinix, Tecno ve itel\'de ortam görünmezse Uygulama bilgisinde LilyBloom için açılır görüntülemeye ve kilit ekranında görüntülemeye de izin verin.</string>
     <string name="ambient_oem_generic">Ortam hâlâ görünmezse LilyBloom için Uygulama bilgisinde “Kilit ekranında göster” iznini kontrol edin ve izin verin.</string>
+    <string name="ambient_lyrics_original">Orijinal dildeki şarkı sözleri. Romanize edilmiş şarkı sözleri için dokunun.</string>
+    <string name="ambient_lyrics_romanized">Romanize edilmiş şarkı sözleri. Çevrilmiş şarkı sözleri için dokunun.</string>
+    <string name="ambient_lyrics_translated">Çevrilmiş şarkı sözleri. Orijinal şarkı sözleri için dokunun.</string>
+    <string name="ambient_lyrics_loading">Şarkı sözleri seçilen dilde yükleniyor</string>
+    <string name="ambient_guide_continue">Devam edin</string>
+    <string name="ambient_guide_step_of">%1$d. adım / %2$d</string>
+    <string name="ambient_guide_done_title">Ortam hazır</string>
+    <string name="ambient_guide_done_body">Tüm adımlara izin verildi. Ortam, müzik çalarken kilit ekranının üzerinde kendiliğinden açılacaktır.</string>
+    <string name="ambient_step_notification_icons">İsteğe bağlı: diğer uygulamaların bildirim simgelerinin Ortam oynatıcısının alt kısmında yer alabilmesi için bildirim erişimine izin verin. Ortam, bu izin olmadan da eksiksiz çalışır.</string>
     <string name="widget_glass_clear">Saydam</string>
     <string name="poster_pill_photo">Fotoğraf</string>
     <string name="poster_pill_songs">Şarkılar</string>

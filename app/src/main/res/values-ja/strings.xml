@@ -2275,6 +2275,15 @@
     <string name="ambient_oem_huawei">Huawei と Honor では、アンビエント表示が表示されない場合、アプリ情報で LilyBloom の「ロック画面に表示」も許可してください。</string>
     <string name="ambient_oem_transsion">Infinix、Tecno、itel では、アンビエント表示が表示されない場合、アプリ情報で LilyBloom のポップアップ表示とロック画面への表示も許可してください。</string>
     <string name="ambient_oem_generic">アンビエント表示がそれでも表示されない場合は、LilyBloom のアプリ情報で「ロック画面に表示」の権限を確認して許可してください。</string>
+    <string name="ambient_lyrics_original">原語の歌詞です。タップするとローマ字の歌詞が表示されます。</string>
+    <string name="ambient_lyrics_romanized">ローマ字の歌詞です。タップすると翻訳された歌詞が表示されます。</string>
+    <string name="ambient_lyrics_translated">翻訳された歌詞です。タップすると原語の歌詞が表示されます。</string>
+    <string name="ambient_lyrics_loading">選択した言語の歌詞を読み込んでいます</string>
+    <string name="ambient_guide_continue">続ける</string>
+    <string name="ambient_guide_step_of">ステップ %1$d / %2$d</string>
+    <string name="ambient_guide_done_title">アンビエントの準備ができました</string>
+    <string name="ambient_guide_done_body">すべてのステップが許可されています。音楽の再生中、アンビエントはロック画面の上に自動で開きます。</string>
+    <string name="ambient_step_notification_icons">任意：他のアプリの通知アイコンをアンビエントプレーヤーの下部に表示できるよう、通知へのアクセスを許可してください。許可しなくてもアンビエントはすべての機能を利用できます。</string>
     <string name="widget_glass_clear">透明</string>
     <string name="poster_pill_photo">写真</string>
     <string name="poster_pill_songs">曲</string>

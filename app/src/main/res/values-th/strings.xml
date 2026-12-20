@@ -2263,6 +2263,15 @@
     <string name="ambient_oem_huawei">บน Huawei และ Honor หากแอมเบียนต์ไม่ปรากฏ โปรดอนุญาต “แสดงบนหน้าจอล็อก” สำหรับ LilyBloom ในข้อมูลแอปด้วย</string>
     <string name="ambient_oem_transsion">บน Infinix, Tecno และ itel หากแอมเบียนต์ไม่ปรากฏ โปรดอนุญาตการแสดงป๊อปอัปและการแสดงบนหน้าจอล็อกสำหรับ LilyBloom ในข้อมูลแอปด้วย</string>
     <string name="ambient_oem_generic">หากแอมเบียนต์ยังไม่ปรากฏ โปรดตรวจสอบสิทธิ์ “แสดงบนหน้าจอล็อก” ในข้อมูลแอปของ LilyBloom และอนุญาตสิทธิ์นั้น</string>
+    <string name="ambient_lyrics_original">เนื้อเพลงในภาษาต้นฉบับ แตะเพื่อดูเนื้อเพลงแบบถอดเสียงโรมัน</string>
+    <string name="ambient_lyrics_romanized">เนื้อเพลงแบบถอดเสียงโรมัน แตะเพื่อดูเนื้อเพลงที่แปลแล้ว</string>
+    <string name="ambient_lyrics_translated">เนื้อเพลงที่แปลแล้ว แตะเพื่อดูเนื้อเพลงต้นฉบับ</string>
+    <string name="ambient_lyrics_loading">กำลังโหลดเนื้อเพลงในภาษาที่เลือก</string>
+    <string name="ambient_guide_continue">ดำเนินการต่อ</string>
+    <string name="ambient_guide_step_of">ขั้นตอนที่ %1$d จาก %2$d</string>
+    <string name="ambient_guide_done_title">แอมเบียนต์พร้อมแล้ว</string>
+    <string name="ambient_guide_done_body">ทุกขั้นตอนได้รับอนุญาตแล้ว แอมเบียนต์จะเปิดขึ้นเองเหนือหน้าจอล็อกขณะเล่นเพลง</string>
+    <string name="ambient_step_notification_icons">ไม่บังคับ: โปรดอนุญาตการเข้าถึงการแจ้งเตือน เพื่อให้ไอคอนการแจ้งเตือนของแอปอื่นแสดงที่ด้านล่างของเครื่องเล่นแอมเบียนต์ได้ แอมเบียนต์ทำงานได้อย่างเต็มรูปแบบโดยไม่ต้องอนุญาต</string>
     <string name="widget_glass_clear">โปร่งใส</string>
     <string name="poster_pill_photo">รูปภาพ</string>
     <string name="poster_pill_songs">เพลง</string>

@@ -2292,6 +2292,15 @@
     <string name="ambient_oem_huawei">Sur Huawei et Honor, autorisez aussi « Afficher sur l\'écran de verrouillage » pour LilyBloom dans Infos sur l\'application si l\'affichage ambiant n\'apparaît pas.</string>
     <string name="ambient_oem_transsion">Sur Infinix, Tecno et itel, autorisez aussi l\'affichage contextuel et l\'affichage sur l\'écran de verrouillage pour LilyBloom dans Infos sur l\'application si l\'affichage ambiant n\'apparaît pas.</string>
     <string name="ambient_oem_generic">Si l\'affichage ambiant n\'apparaît toujours pas, cherchez dans les Infos sur l\'application de LilyBloom une autorisation « Afficher sur l\'écran de verrouillage » et autorisez-la.</string>
+    <string name="ambient_lyrics_original">Paroles dans la langue d\'origine. Touchez pour afficher les paroles romanisées.</string>
+    <string name="ambient_lyrics_romanized">Paroles romanisées. Touchez pour afficher les paroles traduites.</string>
+    <string name="ambient_lyrics_translated">Paroles traduites. Touchez pour afficher les paroles d\'origine.</string>
+    <string name="ambient_lyrics_loading">Chargement des paroles dans la langue choisie</string>
+    <string name="ambient_guide_continue">Continuer</string>
+    <string name="ambient_guide_step_of">Étape %1$d sur %2$d</string>
+    <string name="ambient_guide_done_title">L\'affichage ambiant est prêt</string>
+    <string name="ambient_guide_done_body">Toutes les étapes sont autorisées. L\'affichage ambiant s\'ouvrira de lui-même au-dessus de l\'écran de verrouillage pendant la lecture de la musique.</string>
+    <string name="ambient_step_notification_icons">Facultatif : autorisez l\'accès aux notifications pour que les icônes de notification des autres applications puissent s\'afficher au bas du lecteur ambiant. L\'affichage ambiant fonctionne entièrement sans cette autorisation.</string>
     <string name="widget_glass_clear">Transparent</string>
     <string name="poster_pill_photo">Photo</string>
     <string name="poster_pill_songs">Titres</string>

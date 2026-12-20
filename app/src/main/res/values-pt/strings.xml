@@ -2296,6 +2296,15 @@
     <string name="ambient_oem_huawei">No Huawei e Honor, permita também «Mostrar no ecrã de bloqueio» para o LilyBloom nas Informações da aplicação se o modo ambiente não aparecer.</string>
     <string name="ambient_oem_transsion">No Infinix, Tecno e itel, permita também a apresentação pop-up e a apresentação no ecrã de bloqueio para o LilyBloom nas Informações da aplicação se o modo ambiente não aparecer.</string>
     <string name="ambient_oem_generic">Se o modo ambiente continuar a não aparecer, procure nas Informações da aplicação do LilyBloom uma permissão «Mostrar no ecrã de bloqueio» e permita-a.</string>
+    <string name="ambient_lyrics_original">Letra no idioma original. Toque para ver a letra romanizada.</string>
+    <string name="ambient_lyrics_romanized">Letra romanizada. Toque para ver a letra traduzida.</string>
+    <string name="ambient_lyrics_translated">Letra traduzida. Toque para ver a letra original.</string>
+    <string name="ambient_lyrics_loading">A carregar a letra no idioma escolhido</string>
+    <string name="ambient_guide_continue">Continuar</string>
+    <string name="ambient_guide_step_of">Passo %1$d de %2$d</string>
+    <string name="ambient_guide_done_title">O Ambiente está pronto</string>
+    <string name="ambient_guide_done_body">Todos os passos estão permitidos. O Ambiente abrir-se-á sozinho sobre o ecrã de bloqueio enquanto a música estiver a tocar.</string>
+    <string name="ambient_step_notification_icons">Opcional: permita o acesso às notificações para que os ícones de notificação de outras aplicações possam ficar na parte inferior do leitor Ambiente. O Ambiente funciona totalmente sem essa permissão.</string>
     <string name="widget_glass_clear">Transparente</string>
     <string name="poster_pill_photo">Foto</string>
     <string name="poster_pill_songs">Músicas</string>

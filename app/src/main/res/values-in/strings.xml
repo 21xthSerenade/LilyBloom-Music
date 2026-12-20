@@ -2266,6 +2266,15 @@
     <string name="ambient_oem_huawei">Di Huawei dan Honor, izinkan juga “Tampilkan di layar kunci” untuk LilyBloom di Info aplikasi jika ambient tidak muncul.</string>
     <string name="ambient_oem_transsion">Di Infinix, Tecno, dan itel, izinkan juga tampilan pop-up dan tampilan di layar kunci untuk LilyBloom di Info aplikasi jika ambient tidak muncul.</string>
     <string name="ambient_oem_generic">Jika ambient tetap tidak muncul, periksa Info aplikasi LilyBloom untuk izin “Tampilkan di layar kunci” dan izinkan izin tersebut.</string>
+    <string name="ambient_lyrics_original">Lirik dalam bahasa asli. Ketuk untuk lirik romanisasi.</string>
+    <string name="ambient_lyrics_romanized">Lirik romanisasi. Ketuk untuk lirik terjemahan.</string>
+    <string name="ambient_lyrics_translated">Lirik terjemahan. Ketuk untuk lirik asli.</string>
+    <string name="ambient_lyrics_loading">Memuat lirik dalam bahasa yang dipilih</string>
+    <string name="ambient_guide_continue">Lanjutkan</string>
+    <string name="ambient_guide_step_of">Langkah %1$d dari %2$d</string>
+    <string name="ambient_guide_done_title">Ambient sudah siap</string>
+    <string name="ambient_guide_done_body">Semua langkah sudah diizinkan. Ambient akan terbuka sendiri di atas layar kunci saat musik diputar.</string>
+    <string name="ambient_step_notification_icons">Opsional: izinkan akses notifikasi agar ikon notifikasi aplikasi lain dapat berada di bagian bawah pemutar ambient. Ambient tetap bekerja sepenuhnya tanpanya.</string>
     <string name="widget_glass_clear">Bening</string>
     <string name="poster_pill_photo">Foto</string>
     <string name="poster_pill_songs">Lagu</string>

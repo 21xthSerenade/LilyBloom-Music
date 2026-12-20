@@ -2257,6 +2257,15 @@
     <string name="ambient_oem_huawei">在 Huawei 和 Honor 上，如果環境顯示未出現，也請在「應用程式資訊」中為 LilyBloom 允許「在鎖定畫面上顯示」。</string>
     <string name="ambient_oem_transsion">在 Infinix、Tecno 和 itel 上，如果環境顯示未出現，也請在「應用程式資訊」中為 LilyBloom 允許快顯顯示和在鎖定畫面上顯示。</string>
     <string name="ambient_oem_generic">如果環境顯示仍未出現，請在 LilyBloom 的「應用程式資訊」中檢查「在鎖定畫面上顯示」權限並加以允許。</string>
+    <string name="ambient_lyrics_original">原語言歌詞。點按查看羅馬字歌詞。</string>
+    <string name="ambient_lyrics_romanized">羅馬字歌詞。點按查看翻譯歌詞。</string>
+    <string name="ambient_lyrics_translated">翻譯歌詞。點按查看原語言歌詞。</string>
+    <string name="ambient_lyrics_loading">正在載入所選語言的歌詞</string>
+    <string name="ambient_guide_continue">繼續</string>
+    <string name="ambient_guide_step_of">第 %1$d 步，共 %2$d 步</string>
+    <string name="ambient_guide_done_title">環境模式已就緒</string>
+    <string name="ambient_guide_done_body">所有步驟均已允許。播放音樂時，環境模式將自動在鎖定畫面上方開啟。</string>
+    <string name="ambient_step_notification_icons">可選：允許通知存取權限，以便其他應用程式的通知圖示可以顯示在環境播放器底部。即使沒有此權限，環境模式也能完整運作。</string>
     <string name="widget_glass_clear">透明</string>
     <string name="poster_pill_photo">相片</string>
     <string name="poster_pill_songs">歌曲</string>

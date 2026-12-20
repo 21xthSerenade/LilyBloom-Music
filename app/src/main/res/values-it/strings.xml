@@ -2230,6 +2230,15 @@
     <string name="ambient_oem_huawei">Su Huawei e Honor, consenta anche «Mostra sulla schermata di blocco» per LilyBloom in Informazioni app se la modalità ambientale non appare.</string>
     <string name="ambient_oem_transsion">Su Infinix, Tecno e itel, consenta anche la visualizzazione popup e la visualizzazione sulla schermata di blocco per LilyBloom in Informazioni app se la modalità ambientale non appare.</string>
     <string name="ambient_oem_generic">Se la modalità ambientale continua a non apparire, cerchi nelle Informazioni app di LilyBloom un\'autorizzazione «Mostra sulla schermata di blocco» e la consenta.</string>
+    <string name="ambient_lyrics_original">Testo nella lingua originale. Tocchi per il testo romanizzato.</string>
+    <string name="ambient_lyrics_romanized">Testo romanizzato. Tocchi per il testo tradotto.</string>
+    <string name="ambient_lyrics_translated">Testo tradotto. Tocchi per il testo originale.</string>
+    <string name="ambient_lyrics_loading">Caricamento del testo nella lingua scelta</string>
+    <string name="ambient_guide_continue">Continua</string>
+    <string name="ambient_guide_step_of">Passaggio %1$d di %2$d</string>
+    <string name="ambient_guide_done_title">La modalità ambientale è pronta</string>
+    <string name="ambient_guide_done_body">Tutti i passaggi sono consentiti. La modalità ambientale si aprirà da sola sopra la schermata di blocco mentre la musica è in riproduzione.</string>
+    <string name="ambient_step_notification_icons">Facoltativo: consenta l\'accesso alle notifiche affinché le icone di notifica delle altre app possano apparire nella parte inferiore del lettore ambientale. La modalità ambientale funziona completamente anche senza questa autorizzazione.</string>
     <string name="widget_glass_clear">Trasparente</string>
     <string name="poster_pill_photo">Foto</string>
     <string name="poster_pill_songs">Brani</string>

@@ -2296,6 +2296,15 @@
     <string name="ambient_oem_huawei">ב-Huawei וב-Honor, יש לאשר גם את „הצגה במסך הנעילה” עבור LilyBloom בפרטי האפליקציה אם תצוגת האווירה אינה מופיעה.</string>
     <string name="ambient_oem_transsion">ב-Infinix, ב-Tecno וב-itel, יש לאשר גם תצוגה קופצת ותצוגה במסך הנעילה עבור LilyBloom בפרטי האפליקציה אם תצוגת האווירה אינה מופיעה.</string>
     <string name="ambient_oem_generic">אם תצוגת האווירה עדיין אינה מופיעה, יש לבדוק בפרטי האפליקציה של LilyBloom הרשאת „הצגה במסך הנעילה” ולאשר אותה.</string>
+    <string name="ambient_lyrics_original">מילות השיר בשפת המקור. הקישו למילים בתעתיק לטיני.</string>
+    <string name="ambient_lyrics_romanized">מילות שיר בתעתיק לטיני. הקישו למילים מתורגמות.</string>
+    <string name="ambient_lyrics_translated">מילות שיר מתורגמות. הקישו למילות המקור.</string>
+    <string name="ambient_lyrics_loading">טוען את מילות השיר בשפה שנבחרה</string>
+    <string name="ambient_guide_continue">המשך</string>
+    <string name="ambient_guide_step_of">שלב %1$d מתוך %2$d</string>
+    <string name="ambient_guide_done_title">אווירה מוכנה</string>
+    <string name="ambient_guide_done_body">כל השלבים מאושרים. אווירה תיפתח מעצמה מעל מסך הנעילה בזמן ניגון מוזיקה.</string>
+    <string name="ambient_step_notification_icons">אופציונלי: אפשרו גישה להתראות כדי שסמלי ההתראות של אפליקציות אחרות יוכלו להופיע בתחתית נגן האווירה. האווירה פועלת במלואה גם בלעדיה.</string>
     <string name="widget_glass_clear">שקוף</string>
     <string name="poster_pill_photo">תמונה</string>
     <string name="poster_pill_songs">שירים</string>

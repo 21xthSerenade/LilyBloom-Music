@@ -2286,6 +2286,15 @@
     <string name="ambient_oem_huawei">Erlauben Sie bei Huawei und Honor außerdem „Auf dem Sperrbildschirm anzeigen“ für LilyBloom in der App-Info, falls Ambient nicht erscheint.</string>
     <string name="ambient_oem_transsion">Erlauben Sie bei Infinix, Tecno und itel außerdem Pop-up-Anzeige und Anzeige auf dem Sperrbildschirm für LilyBloom in der App-Info, falls Ambient nicht erscheint.</string>
     <string name="ambient_oem_generic">Falls Ambient weiterhin nicht erscheint, prüfen Sie in der App-Info von LilyBloom, ob es eine Berechtigung „Auf dem Sperrbildschirm anzeigen“ gibt, und erlauben Sie sie.</string>
+    <string name="ambient_lyrics_original">Liedtext in der Originalsprache. Tippen Sie für den romanisierten Liedtext.</string>
+    <string name="ambient_lyrics_romanized">Romanisierter Liedtext. Tippen Sie für den übersetzten Liedtext.</string>
+    <string name="ambient_lyrics_translated">Übersetzter Liedtext. Tippen Sie für den Liedtext in der Originalsprache.</string>
+    <string name="ambient_lyrics_loading">Liedtext in der gewählten Sprache wird geladen</string>
+    <string name="ambient_guide_continue">Weiter</string>
+    <string name="ambient_guide_step_of">Schritt %1$d von %2$d</string>
+    <string name="ambient_guide_done_title">Ambient ist bereit</string>
+    <string name="ambient_guide_done_body">Alle Schritte sind erlaubt. Ambient öffnet sich von selbst über dem Sperrbildschirm, während Musik spielt.</string>
+    <string name="ambient_step_notification_icons">Optional: Erlauben Sie den Benachrichtigungszugriff, damit die Benachrichtigungssymbole anderer Apps am unteren Rand des Ambient-Players angezeigt werden können. Ambient funktioniert auch ohne diese Berechtigung vollständig.</string>
     <string name="widget_glass_clear">Transparent</string>
     <string name="poster_pill_photo">Foto</string>
     <string name="poster_pill_songs">Songs</string>

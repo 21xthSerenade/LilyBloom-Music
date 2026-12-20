@@ -2330,6 +2330,15 @@
     <string name="ambient_oem_huawei">На Huawei и Honor также разрешите «Показывать на экране блокировки» для LilyBloom в разделе «О приложении», если фоновый режим не появляется.</string>
     <string name="ambient_oem_transsion">На Infinix, Tecno и itel также разрешите всплывающее отображение и отображение на экране блокировки для LilyBloom в разделе «О приложении», если фоновый режим не появляется.</string>
     <string name="ambient_oem_generic">Если фоновый режим по-прежнему не появляется, проверьте в разделе «О приложении» для LilyBloom разрешение «Показывать на экране блокировки» и разрешите его.</string>
+    <string name="ambient_lyrics_original">Текст песни на языке оригинала. Нажмите, чтобы показать романизированный текст.</string>
+    <string name="ambient_lyrics_romanized">Романизированный текст песни. Нажмите, чтобы показать переведённый текст.</string>
+    <string name="ambient_lyrics_translated">Переведённый текст песни. Нажмите, чтобы показать текст на языке оригинала.</string>
+    <string name="ambient_lyrics_loading">Загрузка текста песни на выбранном языке</string>
+    <string name="ambient_guide_continue">Продолжить</string>
+    <string name="ambient_guide_step_of">Шаг %1$d из %2$d</string>
+    <string name="ambient_guide_done_title">Фоновый режим готов</string>
+    <string name="ambient_guide_done_body">Все шаги разрешены. Фоновый режим будет открываться сам поверх экрана блокировки во время воспроизведения музыки.</string>
+    <string name="ambient_step_notification_icons">Необязательно: разрешите доступ к уведомлениям, чтобы значки уведомлений других приложений могли отображаться в нижней части фонового плеера. Фоновый режим полностью работает и без этого разрешения.</string>
     <string name="widget_glass_clear">Прозрачный</string>
     <string name="poster_pill_photo">Фото</string>
     <string name="poster_pill_songs">Песни</string>

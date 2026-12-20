@@ -2197,6 +2197,15 @@
     <string name="ambient_oem_huawei">Trên Huawei và Honor, hãy cho phép thêm “Hiển thị trên màn hình khóa” cho LilyBloom trong Thông tin ứng dụng nếu ambient không xuất hiện.</string>
     <string name="ambient_oem_transsion">Trên Infinix, Tecno và itel, hãy cho phép thêm hiển thị bật lên và hiển thị trên màn hình khóa cho LilyBloom trong Thông tin ứng dụng nếu ambient không xuất hiện.</string>
     <string name="ambient_oem_generic">Nếu ambient vẫn không xuất hiện, hãy kiểm tra Thông tin ứng dụng của LilyBloom để tìm quyền “Hiển thị trên màn hình khóa” và cho phép quyền đó.</string>
+    <string name="ambient_lyrics_original">Lời bài hát bằng ngôn ngữ gốc. Chạm để xem lời phiên âm Latinh.</string>
+    <string name="ambient_lyrics_romanized">Lời bài hát phiên âm Latinh. Chạm để xem lời đã dịch.</string>
+    <string name="ambient_lyrics_translated">Lời bài hát đã dịch. Chạm để xem lời gốc.</string>
+    <string name="ambient_lyrics_loading">Đang tải lời bài hát bằng ngôn ngữ đã chọn</string>
+    <string name="ambient_guide_continue">Tiếp tục</string>
+    <string name="ambient_guide_step_of">Bước %1$d / %2$d</string>
+    <string name="ambient_guide_done_title">Ambient đã sẵn sàng</string>
+    <string name="ambient_guide_done_body">Mọi bước đều đã được cho phép. Ambient sẽ tự mở trên màn hình khóa khi nhạc đang phát.</string>
+    <string name="ambient_step_notification_icons">Tùy chọn: hãy cho phép truy cập thông báo để biểu tượng thông báo của các ứng dụng khác có thể hiển thị ở cuối trình phát Ambient. Ambient vẫn hoạt động đầy đủ mà không cần quyền này.</string>
     <string name="widget_glass_clear">Trong suốt</string>
     <string name="poster_pill_photo">Ảnh</string>
     <string name="poster_pill_songs">Bài hát</string>

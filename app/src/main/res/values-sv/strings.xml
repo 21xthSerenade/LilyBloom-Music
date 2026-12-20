@@ -2151,6 +2151,15 @@
     <string name="ambient_oem_huawei">På Huawei och Honor tillåter du också ”Visa på låsskärmen” för LilyBloom i Appinfo om ambient inte visas.</string>
     <string name="ambient_oem_transsion">På Infinix, Tecno och itel tillåter du också popup-visning och visning på låsskärmen för LilyBloom i Appinfo om ambient inte visas.</string>
     <string name="ambient_oem_generic">Om ambient fortfarande inte visas kontrollerar du Appinfo för LilyBloom efter en behörighet för ”Visa på låsskärmen” och tillåter den.</string>
+    <string name="ambient_lyrics_original">Låttext på originalspråket. Tryck för romaniserad låttext.</string>
+    <string name="ambient_lyrics_romanized">Romaniserad låttext. Tryck för översatt låttext.</string>
+    <string name="ambient_lyrics_translated">Översatt låttext. Tryck för låttexten på originalspråket.</string>
+    <string name="ambient_lyrics_loading">Läser in låttext på det valda språket</string>
+    <string name="ambient_guide_continue">Fortsätt</string>
+    <string name="ambient_guide_step_of">Steg %1$d av %2$d</string>
+    <string name="ambient_guide_done_title">Ambient är redo</string>
+    <string name="ambient_guide_done_body">Alla steg är tillåtna. Ambient öppnas av sig själv över låsskärmen medan musik spelas.</string>
+    <string name="ambient_step_notification_icons">Valfritt: tillåt åtkomst till aviseringar så att andra appars aviseringsikoner kan visas längst ned i Ambient-spelaren. Ambient fungerar fullt ut även utan den.</string>
     <string name="widget_glass_clear">Genomskinlig</string>
     <string name="poster_pill_photo">Foto</string>
     <string name="poster_pill_songs">Låtar</string>

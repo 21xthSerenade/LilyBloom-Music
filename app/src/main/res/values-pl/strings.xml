@@ -2338,6 +2338,15 @@
     <string name="ambient_oem_huawei">Na Huawei i Honor zezwól także na „Wyświetlaj na ekranie blokady” dla LilyBloom w Informacjach o aplikacji, jeśli ambient się nie pojawia.</string>
     <string name="ambient_oem_transsion">Na Infinix, Tecno i itel zezwól także na wyświetlanie wyskakujące i wyświetlanie na ekranie blokady dla LilyBloom w Informacjach o aplikacji, jeśli ambient się nie pojawia.</string>
     <string name="ambient_oem_generic">Jeśli ambient nadal się nie pojawia, sprawdź w Informacjach o aplikacji LilyBloom uprawnienie „Wyświetlaj na ekranie blokady” i zezwól na nie.</string>
+    <string name="ambient_lyrics_original">Tekst w języku oryginalnym. Proszę dotknąć, aby wyświetlić tekst zromanizowany.</string>
+    <string name="ambient_lyrics_romanized">Tekst zromanizowany. Proszę dotknąć, aby wyświetlić tekst przetłumaczony.</string>
+    <string name="ambient_lyrics_translated">Tekst przetłumaczony. Proszę dotknąć, aby wyświetlić tekst oryginalny.</string>
+    <string name="ambient_lyrics_loading">Ładowanie tekstu w wybranym języku</string>
+    <string name="ambient_guide_continue">Kontynuuj</string>
+    <string name="ambient_guide_step_of">Krok %1$d z %2$d</string>
+    <string name="ambient_guide_done_title">Ambient jest gotowy</string>
+    <string name="ambient_guide_done_body">Wszystkie kroki są dozwolone. Ambient będzie otwierać się sam nad ekranem blokady podczas odtwarzania muzyki.</string>
+    <string name="ambient_step_notification_icons">Opcjonalnie: proszę zezwolić na dostęp do powiadomień, aby ikony powiadomień innych aplikacji mogły znajdować się u dołu odtwarzacza Ambient. Ambient działa w pełni także bez tego uprawnienia.</string>
     <string name="widget_glass_clear">Przezroczysty</string>
     <string name="poster_pill_photo">Zdjęcie</string>
     <string name="poster_pill_songs">Utwory</string>

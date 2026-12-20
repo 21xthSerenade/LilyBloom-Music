@@ -2286,6 +2286,15 @@
     <string name="ambient_oem_huawei">Huawei और Honor पर, यदि एम्बिएंट न दिखे तो ऐप जानकारी में LilyBloom के लिए “लॉक स्क्रीन पर दिखाएं” की भी अनुमति दें।</string>
     <string name="ambient_oem_transsion">Infinix, Tecno और itel पर, यदि एम्बिएंट न दिखे तो ऐप जानकारी में LilyBloom के लिए पॉप-अप प्रदर्शन और लॉक स्क्रीन पर प्रदर्शन की भी अनुमति दें।</string>
     <string name="ambient_oem_generic">यदि एम्बिएंट फिर भी न दिखे, तो LilyBloom की ऐप जानकारी में “लॉक स्क्रीन पर दिखाएं” अनुमति जांचें और उसे अनुमति दें।</string>
+    <string name="ambient_lyrics_original">मूल भाषा में गीत के बोल। रोमन लिपि वाले बोल के लिए टैप करें।</string>
+    <string name="ambient_lyrics_romanized">रोमन लिपि वाले गीत के बोल। अनूदित बोल के लिए टैप करें।</string>
+    <string name="ambient_lyrics_translated">अनूदित गीत के बोल। मूल बोल के लिए टैप करें।</string>
+    <string name="ambient_lyrics_loading">चुनी हुई भाषा में गीत के बोल लोड हो रहे हैं</string>
+    <string name="ambient_guide_continue">जारी रखें</string>
+    <string name="ambient_guide_step_of">%2$d में से चरण %1$d</string>
+    <string name="ambient_guide_done_title">एम्बिएंट तैयार है</string>
+    <string name="ambient_guide_done_body">सभी चरणों की अनुमति है। संगीत बजते समय एम्बिएंट स्वयं लॉक स्क्रीन के ऊपर खुलेगा।</string>
+    <string name="ambient_step_notification_icons">वैकल्पिक: अन्य ऐप्स के सूचना आइकन एम्बिएंट प्लेयर के निचले भाग में दिख सकें, इसके लिए सूचना पहुँच की अनुमति दें। एम्बिएंट इसके बिना भी पूरी तरह काम करता है।</string>
     <string name="widget_glass_clear">पारदर्शी</string>
     <string name="poster_pill_photo">फ़ोटो</string>
     <string name="poster_pill_songs">गाने</string>
