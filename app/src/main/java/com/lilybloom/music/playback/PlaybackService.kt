@@ -125,6 +125,7 @@ import com.lilybloom.music.data.model.BrowseItem
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.download.Downloads
@@ -1181,6 +1182,8 @@ class PlaybackService : MediaLibraryService() {
     /** Neighbour covers being warmed; cancelled when the queue moves on. */
     private var artworkPrefetchJob: Job? = null
     private var artworkPrefetchKey: String? = null
+    /** Neighbour lyrics being warmed into the shared repository cache. */
+    private var lyricsPrefetchJob: Job? = null
     private var autoplaySeed: String? = null
 
     /** Index in the live queue represented by entry zero of the persisted window. */
@@ -8137,12 +8140,39 @@ class PlaybackService : MediaLibraryService() {
         if (key == artworkPrefetchKey) return
         artworkPrefetchKey = key
         artworkPrefetchJob?.cancel()
+        lyricsPrefetchJob?.cancel()
         if (neighbours.isEmpty()) return
         artworkPrefetchJob = ArtworkPrefetch.enqueue(
             this,
             neighbours.map { it.artworkAt(PLAYER_ART_PX) },
             PLAYER_ART_PX,
         )
+        // The neighbours' lyrics ride along, next before previous and
+        // one at a time so a weak connection still feeds the track on
+        // screen first. The repository cache is shared, so the skip
+        // lands on words that arrive with the artwork on every surface
+        // (player, island, lock screen) instead of a fresh race.
+        if (AppSettings.syncedLyrics.value) {
+            lyricsPrefetchJob = scope.launch(Dispatchers.IO) {
+                for (song in neighbours) {
+                    if (song.localUri != null) continue
+                    val durationMs = song.durationMillis()
+                    if (durationMs <= 0L) continue
+                    runCatching {
+                        LyricsRepository.lyrics(
+                            videoId = song.videoId,
+                            title = song.title,
+                            artist = song.artist,
+                            durationMs = durationMs,
+                            album = song.albumName,
+                            sources = AppSettings.lyricsSources.value,
+                            order = AppSettings.lyricsSourceOrder.value,
+                            prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**

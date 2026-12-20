@@ -110,6 +110,28 @@ object LyricsRepository {
             .distinct()
             .filter { it in sources && !it.hidden }
 
+        // One cache for every surface: the island prefetches the queue
+        // neighbours while a track plays, and the player, lock screen and
+        // lyric video then land on that same answer in the same frame as
+        // the artwork instead of starting their own race at the skip.
+        // Keyed by the exact ask (track, enabled sources in order,
+        // syllable preference) so a source the listener switched off is
+        // never served back from memory. Hits only: a miss may be a
+        // stated-duration mismatch on a prefetch and must not block the
+        // real fetch when the track arrives.
+        val cacheKey = if (videoId.isEmpty()) {
+            null
+        } else {
+            "$videoId|${sequence.joinToString(",") { it.name }}|$prioritizeSyllableSync"
+        }
+        if (cacheKey != null) {
+            results[cacheKey]?.let { cached ->
+                onSourceStarted?.invoke(cached.source)
+                onSourceResult?.invoke(cached.source, cached)
+                return@coroutineScope cached
+            }
+        }
+
         // Every source but [SimpMusicLyrics] is asked for a name, and
         // YouTube's is not the name anyone catalogued. Cleaned once, here,
         // rather than by whichever source thought to do it for itself.
@@ -171,7 +193,9 @@ object LyricsRepository {
                 racing.map { (source, job) -> source to suspend { job.await() } },
                 prioritizeSyllableSync,
                 durationMs,
-            )
+            ).also { picked ->
+                if (cacheKey != null && picked != null) results[cacheKey] = picked
+            }
         } finally {
             // Whoever lost the race is no longer worth waiting on, and
             // coroutineScope will not return while they are still running.
@@ -376,6 +400,23 @@ object LyricsRepository {
         if (isrc.isNullOrBlank() || videoId.isEmpty()) return
         isrcs.put(videoId, isrc)
     }
+
+    /** How many tracks' lyrics to keep in hand; see [results]. */
+    private const val REMEMBERED_RESULTS = 32
+
+    /**
+     * Settled lyrics per exact ask, least-recently-used and in memory
+     * only, shared by the player, island, lock screen and lyric video
+     * so a neighbour prefetch on one surface is an instant hit on the
+     * rest. Losing it costs one race, which is what every lookup did
+     * before; keeping it on disk would keep a wrong match on disk too.
+     */
+    private val results: MutableMap<String, Result> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, Result>(REMEMBERED_RESULTS, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<String, Result>) =
+                size > REMEMBERED_RESULTS
+        },
+    )
 
     /**
      * Documents fetched during one lookup, by URL, so two sources after the
