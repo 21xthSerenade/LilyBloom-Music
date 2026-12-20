@@ -2097,4 +2097,16 @@
     <string name="ambient_display_subtitle">A compact lock-screen player over the full artwork, opened from a widget.</string>
     <string name="ambient_notifications">Notification icons</string>
     <string name="ambient_notifications_subtitle">Optional notification access shows other apps\' notification icons at the bottom of the ambient player. Everything works without it.</string>
+    <string name="ambient_fullscreen_title">Show over the lock screen</string>
+    <string name="ambient_fullscreen_body">Android needs your permission before LilyBloom can open the ambient player by itself while music plays on the locked phone. Without it, ambient still opens from a widget button.</string>
+    <string name="ambient_fullscreen_open_settings">Open settings</string>
+    <string name="ambient_fullscreen_missing">Not allowed yet. Tap to allow it in system settings.</string>
+    <string name="ambient_oem_xiaomi">On Xiaomi, also allow “Show on Lock screen” and “Display pop-up windows while running in the background” for LilyBloom, under App info, Other permissions.</string>
+    <string name="ambient_oem_coloros">On OPPO, realme and OnePlus, also check App info for LilyBloom and allow it to display on the lock screen if ambient does not appear.</string>
+    <string name="ambient_oem_vivo">On vivo and iQOO, also allow “Display on lock screen” for LilyBloom in App info if ambient does not appear.</string>
+    <string name="ambient_oem_samsung">On Samsung, also allow LilyBloom notifications on the lock screen, under Settings, Notifications, Lock screen notifications.</string>
+    <string name="ambient_oem_huawei">On Huawei and Honor, also allow “Display on lock screen” for LilyBloom in App info if ambient does not appear.</string>
+    <string name="ambient_oem_transsion">On Infinix, Tecno and itel, also allow pop-up display and display on the lock screen for LilyBloom in App info if ambient does not appear.</string>
+    <string name="ambient_oem_generic">If ambient still does not appear, check App info for LilyBloom for a “Show on lock screen” permission and allow it.</string>
+    <string name="widget_glass_clear">Transparent</string>
 </resources>

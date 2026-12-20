@@ -2,30 +2,94 @@ package com.lilybloom.music.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.Switch
-import android.widget.TextView
-import coil3.SingletonImageLoader
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.toBitmap
+import coil3.request.allowHardware
 import coil3.size.Precision
+import com.lilybloom.music.AppLocale
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.iosMenuColors
+import com.lilybloom.music.ui.components.iosMenuPanel
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
+import com.lilybloom.music.ui.icons.SfIcons
+import com.lilybloom.music.ui.theme.LilyBloomTheme
+import com.lilybloom.music.ui.theme.SystemBarIcons
 
 /**
  * The setup screen the launcher shows when a widget is placed, and again
@@ -36,9 +100,15 @@ import com.lilybloom.music.data.model.artworkAt
  * shape — style, glass tint, size variant where the widget has sizes,
  * the lyric line, and which of Like / Shuffle / Ambient sit beside the
  * transport — and they are saved per widget id ([MediaWidgetConfig]),
- * so two instances of the same widget can look different. The preview
- * at the top follows the choices with the track that is actually
- * playing, or the placeholder when nothing has.
+ * so two instances of the same widget can look different.
+ *
+ * The preview is sticky under the title while the choices scroll
+ * beneath it, and it follows every choice live with the track that is
+ * actually playing, or the placeholder when nothing has. Choices are
+ * the app's own material, not the system's: liquid-glass cards, the
+ * iOS menu panel as the dropdown popup, the iOS switch, and a white
+ * neutral accent — never the theme's purple or teal, which read as
+ * another app's screen next to the widget it was setting up.
  *
  * The result contract is the platform's: [Activity.RESULT_CANCELED] is
  * set before anything is drawn, so backing out of a fresh placement
@@ -47,39 +117,17 @@ import com.lilybloom.music.data.model.artworkAt
  * with a configure activity the host does not call `onUpdate` on
  * placement, so this redraw is the first draw), and answers
  * [Activity.RESULT_OK] with the widget id.
- *
- * Plain views rather than Compose: this screen is reached from the
- * launcher with the app possibly cold, and it should be up before the
- * rest of the app would be. Colours follow the system light/dark mode,
- * like the widgets themselves.
  */
-class MediaWidgetConfigActivity : Activity() {
+class MediaWidgetConfigActivity : ComponentActivity() {
 
-    private var widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
-    private var pill: Boolean = false
-    private lateinit var config: MediaWidgetConfig
-
-    private val dark: Boolean
-        get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-
-    private val ink: Int get() = if (dark) Color.WHITE else 0xFF111318.toInt()
-    private val inkSoft: Int get() = if (dark) 0xB3FFFFFF.toInt() else 0xB3111318.toInt()
-    private val surface: Int get() = if (dark) 0xFF1B1E26.toInt() else Color.WHITE
-    private val page: Int get() = if (dark) 0xFF0B0D12.toInt() else 0xFFF2F3F7.toInt()
-    private val accent: Int get() = 0xFF7C6CF0.toInt()
-
-    private lateinit var previewArt: ImageView
-    private lateinit var previewBand: LinearLayout
-    private lateinit var previewTitle: TextView
-    private lateinit var previewLyric: TextView
-    private lateinit var previewButtons: LinearLayout
-    private val chipGroups = mutableListOf<() -> Unit>()
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        widgetId = intent?.extras?.getInt(
+        val widgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
@@ -90,331 +138,701 @@ class MediaWidgetConfigActivity : Activity() {
         val provider = runCatching {
             AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
         }.getOrNull().orEmpty()
-        pill = provider.endsWith("MediaWidgetPill")
-        config = MediaWidgetConfig.load(this, widgetId, pill)
-        window.statusBarColor = page
-        setContentView(buildLayout(provider))
-        refreshPreview()
-    }
-
-    // ---- layout ----
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun rounded(color: Int, radiusDp: Int): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radiusDp).toFloat()
-        }
-
-    private fun buildLayout(provider: String): View {
+        val pill = provider.endsWith("MediaWidgetPill")
         val label = when {
             pill -> R.string.widget_pill_label
             provider.endsWith("MediaWidgetSquare") -> R.string.widget_square_label
             provider.endsWith("MediaWidgetLarge") -> R.string.widget_large_label
             else -> R.string.widget_wide_label
         }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(20))
-        }
-        column.addView(TextView(this).apply {
-            text = getString(R.string.appearance)
-            textSize = 26f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(ink)
-        })
-        column.addView(TextView(this).apply {
-            text = getString(label)
-            textSize = 14f
-            setTextColor(inkSoft)
-            setPadding(0, dp(4), 0, dp(18))
-        })
-        column.addView(buildPreview())
-        column.addView(section(R.string.widget_config_style))
-        column.addView(chips(
-            options = listOf(
-                WidgetStyle.AUTO to R.string.system,
-                WidgetStyle.ARTWORK to R.string.widget_artwork,
-                WidgetStyle.VINYL to R.string.vinyl_artwork,
-                WidgetStyle.MINIMAL to R.string.widget_config_minimal,
-            ),
-            selected = { config.style },
-            onSelect = { config = config.copy(style = it) },
-        ))
-        column.addView(section(R.string.liquid_glass))
-        column.addView(chips(
-            options = listOf(
-                WidgetGlass.AUTO to R.string.system,
-                WidgetGlass.DARK to R.string.dark,
-                WidgetGlass.LIGHT to R.string.light,
-                WidgetGlass.CLEAR to R.string.clear,
-            ),
-            selected = { config.glass },
-            onSelect = { config = config.copy(glass = it) },
-        ))
-        if (!pill) {
-            column.addView(section(R.string.widget_config_size))
-            column.addView(chips(
-                options = listOf(
-                    WidgetVariant.AUTO to R.string.system,
-                    WidgetVariant.COMPACT to R.string.widget_config_compact,
-                    WidgetVariant.WIDE to R.string.widget_config_wide,
-                    WidgetVariant.LARGE to R.string.widget_config_large,
-                ),
-                selected = { config.variant },
-                onSelect = { config = config.copy(variant = it) },
-            ))
-        }
-        column.addView(section(R.string.buttons))
-        column.addView(card {
-            addView(toggle(R.string.synced_lyrics, config.showLyrics) {
-                config = config.copy(showLyrics = it)
-            })
-            addView(divider())
-            addView(toggle(R.string.like, config.showLike) {
-                config = config.copy(showLike = it)
-            })
-            addView(divider())
-            addView(toggle(R.string.shuffle, config.showShuffle) {
-                config = config.copy(showShuffle = it)
-            })
-            addView(divider())
-            addView(toggle(R.string.ambient_display, config.showAmbient) {
-                config = config.copy(showAmbient = it)
-            })
-        })
-        column.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            setPadding(0, dp(22), 0, 0)
-            addView(Button(this@MediaWidgetConfigActivity).apply {
-                text = getString(R.string.cancel)
-                setTextColor(inkSoft)
-                background = rounded(Color.TRANSPARENT, 20)
-                setPadding(dp(20), 0, dp(20), 0)
-                setOnClickListener { finish() }
-            })
-            addView(Button(this@MediaWidgetConfigActivity).apply {
-                text = getString(R.string.done)
-                setTextColor(Color.WHITE)
-                background = rounded(accent, 20)
-                setPadding(dp(28), 0, dp(28), 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { marginStart = dp(10) }
-                setOnClickListener { save() }
-            })
-        })
-        return ScrollView(this).apply {
-            setBackgroundColor(page)
-            addView(column)
-        }
-    }
-
-    private fun section(title: Int): TextView = TextView(this).apply {
-        text = getString(title)
-        textSize = 13f
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(inkSoft)
-        setPadding(dp(4), dp(20), 0, dp(8))
-    }
-
-    private fun card(fill: LinearLayout.() -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(surface, 20)
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            fill()
-        }
-
-    private fun divider(): View = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
-        setBackgroundColor(if (dark) 0x1FFFFFFF else 0x14000000)
-    }
-
-    private fun toggle(title: Int, checked: Boolean, onChange: (Boolean) -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
-            addView(TextView(this@MediaWidgetConfigActivity).apply {
-                text = getString(title)
-                textSize = 16f
-                setTextColor(ink)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Switch(this@MediaWidgetConfigActivity).apply {
-                isChecked = checked
-                setOnCheckedChangeListener { _, value ->
-                    onChange(value)
-                    refreshPreview()
+        val initial = MediaWidgetConfig.load(this, widgetId, pill)
+        val snapshot = MediaWidgetSnapshot.load(this)
+        setContent {
+            val dark = isSystemInDarkTheme()
+            LilyBloomTheme(darkTheme = dark) {
+                SystemBarIcons(dark = !dark)
+                CompositionLocalProvider(LocalLiquidGlassEnabled provides true) {
+                    WidgetConfigScreen(
+                        labelRes = label,
+                        pill = pill,
+                        initial = initial,
+                        snapshot = snapshot,
+                        onCancel = { finish() },
+                        onDone = { config ->
+                            MediaWidgetConfig.save(this, widgetId, config)
+                            // With a configure activity the host skips
+                            // onUpdate at placement, so this refresh is
+                            // the widget's first draw as well as the
+                            // reconfigure redraw.
+                            MediaWidget.refresh(this)
+                            setResult(
+                                RESULT_OK,
+                                Intent().putExtra(
+                                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                                    widgetId,
+                                ),
+                            )
+                            finish()
+                        },
+                    )
                 }
-            })
-        }
-
-    private fun <T> chips(
-        options: List<Pair<T, Int>>,
-        selected: () -> T,
-        onSelect: (T) -> Unit,
-    ): LinearLayout {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val buttons = options.map { (value, title) ->
-            TextView(this).apply {
-                text = getString(title)
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setPadding(dp(6), dp(9), dp(6), dp(9))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { marginEnd = dp(8) }
-                setOnClickListener {
-                    onSelect(value)
-                    chipGroups.forEach { it() }
-                    refreshPreview()
-                }
-            }.also { row.addView(it) }
-        }
-        chipGroups += {
-            options.forEachIndexed { index, (value, _) ->
-                val on = value == selected()
-                buttons[index].background = rounded(if (on) accent else surface, 16)
-                buttons[index].setTextColor(if (on) Color.WHITE else ink)
             }
         }
-        chipGroups.last()()
-        return row
     }
+}
 
-    // ---- preview ----
+/** The screen's neutral palette: white accent on dark, ink on light. */
+private class ConfigPalette(val dark: Boolean) {
+    val page: Color = if (dark) Color.Black else Color(0xFFF2F2F7)
+    val pageGlow: Color = if (dark) Color(0xFF1A1C22) else Color(0xFFFFFFFF)
+    val ink: Color = if (dark) Color.White else Color(0xFF111318)
+    val inkSoft: Color =
+        if (dark) Color.White.copy(alpha = 0.60f) else Color(0xFF111318).copy(alpha = 0.55f)
+    val cardFallback: Color =
+        if (dark) Color(0xFF1C1C1E) else Color.White.copy(alpha = 0.82f)
+    val hairline: Color =
+        if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
 
-    private fun buildPreview(): View {
-        val snapshot = MediaWidgetSnapshot.load(this)
-        previewArt = ImageView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
+    /** The one accent: a white pill on dark, near-black on light. */
+    val accent: Color = if (dark) Color.White else Color(0xFF111318)
+    val onAccent: Color = if (dark) Color.Black else Color.White
+}
+
+@Composable
+private fun WidgetConfigScreen(
+    labelRes: Int,
+    pill: Boolean,
+    initial: MediaWidgetConfig,
+    snapshot: MediaWidgetSnapshot,
+    onCancel: () -> Unit,
+    onDone: (MediaWidgetConfig) -> Unit,
+) {
+    val dark = isSystemInDarkTheme()
+    val palette = remember(dark) { ConfigPalette(dark) }
+    var config by remember { mutableStateOf(initial) }
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(listOf(palette.pageGlow, palette.page)),
             )
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = getString(R.string.widget_artwork)
+            .statusBarsPadding(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Entrance(appeared, 0) {
+                Text(
+                    text = stringResource(R.string.appearance),
+                    color = palette.ink,
+                    fontSize = 28.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Entrance(appeared, 1) {
+                Text(
+                    text = stringResource(labelRes),
+                    color = palette.inkSoft,
+                    fontSize = 15.sp,
+                    modifier = Modifier.padding(top = 3.dp, bottom = 16.dp),
+                )
+            }
+            // Sticky: the preview stays while the choices scroll.
+            Entrance(appeared, 2) {
+                WidgetPreview(config = config, snapshot = snapshot, pill = pill, palette = palette)
+            }
         }
-        snapshot.artworkUrl?.let { url ->
-            val request = ImageRequest.Builder(this)
-                .data(url.artworkAt(CARD_ART_PX) ?: url)
-                .size(CARD_ART_PX)
-                .precision(Precision.EXACT)
-                .build()
-            Thread {
-                val result = runCatching {
-                    kotlinx.coroutines.runBlocking {
-                        SingletonImageLoader.get(this@MediaWidgetConfigActivity).execute(request)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+            Spacer(Modifier.height(22.dp))
+            Entrance(appeared, 3) {
+                GlassCard(palette) {
+                    DropdownRow(
+                        palette = palette,
+                        title = stringResource(R.string.widget_config_style),
+                        options = listOf(
+                            WidgetStyle.AUTO to R.string.system,
+                            WidgetStyle.ARTWORK to R.string.widget_artwork,
+                            WidgetStyle.VINYL to R.string.vinyl_artwork,
+                            WidgetStyle.MINIMAL to R.string.widget_config_minimal,
+                        ),
+                        selected = config.style,
+                        onSelect = { config = config.copy(style = it) },
+                    )
+                    CardDivider(palette)
+                    DropdownRow(
+                        palette = palette,
+                        title = stringResource(R.string.liquid_glass),
+                        options = listOf(
+                            WidgetGlass.AUTO to R.string.system,
+                            WidgetGlass.DARK to R.string.dark,
+                            WidgetGlass.LIGHT to R.string.light,
+                            // "Bening" in Indonesian: the clear glass,
+                            // not the verb "clear" the old string said.
+                            WidgetGlass.CLEAR to R.string.widget_glass_clear,
+                        ),
+                        selected = config.glass,
+                        onSelect = { config = config.copy(glass = it) },
+                    )
+                    if (!pill) {
+                        CardDivider(palette)
+                        DropdownRow(
+                            palette = palette,
+                            title = stringResource(R.string.widget_config_size),
+                            options = listOf(
+                                WidgetVariant.AUTO to R.string.system,
+                                WidgetVariant.COMPACT to R.string.widget_config_compact,
+                                WidgetVariant.WIDE to R.string.widget_config_wide,
+                                WidgetVariant.LARGE to R.string.widget_config_large,
+                            ),
+                            selected = config.variant,
+                            onSelect = { config = config.copy(variant = it) },
+                        )
                     }
-                }.getOrNull()
-                val bitmap = (result as? SuccessResult)?.image?.toBitmap()
-                if (bitmap != null) {
-                    runOnUiThread { if (!isFinishing && !isDestroyed) previewArt.setImageBitmap(bitmap) }
-                }
-            }.start()
-        }
-        previewTitle = TextView(this).apply {
-            text = if (snapshot.hasTrack) snapshot.title else getString(R.string.widget_preview_title)
-            textSize = 16f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
-        previewLyric = TextView(this).apply {
-            text = snapshot.lyricLine.takeIf { it.isNotBlank() }
-                ?.let { "♪ $it" } ?: getString(R.string.widget_preview_artist)
-            textSize = 13f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        previewButtons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
-        }
-        previewBand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            )
-            addView(previewTitle)
-            addView(previewLyric)
-            addView(previewButtons)
-        }
-        return FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(if (pill) 96 else 190),
-            )
-            background = rounded(if (dark) 0xFF232733.toInt() else 0xFFD8DEEA.toInt(), 24)
-            clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: android.graphics.Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(24).toFloat())
                 }
             }
-            addView(previewArt)
-            addView(previewBand)
+            Spacer(Modifier.height(22.dp))
+            Entrance(appeared, 4) {
+                Column {
+                    SectionHeader(stringResource(R.string.buttons), palette)
+                    GlassCard(palette) {
+                        ToggleRow(
+                            palette,
+                            stringResource(R.string.synced_lyrics),
+                            config.showLyrics,
+                        ) { config = config.copy(showLyrics = it) }
+                        CardDivider(palette)
+                        ToggleRow(
+                            palette,
+                            stringResource(R.string.like),
+                            config.showLike,
+                        ) { config = config.copy(showLike = it) }
+                        CardDivider(palette)
+                        ToggleRow(
+                            palette,
+                            stringResource(R.string.shuffle),
+                            config.showShuffle,
+                        ) { config = config.copy(showShuffle = it) }
+                        CardDivider(palette)
+                        ToggleRow(
+                            palette,
+                            stringResource(R.string.ambient_display),
+                            config.showAmbient,
+                        ) { config = config.copy(showAmbient = it) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
-    }
 
-    private fun refreshPreview() {
-        if (!::previewArt.isInitialized) return
-        val snapshot = MediaWidgetSnapshot.load(this)
-        val effectiveDark = when (config.glass) {
-            WidgetGlass.DARK -> true
-            WidgetGlass.LIGHT -> false
-            WidgetGlass.AUTO, WidgetGlass.CLEAR -> dark
-        }
-        previewArt.visibility = if (config.style == WidgetStyle.MINIMAL) View.INVISIBLE else View.VISIBLE
-        previewBand.background = when (config.glass) {
-            WidgetGlass.CLEAR -> null
-            else -> rounded(
-                if (effectiveDark) 0x66000000 else 0x66FFFFFF,
-                0,
+        // The verdict bar, pinned under the scroll.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillButton(
+                text = stringResource(R.string.cancel),
+                fill = if (dark) Color.White.copy(alpha = 0.10f)
+                else Color.Black.copy(alpha = 0.06f),
+                textColor = palette.ink,
+                modifier = Modifier.weight(1f),
+                onClick = onCancel,
+            )
+            PillButton(
+                text = stringResource(R.string.done),
+                fill = palette.accent,
+                textColor = palette.onAccent,
+                modifier = Modifier.weight(1f),
+                onClick = { onDone(config) },
             )
         }
-        val previewInk = if (effectiveDark) Color.WHITE else 0xFF111318.toInt()
-        previewTitle.setTextColor(previewInk)
-        previewTitle.gravity = Gravity.CENTER
-        previewLyric.setTextColor(if (effectiveDark) 0xCCFFFFFF.toInt() else 0xCC111318.toInt())
-        previewLyric.gravity = Gravity.CENTER
-        previewLyric.visibility = if (config.showLyrics) View.VISIBLE else View.GONE
-        previewButtons.removeAllViews()
-        val icons = mutableListOf<Int>()
-        if (config.showLike) icons += R.drawable.ic_widget_star
-        icons += R.drawable.ic_widget_previous
-        icons += if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
-        icons += R.drawable.ic_widget_next
-        if (config.showShuffle) icons += R.drawable.ic_widget_shuffle
-        if (config.showAmbient) icons += R.drawable.ic_widget_ambient
-        for (icon in icons) {
-            previewButtons.addView(ImageView(this).apply {
-                setImageResource(icon)
-                setColorFilter(previewInk)
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-                setPadding(dp(9), dp(9), dp(9), dp(9))
-            })
+    }
+}
+
+/** One staggered rise-and-fade as the screen arrives. */
+@Composable
+private fun Entrance(appeared: Boolean, step: Int, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = appeared,
+        enter = fadeIn(tween(420, delayMillis = step * 55)) +
+            slideInVertically(tween(420, delayMillis = step * 55)) { it / 5 },
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String, palette: ConfigPalette) {
+    Text(
+        text = text.uppercase(java.util.Locale.ROOT),
+        color = palette.inkSoft,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun GlassCard(palette: ConfigPalette, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 18.dp,
+                shape = RoundedCornerShape(26.dp),
+                ambientColor = Color.Black.copy(alpha = 0.18f),
+                spotColor = Color.Black.copy(alpha = 0.18f),
+            )
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(26.dp),
+                fallbackColor = palette.cardFallback,
+            )
+            .padding(vertical = 4.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun CardDivider(palette: ConfigPalette) {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 18.dp),
+        thickness = 0.5.dp,
+        color = palette.hairline,
+    )
+}
+
+@Composable
+private fun ToggleRow(
+    palette: ConfigPalette,
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onChange(!checked) }
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = palette.ink,
+            fontSize = 16.sp,
+            modifier = Modifier.weight(1f),
+        )
+        IosSwitch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/**
+ * A settings row whose value opens the app's dropdown popup: the iOS
+ * menu panel hung under the row's trailing edge, growing out of its
+ * top corner, the current choice checked in neutral ink. Not the
+ * system menu, and not a row of chips.
+ */
+@Composable
+private fun <T> DropdownRow(
+    palette: ConfigPalette,
+    title: String,
+    options: List<Pair<T, Int>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        label = "dropdownChevron",
+    )
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { expanded = !expanded }
+                .heightIn(min = 54.dp)
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                color = palette.ink,
+                fontSize = 16.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(
+                    options.firstOrNull { it.first == selected }?.second
+                        ?: R.string.system,
+                ),
+                color = palette.inkSoft,
+                fontSize = 16.sp,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(5.dp))
+            Icon(
+                imageVector = SfIcons.ChevronRight,
+                contentDescription = null,
+                tint = palette.inkSoft,
+                modifier = Modifier
+                    .size(15.dp)
+                    .rotate(chevron),
+            )
+        }
+        if (expanded) {
+            val density = LocalDensity.current
+            val colors = iosMenuColors()
+            val transition = remember { MutableTransitionState(false) }
+            transition.targetState = true
+            Popup(
+                alignment = Alignment.TopEnd,
+                offset = IntOffset(0, with(density) { 56.dp.roundToPx() }),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                AnimatedVisibility(
+                    visibleState = transition,
+                    enter = fadeIn(tween(180)) + scaleIn(
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+                        initialScale = 0.86f,
+                        transformOrigin = TransformOrigin(0.92f, 0f),
+                    ),
+                    exit = fadeOut(tween(120)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(248.dp)
+                            .iosMenuPanel(colors = colors)
+                            .padding(vertical = 6.dp),
+                    ) {
+                        options.forEachIndexed { index, (value, labelRes) ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 46.dp, end = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = colors.separator,
+                                )
+                            }
+                            val isSelected = value == selected
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(
+                                        interactionSource = remember {
+                                            MutableInteractionSource()
+                                        },
+                                        indication = null,
+                                    ) {
+                                        onSelect(value)
+                                        expanded = false
+                                    }
+                                    .heightIn(min = 46.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier.width(26.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = SfIcons.Check,
+                                            contentDescription = null,
+                                            tint = colors.label,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(labelRes),
+                                    color = colors.label,
+                                    fontSize = 16.sp,
+                                    fontWeight = if (isSelected) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
+}
 
-    private fun save() {
-        MediaWidgetConfig.save(this, widgetId, config)
-        // With a configure activity the host skips onUpdate at placement,
-        // so this refresh is the widget's first draw as well as the
-        // reconfigure redraw.
-        MediaWidget.refresh(this)
-        setResult(
-            RESULT_OK,
-            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
+@Composable
+private fun PillButton(
+    text: String,
+    fill: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 600f),
+        label = "pillPress",
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(
+                elevation = 10.dp,
+                shape = RoundedCornerShape(50),
+                ambientColor = Color.Black.copy(alpha = 0.16f),
+                spotColor = Color.Black.copy(alpha = 0.16f),
+            )
+            .clip(RoundedCornerShape(50))
+            .background(fill)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(vertical = 15.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = textColor,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
         )
-        finish()
     }
+}
+
+// ---- preview ----
+
+/**
+ * The widget as it will sit on the home screen, following the choices
+ * live: artwork full-bleed (or the vinyl disc, or bare), the glass
+ * band carrying title, lyric and transport, its height breathing
+ * between the size variants. The band is real glass over the sleeve —
+ * translucent fill, a lit top edge, a hairline rim — and the clear
+ * tint takes the sheet away entirely.
+ */
+@Composable
+private fun WidgetPreview(
+    config: MediaWidgetConfig,
+    snapshot: MediaWidgetSnapshot,
+    pill: Boolean,
+    palette: ConfigPalette,
+) {
+    val height by animateDpAsState(
+        targetValue = when {
+            pill -> 104.dp
+            config.variant == WidgetVariant.COMPACT -> 132.dp
+            config.variant == WidgetVariant.LARGE -> 228.dp
+            else -> 186.dp
+        },
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f),
+        label = "previewHeight",
+    )
+    val effectiveDark = when (config.glass) {
+        WidgetGlass.DARK -> true
+        WidgetGlass.LIGHT -> false
+        WidgetGlass.AUTO, WidgetGlass.CLEAR -> palette.dark
+    }
+    val previewInk = if (effectiveDark) Color.White else Color(0xFF111318)
+    val bandFill by animateColorAsState(
+        targetValue = when (config.glass) {
+            WidgetGlass.CLEAR -> Color.Transparent
+            else -> if (effectiveDark) {
+                Color.Black.copy(alpha = 0.38f)
+            } else {
+                Color.White.copy(alpha = 0.42f)
+            }
+        },
+        animationSpec = tween(320),
+        label = "previewBand",
+    )
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .shadow(
+                elevation = 24.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.28f),
+                spotColor = Color.Black.copy(alpha = 0.28f),
+            )
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    if (palette.dark) {
+                        listOf(Color(0xFF262A35), Color(0xFF14161D))
+                    } else {
+                        listOf(Color(0xFFDDE3EF), Color(0xFFB9C2D6))
+                    },
+                ),
+            )
+            .border(0.5.dp, Color.White.copy(alpha = 0.22f), shape),
+    ) {
+        val artwork = snapshot.artworkUrl
+        if (config.style != WidgetStyle.MINIMAL && !artwork.isNullOrBlank()) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val request = remember(artwork) {
+                ImageRequest.Builder(context)
+                    .data(artwork.artworkAt(CARD_ART_PX) ?: artwork)
+                    .size(CARD_ART_PX)
+                    .precision(Precision.EXACT)
+                    .allowHardware(true)
+                    .build()
+            }
+            if (config.style == WidgetStyle.VINYL) {
+                // The sleeve as a disc over its own dimmed artwork.
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = 0.45f },
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 16.dp)
+                        .size(92.dp)
+                        .shadow(14.dp, CircleShape)
+                        .clip(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = request,
+                        contentDescription = stringResource(R.string.widget_artwork),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = request,
+                    contentDescription = stringResource(R.string.widget_artwork),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        // The glass band.
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(bandFill)
+                .then(
+                    if (config.glass == WidgetGlass.CLEAR) {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            width = 0.5.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.38f),
+                                    Color.White.copy(alpha = 0.05f),
+                                ),
+                            ),
+                            shape = RoundedCornerShape(0.dp),
+                        )
+                    },
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = if (snapshot.hasTrack) {
+                    snapshot.title
+                } else {
+                    stringResource(R.string.widget_preview_title)
+                },
+                color = previewInk,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            AnimatedVisibility(visible = config.showLyrics) {
+                Text(
+                    text = snapshot.lyricLine.takeIf { it.isNotBlank() }
+                        ?.let { "♪ $it" }
+                        ?: stringResource(R.string.widget_preview_artist),
+                    color = previewInk.copy(alpha = 0.78f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.padding(top = 5.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (config.showLike) PreviewIcon(R.drawable.ic_widget_star, previewInk)
+                PreviewIcon(R.drawable.ic_widget_previous, previewInk)
+                PreviewIcon(
+                    if (snapshot.isPlaying) {
+                        R.drawable.ic_widget_pause
+                    } else {
+                        R.drawable.ic_widget_play
+                    },
+                    previewInk,
+                    large = true,
+                )
+                PreviewIcon(R.drawable.ic_widget_next, previewInk)
+                if (config.showShuffle) PreviewIcon(R.drawable.ic_widget_shuffle, previewInk)
+                if (config.showAmbient) PreviewIcon(R.drawable.ic_widget_ambient, previewInk)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewIcon(res: Int, tint: Color, large: Boolean = false) {
+    Image(
+        painter = painterResource(res),
+        contentDescription = null,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
+        modifier = Modifier
+            .size(if (large) 46.dp else 38.dp)
+            .padding(if (large) 8.dp else 9.dp),
+    )
 }

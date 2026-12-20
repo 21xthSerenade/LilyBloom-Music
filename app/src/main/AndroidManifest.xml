@@ -11,6 +11,16 @@
     <!-- Saving a track to Music outlives the screen it was asked from. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+      The ambient lock-screen player appearing by itself while music
+      plays on a locked phone rides on a full-screen intent on the
+      playback notification. From Android 14 this is no longer
+      granted at install outside calling and alarm apps: the listener
+      allows it per app on the system screen Settings routes to, and
+      refusing it only costs the automatic appearance — the widget
+      button still opens ambient. See AmbientFullScreen.
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Dynamic Island on a phone with a built-in island system (or when
          the listener forces the System host in Settings): the island runs
          in a plain application overlay and needs only this permission,
@@ -753,12 +763,14 @@
 
         <!--
           The ambient lock-screen player, opened from a widget's ambient
-          button. Shown over the lock screen, kept out of recents, and not
-          exported: the widget's PendingIntent is the only door. It asks
-          for no permission; keeping the screen on while playing is a
-          window flag, and the notification icons at its foot ride on the
-          optional notification access the island already offers.
-          See AmbientActivity.
+          button, or by itself through the playback notification's
+          full-screen intent while music plays on a locked phone.
+          Shown over the lock screen and waking the panel, kept out of
+          recents, and not exported: this app's own PendingIntents are
+          the only doors. Keeping the screen on while playing is a
+          window flag, and the notification icons at its foot ride on
+          the optional notification access the island already offers.
+          See AmbientActivity and AmbientFullScreen.
         -->
         <activity
             android:name=".lockscreen.AmbientActivity"
@@ -768,7 +780,8 @@
             android:label="@string/always_on"
             android:launchMode="singleTop"
             android:showWhenLocked="true"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:turnScreenOn="true" />
 
         <!--
           The widget setup screen, shown by the launcher at placement and
