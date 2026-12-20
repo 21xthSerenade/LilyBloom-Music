@@ -68,6 +68,7 @@ private const val LISTEN_SECONDS = 15
 private enum class IdentifyState {
     NEEDS_PERMISSION,
     LISTENING,
+    SEARCHING,
     NO_MATCH,
     MIC_DENIED,
     UNAVAILABLE,
@@ -107,6 +108,7 @@ fun IdentifySongPopup(
         recognizer.start(
             onLevel = { level = it },
             onPartial = { partial = it },
+            onSearching = { state = IdentifyState.SEARCHING },
             onOutcome = { outcome ->
                 when (outcome) {
                     is SongRecognitionOutcome.Query -> onQuery(outcome.text)
@@ -176,10 +178,12 @@ fun IdentifySongPopup(
             }
             Text(
                 text = stringResource(
-                    if (state == IdentifyState.LISTENING) {
-                        R.string.identify_song_listening
-                    } else {
-                        R.string.identify_song
+                    when (state) {
+                        IdentifyState.LISTENING -> R.string.identify_song_listening
+                        // The heard words are being matched against the
+                        // catalogue; the wait is named, not silent.
+                        IdentifyState.SEARCHING -> R.string.lyric_video_please_wait
+                        else -> R.string.identify_song
                     },
                 ),
                 modifier = Modifier.padding(top = 12.dp),
@@ -195,6 +199,7 @@ fun IdentifySongPopup(
                     when (state) {
                         IdentifyState.NEEDS_PERMISSION,
                         IdentifyState.LISTENING,
+                        IdentifyState.SEARCHING,
                         -> R.string.identify_song_hint
                         IdentifyState.NO_MATCH -> R.string.identify_song_no_match
                         IdentifyState.MIC_DENIED -> R.string.identify_song_mic_denied
@@ -211,9 +216,11 @@ fun IdentifySongPopup(
                 textAlign = TextAlign.Center,
             )
 
-            if (state == IdentifyState.LISTENING) {
+            if (state == IdentifyState.LISTENING ||
+                state == IdentifyState.SEARCHING
+            ) {
                 ListeningBars(level = level)
-                Text(
+                if (state == IdentifyState.LISTENING) Text(
                     text = "0:%02d".format(elapsed),
                     modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
@@ -255,6 +262,13 @@ fun IdentifySongPopup(
                     onClick = { recognizer.stop() },
                 )
                 AlertRule()
+                AlertAction(
+                    label = stringResource(R.string.cancel),
+                    emphasised = false,
+                    onClick = ::dismiss,
+                )
+            }
+            IdentifyState.SEARCHING -> {
                 AlertAction(
                     label = stringResource(R.string.cancel),
                     emphasised = false,

@@ -88,11 +88,21 @@ internal fun LyricVideoScreen(
     var load by remember(song.videoId) { mutableStateOf<LyricVideoLoad?>(null) }
     var cover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
     var studioReady by remember(song.videoId) { mutableStateOf(false) }
+    // Which lyrics source the fetch is asking right now, named in the
+    // loading popup so opening from a playlist shows the sources being
+    // worked through in the listener's order, not a bare spinner that
+    // ends in "no lyrics" with no sign anything was tried.
+    var fetchingSource by remember(song.videoId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(song.videoId, attempt) {
         load = null
         studioReady = false
-        val result = loadLyricVideo(context, song, durationMs, positionMs)
+        fetchingSource = null
+        val result = loadLyricVideo(
+            context, song, durationMs, positionMs,
+            onSource = { fetchingSource = it },
+        )
+        fetchingSource = null
         // The sleeve loads behind the same popup: the studio's first
         // frame is the one with the artwork in it, not a placeholder
         // that swaps a moment later. A sleeve that cannot be fetched
@@ -118,7 +128,7 @@ internal fun LyricVideoScreen(
         }
         when {
             load == null || (loaded != null && !studioReady) ->
-                LyricVideoLoadingPopup(hazeState = hazeState)
+                LyricVideoLoadingPopup(hazeState = hazeState, source = fetchingSource)
             load is LyricVideoLoad.NoLyrics -> LyricVideoLoadingPopup(
                 hazeState = hazeState,
                 error = stringResource(R.string.lyric_video_no_lyrics),
@@ -223,6 +233,8 @@ private fun LyricVideoLoadingPopup(
     error: String? = null,
     onRetry: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
+    /** The lyrics source being asked, while the fetch is running. */
+    source: String? = null,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
@@ -281,6 +293,21 @@ private fun LyricVideoLoadingPopup(
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                     )
+                    // The source being asked, in its own name: the fetch
+                    // working through the listener's order is the proof
+                    // the wait is doing something.
+                    if (source != null) {
+                        Text(
+                            text = source,
+                            modifier = Modifier.padding(top = 4.dp),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 } else {
                     Text(
                         text = stringResource(R.string.lyric_video_title),

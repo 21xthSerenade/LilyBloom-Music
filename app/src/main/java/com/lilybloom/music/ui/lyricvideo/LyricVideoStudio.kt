@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -70,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
+import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.player.LyricsShareRequest
@@ -499,17 +502,16 @@ internal fun LyricVideoStudio(
                         },
                     )
                     SectionLabel(stringResource(R.string.lyric_video_card_style))
-                    ChipRow(
-                        labels = listOf(
-                            stringResource(R.string.lyric_video_card_glass),
-                            stringResource(R.string.lyric_video_card_solid),
-                            stringResource(R.string.lyric_video_card_tinted),
-                            stringResource(R.string.lyric_video_card_outline),
-                        ),
-                        selectedIndex = options.cardStyle.ordinal,
-                        onSelect = {
+                    StylePickerRow(
+                        title = stringResource(R.string.lyric_video_card_style),
+                        choices = cardStyleChoices(),
+                        selectedIndex = cardStyleChoices()
+                            .indexOfFirst { it.first == options.cardStyle },
+                        onSelect = { index ->
                             haptics.play(Haptic.Tap)
-                            options = options.copy(cardStyle = LyricVideoCardStyle.entries[it])
+                            options = options.copy(
+                                cardStyle = cardStyleChoices()[index].first,
+                            )
                             saved = false
                         },
                     )
@@ -547,24 +549,25 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.BACKGROUND -> {
                     SectionLabel(stringResource(R.string.lyric_video_background))
-                    ChipRow(
-                        labels = listOf(
-                            stringResource(R.string.lyric_video_background_glass),
-                            stringResource(R.string.lyric_video_background_dominant),
-                            stringResource(R.string.lyric_video_background_custom),
-                            stringResource(R.string.lyric_video_background_plain),
-                            stringResource(R.string.lyric_video_background_gradient),
-                        ),
-                        selectedIndex = options.background.ordinal,
-                        onSelect = {
+                    StylePickerRow(
+                        title = stringResource(R.string.lyric_video_background),
+                        choices = backgroundChoices(),
+                        selectedIndex = backgroundChoices()
+                            .indexOfFirst { it.first == options.background },
+                        onSelect = { index ->
                             haptics.play(Haptic.Tap)
-                            options = options.copy(background = LyricVideoBackground.entries[it])
+                            options = options.copy(
+                                background = backgroundChoices()[index].first,
+                            )
                             saved = false
                         },
                     )
                     if (options.background == LyricVideoBackground.CUSTOM) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -611,18 +614,14 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.EFFECTS -> {
                     SectionLabel(stringResource(R.string.lyric_video_effect))
-                    ChipRow(
-                        labels = listOf(
-                            stringResource(R.string.lyric_video_effect_none),
-                            stringResource(R.string.lyric_video_effect_glow),
-                            stringResource(R.string.lyric_video_effect_karaoke),
-                            stringResource(R.string.lyric_video_effect_wave),
-                            stringResource(R.string.lyric_video_effect_pulse),
-                        ),
-                        selectedIndex = options.effect.ordinal,
-                        onSelect = {
+                    StylePickerRow(
+                        title = stringResource(R.string.lyric_video_effect),
+                        choices = effectChoices(),
+                        selectedIndex = effectChoices()
+                            .indexOfFirst { it.first == options.effect },
+                        onSelect = { index ->
                             haptics.play(Haptic.Tap)
-                            options = options.copy(effect = LyricVideoEffect.entries[it])
+                            options = options.copy(effect = effectChoices()[index].first)
                             saved = false
                         },
                     )
@@ -1101,6 +1100,193 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
             },
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * The card styles on offer, in the order the picker lists them: the
+ * glass family first, then the neutrals. Labels without a string
+ * resource yet are marked for the strings pass; the rest reuse the
+ * lyric video and poster strings that already say the same thing.
+ */
+@Composable
+private fun cardStyleChoices(): List<Pair<LyricVideoCardStyle, String>> = listOf(
+    LyricVideoCardStyle.GLASS to stringResource(R.string.lyric_video_card_glass),
+    // TODO(strings): lyric_video_card_frost
+    LyricVideoCardStyle.FROST to "Frost",
+    // TODO(strings): lyric_video_card_smoke
+    LyricVideoCardStyle.SMOKE to "Smoke",
+    // TODO(strings): lyric_video_card_porcelain
+    LyricVideoCardStyle.PORCELAIN to "Porcelain",
+    LyricVideoCardStyle.NOIR to stringResource(R.string.poster_bg_noir),
+    LyricVideoCardStyle.SOLID to stringResource(R.string.lyric_video_card_solid),
+    LyricVideoCardStyle.TINTED to stringResource(R.string.lyric_video_card_tinted),
+    LyricVideoCardStyle.OUTLINE to stringResource(R.string.lyric_video_card_outline),
+)
+
+/** The backgrounds on offer: artwork first, then colour, then neutrals. */
+@Composable
+private fun backgroundChoices(): List<Pair<LyricVideoBackground, String>> = listOf(
+    LyricVideoBackground.GLASS to stringResource(R.string.lyric_video_background_glass),
+    LyricVideoBackground.ARTWORK_BLUR to stringResource(R.string.poster_bg_blur),
+    // TODO(strings): lyric_video_background_artwork_sharp
+    LyricVideoBackground.ARTWORK_SHARP to "Sharp artwork",
+    // TODO(strings): lyric_video_background_artwork_mono
+    LyricVideoBackground.ARTWORK_MONO to "Mono artwork",
+    LyricVideoBackground.DOMINANT to
+        stringResource(R.string.lyric_video_background_dominant),
+    LyricVideoBackground.GRADIENT to
+        stringResource(R.string.lyric_video_background_gradient),
+    LyricVideoBackground.MESH to stringResource(R.string.poster_bg_mesh),
+    // TODO(strings): lyric_video_background_porcelain
+    LyricVideoBackground.PORCELAIN to "Porcelain",
+    LyricVideoBackground.NOIR to stringResource(R.string.poster_bg_noir),
+    LyricVideoBackground.PLAIN to stringResource(R.string.lyric_video_background_plain),
+    LyricVideoBackground.CUSTOM to stringResource(R.string.lyric_video_background_custom),
+)
+
+/** The sung-word effects on offer. */
+@Composable
+private fun effectChoices(): List<Pair<LyricVideoEffect, String>> = listOf(
+    LyricVideoEffect.NONE to stringResource(R.string.lyric_video_effect_none),
+    LyricVideoEffect.GLOW to stringResource(R.string.lyric_video_effect_glow),
+    LyricVideoEffect.KARAOKE to stringResource(R.string.lyric_video_effect_karaoke),
+    // TODO(strings): lyric_video_effect_underline
+    LyricVideoEffect.UNDERLINE to "Underline",
+    // TODO(strings): lyric_video_effect_highlight
+    LyricVideoEffect.HIGHLIGHT to "Highlight",
+    // TODO(strings): lyric_video_effect_rise
+    LyricVideoEffect.RISE to "Rise",
+    // TODO(strings): lyric_video_effect_spotlight
+    LyricVideoEffect.SPOTLIGHT to "Spotlight",
+    LyricVideoEffect.SHIMMER to stringResource(R.string.poster_effect_shimmer),
+    LyricVideoEffect.WAVE to stringResource(R.string.lyric_video_effect_wave),
+    LyricVideoEffect.PULSE to stringResource(R.string.lyric_video_effect_pulse),
+)
+
+/**
+ * One style choice as a row that opens the app's elegant popup — the
+ * updater alert's card, wide like the poster studio's song picker —
+ * with every variation listed and the chosen one in white with its
+ * check. A dozen backgrounds as chips would wrap into a wall; the popup
+ * keeps the tab calm and the preview in sight behind it.
+ */
+@Composable
+private fun <T> StylePickerRow(
+    title: String,
+    choices: List<Pair<T, String>>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    var open by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable(role = Role.Button) {
+                haptics.play(Haptic.Tap)
+                open = true
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = choices.getOrNull(selectedIndex)?.second.orEmpty(),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = title,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    if (open) {
+        IosAlertPopup(onDismiss = { open = false }, widthFraction = 0.86f) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 540.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                )
+                choices.forEachIndexed { index, choice ->
+                    val isSelected = index == selectedIndex
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isSelected) {
+                                    StudioSelectedBackground
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                        .copy(alpha = 0.55f)
+                                },
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                } else {
+                                    Color.Transparent
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                            )
+                            .clickable(role = Role.RadioButton) {
+                                haptics.play(Haptic.Select)
+                                onSelect(index)
+                                open = false
+                            }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = choice.second,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (isSelected) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = if (isSelected) {
+                                StudioSelectedForeground
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = StudioSelectedForeground,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
