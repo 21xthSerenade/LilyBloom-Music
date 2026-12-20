@@ -65,7 +65,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Which words the ambient lyric window shows. */
+/** Which small line, if any, hangs under the ambient window's sung line. */
 enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
 
 /**
@@ -83,14 +83,17 @@ enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
  * with times, and one transport row in the player's order: translate
  * and favourite on the left, previous, play-pause and next in the
  * centre, shuffle and the romanization globe on the right. Translate
- * toggles the lyric window's translation and the globe its
- * romanization (romaji, pinyin, hangul romanization and the rest),
- * both from the same engine the player uses; lighting one puts the
- * other out, since the window shows one rendering at a time. Where
- * the provider timed the words, the centre line lights word by word
- * in a karaoke sweep; a line-synced provider falls back to the plain
- * window with the sung line lit whole. How all of it looks — lyric
- * face and size, how many lines, karaoke, artwork full or blurred,
+ * and the globe work the way the player's do: the original words
+ * always stay, and the translation or romanization (romaji, pinyin,
+ * hangul romanization and the rest) hangs under the sung line in
+ * small type, from the same engine the player uses; lighting one
+ * puts the other out, since only one small line hangs there at a
+ * time. Where the provider timed the words, the centre line lights
+ * word by word in a karaoke sweep and the small line sweeps with
+ * it, its light projected proportionally from the original's own
+ * timing; a line-synced provider falls back to the plain window
+ * with the sung line lit whole and the small line lit with it.
+ * How all of it looks — lyric face and size, how many lines, karaoke, artwork full or blurred,
  * clock and date, which side buttons show, text and accent colours —
  * is the listener's, in [AmbientStyle], read live so a settings
  * change lands on the screen already up. At the very foot sits the row
@@ -136,6 +139,15 @@ class AmbientActivity : Activity() {
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var lyricViews: List<TextView>
+
+    /** The small translated or romanized line under the sung line. */
+    private lateinit var subLyricView: TextView
+
+    /** The centre slot's container, grown by the small line's room. */
+    private lateinit var centreLyricSlot: LinearLayout
+    private var centreSlotBaseHeightPx: Int = 0
+    private var centreSubHeightPx: Int = 0
+    private var subLyricShown: Boolean = false
     private lateinit var title: TextView
     private lateinit var artist: TextView
     private lateinit var progress: ProgressBar
@@ -907,6 +919,7 @@ class AmbientActivity : Activity() {
         val centre = count / 2
         val scale = style.scale(style.lyricSizePercent)
         lyricWindow.removeAllViews()
+        subLyricShown = false
         lyricViews = (0 until count).map { slot ->
             val distance = kotlin.math.abs(slot - centre)
             TextView(this).apply {
@@ -947,7 +960,46 @@ class AmbientActivity : Activity() {
                 )
             }
         }
-        lyricViews.forEach { lyricWindow.addView(it) }
+        // Each slot is its own column so the centre one can carry the
+        // small translated or romanized line under the sung line,
+        // the way the player hangs it under the original. The small
+        // line starts hidden and its room unreserved; showing it
+        // grows the centre slot by exactly that room (see
+        // setSubLyric), and the window's spacers absorb the growth.
+        centreSlotBaseHeightPx =
+            (lyricViews[centre].layoutParams as LinearLayout.LayoutParams).height
+        centreSubHeightPx = dp((42 * scale).toInt().coerceAtLeast(28))
+        subLyricView = TextView(this).apply {
+            setTextColor(withAlpha(style.textColorArgb, 0.85f))
+            textSize = 15f * scale
+            val (face, fakeBold) = lyricTypeface(400)
+            typeface = face
+            paint.isFakeBoldText = fakeBold
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setShadowLayer(12f, 0f, 2f, 0x80000000.toInt())
+            setPadding(dp(8), dp(2), dp(8), 0)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                centreSubHeightPx,
+            )
+        }
+        lyricViews.forEachIndexed { slot, view ->
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    (view.layoutParams as LinearLayout.LayoutParams).height,
+                )
+                addView(view)
+                if (slot == centre) addView(subLyricView)
+            }
+            if (slot == centre) centreLyricSlot = container
+            lyricWindow.addView(container)
+        }
     }
 
     /**
@@ -1019,13 +1071,29 @@ class AmbientActivity : Activity() {
 
     // ---- lyric window, translate and the globe ----
 
-    /** The lines the window draws for the displayed track, in the chosen mode. */
-    private fun activeLines(): List<LyricLine>? {
+    /**
+     * The displayed track's original lines. These are what the
+     * window always draws, whatever the lyric buttons say — the
+     * translation or romanization is a second, smaller line under
+     * the sung one, never a replacement for the words themselves,
+     * exactly as the player keeps the original and hangs the
+     * conversion underneath.
+     */
+    private fun originalLines(): List<LyricLine>? =
+        displayedMediaId?.let { linesByTrack[it] }
+
+    /**
+     * The converted lines for the chosen mode, index-aligned with
+     * [originalLines] by the conversion engine, or null while the
+     * conversion is still loading, has failed, or no mode is lit —
+     * in every one of those cases the original simply stands alone.
+     */
+    private fun subLines(): List<LyricLine>? {
         val id = displayedMediaId ?: return null
         return when (lyricMode) {
-            AmbientLyricMode.ORIGINAL -> linesByTrack[id]
-            AmbientLyricMode.ROMANIZED -> romanizedByTrack[id] ?: linesByTrack[id]
-            AmbientLyricMode.TRANSLATED -> translatedByTrack[id] ?: linesByTrack[id]
+            AmbientLyricMode.ORIGINAL -> null
+            AmbientLyricMode.ROMANIZED -> romanizedByTrack[id]
+            AmbientLyricMode.TRANSLATED -> translatedByTrack[id]
         }
     }
 
@@ -1037,19 +1105,27 @@ class AmbientActivity : Activity() {
      * lines the snapshot's own current line takes the centre alone.
      *
      * Where the centre line carries word timing and karaoke is on,
-     * it lights word by word as it is sung ([karaokeText]); a
-     * provider that only timed the line leaves the plain window,
-     * the sung line lit whole, which is the fallback rather than a
-     * lesser mode the listener has to ask for.
+     * it lights word by word as it is sung ([karaokeText]), and the
+     * small line under it sweeps in proportion — the converted line
+     * carries the original as its timing source, so its revealed
+     * character count is the original's sweep projected onto the
+     * conversion's own length. A provider that only timed the line
+     * leaves the plain window, the sung line and its small line lit
+     * whole, which is the fallback rather than a lesser mode the
+     * listener has to ask for.
      */
     private fun updateLyricWindow() {
         if (!::lyricViews.isInitialized || lyricViews.isEmpty()) return
         val centre = lyricViews.size / 2
         val now = SystemClock.elapsedRealtime()
-        val lines = activeLines()
-            ?.filter { it.text.isNotBlank() }
+        // Blank lines are gaps, not slots; the original index rides
+        // along so the converted line under the sung one is looked
+        // up in the unfiltered list it was aligned against.
+        val lines = originalLines()
+            ?.withIndex()
+            ?.filter { it.value.text.isNotBlank() }
             .orEmpty()
-        if (lines.isEmpty() || lines.none { it.timeMs > 0L }) {
+        if (lines.isEmpty() || lines.none { it.value.timeMs > 0L }) {
             karaokeActive = false
             val line = if (displayedMediaId == snapshot.mediaId) {
                 snapshot.lyricLine
@@ -1062,38 +1138,89 @@ class AmbientActivity : Activity() {
             lyricViews.forEachIndexed { slot, view ->
                 view.text = if (slot == centre) line else ""
             }
+            // No synced lines, nothing to convert against: the
+            // snapshot's line stands alone, with no small line.
+            setSubLyric(null, sweep = false, revealed = -1f)
             return
         }
         val positionMs = displayed.positionAt(now) + AppSettings.lyricsOffsetMs.value
-        var current = lines.indexOfLast { it.timeMs <= positionMs }
+        var current = lines.indexOfLast { it.value.timeMs <= positionMs }
         if (current < 0) current = 0
-        val sung = lines[current]
+        val sung = lines[current].value
+        // A converted line the service handed back unchanged gets
+        // no second copy of itself in small type, the player's own
+        // rule for its sub-lines.
+        val sub = subLines()
+            ?.getOrNull(lines[current].index)
+            ?.takeIf { it.text.isNotBlank() && it.text.differsFrom(sung.text) }
         val sweep = style.karaoke &&
             (sung.isWordSynced || sung.timingSource?.isWordSynced == true)
         karaokeActive = sweep && snapshot.isPlaying
         // The sweep moves every tick, so its key carries how far
         // through the line the singing has got, bucketed to the
         // character it has reached; the plain window keys on the
-        // line alone and redraws only when the line changes.
+        // line alone and redraws only when the line changes. The
+        // small line's own revealed count rides in the key too, so
+        // its proportional sweep redraws on the same ticks.
         val revealed = if (sweep) sung.revealedChars(positionMs) else -1f
+        val subRevealed = if (sweep && sub != null) {
+            sub.revealedChars(positionMs)
+        } else {
+            -1f
+        }
         val key = "window|$displayedMediaId|$lyricMode|$current|" +
             "${lyricViews.size}|${sung.text}|${revealed.toInt()}|" +
-            "${((revealed % 1f) * 4f).toInt()}"
+            "${((revealed % 1f) * 4f).toInt()}|${sub?.text}|" +
+            "${subRevealed.toInt()}|${((subRevealed % 1f) * 4f).toInt()}"
         if (key == lyricWindowKey) return
         lyricWindowKey = key
         lyricViews.forEachIndexed { slot, view ->
             val index = current + (slot - centre)
-            val line = lines.getOrNull(index)
+            val line = lines.getOrNull(index)?.value
             view.text = when {
                 line == null -> ""
                 slot == centre && sweep -> karaokeText(line, revealed)
                 else -> line.text
             }
         }
+        setSubLyric(sub, sweep, subRevealed)
     }
 
     /**
-     * The centre line mid-sweep: the words already sung in the
+     * The small line under the sung one: shown only while a
+     * conversion for the sung line is in hand, swept in proportion
+     * where the original carries word timing and lit whole where
+     * it does not. Showing or hiding it grows or shrinks the centre
+     * slot by exactly its room and tucks the sung line down against
+     * it, so the pair reads as one line in two scripts rather than
+     * two rows with a gap pooled between them.
+     */
+    private fun setSubLyric(sub: LyricLine?, sweep: Boolean, revealed: Float) {
+        if (!::subLyricView.isInitialized || !::centreLyricSlot.isInitialized) return
+        val shown = sub != null
+        if (shown != subLyricShown) {
+            subLyricShown = shown
+            subLyricView.visibility = if (shown) View.VISIBLE else View.GONE
+            centreLyricSlot.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                centreSlotBaseHeightPx + if (shown) centreSubHeightPx else 0,
+            )
+            lyricViews.getOrNull(lyricViews.size / 2)?.gravity = if (shown) {
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            } else {
+                Gravity.CENTER
+            }
+        }
+        subLyricView.text = when {
+            sub == null -> ""
+            sweep -> karaokeText(sub, revealed)
+            else -> sub.text
+        }
+    }
+
+    /**
+     * A line mid-sweep — the sung line, or the small converted line
+     * under it at its proportional count: the words already sung in the
      * accent colour at full strength, the words still to come in
      * the text colour held back, and the character being sung right
      * now between the two, so the light travels through the line
@@ -1152,10 +1279,11 @@ class AmbientActivity : Activity() {
 
     /**
      * One of the two lyric buttons tapped: translate or the
-     * romanization globe. Each toggles its own rendering the way
+     * romanization globe. Each toggles its own small line the way
      * the player's buttons do — on lights it and puts the other
-     * out, since the window shows one rendering at a time; tapping
-     * the lit one returns to the original words.
+     * out, since one small line hangs under the sung line at a
+     * time; tapping the lit one takes the small line away and
+     * leaves the original words standing alone.
      */
     private fun toggleLyricMode(mode: AmbientLyricMode) {
         lyricMode = if (lyricMode == mode) AmbientLyricMode.ORIGINAL else mode
@@ -1175,12 +1303,11 @@ class AmbientActivity : Activity() {
      * and hangul romanization are the romanizer's own work, and the
      * translation target is the listener's chosen language. A lyric
      * already in Latin script, one already in the target language,
-     * or a failed fetch falls back to the original words and puts
-     * the button out, rather than leaving it lit over unchanged
-     * text or lighting the other button unasked. The chosen mode is
-     * kept across tracks, so the
-     * next song's lines are prepared the same way without another
-     * tap.
+     * or a failed fetch leaves the original words standing alone
+     * and puts the button out, rather than leaving it lit over a
+     * small line that never arrives or lighting the other button
+     * unasked. The chosen mode is kept across tracks, so the next
+     * song's lines are prepared the same way without another tap.
      */
     private fun ensureModeLines() {
         if (lyricMode == AmbientLyricMode.ORIGINAL) {
@@ -1248,8 +1375,8 @@ class AmbientActivity : Activity() {
             if (displayedMediaId != id || lyricMode != mode) return@launch
             modeLoading = false
             if (converted == null) {
-                // Unconvertible here: back to the original words,
-                // with neither button lit.
+                // Unconvertible here: the original words stand
+                // alone, with neither button lit.
                 lyricMode = AmbientLyricMode.ORIGINAL
                 AmbientPreferences.setLyricMode(this@AmbientActivity, lyricMode)
             }
@@ -1407,3 +1534,7 @@ class AmbientActivity : Activity() {
         const val MAX_CACHED_TRACKS = 6
     }
 }
+
+/** Whether a converted line says anything the original did not already say. */
+private fun String.differsFrom(original: String): Boolean =
+    trim().lowercase(Locale.ROOT) != original.trim().lowercase(Locale.ROOT)

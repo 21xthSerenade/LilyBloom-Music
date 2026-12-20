@@ -3198,7 +3198,20 @@ private fun LilyBloomApp(
         )
     }
 
-    // One step back, from anywhere: the page on top of the stack, then a mood
+    // The way back out of a Settings Appearance sub-page (Dynamic
+    // Island, Ambient mode) while one is open, registered by the
+    // settings page itself. It outranks the route stack below: the
+    // sub-page lives inside Appearance, so back from inside it
+    // lands on the Appearance list, not on the main Settings page
+    // the route pop alone would return to. The token names the
+    // registering composition, so a page leaving during a route
+    // transition cannot clear its successor's handler.
+    var appearanceSubPageBack by remember {
+        mutableStateOf<Pair<Any, () -> Boolean>?>(null)
+    }
+
+    // One step back, from anywhere: an Appearance sub-page back to
+    // Appearance, then the page on top of the stack, then a mood
     // or genre opened inside Explore, then any tab but Home back to Home. Only
     // Home itself hands back to the system, which is what actually closes or
     // minimizes the app. The gesture and the bar's back button both come here,
@@ -3206,7 +3219,11 @@ private fun LilyBloomApp(
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (appearanceSubPageBack?.second?.invoke() != true &&
+            !navigator.pop() && !viewModel.closeMoodGenre()
+        ) {
+            selectedTab = TAB_HOME
+        }
     }
 
     Box(
@@ -3652,6 +3669,13 @@ private fun LilyBloomApp(
                             SettingsScreen(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onAppearanceSubPageBackChange = { token, handler ->
+                                    if (handler != null) {
+                                        appearanceSubPageBack = token to handler
+                                    } else if (appearanceSubPageBack?.first == token) {
+                                        appearanceSubPageBack = null
+                                    }
+                                },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,

@@ -104,6 +104,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -249,6 +250,19 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    /**
+     * Hands the shell the way back out of an Appearance sub-page
+     * while one is open, so the top bar's back button — which the
+     * shell owns and which otherwise pops the whole Appearance
+     * section back to the main Settings page — takes the same one
+     * step the system back gesture and the in-page pill take:
+     * sub-page to Appearance. The token names this composition, so
+     * a page leaving during a route transition cannot clear the
+     * handler its successor just registered. Null while no
+     * sub-page is open; the handler answers whether it took the
+     * step.
+     */
+    onAppearanceSubPageBackChange: (Any, (() -> Boolean)?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
 
@@ -474,8 +488,11 @@ fun SettingsScreen(
     // Ambient mode, so neither setup is a long scroll past every other
     // appearance row. The state lives here, keyed by the section, so
     // leaving Appearance and coming back lands on the Appearance list
-    // again; opening one from search (section == null) keeps the query
-    // underneath, and back returns to whichever list opened it.
+    // again. A sub-page belongs to Appearance however it was opened:
+    // back from inside one always lands on the Appearance list —
+    // opened from search (section == null), that list is pushed over
+    // the search, query still underneath it — never straight back
+    // at the main Settings page, skipping the list it lives in.
     var appearanceSubPage by rememberSaveable(section) {
         mutableStateOf<AppearanceSubPage?>(null)
     }
@@ -518,8 +535,40 @@ fun SettingsScreen(
             scrollState.scrollTo(appearanceListScroll)
         }
     }
-    BackHandler(enabled = appearanceSubPage != null) {
+    // The one step back out of a sub-page, shared by every surface
+    // that offers it: the system back gesture and button through
+    // the BackHandler below, the in-page pill, and the shell's top
+    // bar back button through onAppearanceSubPageBackChange. They
+    // must never disagree about where back lands.
+    fun closeAppearanceSubPage(): Boolean {
+        if (appearanceSubPage == null) return false
         appearanceSubPage = null
+        if (section != SettingsCategory.APPEARANCE) {
+            // Opened from search on the main page: Appearance is
+            // the list this sub-page lives in, so it is pushed over
+            // the search rather than back skipping it entirely.
+            onOpenSection(SettingsCategory.APPEARANCE)
+        }
+        return true
+    }
+    BackHandler(enabled = appearanceSubPage != null) {
+        closeAppearanceSubPage()
+    }
+    val appearanceBackToken = remember { Any() }
+    // Keyed on the sub-page alone, not run on every recomposition:
+    // registering writes shell state, which recomposes this page,
+    // and an unkeyed effect would register again on that pass and
+    // loop. The handler reads the sub-page state when it is
+    // called, so the one registered when the sub-page opened is
+    // still the right one when back is pressed.
+    LaunchedEffect(appearanceSubPage) {
+        onAppearanceSubPageBackChange(
+            appearanceBackToken,
+            if (appearanceSubPage != null) ::closeAppearanceSubPage else null,
+        )
+    }
+    DisposableEffect(appearanceBackToken) {
+        onDispose { onAppearanceSubPageBackChange(appearanceBackToken, null) }
     }
     fun openAppearanceSubPage(page: AppearanceSubPage) {
         appearanceListScroll = scrollState.value
@@ -543,9 +592,9 @@ fun SettingsScreen(
         )
         if (appearanceSubPage != null) {
             // The in-page way back to Appearance, beside the system
-            // back gesture: the top bar's own back leaves Settings
-            // section navigation to the shell, this one returns to the
-            // Appearance list the sub-page was opened from.
+            // back gesture and the top bar's back button: all three
+            // take the same step, to the Appearance list this
+            // sub-page lives in.
             Row(
                 modifier = Modifier
                     .padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp)
@@ -553,7 +602,7 @@ fun SettingsScreen(
                     .background(
                         MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f),
                     )
-                    .clickable { appearanceSubPage = null }
+                    .clickable { closeAppearanceSubPage() }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -565,13 +614,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = stringResource(
-                        if (section == SettingsCategory.APPEARANCE) {
-                            R.string.appearance
-                        } else {
-                            R.string.settings
-                        },
-                    ),
+                    text = stringResource(R.string.appearance),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )

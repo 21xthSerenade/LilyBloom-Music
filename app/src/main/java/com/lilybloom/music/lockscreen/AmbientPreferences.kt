@@ -116,13 +116,14 @@ object AmbientPreferences {
     }
 
     /**
-     * Which words the ambient lyric window shows — original,
-     * romanized or translated — kept across openings and tracks, so
-     * the buttons are set once rather than tapped on every lock.
-     * Translate and romanization are separate toggles on the player
-     * row; the window shows one rendering at a time, so lighting one
-     * puts the other out. The single cycling mode ambient shipped
-     * with migrates into whichever toggle it named.
+     * Which small line hangs under the ambient window's sung line —
+     * none, romanized or translated, the original words always
+     * standing — kept across openings and tracks, so the buttons
+     * are set once rather than tapped on every lock. Translate and
+     * romanization are separate toggles on the player row; one small
+     * line hangs there at a time, so lighting one puts the other
+     * out. The single cycling mode ambient shipped with migrates
+     * into whichever toggle it named.
      */
     fun lyricMode(context: Context): AmbientLyricMode {
         val prefs = prefs(context)
