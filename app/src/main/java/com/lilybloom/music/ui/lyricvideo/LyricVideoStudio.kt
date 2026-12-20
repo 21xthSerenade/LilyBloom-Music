@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +94,7 @@ import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.components.StudioPillTab
 import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
+import com.lilybloom.music.ui.components.floatingBarInsets
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
@@ -751,7 +753,12 @@ internal fun LyricVideoStudio(
         // with Save and Share inside it, and the editing tab stays
         // selected underneath. No icon floats at the top right any
         // more, so nothing overlaps the shell's profile or the
-        // preview's corner.
+        // preview's corner. The pill rides the same inset as the Home
+        // bar — the navigation bars, floored at a gesture bar's height
+        // when the hint is switched off — plus its own 10dp lift, so
+        // it never crowds the gesture bar at any size; the shell
+        // reserves no bottom room for this studio, unlike the poster
+        // studio's, so the inset is the pill's own to carry.
         StudioPillTabs(
             tabs = listOf(
                 StudioPillTab(
@@ -791,6 +798,7 @@ internal fun LyricVideoStudio(
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .windowInsetsPadding(floatingBarInsets)
                 .padding(horizontal = 19.dp)
                 .padding(bottom = 10.dp),
         )
