@@ -3606,63 +3606,23 @@ private fun LilyBloomApp(
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
                             )
-                        } else if (pageRoute is AppRoute.Poster) {
-                            PosterScreen(
-                                seed = pageRoute.seed ?: player.song,
-                                seeds = pageRoute.seeds,
+                        } else if (
+                            pageRoute is AppRoute.Poster || pageRoute is AppRoute.LyricVideo ||
+                            pageRoute == AppRoute.Equalizer ||
+                            pageRoute == AppRoute.EqualizerPresets ||
+                            pageRoute is AppRoute.SettingsChoice
+                        ) {
+                            StudioRoutesPage(
+                                pageRoute = pageRoute,
+                                playerSong = player.song,
                                 recent = (historyState as? UiState.Success)?.data.orEmpty(),
                                 library = (libraryState as? UiState.Success)?.data
                                     ?.let { it.likedSongs + it.librarySongs }
                                     .orEmpty(),
-                                // The studio is full-screen: no room is
-                                // reserved under it for the tab bar and
-                                // mini player, which are not drawn while
-                                // it is up — that reserved band was the
-                                // empty block cutting the export and
-                                // share buttons off. Only the top bar
-                                // above and the navigation inset below
-                                // are kept clear of.
-                                contentPadding = PaddingValues(
-                                    top = topBarHeight() + 4.dp,
-                                    bottom = WindowInsets.navigationBars
-                                        .asPaddingValues()
-                                        .calculateBottomPadding(),
-                                ),
-                            )
-                        } else if (pageRoute is AppRoute.LyricVideo) {
-                            // Full-screen like the poster editor, with the
-                            // bars hidden by the shell check beside them:
-                            // only the top bar's room is reserved, and the
-                            // studio's own foot handles the bottom inset.
-                            LyricVideoScreen(
-                                song = pageRoute.song,
-                                durationMs = pageRoute.durationMs,
-                                positionMs = pageRoute.positionMs,
                                 hazeState = hazeState,
-                                // Aligned under the back button like the
-                                // poster studio, not pushed down by the
-                                // list gap the scrolling pages keep.
-                                contentPadding = PaddingValues(
-                                    top = topBarHeight() + 4.dp,
-                                ),
-                                onClose = { navigator.pop() },
-                            )
-                        } else if (pageRoute == AppRoute.Equalizer) {
-                            EqualizerScreen(
+                                navigator = navigator,
                                 contentPadding = listPadding,
-                                onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
-                            )
-                        } else if (pageRoute == AppRoute.EqualizerPresets) {
-                            EqualizerPresetPage(
-                                onChosen = { navigator.pop() },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute is AppRoute.SettingsChoice) {
-                            SettingsChoicePage(
-                                choice = pageRoute.choice,
-                                onChosen = { navigator.pop() },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
-                                contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             SettingsRoutePage(
@@ -6395,6 +6355,82 @@ private fun LilyBloomApp(
     }
 }
 
+
+
+/**
+ * Poster, lyric-video, equalizer and settings-choice routes. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit.
+ */
+@Composable
+private fun StudioRoutesPage(
+    pageRoute: AppRoute,
+    playerSong: Song?,
+    recent: List<Song>,
+    library: List<Song>,
+    hazeState: HazeState,
+    navigator: AppNavigator,
+    contentPadding: PaddingValues,
+    onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+) {
+    if (pageRoute is AppRoute.Poster) {
+        PosterScreen(
+            seed = pageRoute.seed ?: playerSong,
+            seeds = pageRoute.seeds,
+            recent = recent,
+            library = library,
+            // The studio is full-screen: no room is
+            // reserved under it for the tab bar and
+            // mini player, which are not drawn while
+            // it is up — that reserved band was the
+            // empty block cutting the export and
+            // share buttons off. Only the top bar
+            // above and the navigation inset below
+            // are kept clear of.
+            contentPadding = PaddingValues(
+                top = topBarHeight() + 4.dp,
+                bottom = WindowInsets.navigationBars
+                    .asPaddingValues()
+                    .calculateBottomPadding(),
+            ),
+        )
+    } else if (pageRoute is AppRoute.LyricVideo) {
+        // Full-screen like the poster editor, with the
+        // bars hidden by the shell check beside them:
+        // only the top bar's room is reserved, and the
+        // studio's own foot handles the bottom inset.
+        LyricVideoScreen(
+            song = pageRoute.song,
+            durationMs = pageRoute.durationMs,
+            positionMs = pageRoute.positionMs,
+            hazeState = hazeState,
+            // Aligned under the back button like the
+            // poster studio, not pushed down by the
+            // list gap the scrolling pages keep.
+            contentPadding = PaddingValues(
+                top = topBarHeight() + 4.dp,
+            ),
+            onClose = { navigator.pop() },
+        )
+    } else if (pageRoute == AppRoute.Equalizer) {
+        EqualizerScreen(
+            contentPadding = contentPadding,
+            onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
+        )
+    } else if (pageRoute == AppRoute.EqualizerPresets) {
+        EqualizerPresetPage(
+            onChosen = { navigator.pop() },
+            contentPadding = contentPadding,
+        )
+    } else if (pageRoute is AppRoute.SettingsChoice) {
+        SettingsChoicePage(
+            choice = pageRoute.choice,
+            onChosen = { navigator.pop() },
+            onConfirmBitPerfect = onConfirmBitPerfect,
+            contentPadding = contentPadding,
+        )
+    }
+}
 
 /** Next registered Appearance sub-page back handler, or null when cleared. */
 private fun nextAppearanceBack(
