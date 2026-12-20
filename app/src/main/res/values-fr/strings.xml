@@ -2222,11 +2222,11 @@
     <string name="font_preview_sample">Chaque mot que vous chantez, mot à mot</string>
     <string name="lyric_video_font_system_serif">Serif du système</string>
     <string name="font_search_hint">Rechercher des polices</string>
-    <string name="ambient_display_subtitle">Un lecteur compact pour l\'écran de verrouillage, par-dessus la pochette complète, ouvert depuis un widget.</string>
+    <string name="ambient_display_subtitle">Un lecteur compact pour l\'écran de verrouillage, par-dessus la pochette complète. Il s\'ouvre tout seul pendant la lecture sur le téléphone verrouillé, ou depuis un widget.</string>
     <string name="ambient_notifications">Icônes de notifications</string>
     <string name="ambient_notifications_subtitle">L\'accès facultatif aux notifications affiche les icônes de notifications des autres applications au bas du lecteur ambiant. Tout fonctionne sans lui.</string>
     <string name="island_gradient">Dégradé</string>
-    <string name="island_gradient_subtitle">Couleurs aurora sur la carte déployée, comme l\'arrière-plan de l\'Accueil.</string>
+    <string name="island_gradient_subtitle">Couleurs aurora animées de la pochette sur la carte déployée. La mini-capsule reste noire AMOLED, et Réduire les animations garde l\'aurora immobile.</string>
     <string name="island_gradient_none">Aucun</string>
     <string name="island_gradient_aurora">Aurora de la pochette</string>
     <string name="island_gradient_lily">Lys</string>
@@ -2254,6 +2254,10 @@
     <string name="ambient_fullscreen_body">Android a besoin de votre autorisation pour que LilyBloom puisse ouvrir seul le lecteur ambiant pendant que la musique joue sur le téléphone verrouillé. Sans elle, l\'affichage ambiant s\'ouvre toujours depuis un bouton du widget.</string>
     <string name="ambient_fullscreen_open_settings">Ouvrir les paramètres</string>
     <string name="ambient_fullscreen_missing">Pas encore autorisé. Appuyez pour l\'autoriser dans les paramètres système.</string>
+    <string name="ambient_channel_description">Alerte silencieuse qui ouvre le lecteur ambiant par-dessus l\'écran de verrouillage pendant la lecture.</string>
+    <string name="ambient_alerts_title">Notifications ambiantes</string>
+    <string name="ambient_alerts_missing">Pas encore autorisé. Appuyez pour autoriser les notifications et régler ce canal sur Élevé.</string>
+    <string name="ambient_alerts_body">Android a besoin des notifications autorisées, avec le canal « Affichage ambiant » réglé sur Élevé, pour que LilyBloom ouvre le lecteur ambiant tout seul sur le téléphone verrouillé. Il reste silencieux. Sans cela, le mode ambiant s\'ouvre toujours depuis un bouton du widget.</string>
     <string name="ambient_oem_xiaomi">Sur Xiaomi, autorisez aussi « Afficher sur l\'écran de verrouillage » et « Afficher les fenêtres contextuelles en arrière-plan » pour LilyBloom, dans Infos sur l\'application, Autres autorisations.</string>
     <string name="ambient_oem_coloros">Sur OPPO, realme et OnePlus, vérifiez aussi les Infos sur l\'application de LilyBloom et autorisez son affichage sur l\'écran de verrouillage si l\'affichage ambiant n\'apparaît pas.</string>
     <string name="ambient_oem_vivo">Sur vivo et iQOO, autorisez aussi « Afficher sur l\'écran de verrouillage » pour LilyBloom dans Infos sur l\'application si l\'affichage ambiant n\'apparaît pas.</string>

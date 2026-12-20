@@ -61,10 +61,13 @@ import com.lilybloom.music.widget.MediaWidget
  * ambient button and the player opens over the lock screen — by
  * itself while music plays locked, where Android allows it; off,
  * the button goes and the player will not open. Nothing else is
- * gated by it. Turning it on without the Android 14 full-screen
- * allowance explains itself in a popup and routes to the system
- * screen, but the switch still turns on: refusing the allowance
- * costs only the automatic appearance. Notification access is
+ * gated by it. Under the switch, the two permissions the automatic
+ * appearance rides on carry their live status: the Android 14
+ * full-screen allowance, and notifications with the ambient
+ * channel still at High. Turning ambient on without either
+ * explains itself in a popup and routes to the system screen, but
+ * the switch still turns on: refusing either costs only the
+ * automatic appearance. Notification access is
  * separate and optional — it only adds other apps' notification
  * icons at the foot of the player, and refusing it changes nothing
  * else. The footer names the extra lock-screen switch this phone's
@@ -81,7 +84,12 @@ internal fun AmbientSettingsSection() {
     var fullScreenGranted by remember {
         mutableStateOf(AmbientFullScreen.canUse(context))
     }
-    var showFullScreenPopup by remember { mutableStateOf(false) }
+    var alertsGranted by remember {
+        mutableStateOf(AmbientFullScreen.alertsAllowed(context))
+    }
+    // Which missing permission the popup explains: the full-screen
+    // allowance, or notifications at High. Null is no popup.
+    var permissionPopup by remember { mutableStateOf<String?>(null) }
     // Returning from a system permission screen is the moment the
     // answers change, so that is when they are re-read.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -90,6 +98,7 @@ internal fun AmbientSettingsSection() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsGranted = AmbientNotifications.isAccessEnabled(context)
                 fullScreenGranted = AmbientFullScreen.canUse(context)
+                alertsGranted = AmbientFullScreen.alertsAllowed(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -99,8 +108,19 @@ internal fun AmbientSettingsSection() {
     fun setAmbient(value: Boolean) {
         AmbientPreferences.setEnabled(context, value)
         MediaWidget.refresh(context)
-        if (value && !AmbientFullScreen.canUse(context)) {
-            showFullScreenPopup = true
+        if (value) {
+            // The channel exists from the moment ambient is on, so
+            // its status row and its system screen are real.
+            AmbientFullScreen.ensureChannel(context)
+            alertsGranted = AmbientFullScreen.alertsAllowed(context)
+            fullScreenGranted = AmbientFullScreen.canUse(context)
+            permissionPopup = when {
+                !alertsGranted -> "alerts"
+                !fullScreenGranted -> "fullscreen"
+                else -> null
+            }
+        } else {
+            AmbientFullScreen.cancel(context)
         }
     }
 
@@ -119,7 +139,7 @@ internal fun AmbientSettingsSection() {
             },
             onClick = { setAmbient(!enabled) },
         )
-        if (enabled && android.os.Build.VERSION.SDK_INT >= 34) {
+        if (enabled) {
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Fullscreen,
@@ -134,11 +154,38 @@ internal fun AmbientSettingsSection() {
                 ),
                 onClick = {
                     if (fullScreenGranted) {
-                        AmbientFullScreen.settingsIntent(context)?.let { intent ->
-                            runCatching { context.startActivity(intent) }
+                        // Before Android 14 there is no allowance
+                        // screen; the channel screen is the honest
+                        // destination for this row either way.
+                        val intent = AmbientFullScreen.settingsIntent(context)
+                            ?: AmbientFullScreen.channelSettingsIntent(context)
+                        runCatching { context.startActivity(intent) }
+                    } else {
+                        permissionPopup = "fullscreen"
+                    }
+                },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Notifications,
+                title = stringResource(R.string.ambient_alerts_title),
+                subtitle = if (alertsGranted) {
+                    null
+                } else {
+                    stringResource(R.string.ambient_alerts_missing)
+                },
+                value = stringResource(
+                    if (alertsGranted) R.string.enabled else R.string.off,
+                ),
+                onClick = {
+                    if (alertsGranted) {
+                        runCatching {
+                            context.startActivity(
+                                AmbientFullScreen.channelSettingsIntent(context),
+                            )
                         }
                     } else {
-                        showFullScreenPopup = true
+                        permissionPopup = "alerts"
                     }
                 },
             )
@@ -161,28 +208,43 @@ internal fun AmbientSettingsSection() {
         )
     }
 
-    if (showFullScreenPopup) {
-        AmbientFullScreenPopup(
-            onOpenSettings = {
-                showFullScreenPopup = false
-                AmbientFullScreen.settingsIntent(context)?.let { intent ->
-                    runCatching { context.startActivity(intent) }
-                }
+    permissionPopup?.let { kind ->
+        AmbientPermissionPopup(
+            titleRes = if (kind == "alerts") {
+                R.string.ambient_alerts_title
+            } else {
+                R.string.ambient_fullscreen_title
             },
-            onDismiss = { showFullScreenPopup = false },
+            bodyRes = if (kind == "alerts") {
+                R.string.ambient_alerts_body
+            } else {
+                R.string.ambient_fullscreen_body
+            },
+            onOpenSettings = {
+                permissionPopup = null
+                val intent = if (kind == "alerts") {
+                    AmbientFullScreen.channelSettingsIntent(context)
+                } else {
+                    AmbientFullScreen.settingsIntent(context)
+                }
+                intent?.let { runCatching { context.startActivity(it) } }
+            },
+            onDismiss = { permissionPopup = null },
         )
     }
 }
 
 /**
- * The allowance, explained in the app's own material — the iOS menu
+ * A missing permission, explained in the app's own material — the iOS menu
  * panel, a neutral white pill for the way to the system screen, and
  * the maker's own extra switch named underneath — rather than a
  * system dialog. "Later" is a real answer: ambient stays on and
  * still opens from a widget.
  */
 @Composable
-private fun AmbientFullScreenPopup(
+private fun AmbientPermissionPopup(
+    titleRes: Int,
+    bodyRes: Int,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -215,7 +277,7 @@ private fun AmbientFullScreenPopup(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = stringResource(R.string.ambient_fullscreen_title),
+                text = stringResource(titleRes),
                 color = colors.label,
                 fontSize = 20.sp,
                 lineHeight = 24.sp,
@@ -224,7 +286,7 @@ private fun AmbientFullScreenPopup(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.ambient_fullscreen_body),
+                text = stringResource(bodyRes),
                 color = colors.secondaryLabel,
                 fontSize = 15.sp,
                 lineHeight = 20.sp,

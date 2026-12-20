@@ -2173,11 +2173,11 @@
     <string name="font_preview_sample">Söylediğiniz her sözcük, sözcük sözcük</string>
     <string name="lyric_video_font_system_serif">Sistem Serif</string>
     <string name="font_search_hint">Yazı tiplerini arayın</string>
-    <string name="ambient_display_subtitle">Bir widgettan açılan, tam kapağın üzerinde kompakt bir kilit ekranı oynatıcısı.</string>
+    <string name="ambient_display_subtitle">Tam kapağın üzerinde kompakt bir kilit ekranı oynatıcısı. Kilitli telefonda müzik çalarken kendiliğinden veya bir widgettan açılır.</string>
     <string name="ambient_notifications">Bildirim simgeleri</string>
     <string name="ambient_notifications_subtitle">İsteğe bağlı bildirim erişimi, diğer uygulamaların bildirim simgelerini ortam oynatıcısının alt kısmında gösterir. Her şey bu erişim olmadan da çalışır.</string>
     <string name="island_gradient">Degrade</string>
-    <string name="island_gradient_subtitle">Ana sayfa arka planı gibi, genişletilmiş kartın üzerinde aurora renkleri.</string>
+    <string name="island_gradient_subtitle">Genişletilmiş kartın üzerinde kapaktan animasyonlu aurora renkleri. Mini hap AMOLED siyah kalır ve Animasyonu azalt aurorayı sabit tutar.</string>
     <string name="island_gradient_none">Yok</string>
     <string name="island_gradient_aurora">Kapak aurorası</string>
     <string name="island_gradient_lily">Zambak</string>
@@ -2205,6 +2205,10 @@
     <string name="ambient_fullscreen_body">Telefon kilitliyken müzik çalarken LilyBloom ortam oynatıcısını kendiliğinden açmadan önce Android izninize ihtiyaç duyar. İzin olmadan ortam yine de bir widget düğmesinden açılır.</string>
     <string name="ambient_fullscreen_open_settings">Ayarları aç</string>
     <string name="ambient_fullscreen_missing">Henüz izin verilmedi. Sistem ayarlarında izin vermek için dokunun.</string>
+    <string name="ambient_channel_description">Müzik çalarken kilit ekranının üzerinde ortam oynatıcısını açan sessiz uyarı.</string>
+    <string name="ambient_alerts_title">Ortam bildirimleri</string>
+    <string name="ambient_alerts_missing">Henüz izin verilmedi. Bildirimlere izin vermek ve bu kanalı Yüksek olarak ayarlamak için dokunun.</string>
+    <string name="ambient_alerts_body">LilyBloom\'un kilitli telefonda ortam oynatıcısını kendiliğinden açması için Android\'in, «Ortam ekranı» kanalı Yüksek olarak ayarlanmış bildirim izinlerine ihtiyacı var. Sessiz kalır. Onsuz ortam yine de bir widget düğmesinden açılır.</string>
     <string name="ambient_oem_xiaomi">Xiaomi\'de Uygulama bilgisi, Diğer izinler altında LilyBloom için “Kilit ekranında göster” ve “Arka planda çalışırken açılır pencereleri göster” seçeneklerine de izin verin.</string>
     <string name="ambient_oem_coloros">OPPO, realme ve OnePlus\'ta ortam görünmezse LilyBloom için Uygulama bilgisini de kontrol edin ve kilit ekranında görüntülenmesine izin verin.</string>
     <string name="ambient_oem_vivo">vivo ve iQOO\'da ortam görünmezse Uygulama bilgisinde LilyBloom için “Kilit ekranında göster” seçeneğine de izin verin.</string>

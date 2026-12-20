@@ -2216,11 +2216,11 @@
     <string name="font_preview_sample">आपके गाए हर शब्द, शब्द दर शब्द</string>
     <string name="lyric_video_font_system_serif">सिस्टम सेरिफ़</string>
     <string name="font_search_hint">फ़ॉन्ट खोजें</string>
-    <string name="ambient_display_subtitle">पूरे कवर के ऊपर एक कॉम्पैक्ट लॉक स्क्रीन प्लेयर, जो विजेट से खुलता है।</string>
+    <string name="ambient_display_subtitle">पूरे कवर के ऊपर एक कॉम्पैक्ट लॉक स्क्रीन प्लेयर। लॉक किए फ़ोन पर संगीत बजते समय यह खुद खुलता है, या विजेट से खुलता है।</string>
     <string name="ambient_notifications">नोटिफ़िकेशन आइकन</string>
     <string name="ambient_notifications_subtitle">वैकल्पिक नोटिफ़िकेशन पहुंच से अन्य ऐप्स के नोटिफ़िकेशन आइकन एम्बिएंट प्लेयर के निचले भाग में दिखाई देते हैं। इसके बिना भी सब कुछ काम करता है।</string>
     <string name="island_gradient">ग्रेडिएंट</string>
-    <string name="island_gradient_subtitle">विस्तारित कार्ड पर ऑरोरा रंग, होम पृष्ठभूमि की तरह।</string>
+    <string name="island_gradient_subtitle">विस्तारित कार्ड पर कवर से एनिमेटेड ऑरोरा रंग। मिनी पिल AMOLED काला रहता है, और एनिमेशन कम करें ऑरोरा को स्थिर रखता है।</string>
     <string name="island_gradient_none">कोई नहीं</string>
     <string name="island_gradient_aurora">कवर ऑरोरा</string>
     <string name="island_gradient_lily">लिली</string>
@@ -2248,6 +2248,10 @@
     <string name="ambient_fullscreen_body">Android को आपकी अनुमति चाहिए ताकि लॉक किए गए फ़ोन पर संगीत चलते समय LilyBloom एम्बिएंट प्लेयर को स्वयं खोल सके। इसके बिना भी एम्बिएंट विजेट बटन से खुलता है।</string>
     <string name="ambient_fullscreen_open_settings">सेटिंग्स खोलें</string>
     <string name="ambient_fullscreen_missing">अभी अनुमति नहीं है। सिस्टम सेटिंग्स में अनुमति देने के लिए टैप करें।</string>
+    <string name="ambient_channel_description">साइलेंट अलर्ट जो संगीत बजते समय लॉक स्क्रीन पर एम्बिएंट प्लेयर खोलता है।</string>
+    <string name="ambient_alerts_title">एम्बिएंट नोटिफिकेशन</string>
+    <string name="ambient_alerts_missing">अभी अनुमति नहीं है। नोटिफिकेशन की अनुमति देने और इस चैनल को हाई पर सेट करने के लिए टैप करें।</string>
+    <string name="ambient_alerts_body">Android को नोटिफिकेशन की अनुमति चाहिए, «एम्बिएंट डिस्प्ले» चैनल हाई पर हो, तभी LilyBloom लॉक किए फ़ोन पर एम्बिएंट प्लेयर खुद खोल सकता है। यह साइलेंट रहता है। इसके बिना एम्बिएंट विजेट बटन से फिर भी खुलता है।</string>
     <string name="ambient_oem_xiaomi">Xiaomi पर, ऐप जानकारी, अन्य अनुमतियों में LilyBloom के लिए “लॉक स्क्रीन पर दिखाएं” और “पृष्ठभूमि में चलते समय पॉप-अप विंडो दिखाएं” की भी अनुमति दें।</string>
     <string name="ambient_oem_coloros">OPPO, realme और OnePlus पर, यदि एम्बिएंट न दिखे तो LilyBloom की ऐप जानकारी भी जांचें और उसे लॉक स्क्रीन पर दिखने की अनुमति दें।</string>
     <string name="ambient_oem_vivo">vivo और iQOO पर, यदि एम्बिएंट न दिखे तो ऐप जानकारी में LilyBloom के लिए “लॉक स्क्रीन पर दिखाएं” की भी अनुमति दें।</string>

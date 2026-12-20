@@ -2205,11 +2205,11 @@
     <string name="font_preview_sample">歌うすべての言葉を、一語ずつ</string>
     <string name="lyric_video_font_system_serif">システムセリフ</string>
     <string name="font_search_hint">フォントを検索</string>
-    <string name="ambient_display_subtitle">ウィジェットから開く、ジャケット全体の上に表示されるコンパクトなロック画面プレーヤーです。</string>
+    <string name="ambient_display_subtitle">ジャケット全体の上に表示されるコンパクトなロック画面プレーヤーです。ロックされたスマートフォンで音楽を再生中に自動で開くか、ウィジェットから開きます。</string>
     <string name="ambient_notifications">通知アイコン</string>
     <string name="ambient_notifications_subtitle">任意の通知アクセスを許可すると、アンビエントプレーヤーの下部に他のアプリの通知アイコンが表示されます。許可しなくてもすべての機能を利用できます。</string>
     <string name="island_gradient">グラデーション</string>
-    <string name="island_gradient_subtitle">ホームの背景のように、展開したカードに重なるオーロラカラー。</string>
+    <string name="island_gradient_subtitle">展開したカードに重なる、ジャケットからのアニメーションするオーロラカラー。ミニピルは AMOLED ブラックのままで、アニメーションを減らすとオーロラは静止します。</string>
     <string name="island_gradient_none">なし</string>
     <string name="island_gradient_aurora">ジャケットのオーロラ</string>
     <string name="island_gradient_lily">リリー</string>
@@ -2237,6 +2237,10 @@
     <string name="ambient_fullscreen_body">ロックされたスマートフォンで音楽が再生されているときに LilyBloom がアンビエントプレーヤーを自動で開くには、Android の許可が必要です。許可がなくても、アンビエント表示はウィジェットのボタンから開けます。</string>
     <string name="ambient_fullscreen_open_settings">設定を開く</string>
     <string name="ambient_fullscreen_missing">まだ許可されていません。タップしてシステム設定で許可してください。</string>
+    <string name="ambient_channel_description">音楽の再生中にロック画面の上にアンビエントプレーヤーを開く、無音のアラートです。</string>
+    <string name="ambient_alerts_title">アンビエント通知</string>
+    <string name="ambient_alerts_missing">まだ許可されていません。タップして通知を許可し、このチャンネルを「高」に設定してください。</string>
+    <string name="ambient_alerts_body">ロックされたスマートフォンで LilyBloom がアンビエントプレーヤーを自動で開くには、通知の許可と「アンビエント表示」チャンネルの「高」設定が Android に必要です。無音のままです。なくても、ウィジェットのボタンからアンビエントを開けます。</string>
     <string name="ambient_oem_xiaomi">Xiaomi では、アプリ情報の「その他の権限」で LilyBloom の「ロック画面に表示」と「バックグラウンドで実行中にポップアップウィンドウを表示」も許可してください。</string>
     <string name="ambient_oem_coloros">OPPO、realme、OnePlus では、アンビエント表示が表示されない場合、LilyBloom のアプリ情報も確認し、ロック画面への表示を許可してください。</string>
     <string name="ambient_oem_vivo">vivo と iQOO では、アンビエント表示が表示されない場合、アプリ情報で LilyBloom の「ロック画面に表示」も許可してください。</string>

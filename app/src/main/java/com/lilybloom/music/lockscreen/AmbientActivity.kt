@@ -2,6 +2,7 @@ package com.lilybloom.music.lockscreen
 
 import android.app.Activity
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -157,16 +158,38 @@ class AmbientActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Up and resumed: the alert that launched this screen has
+        // done its job, and no second one should stack behind it.
+        AmbientFullScreen.isShowing = true
+        AmbientFullScreen.cancel(this)
         handler.removeCallbacks(ticker)
         handler.post(ticker)
     }
 
     override fun onPause() {
+        AmbientFullScreen.isShowing = false
         handler.removeCallbacks(ticker)
         super.onPause()
     }
 
+    /**
+     * The manifest carries the full configChanges set (uiMode,
+     * density, font scale, locale and friends), so a dark-mode
+     * flip, a fold, or a font-size change while ambient is up
+     * neither recreates the screen nor drops it back to the lock
+     * screen. The layout is programmatic and the clock re-reads
+     * its format every tick; a refresh is all a change needs.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!isFinishing && !isDestroyed) {
+            refresh()
+            refreshNotifications()
+        }
+    }
+
     override fun onDestroy() {
+        AmbientFullScreen.isShowing = false
         MediaWidgetSnapshot.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         AmbientNotifications.prefs(this)
             .unregisterOnSharedPreferenceChangeListener(notificationsListener)

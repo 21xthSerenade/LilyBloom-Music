@@ -2268,11 +2268,11 @@
     <string name="font_preview_sample">Każde słowo, które śpiewasz, słowo po słowie</string>
     <string name="lyric_video_font_system_serif">Systemowa szeryfowa</string>
     <string name="font_search_hint">Szukaj czcionek</string>
-    <string name="ambient_display_subtitle">Kompaktowy odtwarzacz na ekran blokady na tle pełnej okładki, otwierany z widżetu.</string>
+    <string name="ambient_display_subtitle">Kompaktowy odtwarzacz na ekran blokady na tle pełnej okładki. Otwiera się sam podczas odtwarzania muzyki na zablokowanym telefonie lub z widżetu.</string>
     <string name="ambient_notifications">Ikony powiadomień</string>
     <string name="ambient_notifications_subtitle">Opcjonalny dostęp do powiadomień pokazuje ikony powiadomień innych aplikacji u dołu odtwarzacza ambient. Wszystko działa także bez niego.</string>
     <string name="island_gradient">Gradient</string>
-    <string name="island_gradient_subtitle">Kolory zorzy nad rozwiniętą kartą, jak tło ekranu Główna.</string>
+    <string name="island_gradient_subtitle">Animowane kolory zorzy z okładki nad rozwiniętą kartą. Mini pigułka pozostaje czarna AMOLED, a Ogranicz animacje utrzymuje zorzę w bezruchu.</string>
     <string name="island_gradient_none">Brak</string>
     <string name="island_gradient_aurora">Zorza okładki</string>
     <string name="island_gradient_lily">Lilia</string>
@@ -2300,6 +2300,10 @@
     <string name="ambient_fullscreen_body">Android potrzebuje Twojej zgody, zanim LilyBloom będzie mógł samodzielnie otworzyć odtwarzacz ambient, gdy muzyka gra na zablokowanym telefonie. Bez niej ambient nadal otwiera się z przycisku widżetu.</string>
     <string name="ambient_fullscreen_open_settings">Otwórz ustawienia</string>
     <string name="ambient_fullscreen_missing">Jeszcze niedozwolone. Dotknij, aby zezwolić w ustawieniach systemowych.</string>
+    <string name="ambient_channel_description">Cichy alert, który otwiera odtwarzacz ambient nad ekranem blokady podczas odtwarzania muzyki.</string>
+    <string name="ambient_alerts_title">Powiadomienia ambient</string>
+    <string name="ambient_alerts_missing">Jeszcze niedozwolone. Dotknij, aby zezwolić na powiadomienia i ustawić ten kanał na Wysoki.</string>
+    <string name="ambient_alerts_body">Android potrzebuje dozwolonych powiadomień, z kanałem „Wyświetlacz ambient” ustawionym na Wysoki, aby LilyBloom mógł sam otworzyć odtwarzacz ambient na zablokowanym telefonie. Pozostaje cichy. Bez niego ambient nadal otwiera się z przycisku widżetu.</string>
     <string name="ambient_oem_xiaomi">Na Xiaomi zezwól także na „Wyświetlaj na ekranie blokady” i „Wyświetlaj wyskakujące okna podczas działania w tle” dla LilyBloom w sekcji Informacje o aplikacji, Inne uprawnienia.</string>
     <string name="ambient_oem_coloros">Na OPPO, realme i OnePlus sprawdź także Informacje o aplikacji LilyBloom i zezwól na wyświetlanie na ekranie blokady, jeśli ambient się nie pojawia.</string>
     <string name="ambient_oem_vivo">Na vivo i iQOO zezwól także na „Wyświetlaj na ekranie blokady” dla LilyBloom w Informacjach o aplikacji, jeśli ambient się nie pojawia.</string>

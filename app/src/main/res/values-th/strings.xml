@@ -2193,11 +2193,11 @@
     <string name="font_preview_sample">ทุกคำที่คุณร้อง ทีละคำ</string>
     <string name="lyric_video_font_system_serif">เซริฟของระบบ</string>
     <string name="font_search_hint">ค้นหาฟอนต์</string>
-    <string name="ambient_display_subtitle">เครื่องเล่นหน้าจอล็อกขนาดกะทัดรัดเหนือปกเต็ม เปิดจากวิดเจ็ต</string>
+    <string name="ambient_display_subtitle">เครื่องเล่นหน้าจอล็อกขนาดกะทัดรัดเหนือปกเต็ม เปิดเองขณะเพลงเล่นบนโทรศัพท์ที่ล็อกอยู่ หรือจากวิดเจ็ต</string>
     <string name="ambient_notifications">ไอคอนการแจ้งเตือน</string>
     <string name="ambient_notifications_subtitle">การเข้าถึงการแจ้งเตือนซึ่งเป็นตัวเลือกจะแสดงไอคอนการแจ้งเตือนของแอปอื่นที่ด้านล่างของเครื่องเล่นแอมเบียนต์ ทุกอย่างทำงานได้แม้ไม่มีการเข้าถึงนี้</string>
     <string name="island_gradient">ไล่ระดับสี</string>
-    <string name="island_gradient_subtitle">สีออโรราเหนือการ์ดที่ขยายออก เหมือนพื้นหลังหน้าแรก</string>
+    <string name="island_gradient_subtitle">สีออโรราเคลื่อนไหวจากปกเหนือการ์ดที่ขยายออก เม็ดยาเล็กยังคงเป็นสีดำ AMOLED และการลดภาพเคลื่อนไหวทำให้ออโรรานิ่งอยู่</string>
     <string name="island_gradient_none">ไม่มี</string>
     <string name="island_gradient_aurora">ออโรราจากปก</string>
     <string name="island_gradient_lily">ลิลลี่</string>
@@ -2225,6 +2225,10 @@
     <string name="ambient_fullscreen_body">Android ต้องการอนุญาตจากคุณก่อนที่ LilyBloom จะเปิดเครื่องเล่นแอมเบียนต์เองได้ขณะที่เพลงเล่นอยู่บนโทรศัพท์ที่ล็อกอยู่ หากไม่มีอนุญาต แอมเบียนต์ยังคงเปิดได้จากปุ่มวิดเจ็ต</string>
     <string name="ambient_fullscreen_open_settings">เปิดการตั้งค่า</string>
     <string name="ambient_fullscreen_missing">ยังไม่อนุญาต แตะเพื่ออนุญาตในการตั้งค่าระบบ</string>
+    <string name="ambient_channel_description">การแจ้งเตือนแบบเงียบที่เปิดเครื่องเล่นแอมเบียนต์เหนือหน้าจอล็อกขณะเพลงกำลังเล่น</string>
+    <string name="ambient_alerts_title">การแจ้งเตือนแอมเบียนต์</string>
+    <string name="ambient_alerts_missing">ยังไม่อนุญาต แตะเพื่ออนุญาตการแจ้งเตือนและตั้งค่าช่องนี้เป็นสูง</string>
+    <string name="ambient_alerts_body">Android ต้องการการแจ้งเตือนที่อนุญาต โดยช่อง «จอแสดงผลแอมเบียนต์» ตั้งเป็นสูง เพื่อให้ LilyBloom เปิดเครื่องเล่นแอมเบียนต์เองบนโทรศัพท์ที่ล็อกอยู่ มันจะเงียบอยู่ หากไม่มี แอมเบียนต์ยังเปิดจากปุ่มวิดเจ็ตได้</string>
     <string name="ambient_oem_xiaomi">บน Xiaomi โปรดอนุญาต “แสดงบนหน้าจอล็อก” และ “แสดงหน้าต่างป๊อปอัปขณะทำงานในพื้นหลัง” สำหรับ LilyBloom ในข้อมูลแอป สิทธิ์อื่นๆ ด้วย</string>
     <string name="ambient_oem_coloros">บน OPPO, realme และ OnePlus หากแอมเบียนต์ไม่ปรากฏ โปรดตรวจสอบข้อมูลแอปของ LilyBloom และอนุญาตให้แสดงบนหน้าจอล็อกด้วย</string>
     <string name="ambient_oem_vivo">บน vivo และ iQOO หากแอมเบียนต์ไม่ปรากฏ โปรดอนุญาต “แสดงบนหน้าจอล็อก” สำหรับ LilyBloom ในข้อมูลแอปด้วย</string>

@@ -1765,15 +1765,21 @@ class PlaybackService : MediaLibraryService() {
             ),
         )
         // Locking the phone mid-song posts no new notification, so
-        // nothing would carry the ambient full-screen intent until
-        // the next track. The screen going off is that moment: the
-        // same notification is re-posted with the intent on it.
-        // Unlocking resets the once-per-lock de-duplication.
+        // nothing would launch ambient until the next track. The
+        // screen going off, and waking back to the keyguard, are
+        // those moments: the ambient notification is cancelled and
+        // re-posted so the system launches its full-screen intent.
+        // Unlocking takes it down and resets the once-per-lock
+        // de-duplication. The media notification is never touched.
+        if (com.lilybloom.music.lockscreen.AmbientPreferences.isEnabled(this)) {
+            AmbientFullScreen.ensureChannel(this)
+        }
         androidx.core.content.ContextCompat.registerReceiver(
             this,
             ambientScreenReceiver,
             android.content.IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -2779,51 +2785,37 @@ class PlaybackService : MediaLibraryService() {
         override fun onReceive(context: Context, intent: Intent) = refreshCarConnection()
     }
 
-    // ---- ambient lock screen, through this service's notification ----
-
-    /**
-     * The last media notification Media3 built, kept so the screen
-     * going off can re-post the very same notification — same id,
-     * same card — with the ambient full-screen intent attached.
-     * Never a second notification beside the playback one.
-     */
-    @Volatile private var lastMediaNotification: MediaNotification? = null
+    // ---- ambient lock screen, on its own notification ----
 
     /**
      * The track ambient was last auto-opened for in this lock. The
-     * notification is rebuilt on every state change, and attaching
-     * the intent every time would relaunch ambient over a listener
-     * who just tapped it away; once per track per lock is the whole
-     * ask. Unlocking, or the phone coming back to hand, clears it.
+     * media notification is rebuilt on every state change, and
+     * posting the ambient notification on every rebuild would
+     * relaunch ambient over a listener who just tapped it away;
+     * once per track per lock is the whole ask. Unlocking, pausing
+     * or the phone coming back to hand clears it, so the next lock
+     * or the next press of play can open ambient again.
      */
     @Volatile private var ambientFiredFor: String? = null
 
     private val ambientScreenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_USER_PRESENT -> ambientFiredFor = null
-                Intent.ACTION_SCREEN_OFF -> {
-                    val posted = lastMediaNotification ?: return
-                    val playing = player?.playWhenReady == true
-                    // The keyguard may not be up yet in the instant
-                    // the screen goes off (a lock delay, Smart Lock),
-                    // and AmbientFullScreen.attach insists on it.
-                    // Screen off is itself one of the two states a
-                    // full-screen intent launches in, so attach
-                    // directly here under the same other conditions.
-                    if (!playing) return
-                    if (!com.lilybloom.music.lockscreen.AmbientPreferences.isEnabled(context)) return
-                    if (!AmbientFullScreen.canUse(context)) return
-                    val track = player?.currentMediaItem?.mediaId ?: return
-                    if (ambientFiredFor == track) return
-                    ambientFiredFor = track
-                    posted.notification.fullScreenIntent =
-                        AmbientFullScreen.pendingIntent(context)
-                    posted.notification.visibility =
-                        android.app.Notification.VISIBILITY_PUBLIC
-                    runCatching {
-                        context.getSystemService(android.app.NotificationManager::class.java)
-                            ?.notify(posted.notificationId, posted.notification)
+                Intent.ACTION_USER_PRESENT -> {
+                    ambientFiredFor = null
+                    AmbientFullScreen.cancel(context)
+                }
+                // Screen off is itself one of the two states a
+                // full-screen intent launches in, keyguard or not
+                // (a lock delay, Smart Lock). Waking to the keyguard
+                // is the other: the lock the listener just made,
+                // seen from the other side. Both cancel and re-post
+                // the separate ambient notification; neither touches
+                // the ongoing media card.
+                Intent.ACTION_SCREEN_OFF -> postAmbient(context, screenOff = true)
+                Intent.ACTION_SCREEN_ON -> {
+                    if (AmbientFullScreen.isLocked(context)) {
+                        postAmbient(context, screenOff = false)
                     }
                 }
             }
@@ -2831,11 +2823,49 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Media3's provider, wrapped so every notification it builds —
-     * the first post and the artwork-loaded repost through the
-     * callback alike — passes one place where the ambient
-     * full-screen intent is attached when the phone is locked and
-     * music is playing. Everything else is the delegate's, untouched.
+     * Posts the ambient notification when every condition holds:
+     * ambient on, music playing (playWhenReady, so a headset press
+     * still buffering counts), and the phone locked or its screen
+     * off. Ambient already up is left alone and counts as fired, so
+     * the power button is never fought. Once per track per lock.
+     */
+    private fun postAmbient(
+        context: Context,
+        screenOff: Boolean,
+        current: androidx.media3.common.Player? = player,
+    ) {
+        current ?: return
+        // playWhenReady, not isPlaying: a headset press spends a
+        // moment preparing or buffering, and that press is when
+        // ambient should appear.
+        val playing = current.playWhenReady &&
+            current.playbackState != androidx.media3.common.Player.STATE_ENDED
+        if (!playing) return
+        if (!screenOff && !AmbientFullScreen.isLocked(context)) return
+        val track = current.currentMediaItem?.mediaId ?: return
+        if (ambientFiredFor == track) return
+        if (AmbientFullScreen.isShowing) {
+            ambientFiredFor = track
+            return
+        }
+        val metadata = current.currentMediaItem?.mediaMetadata
+        if (AmbientFullScreen.post(
+                context,
+                metadata?.title?.toString(),
+                metadata?.artist?.toString(),
+            )
+        ) {
+            ambientFiredFor = track
+        }
+    }
+
+    /**
+     * Media3's provider, wrapped only as a clock: every media
+     * notification it builds marks a playback state change, which
+     * is when ambient may need to appear (play pressed on a headset
+     * while locked) or stand down (pause, unlock). The media
+     * notification itself is the delegate's, untouched — no
+     * full-screen intent is ever attached to the ongoing card.
      */
     private fun ambientNotificationProvider(
         delegate: DefaultMediaNotificationProvider,
@@ -2851,10 +2881,10 @@ class PlaybackService : MediaLibraryService() {
                 mediaButtonPreferences,
                 actionFactory,
             ) { changed ->
-                attachAmbient(session, changed)
+                onMediaNotificationBuilt(session)
                 onNotificationChangedCallback.onNotificationChanged(changed)
             }
-            attachAmbient(session, created)
+            onMediaNotificationBuilt(session)
             return created
         }
 
@@ -2870,49 +2900,51 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Attaches the ambient intent to [mediaNotification] under
-     * [AmbientFullScreen]'s conditions, once per track per lock.
-     * playWhenReady rather than isPlaying: pressing play on a headset
-     * or the lock-screen card spends a moment buffering with
-     * isPlaying still false, and that press is exactly when ambient
-     * should appear. A notification built unlocked or paused clears
-     * the de-duplication, so the next lock can open ambient again.
+     * A media notification was built: playing on the locked phone
+     * posts the separate ambient notification, anything else takes
+     * it down and clears the de-duplication so the next press of
+     * play or the next lock opens ambient again.
      */
-    private fun attachAmbient(session: MediaSession, mediaNotification: MediaNotification) {
-        lastMediaNotification = mediaNotification
+    private fun onMediaNotificationBuilt(session: MediaSession) {
         val sessionPlayer = session.player
         val playing = sessionPlayer.playWhenReady &&
             sessionPlayer.playbackState != androidx.media3.common.Player.STATE_ENDED
-        if (!playing || !AmbientFullScreen.isLocked(this)) {
+        // Screen off counts beside locked: a lock delay or Smart
+        // Lock leaves the keyguard down for a beat after SCREEN_OFF
+        // posted ambient, and an artwork rebuild in that beat must
+        // not cancel the alert before the system launches it.
+        val ambientState = AmbientFullScreen.isLocked(this) ||
+            !AmbientFullScreen.isScreenOn(this)
+        if (!playing || !ambientState) {
             ambientFiredFor = null
+            AmbientFullScreen.cancel(this)
             return
         }
-        val track = sessionPlayer.currentMediaItem?.mediaId ?: return
-        if (ambientFiredFor == track) return
-        if (AmbientFullScreen.attach(this, mediaNotification.notification, playing)) {
-            ambientFiredFor = track
-        }
+        postAmbient(
+            this,
+            screenOff = !AmbientFullScreen.isScreenOn(this),
+            current = sessionPlayer,
+        )
     }
 
     /**
      * The playback channel, created here before Media3's provider
-     * can create it at IMPORTANCE_LOW. A low-importance notification
-     * never launches its full-screen intent, so ambient could not
-     * appear however the rest was wired; DEFAULT with no sound and
-     * no vibration launches it on the locked phone and still never
-     * heads-up over whatever the listener is doing unlocked. A new
-     * channel id because importance cannot be raised on a channel
-     * that already exists — the old one is removed so Settings does
-     * not carry two "Now playing" rows. A listener who lowers this
-     * channel in system settings turns the automatic appearance off
-     * with it; the widget button still opens ambient.
+     * can create it. Quiet again: the ambient full-screen intent
+     * used to ride on this card, which meant raising the whole
+     * playback channel so the system would launch it. Ambient now
+     * has its own high, silent channel (see AmbientFullScreen), so
+     * the ongoing media card returns to IMPORTANCE_LOW — present on
+     * the lock screen, never a heads-up. A new channel id because
+     * importance cannot be lowered on a channel that already exists
+     * either; the old ones are removed so Settings does not carry
+     * two "Now playing" rows.
      */
     private fun ensurePlaybackChannel() {
         val manager = getSystemService(android.app.NotificationManager::class.java) ?: return
         val channel = android.app.NotificationChannel(
             CHANNEL_ID,
             getString(R.string.playback_channel_name),
-            android.app.NotificationManager.IMPORTANCE_DEFAULT,
+            android.app.NotificationManager.IMPORTANCE_LOW,
         ).apply {
             setSound(null, null)
             enableVibration(false)
@@ -2921,6 +2953,7 @@ class PlaybackService : MediaLibraryService() {
         }
         runCatching { manager.createNotificationChannel(channel) }
         runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID_V2) }
     }
 
     private fun refreshCarConnection() {
@@ -9543,6 +9576,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(carConnectionReceiver) }
         runCatching { unregisterReceiver(ambientScreenReceiver) }
+        AmbientFullScreen.cancel(this)
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null
@@ -12167,10 +12201,11 @@ class PlaybackService : MediaLibraryService() {
         /** Length of a FLAC STREAMINFO block, which the format fixes at 34 bytes. */
         const val STREAM_INFO_BYTES = 34
 
-        // v2: created at IMPORTANCE_DEFAULT so the ambient
-        // full-screen intent can launch; see ensurePlaybackChannel.
-        const val CHANNEL_ID = "lilybloom_playback_v2"
+        // v3: back to IMPORTANCE_LOW now that ambient carries its
+        // own full-screen intent; see ensurePlaybackChannel.
+        const val CHANNEL_ID = "lilybloom_playback_v3"
         const val LEGACY_CHANNEL_ID = "lilybloom_playback"
+        const val LEGACY_CHANNEL_ID_V2 = "lilybloom_playback_v2"
         const val SESSION_ID = "LilyBloomPlayback"
 
         /** How often played-seconds are sampled off the player. */

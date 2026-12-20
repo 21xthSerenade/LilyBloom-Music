@@ -2260,11 +2260,11 @@
     <string name="font_preview_sample">Каждое слово, которое вы поёте, слово за словом</string>
     <string name="lyric_video_font_system_serif">Системный с засечками</string>
     <string name="font_search_hint">Поиск шрифтов</string>
-    <string name="ambient_display_subtitle">Компактный плеер для экрана блокировки поверх полной обложки, открываемый из виджета.</string>
+    <string name="ambient_display_subtitle">Компактный плеер для экрана блокировки поверх полной обложки. Он открывается сам во время воспроизведения музыки на заблокированном телефоне или из виджета.</string>
     <string name="ambient_notifications">Значки уведомлений</string>
     <string name="ambient_notifications_subtitle">Необязательный доступ к уведомлениям показывает значки уведомлений других приложений в нижней части фонового плеера. Всё работает и без него.</string>
     <string name="island_gradient">Градиент</string>
-    <string name="island_gradient_subtitle">Цвета полярного сияния поверх развёрнутой карточки, как фон экрана «Главная».</string>
+    <string name="island_gradient_subtitle">Анимированные цвета полярного сияния с обложки поверх развёрнутой карточки. Мини-пилюля остаётся чёрной AMOLED, а «Уменьшение анимации» удерживает сияние неподвижным.</string>
     <string name="island_gradient_none">Нет</string>
     <string name="island_gradient_aurora">Сияние обложки</string>
     <string name="island_gradient_lily">Лилия</string>
@@ -2292,6 +2292,10 @@
     <string name="ambient_fullscreen_body">Android требуется ваше разрешение, прежде чем LilyBloom сможет сам открывать фоновый плеер, пока музыка играет на заблокированном телефоне. Без него фоновый режим по-прежнему открывается кнопкой виджета.</string>
     <string name="ambient_fullscreen_open_settings">Открыть настройки</string>
     <string name="ambient_fullscreen_missing">Пока не разрешено. Нажмите, чтобы разрешить в системных настройках.</string>
+    <string name="ambient_channel_description">Тихое оповещение, которое открывает ambient-плеер поверх экрана блокировки во время воспроизведения музыки.</string>
+    <string name="ambient_alerts_title">Оповещения ambient</string>
+    <string name="ambient_alerts_missing">Пока не разрешено. Нажмите, чтобы разрешить оповещения и установить этот канал на «Высокий».</string>
+    <string name="ambient_alerts_body">Android нужны разрешённые оповещения с каналом «Ambient-дисплей», установленным на «Высокий», чтобы LilyBloom сам открывал ambient-плеер на заблокированном телефоне. Он остаётся тихим. Без этого ambient всё равно открывается с кнопки виджета.</string>
     <string name="ambient_oem_xiaomi">На Xiaomi также разрешите для LilyBloom «Показывать на экране блокировки» и «Показывать всплывающие окна при работе в фоновом режиме» в разделе «О приложении», «Другие разрешения».</string>
     <string name="ambient_oem_coloros">На OPPO, realme и OnePlus также проверьте раздел «О приложении» для LilyBloom и разрешите отображение на экране блокировки, если фоновый режим не появляется.</string>
     <string name="ambient_oem_vivo">На vivo и iQOO также разрешите «Показывать на экране блокировки» для LilyBloom в разделе «О приложении», если фоновый режим не появляется.</string>

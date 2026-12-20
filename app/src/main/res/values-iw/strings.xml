@@ -2226,11 +2226,11 @@
     <string name="font_preview_sample">כל מילה שאתם שרים, מילה אחר מילה</string>
     <string name="lyric_video_font_system_serif">סריף של המערכת</string>
     <string name="font_search_hint">חיפוש גופנים</string>
-    <string name="ambient_display_subtitle">נגן קומפקטי למסך הנעילה מעל העטיפה המלאה, הנפתח מווידג׳ט.</string>
+    <string name="ambient_display_subtitle">נגן קומפקטי למסך הנעילה מעל העטיפה המלאה. הוא נפתח בעצמו בזמן שמוזיקה מתנגנת בטלפון הנעול, או מווידג׳ט.</string>
     <string name="ambient_notifications">סמלי התראות</string>
     <string name="ambient_notifications_subtitle">גישה אופציונלית להתראות מציגה את סמלי ההתראות של אפליקציות אחרות בתחתית הנגן הסביבתי. הכול פועל גם בלעדיה.</string>
     <string name="island_gradient">מעבר צבע</string>
-    <string name="island_gradient_subtitle">צבעי זוהר מעל הכרטיס המורחב, כמו רקע הבית.</string>
+    <string name="island_gradient_subtitle">צבעי זוהר מונפשים מהעטיפה מעל הכרטיס המורחב. הגלולה המיני נשארת שחורה AMOLED, והפחתת אנימציה שומרת את הזוהר דומם.</string>
     <string name="island_gradient_none">ללא</string>
     <string name="island_gradient_aurora">זוהר העטיפה</string>
     <string name="island_gradient_lily">שושן</string>
@@ -2258,6 +2258,10 @@
     <string name="ambient_fullscreen_body">Android זקוק לאישור שלך לפני ש-LilyBloom יוכל לפתוח בעצמו את נגן האווירה בזמן שהמוזיקה מתנגנת בטלפון הנעול. בלעדיו, תצוגת האווירה עדיין נפתחת מכפתור ווידג׳ט.</string>
     <string name="ambient_fullscreen_open_settings">פתיחת הגדרות</string>
     <string name="ambient_fullscreen_missing">עדיין לא אושר. יש להקיש כדי לאשר בהגדרות המערכת.</string>
+    <string name="ambient_channel_description">התראה שקטה הפותחת את נגן האמביינט מעל מסך הנעילה בזמן שמוזיקה מתנגנת.</string>
+    <string name="ambient_alerts_title">התראות אמביינט</string>
+    <string name="ambient_alerts_missing">עדיין לא אושר. יש להקיש כדי לאשר התראות ולהגדיר ערוץ זה לגבוה.</string>
+    <string name="ambient_alerts_body">Android זקוק להתראות מאושרות, עם ערוץ «תצוגת אמביינט» מוגדר לגבוה, כדי ש-LilyBloom יוכל לפתוח את נגן האמביינט בעצמו בטלפון הנעול. הוא נשאר שקט. בלעדיו, האמביינט עדיין נפתח מכפתור ווידג׳ט.</string>
     <string name="ambient_oem_xiaomi">ב-Xiaomi, יש לאשר גם את „הצגה במסך הנעילה” ואת „הצגת חלונות קופצים בזמן ריצה ברקע” עבור LilyBloom, בפרטי האפליקציה, הרשאות אחרות.</string>
     <string name="ambient_oem_coloros">ב-OPPO, ב-realme וב-OnePlus, יש לבדוק גם את פרטי האפליקציה של LilyBloom ולאשר לה להופיע במסך הנעילה אם תצוגת האווירה אינה מופיעה.</string>
     <string name="ambient_oem_vivo">ב-vivo וב-iQOO, יש לאשר גם את „הצגה במסך הנעילה” עבור LilyBloom בפרטי האפליקציה אם תצוגת האווירה אינה מופיעה.</string>

@@ -2216,11 +2216,11 @@
     <string name="font_preview_sample">Jedes Wort, das Sie singen, Wort für Wort</string>
     <string name="lyric_video_font_system_serif">System Serif</string>
     <string name="font_search_hint">Schriftarten suchen</string>
-    <string name="ambient_display_subtitle">Ein kompakter Sperrbildschirm-Player über dem vollständigen Cover, geöffnet über ein Widget.</string>
+    <string name="ambient_display_subtitle">Ein kompakter Sperrbildschirm-Player über dem vollständigen Cover. Er öffnet sich von selbst, während Musik auf dem gesperrten Handy spielt, oder über ein Widget.</string>
     <string name="ambient_notifications">Benachrichtigungssymbole</string>
     <string name="ambient_notifications_subtitle">Der optionale Benachrichtigungszugriff zeigt die Benachrichtigungssymbole anderer Apps am unteren Rand des Ambient-Players. Alles funktioniert auch ohne ihn.</string>
     <string name="island_gradient">Farbverlauf</string>
-    <string name="island_gradient_subtitle">Aurora-Farben über der erweiterten Karte, wie der Start-Hintergrund.</string>
+    <string name="island_gradient_subtitle">Animierte Aurora-Farben aus dem Cover über der erweiterten Karte. Die Mini-Pille bleibt AMOLED-Schwarz, und „Animation reduzieren“ hält die Aurora still.</string>
     <string name="island_gradient_none">Keine</string>
     <string name="island_gradient_aurora">Cover-Aurora</string>
     <string name="island_gradient_lily">Lilie</string>
@@ -2248,6 +2248,10 @@
     <string name="ambient_fullscreen_body">Android benötigt Ihre Erlaubnis, damit LilyBloom den Ambient-Player selbst öffnen kann, während Musik auf dem gesperrten Telefon spielt. Ohne sie lässt sich Ambient weiterhin über eine Widget-Schaltfläche öffnen.</string>
     <string name="ambient_fullscreen_open_settings">Einstellungen öffnen</string>
     <string name="ambient_fullscreen_missing">Noch nicht erlaubt. Tippen Sie, um es in den Systemeinstellungen zu erlauben.</string>
+    <string name="ambient_channel_description">Stiller Hinweis, der den Ambient-Player über dem Sperrbildschirm öffnet, während Musik spielt.</string>
+    <string name="ambient_alerts_title">Ambient-Benachrichtigungen</string>
+    <string name="ambient_alerts_missing">Noch nicht erlaubt. Tippen Sie, um Benachrichtigungen zu erlauben und diesen Kanal auf Hoch zu stellen.</string>
+    <string name="ambient_alerts_body">Android braucht erlaubte Benachrichtigungen mit dem Kanal „Ambient-Anzeige“ auf Hoch, damit LilyBloom den Ambient-Player auf dem gesperrten Handy von selbst öffnen kann. Er bleibt still. Ohne ihn öffnet sich Ambient weiterhin über eine Widget-Schaltfläche.</string>
     <string name="ambient_oem_xiaomi">Erlauben Sie bei Xiaomi außerdem „Auf dem Sperrbildschirm anzeigen“ und „Pop-up-Fenster im Hintergrund anzeigen“ für LilyBloom unter App-Info, Weitere Berechtigungen.</string>
     <string name="ambient_oem_coloros">Prüfen Sie bei OPPO, realme und OnePlus außerdem die App-Info von LilyBloom und erlauben Sie die Anzeige auf dem Sperrbildschirm, falls Ambient nicht erscheint.</string>
     <string name="ambient_oem_vivo">Erlauben Sie bei vivo und iQOO außerdem „Auf dem Sperrbildschirm anzeigen“ für LilyBloom in der App-Info, falls Ambient nicht erscheint.</string>

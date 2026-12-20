@@ -13,8 +13,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
       The ambient lock-screen player appearing by itself while music
-      plays on a locked phone rides on a full-screen intent on the
-      playback notification. From Android 14 this is no longer
+      plays on a locked phone rides on a full-screen intent on its
+      own silent, high-importance notification, separate from the
+      ongoing playback card. From Android 14 this is no longer
       granted at install outside calling and alarm apps: the listener
       allows it per app on the system screen Settings routes to, and
       refusing it only costs the automatic appearance — the widget
@@ -763,18 +764,22 @@
 
         <!--
           The ambient lock-screen player, opened from a widget's ambient
-          button, or by itself through the playback notification's
-          full-screen intent while music plays on a locked phone.
-          Shown over the lock screen and waking the panel, kept out of
-          recents, and not exported: this app's own PendingIntents are
-          the only doors. Keeping the screen on while playing is a
-          window flag, and the notification icons at its foot ride on
-          the optional notification access the island already offers.
+          button, or by itself through its own notification's
+          full-screen intent while music plays on a locked phone —
+          never the ongoing media card. Shown over the lock screen
+          and waking the panel, kept out of recents, and not
+          exported: this app's own PendingIntents are the only doors.
+          The full configChanges set keeps a uiMode flip, a fold, a
+          density or font-scale change from recreating the screen
+          and dropping the listener back to the lock screen.
+          Keeping the screen on while playing is a window flag, and
+          the notification icons at its foot ride on the optional
+          notification access the island already offers.
           See AmbientActivity and AmbientFullScreen.
         -->
         <activity
             android:name=".lockscreen.AmbientActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|locale|layoutDirection|touchscreen|navigation"
             android:excludeFromRecents="true"
             android:exported="false"
             android:label="@string/always_on"

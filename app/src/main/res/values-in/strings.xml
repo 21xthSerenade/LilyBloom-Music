@@ -2187,11 +2187,11 @@
     <string name="font_preview_sample">Setiap kata yang kaunyanyikan, kata demi kata</string>
     <string name="lyric_video_font_system_serif">Serif sistem</string>
     <string name="font_search_hint">Cari font</string>
-    <string name="ambient_display_subtitle">Pemutar ringkas layar kunci di atas karya seni penuh, dibuka dari widget.</string>
+    <string name="ambient_display_subtitle">Pemutar ringkas layar kunci di atas karya seni penuh. Terbuka sendiri saat musik diputar di ponsel terkunci, atau dari widget.</string>
     <string name="ambient_notifications">Ikon notifikasi</string>
     <string name="ambient_notifications_subtitle">Akses notifikasi opsional menampilkan ikon notifikasi aplikasi lain di bagian bawah pemutar ambient. Semuanya tetap berjalan tanpanya.</string>
     <string name="island_gradient">Gradien</string>
-    <string name="island_gradient_subtitle">Warna aurora di atas kartu yang diperluas, seperti latar Beranda.</string>
+    <string name="island_gradient_subtitle">Warna aurora beranimasi dari karya seni di atas kartu yang diperluas. Pil mini tetap hitam AMOLED, dan Kurangi animasi membuat aurora tetap diam.</string>
     <string name="island_gradient_none">Tidak ada</string>
     <string name="island_gradient_aurora">Aurora karya seni</string>
     <string name="island_gradient_lily">Lili</string>
@@ -2219,6 +2219,10 @@
     <string name="ambient_fullscreen_body">Android memerlukan izin Anda sebelum LilyBloom dapat membuka pemutar ambient dengan sendirinya saat musik diputar di ponsel yang terkunci. Tanpa izin itu, ambient tetap dapat dibuka dari tombol widget.</string>
     <string name="ambient_fullscreen_open_settings">Buka pengaturan</string>
     <string name="ambient_fullscreen_missing">Belum diizinkan. Ketuk untuk mengizinkannya di pengaturan sistem.</string>
+    <string name="ambient_channel_description">Peringatan senyap yang membuka pemutar ambient di atas layar kunci saat musik diputar.</string>
+    <string name="ambient_alerts_title">Notifikasi ambient</string>
+    <string name="ambient_alerts_missing">Belum diizinkan. Ketuk untuk mengizinkan notifikasi dan mengatur saluran ini ke Tinggi.</string>
+    <string name="ambient_alerts_body">Android memerlukan notifikasi yang diizinkan, dengan saluran «Tampilan ambient» diatur ke Tinggi, agar LilyBloom dapat membuka pemutar ambient sendiri di ponsel terkunci. Tetap senyap. Tanpanya, ambient tetap terbuka dari tombol widget.</string>
     <string name="ambient_oem_xiaomi">Di Xiaomi, izinkan juga “Tampilkan di Layar kunci” dan “Tampilkan jendela pop-up saat berjalan di latar belakang” untuk LilyBloom, di Info aplikasi, Izin lainnya.</string>
     <string name="ambient_oem_coloros">Di OPPO, realme, dan OnePlus, periksa juga Info aplikasi LilyBloom dan izinkan aplikasi menampilkannya di layar kunci jika ambient tidak muncul.</string>
     <string name="ambient_oem_vivo">Di vivo dan iQOO, izinkan juga “Tampilkan di layar kunci” untuk LilyBloom di Info aplikasi jika ambient tidak muncul.</string>

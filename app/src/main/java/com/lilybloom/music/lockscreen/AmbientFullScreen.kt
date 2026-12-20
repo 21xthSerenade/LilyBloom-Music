@@ -2,13 +2,16 @@ package com.lilybloom.music.lockscreen
 
 import android.app.KeyguardManager
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.NotificationCompat
 import com.lilybloom.music.R
 
 /**
@@ -21,21 +24,43 @@ import com.lilybloom.music.R
  * it. The platform's one door for that is a full-screen intent on a
  * notification: while the device is locked or the screen is off, the
  * system launches the intent instead of merely posting the
- * notification. The playback service attaches it to the media
- * notification it already posts (see PlaybackService), only while
- * ambient is on, something is playing, and the keyguard is up — the
- * same notification, no second one, and nothing at all while the
- * phone is unlocked in the listener's hand.
+ * notification.
+ *
+ * That intent rides on its own notification, never on the media
+ * notification. The media card is the ongoing playback surface and
+ * stays on its quiet channel; borrowing it for ambient meant raising
+ * the whole playback channel, mutating a notification Media3 owns,
+ * and re-posting the same card hoping the system treated the update
+ * as a fresh alert. The ambient notification is separate in every
+ * way that matters: its own channel at IMPORTANCE_HIGH (a
+ * full-screen intent on anything quieter is not launched), silent —
+ * no sound, no vibration, no badge — category alarm, the one
+ * category beside calls the platform still launches full-screen,
+ * and not ongoing, so it can be swiped away and times out on its
+ * own. It is posted only while music plays on a locked phone or
+ * with the screen off, and cancelled on unlock, pause and stop, so
+ * in the hand it never heads-up over anything.
+ *
+ * A notification that is merely updated does not launch its
+ * full-screen intent again. Locking the phone posts no new
+ * notification by itself, so the playback service cancels and
+ * re-posts this one on SCREEN_OFF and on waking to the keyguard:
+ * cancel plus a fresh post is a new alert, and the system launches
+ * it. Once per track per lock, so tapping ambient away is respected
+ * until the next track, the next lock, or the next press of play.
  *
  * Android 14 took the permission back: `USE_FULL_SCREEN_INTENT` is no
  * longer granted at install outside calling and alarm apps, and the
  * listener has to allow it on a system screen
  * ([Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT]). [canUse] is
- * that check; Settings explains it in a popup when the ambient
- * switch is turned on without it, and routes there. Refusing costs
- * only the automatic appearance — the widget button still opens the
- * player, and playback and the media card are untouched either way.
- * It is an extra, never a gate.
+ * that check, and [alertsAllowed] is the matching notification
+ * check — notifications allowed and this channel still at High,
+ * because a listener who lowered it has turned the automatic
+ * appearance off. Settings shows both states and explains either
+ * one in a popup when the ambient switch is turned on without it.
+ * Refusing costs only the automatic appearance — the widget button
+ * still opens the player, and playback and the media card are
+ * untouched either way. It is an extra, never a gate.
  *
  * Some OEM lock screens add a second, per-app switch of their own
  * ("Show on Lock screen" and friends) that no API can read.
@@ -44,6 +69,22 @@ import com.lilybloom.music.R
  * not recognised it says where such a switch usually lives.
  */
 object AmbientFullScreen {
+
+    /** The ambient channel: high importance, silent. See [ensureChannel]. */
+    const val CHANNEL_ID = "lilybloom_ambient_v1"
+
+    /** The ambient notification's own id, never the media card's. */
+    const val NOTIFICATION_ID = 0xA11C
+
+    /**
+     * True while [AmbientActivity] is resumed. Posting a full-screen
+     * intent over a player that is already up would only stack a
+     * second alert in the shade for the same screen, and re-posting
+     * on SCREEN_OFF while it is up would fight a listener who just
+     * pressed the power button. The activity sets and clears it.
+     */
+    @Volatile
+    var isShowing: Boolean = false
 
     /**
      * Whether the system will honour a full-screen intent from this
@@ -70,7 +111,60 @@ object AmbientFullScreen {
         )
     }
 
-    /** Whether the keyguard is up — the only state ambient auto-appears in. */
+    /**
+     * Creates the ambient channel at IMPORTANCE_HIGH and silent.
+     * Creating a channel that already exists changes nothing the
+     * listener set in system settings — importance included — so
+     * calling this on every post is safe and never raises a channel
+     * the listener deliberately lowered.
+     */
+    fun ensureChannel(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.ambient_display),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = context.getString(R.string.ambient_channel_description)
+            setSound(null, null)
+            enableVibration(false)
+            enableLights(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        runCatching { manager.createNotificationChannel(channel) }
+    }
+
+    /**
+     * Whether the ambient notification can alert at all: app
+     * notifications allowed and this channel still at High. A
+     * channel the listener lowered or silenced in system settings
+     * reports false here, which is exactly the state Settings
+     * should name instead of leaving ambient silently absent.
+     */
+    fun alertsAllowed(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+            ?: return false
+        if (!manager.areNotificationsEnabled()) return false
+        val channel = manager.getNotificationChannel(CHANNEL_ID) ?: return true
+        return channel.importance >= NotificationManager.IMPORTANCE_HIGH
+    }
+
+    /**
+     * The system screen for this channel: notifications on or off,
+     * and its importance, in one place.
+     */
+    fun channelSettingsIntent(context: Context): Intent =
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+        }
+
+    /** Whether the panel is awake; screen off launches ambient too. */
+    fun isScreenOn(context: Context): Boolean =
+        context.getSystemService(PowerManager::class.java)?.isInteractive == true
+
+    /** Whether the keyguard is up — the state ambient auto-appears in. */
     fun isLocked(context: Context): Boolean =
         context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
@@ -92,25 +186,60 @@ object AmbientFullScreen {
     }
 
     /**
-     * Puts the full-screen intent on [notification] when every
-     * condition holds — ambient on, [playing], keyguard up, and the
-     * Android 14 allowance granted — and reports whether it did.
-     * The caller owns the de-duplication (once per track per lock),
-     * because only it sees the sequence of notifications.
+     * Cancels and re-posts the ambient notification so the system
+     * treats it as a fresh alert and launches its full-screen
+     * intent. The caller owns the conditions and the de-duplication
+     * (once per track per lock), because only it sees the playback
+     * sequence; this owns the notification itself. Returns whether
+     * anything was posted.
      */
-    fun attach(context: Context, notification: Notification, playing: Boolean): Boolean {
-        if (!playing) return false
+    fun post(context: Context, title: String?, artist: String?): Boolean {
         if (!AmbientPreferences.isEnabled(context)) return false
-        if (!isLocked(context)) return false
-        if (!canUse(context)) return false
-        notification.fullScreenIntent = pendingIntent(context)
-        // The media card is public on the lock screen already; say so
-        // here too, so an OEM that defaults notifications to hidden
-        // does not swallow the launch with the card.
-        notification.visibility = Notification.VISIBILITY_PUBLIC
-        @Suppress("DEPRECATION")
-        notification.priority = Notification.PRIORITY_HIGH
-        return true
+        if (!canUse(context) || !alertsAllowed(context)) return false
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_logo)
+            .setContentTitle(
+                title?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.ambient_display),
+            )
+            .setContentText(
+                artist?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.now_playing),
+            )
+            // Alarm beside calls is what the platform launches
+            // full-screen; silent on a silent channel, so the
+            // category never makes a sound of its own.
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSilent(true)
+            // Not the media card: not ongoing, swipeable, and gone
+            // on its own once it has done its one job.
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+            .setTimeoutAfter(TIMEOUT_MS)
+            .setContentIntent(pendingIntent(context))
+            .setFullScreenIntent(pendingIntent(context), true)
+            .build()
+        val manager = context.getSystemService(NotificationManager::class.java)
+            ?: return false
+        return runCatching {
+            // Cancel first: an update to a live notification does
+            // not relaunch its full-screen intent, a fresh post does.
+            manager.cancel(NOTIFICATION_ID)
+            manager.notify(NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Takes the ambient notification down: unlock, pause, stop. */
+    fun cancel(context: Context) {
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.cancel(NOTIFICATION_ID)
+        }
     }
 
     /**
@@ -129,4 +258,7 @@ object AmbientFullScreen {
     }
 
     private const val REQUEST_CODE = 0xA11B
+
+    /** Long enough to launch, short enough not to linger in the shade. */
+    private const val TIMEOUT_MS = 60_000L
 }

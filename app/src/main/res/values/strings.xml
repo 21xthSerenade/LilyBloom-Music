@@ -1809,7 +1809,7 @@
     <string name="dynamic_island_liquid_glass">Liquid glass</string>
     <string name="dynamic_island_liquid_glass_subtitle">A translucent surface with a bright rim.</string>
     <string name="island_gradient">Gradient</string>
-    <string name="island_gradient_subtitle">Aurora colours over the expanded card, like the Home background.</string>
+    <string name="island_gradient_subtitle">Animated aurora colours from the artwork over the expanded card. The mini pill stays AMOLED black, and Reduce animation keeps the aurora still.</string>
     <string name="island_gradient_none">None</string>
     <string name="island_gradient_aurora">Artwork aurora</string>
     <string name="island_gradient_lily">Lily</string>
@@ -2119,13 +2119,17 @@
     <string name="font_preview_sample">Every word you sing, word by word</string>
     <string name="lyric_video_font_system_serif">System serif</string>
     <string name="font_search_hint">Search fonts</string>
-    <string name="ambient_display_subtitle">A compact lock-screen player over the full artwork, opened from a widget.</string>
+    <string name="ambient_display_subtitle">A compact lock-screen player over the full artwork. It opens by itself while music plays on the locked phone, or from a widget.</string>
     <string name="ambient_notifications">Notification icons</string>
     <string name="ambient_notifications_subtitle">Optional notification access shows other apps\' notification icons at the bottom of the ambient player. Everything works without it.</string>
     <string name="ambient_fullscreen_title">Show over the lock screen</string>
     <string name="ambient_fullscreen_body">Android needs your permission before LilyBloom can open the ambient player by itself while music plays on the locked phone. Without it, ambient still opens from a widget button.</string>
     <string name="ambient_fullscreen_open_settings">Open settings</string>
     <string name="ambient_fullscreen_missing">Not allowed yet. Tap to allow it in system settings.</string>
+    <string name="ambient_channel_description">Silent alert that opens the ambient player over the lock screen while music plays.</string>
+    <string name="ambient_alerts_title">Ambient notifications</string>
+    <string name="ambient_alerts_missing">Not allowed yet. Tap to allow notifications and set this channel to High.</string>
+    <string name="ambient_alerts_body">Android needs notifications allowed, with the Ambient display channel set to High, before LilyBloom can open the ambient player by itself on the locked phone. It stays silent. Without it, ambient still opens from a widget button.</string>
     <string name="ambient_oem_xiaomi">On Xiaomi, also allow “Show on Lock screen” and “Display pop-up windows while running in the background” for LilyBloom, under App info, Other permissions.</string>
     <string name="ambient_oem_coloros">On OPPO, realme and OnePlus, also check App info for LilyBloom and allow it to display on the lock screen if ambient does not appear.</string>
     <string name="ambient_oem_vivo">On vivo and iQOO, also allow “Display on lock screen” for LilyBloom in App info if ambient does not appear.</string>

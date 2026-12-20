@@ -2187,11 +2187,11 @@
     <string name="font_preview_sample">您唱的每一個詞，逐詞呈現</string>
     <string name="lyric_video_font_system_serif">系統襯線</string>
     <string name="font_search_hint">搜尋字體</string>
-    <string name="ambient_display_subtitle">位於完整封面上方的緊湊鎖屏播放器，可從小工具開啟。</string>
+    <string name="ambient_display_subtitle">位於完整封面上方的緊湊鎖屏播放器。音樂在鎖定的手機上播放時會自行開啟，也可從小工具開啟。</string>
     <string name="ambient_notifications">通知圖示</string>
     <string name="ambient_notifications_subtitle">可選的通知存取會在環境播放器底部顯示其他應用程式的通知圖示。沒有該權限，一切功能也能正常運作。</string>
     <string name="island_gradient">漸層</string>
-    <string name="island_gradient_subtitle">展開卡片上的極光色彩，如同首頁背景。</string>
+    <string name="island_gradient_subtitle">展開卡片上來自封面的動態極光色彩。迷你膠囊保持 AMOLED 黑色，減少動畫可讓極光靜止。</string>
     <string name="island_gradient_none">無</string>
     <string name="island_gradient_aurora">封面極光</string>
     <string name="island_gradient_lily">百合</string>
@@ -2219,6 +2219,10 @@
     <string name="ambient_fullscreen_body">Android 需要您的許可，LilyBloom 才能在手機鎖定且音樂播放時自行開啟環境播放器。沒有許可時，仍可從小工具按鈕開啟環境顯示。</string>
     <string name="ambient_fullscreen_open_settings">開啟設定</string>
     <string name="ambient_fullscreen_missing">尚未允許。點按以在系統設定中允許。</string>
+    <string name="ambient_channel_description">靜默提示，音樂播放時在鎖屏上開啟環境播放器。</string>
+    <string name="ambient_alerts_title">環境通知</string>
+    <string name="ambient_alerts_missing">尚未允許。點按以允許通知並將此頻道設為高。</string>
+    <string name="ambient_alerts_body">Android 需要允許通知，並將「環境顯示」頻道設為高，LilyBloom 才能在鎖定的手機上自行開啟環境播放器。它保持靜默。沒有它，環境播放器仍可從小工具按鈕開啟。</string>
     <string name="ambient_oem_xiaomi">在 Xiaomi 上，也請在「應用程式資訊」&gt;「其他權限」中為 LilyBloom 允許「在鎖定畫面上顯示」和「在背景執行時顯示快顯視窗」。</string>
     <string name="ambient_oem_coloros">在 OPPO、realme 和 OnePlus 上，如果環境顯示未出現，也請檢查 LilyBloom 的「應用程式資訊」，並允許它在鎖定畫面上顯示。</string>
     <string name="ambient_oem_vivo">在 vivo 和 iQOO 上，如果環境顯示未出現，也請在「應用程式資訊」中為 LilyBloom 允許「在鎖定畫面上顯示」。</string>

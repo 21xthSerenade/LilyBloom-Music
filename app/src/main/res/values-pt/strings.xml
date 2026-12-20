@@ -2226,11 +2226,11 @@
     <string name="font_preview_sample">Cada palavra que canta, palavra a palavra</string>
     <string name="lyric_video_font_system_serif">Serif do sistema</string>
     <string name="font_search_hint">Pesquisar fontes</string>
-    <string name="ambient_display_subtitle">Um reprodutor compacto para o ecrã de bloqueio sobre a capa completa, aberto a partir de um widget.</string>
+    <string name="ambient_display_subtitle">Um reprodutor compacto para o ecrã de bloqueio sobre a capa completa. Abre-se sozinho enquanto a música toca no telemóvel bloqueado, ou a partir de um widget.</string>
     <string name="ambient_notifications">Ícones de notificações</string>
     <string name="ambient_notifications_subtitle">O acesso opcional às notificações mostra os ícones de notificações de outras aplicações na parte inferior do reprodutor ambiente. Tudo funciona sem ele.</string>
     <string name="island_gradient">Gradiente</string>
-    <string name="island_gradient_subtitle">Cores de aurora sobre o cartão expandido, como o fundo do Início.</string>
+    <string name="island_gradient_subtitle">Cores de aurora animadas da capa sobre o cartão expandido. A mini cápsula mantém-se preta AMOLED, e Reduzir animações mantém a aurora imóvel.</string>
     <string name="island_gradient_none">Nenhum</string>
     <string name="island_gradient_aurora">Aurora da capa</string>
     <string name="island_gradient_lily">Lírio</string>
@@ -2258,6 +2258,10 @@
     <string name="ambient_fullscreen_body">O Android precisa da sua permissão antes de o LilyBloom poder abrir sozinho o reprodutor ambiente enquanto a música toca no telemóvel bloqueado. Sem ela, o modo ambiente continua a abrir a partir de um botão do widget.</string>
     <string name="ambient_fullscreen_open_settings">Abrir definições</string>
     <string name="ambient_fullscreen_missing">Ainda não permitido. Toque para permitir nas definições do sistema.</string>
+    <string name="ambient_channel_description">Alerta silencioso que abre o reprodutor ambiente sobre o ecrã de bloqueio enquanto a música toca.</string>
+    <string name="ambient_alerts_title">Notificações ambiente</string>
+    <string name="ambient_alerts_missing">Ainda não permitido. Toque para permitir as notificações e definir este canal como Alto.</string>
+    <string name="ambient_alerts_body">O Android precisa das notificações permitidas, com o canal «Ecrã ambiente» definido como Alto, para o LilyBloom abrir o reprodutor ambiente sozinho no telemóvel bloqueado. Mantém-se silencioso. Sem isso, o ambiente ainda abre a partir de um botão do widget.</string>
     <string name="ambient_oem_xiaomi">No Xiaomi, permita também «Mostrar no ecrã de bloqueio» e «Mostrar janelas pop-up durante a execução em segundo plano» para o LilyBloom, em Informações da aplicação, Outras permissões.</string>
     <string name="ambient_oem_coloros">No OPPO, realme e OnePlus, verifique também as Informações da aplicação do LilyBloom e permita que seja apresentado no ecrã de bloqueio se o modo ambiente não aparecer.</string>
     <string name="ambient_oem_vivo">No vivo e iQOO, permita também «Mostrar no ecrã de bloqueio» para o LilyBloom nas Informações da aplicação se o modo ambiente não aparecer.</string>
