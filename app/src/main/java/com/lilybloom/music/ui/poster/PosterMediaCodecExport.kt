@@ -22,7 +22,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -95,6 +98,7 @@ internal suspend fun encodePosterVideoDirect(
     frameRate: Int,
     videoBitrate: Int,
     audioBitrate: Int,
+    constantBitrate: Boolean = false,
     iFrameIntervalSeconds: Int,
     audio: PosterAudio?,
     audioStartMs: Long,
@@ -110,7 +114,7 @@ internal suspend fun encodePosterVideoDirect(
         try {
             val encoderName = encodeVideoOnly(
                 renderer, width, height, durationSeconds, fps, videoBitrate,
-                iFrameIntervalSeconds, silentFile,
+                constantBitrate, iFrameIntervalSeconds, silentFile,
             ) { progress -> onProgress(progress * videoShare / 100) }
             encoded = fps to encoderName
             break
@@ -178,6 +182,7 @@ private suspend fun encodeVideoOnly(
     durationSeconds: Int,
     frameRate: Int,
     videoBitrate: Int,
+    constantBitrate: Boolean,
     iFrameIntervalSeconds: Int,
     out: File,
     onProgress: (Int) -> Unit,
@@ -193,7 +198,8 @@ private suspend fun encodeVideoOnly(
         try {
             encodeWithEncoder(
                 name, renderer, width, height, durationSeconds, frameRate,
-                videoBitrate, iFrameIntervalSeconds, out, onProgress,
+                videoBitrate, constantBitrate, iFrameIntervalSeconds, out,
+                onProgress,
             )
             return name
         } catch (e: PosterEncoderConfigException) {
@@ -246,15 +252,17 @@ private suspend fun encodeWithEncoder(
     durationSeconds: Int,
     frameRate: Int,
     videoBitrate: Int,
+    constantBitrate: Boolean,
     iFrameIntervalSeconds: Int,
     out: File,
     onProgress: (Int) -> Unit,
 ) {
     // Chosen by posterVideoBitrate for this frame, rate and duration:
-    // a motion photo arrives budgeted to a few megabytes whole, a
-    // plain video at the richer poster rate. A frame rate step down
-    // keeps the same bitrate, so the file size the editor estimated
-    // is the file size that lands.
+    // a motion photo arrives budgeted whole and constant bitrate, so
+    // the encoder cannot spend past its share; a plain video keeps
+    // variable bitrate at the richer poster rate. A frame rate step
+    // down keeps the same bitrate, so the file size the editor
+    // estimated is the file size that lands.
     val bitrate = videoBitrate
     val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         .apply {
@@ -272,7 +280,11 @@ private suspend fun encodeWithEncoder(
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, iFrameIntervalSeconds)
             setInteger(
                 MediaFormat.KEY_BITRATE_MODE,
-                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+                if (constantBitrate) {
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+                } else {
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+                },
             )
             // Exactly the picked rate, never an unbounded operating
             // rate: vendor encoders that reject the latter accept this.
@@ -311,22 +323,43 @@ private suspend fun encodeWithEncoder(
         if (out.exists()) out.delete()
         muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val drain = EncoderDrain(codec, muxer)
-        val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val totalFrames = (durationSeconds.toLong() * frameRate).coerceAtLeast(1L)
         var lastProgress = -1
-        var index = 0L
-        while (index < totalFrames) {
-            currentCoroutineContext().ensureActive()
-            renderer.renderInto(frame, index.toFloat() / frameRate)
-            egl.drawFrame(frame)
-            egl.setPresentationTime(index * 1_000_000_000L / frameRate)
-            egl.swapBuffers()
-            drain.drain(endOfStream = false)
-            index++
-            val progress = (index * 100 / totalFrames).toInt()
-            if (progress != lastProgress) {
-                lastProgress = progress
-                onProgress(progress)
+        // Two frame bitmaps in a pipeline: while the encoder surface
+        // uploads and drains one frame, the next already renders into
+        // the other on a second thread. Rendering a full poster frame
+        // in software and then waiting on the upload, strictly in
+        // series, was the export's pace; the static layers inside the
+        // renderer are cached either way, and every frame still
+        // renders at its own moment on the poster's clock.
+        coroutineScope {
+            val frames = List(2) {
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            }
+            fun renderAsync(index: Long): Deferred<Bitmap> =
+                async(Dispatchers.Default) {
+                    val bitmap = frames[(index % 2L).toInt()]
+                    renderer.renderInto(bitmap, index.toFloat() / frameRate)
+                    bitmap
+                }
+            var pending = renderAsync(0L)
+            var index = 0L
+            while (index < totalFrames) {
+                currentCoroutineContext().ensureActive()
+                val frame = pending.await()
+                if (index + 1L < totalFrames) {
+                    pending = renderAsync(index + 1L)
+                }
+                egl.drawFrame(frame)
+                egl.setPresentationTime(index * 1_000_000_000L / frameRate)
+                egl.swapBuffers()
+                drain.drain(endOfStream = false)
+                index++
+                val progress = (index * 100 / totalFrames).toInt()
+                if (progress != lastProgress) {
+                    lastProgress = progress
+                    onProgress(progress)
+                }
             }
         }
         codec.signalEndOfInputStream()

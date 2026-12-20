@@ -5,6 +5,7 @@ import com.lilybloom.music.ui.poster.PosterArrangement
 import com.lilybloom.music.ui.poster.PosterCardTransform
 import com.lilybloom.music.ui.poster.PosterRatio
 import com.lilybloom.music.ui.poster.applyTo
+import com.lilybloom.music.ui.poster.resolvedFrontOfPhoto
 import com.lilybloom.music.ui.poster.isHardwareEncoderName
 import com.lilybloom.music.ui.poster.motionPhotoHeader
 import com.lilybloom.music.ui.poster.posterFrameRateAttempts
@@ -25,16 +26,11 @@ import org.junit.Test
 class PosterFinal12EngineTest {
 
     @Test
-    fun cardLayerDefaultsBehindPhoto() {
-        // Cards open behind the photo by default, matching the layer
-        // control; in front is an explicit layer choice.
-        assertFalse(PosterCardTransform().frontOfPhoto)
-        for (preset in PosterArrangement.entries) {
-            assertFalse(
-                "$preset single card layer",
-                preset.slots(1).single().frontOfPhoto,
-            )
-        }
+    fun cardLayerDefaultsUnchosen() {
+        // Neither layer button is selected until the user picks a
+        // side; an unchosen card draws behind the photo meanwhile.
+        assertEquals(null, PosterCardTransform().frontOfPhoto)
+        assertFalse(PosterCardTransform().resolvedFrontOfPhoto())
     }
 
     @Test

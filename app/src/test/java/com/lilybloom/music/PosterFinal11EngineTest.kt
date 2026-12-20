@@ -130,7 +130,7 @@ class PosterFinal11EngineTest {
         assertEquals(PosterCardEffect.HOLOGRAM, a.effect)
         assertEquals(0.3f, a.offsetX)
         assertEquals(20f, a.tilt3d)
-        assertTrue(a.frontOfPhoto)
+        assertEquals(true, a.frontOfPhoto)
         // A selected card with no transform yet gains one; the
         // unselected card is untouched.
         assertEquals(PosterCardStyle.MINIMAL, next.getValue("c").style)

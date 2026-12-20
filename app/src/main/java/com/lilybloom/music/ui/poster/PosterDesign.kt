@@ -115,11 +115,13 @@ internal data class PosterCardTransform(
     /** Turn around the vertical axis, in degrees, drawn with perspective. */
     val tilt3d: Float = 0f,
     /**
-     * True when this card floats in front of the person's photo. The deck
-     * starts in front of the photo: a card the user just picked must never
-     * open hidden behind the subject. Behind is an explicit layer choice.
+     * The layer the user chose against the person's photo: true in front,
+     * false behind, and null while they have chosen neither, so both
+     * layer buttons stand off by default. An unchosen card still has to
+     * draw somewhere; it draws behind the subject, exactly where the old
+     * default put it, until the user picks a side.
      */
-    val frontOfPhoto: Boolean = false,
+    val frontOfPhoto: Boolean? = null,
     /** This card's own surface, or null to follow the poster's card style. */
     val style: PosterCardStyle? = null,
     /** This card's own finish, or null to follow the poster's card effect. */
@@ -129,6 +131,21 @@ internal data class PosterCardTransform(
     /** This card's own effect speed multiplier, or null to follow the poster. */
     val effectSpeed: Float? = null,
 )
+
+/** True only when the user explicitly put this card in front of the photo. */
+internal fun PosterCardTransform.resolvedFrontOfPhoto(): Boolean = frontOfPhoto == true
+
+/**
+ * Every card back to its rolled place with its layer choice kept whole:
+ * the shuffle re-rolls the poster, it does not un-choose a layer the
+ * user picked, and a card that never chose stays unchosen.
+ */
+internal fun resetPosterPlacementKeepingLayer(
+    transforms: Map<String, PosterCardTransform>,
+): Map<String, PosterCardTransform> =
+    transforms.mapValues { (_, transform) ->
+        PosterCardTransform(frontOfPhoto = transform.frontOfPhoto)
+    }
 
 /** The surface this card actually wears: its override, else the poster's. */
 internal fun PosterCardTransform.resolvedStyle(design: PosterDesign): PosterCardStyle =

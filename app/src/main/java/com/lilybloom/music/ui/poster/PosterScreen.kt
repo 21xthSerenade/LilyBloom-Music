@@ -92,13 +92,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -163,7 +161,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 /**
@@ -883,7 +884,12 @@ internal fun PosterScreen(
                             subjectBlendAmount = design.subjectBlendAmount,
                             font = design.font,
                         )
-                        animateCardTransforms(emptyMap())
+                        // The shuffle re-rolls the design and the deck's
+                        // places; a layer the user chose is theirs and
+                        // survives it, unchosen stays unchosen.
+                        animateCardTransforms(
+                            resetPosterPlacementKeepingLayer(cardTransforms),
+                        )
                         arrangement = null
                     },
                 contentAlignment = Alignment.Center,
@@ -1370,44 +1376,64 @@ private fun PosterPreview(
     lockCards: Boolean,
     onPreviewScroll: (Float) -> Unit,
 ) {
-    var elapsedNanos by remember { mutableLongStateOf(0L) }
-    // The idle clock at thirty frames a second. The bob, sway and
-    // every card and ground effect are slow, looping motion; at full
-    // refresh the software renderer repainted the whole frame on the
-    // main thread sixty or more times a second and the controls,
-    // scroll and sliders queued behind it, which was the studio's
-    // lag. Edits do not wait for this clock: a scene change bumps
-    // [sceneVersion], read in the draw below, and redraws at once, so
-    // a drag or a slider still answers in the frame it lands. The
-    // animation itself keeps its speed and every effect; only the
-    // idle repaint rate halves.
-    LaunchedEffect(Unit) {
-        val start = withFrameNanos { it }
-        var lastShown = 0L
-        while (true) {
-            withFrameNanos { now ->
-                val elapsed = now - start
-                if (elapsed - lastShown >= 33_333_333L) {
-                    lastShown = elapsed
-                    elapsedNanos = elapsed
+    // The preview renders on a background thread into a triple buffer
+    // and publishes finished frames; the canvas below only blits the
+    // newest one. Rendering the whole poster in software inside the
+    // draw phase put every frame on the main thread, where scroll,
+    // sliders and touches queued behind it: that was the studio's lag,
+    // however well the layers were cached. The clock is unchanged:
+    // thirty frames a second idle, the same bob, sway and effects at
+    // the same speed, and an edit wakes the loop at once instead of
+    // waiting for the next tick, so a drag still answers in the frame
+    // it lands. Edits that land mid-frame conflate to the newest
+    // scene, never a queue of stale ones. Three buffers mean the
+    // published frame is never the one being drawn into, nor the one
+    // drawn into next, so the canvas can never read a half frame.
+    val (previewW, previewH) = ratio.size(bitmapShortSidePx)
+    val previewFrameState = remember {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    }
+    val previewStartNanos = remember { System.nanoTime() }
+    val currentVideoUri by rememberUpdatedState(videoUri)
+    LaunchedEffect(renderer, previewW, previewH) {
+        withContext(Dispatchers.Default) {
+            val buffers = List(3) {
+                Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
+            }
+            val images = buffers.map { it.asImageBitmap() }
+            var nextBuffer = 0
+            var nextFrameAt = System.nanoTime()
+            while (isActive) {
+                val version = sceneVersion.value
+                val mode = if (currentVideoUri != null) {
+                    PosterRenderer.Mode.OVERLAY
+                } else {
+                    PosterRenderer.Mode.FULL
+                }
+                val buffer = buffers[nextBuffer]
+                val image = images[nextBuffer]
+                nextBuffer = (nextBuffer + 1) % buffers.size
+                renderer.renderInto(
+                    buffer,
+                    (System.nanoTime() - previewStartNanos) / 1_000_000_000f,
+                    mode,
+                )
+                if (!isActive) break
+                previewFrameState.value = image
+                nextFrameAt = maxOf(
+                    nextFrameAt + 33_333_333L,
+                    System.nanoTime(),
+                )
+                val waitMs = ((nextFrameAt - System.nanoTime()) / 1_000_000L)
+                    .coerceIn(1L, 34L)
+                // Sleep until the next tick, or wake the moment an
+                // edit bumps the scene version, whichever comes first.
+                withTimeoutOrNull(waitMs) {
+                    snapshotFlow { sceneVersion.value }.first { it != version }
                 }
             }
         }
     }
-    // Held at the size the expanded frame is actually shown at, from
-    // the same held photo the export draws: a small preview bitmap
-    // stretched over the large frame read as soft and banded even when
-    // the export was sharp, and a larger one than the screen shows is
-    // pixels a weak phone renders for nobody. The background and the
-    // card faces are cached, so the per frame cost is the blits, the
-    // shadows and the effect alone.
-    val (previewW, previewH) = ratio.size(bitmapShortSidePx)
-    val previewBitmap = remember(previewW, previewH) {
-        Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
-    }
-    // One ImageBitmap wrapper for the cached preview bitmap, held rather
-    // than re-wrapped on every drawn frame.
-    val previewImage = remember(previewBitmap) { previewBitmap.asImageBitmap() }
     // The gesture reads the latest values straight from state without
     // restarting mid-drag, and without subscribing this composition to
     // values that change on every drag frame.
@@ -1639,17 +1665,12 @@ private fun PosterPreview(
             )
         }
         Canvas(Modifier.fillMaxSize()) {
-            // Read in the draw phase: an edit invalidates this canvas
-            // alone, never the studio around it.
-            sceneVersion.value
-            val mode = if (videoUri != null) {
-                PosterRenderer.Mode.OVERLAY
-            } else {
-                PosterRenderer.Mode.FULL
-            }
-            renderer.renderInto(previewBitmap, elapsedNanos / 1_000_000_000f, mode)
-            drawImage(
-                image = previewImage,
+            // Read in the draw phase: a published frame invalidates
+            // this canvas alone, never the studio around it. The
+            // rendering itself already happened off the main thread.
+            val frame = previewFrameState.value
+            if (frame != null) drawImage(
+                image = frame,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 // Bilinear with mipmaps. Cubic filtering of the whole
                 // frame on a weak GPU bought nothing a photographic
@@ -2396,12 +2417,14 @@ private fun CardStyleTab(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoiceChip(
                 label = stringResource(R.string.poster_card_behind_photo),
-                selected = !transform.frontOfPhoto,
+                // Both layer buttons stand off until the user picks a
+                // side: behind is selected only on an explicit false.
+                selected = transform.frontOfPhoto == false,
                 modifier = Modifier.weight(1f),
             ) { update { it.copy(frontOfPhoto = false) } }
             ChoiceChip(
                 label = stringResource(R.string.poster_card_front_photo),
-                selected = transform.frontOfPhoto,
+                selected = transform.frontOfPhoto == true,
                 modifier = Modifier.weight(1f),
             ) { update { it.copy(frontOfPhoto = true) } }
         }

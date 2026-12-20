@@ -8,24 +8,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The final13 poster export budget: a motion photo stays a few
- * megabytes however long or fast the chosen stretch is, a plain video
- * keeps its richer rate, and the estimate the editor shows is built
- * from the same numbers the encoder is handed.
+ * The poster export budget, hardened in final14: a motion photo's
+ * whole file stays inside its hard budget however long or fast the
+ * chosen stretch is, a plain video keeps its richer rate, and the
+ * estimate the editor shows is built from the same numbers the
+ * encoder is handed.
  */
 class PosterFinal13EngineTest {
 
     @Test
     fun motionPhotoBitrateIsBudgetedByDuration() {
         // The 91 MB case: 1080 by 1920, thirty seconds, 60 fps. The
-        // old ladder asked 24 Mbps; the budget asks near 2 Mbps, so
-        // the moving half lands near six megabytes whole.
+        // old ladder asked 24 Mbps; the hard budget asks 1.6 Mbps, so
+        // the moving half lands at six megabytes and the whole file
+        // inside eight.
         val bitrate = posterVideoBitrate(1080, 1920, 60, 30, motionPhoto = true)
-        assertTrue("bitrate $bitrate", bitrate in 1_500_000..2_200_000)
+        assertTrue("bitrate $bitrate", bitrate in 1_500_000..1_700_000)
         val estimate = posterExportEstimateBytes(
             1080, 1920, 60, 30, motionPhoto = true, silent = false,
         )
-        assertTrue("estimate $estimate", estimate in 5_000_000L..9_000_000L)
+        assertTrue("estimate $estimate", estimate in 6_000_000L..8_000_000L)
     }
 
     @Test
@@ -37,7 +39,7 @@ class PosterFinal13EngineTest {
         val estimate = posterExportEstimateBytes(
             1080, 1920, 30, 10, motionPhoto = true, silent = false,
         )
-        assertTrue("estimate $estimate", estimate in 4_000_000L..6_500_000L)
+        assertTrue("estimate $estimate", estimate in 4_500_000L..6_000_000L)
     }
 
     @Test
@@ -62,12 +64,16 @@ class PosterFinal13EngineTest {
     }
 
     @Test
-    fun veryLongMotionPhotoSoftensInsteadOfCollapsing() {
-        // A two minute custom duration hits the quality floor rather
-        // than the budget, so the file grows past the budget instead
-        // of dissolving into blocks.
+    fun veryLongMotionPhotoStaysInsideTheHardBudget() {
+        // A two minute custom duration spends the same whole-file
+        // budget over more seconds: no quality floor may spend past
+        // it, so the bitrate gives and the file size does not.
         val bitrate = posterVideoBitrate(1080, 1920, 30, 120, motionPhoto = true)
-        assertTrue("bitrate $bitrate", bitrate in 1_200_000..1_600_000)
+        assertTrue("bitrate $bitrate", bitrate in 350_000..450_000)
+        val estimate = posterExportEstimateBytes(
+            1080, 1920, 30, 120, motionPhoto = true, silent = false,
+        )
+        assertTrue("estimate $estimate", estimate <= 8_000_000L)
     }
 
     @Test
