@@ -2153,9 +2153,19 @@ internal class DynamicIslandEngine(
                 applyProgress()
             } else {
                 // Keep the old cover drawn, blurred, as the transition
-                // placeholder; only its identity is stale.
+                // placeholder; only its identity is stale. Its colours
+                // do not stay: the expanded card's aurora is the
+                // playing artwork's own, so until the new cover lands
+                // it falls back to the brand aurora instead of glowing
+                // in the previous track's palette under the new title.
+                // A preset or custom gradient is unaffected — those
+                // never read the palette. The mini pill is solid
+                // AMOLED either way; the gradient weight is the morph.
                 coverForMediaId = null
+                artworkPalette = emptyList()
+                artworkColor = Color.WHITE
                 if (coverBitmap != null) setCoverTransitionBlur(true)
+                applyProgress()
             }
             cachedExpandedHeightPx = null
             lastPrefetchKey = null

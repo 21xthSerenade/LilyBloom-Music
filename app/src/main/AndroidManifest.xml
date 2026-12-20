@@ -775,16 +775,24 @@
           Keeping the screen on while playing is a window flag, and
           the notification icons at its foot ride on the optional
           notification access the island already offers.
+          The empty task affinity is load-bearing: ambient gets a
+          task of its own instead of stacking on the app's task, so
+          closing it (double tap back to the keyguard, or unlocking)
+          removes only ambient and reveals whatever was in front
+          before the phone locked, instead of throwing the listener
+          at the app's home screen.
           See AmbientActivity and AmbientFullScreen.
         -->
         <activity
             android:name=".lockscreen.AmbientActivity"
+            android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|locale|layoutDirection|touchscreen|navigation"
             android:excludeFromRecents="true"
             android:exported="false"
             android:label="@string/always_on"
             android:launchMode="singleTop"
             android:showWhenLocked="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:turnScreenOn="true" />
 

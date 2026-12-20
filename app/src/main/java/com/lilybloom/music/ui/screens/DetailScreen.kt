@@ -207,6 +207,7 @@ import com.lilybloom.music.ui.player.CanvasArtworkPlayer
 import com.lilybloom.music.ui.theme.ArtworkPalette
 import com.lilybloom.music.ui.theme.rememberArtworkPalette
 import com.lilybloom.music.data.ArtworkPrefetch
+import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -610,6 +611,20 @@ fun DetailScreen(
             else -> shortcutPickedIds
         }
         shortcutPicked = picked.joinToString("\n")
+        // Picking for the lyric video warms that song — sleeve and
+        // lyrics at visible priority, its neighbours behind — while
+        // the listener is still looking at the list, so confirming
+        // opens a studio whose first frame is already fetched or
+        // cached instead of starting the wait there.
+        if (mode == PlaylistShortcutMode.LYRIC_VIDEO && song.videoId in picked) {
+            val index = songs.indexOfFirst { it.videoId == song.videoId }
+            val neighbours = if (index >= 0) {
+                songs.drop(index + 1).take(4)
+            } else {
+                emptyList()
+            }
+            prefetchLyricVideo(prefetchContext, listOf(song) + neighbours)
+        }
     }
     fun confirmShortcut() {
         val mode = shortcutMode ?: return

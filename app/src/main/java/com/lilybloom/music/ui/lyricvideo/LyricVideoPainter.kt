@@ -1876,9 +1876,11 @@ private fun smoothBlurredCrop(
  * Three in-place separable box-blur passes over [bitmap] (which must
  * be mutable), edges clamped. Sliding-window sums keep each pass
  * linear in the pixel count whatever the radius, and this only ever
- * runs on the quarter-frame intermediate, once per painter.
+ * runs on the quarter-frame intermediate, once per painter. Shared
+ * with the loading placeholder, which softens its small sleeve the
+ * same way instead of stretching a thumbnail into blocks.
  */
-private fun boxBlur(bitmap: Bitmap, radius: Int) {
+internal fun boxBlur(bitmap: Bitmap, radius: Int) {
     val width = bitmap.width
     val height = bitmap.height
     if (width < 2 || height < 2 || radius < 1) return

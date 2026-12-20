@@ -11,11 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -216,6 +212,18 @@ private fun WidgetConfigScreen(
     var config by remember { mutableStateOf(initial) }
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
+    // The preview answers the live state, not the moment the screen
+    // opened: re-read the snapshot every second, so a play or pause
+    // from the notification never leaves the preview's glyph stuck
+    // against the widget it is setting up.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var liveSnapshot by remember { mutableStateOf(snapshot) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1_000L)
+            liveSnapshot = MediaWidgetSnapshot.load(context)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -246,7 +254,7 @@ private fun WidgetConfigScreen(
             }
             // Sticky: the preview stays while the choices scroll.
             Entrance(appeared, 2) {
-                WidgetPreview(config = config, snapshot = snapshot, pill = pill, palette = palette)
+                WidgetPreview(config = config, snapshot = liveSnapshot, pill = pill, palette = palette)
             }
         }
 
@@ -734,33 +742,14 @@ private fun WidgetPreview(
                 )
                 // The same disc the widget draws: glossy black outer
                 // band (the outer 30% of the radius), artwork ring out
-                // to 70%, black centre hub at 10%. While music plays it
-                // turns from the playhead's angle; the animated value is
-                // read inside graphicsLayer, so only the layer redraws,
-                // never the preview around it. Paused, it rests at the
-                // playhead's angle.
-                val discTransition = rememberInfiniteTransition(label = "vinylPreview")
-                val discTurn by discTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(MediaWidgetSnapshot.VINYL_TURN_MS.toInt()),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                    label = "vinylPreviewTurn",
-                )
-                val discBase = snapshot.vinylAngleDegrees(
-                    android.os.SystemClock.elapsedRealtime(),
-                )
+                // to 70%, black centre hub at 10%. It rests upright
+                // and still, exactly as it will on the home screen;
+                // the mini player's disc is the one that turns.
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 16.dp)
                         .size(92.dp)
-                        .graphicsLayer {
-                            rotationZ = discBase +
-                                if (snapshot.isPlaying) discTurn else 0f
-                        }
                         .shadow(14.dp, CircleShape)
                         .clip(CircleShape)
                         .background(

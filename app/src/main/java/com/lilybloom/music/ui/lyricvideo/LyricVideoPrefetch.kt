@@ -63,12 +63,17 @@ internal fun prefetchLyricVideo(
         COVER_PX,
     )
     LyricVideoLyricsCache.scope.launch {
+        // A row that cannot state its artist, length or sleeve is
+        // completed from the track's metadata first, so the warm
+        // below fetches the same identity and sleeve the studio
+        // will ask for — and the studio then finds both cached.
+        val staged = lyricVideoSongWithMetadata(selected, selected.durationMillis())
         // Selected first, its two halves together, so the frame the
         // listener is about to ask for is the first thing ready.
         val artwork = async {
-            selected.thumbnailUrl?.let { loadLyricVideoCover(appContext, it) }
+            staged.thumbnailUrl?.let { loadLyricVideoCover(appContext, it) }
         }
-        val lyrics = async { warmLyricVideoLyrics(appContext, selected) }
+        val lyrics = async { warmLyricVideoLyrics(appContext, staged) }
         artwork.await()
         lyrics.await()
         // Neighbours one at a time: each is a race across the enabled
@@ -83,11 +88,12 @@ internal fun prefetchLyricVideo(
 /** Warms one song's lyrics into the cache; local files read their own. */
 private suspend fun warmLyricVideoLyrics(context: Context, song: Song) {
     if (song.localUri != null) return
-    val (title, artist) = lyricVideoIdentity(song)
+    val staged = lyricVideoSongWithMetadata(song, song.durationMillis())
+    val (title, artist) = lyricVideoIdentity(staged)
     if (title.isBlank()) return
     runCatching {
         fetchAndCacheLyricVideoLyrics(
-            context, song, title, artist, song.durationMillis(),
+            context, staged, title, artist, staged.durationMillis(),
         ) {}
     }
 }

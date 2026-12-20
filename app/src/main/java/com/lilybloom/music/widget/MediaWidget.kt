@@ -15,7 +15,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
-import com.lilybloom.music.lockscreen.AmbientActivity
+import com.lilybloom.music.lockscreen.AmbientFullScreen
 import com.lilybloom.music.lockscreen.AmbientPreferences
 import com.lilybloom.music.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
@@ -92,7 +92,6 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastLayout.remove(id)
             lastConfig.remove(id)
             lastFingerprint.remove(id)
-            vinylVisible.remove(id)
             MediaWidgetConfig.delete(context, id)
         }
     }
@@ -104,7 +103,6 @@ abstract class MediaWidget : AppWidgetProvider() {
         lastLayout.clear()
         lastConfig.clear()
         lastFingerprint.clear()
-        vinylVisible.clear()
     }
 
     /**
@@ -177,9 +175,6 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         /** The layout [id] last drew in full, for partial progress updates. */
         internal fun layoutOf(id: Int): Int? = lastLayout[id]
-
-        /** Whether [id] last drew its vinyl disc, for partial rotation updates. */
-        internal fun vinylVisible(id: Int): Boolean = vinylVisible[id] == true
 
         /**
          * Redraws every placed widget of any kind, the 4×1 included.
@@ -285,6 +280,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             } else {
                 null
             }
+            var earlyPushed = false
             if (cached == null || (needsVinyl && cachedVinyl == null)) {
                 // The picture still has to be drawn, and that can mean a network
                 // fetch. Push the transport now so a tap is answered in a frame;
@@ -301,20 +297,26 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // the smaller wrong: it is briefly the wrong picture rather than
                 // durably no picture.
                 if (generation == renderGeneration.get()) {
+                    // Every push reads the snapshot fresh, this early
+                    // one included: the render-start copy can already
+                    // be a tap behind, and a glyph pushed from it is
+                    // the one that then sits stuck on play.
+                    val early = MediaWidgetSnapshot.load(context)
                     if (sameShape && lastArt[id] != null) {
                         // Picture already on screen: answer the tap with
                         // texts and glyph only, no bitmap parcel at all.
                         runCatching {
                             manager.partiallyUpdateAppWidget(
                                 id,
-                                views(context, id, MediaWidgetSnapshot.load(context), size, config, null, null, partial = true),
+                                views(context, id, early, size, config, null, null, partial = true),
                             )
                         }
                     } else {
-                        manager.push(id, views(context, id, snapshot, size, config, lastArt[id], lastVinyl[id]))
+                        manager.push(id, views(context, id, early, size, config, lastArt[id], lastVinyl[id]))
                         lastLayout[id] = size.layout
                         lastConfig[id] = config
                     }
+                    earlyPushed = true
                 }
             }
             val art = cached ?: MediaWidgetArt.render(
@@ -340,12 +342,17 @@ abstract class MediaWidget : AppWidgetProvider() {
             // the play/pause glyph included — so the stale render drops
             // its push and the newer one owns the widget.
             if (generation != renderGeneration.get()) return
-            // Re-read the snapshot for the push itself: the glyph and the
-            // disc angle answer the state at push time, not at render
-            // start, even when this render is still the newest.
+            // Re-read the snapshot for the push itself: the glyph
+            // answers the state at push time, not at render start,
+            // even when this render is still the newest.
             val fresh = MediaWidgetSnapshot.load(context)
             val fingerprint = fingerprint(fresh, config, size.layout, art, vinyl)
-            if (fingerprint == lastFingerprint[id]) return
+            // An early push above may have put an older glyph on
+            // screen without touching the fingerprint; skipping the
+            // correction because the fingerprint matches the push
+            // before it is how that glyph stayed stuck. Only a
+            // render that pushed nothing early may dedup away.
+            if (!earlyPushed && fingerprint == lastFingerprint[id]) return
             val partial = sameShape && lastArt[id] === art &&
                 (vinyl == null || lastVinyl[id] === vinyl) && lastFingerprint[id] != null
             lastArt[id] = art
@@ -390,21 +397,19 @@ abstract class MediaWidget : AppWidgetProvider() {
                 WidgetStyle.POSTER, WidgetStyle.AMBIENT -> false
             }
             views.setViewVisibility(R.id.widget_vinyl, if (showVinyl) View.VISIBLE else View.GONE)
-            vinylVisible[id] = showVinyl
             if (showVinyl) {
                 if (!partial) vinyl?.let { views.setImageViewBitmap(R.id.widget_vinyl, it) }
                 val discScale = if (config.style == WidgetStyle.VINYL) 1.14f else 1f
                 views.setFloat(R.id.widget_vinyl, "setScaleX", discScale)
                 views.setFloat(R.id.widget_vinyl, "setScaleY", discScale)
-                // The disc bitmap is drawn at rest and cached once; the
-                // host turns the view to the playhead's angle. Partial
-                // updates keep it turning (MediaWidgetProgress) with a
-                // float, not a re-parcelled bitmap per angle.
-                views.setFloat(
-                    R.id.widget_vinyl,
-                    "setRotation",
-                    snapshot.vinylAngleDegrees(SystemClock.elapsedRealtime()),
-                )
+                // The widget's disc rests upright and still — an
+                // elegant record on the home screen, not a turning
+                // one. The mini player's disc keeps turning in the
+                // app, where a frame clock already runs; out here a
+                // rotation beat only woke the launcher to redraw.
+                // Set outright so a disc an older build left turned
+                // comes back upright on the next update.
+                views.setFloat(R.id.widget_vinyl, "setRotation", 0f)
             }
             // The glass sheet follows the instance's tint, not only the
             // host's mode: a forced dark or light band needs its own
@@ -711,8 +716,7 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         /** Opens the ambient always-on display. See AmbientActivity. */
         private fun openAmbient(context: Context): PendingIntent {
-            val intent = Intent(context, AmbientActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val intent = AmbientFullScreen.activityIntent(context)
             return PendingIntent.getActivity(
                 context,
                 REQUEST_OPEN_AMBIENT,
@@ -893,9 +897,6 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         /** The layout each widget last drew, for partial progress updates. */
         private val lastLayout = ConcurrentHashMap<Int, Int>()
-
-        /** Whether each widget last drew its disc. @see vinylVisible */
-        private val vinylVisible = ConcurrentHashMap<Int, Boolean>()
 
         /** Config each widget last pushed in full, for partial updates. */
         private val lastConfig = ConcurrentHashMap<Int, MediaWidgetConfig>()

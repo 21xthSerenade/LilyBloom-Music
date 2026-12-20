@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Context
+import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
@@ -9,6 +10,7 @@ import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * How loading the studio's lyrics ended. [NoLyrics] and [Failed] are kept
@@ -66,16 +68,23 @@ internal suspend fun loadLyricVideo(
     // sources match on, the title and artist the name-keyed ones search
     // by (the credited artists when the row's byline came back blank, as
     // playlist rows sometimes do), and the length from the caller or,
-    // failing that, from the song's own stated duration.
-    val (title, artist) = lyricVideoIdentity(song)
-    val lengthMs = durationMs.takeIf { it > 0L } ?: song.durationMillis()
+    // failing that, from the song's own stated duration. A row that
+    // cannot state its artist, length or sleeve is completed from the
+    // track's own metadata first — searching by a blank artist or a
+    // missing length is how sources refuse a song that has lyrics.
+    val staged = lyricVideoSongWithMetadata(
+        song,
+        durationMs.takeIf { it > 0L } ?: song.durationMillis(),
+    )
+    val (title, artist) = lyricVideoIdentity(staged)
+    val lengthMs = durationMs.takeIf { it > 0L } ?: staged.durationMillis()
 
     val found = try {
-        val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
+        val embedded = staged.localUri?.let { EmbeddedLyrics.forUri(context, it) }
         when {
             embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
             title.isBlank() -> embedded
-            else -> fetchAndCacheLyricVideoLyrics(context, song, title, artist, lengthMs, onSource)
+            else -> fetchAndCacheLyricVideoLyrics(context, staged, title, artist, lengthMs, onSource)
                 ?: embedded
         }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -111,8 +120,8 @@ internal suspend fun loadLyricVideo(
     val selected = (first until minOf(lines.size, first + PRESELECTED_LINES)).toSet()
 
     val request = LyricsShareRequest(
-        song = song,
-        artworkUrl = song.thumbnailUrl,
+        song = staged,
+        artworkUrl = staged.thumbnailUrl,
         lines = lines,
     )
     return LyricVideoLoad.Loaded(request, selected)
@@ -132,6 +141,53 @@ internal fun lyricVideoIdentity(song: Song): Pair<String, String> {
     }
     return title to artist
 }
+
+/**
+ * [song] completed from its own catalogue metadata, but only where
+ * the row that led here left a gap the fetch feels: no artist to
+ * search by, no length to match against, or no sleeve to draw. A
+ * complete row — the player's, most of the time — is returned as it
+ * stands and nothing is fetched. The completed copy is cached per
+ * video id, so the prefetch and the studio opening on top of it ask
+ * once between them, and a reopened studio asks not at all. Local
+ * files keep their own tags; a metadata miss or a slow answer
+ * leaves the row as it was rather than holding the studio open.
+ */
+internal suspend fun lyricVideoSongWithMetadata(song: Song, lengthMs: Long): Song {
+    if (song.localUri != null || song.videoId.isBlank()) return song
+    val (_, artist) = lyricVideoIdentity(song)
+    if (artist.isNotBlank() && lengthMs > 0L && song.thumbnailUrl != null) {
+        return song
+    }
+    synchronized(metadataCache) { metadataCache[song.videoId] }?.let { cached ->
+        return song.completedBy(cached)
+    }
+    val fetched = withTimeoutOrNull(METADATA_TIMEOUT_MS) {
+        YtMusicRepository.trackLinks(song.videoId).getOrNull()
+    } ?: return song
+    synchronized(metadataCache) { metadataCache[song.videoId] = fetched }
+    return song.completedBy(fetched)
+}
+
+/** This row's gaps filled from [metadata]; what the row stated stands. */
+private fun Song.completedBy(metadata: Song): Song = copy(
+    title = title.ifBlank { metadata.title },
+    artist = artist.ifBlank { metadata.artist },
+    artists = artists.ifEmpty { metadata.artists },
+    thumbnailUrl = thumbnailUrl ?: metadata.thumbnailUrl,
+    durationText = durationText ?: metadata.durationText,
+    albumId = albumId ?: metadata.albumId,
+    albumName = albumName ?: metadata.albumName,
+)
+
+/** Completed metadata by video id, newest kept; see [lyricVideoSongWithMetadata]. */
+private val metadataCache = object : LinkedHashMap<String, Song>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Song>): Boolean =
+        size > 32
+}
+
+/** How long a metadata answer may hold the lyrics fetch; past it, search as-is. */
+private const val METADATA_TIMEOUT_MS = 4_000L
 
 /**
  * The network half of [loadLyricVideo]: every source the listener left

@@ -85,16 +85,6 @@ internal data class MediaWidgetSnapshot(
         return if (durationMs > 0L) advanced.coerceIn(0L, durationMs) else advanced.coerceAtLeast(0L)
     }
 
-    /**
-     * Disc angle for the vinyl widgets, tied to the playhead rather than
-     * to when a redraw happened: one revolution per [VINYL_TURN_MS] of
-     * playback, frozen while paused because [positionAt] is. Every
-     * surface that turns a disc reads this one function, so the widget,
-     * the capsule and the setup preview cannot drift apart.
-     */
-    fun vinylAngleDegrees(elapsedMs: Long): Float =
-        (positionAt(elapsedMs) % VINYL_TURN_MS) * 360f / VINYL_TURN_MS
-
     /** Progress as a 0..[PROGRESS_MAX] fraction for a RemoteViews progress bar. */
     fun progressAt(elapsedMs: Long): Int =
         if (durationMs <= 0L) 0 else (positionAt(elapsedMs) * PROGRESS_MAX / durationMs).toInt()
@@ -103,9 +93,6 @@ internal data class MediaWidgetSnapshot(
 
         /** The progress bar's range: fine enough that a second of a long track still moves it. */
         const val PROGRESS_MAX = 1000
-
-        /** One vinyl revolution per this much playhead. @see vinylAngleDegrees */
-        const val VINYL_TURN_MS = 16_000L
 
         /**
          * The one play/pause glyph rule, shared by the widgets, the

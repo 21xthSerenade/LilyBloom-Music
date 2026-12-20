@@ -23,6 +23,7 @@ object AmbientPreferences {
 
     private const val PREFS_NAME = "lilybloom_ambient"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_LYRIC_MODE = "lyric_mode"
 
     private val _enabled = MutableStateFlow(true)
 
@@ -38,6 +39,23 @@ object AmbientPreferences {
     fun setEnabled(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
         _enabled.value = value
+    }
+
+    /**
+     * Which words the ambient lyric window shows — original,
+     * romanized or translated — kept across openings and tracks, so
+     * the globe is set once rather than tapped on every lock.
+     */
+    fun lyricMode(context: Context): AmbientLyricMode =
+        runCatching {
+            AmbientLyricMode.valueOf(
+                prefs(context).getString(KEY_LYRIC_MODE, null)
+                    ?: AmbientLyricMode.ORIGINAL.name,
+            )
+        }.getOrDefault(AmbientLyricMode.ORIGINAL)
+
+    fun setLyricMode(context: Context, mode: AmbientLyricMode) {
+        prefs(context).edit().putString(KEY_LYRIC_MODE, mode.name).apply()
     }
 
     /** Watched by [AmbientLockWatcher] so toggling ambient re-arms it. */
