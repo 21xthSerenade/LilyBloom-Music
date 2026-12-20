@@ -133,9 +133,12 @@ fun AccountAndScrobblingScreen(
             SettingsRow(
                 iconPainter = painterResource(Res.drawable.spotify_logo),
                 title = stringResource(R.string.spotify),
-                subtitle = stringResource(
-                    if (spotifyConnected.isNotBlank()) R.string.connected else R.string.tap_to_connect,
-                ),
+                // The badge carries the connected state; the subtitle
+                // only speaks while there is something to do.
+                subtitle = stringResource(R.string.tap_to_connect)
+                    .takeIf { spotifyConnected.isBlank() },
+                badge = stringResource(R.string.connected)
+                    .takeIf { spotifyConnected.isNotBlank() },
                 onClick = onOpenSpotify,
             )
             if (spotifyConnected.isNotBlank()) {
@@ -163,6 +166,8 @@ fun AccountAndScrobblingScreen(
                     discordUsername.isNotEmpty() -> stringResource(R.string.sharing_as, discordUsername)
                     else -> stringResource(R.string.sharing_listens)
                 },
+                badge = stringResource(R.string.connected)
+                    .takeIf { discordToken.isNotEmpty() },
                 onClick = onOpenDiscord,
             )
         }
@@ -218,6 +223,8 @@ fun AccountAndScrobblingScreen(
                     } else {
                         stringResource(R.string.tap_to_sign_in)
                     },
+                    badge = stringResource(R.string.connected)
+                        .takeIf { lastfmSessionKey.isNotBlank() },
                     trailing = {
                         IosSwitch(
                             checked = lastfmEnabled,
@@ -292,6 +299,8 @@ fun AccountAndScrobblingScreen(
                     } else {
                         stringResource(R.string.resonance_enter_details)
                     },
+                    badge = stringResource(R.string.connected)
+                        .takeIf { resonanceConfigured },
                     trailing = {
                         IosSwitch(
                             checked = resonanceEnabled,

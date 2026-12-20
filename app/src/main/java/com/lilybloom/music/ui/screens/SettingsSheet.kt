@@ -159,6 +159,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.PillSegmentedControl
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
@@ -649,9 +650,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             // The profile card is the account entry point, so there is no
             // separate Account & integrations row below it. Listen Together
-            // shares the same card, under a divider. Their old search terms
-            // still count as matches, so searching for them does not also
-            // claim nothing was found.
+            // stands in its own card under the profile, rather than sharing
+            // it: the profile card is who is signed in and nothing else.
+            // Their old search terms still count as matches, so searching
+            // for them does not also claim nothing was found.
             search.matches(
                 stringResource(R.string.account_integrations),
                 "scrobbling", "last.fm", "listenbrainz",
@@ -662,13 +664,19 @@ fun SettingsScreen(
                 signedIn = signedIn,
                 account = account,
                 onClick = onAccountScrobbling,
-                listenTogetherSubtitle = party.code?.let {
-                    stringResource(R.string.listen_together_in_party, it)
-                } ?: stringResource(R.string.listen_together_subtitle),
-                listenTogetherBadge = party.members.size
-                    .takeIf { party.inParty && it > 1 }?.toString(),
-                onListenTogether = onListenTogether,
             )
+            SettingsGroup(topSpacing = 4.dp) {
+                SettingsRow(
+                    icon = SfIcons.Groups,
+                    title = stringResource(R.string.listen_together),
+                    subtitle = party.code?.let {
+                        stringResource(R.string.listen_together_in_party, it)
+                    } ?: stringResource(R.string.listen_together_subtitle),
+                    badge = party.members.size
+                        .takeIf { party.inParty && it > 1 }?.toString(),
+                    onClick = onListenTogether,
+                )
+            }
 
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
@@ -2886,7 +2894,12 @@ private fun formatCacheSize(mb: Int): String {
     return if (gb == gb.toInt().toFloat()) "${gb.toInt()} GB" else "%.1f GB".format(Locale.ROOT, gb)
 }
 
-/** Who you're signed in as, straight from YouTube Music's account menu. */
+/**
+ * Who you're signed in as, at the head of Account & integrations: the
+ * profile the rest of the page hangs off. Neutral in both themes, with
+ * the avatar ringed and the way onward in a quiet disc, matching the
+ * Settings profile card and the top-right profile popup.
+ */
 @Composable
 internal fun AccountCard(
     signedIn: Boolean,
@@ -2916,37 +2929,47 @@ internal fun AccountCard(
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (account?.thumbnailUrl != null) {
+        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+        if (avatarUrl != null) {
             AsyncImage(
-                model = account.thumbnailUrl.artworkAt(AVATAR_ART_PX),
+                model = avatarUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
+                modifier = Modifier.size(60.dp).clip(CircleShape).thumbnailBorder(CircleShape),
             )
         } else {
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(60.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outline),
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f))
+                    .border(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f),
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    SfIcons.Person,
+                Image(
+                    painter = painterResource(
+                        if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
+                    ),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(38.dp),
                 )
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = account?.name
+                text = account?.name?.takeIf { signedIn && it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2963,9 +2986,17 @@ internal fun AccountCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!signedIn) {
-            Spacer(Modifier.width(8.dp))
-            Chevron()
+        if ((signedIn && onClick != null) || !signedIn) {
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Chevron()
+            }
         }
     }
 }
@@ -3241,31 +3272,33 @@ internal fun SettingsPageTitle(text: String) {
     }
 }
 
-/** Big profile card at the head of Settings: avatar, name, account line. */
+/**
+ * Big profile card at the head of Settings: avatar, name, account line,
+ * and nothing else — Listen Together stands in its own card below it.
+ * The whole card is the account entry point. Neutral in both themes:
+ * the signed-out avatar is the lily on a quiet neutral disc rather than
+ * a coloured gradient, and the account pill is the inverted neutral the
+ * studios' selected state wears. The card itself follows the Appearance
+ * Liquid Glass setting through [lightweightLiquidGlass], as every
+ * settings card does.
+ */
 @Composable
 private fun SettingsProfileCard(
     signedIn: Boolean,
     account: Account?,
     onClick: () -> Unit,
-    listenTogetherSubtitle: String,
-    listenTogetherBadge: String?,
-    onListenTogether: () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET, vertical = 8.dp)
             .lightweightLiquidGlass(
                 shape = RoundedCornerShape(28.dp),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
-            ),
-    ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
@@ -3274,20 +3307,27 @@ private fun SettingsProfileCard(
                 model = avatarUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(CircleShape),
+                modifier = Modifier.size(72.dp).clip(CircleShape).thumbnailBorder(CircleShape),
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)))),
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f))
+                    .border(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f),
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = painterResource(R.drawable.ic_lily_white),
+                    painter = painterResource(
+                        if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
+                    ),
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(46.dp),
                 )
             }
         }
@@ -3296,6 +3336,7 @@ private fun SettingsProfileCard(
             Text(
                 text = account?.name?.takeIf { signedIn && it.isNotBlank() } ?: "LilyBloom Music",
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -3312,10 +3353,11 @@ private fun SettingsProfileCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = if (signedIn) "YouTube Music" else stringResource(R.string.profile_tagline),
                 style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (dark) Color.Black else Color.White,
                 modifier = Modifier
                     .clip(CircleShape)
@@ -3323,16 +3365,16 @@ private fun SettingsProfileCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
-        Chevron()
-    }
-    RowDivider(fullWidth = true)
-    SettingsRow(
-        icon = SfIcons.Groups,
-        title = stringResource(R.string.listen_together),
-        subtitle = listenTogetherSubtitle,
-        badge = listenTogetherBadge,
-        onClick = onListenTogether,
-    )
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Chevron()
+        }
     }
 }
 
@@ -3859,7 +3901,17 @@ internal fun SegmentedControl(
     enabled: Boolean = true,
     disabled: Set<Int> = emptySet(),
 ) {
-    PillSegmentedControl(options, selectedIndex, onSelect, modifier, enabled, disabled)
+    PillSegmentedControl(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+        enabled = enabled,
+        disabled = disabled,
+        // The track joins Liquid Glass with the cards around it; the
+        // selected pill keeps its solid lift. See PillSegmentedControl.
+        liquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported(),
+    )
 }
 
 // ---- Pages ------------------------------------------------------------------

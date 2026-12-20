@@ -91,6 +91,10 @@ import androidx.compose.ui.unit.coerceAtLeast
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
+import com.lilybloom.music.ui.components.liquidGlassRim
 import com.lilybloom.music.ui.components.StudioPillTab
 import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
@@ -507,6 +511,7 @@ internal fun LyricVideoStudio(
                             saved = false
                         }
                     }
+                    val glassOn = lyricGlassOn()
                     sungLines.forEachIndexed { index, line ->
                         val isSelected = index in selected
                         Row(
@@ -517,9 +522,12 @@ internal fun LyricVideoStudio(
                                     if (isSelected) {
                                         MaterialTheme.colorScheme.surfaceVariant
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = if (glassOn) 0.24f else 0.35f,
+                                        )
                                     },
                                 )
+                                .liquidGlassRim(RoundedCornerShape(14.dp))
                                 .clickable(role = Role.Checkbox) {
                                     haptics.play(Haptic.Select)
                                     selected = if (isSelected) selected - index else selected + index
@@ -811,7 +819,12 @@ internal fun LyricVideoStudio(
             onDismissRequest = { exportSheetOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            // Liquid Glass thins the sheet to a translucent tint over its
+            // scrim; the controls inside carry the rim. Off, the plain
+            // surface it always was.
+            containerColor = MaterialTheme.colorScheme.surface.copy(
+                alpha = if (lyricGlassOn()) 0.86f else 1f,
+            ),
         ) {
             Column(
                 modifier = Modifier
@@ -1436,8 +1449,11 @@ private fun FontPickerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(14.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                glassAlpha = 0.42f,
+            )
             .clickable(role = Role.Button) {
                 haptics.play(Haptic.Tap)
                 open = true
@@ -1546,6 +1562,17 @@ private fun SignedPercentSliderRow(
     }
 }
 
+/**
+ * Whether the Appearance Liquid Glass setting is on and this device can
+ * draw it. The studio's control surfaces read it to thin their fills and
+ * wear the glass rim (see [liquidGlassRim]); the selected white state is
+ * untouched either way, and nothing here samples the backdrop, so the
+ * preview's frame budget is spent on the preview.
+ */
+@Composable
+private fun lyricGlassOn(): Boolean =
+    LocalLiquidGlassEnabled.current && isGlassSupported()
+
 @Composable
 private fun SectionLabel(text: String) {
     Text(
@@ -1638,8 +1665,11 @@ private fun <T> StylePickerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(14.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                glassAlpha = 0.42f,
+            )
             .clickable(role = Role.Button) {
                 haptics.play(Haptic.Tap)
                 open = true
@@ -1706,6 +1736,7 @@ private fun <T> StylePickerRow(
                                 },
                                 shape = RoundedCornerShape(14.dp),
                             )
+                            .liquidGlassRim(RoundedCornerShape(14.dp))
                             .clickable(role = Role.RadioButton) {
                                 haptics.play(Haptic.Select)
                                 onSelect(index)
@@ -1758,11 +1789,14 @@ private fun ChipRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) ->
     ) {
         labels.forEachIndexed { index, label ->
             val isSelected = index == selectedIndex
+            val glassOn = lyricGlassOn()
             val chipBackground by animateColorAsState(
                 targetValue = if (isSelected) {
                     StudioSelectedBackground
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                        alpha = if (glassOn) 0.40f else 0.65f,
+                    )
                 },
                 animationSpec = tween(220),
                 label = "lyricChipBackground",
@@ -1789,6 +1823,7 @@ private fun ChipRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) ->
                         },
                         shape = RoundedCornerShape(50),
                     )
+                    .liquidGlassRim(RoundedCornerShape(50))
                     .clickable(role = Role.RadioButton) { onSelect(index) }
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
@@ -1808,8 +1843,11 @@ private fun ChipRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) ->
 private fun SmallAction(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(50),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                glassAlpha = 0.45f,
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
@@ -1827,8 +1865,11 @@ private fun StepButton(icon: ImageVector, description: String, onClick: () -> Un
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+            .lightweightLiquidGlass(
+                shape = CircleShape,
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                glassAlpha = 0.45f,
+            )
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

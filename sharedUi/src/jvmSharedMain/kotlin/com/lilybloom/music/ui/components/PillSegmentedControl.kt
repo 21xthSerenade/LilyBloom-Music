@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -45,9 +46,12 @@ import kotlin.math.roundToInt
  * Apple's segmented control: a squircle track in the tertiary fill, and the
  * selected segment a squircle pill that slides between the others.
  *
- * The proportions are the Liquid Glass mode picker's, but both shapes are flat
- * fills — no backdrop is sampled — so it looks and costs the same whether
- * Liquid Glass is on or off.
+ * The proportions are the Liquid Glass mode picker's, and both shapes are
+ * flat fills — no backdrop is sampled. While the caller's Liquid Glass
+ * setting is on ([liquidGlass]) the track thins to a translucent tint with
+ * a hairline edge, the lightweight glass the rest of the app wears over a
+ * stable page; the selected pill keeps its solid lift either way, so the
+ * choice never loses its ground. Off, it is the plain tertiary fill.
  *
  * Every "pick one of these" in the app — Settings' choices, a folder's
  * Songs / Albums / Artists tabs, Search's sources and its YouTube filters.
@@ -66,6 +70,8 @@ fun PillSegmentedControl(
     enabled: Boolean = true,
     /** Segments shown but not offered: their labels dimmed, taps ignored. */
     disabled: Set<Int> = emptySet(),
+    /** The caller's Liquid Glass setting; thins the track, keeps the pill. */
+    liquidGlass: Boolean = false,
 ) {
     if (options.isEmpty()) return
     val haptics = LocalHapticFeedback.current
@@ -73,7 +79,11 @@ fun PillSegmentedControl(
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val trackColor = TRACK_FILL.copy(alpha = if (light) LIGHT_TRACK_ALPHA else DARK_TRACK_ALPHA)
+    val trackAlpha = if (light) LIGHT_TRACK_ALPHA else DARK_TRACK_ALPHA
+    val trackColor = TRACK_FILL.copy(
+        alpha = if (liquidGlass) trackAlpha * GLASS_TRACK_FACTOR else trackAlpha,
+    )
+    val trackEdge = if (light) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.10f)
     val pillColor = if (light) Color.White else DARK_PILL
     val labelColor = if (light) Color.Black else Color.White
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -83,7 +93,14 @@ fun PillSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .clip(TrackShape)
-            .background(trackColor),
+            .background(trackColor)
+            .then(
+                if (liquidGlass) {
+                    Modifier.border(0.5.dp, trackEdge, TrackShape)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }
@@ -209,6 +226,9 @@ private val PillShape = SquirclePillShape()
 private val TRACK_FILL = Color(0xFF767680)
 private const val DARK_TRACK_ALPHA = 0.24f
 private const val LIGHT_TRACK_ALPHA = 0.12f
+
+/** How much of the track fill survives as glass tint while Liquid Glass is on. */
+private const val GLASS_TRACK_FACTOR = 0.55f
 
 /** The selected segment on dark, Apple's lifted grey; on light it is white. */
 private val DARK_PILL = Color(0xFF636366)

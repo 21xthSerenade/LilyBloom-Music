@@ -145,6 +145,10 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
+import com.lilybloom.music.ui.components.liquidGlassRim
 import com.lilybloom.music.ui.components.StudioPillTab
 import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
@@ -908,8 +912,11 @@ internal fun PosterScreen(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .lightweightLiquidGlass(
+                        shape = CircleShape,
+                        fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        glassAlpha = 0.50f,
+                    )
                     .clickable {
                         design = PosterDesign.random().copy(
                             customColor = design.customColor,
@@ -1120,6 +1127,7 @@ internal fun PosterScreen(
                     color = MaterialTheme.colorScheme.outlineVariant,
                     shape = CircleShape,
                 )
+                .liquidGlassRim(CircleShape)
                 .clickable { exportSheetOpen = true },
             contentAlignment = Alignment.Center,
         ) {
@@ -1187,7 +1195,12 @@ internal fun PosterScreen(
             onDismissRequest = { exportSheetOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            // Liquid Glass thins the sheet to a translucent tint over its
+            // scrim; the controls inside carry the rim. Off, the plain
+            // surface it always was.
+            containerColor = MaterialTheme.colorScheme.surface.copy(
+                alpha = if (posterGlassOn()) 0.86f else 1f,
+            ),
         ) {
             Column(
                 modifier = Modifier
@@ -2240,8 +2253,11 @@ private fun CardStyleTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .lightweightLiquidGlass(
+                    shape = RoundedCornerShape(16.dp),
+                    fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    glassAlpha = 0.42f,
+                )
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -2603,6 +2619,7 @@ private fun CardStyleTab(
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                                 },
                             )
+                            .liquidGlassRim(RoundedCornerShape(14.dp))
                             .clickable {
                                 onEditingCardChange(song.videoId)
                                 pickerOpen = false
@@ -2710,11 +2727,12 @@ private fun ArrangementTile(
         animationSpec = tween(240),
         label = "arrangementLead",
     )
+    val glassOn = posterGlassOn()
     val tileBackground by animateColorAsState(
         targetValue = if (selected) {
             PosterSelectedBackground
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (glassOn) 0.36f else 0.55f)
         },
         animationSpec = tween(240),
         label = "arrangementBackground",
@@ -2752,6 +2770,7 @@ private fun ArrangementTile(
                     },
                     shape = RoundedCornerShape(16.dp),
                 )
+                .liquidGlassRim(RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick),
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -2916,11 +2935,12 @@ private fun PosterSongRow(
     isSelected: Boolean,
     onToggle: () -> Unit,
 ) {
+    val glassOn = posterGlassOn()
     val background by animateColorAsState(
         targetValue = if (isSelected) {
             PosterSelectedBackground
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (glassOn) 0.36f else 0.55f)
         },
         animationSpec = tween(220),
         label = "posterSongRowBackground",
@@ -2930,6 +2950,7 @@ private fun PosterSongRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(background)
+            .liquidGlassRim(RoundedCornerShape(14.dp))
             .clickable(onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3553,8 +3574,11 @@ private fun PosterFontRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(16.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                glassAlpha = 0.42f,
+            )
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -3754,6 +3778,7 @@ private fun FontChoiceRow(
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                 },
             )
+            .liquidGlassRim(RoundedCornerShape(14.dp))
             .clickable(onClick = onPick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3933,6 +3958,7 @@ private fun AudioSongPickerDialog(
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                                 },
                             )
+                            .liquidGlassRim(RoundedCornerShape(14.dp))
                             .clickable { onPick(song) }
                             .padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -3987,6 +4013,17 @@ private fun AudioSongPickerDialog(
     }
 }
 
+/**
+ * Whether the Appearance Liquid Glass setting is on and this device can
+ * draw it. The studio's control surfaces read it to thin their fills and
+ * wear the glass rim (see [liquidGlassRim]); the selected white state is
+ * untouched either way, and nothing here samples the backdrop, so the
+ * preview's frame budget is spent on the preview.
+ */
+@Composable
+private fun posterGlassOn(): Boolean =
+    LocalLiquidGlassEnabled.current && isGlassSupported()
+
 @Composable
 private fun SectionLabel(text: String) {
     Text(
@@ -4004,11 +4041,12 @@ private fun ChoiceChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val glassOn = posterGlassOn()
     val background by animateColorAsState(
         targetValue = if (selected) {
             PosterSelectedBackground
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (glassOn) 0.40f else 0.65f)
         },
         animationSpec = tween(220),
         label = "choiceChipBackground",
@@ -4044,6 +4082,7 @@ private fun ChoiceChip(
                 },
                 shape = RoundedCornerShape(50),
             )
+            .liquidGlassRim(RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
@@ -4070,11 +4109,12 @@ private fun ActionChip(
     onClick: () -> Unit,
 ) {
     val lit = primary || success
+    val glassOn = posterGlassOn()
     val background by animateColorAsState(
         targetValue = if (lit) {
             PosterSelectedBackground
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (glassOn) 0.40f else 0.65f)
         },
         animationSpec = tween(240),
         label = "actionChipBackground",
@@ -4119,6 +4159,7 @@ private fun ActionChip(
                 },
                 shape = RoundedCornerShape(14.dp),
             )
+            .liquidGlassRim(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.Center,
@@ -4152,8 +4193,11 @@ private fun SwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(14.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                glassAlpha = 0.42f,
+            )
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -4285,8 +4329,11 @@ private fun <T> ChoicePopupRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .lightweightLiquidGlass(
+                shape = RoundedCornerShape(16.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                glassAlpha = 0.42f,
+            )
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -4360,6 +4407,7 @@ private fun <T> ChoicePopupRow(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(rowBackground)
+                                .liquidGlassRim(RoundedCornerShape(14.dp))
                                 .clickable {
                                     onSelect(option)
                                     open = false

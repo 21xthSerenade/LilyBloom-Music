@@ -1,7 +1,5 @@
 package com.lilybloom.music.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,8 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -26,8 +22,13 @@ import androidx.compose.ui.window.DialogProperties
  * cannot cover the screen (a settings section, the poster studio).
  * The card metrics and actions are the updater's own; only the host
  * differs, and a window cannot sample the app's haze, so the card
- * takes the plain surface the reduced-blur setting uses. Surfaces
- * raised at the app root keep using [AlertScaffold] directly.
+ * takes the plain surface the reduced-blur setting uses. While Liquid
+ * Glass is on in Appearance the card wears the lightweight form of it
+ * instead — a firmer tint than a settings card's, with the same rim —
+ * so a popup raised from a studio or a settings page belongs to the
+ * same material as the bars behind it. No backdrop is captured, so it
+ * costs a tint and a stroke. Surfaces raised at the app root keep
+ * using [AlertScaffold] directly.
  */
 @Composable
 fun IosAlertPopup(
@@ -50,12 +51,10 @@ fun IosAlertPopup(
                         Modifier.width(ALERT_WIDTH)
                     },
                 )
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                .lightweightLiquidGlass(
                     shape = shape,
+                    fallbackColor = MaterialTheme.colorScheme.surface,
+                    glassAlpha = 0.82f,
                 ),
             content = content,
         )
