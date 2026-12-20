@@ -19,12 +19,19 @@ object EnhancedLrc {
     /** Empty when [lrc] carries no word stamps — the caller can then fall back. */
     fun parse(lrc: String): List<LyricLine> {
         val rows = lrc.lineSequence()
-            .mapNotNull { line -> LINE.matchEntire(line.trim()) }
-            .map { match ->
+            .mapNotNull { rawLine ->
+                // A `[bg:]` row is the answering vocal; without taking the
+                // tag out first it either fails the stamp match outright
+                // (tag before the stamp) or is read as a lead of its own.
+                val tagged = stripBackgroundTag(rawLine.trim())
+                LINE.matchEntire(tagged.line)?.let { match -> match to tagged.isBackground }
+            }
+            .map { (match, isBackground) ->
                 Row(
                     timeMs = stamp(match.groupValues[1], match.groupValues[2], match.groupValues[3]),
                     words = WORD.findAll(match.groupValues[4]).toList(),
                     plain = match.groupValues[4].trim(),
+                    isBackground = isBackground,
                 )
             }
             .sortedBy { it.timeMs }
@@ -36,7 +43,7 @@ object EnhancedLrc {
         return rows.mapIndexedNotNull { index, row ->
             if (row.words.isEmpty()) {
                 val text = decodeEntities(row.plain)
-                return@mapIndexedNotNull if (text.isEmpty()) null else LyricLine(row.timeMs, text)
+                return@mapIndexedNotNull if (text.isEmpty()) null else LyricLine(row.timeMs, text) to row.isBackground
             }
             // A word runs until the next one starts; the last runs until the
             // next line does. Without a next line — the closing word of the
@@ -57,11 +64,16 @@ object EnhancedLrc {
                 timeMs = minOf(row.timeMs, words.first().startMs),
                 text = words.joinToString(" ") { it.text },
                 words = words,
-            )
-        }.withInstrumentalGaps()
+            ) to row.isBackground
+        }.foldTaggedBackground().withInstrumentalGaps()
     }
 
-    private class Row(val timeMs: Long, val words: List<MatchResult>, val plain: String)
+    private class Row(
+        val timeMs: Long,
+        val words: List<MatchResult>,
+        val plain: String,
+        val isBackground: Boolean,
+    )
 
     private fun stamp(match: MatchResult): Long =
         stamp(match.groupValues[1], match.groupValues[2], match.groupValues[3])

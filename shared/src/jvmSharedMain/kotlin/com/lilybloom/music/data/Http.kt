@@ -3,6 +3,7 @@ package com.lilybloom.music.data
 import com.lilybloom.music.data.proxy.ProxyRouter
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import okio.Buffer
@@ -10,6 +11,9 @@ import okio.BufferedSource
 import okio.ForwardingSource
 import okio.Source
 import okio.buffer
+import java.net.ConnectException
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadFactory
@@ -138,12 +142,32 @@ object Http {
         chain.proceed(request)
     }
 
+    /**
+     * The resolver every client derived from this transport shares, and the
+     * switch behind the IPv4 fallback.
+     *
+     * Some networks answer with IPv6 addresses whose route then refuses the
+     * connection — the stream resolve or the googlevideo fetch dies with
+     * `Connection refused` while IPv4 would have worked. Upstream BitChord
+     * retries those over IPv4 (v1.11.1); this is LilyBloom's own version of
+     * that behaviour. Rather than a second client for the retry — which
+     * would put the minting `player` request and the media fetch on
+     * different transports, the mismatch the header warns about — the shared
+     * resolver itself stops handing out IPv6 answers for a bounded window,
+     * so the retried resolve and every fetch after it agree on the family.
+     */
+    private val ipv4FallbackDns = Ipv4FallbackDns()
+
     private val baseClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+        // One resolver for the whole transport, so the IPv4 fallback moves
+        // resolve, probe and media fetch together — the address-family
+        // match this file's header is about.
+        .dns(ipv4FallbackDns)
         // The selector is asked once per connection, so a proxy change takes
         // effect for new connections without rebuilding every client that was
         // derived from this one.
@@ -227,6 +251,54 @@ object Http {
         .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
         .build()
 
+    /** Whether the shared resolver is currently handing out IPv4 answers only. */
+    val isForcingIpv4: Boolean get() = ipv4FallbackDns.isForcing
+
+    /**
+     * A YouTube stream connection was refused: force IPv4 for the next
+     * [IPV4_FALLBACK_WINDOW_MS] and drop pooled sockets, which were opened
+     * to whatever family DNS handed out before and would bypass the switch.
+     *
+     * @return true when this call armed the fallback, which is the caller's
+     *   signal that one retry is worth making. False when IPv4 was already
+     *   forced — the refusal then happened *on* IPv4, retrying the same way
+     *   cannot help, and the honest error is the one already in hand. That
+     *   is also what bounds the retry: it can only be armed once per window,
+     *   however many layers above ask.
+     */
+    fun noteConnectionRefused(): Boolean {
+        if (!ipv4FallbackDns.arm(IPV4_FALLBACK_WINDOW_MS)) return false
+        evictConnections()
+        DebugLog.w(TAG, "connection refused; forcing IPv4 for ${IPV4_FALLBACK_WINDOW_MS / 60_000} minutes")
+        return true
+    }
+
+    /**
+     * Whether [error] is a refused connection, however many layers wrapped
+     * it on the way up — OkHttp throws [ConnectException] bare, Ktor and
+     * Media3 wrap it, and InnerTubeX may carry it as a cause. The message
+     * check covers wrappers that kept the words but dropped the type.
+     */
+    fun isConnectionRefused(error: Throwable): Boolean {
+        var cause: Throwable? = error
+        while (cause != null) {
+            if (cause is ConnectException) return true
+            if (cause.message?.contains("connection refused", ignoreCase = true) == true) return true
+            cause = cause.cause
+        }
+        return false
+    }
+
+    private const val TAG = "LilyBloom Music"
+
+    /**
+     * How long IPv4 stays forced after a refusal. Long enough that a whole
+     * listening session on a broken-IPv6 network does not re-pay the refusal
+     * per track; short enough that moving to a healthy network heals itself
+     * without a restart. The next refusal after it lapses re-arms it.
+     */
+    private const val IPV4_FALLBACK_WINDOW_MS = 10 * 60 * 1000L
+
     /**
      * Drops pooled connections after a proxy change.
      *
@@ -235,5 +307,49 @@ object Http {
      */
     fun evictConnections() {
         client.connectionPool.evictAll()
+    }
+}
+
+/**
+ * [Dns] that can be told to hand out IPv4 answers only, for a bounded
+ * window — see [Http.noteConnectionRefused] for why, and why it lives on
+ * the shared transport rather than on a retry-only client.
+ *
+ * A name with no IPv4 answer at all keeps its IPv6 answers: forcing must
+ * never turn a reachable host into an unreachable one, and the refusal that
+ * armed this was about the route, not about every host on the internet.
+ * Filtering a lookup's answers is the whole cost, and only while armed.
+ */
+internal class Ipv4FallbackDns(
+    private val system: Dns = Dns.SYSTEM,
+    private val nowMs: () -> Long = { MonotonicClock.nowMs() },
+) : Dns {
+
+    @Volatile
+    private var forceUntilMs = Long.MIN_VALUE
+
+    val isForcing: Boolean get() = nowMs() < forceUntilMs
+
+    /**
+     * Force IPv4 for [windowMs] from now.
+     *
+     * @return false, changing nothing, when already forcing: a refusal on
+     *   IPv4 is not evidence for more IPv4, and extending the window on
+     *   every failure would make the fallback permanent on a network that
+     *   is simply down.
+     */
+    fun arm(windowMs: Long): Boolean {
+        synchronized(this) {
+            if (isForcing) return false
+            forceUntilMs = nowMs() + windowMs
+            return true
+        }
+    }
+
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = system.lookup(hostname)
+        if (!isForcing) return addresses
+        val ipv4 = addresses.filterIsInstance<Inet4Address>()
+        return ipv4.ifEmpty { addresses }
     }
 }

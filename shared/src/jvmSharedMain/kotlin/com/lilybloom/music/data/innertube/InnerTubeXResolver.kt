@@ -242,6 +242,37 @@ object InnerTubeXResolver {
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
         premium: Boolean = false,
+    ): Extracted? = withIpv4Fallback(videoId) {
+        extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
+    }
+
+    /**
+     * One bounded retry over IPv4 when the resolve itself is refused at the
+     * connection — see [Http.noteConnectionRefused]. The retry is a fresh
+     * ask, not a replay: the URL has to be minted over IPv4 for the media
+     * fetch over IPv4 to be accepted. When the fallback was already armed
+     * the refusal happened on IPv4 and the original error stands, so this
+     * can never loop: at most one extra ask per arming, and arming is once
+     * per window however many tracks ask.
+     */
+    private suspend fun <T> withIpv4Fallback(videoId: String, ask: suspend () -> T): T =
+        try {
+            ask()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!Http.isConnectionRefused(e) || !Http.noteConnectionRefused()) throw e
+            TrackLog.w(TAG, "stream resolve refused for $videoId; retrying over IPv4", about = videoId)
+            ask()
+        }
+
+    private suspend fun extractOnce(
+        videoId: String,
+        maxKbps: Int,
+        skipClients: Set<String>,
+        requireM4a: Boolean,
+        uploaded: Boolean,
+        premium: Boolean,
     ): Extracted? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
@@ -318,6 +349,15 @@ object InnerTubeXResolver {
         maxHeight: Int,
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
+    ): VideoStream? = withIpv4Fallback(videoId) {
+        extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted)
+    }
+
+    private suspend fun extractVideoOnce(
+        videoId: String,
+        maxHeight: Int,
+        skipClients: Set<String>,
+        ageRestricted: Boolean,
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
