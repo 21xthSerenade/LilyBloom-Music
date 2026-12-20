@@ -22,12 +22,14 @@ import android.widget.Space
 import android.widget.TextView
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
+import coil3.request.CachePolicy
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Precision
 import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkSharpen
+import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.widget.MediaWidgetActions
@@ -459,7 +461,13 @@ class AmbientActivity : Activity() {
      * ([PLAYER_ART_PX]) — full-bleed is the largest this cover is ever
      * drawn, and that rung is the copy the player already fetched, so
      * it shares the disk-cache entry instead of fetching an
-     * ambient-sized one of its own.
+     * ambient-sized one of its own. Ambient is one of the three
+     * surfaces allowed the sharp treatment (with the poster and the
+     * lyric video): the full rung, and an unsharp pass when the source
+     * itself is smaller than the screen. While that copy loads, the
+     * card-sized copy a list already cached stands in from cache only,
+     * soft at full bleed, rather than a black screen on a weak
+     * connection; it never triggers a fetch of its own.
      */
     private fun loadArtwork(url: String?) {
         if (url == artworkKey) return
@@ -469,6 +477,21 @@ class AmbientActivity : Activity() {
             return
         }
         scope.launch {
+            val loader = SingletonImageLoader.get(this@AmbientActivity)
+            val placeholder = ImageRequest.Builder(this@AmbientActivity)
+                .data(url.artworkAt(CARD_ART_PX) ?: url)
+                .size(CARD_ART_PX)
+                .precision(Precision.EXACT)
+                .allowHardware(false)
+                .networkCachePolicy(CachePolicy.DISABLED)
+                .build()
+            val cached = withContext(Dispatchers.IO) {
+                runCatching { loader.execute(placeholder) }.getOrNull()
+            }
+            if (artworkKey == url) {
+                (cached as? SuccessResult)?.image?.toBitmap()
+                    ?.let { background.setImageBitmap(it) }
+            }
             val request = ImageRequest.Builder(this@AmbientActivity)
                 .data(url.artworkAt(PLAYER_ART_PX) ?: url)
                 .size(PLAYER_ART_PX)
@@ -476,7 +499,7 @@ class AmbientActivity : Activity() {
                 .allowHardware(false)
                 .build()
             val result = withContext(Dispatchers.IO) {
-                runCatching { SingletonImageLoader.get(this@AmbientActivity).execute(request) }.getOrNull()
+                runCatching { loader.execute(request) }.getOrNull()
             }
             // A slower fetch for the previous track must not land over
             // the cover of the one now playing.

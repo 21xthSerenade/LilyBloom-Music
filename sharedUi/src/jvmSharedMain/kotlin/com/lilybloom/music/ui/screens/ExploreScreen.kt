@@ -55,6 +55,7 @@ import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.components.PullToRefresh
 import com.lilybloom.music.ui.components.ShimmerBox
 import com.lilybloom.music.ui.components.feedSkeleton
+import com.lilybloom.music.data.model.CARD_ART_PX
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,7 +237,7 @@ fun MoodGenreSleeve(
         ) {
             item.thumbnailUrl?.let { artwork ->
                 AsyncImage(
-                    model = artwork,
+                    model = artwork.artworkAt(CARD_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = tone.duotone,

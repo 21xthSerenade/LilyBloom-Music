@@ -54,6 +54,8 @@ import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyPreview
 import com.lilybloom.music.ui.components.PillTextField
 import com.lilybloom.music.ui.components.QrCode
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 
 /**
  * Which of the party sheets is up, if any.
@@ -155,7 +157,7 @@ internal fun GlowingAvatar(
         )
         if (url != null) {
             AsyncImage(
-                model = url,
+                model = url.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 modifier = Modifier
                     .size(size)
@@ -398,7 +400,7 @@ private fun StepperButton(label: String, enabled: Boolean, onClick: () -> Unit) 
 private fun PartySheetAvatar(url: String?, size: Dp = 40.dp) {
     if (url != null) {
         AsyncImage(
-            model = url,
+            model = url.artworkAt(AVATAR_ART_PX),
             contentDescription = null,
             modifier = Modifier.size(size).clip(CircleShape),
         )
@@ -503,7 +505,7 @@ internal fun MemberAvatarStack(
             ) {
                 if (avatar != null) {
                     AsyncImage(
-                        model = avatar,
+                        model = avatar.artworkAt(AVATAR_ART_PX),
                         contentDescription = null,
                         modifier = Modifier.size(faceSize).clip(CircleShape),
                     )

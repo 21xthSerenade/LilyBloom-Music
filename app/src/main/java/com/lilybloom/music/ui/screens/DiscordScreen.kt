@@ -59,7 +59,6 @@ import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.discord.DiscordRPC
 import com.lilybloom.music.data.discord.SuperProperties
 import com.lilybloom.music.data.discord.discordAudioQualityLine
-import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.settings.AppSettings
@@ -67,6 +66,8 @@ import com.lilybloom.music.ui.components.ChoiceAlert
 import com.lilybloom.music.ui.components.DiscordTokenAlert
 import com.lilybloom.music.ui.components.TextValueAlert
 import com.lilybloom.music.ui.components.thumbnailBorder
+import com.lilybloom.music.data.model.ROW_ART_PX
+import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.my.kizzy.rpc.KizzyRPC
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
@@ -426,7 +427,7 @@ private fun DiscordAccountCard(
         Box(Modifier.size(52.dp)) {
             if (avatar.isNotEmpty()) {
                 AsyncImage(
-                    model = avatar,
+                    model = avatar.artworkAt(AVATAR_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
@@ -572,7 +573,7 @@ private fun RichPresencePreview(
             val artShape = RoundedCornerShape(6.dp)
             if (song?.thumbnailUrl != null) {
                 AsyncImage(
-                    model = song.artworkAt(CARD_ART_PX),
+                    model = song.artworkAt(ROW_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(84.dp).clip(artShape).thumbnailBorder(artShape),

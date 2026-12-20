@@ -498,6 +498,15 @@ private val PARAM_SIZE_HINT = Regex("""=s\d+""")
  */
 const val ROW_ART_PX = 320
 
+/**
+ * Artwork for an avatar or channel face: at most 72dp drawn, so about
+ * 216px on a 3x screen, and most are drawn at 28-52dp. The old behaviour
+ * handed the loader the advertised copy untouched, which for a Google
+ * account photo can be far larger than the circle it fills; 192 covers
+ * the common sizes sharply without a row-sized fetch for a face.
+ */
+const val AVATAR_ART_PX = 192
+
 /** Artwork for a shelf card: 150dp wide, so about 450px at 3x. */
 const val CARD_ART_PX = 480
 
@@ -542,6 +551,27 @@ const val POSTER_ART_PX = 960
 
 /** Memory-cache namespace shared by the player and same-resolution widgets. */
 const val PLAYER_ART_MEMORY_CACHE_KEY_EXTRA = "lilybloom_player_art_px"
+
+/**
+ * The smallest rung of the artwork ladder that still covers [drawnPx]
+ * drawn pixels, so a surface fetches the size it draws and no more.
+ *
+ * The rungs are the sizes surfaces already ask for, which is the point:
+ * landing on one means the copy is usually already in the disk cache
+ * from another surface, where a bespoke size would be a fetch of its
+ * own. Upscaling and sharpening are not this ladder's business: they
+ * belong to the poster, the lyric video and the ambient lock screen,
+ * which ask for their sharp copy explicitly. Everywhere else the exact
+ * rung is what keeps a weak connection and a weak phone fast.
+ */
+fun artworkRungFor(drawnPx: Int): Int = when {
+    drawnPx <= AVATAR_ART_PX -> AVATAR_ART_PX
+    drawnPx <= ROW_ART_PX -> ROW_ART_PX
+    drawnPx <= CARD_ART_PX -> CARD_ART_PX
+    drawnPx <= NOTIFICATION_ART_PX -> NOTIFICATION_ART_PX
+    drawnPx <= HEADER_ART_PX -> HEADER_ART_PX
+    else -> PLAYER_ART_PX
+}
 
 enum class BrowseType { ALBUM, ARTIST, PLAYLIST, OTHER }
 

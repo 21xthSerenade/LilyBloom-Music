@@ -21,6 +21,7 @@ import okhttp3.OkHttpClient
 import com.lilybloom.music.auth.AuthStore
 import com.lilybloom.music.data.DebugLog
 import com.lilybloom.music.data.Http
+import com.lilybloom.music.data.ArtworkGateInterceptor
 import com.lilybloom.music.data.ThumbnailRetry
 import com.lilybloom.music.data.YouTubeThumbnailFallback
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -215,20 +216,20 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         SpotifyToken.init(this)
         // A sideloaded update is just a new APK over the old one, so app data —
         // including whatever the old build left in the image cache — survives
-        // it untouched. Wipe that on the first launch of a higher versionCode so
-        // a format change between builds can't serve stale bytes.
+        // it untouched, and it is left that way on purpose: wiping the artwork
+        // cache on every update made the first launch of each new build
+        // refetch every cover on screen, which on a weak connection read as
+        // the update itself being heavy. Coil versions its own disk format,
+        // and a cover's URL names its size, so a surviving entry is the same
+        // picture at the same rung, not stale bytes. Only the version marker
+        // is consumed.
         //
         // The song cache is deliberately *not* wiped here any more. It is the
         // Cached songs folder and what plays offline, and clearing it on every
         // update is what made the whole folder disappear overnight whenever a
         // new build was installed. A build that really does change its keys or
         // its bytes says so through AudioCache's own cache format instead.
-        if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
-        }
+        AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
         recordInit.join()
         // Deliberately still on the main thread: init registers a lifecycle
         // observer, and Android refuses addObserver off it. The join above is
@@ -274,16 +275,19 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         // per request (WebDavCoilAuth); and a dispatcher of its own, as
         // before, so a screen of artwork never queues audio requests.
         Http.transportClient.newBuilder()
-            // Not OkHttp's stock dispatcher: it allows only 5 requests per
-            // host, and nearly every cover comes from one host, so a grid
-            // of artwork filled five at a time however fast the network
-            // was. Twelve in flight fills a screen promptly without
-            // turning a weak connection into a retry storm; the shared
-            // retry budget in ThumbnailRetry still bounds the failures.
+            // Six per host, matching the artwork gate in
+            // ArtworkGateInterceptor: nearly every cover comes from one
+            // host, and twelve downloads sharing one weak pipe each
+            // took longer, timed out more, and fed the retry budget.
+            // Six finishes the first screen sooner and leaves the
+            // connection usable for the audio. The gate is the pacing
+            // that matters (it also orders visible loads ahead of
+            // prefetches); this keeps the transport from queueing work
+            // the gate has already admitted.
             .dispatcher(
                 okhttp3.Dispatcher().apply {
-                    maxRequests = 48
-                    maxRequestsPerHost = 12
+                    maxRequests = 24
+                    maxRequestsPerHost = 6
                 },
             )
             .addInterceptor { chain ->
@@ -315,6 +319,10 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             // Coil's own transport never sees Http.client's interceptor, so
             // the header is attached per request instead. See WebDavCoilAuth.
             .components {
+                // Outermost: pacing and timing wrap the whole load,
+                // retries included, because that is the wait the
+                // surface feels. See ArtworkGateInterceptor.
+                add(ArtworkGateInterceptor())
                 add(WebDavCoilAuth())
                 // A larger YouTube cover than the video has 404s; this
                 // falls back to the size every video has. See the class.
@@ -346,12 +354,16 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
                     .directory(cacheDir.resolve("image_cache"))
                     // One cover can sit on several rungs of the artwork
                     // ladder at once (row, card, header, player), each its
-                    // own cache entry; 128MB keeps a few hundred covers'
-                    // worth of rungs before the LRU starts evicting the
-                    // rows a listener scrolls back to. It is a cache: the
-                    // system may clear it under storage pressure, and
-                    // nothing here is the only copy of anything.
-                    .maxSizeBytes(128L * 1024 * 1024)
+                    // own cache entry; 256MB keeps roughly a thousand
+                    // covers' worth of rungs (a row copy is single-digit
+                    // kilobytes) before the LRU starts evicting the rows
+                    // a listener scrolls back to. Aggressive on purpose:
+                    // a cover on disk is a cover a weak connection never
+                    // has to fetch again, and it survives updates (see
+                    // onCreate). It is still only a cache: the system may
+                    // clear it under storage pressure, and nothing here is
+                    // the only copy of anything.
+                    .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as

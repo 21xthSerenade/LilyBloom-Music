@@ -77,6 +77,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -205,6 +206,7 @@ import com.lilybloom.music.ui.graphics.smootherStep
 import com.lilybloom.music.ui.player.CanvasArtworkPlayer
 import com.lilybloom.music.ui.theme.ArtworkPalette
 import com.lilybloom.music.ui.theme.rememberArtworkPalette
+import com.lilybloom.music.data.ArtworkPrefetch
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -436,6 +438,30 @@ fun DetailScreen(
     val originalTrackNumbers = remember(rawSongs) {
         val byTag = rawSongs.useTrackTags()
         rawSongs.withIndex().associate { (i, s) -> s.videoId to ((if (byTag) s.trackNumber else null) ?: (i + 1)) }
+    }
+    // Rows below the fold, warmed at row size behind the visible
+    // loads: scrolling into them finds covers already on disk instead
+    // of starting each download as its row composes. The list index
+    // runs a few items ahead of the song index (header, actions), so
+    // the window is approximate by a handful of rows, which costs
+    // nothing: prefetches are deduplicated and yield to visible work
+    // in the artwork gate. Cancelled with the page.
+    val prefetchContext = LocalContext.current
+    LaunchedEffect(songs, listState) {
+        if (songs.isEmpty()) return@LaunchedEffect
+        var job: kotlinx.coroutines.Job? = null
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { firstVisible ->
+            val from = (firstVisible + 8).coerceIn(0, songs.size)
+            val window = songs.subList(from, (from + 16).coerceAtMost(songs.size))
+            if (window.isNotEmpty()) {
+                job?.cancel()
+                job = ArtworkPrefetch.enqueue(
+                    prefetchContext,
+                    window.map { it.artworkAt(ROW_ART_PX) },
+                    ROW_ART_PX,
+                )
+            }
+        }
     }
     val isArtist = page.type == BrowseType.ARTIST
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
@@ -1569,7 +1595,7 @@ private fun PlaylistShortcutMenu(
                 )
             }
             AsyncImage(
-                model = artworkUrl.artworkAt(CARD_ART_PX),
+                model = artworkUrl.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
