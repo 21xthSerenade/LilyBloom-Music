@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.widget.RemoteViews
 import com.lilybloom.music.R
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Keeps the widgets' progress bars (and the large widget's elapsed time)
@@ -24,7 +25,11 @@ import com.lilybloom.music.R
  *
  * Every beat also re-asserts the toggle glyph, read fresh from the
  * snapshot at push time, so it can never sit stuck on play — or
- * inverted against the notification — while music plays. The vinyl
+ * inverted against the notification — while music plays. Only when
+ * it changed, though: this object keeps the one record of which
+ * glyph each instance already shows (see the glyph gate below),
+ * and re-setting the same image resource is a repaint the launcher
+ * can blink. The vinyl
  * disc does not turn out here: it rests upright and still, and the
  * mini player's disc is the one that keeps turning in the app.
  *
@@ -104,22 +109,63 @@ internal object MediaWidgetProgress {
                 manager.getAppWidgetIds(ComponentName(context, provider))
             }.getOrNull() ?: continue
             for (id in ids) {
+                // Already showing this glyph: a partial update that
+                // sets the same image resource again is a repaint
+                // the launcher may blink, and the confirm reads
+                // after a tap used to send three of them.
+                if (glyphMatches(id, isPlaying)) continue
                 val layout = MediaWidget.layoutOf(id) ?: continue
                 val views = RemoteViews(context.packageName, layout)
                 views.setImageViewResource(R.id.widget_toggle, icon)
                 views.setContentDescription(R.id.widget_toggle, label)
                 runCatching { manager.partiallyUpdateAppWidget(id, views) }
+                    .onSuccess { noteGlyph(id, isPlaying) }
             }
         }
         val pillIds = runCatching {
             manager.getAppWidgetIds(ComponentName(context, MediaWidgetPill::class.java))
         }.getOrNull() ?: intArrayOf()
         for (id in pillIds) {
+            if (glyphMatches(id, isPlaying)) continue
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
             views.setImageViewResource(R.id.widget_toggle, icon)
             views.setContentDescription(R.id.widget_toggle, label)
             runCatching { manager.partiallyUpdateAppWidget(id, views) }
+                .onSuccess { noteGlyph(id, isPlaying) }
         }
+    }
+
+    // ---- the glyph gate ----
+
+    /**
+     * The toggle icon each widget instance is already showing, by
+     * widget id across every provider and the capsule (ids are
+     * unique across providers). Every push path records here —
+     * glyph-only pushes, the progress beat, and the full and
+     * partial renders in [MediaWidget] and [MediaWidgetPill] via
+     * [noteGlyph] — so "already showing it" is one fact with one
+     * keeper, and no path repaints a glyph that is already up.
+     * Empty after a process restart, which costs one repaint.
+     */
+    private val glyphOnScreen = ConcurrentHashMap<Int, Int>()
+
+    /** True when [id] already shows the glyph for [isPlaying]. */
+    internal fun glyphMatches(id: Int, isPlaying: Boolean): Boolean =
+        glyphOnScreen[id] == MediaWidgetSnapshot.toggleIconRes(isPlaying)
+
+    /** Records the glyph a push just put on [id]. */
+    internal fun noteGlyph(id: Int, isPlaying: Boolean) {
+        glyphOnScreen[id] = MediaWidgetSnapshot.toggleIconRes(isPlaying)
+    }
+
+    /** A removed widget has no glyph to remember. */
+    internal fun forgetGlyph(id: Int) {
+        glyphOnScreen.remove(id)
+    }
+
+    /** The last widget went away; forget every glyph. */
+    internal fun forgetAllGlyphs() {
+        glyphOnScreen.clear()
     }
 
     /** One partial update to every placed widget. False when the loop should stop. */
@@ -149,16 +195,22 @@ internal object MediaWidgetProgress {
                     snapshot.progressAt(now),
                     false,
                 )
-                views.setImageViewResource(
-                    R.id.widget_toggle,
-                    MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
-                )
-                views.setContentDescription(
-                    R.id.widget_toggle,
-                    context.getString(
-                        MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
-                    ),
-                )
+                // The glyph rides the beat only when it actually
+                // changed; setting the same image resource every
+                // second is a repaint with nothing to say.
+                val glyphChanged = !glyphMatches(id, snapshot.isPlaying)
+                if (glyphChanged) {
+                    views.setImageViewResource(
+                        R.id.widget_toggle,
+                        MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
+                    )
+                    views.setContentDescription(
+                        R.id.widget_toggle,
+                        context.getString(
+                            MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
+                        ),
+                    )
+                }
                 if (layout == R.layout.widget_media_large) {
                     views.setTextViewText(
                         R.id.widget_elapsed,
@@ -166,6 +218,7 @@ internal object MediaWidgetProgress {
                     )
                 }
                 runCatching { manager.partiallyUpdateAppWidget(id, views) }
+                    .onSuccess { if (glyphChanged) noteGlyph(id, snapshot.isPlaying) }
             }
         }
         // The 4x1 capsule has no progress bar; its glyph is still
@@ -175,6 +228,9 @@ internal object MediaWidgetProgress {
         }.getOrNull() ?: intArrayOf()
         for (id in pillIds) {
             anyWidget = true
+            // No progress bar to move here, so a beat whose glyph
+            // already matches sends nothing at all.
+            if (glyphMatches(id, snapshot.isPlaying)) continue
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
             views.setImageViewResource(
                 R.id.widget_toggle,
@@ -187,6 +243,7 @@ internal object MediaWidgetProgress {
                 ),
             )
             runCatching { manager.partiallyUpdateAppWidget(id, views) }
+                .onSuccess { noteGlyph(id, snapshot.isPlaying) }
         }
         return anyWidget
     }

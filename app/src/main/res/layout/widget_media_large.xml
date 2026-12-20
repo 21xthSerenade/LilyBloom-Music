@@ -16,8 +16,13 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_art">
+    android:layout_height="match_parent">
+    <!-- No root background: outside the artwork bitmap's rounded
+         corners must be transparent, or the dark stand-in gradient
+         shows as a thin dark arc inside the launcher's mask
+         wherever the bitmap arc and the mask disagree by a pixel.
+         The picker previews keep the gradient; a placed widget
+         always gets a composited bitmap, placeholder included. -->
 
     <ImageView
         android:id="@+id/widget_art"

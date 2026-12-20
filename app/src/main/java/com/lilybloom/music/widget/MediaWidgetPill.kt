@@ -64,6 +64,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             lastDiscFor.remove(id)
             lastConfig.remove(id)
             lastFingerprint.remove(id)
+            MediaWidgetProgress.forgetGlyph(id)
             MediaWidgetConfig.delete(context, id)
         }
     }
@@ -177,7 +178,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                                     null, null, partial = true,
                                 ),
                             )
-                        }
+                        }.onSuccess { MediaWidgetProgress.noteGlyph(id, early.isPlaying) }
                     } else {
                         manager.push(
                             id,
@@ -187,6 +188,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                                 cachedBody ?: lastBody[id],
                             ),
                         )
+                        MediaWidgetProgress.noteGlyph(id, early.isPlaying)
                         lastConfig[id] = config
                         lastSizeKey[id] = size.sizeKey
                     }
@@ -217,7 +219,12 @@ class MediaWidgetPill : AppWidgetProvider() {
                         fresh.mediaId, fresh.title, fresh.artist, fresh.artworkUrl,
                         fresh.isPlaying, fresh.hasPrevious, fresh.hasNext, fresh.isLiked,
                         fresh.canLike, fresh.shuffleEnabled, fresh.lyricLine,
-                        fresh.positionMs, fresh.durationMs, config, darkMode, size.sizeKey,
+                        // No raw playhead: the capsule draws neither
+                        // progress nor elapsed, and every publish
+                        // re-anchors the position, so keying on it
+                        // repainted the capsule for confirms that
+                        // changed nothing it shows.
+                        fresh.durationMs, config, darkMode, size.sizeKey,
                         System.identityHashCode(disc), System.identityHashCode(body),
                     ).joinToString("|")
                     // An early push may have put an older glyph on
@@ -238,12 +245,13 @@ class MediaWidgetPill : AppWidgetProvider() {
                                     id,
                                     views(context, id, fresh, config, darkMode, size, null, null, partial = true),
                                 )
-                            }
+                            }.onSuccess { MediaWidgetProgress.noteGlyph(id, fresh.isPlaying) }
                         } else {
                             manager.push(
                                 id,
                                 views(context, id, fresh, config, darkMode, size, disc, body),
                             )
+                            MediaWidgetProgress.noteGlyph(id, fresh.isPlaying)
                         }
                     }
                 }
@@ -405,14 +413,19 @@ class MediaWidgetPill : AppWidgetProvider() {
                 views.setInt(button, "setColorFilter", if (darkMode) 0 else ink)
             }
 
-            views.setImageViewResource(
-                R.id.widget_toggle,
-                MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
-            )
-            views.setContentDescription(
-                R.id.widget_toggle,
-                context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying)),
-            )
+            // Left unnamed in a partial update when already
+            // showing, as in MediaWidget.views: re-setting the
+            // same image resource is a repaint with nothing to say.
+            if (!partial || !MediaWidgetProgress.glyphMatches(id, snapshot.isPlaying)) {
+                views.setImageViewResource(
+                    R.id.widget_toggle,
+                    MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
+                )
+                views.setContentDescription(
+                    R.id.widget_toggle,
+                    context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying)),
+                )
+            }
             // Hidden rather than greyed, like the player's: the spacers either
             // side of the transport share the room out evenly without it.
             views.setViewVisibility(R.id.widget_like, if (config.showLike && snapshot.canLike && size.showLikeButton && config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT) View.VISIBLE else View.GONE)
