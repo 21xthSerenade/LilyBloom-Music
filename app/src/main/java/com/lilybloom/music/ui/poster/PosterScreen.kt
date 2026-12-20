@@ -948,7 +948,6 @@ internal fun PosterScreen(
                 },
                 onDesignChange = { design = it },
                 onCardTransformsChange = { cardTransforms = it },
-                onResetAllCards = { cardTransforms = emptyMap() },
                 onCardTransforms = { updates ->
                     cardTransforms = cardTransforms + updates
                 },
