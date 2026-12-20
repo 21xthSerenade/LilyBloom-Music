@@ -231,6 +231,7 @@ import com.lilybloom.music.ui.screens.PartyServerEditor
 import com.lilybloom.music.ui.screens.SignatureApiEditor
 import com.lilybloom.music.ui.components.GlobalProxyEditorAlert
 import com.lilybloom.music.ui.components.SourceProxyEditorAlert
+import com.lilybloom.music.ui.screens.SettingsCategory
 import com.lilybloom.music.ui.screens.SettingsScreen
 import com.lilybloom.music.ui.screens.SourceEditorAlert
 import com.lilybloom.music.ui.screens.SourcesScreen
@@ -3664,47 +3665,29 @@ private fun LilyBloomApp(
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
-                            // The main page and every category's page are the
-                            // one screen, each showing its own share of the rows.
-                            SettingsScreen(
+                            SettingsRoutePage(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
-                                onAppearanceSubPageBackChange = { token, handler ->
-                                    if (handler != null) {
-                                        appearanceSubPageBack = token to handler
-                                    } else if (appearanceSubPageBack?.first == token) {
-                                        appearanceSubPageBack = null
-                                    }
-                                },
-                                onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+                                navigator = navigator,
+                                viewModel = viewModel,
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
                                 account = account,
-                                onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionMode.SIGN_IN
+                                contentPadding = listPadding,
+                                onAppearanceSubPageBackChange = { token, handler ->
+                                    appearanceSubPageBack =
+                                        nextAppearanceBack(appearanceSubPageBack, token, handler)
                                 },
-                                onSignOut = { viewModel.signOut() },
-                                onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
-                                onEqualizer = { navigator.push(AppRoute.Equalizer) },
-                                onOpenReplay = {
-                                    replayLandingPage = ReplayStoryPage.INTRO
-                                    navigator.push(AppRoute.Replay)
-                                },
-                                onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
-                                onLyricsSources = { showLyricsSources = true },
-                                onCustomizeHome = { showHomeLayoutEditor = true },
-                                onTranslationLanguage = { showTranslationLanguage = true },
-                                onSources = { navigator.push(AppRoute.Sources) },
-                                onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                                onWearOs = { navigator.push(AppRoute.WearOs) },
-                                onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
-                                onAppLanguage = { showAppLanguage = true },
-                                onEditSignatureApi = { editingSignatureApi = true },
-                                onEditProxy = { showProxyEditor = true },
+                                onWebSessionChange = { webSession = it },
+                                onReplayLandingPageChange = { replayLandingPage = it },
+                                onShowLyricsSources = { showLyricsSources = true },
+                                onShowHomeLayoutEditor = { showHomeLayoutEditor = true },
+                                onShowTranslationLanguage = { showTranslationLanguage = true },
+                                onShowSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
+                                onShowAppLanguage = { showAppLanguage = true },
+                                onEditingSignatureApi = { editingSignatureApi = true },
+                                onShowProxyEditor = { showProxyEditor = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
-                                contentPadding = listPadding,
                             )
                         } else if (page != null) {
                             // Local Music, Downloads and the other device folders are
@@ -6410,6 +6393,81 @@ private fun LilyBloomApp(
 
         IdentifySongHost(identifySong, hazeState, viewModel::searchFor)
     }
+}
+
+
+/** Next registered Appearance sub-page back handler, or null when cleared. */
+private fun nextAppearanceBack(
+    current: Pair<Any, () -> Boolean>?,
+    token: Any,
+    handler: (() -> Boolean)?,
+): Pair<Any, () -> Boolean>? = when {
+    handler != null -> token to handler
+    current?.first == token -> null
+    else -> current
+}
+
+/**
+ * The Settings route, main page and category pages alike. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit.
+ */
+@Composable
+private fun SettingsRoutePage(
+    section: SettingsCategory?,
+    navigator: AppNavigator,
+    viewModel: MainViewModel,
+    windowWidth: Dp,
+    signedIn: Boolean,
+    account: Account?,
+    contentPadding: PaddingValues,
+    onAppearanceSubPageBackChange: (Any, (() -> Boolean)?) -> Unit,
+    onWebSessionChange: (WebSessionMode?) -> Unit,
+    onReplayLandingPageChange: (ReplayStoryPage) -> Unit,
+    onShowLyricsSources: () -> Unit,
+    onShowHomeLayoutEditor: () -> Unit,
+    onShowTranslationLanguage: () -> Unit,
+    onShowSpotifyCanvasAuth: () -> Unit,
+    onShowAppLanguage: () -> Unit,
+    onEditingSignatureApi: () -> Unit,
+    onShowProxyEditor: () -> Unit,
+    onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+    onConfirmFixedVolume: () -> Unit,
+) {
+    SettingsScreen(
+        section = section,
+        onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+        onAppearanceSubPageBackChange = onAppearanceSubPageBackChange,
+        onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+        windowWidth = windowWidth,
+        signedIn = signedIn,
+        account = account,
+        onSignIn = {
+            navigator.clear()
+            onWebSessionChange(WebSessionMode.SIGN_IN)
+        },
+        onSignOut = { viewModel.signOut() },
+        onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
+        onEqualizer = { navigator.push(AppRoute.Equalizer) },
+        onOpenReplay = {
+            onReplayLandingPageChange(ReplayStoryPage.INTRO)
+            navigator.push(AppRoute.Replay)
+        },
+        onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
+        onLyricsSources = onShowLyricsSources,
+        onCustomizeHome = onShowHomeLayoutEditor,
+        onTranslationLanguage = onShowTranslationLanguage,
+        onSources = { navigator.push(AppRoute.Sources) },
+        onListenTogether = { navigator.push(AppRoute.ListenTogether) },
+        onWearOs = { navigator.push(AppRoute.WearOs) },
+        onSpotifyCanvasAuth = onShowSpotifyCanvasAuth,
+        onAppLanguage = onShowAppLanguage,
+        onEditSignatureApi = onEditingSignatureApi,
+        onEditProxy = onShowProxyEditor,
+        onConfirmBitPerfect = onConfirmBitPerfect,
+        onConfirmFixedVolume = onConfirmFixedVolume,
+        contentPadding = contentPadding,
+    )
 }
 
 /**
