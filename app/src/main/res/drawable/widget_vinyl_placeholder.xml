@@ -14,8 +14,8 @@
         </shape>
     </item>
     <item
-        android:width="36%"
-        android:height="36%"
+        android:width="45dp"
+        android:height="45dp"
         android:gravity="center">
         <shape android:shape="oval">
             <solid android:color="#FF2E3446" />
@@ -25,8 +25,8 @@
         </shape>
     </item>
     <item
-        android:width="9%"
-        android:height="9%"
+        android:width="11dp"
+        android:height="11dp"
         android:gravity="center">
         <shape android:shape="oval">
             <solid android:color="#FF000000" />
