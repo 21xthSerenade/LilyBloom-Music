@@ -57,7 +57,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Which words the ambient lyric window shows. */
-internal enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
+enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
 
 /**
  * The ambient lock screen: the whole display becomes a compact music
