@@ -26,7 +26,10 @@
          the listener forces the System host in Settings): the island runs
          in a plain application overlay and needs only this permission,
          asked for from the island's Settings section. Everywhere else it
-         uses the accessibility overlay below and never asks for this. -->
+         uses the accessibility overlay below and never asks for this.
+         Floating lyrics runs in the same kind of overlay and shares the
+         permission, asked for once from its own guide; refusing it costs
+         only the bubble, nothing else in the app waits on it. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of

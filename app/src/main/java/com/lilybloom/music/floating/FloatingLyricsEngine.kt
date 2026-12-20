@@ -1,0 +1,2091 @@
+package com.lilybloom.music.floating
+
+import android.animation.ValueAnimator
+import android.content.ComponentName
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.lilybloom.music.AppIcon
+import com.lilybloom.music.AppLocale
+import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricsRepository
+import com.lilybloom.music.data.lyrics.LyricsTranslation
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.durationMillis
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.settings.ThemeMode
+import com.lilybloom.music.lockscreen.AmbientLyricMode
+import com.lilybloom.music.lockscreen.AmbientPreferences
+import com.lilybloom.music.playback.PlaybackService
+import com.lilybloom.music.playback.toSong
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.globalTypeface
+import com.lilybloom.music.widget.MediaWidgetSnapshot
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * LilyBloom's floating lyrics: a round bubble wearing the listener's
+ * chosen app icon, and the player popup it opens, drawn in plain
+ * application overlay windows over whatever app is in front.
+ *
+ * The bubble drags anywhere and remembers where it was left, snapping
+ * to the nearer edge on release the way chat heads rest. Dragging it
+ * onto the dismiss target at the foot of the screen switches floating
+ * lyrics off completely; Settings, the player menu, the Dynamic
+ * Island card and the widget button all switch it back on through
+ * [FloatingLyricsController]. A tap opens the popup: artwork, title
+ * and artist with previous, play or pause and next at the far right,
+ * a seek bar under the header, the karaoke window with the translated
+ * or romanized line swept underneath the original, and Translate,
+ * Romanization and Settings in that order at the bottom-right corner.
+ * Settings opens inside the same popup, back at the top-left.
+ *
+ * Everything musical is the app's own machinery, shared rather than
+ * copied: the media session for transport and position,
+ * [LyricsRepository] for the synced lines, [LyricsTranslation] for
+ * the conversion, the ambient player's persisted lyric mode so the
+ * buttons agree everywhere, the global lyric font, the theme and
+ * liquid glass appearance settings, and the chosen app language.
+ * Nothing here touches the island, ambient, the widgets, the poster
+ * studio or playback itself, and no part of the app waits on the
+ * draw-over-other-apps permission this needs.
+ */
+internal class FloatingLyricsEngine(appContext: Context) {
+
+    // Strings resolve in the chosen app language even though the
+    // overlay outlives any one activity.
+    private val context: Context = AppLocale.wrap(appContext.applicationContext)
+    private val windowManager: WindowManager =
+        context.getSystemService(WindowManager::class.java)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var controller: MediaController? = null
+    private var controllerFuture:
+        com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+
+    // Windows. Each is added only while it should be on screen.
+    private var bubbleRoot: FrameLayout? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var bubbleAdded = false
+    private var bubbleIcon: ImageView? = null
+
+    private var popupRoot: FrameLayout? = null
+    private var popupParams: WindowManager.LayoutParams? = null
+    private var popupAdded = false
+    private var popupOpen = false
+    private var settingsOpen = false
+
+    private var dismissRoot: FrameLayout? = null
+    private var dismissParams: WindowManager.LayoutParams? = null
+    private var dismissAdded = false
+    private var dismissHot = false
+
+    // Popup views, rebuilt when the look changes.
+    private var backgroundArt: ImageView? = null
+    private var coverView: ImageView? = null
+    private var titleView: TextView? = null
+    private var artistView: TextView? = null
+    private var previousButton: ImageButton? = null
+    private var playPauseButton: ImageButton? = null
+    private var nextButton: ImageButton? = null
+    private var seekView: FloatingSeekView? = null
+    private var elapsedView: TextView? = null
+    private var remainingView: TextView? = null
+    private var previousLyricView: TextView? = null
+    private var lyricView: TextView? = null
+    private var subLyricView: TextView? = null
+    private var nextLyricView: TextView? = null
+    private var translateButton: ImageButton? = null
+    private var romanizeButton: ImageButton? = null
+    private var playerPanel: LinearLayout? = null
+    private var settingsPanel: LinearLayout? = null
+
+    // Playback and lyric state.
+    private var song: Song? = null
+    private var playing = false
+    private var durationMs = 0L
+    private var scrubbing = false
+    private var scrubFraction = 0f
+    private var artworkBitmap: Bitmap? = null
+    private var artworkForMediaId: String? = null
+    private var artworkDominant = Color.BLACK
+    private var lyricMode: AmbientLyricMode = AmbientLyricMode.ORIGINAL
+    private var modeLoading = false
+    private var lyricRenderKey = ""
+
+    private val linesByTrack = boundedCache<List<LyricLine>?>()
+    private val translatedByTrack = boundedCache<List<LyricLine>>()
+    private val romanizedByTrack = boundedCache<List<LyricLine>>()
+    private val lyricsInFlight = mutableSetOf<String>()
+    private val modeAttempted = mutableSetOf<String>()
+    private var lyricsJob: Job? = null
+    private var modeJob: Job? = null
+    private var artworkJob: Job? = null
+
+    private var snapAnimator: ValueAnimator? = null
+    private var destroyed = false
+
+    private val poll = object : Runnable {
+        override fun run() {
+            refresh()
+            val interval = when {
+                popupOpen && playing -> KARAOKE_POLL_MS
+                popupOpen -> POPUP_POLL_MS
+                else -> IDLE_POLL_MS
+            }
+            handler.postDelayed(this, interval)
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            refresh()
+        }
+    }
+
+    fun start() {
+        FloatingLyricsPreferences.style(context)
+        lyricMode = AmbientPreferences.lyricMode(context)
+        connectController()
+        buildBubble()
+        buildPopup()
+        buildDismissTarget()
+        scope.launch {
+            FloatingLyricsPreferences.style.collect { applyStyle() }
+        }
+        scope.launch { AppSettings.themeMode.collect { applyStyle() } }
+        scope.launch { AppSettings.liquidGlass.collect { applyStyle() } }
+        scope.launch { ImportedFonts.selectedChoice.collect { applyFonts() } }
+        scope.launch {
+            AppSettings.translationLanguage.collect {
+                // A new target language is a new conversion.
+                translatedByTrack.clear()
+                modeAttempted.removeAll { it.startsWith("TRANSLATED|") }
+                ensureModeLines()
+            }
+        }
+        handler.post(poll)
+        refresh()
+    }
+
+    fun destroy() {
+        destroyed = true
+        handler.removeCallbacks(poll)
+        snapAnimator?.cancel()
+        lyricsJob?.cancel()
+        modeJob?.cancel()
+        artworkJob?.cancel()
+        scope.cancel()
+        removeWindow(bubbleRoot, bubbleAdded)
+        removeWindow(popupRoot, popupAdded)
+        removeWindow(dismissRoot, dismissAdded)
+        bubbleAdded = false
+        popupAdded = false
+        dismissAdded = false
+        controller?.removeListener(playerListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controller = null
+    }
+
+    private fun connectController() {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        controllerFuture = future
+        future.addListener(
+            {
+                val connected = runCatching { future.get() }.getOrNull()
+                if (connected != null && !destroyed) {
+                    controller = connected
+                    connected.addListener(playerListener)
+                    refresh()
+                }
+            },
+            ContextCompat.getMainExecutor(context),
+        )
+    }
+
+    // ---- Windows ----------------------------------------------------------
+
+    private fun overlayParams(width: Int, height: Int): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+
+    private fun addWindow(view: View?, params: WindowManager.LayoutParams?): Boolean {
+        if (view == null || params == null) return false
+        return runCatching { windowManager.addView(view, params) }.isSuccess
+    }
+
+    private fun removeWindow(view: View?, added: Boolean) {
+        if (view != null && added) {
+            runCatching { windowManager.removeView(view) }
+        }
+    }
+
+    private fun updateWindow(view: View?, params: WindowManager.LayoutParams?, added: Boolean) {
+        if (view != null && params != null && added) {
+            runCatching { windowManager.updateViewLayout(view, params) }
+        }
+    }
+
+    private fun screenWidthPx(): Int = context.resources.displayMetrics.widthPixels
+
+    private fun screenHeightPx(): Int = context.resources.displayMetrics.heightPixels
+
+    private fun dp(value: Float): Int =
+        (value * context.resources.displayMetrics.density).roundToInt()
+
+    /** A window's height for placement; the popup wraps its content. */
+    private fun effectiveHeight(params: WindowManager.LayoutParams): Int =
+        if (params.height > 0) params.height else dp(430f)
+
+    /** Places a window by its centre fraction, kept wholly on screen. */
+    private fun placeByCentre(
+        params: WindowManager.LayoutParams,
+        xFraction: Float,
+        yFraction: Float,
+    ) {
+        val height = effectiveHeight(params)
+        val maxX = (screenWidthPx() - params.width).coerceAtLeast(0)
+        val maxY = (screenHeightPx() - height).coerceAtLeast(0)
+        params.x = (xFraction * screenWidthPx() - params.width / 2f)
+            .roundToInt().coerceIn(0, maxX)
+        params.y = (yFraction * screenHeightPx() - height / 2f)
+            .roundToInt().coerceIn(0, maxY)
+    }
+
+    private fun centreFraction(params: WindowManager.LayoutParams): Pair<Float, Float> =
+        (params.x + params.width / 2f) / screenWidthPx().coerceAtLeast(1) to
+            (params.y + effectiveHeight(params) / 2f) /
+            screenHeightPx().coerceAtLeast(1)
+
+    // ---- Bubble -----------------------------------------------------------
+
+    private fun buildBubble() {
+        val size = dp(BUBBLE_SIZE_DP)
+        val icon = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            // The bubble wears the app icon the listener chose in the
+            // icon picker, exactly as the launcher shows it.
+            setImageResource(AppIcon.current(context).iconRes)
+            clipToOutline = true
+            outlineProvider = circleOutline()
+            contentDescription = context.getString(R.string.floating_lyrics)
+            layoutParams = FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.CENTER)
+        }
+        bubbleIcon = icon
+        val root = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xE61C1E24.toInt())
+                setStroke(dp(1f), 0x33FFFFFF)
+            }
+            elevation = dp(6f).toFloat()
+            addView(icon)
+        }
+        bubbleRoot = root
+        val params = overlayParams(size, size)
+        val style = FloatingLyricsPreferences.style.value
+        placeByCentre(params, style.bubbleXFraction, style.bubbleYFraction)
+        bubbleParams = params
+        attachBubbleTouch(root)
+    }
+
+    private fun circleOutline() = object : android.view.ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: android.graphics.Outline) {
+            outline.setOval(0, 0, view.width, view.height)
+        }
+    }
+
+    private fun roundedOutline(radiusPx: Float) =
+        object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+            }
+        }
+
+    private fun attachBubbleTouch(root: FrameLayout) {
+        val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0
+        var startY = 0
+        var downAtMs = 0L
+        var dragging = false
+        var longPressed = false
+        val longPress = Runnable {
+            longPressed = true
+            // The way out of touch-through lock without opening
+            // anything: the bubble itself always stays touchable.
+            if (FloatingLyricsPreferences.style.value.lockTouchThrough) {
+                FloatingLyricsPreferences.updateStyle(context) {
+                    it.copy(lockTouchThrough = false)
+                }
+                root.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120L)
+                    .withEndAction {
+                        root.animate().scaleX(1f).scaleY(1f).setDuration(160L).start()
+                    }.start()
+            }
+        }
+        root.setOnTouchListener { _, event ->
+            val params = bubbleParams ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    snapAnimator?.cancel()
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    downAtMs = SystemClock.elapsedRealtime()
+                    dragging = false
+                    longPressed = false
+                    handler.postDelayed(longPress, LONG_PRESS_MS)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && abs(dx) + abs(dy) > touchSlop) {
+                        dragging = true
+                        handler.removeCallbacks(longPress)
+                        showDismissTarget()
+                    }
+                    if (dragging) {
+                        params.x = (startX + dx).roundToInt()
+                            .coerceIn(0, (screenWidthPx() - params.width).coerceAtLeast(0))
+                        params.y = (startY + dy).roundToInt()
+                            .coerceIn(0, (screenHeightPx() - params.height).coerceAtLeast(0))
+                        updateWindow(bubbleRoot, params, bubbleAdded)
+                        updateDismissHot()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(longPress)
+                    val wasDragging = dragging
+                    dragging = false
+                    hideDismissTarget()
+                    when {
+                        wasDragging && dismissHot -> {
+                            // Dropped on the target: floating lyrics off,
+                            // completely, until an entry point asks again.
+                            dismissHot = false
+                            FloatingLyricsController.setEnabled(context, false)
+                        }
+                        wasDragging -> snapBubbleToEdge()
+                        longPressed -> Unit
+                        SystemClock.elapsedRealtime() - downAtMs < TAP_MAX_MS ->
+                            togglePopup()
+                    }
+                    dismissHot = false
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    /** Rests the bubble against the nearer edge and remembers the place. */
+    private fun snapBubbleToEdge() {
+        val params = bubbleParams ?: return
+        val maxX = (screenWidthPx() - params.width).coerceAtLeast(0)
+        val targetX = if (params.x + params.width / 2 < screenWidthPx() / 2) {
+            dp(6f)
+        } else {
+            (maxX - dp(6f)).coerceAtLeast(0)
+        }
+        val fromX = params.x
+        snapAnimator?.cancel()
+        snapAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 220L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                params.x = (fromX + (targetX - fromX) * fraction).roundToInt()
+                updateWindow(bubbleRoot, params, bubbleAdded)
+            }
+            start()
+        }
+        val (_, yFraction) = centreFraction(params)
+        val xFraction = (targetX + params.width / 2f) / screenWidthPx().coerceAtLeast(1)
+        FloatingLyricsPreferences.updateStyle(context) {
+            it.copy(bubbleXFraction = xFraction, bubbleYFraction = yFraction)
+        }
+    }
+
+    // ---- Dismiss target ---------------------------------------------------
+
+    private fun buildDismissTarget() {
+        val size = dp(DISMISS_SIZE_DP)
+        val label = TextView(context).apply {
+            text = "×"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        val root = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xCC1C1E24.toInt())
+                setStroke(dp(1f), 0x55FFFFFF)
+            }
+            elevation = dp(8f).toFloat()
+            contentDescription = context.getString(R.string.floating_turn_off)
+            addView(label)
+        }
+        dismissRoot = root
+        val params = overlayParams(size, size)
+        params.x = (screenWidthPx() - size) / 2
+        params.y = screenHeightPx() - size - dp(72f)
+        dismissParams = params
+    }
+
+    private fun showDismissTarget() {
+        val params = dismissParams ?: return
+        params.x = (screenWidthPx() - params.width) / 2
+        params.y = screenHeightPx() - params.height - dp(72f)
+        if (!dismissAdded) {
+            dismissAdded = addWindow(dismissRoot, params)
+        } else {
+            updateWindow(dismissRoot, params, dismissAdded)
+        }
+        dismissRoot?.apply {
+            alpha = 0f
+            scaleX = 0.7f
+            scaleY = 0.7f
+            animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L).start()
+        }
+    }
+
+    private fun hideDismissTarget() {
+        if (!dismissAdded) return
+        removeWindow(dismissRoot, dismissAdded)
+        dismissAdded = false
+    }
+
+    /** Lights the target while the bubble's centre is over it. */
+    private fun updateDismissHot() {
+        val bubble = bubbleParams ?: return
+        val dismiss = dismissParams ?: return
+        val bubbleCentreX = bubble.x + bubble.width / 2f
+        val bubbleCentreY = bubble.y + bubble.height / 2f
+        val dismissCentreX = dismiss.x + dismiss.width / 2f
+        val dismissCentreY = dismiss.y + dismiss.height / 2f
+        val dx = bubbleCentreX - dismissCentreX
+        val dy = bubbleCentreY - dismissCentreY
+        val reach = dismiss.width * 0.85f
+        val hot = dx * dx + dy * dy < reach * reach
+        if (hot == dismissHot) return
+        dismissHot = hot
+        dismissRoot?.apply {
+            (background as? GradientDrawable)?.setColor(
+                if (hot) 0xE6C62828.toInt() else 0xCC1C1E24.toInt(),
+            )
+            animate().scaleX(if (hot) 1.18f else 1f)
+                .scaleY(if (hot) 1.18f else 1f).setDuration(140L).start()
+        }
+    }
+
+    // ---- Popup ------------------------------------------------------------
+
+    private fun buildPopup() {
+        val style = FloatingLyricsPreferences.style.value
+        val palette = palette(style)
+
+        val art = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        backgroundArt = art
+
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16f), dp(14f), dp(16f), dp(12f))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+
+        val player = buildPlayerPanel(palette)
+        playerPanel = player
+        content.addView(player)
+
+        val settings = buildSettingsPanel(palette)
+        settingsPanel = settings
+        settings.visibility = View.GONE
+        content.addView(settings)
+
+        val root = FrameLayout(context).apply {
+            elevation = dp(10f).toFloat()
+            clipToOutline = true
+            outlineProvider = roundedOutline(dp(26f).toFloat())
+            addView(art)
+            addView(content)
+        }
+        popupRoot = root
+        val params = overlayParams(dp(style.widthDp.toFloat()), WRAP)
+        placeByCentre(params, style.popupXFraction, style.popupYFraction)
+        popupParams = params
+        applyPopupBackground()
+        applyFonts()
+        updateLyricButtons()
+    }
+
+    /**
+     * The player half of the popup, in the order the listener laid
+     * out: header with artwork left, title and artist beside it and
+     * the transport at the far right; the seek bar centred under it;
+     * the karaoke window; and Translate, Romanization, Settings in
+     * that order at the bottom-right corner.
+     */
+    private fun buildPlayerPanel(palette: FloatingPalette): LinearLayout {
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        coverView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12f).toFloat()
+                setColor(0xFF2A2D34.toInt())
+            }
+            clipToOutline = true
+            outlineProvider = roundedOutline(dp(12f).toFloat())
+            layoutParams = LinearLayout.LayoutParams(dp(52f), dp(52f))
+        }
+        header.addView(coverView)
+
+        val texts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+            ).apply { marginStart = dp(12f) }
+        }
+        titleView = TextView(context).apply {
+            setTextColor(palette.onBackground)
+            textSize = 16f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        artistView = TextView(context).apply {
+            setTextColor(palette.muted)
+            textSize = 13f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        texts.addView(titleView)
+        texts.addView(artistView)
+        header.addView(texts)
+
+        previousButton = iconButton(
+            R.drawable.ic_widget_previous, palette, 40f,
+            R.string.floating_previous,
+        ) { controller?.seekToPreviousMediaItem(); prepareIfIdle() }
+        playPauseButton = iconButton(
+            R.drawable.ic_widget_play, palette, 46f, R.string.widget_play,
+        ) { togglePlayPause() }
+        nextButton = iconButton(
+            R.drawable.ic_widget_next, palette, 40f, R.string.floating_next,
+        ) { controller?.seekToNextMediaItem(); prepareIfIdle() }
+        header.addView(previousButton)
+        header.addView(playPauseButton)
+        header.addView(nextButton)
+        attachPopupDrag(header)
+        panel.addView(header)
+
+        seekView = FloatingSeekView(context).apply {
+            trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
+            progressColor = palette.accent
+            contentDescription = context.getString(R.string.floating_seek)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(28f),
+            ).apply { topMargin = dp(8f) }
+            onScrub = { fraction, finished ->
+                scrubbing = !finished
+                scrubFraction = fraction
+                if (finished && durationMs > 0L) {
+                    controller?.seekTo((fraction * durationMs).toLong())
+                }
+                paintTimes()
+            }
+        }
+        panel.addView(seekView)
+
+        val times = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        elapsedView = TextView(context).apply {
+            setTextColor(palette.muted)
+            textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+            )
+        }
+        remainingView = TextView(context).apply {
+            setTextColor(palette.muted)
+            textSize = 11f
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+            )
+        }
+        times.addView(elapsedView)
+        times.addView(remainingView)
+        panel.addView(times)
+
+        previousLyricView = lyricText(palette, 14f, muted = true).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10f) }
+        }
+        lyricView = lyricText(palette, 19f, muted = false)
+        subLyricView = lyricText(palette, 13f, muted = true).apply {
+            visibility = View.GONE
+        }
+        nextLyricView = lyricText(palette, 14f, muted = true)
+        panel.addView(previousLyricView)
+        panel.addView(lyricView)
+        panel.addView(subLyricView)
+        panel.addView(nextLyricView)
+
+        // Bottom-right corner, in order: Translate, Romanization,
+        // Settings. The spacer holds them in the corner at any width.
+        val corner = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8f) }
+        }
+        corner.addView(
+            View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0, dp(1f), 1f,
+                )
+            },
+        )
+        translateButton = iconButton(
+            R.drawable.ic_widget_translate, palette, 40f,
+            R.string.floating_translate_off,
+        ) { toggleLyricMode(AmbientLyricMode.TRANSLATED) }
+        romanizeButton = iconButton(
+            R.drawable.ic_widget_globe, palette, 40f,
+            R.string.floating_romanize_off,
+        ) { toggleLyricMode(AmbientLyricMode.ROMANIZED) }
+        val settingsButton = iconButton(
+            R.drawable.ic_floating_settings, palette, 40f,
+            R.string.floating_settings,
+        ) { showSettingsPanel(true) }
+        corner.addView(translateButton)
+        corner.addView(romanizeButton)
+        corner.addView(settingsButton)
+        panel.addView(corner)
+        return panel
+    }
+
+    private fun lyricText(
+        palette: FloatingPalette,
+        sizeSp: Float,
+        muted: Boolean,
+    ): TextView = TextView(context).apply {
+        setTextColor(if (muted) palette.muted else palette.onBackground)
+        textSize = sizeSp
+        gravity = Gravity.CENTER_HORIZONTAL
+        minLines = 1
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun iconButton(
+        iconRes: Int,
+        palette: FloatingPalette,
+        sizeDp: Float,
+        labelRes: Int,
+        onClick: () -> Unit,
+    ): ImageButton = ImageButton(context).apply {
+        setImageResource(iconRes)
+        setColorFilter(palette.onBackground)
+        background = null
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val pad = dp(sizeDp * 0.24f)
+        setPadding(pad, pad, pad, pad)
+        contentDescription = context.getString(labelRes)
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        setOnClickListener { onClick() }
+    }
+
+    /** Dragging the header moves the popup; the place is remembered. */
+    private fun attachPopupDrag(header: LinearLayout) {
+        val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0
+        var startY = 0
+        var dragging = false
+        header.setOnTouchListener { _, event ->
+            val params = popupParams ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    dragging = false
+                    // Consumed, or the moves that follow never arrive;
+                    // the header's buttons are children and still win
+                    // their own touches first.
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && abs(dx) + abs(dy) > touchSlop) dragging = true
+                    if (dragging) {
+                        params.x = (startX + dx).roundToInt()
+                            .coerceIn(0, (screenWidthPx() - params.width).coerceAtLeast(0))
+                        params.y = (startY + dy).roundToInt()
+                            .coerceIn(0, (screenHeightPx() - dp(120f)).coerceAtLeast(0))
+                        updateWindow(popupRoot, params, popupAdded)
+                    }
+                    dragging
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        val (xFraction, yFraction) = centreFraction(params)
+                        FloatingLyricsPreferences.updateStyle(context) {
+                            it.copy(
+                                popupXFraction = xFraction,
+                                popupYFraction = yFraction,
+                            )
+                        }
+                    }
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun togglePopup() {
+        if (popupOpen) closePopup() else openPopup()
+    }
+
+    private fun openPopup() {
+        val root = popupRoot ?: return
+        val params = popupParams ?: return
+        val style = FloatingLyricsPreferences.style.value
+        params.width = dp(style.widthDp.toFloat())
+        placeByCentre(params, style.popupXFraction, style.popupYFraction)
+        applyTouchThrough()
+        if (!popupAdded) {
+            popupAdded = addWindow(root, params)
+        } else {
+            updateWindow(root, params, popupAdded)
+        }
+        popupOpen = popupAdded
+        if (popupOpen) {
+            // Grow out of the bubble's side, so the popup reads as the
+            // bubble opening rather than a card appearing from nowhere.
+            val bubble = bubbleParams
+            root.pivotX = if (bubble != null && bubble.x < params.x) {
+                0f
+            } else {
+                params.width.toFloat()
+            }
+            root.pivotY = dp(40f).toFloat()
+            root.alpha = 0f
+            root.scaleX = 0.86f
+            root.scaleY = 0.86f
+            root.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(220L).setInterpolator(DecelerateInterpolator()).start()
+            lyricRenderKey = ""
+            refresh()
+        }
+    }
+
+    private fun closePopup() {
+        val root = popupRoot ?: return
+        popupOpen = false
+        settingsOpen = false
+        playerPanel?.visibility = View.VISIBLE
+        settingsPanel?.visibility = View.GONE
+        root.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(160L)
+            .withEndAction {
+                if (!popupOpen) {
+                    removeWindow(popupRoot, popupAdded)
+                    popupAdded = false
+                }
+            }.start()
+    }
+
+    private fun showSettingsPanel(show: Boolean) {
+        settingsOpen = show
+        playerPanel?.visibility = if (show) View.GONE else View.VISIBLE
+        settingsPanel?.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) rebuildSettingsPanel()
+    }
+
+    /** Touch-through lock rides the window flags, nothing else moves. */
+    private fun applyTouchThrough() {
+        val params = popupParams ?: return
+        val locked = FloatingLyricsPreferences.style.value.lockTouchThrough
+        params.flags = if (locked) {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        }
+        updateWindow(popupRoot, params, popupAdded)
+    }
+
+    // ---- In-popup settings ------------------------------------------------
+
+    /**
+     * Settings inside the same floating popup: back at the top-left
+     * returns to the lyrics, and every control edits the one saved
+     * style the Settings sub-page edits, live on the popup itself.
+     */
+    private fun buildSettingsPanel(palette: FloatingPalette): LinearLayout {
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val back = iconButton(
+            R.drawable.ic_floating_back, palette, 40f,
+            R.string.floating_back_to_lyrics,
+        ) { showSettingsPanel(false) }
+        header.addView(back)
+        header.addView(
+            TextView(context).apply {
+                text = context.getString(R.string.floating_settings)
+                setTextColor(palette.onBackground)
+                textSize = 17f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+                )
+            },
+        )
+        attachPopupDrag(header)
+        panel.addView(header)
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(380f),
+            )
+        }
+        scroll.addView(
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = SETTINGS_BODY_TAG
+            },
+        )
+        panel.addView(scroll)
+        return panel
+    }
+
+    private fun settingsBody(): LinearLayout? =
+        settingsPanel?.findViewWithTag(SETTINGS_BODY_TAG)
+
+    /** Rebuilds the settings rows from the saved style. */
+    private fun rebuildSettingsPanel() {
+        val body = settingsBody() ?: return
+        val style = FloatingLyricsPreferences.style.value
+        val palette = palette(style)
+        body.removeAllViews()
+
+        // Width: a slider for the exact size, a toggle for the two
+        // resting widths either side of it.
+        body.addView(settingsLabel(palette, R.string.floating_width))
+        body.addView(
+            settingsSlider(
+                palette = palette,
+                value = style.widthDp.toFloat(),
+                min = FloatingStyle.MIN_WIDTH_DP.toFloat(),
+                max = FloatingStyle.MAX_WIDTH_DP.toFloat(),
+            ) { value ->
+                FloatingLyricsPreferences.updateStyle(context) {
+                    it.copy(widthDp = value.roundToInt())
+                }
+            },
+        )
+        body.addView(
+            settingsToggle(
+                palette = palette,
+                labelRes = R.string.floating_wide,
+                checked = style.widthDp >= WIDE_WIDTH_DP,
+            ) { wide ->
+                FloatingLyricsPreferences.updateStyle(context) {
+                    it.copy(
+                        widthDp = if (wide) {
+                            FloatingStyle.MAX_WIDTH_DP
+                        } else {
+                            FloatingStyle.DEFAULT_WIDTH_DP
+                        },
+                    )
+                }
+                rebuildSettingsPanel()
+            },
+        )
+
+        // Background: the five fills, presets and custom under them.
+        body.addView(settingsLabel(palette, R.string.floating_background))
+        val backgrounds = listOf(
+            FloatingBackground.AMOLED to R.string.floating_background_amoled,
+            FloatingBackground.AUTOMATIC_ARTWORK to
+                R.string.floating_background_automatic,
+            FloatingBackground.ARTWORK_BLUR to R.string.floating_background_blur,
+            FloatingBackground.PRESET to R.string.floating_background_preset,
+            FloatingBackground.CUSTOM to R.string.floating_background_custom,
+        )
+        for ((background, labelRes) in backgrounds) {
+            body.addView(
+                settingsChoice(
+                    palette = palette,
+                    labelRes = labelRes,
+                    selected = style.background == background,
+                ) {
+                    FloatingLyricsPreferences.updateStyle(context) {
+                        it.copy(background = background)
+                    }
+                    rebuildSettingsPanel()
+                },
+            )
+        }
+        if (style.background == FloatingBackground.PRESET) {
+            body.addView(presetSwatches(palette, style))
+        }
+        if (style.background == FloatingBackground.CUSTOM) {
+            body.addView(customColorSliders(palette, style))
+        }
+
+        body.addView(settingsLabel(palette, R.string.floating_opacity))
+        body.addView(
+            settingsSlider(
+                palette = palette,
+                value = style.opacityPercent.toFloat(),
+                min = FloatingStyle.MIN_OPACITY_PERCENT.toFloat(),
+                max = 100f,
+            ) { value ->
+                FloatingLyricsPreferences.updateStyle(context) {
+                    it.copy(opacityPercent = value.roundToInt())
+                }
+            },
+        )
+        if (style.background == FloatingBackground.ARTWORK_BLUR) {
+            body.addView(settingsLabel(palette, R.string.floating_blur))
+            body.addView(
+                settingsSlider(
+                    palette = palette,
+                    value = style.blurPercent.toFloat(),
+                    min = 0f,
+                    max = 100f,
+                ) { value ->
+                    FloatingLyricsPreferences.updateStyle(context) {
+                        it.copy(blurPercent = value.roundToInt())
+                    }
+                },
+            )
+        }
+
+        body.addView(
+            settingsToggle(
+                palette = palette,
+                labelRes = R.string.floating_lock_touch_through,
+                checked = style.lockTouchThrough,
+            ) { locked ->
+                FloatingLyricsPreferences.updateStyle(context) {
+                    it.copy(lockTouchThrough = locked)
+                }
+                rebuildSettingsPanel()
+            },
+        )
+        body.addView(
+            settingsNote(palette, R.string.floating_lock_touch_through_subtitle),
+        )
+        body.addView(
+            settingsToggle(
+                palette = palette,
+                labelRes = R.string.floating_hide_when_paused,
+                checked = style.hideWhenPaused,
+            ) { hide ->
+                FloatingLyricsPreferences.updateStyle(context) {
+                    it.copy(hideWhenPaused = hide)
+                }
+                rebuildSettingsPanel()
+            },
+        )
+        body.addView(
+            settingsChoice(
+                palette = palette,
+                labelRes = R.string.floating_reset_style,
+                selected = false,
+            ) {
+                FloatingLyricsPreferences.resetStyle(context)
+                rebuildSettingsPanel()
+            },
+        )
+    }
+
+    private fun settingsLabel(palette: FloatingPalette, labelRes: Int): TextView =
+        TextView(context).apply {
+            text = context.getString(labelRes)
+            setTextColor(palette.muted)
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(14f); bottomMargin = dp(4f) }
+        }
+
+    private fun settingsNote(palette: FloatingPalette, labelRes: Int): TextView =
+        TextView(context).apply {
+            text = context.getString(labelRes)
+            setTextColor(palette.muted)
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6f) }
+        }
+
+    private fun settingsSlider(
+        palette: FloatingPalette,
+        value: Float,
+        min: Float,
+        max: Float,
+        onValue: (Float) -> Unit,
+    ): SeekBar = SeekBar(context).apply {
+        this.max = 100
+        progress = ((value - min) / (max - min) * 100f).roundToInt().coerceIn(0, 100)
+        progressTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+        thumbTintList = android.content.res.ColorStateList.valueOf(palette.onBackground)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(36f),
+        )
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) onValue(min + (max - min) * progress / 100f)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+    }
+
+    private fun settingsToggle(
+        palette: FloatingPalette,
+        labelRes: Int,
+        checked: Boolean,
+        onChecked: (Boolean) -> Unit,
+    ): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48f),
+            )
+        }
+        row.addView(
+            TextView(context).apply {
+                text = context.getString(labelRes)
+                setTextColor(palette.onBackground)
+                textSize = 15f
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+                )
+            },
+        )
+        row.addView(FloatingToggleView(context, palette.accent).apply {
+            isChecked = checked
+            contentDescription = context.getString(labelRes)
+            layoutParams = LinearLayout.LayoutParams(dp(52f), dp(32f))
+            onToggle = onChecked
+        })
+        return row
+    }
+
+    private fun settingsChoice(
+        palette: FloatingPalette,
+        labelRes: Int,
+        selected: Boolean,
+        onClick: () -> Unit,
+    ): TextView = TextView(context).apply {
+        text = context.getString(labelRes)
+        setTextColor(if (selected) palette.accent else palette.onBackground)
+        textSize = 15f
+        typeface = Typeface.create(
+            Typeface.DEFAULT,
+            if (selected) Typeface.BOLD else Typeface.NORMAL,
+        )
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(12f), 0, dp(12f), 0)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(14f).toFloat()
+            setColor(
+                if (selected) {
+                    ColorUtils.setAlphaComponent(palette.accent, 36)
+                } else {
+                    ColorUtils.setAlphaComponent(palette.onBackground, 14)
+                },
+            )
+        }
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44f),
+        ).apply { bottomMargin = dp(6f) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun presetSwatches(
+        palette: FloatingPalette,
+        style: FloatingStyle,
+    ): HorizontalScrollView {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4f), 0, dp(8f))
+        }
+        for (color in FloatingStyle.PRESETS) {
+            val selected = style.presetColorArgb == color
+            row.addView(
+                View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(color)
+                        setStroke(
+                            dp(if (selected) 3f else 1f),
+                            if (selected) palette.accent else 0x44FFFFFF,
+                        )
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
+                        .apply { marginEnd = dp(10f) }
+                    setOnClickListener {
+                        FloatingLyricsPreferences.updateStyle(context) {
+                            it.copy(presetColorArgb = color)
+                        }
+                        rebuildSettingsPanel()
+                    }
+                },
+            )
+        }
+        return HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    private fun customColorSliders(
+        palette: FloatingPalette,
+        style: FloatingStyle,
+    ): LinearLayout {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val channels = listOf(
+            R.string.floating_color_red to Color.red(style.customColorArgb),
+            R.string.floating_color_green to Color.green(style.customColorArgb),
+            R.string.floating_color_blue to Color.blue(style.customColorArgb),
+        )
+        channels.forEachIndexed { index, (labelRes, channelValue) ->
+            column.addView(settingsNote(palette, labelRes))
+            column.addView(
+                settingsSlider(
+                    palette = palette,
+                    value = channelValue.toFloat(),
+                    min = 0f,
+                    max = 255f,
+                ) { value ->
+                    val current = FloatingLyricsPreferences.style.value.customColorArgb
+                    val red = if (index == 0) value.roundToInt() else Color.red(current)
+                    val green = if (index == 1) value.roundToInt() else Color.green(current)
+                    val blue = if (index == 2) value.roundToInt() else Color.blue(current)
+                    FloatingLyricsPreferences.updateStyle(context) {
+                        it.copy(customColorArgb = Color.rgb(red, green, blue))
+                    }
+                },
+            )
+        }
+        return column
+    }
+
+    // ---- Appearance -------------------------------------------------------
+
+    private data class FloatingPalette(
+        val background: Int,
+        val onBackground: Int,
+        val muted: Int,
+        val accent: Int,
+    )
+
+    private fun isDark(): Boolean = when (AppSettings.themeMode.value) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM ->
+            (context.resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /**
+     * The popup's resolved colours. AMOLED rests black in either
+     * theme, the way the island pill does; automatic artwork deepens
+     * the cover's own colour until white words read on it; a preset or
+     * custom colour carries dark words when it is light enough to need
+     * them. The accent follows the artwork where there is one.
+     */
+    private fun palette(style: FloatingStyle): FloatingPalette {
+        val background = when (style.background) {
+            FloatingBackground.AMOLED -> Color.BLACK
+            FloatingBackground.AUTOMATIC_ARTWORK ->
+                ColorUtils.blendARGB(artworkDominant, Color.BLACK, 0.62f)
+            FloatingBackground.ARTWORK_BLUR -> Color.BLACK
+            FloatingBackground.PRESET -> style.presetColorArgb or 0xFF000000.toInt()
+            FloatingBackground.CUSTOM -> style.customColorArgb or 0xFF000000.toInt()
+        }
+        val light = FloatingLyricsPreferences.isLight(background) &&
+            style.background != FloatingBackground.ARTWORK_BLUR
+        val onBackground = if (light) 0xFF14181D.toInt() else Color.WHITE
+        val accent = when {
+            artworkBitmap != null && !light ->
+                ColorUtils.blendARGB(artworkDominant, Color.WHITE, 0.45f)
+            light -> 0xFF0E7C66.toInt()
+            else -> 0xFF7FE3C3.toInt()
+        }
+        return FloatingPalette(
+            background = background,
+            onBackground = onBackground,
+            muted = ColorUtils.setAlphaComponent(onBackground, 166),
+            accent = accent,
+        )
+    }
+
+    /** Applies the saved style, theme and liquid glass to both windows. */
+    private fun applyStyle() {
+        if (destroyed) return
+        val style = FloatingLyricsPreferences.style.value
+        // The bubble follows the icon picker if the choice changed
+        // while the engine was running.
+        bubbleIcon?.setImageResource(AppIcon.current(context).iconRes)
+        val params = popupParams
+        if (params != null && params.width != dp(style.widthDp.toFloat())) {
+            params.width = dp(style.widthDp.toFloat())
+            if (!popupOpen) {
+                placeByCentre(params, style.popupXFraction, style.popupYFraction)
+            } else {
+                params.x = params.x.coerceIn(
+                    0, (screenWidthPx() - params.width).coerceAtLeast(0),
+                )
+            }
+            updateWindow(popupRoot, params, popupAdded)
+        }
+        applyPopupBackground()
+        applyTouchThrough()
+        applyFonts()
+        lyricRenderKey = ""
+        refresh()
+    }
+
+    private fun applyPopupBackground() {
+        val root = popupRoot ?: return
+        val style = FloatingLyricsPreferences.style.value
+        val palette = palette(style)
+        val glass = AppSettings.liquidGlass.value
+        // Liquid glass on an overlay cannot sample the screen beneath
+        // it, so it reads as a translucent surface with a bright rim
+        // and a top highlight, the island's honest version of the
+        // effect. Opacity multiplies either way.
+        val opacity = style.opacityPercent / 100f
+        val surfaceAlpha = (opacity * (if (glass) 0.82f else 1f) * 255f)
+            .roundToInt().coerceIn(0, 255)
+        val blurred = style.background == FloatingBackground.ARTWORK_BLUR &&
+            artworkBitmap != null
+        backgroundArt?.apply {
+            visibility = if (blurred) View.VISIBLE else View.GONE
+            if (blurred) {
+                setImageBitmap(artworkBitmap)
+                alpha = opacity
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val radius = 4f + style.blurPercent / 100f * 44f
+                    setRenderEffect(
+                        RenderEffect.createBlurEffect(
+                            radius, radius, Shader.TileMode.CLAMP,
+                        ),
+                    )
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRenderEffect(null)
+            }
+        }
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (blurred) {
+                // A dark veil over the blurred cover, heavier at the
+                // foot where the words sit.
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(
+                        Color.BLACK, (surfaceAlpha * 0.45f).roundToInt(),
+                    ),
+                    ColorUtils.setAlphaComponent(
+                        Color.BLACK, (surfaceAlpha * 0.78f).roundToInt(),
+                    ),
+                )
+            } else if (style.background == FloatingBackground.AUTOMATIC_ARTWORK) {
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(palette.background, surfaceAlpha),
+                    ColorUtils.setAlphaComponent(
+                        ColorUtils.blendARGB(palette.background, Color.BLACK, 0.45f),
+                        surfaceAlpha,
+                    ),
+                )
+            } else {
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(palette.background, surfaceAlpha),
+                    ColorUtils.setAlphaComponent(palette.background, surfaceAlpha),
+                )
+            },
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(26f).toFloat()
+            if (glass) {
+                setStroke(
+                    dp(1f),
+                    ColorUtils.setAlphaComponent(palette.onBackground, 90),
+                )
+            }
+        }
+        // Words and controls take the resolved palette at once.
+        titleView?.setTextColor(palette.onBackground)
+        artistView?.setTextColor(palette.muted)
+        previousLyricView?.setTextColor(palette.muted)
+        nextLyricView?.setTextColor(palette.muted)
+        elapsedView?.setTextColor(palette.muted)
+        remainingView?.setTextColor(palette.muted)
+        seekView?.apply {
+            trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
+            progressColor = palette.accent
+            invalidate()
+        }
+        for (button in listOf(previousButton, playPauseButton, nextButton)) {
+            button?.setColorFilter(palette.onBackground)
+        }
+        updateLyricButtons()
+    }
+
+    /** The global lyric face, shared with the player and the studios. */
+    private fun applyFonts() {
+        if (destroyed) return
+        val (lyricFace, lyricFakeBold) =
+            ImportedFonts.globalTypeface(context, 600)
+        val (titleFace, _) = ImportedFonts.globalTypeface(context, 700)
+        val (bodyFace, _) = ImportedFonts.globalTypeface(context, 400)
+        lyricView?.apply {
+            typeface = lyricFace
+            paint.isFakeBoldText = lyricFakeBold
+        }
+        previousLyricView?.typeface = bodyFace
+        nextLyricView?.typeface = bodyFace
+        subLyricView?.typeface = bodyFace
+        titleView?.typeface = titleFace
+        artistView?.typeface = bodyFace
+    }
+
+    // ---- Playback ---------------------------------------------------------
+
+    private fun prepareIfIdle() {
+        val player = controller ?: return
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+    }
+
+    private fun togglePlayPause() {
+        val player = controller ?: return
+        if (player.playWhenReady) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+            prepareIfIdle()
+            player.play()
+        }
+        refresh()
+    }
+
+    private fun refresh() {
+        if (destroyed) return
+        val player = controller
+        val item = player?.currentMediaItem
+        val currentSong = item?.toSong()
+        val mediaId = item?.mediaId
+        if (mediaId != song?.videoId) {
+            song = currentSong
+            lyricRenderKey = ""
+            if (mediaId != artworkForMediaId) {
+                // The old cover stays until the new one lands, rather
+                // than the popup blanking on every skip.
+                loadArtworkIfNeeded(currentSong)
+            }
+            fetchLyricsIfNeeded(currentSong)
+            ensureModeLines()
+        }
+        playing = player?.playWhenReady == true &&
+            player.playbackState != Player.STATE_ENDED &&
+            player.playbackState != Player.STATE_IDLE
+        durationMs = player?.duration?.takeIf { it > 0L }
+            ?: currentSong?.durationMillis()?.takeIf { it > 0L }
+            ?: 0L
+
+        val style = FloatingLyricsPreferences.style.value
+        val hideForPause = style.hideWhenPaused && !playing
+        if (hideForPause) {
+            if (bubbleAdded) {
+                removeWindow(bubbleRoot, bubbleAdded)
+                bubbleAdded = false
+            }
+            if (popupAdded) {
+                removeWindow(popupRoot, popupAdded)
+                popupAdded = false
+                popupOpen = false
+            }
+            return
+        }
+        if (!bubbleAdded) {
+            bubbleAdded = addWindow(bubbleRoot, bubbleParams)
+        }
+        if (!popupOpen) return
+
+        val palette = palette(style)
+        titleView?.text = currentSong?.title
+            ?: context.getString(R.string.widget_nothing_played)
+        artistView?.text = currentSong?.artist.orEmpty()
+        artistView?.visibility =
+            if (currentSong?.artist.isNullOrBlank()) View.GONE else View.VISIBLE
+        playPauseButton?.apply {
+            setImageResource(MediaWidgetSnapshot.toggleIconRes(playing))
+            contentDescription = context.getString(
+                MediaWidgetSnapshot.toggleLabelRes(playing),
+            )
+            setColorFilter(palette.onBackground)
+        }
+        val positionMs = if (scrubbing && durationMs > 0L) {
+            (scrubFraction * durationMs).toLong()
+        } else {
+            player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        }
+        if (!scrubbing) {
+            seekView?.fraction = if (durationMs > 0L) {
+                (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+        }
+        paintTimes(positionMs)
+        updateLyricWindow(positionMs, palette)
+    }
+
+    private fun paintTimes(positionMs: Long? = null) {
+        val position = positionMs ?: if (scrubbing && durationMs > 0L) {
+            (scrubFraction * durationMs).toLong()
+        } else {
+            controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        }
+        elapsedView?.text = formatTime(position)
+        remainingView?.text = if (durationMs > 0L) {
+            "-" + formatTime((durationMs - position).coerceAtLeast(0L))
+        } else {
+            ""
+        }
+    }
+
+    private fun formatTime(ms: Long): String {
+        val totalSeconds = ms / 1000L
+        return "%d:%02d".format(Locale.ROOT, totalSeconds / 60L, totalSeconds % 60L)
+    }
+
+    private fun loadArtworkIfNeeded(forSong: Song?) {
+        val id = forSong?.videoId ?: return
+        val url = forSong.artworkAt(ARTWORK_PX) ?: forSong.thumbnailUrl ?: return
+        artworkJob?.cancel()
+        artworkJob = scope.launch {
+            val request = ImageRequest.Builder(context)
+                .data(url)
+                .size(ARTWORK_PX)
+                .allowHardware(false)
+                .build()
+            val result = runCatching {
+                SingletonImageLoader.get(context).execute(request)
+            }.getOrNull()
+            val bitmap = (result as? SuccessResult)?.image?.toBitmap()
+                ?: return@launch
+            if (song?.videoId != id) return@launch
+            artworkBitmap = bitmap
+            artworkForMediaId = id
+            artworkDominant = dominantColour(bitmap)
+            coverView?.setImageBitmap(bitmap)
+            applyPopupBackground()
+        }
+    }
+
+    /** The cover's average saturated colour, deepened by the palette. */
+    private fun dominantColour(bitmap: Bitmap): Int {
+        val sample = runCatching {
+            Bitmap.createScaledBitmap(bitmap, 16, 16, true)
+        }.getOrNull() ?: return Color.BLACK
+        var red = 0L
+        var green = 0L
+        var blue = 0L
+        var count = 0L
+        for (x in 0 until sample.width) {
+            for (y in 0 until sample.height) {
+                val pixel = sample.getPixel(x, y)
+                val max = maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                val min = minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                // Near-grey pixels say nothing about the cover's hue.
+                if (max - min < 24) continue
+                red += Color.red(pixel)
+                green += Color.green(pixel)
+                blue += Color.blue(pixel)
+                count++
+            }
+        }
+        if (count == 0L) return 0xFF1C1E24.toInt()
+        return Color.rgb(
+            (red / count).toInt(),
+            (green / count).toInt(),
+            (blue / count).toInt(),
+        )
+    }
+
+    // ---- Lyrics -----------------------------------------------------------
+
+    private fun fetchLyricsIfNeeded(forSong: Song?) {
+        val id = forSong?.videoId ?: return
+        if (!AppSettings.syncedLyrics.value) return
+        if (linesByTrack.containsKey(id) || id in lyricsInFlight) return
+        val duration = durationMs.takeIf { it > 0L }
+            ?: forSong.durationMillis().takeIf { it > 0L }
+            ?: return
+        lyricsInFlight += id
+        lyricsJob = scope.launch {
+            val found = withContext(Dispatchers.IO) {
+                runCatching {
+                    LyricsRepository.lyrics(
+                        videoId = id,
+                        title = forSong.title,
+                        artist = forSong.artist,
+                        durationMs = duration,
+                        sources = AppSettings.lyricsSources.value,
+                        order = AppSettings.lyricsSourceOrder.value,
+                        prioritizeSyllableSync =
+                            AppSettings.prioritizeSyllableSync.value,
+                    )?.lines
+                }.getOrNull()
+            }
+            lyricsInFlight -= id
+            linesByTrack[id] = found?.takeIf { lines ->
+                lines.any { it.text.isNotBlank() && it.timeMs > 0L }
+            }
+            if (song?.videoId == id) {
+                lyricRenderKey = ""
+                ensureModeLines()
+                refresh()
+            }
+        }
+    }
+
+    private fun toggleLyricMode(mode: AmbientLyricMode) {
+        lyricMode = if (lyricMode == mode) AmbientLyricMode.ORIGINAL else mode
+        AmbientPreferences.setLyricMode(context, lyricMode)
+        // A fresh tap is a fresh ask: a conversion that failed before
+        // may succeed now.
+        modeAttempted.removeAll { it.endsWith("|${song?.videoId}") }
+        lyricRenderKey = ""
+        updateLyricButtons()
+        ensureModeLines()
+        refresh()
+    }
+
+    /**
+     * Translated or romanized lines for the playing track, from the
+     * same engine and caches the player and ambient use. The original
+     * always stands; the conversion hangs underneath it, swept in
+     * proportion. A lyric already in Latin script, one already in the
+     * target language, or a failed fetch leaves the original alone
+     * and puts the button out rather than leaving it lit over a line
+     * that never arrives.
+     */
+    private fun ensureModeLines() {
+        if (lyricMode == AmbientLyricMode.ORIGINAL) {
+            modeLoading = false
+            updateLyricButtons()
+            return
+        }
+        val id = song?.videoId ?: return
+        val cache = if (lyricMode == AmbientLyricMode.ROMANIZED) {
+            romanizedByTrack
+        } else {
+            translatedByTrack
+        }
+        if (cache.containsKey(id)) {
+            modeLoading = false
+            lyricRenderKey = ""
+            updateLyricButtons()
+            return
+        }
+        val original = linesByTrack[id]
+        if (original.isNullOrEmpty()) {
+            modeLoading = false
+            fetchLyricsIfNeeded(song)
+            updateLyricButtons()
+            return
+        }
+        val attemptKey = "$lyricMode|$id"
+        if (attemptKey in modeAttempted) {
+            modeLoading = false
+            updateLyricButtons()
+            return
+        }
+        modeAttempted += attemptKey
+        modeLoading = true
+        updateLyricButtons()
+        val mode = lyricMode
+        val target = AppSettings.translationLanguage.value
+            .ifBlank { Locale.getDefault().toLanguageTag() }
+        modeJob?.cancel()
+        modeJob = scope.launch {
+            val converted: List<LyricLine>? = withContext(Dispatchers.IO) {
+                runCatching {
+                    when (mode) {
+                        AmbientLyricMode.ROMANIZED ->
+                            when (val result =
+                                LyricsTranslation.romanize(id, original, target)) {
+                                is LyricsTranslation.RomanizationResult.Romanized ->
+                                    result.lines
+                                else -> null
+                            }
+                        AmbientLyricMode.TRANSLATED ->
+                            when (val result =
+                                LyricsTranslation.translate(id, original, target)) {
+                                is LyricsTranslation.Result.Translated -> result.lines
+                                else -> null
+                            }
+                        AmbientLyricMode.ORIGINAL -> null
+                    }
+                }.getOrNull()
+            }
+            if (converted != null) cache[id] = converted
+            if (song?.videoId != id || lyricMode != mode) return@launch
+            modeLoading = false
+            if (converted == null) {
+                lyricMode = AmbientLyricMode.ORIGINAL
+                AmbientPreferences.setLyricMode(context, lyricMode)
+            }
+            lyricRenderKey = ""
+            updateLyricButtons()
+            refresh()
+        }
+    }
+
+    /** Both lyric buttons' lit state and spoken labels follow the mode. */
+    private fun updateLyricButtons() {
+        val palette = palette(FloatingLyricsPreferences.style.value)
+        translateButton?.apply {
+            setColorFilter(
+                if (lyricMode == AmbientLyricMode.TRANSLATED) {
+                    palette.accent
+                } else {
+                    palette.onBackground
+                },
+            )
+            alpha = if (modeLoading &&
+                lyricMode == AmbientLyricMode.TRANSLATED
+            ) {
+                0.55f
+            } else {
+                1f
+            }
+            contentDescription = context.getString(
+                when {
+                    modeLoading && lyricMode == AmbientLyricMode.TRANSLATED ->
+                        R.string.floating_lyrics_loading
+                    lyricMode == AmbientLyricMode.TRANSLATED ->
+                        R.string.floating_translate_on
+                    else -> R.string.floating_translate_off
+                },
+            )
+        }
+        romanizeButton?.apply {
+            setColorFilter(
+                if (lyricMode == AmbientLyricMode.ROMANIZED) {
+                    palette.accent
+                } else {
+                    palette.onBackground
+                },
+            )
+            alpha = if (modeLoading &&
+                lyricMode == AmbientLyricMode.ROMANIZED
+            ) {
+                0.55f
+            } else {
+                1f
+            }
+            contentDescription = context.getString(
+                when {
+                    modeLoading && lyricMode == AmbientLyricMode.ROMANIZED ->
+                        R.string.floating_lyrics_loading
+                    lyricMode == AmbientLyricMode.ROMANIZED ->
+                        R.string.floating_romanize_on
+                    else -> R.string.floating_romanize_off
+                },
+            )
+        }
+    }
+
+    /**
+     * The karaoke window: the line before, the sung line lit word by
+     * word where the provider timed the words, the converted line
+     * swept underneath it in proportion, and the line to come. Without
+     * synced lines the session's own current line stands alone, and
+     * without that the popup says so plainly.
+     */
+    private fun updateLyricWindow(positionMs: Long, palette: FloatingPalette) {
+        val id = song?.videoId
+        val lines = id?.let { linesByTrack[it] }
+            ?.withIndex()
+            ?.filter { it.value.text.isNotBlank() }
+            .orEmpty()
+        if (lines.isEmpty() || lines.none { it.value.timeMs > 0L }) {
+            val snapshotLine = MediaWidgetSnapshot.load(context)
+                .takeIf { it.mediaId == id }
+                ?.lyricLine
+                .orEmpty()
+            val text = snapshotLine.ifBlank {
+                context.getString(
+                    if (id != null && id in lyricsInFlight) {
+                        R.string.floating_lyrics_loading
+                    } else {
+                        R.string.floating_no_lyrics
+                    },
+                )
+            }
+            val key = "single|$id|$text"
+            if (key == lyricRenderKey) return
+            lyricRenderKey = key
+            previousLyricView?.text = ""
+            lyricView?.apply {
+                setTextColor(palette.onBackground)
+                this.text = text
+            }
+            subLyricView?.visibility = View.GONE
+            nextLyricView?.text = ""
+            return
+        }
+        val sungAtMs = positionMs + AppSettings.lyricsOffsetMs.value
+        var current = lines.indexOfLast { it.value.timeMs <= sungAtMs }
+        if (current < 0) current = 0
+        val sung = lines[current].value
+        val subLines = when (lyricMode) {
+            AmbientLyricMode.ORIGINAL -> null
+            AmbientLyricMode.ROMANIZED -> id?.let { romanizedByTrack[it] }
+            AmbientLyricMode.TRANSLATED -> id?.let { translatedByTrack[it] }
+        }
+        val sub = subLines
+            ?.getOrNull(lines[current].index)
+            ?.takeIf { it.text.isNotBlank() && it.text.differsFrom(sung.text) }
+        val sweep = sung.isWordSynced || sung.timingSource?.isWordSynced == true
+        val revealed = if (sweep) sung.revealedChars(sungAtMs) else -1f
+        val subRevealed = if (sweep && sub != null) {
+            sub.revealedChars(sungAtMs)
+        } else {
+            -1f
+        }
+        val key = "window|$id|$lyricMode|$current|${sung.text}|" +
+            "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
+            "${sub?.text}|${subRevealed.toInt()}|" +
+            "${((subRevealed % 1f) * 4f).toInt()}"
+        if (key == lyricRenderKey) return
+        lyricRenderKey = key
+        previousLyricView?.text = lines.getOrNull(current - 1)?.value?.text.orEmpty()
+        lyricView?.text = if (sweep) {
+            karaokeText(sung, revealed, palette)
+        } else {
+            sung.text
+        }
+        lyricView?.setTextColor(palette.onBackground)
+        subLyricView?.apply {
+            visibility = if (sub != null) View.VISIBLE else View.GONE
+            text = when {
+                sub == null -> ""
+                sweep -> karaokeText(sub, subRevealed, palette)
+                else -> sub.text
+            }
+            setTextColor(palette.muted)
+        }
+        nextLyricView?.text = lines.getOrNull(current + 1)?.value?.text.orEmpty()
+    }
+
+    /**
+     * A line mid-sweep: sung characters in the accent, the rest held
+     * back, the character being sung between the two, so the light
+     * travels through the line instead of jumping word to word.
+     */
+    private fun karaokeText(
+        line: LyricLine,
+        revealed: Float,
+        palette: FloatingPalette,
+    ): CharSequence {
+        val text = line.text
+        val sung = revealed.coerceIn(0f, text.length.toFloat())
+        val whole = sung.toInt()
+        val spannable = SpannableString(text)
+        spannable.setSpan(
+            ForegroundColorSpan(
+                ColorUtils.setAlphaComponent(palette.onBackground, 107),
+            ),
+            0,
+            text.length,
+            SpannedFlag,
+        )
+        if (whole > 0) {
+            spannable.setSpan(
+                ForegroundColorSpan(palette.accent),
+                0,
+                whole,
+                SpannedFlag,
+            )
+        }
+        val partial = sung - whole
+        if (partial > 0f && whole < text.length) {
+            val alpha = (107 + (255 - 107) * partial).roundToInt()
+            spannable.setSpan(
+                ForegroundColorSpan(
+                    ColorUtils.setAlphaComponent(palette.accent, alpha),
+                ),
+                whole,
+                whole + 1,
+                SpannedFlag,
+            )
+        }
+        return spannable
+    }
+
+    private fun String.differsFrom(original: String): Boolean =
+        trim().lowercase(Locale.ROOT) != original.trim().lowercase(Locale.ROOT)
+
+    private fun <T> boundedCache(): LinkedHashMap<String, T> =
+        object : LinkedHashMap<String, T>(8, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<String, T>,
+            ): Boolean = size > MAX_CACHED_TRACKS
+        }
+
+    companion object {
+        private const val BUBBLE_SIZE_DP = 56f
+        private const val DISMISS_SIZE_DP = 72f
+        private const val WIDE_WIDTH_DP = 400
+        private const val ARTWORK_PX = 384
+        private const val MAX_CACHED_TRACKS = 8
+        private const val LONG_PRESS_MS = 450L
+        private const val TAP_MAX_MS = 400L
+        private const val KARAOKE_POLL_MS = 50L
+        private const val POPUP_POLL_MS = 250L
+        private const val IDLE_POLL_MS = 600L
+        private const val SETTINGS_BODY_TAG = "floating-settings-body"
+        private const val WRAP = WindowManager.LayoutParams.WRAP_CONTENT
+        private const val SpannedFlag = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+    }
+}
+
+/** The popup's seek bar: a hairline track, a filled run and a thumb. */
+private class FloatingSeekView(context: Context) : View(context) {
+
+    var fraction: Float = 0f
+        set(value) {
+            val kept = value.coerceIn(0f, 1f)
+            if (field != kept) {
+                field = kept
+                invalidate()
+            }
+        }
+
+    var trackColor: Int = Color.GRAY
+    var progressColor: Int = Color.WHITE
+
+    /** Fraction under the finger, and whether the finger has lifted. */
+    var onScrub: ((Float, Boolean) -> Unit)? = null
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val centreY = height / 2f
+        val inset = 8f * density
+        val left = inset
+        val right = width - inset
+        if (right <= left) return
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f * density
+        paint.color = trackColor
+        canvas.drawLine(left, centreY, right, centreY, paint)
+        val progressX = left + (right - left) * fraction
+        paint.color = progressColor
+        canvas.drawLine(left, centreY, progressX, centreY, paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(progressX, centreY, 7f * density, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val density = resources.displayMetrics.density
+        val inset = 8f * density
+        val usable = (width - inset * 2f).coerceAtLeast(1f)
+        val touched = ((event.x - inset) / usable).coerceIn(0f, 1f)
+        return when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                fraction = touched
+                onScrub?.invoke(touched, false)
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                fraction = touched
+                onScrub?.invoke(touched, false)
+                true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                fraction = touched
+                onScrub?.invoke(touched, true)
+                performClick()
+                true
+            }
+            else -> super.onTouchEvent(event)
+        }
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
+
+/** A small pill toggle in the popup's own colours. */
+private class FloatingToggleView(
+    context: Context,
+    private val accent: Int,
+) : View(context) {
+
+    var isChecked: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var onToggle: ((Boolean) -> Unit)? = null
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init {
+        isClickable = true
+        setOnClickListener {
+            isChecked = !isChecked
+            onToggle?.invoke(isChecked)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val track = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        paint.style = Paint.Style.FILL
+        paint.color = if (isChecked) accent else 0xFF3A3D45.toInt()
+        canvas.drawRoundRect(track, height / 2f, height / 2f, paint)
+        val thumbRadius = height / 2f - 3f * density
+        val thumbX = if (isChecked) {
+            width - height / 2f
+        } else {
+            height / 2f
+        }
+        paint.color = Color.WHITE
+        canvas.drawCircle(thumbX, height / 2f, thumbRadius, paint)
+    }
+}

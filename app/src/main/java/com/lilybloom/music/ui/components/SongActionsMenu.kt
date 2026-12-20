@@ -209,6 +209,14 @@ fun SongActionsMenu(
     ambientEnabled: Boolean? = null,
     onToggleAmbient: (() -> Unit)? = null,
     /**
+     * The floating lyrics switch, as a tile in the same top
+     * quick-actions row. Null hides it; only the player's menu passes
+     * one, and the menu stays up after a tap so the tile shows its new
+     * state in place, exactly as the ambient tile does.
+     */
+    floatingEnabled: Boolean? = null,
+    onToggleFloating: (() -> Unit)? = null,
+    /**
      * True while a lookup for this track's album/artist ids is still in
      * flight, so it isn't yet known whether "Open album" and "Open artist"
      * belong on this menu at all. Only the player ever opens a menu before
@@ -245,7 +253,9 @@ fun SongActionsMenu(
         // Leads with the actions it is opened for most, as tiles: the rating
         // — kept up after a tap, so the new state shows in place — Share,
         // and, from the player, the ambient lock-screen switch.
-        if (canRate || shareAction != null || onToggleAmbient != null) {
+        if (canRate || shareAction != null || onToggleAmbient != null ||
+            onToggleFloating != null
+        ) {
             if (startsGroup()) IosMenuSeparator()
             IosMenuQuickActions {
                 if (canRate) {
@@ -274,6 +284,14 @@ fun SongActionsMenu(
                         icon = SfIcons.Lock,
                         label = stringResource(R.string.ambient_menu),
                         tint = if (ambientEnabled == true) palette.accent else null,
+                        onClick = it,
+                    )
+                }
+                onToggleFloating?.let {
+                    IosMenuQuickAction(
+                        icon = SfIcons.Translate,
+                        label = stringResource(R.string.floating_menu),
+                        tint = if (floatingEnabled == true) palette.accent else null,
                         onClick = it,
                     )
                 }

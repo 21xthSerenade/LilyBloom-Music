@@ -16,6 +16,7 @@ import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
 import com.lilybloom.music.lockscreen.AmbientFullScreen
+import com.lilybloom.music.floating.FloatingLyricsPreferences
 import com.lilybloom.music.lockscreen.AmbientPreferences
 import com.lilybloom.music.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
@@ -366,6 +367,12 @@ class MediaWidgetPill : AppWidgetProvider() {
                 views.setViewLayoutHeight(
                     R.id.widget_ambient, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
                 )
+                views.setViewLayoutWidth(
+                    R.id.widget_floating, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                views.setViewLayoutHeight(
+                    R.id.widget_floating, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
             }
             views.setViewVisibility(
                 R.id.widget_title,
@@ -409,6 +416,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             for (button in intArrayOf(
                 R.id.widget_like, R.id.widget_previous, R.id.widget_toggle,
                 R.id.widget_next, R.id.widget_shuffle, R.id.widget_ambient,
+                R.id.widget_floating,
             )) {
                 views.setInt(button, "setColorFilter", if (darkMode) 0 else ink)
             }
@@ -460,6 +468,30 @@ class MediaWidgetPill : AppWidgetProvider() {
             views.setViewVisibility(R.id.widget_ambient, if (ambientOn) View.VISIBLE else View.GONE)
             if (ambientOn) {
                 views.setOnClickPendingIntent(R.id.widget_ambient, openAmbient(context))
+            }
+            // The floating lyrics door beside ambient; shows while
+            // switched off too, as a way back on. See MediaWidget.
+            val floatingShown = size.showAmbientButton &&
+                config.style != WidgetStyle.AMBIENT &&
+                config.style != WidgetStyle.POSTER
+            views.setViewVisibility(
+                R.id.widget_floating,
+                if (floatingShown) View.VISIBLE else View.GONE,
+            )
+            if (floatingShown) {
+                views.setInt(
+                    R.id.widget_floating,
+                    "setBackgroundResource",
+                    if (FloatingLyricsPreferences.isEnabled(context)) {
+                        R.drawable.widget_toggle_on
+                    } else {
+                        R.drawable.widget_transport_button
+                    },
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_floating,
+                    MediaWidgetActions.floatingPendingIntent(context),
+                )
             }
 
             val open = openPlayer(context)
