@@ -44,6 +44,54 @@ enum class DynamicIslandHostMode { AUTO, SYSTEM, ACCESSIBILITY }
 /** The island's outline shape, chosen per state. */
 enum class IslandShape { PILL, CUTOUT, ROUNDED }
 
+/**
+ * The expanded card's surface gradient. [NONE] is the solid surface as
+ * it ships. [AURORA] is the Home backdrop effect on the card: soft
+ * radial colour blobs from the playing artwork's own palette over the
+ * chosen surface colour. The named presets are fixed aurora palettes,
+ * and [CUSTOM] is the listener's own two colours. The mini pill never
+ * takes a gradient; it stays on its solid AMOLED colour preset.
+ */
+enum class IslandGradientPreset { NONE, AURORA, LILY, VIOLET, SUNSET, OCEAN, ROSE, CUSTOM }
+
+/** Which way the expanded card's gradient falls. */
+enum class IslandGradientDirection { DIAGONAL_DOWN, DIAGONAL_UP, HORIZONTAL, VERTICAL }
+
+/**
+ * The three colours one gradient preset draws with, as ARGB. [AURORA]
+ * uses the artwork palette when there is one and the brand aurora
+ * (teal, purple, pink, as on Home) until a cover lands; [CUSTOM] walks
+ * from the listener's start colour through their midpoint to their end.
+ */
+fun IslandStateStyle.gradientColors(artworkPalette: List<Int>): List<Int> =
+    when (gradientPreset) {
+        IslandGradientPreset.NONE -> emptyList()
+        IslandGradientPreset.AURORA -> artworkPalette.take(3).ifEmpty {
+            listOf(0xFF39C5BB.toInt(), 0xFF7C4DFF.toInt(), 0xFFFF7AC6.toInt())
+        }
+        IslandGradientPreset.LILY ->
+            listOf(0xFF39C5BB.toInt(), 0xFF14B8A6.toInt(), 0xFF7FE3C3.toInt())
+        IslandGradientPreset.VIOLET ->
+            listOf(0xFF7C4DFF.toInt(), 0xFFA78BFA.toInt(), 0xFFEC4899.toInt())
+        IslandGradientPreset.SUNSET ->
+            listOf(0xFFF97316.toInt(), 0xFFEC4899.toInt(), 0xFFFACC15.toInt())
+        IslandGradientPreset.OCEAN ->
+            listOf(0xFF0EA5E9.toInt(), 0xFF22D3EE.toInt(), 0xFF2563EB.toInt())
+        IslandGradientPreset.ROSE ->
+            listOf(0xFFF43F5E.toInt(), 0xFFFB7185.toInt(), 0xFFA855F7.toInt())
+        IslandGradientPreset.CUSTOM -> listOf(
+            gradientCustomStartArgb or 0xFF000000.toInt(),
+            blendArgb(gradientCustomStartArgb, gradientCustomEndArgb),
+            gradientCustomEndArgb or 0xFF000000.toInt(),
+        )
+    }
+
+private fun blendArgb(first: Int, second: Int): Int {
+    fun channel(shift: Int): Int =
+        (((first shr shift) and 0xFF) + ((second shr shift) and 0xFF)) / 2
+    return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+}
+
 /** How the waveform beside the artwork is drawn, chosen per state. */
 enum class IslandWaveformStyle { BARS, DOTS, WAVE, LINE }
 
@@ -96,6 +144,16 @@ data class IslandStateStyle(
     val opacity: Float = 1f,
     /** Translucent liquid-glass surface with a bright rim. */
     val liquidGlass: Boolean = false,
+    /** Aurora gradient over the expanded card; NONE keeps it solid.
+     *  Only the expanded style's gradient is ever drawn. */
+    val gradientPreset: IslandGradientPreset = IslandGradientPreset.NONE,
+    val gradientDirection: IslandGradientDirection =
+        IslandGradientDirection.DIAGONAL_DOWN,
+    /** Gradient strength, 0 to 1; the default matches the Home aurora. */
+    val gradientIntensity: Float = 0.6f,
+    /** The listener's own gradient colours, ARGB, for CUSTOM. */
+    val gradientCustomStartArgb: Int = 0xFF39C5BB.toInt(),
+    val gradientCustomEndArgb: Int = 0xFF7C4DFF.toInt(),
     val shape: IslandShape = IslandShape.PILL,
     val showArtwork: Boolean = true,
     val showWaveform: Boolean = true,
@@ -417,6 +475,7 @@ object DynamicIslandPreferences {
         offsetXDp = offsetXDp.coerceIn(MIN_CAL_OFFSET_X, MAX_CAL_OFFSET_X),
         offsetYDp = offsetYDp.coerceIn(MIN_CAL_OFFSET_Y, MAX_CAL_OFFSET_Y),
         opacity = opacity.coerceIn(MIN_OPACITY, 1f),
+        gradientIntensity = gradientIntensity.coerceIn(0f, 1f),
         lyricFontSizeSp = lyricFontSizeSp.coerceIn(MIN_LYRIC_FONT_SP, MAX_LYRIC_FONT_SP),
         animationDurationMs = animationDurationMs
             .coerceIn(MIN_ANIMATION_DURATION_MS, MAX_ANIMATION_DURATION_MS),
@@ -439,6 +498,21 @@ object DynamicIslandPreferences {
             offsetYDp = prefs.getFloat(prefix + "offset_y", fallback.offsetYDp),
             opacity = prefs.getFloat(prefix + "opacity", fallback.opacity),
             liquidGlass = prefs.getBoolean(prefix + "liquid_glass", fallback.liquidGlass),
+            gradientPreset = enumPref(
+                prefs, prefix + "gradient_preset", fallback.gradientPreset,
+            ),
+            gradientDirection = enumPref(
+                prefs, prefix + "gradient_direction", fallback.gradientDirection,
+            ),
+            gradientIntensity = prefs.getFloat(
+                prefix + "gradient_intensity", fallback.gradientIntensity,
+            ),
+            gradientCustomStartArgb = prefs.getInt(
+                prefix + "gradient_custom_start", fallback.gradientCustomStartArgb,
+            ),
+            gradientCustomEndArgb = prefs.getInt(
+                prefix + "gradient_custom_end", fallback.gradientCustomEndArgb,
+            ),
             shape = enumPref(prefs, prefix + "shape", fallback.shape),
             showArtwork = prefs.getBoolean(prefix + "show_artwork", fallback.showArtwork),
             showWaveform = prefs.getBoolean(prefix + "show_waveform", fallback.showWaveform),
@@ -475,6 +549,11 @@ object DynamicIslandPreferences {
             .putFloat(prefix + "offset_y", style.offsetYDp)
             .putFloat(prefix + "opacity", style.opacity)
             .putBoolean(prefix + "liquid_glass", style.liquidGlass)
+            .putString(prefix + "gradient_preset", style.gradientPreset.name)
+            .putString(prefix + "gradient_direction", style.gradientDirection.name)
+            .putFloat(prefix + "gradient_intensity", style.gradientIntensity)
+            .putInt(prefix + "gradient_custom_start", style.gradientCustomStartArgb)
+            .putInt(prefix + "gradient_custom_end", style.gradientCustomEndArgb)
             .putString(prefix + "shape", style.shape.name)
             .putBoolean(prefix + "show_artwork", style.showArtwork)
             .putBoolean(prefix + "show_waveform", style.showWaveform)

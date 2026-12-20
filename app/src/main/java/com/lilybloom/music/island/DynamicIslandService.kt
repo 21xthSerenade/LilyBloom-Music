@@ -15,6 +15,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
@@ -326,11 +327,14 @@ internal class DynamicIslandEngine(
      * fetch. Keyed by media id, bitmap with its waveform colour.
      */
     private val coverCache =
-        object : LinkedHashMap<String, Pair<Bitmap, Int>>(6, 0.75f, true) {
+        object : LinkedHashMap<String, CachedCover>(6, 0.75f, true) {
             override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<String, Pair<Bitmap, Int>>,
+                eldest: MutableMap.MutableEntry<String, CachedCover>,
             ) = size > 6
         }
+
+    /** The playing cover's palette, for the expanded card's aurora. */
+    private var artworkPalette: List<Int> = emptyList()
     private val coverInFlight = mutableSetOf<String>()
     private val coverAttemptAtMs = mutableMapOf<String, Long>()
 
@@ -1337,6 +1341,13 @@ internal class DynamicIslandEngine(
             p,
         )
         islandBackground.glassFraction = glassFraction
+        // Aurora gradient on the expanded card only, fading in with the
+        // morph; the mini pill stays on its solid colour preset.
+        islandBackground.gradientColors =
+            settings.expanded.gradientColors(artworkPalette).toIntArray()
+        islandBackground.gradientIntensity = settings.expanded.gradientIntensity
+        islandBackground.gradientDirection = settings.expanded.gradientDirection
+        islandBackground.gradientWeight = p
         // Opacity floor under glass, so the opacity slider can soften
         // the pill but never make the glass broken-transparent.
         island.alpha = maxOf(
@@ -2012,10 +2023,12 @@ internal class DynamicIslandEngine(
             }
             val cachedCover = mediaId?.let { coverCache[it] }
             if (cachedCover != null) {
-                coverBitmap = cachedCover.first
-                artworkColor = cachedCover.second
+                coverBitmap = cachedCover.bitmap
+                artworkColor = cachedCover.color
+                artworkPalette = cachedCover.palette
                 coverForMediaId = mediaId
                 setCoverTransitionBlur(false)
+                applyProgress()
             } else {
                 // Keep the old cover drawn, blurred, as the transition
                 // placeholder; only its identity is stale.
@@ -2262,12 +2275,14 @@ internal class DynamicIslandEngine(
         val cached = coverCache[song.videoId]
         if (cached != null) {
             if (lastMediaId == song.videoId && coverForMediaId != song.videoId) {
-                coverBitmap = cached.first
-                artworkColor = cached.second
+                coverBitmap = cached.bitmap
+                artworkColor = cached.color
+                artworkPalette = cached.palette
                 coverForMediaId = song.videoId
-                coverView?.setImageBitmap(cached.first)
-                headerCover?.setImageBitmap(cached.first)
+                coverView?.setImageBitmap(cached.bitmap)
+                headerCover?.setImageBitmap(cached.bitmap)
                 setCoverTransitionBlur(false)
+                applyProgress()
                 waveformView?.barColor = artworkColor
                 expandedWaveformView?.barColor = artworkColor
                 seekView?.progressColor = artworkColor
@@ -2299,15 +2314,17 @@ internal class DynamicIslandEngine(
                 }.getOrNull()
                 val bitmap = (result as? SuccessResult)?.image?.toBitmap()
                 if (bitmap != null) {
-                    val colour = dominantArtworkColor(bitmap)
-                    coverCache[song.videoId] = bitmap to colour
+                    val (colour, palette) = artworkColours(bitmap)
+                    coverCache[song.videoId] = CachedCover(bitmap, colour, palette)
                     if (lastMediaId == song.videoId) {
                         coverBitmap = bitmap
                         artworkColor = colour
+                        artworkPalette = palette
                         coverForMediaId = song.videoId
                         coverView?.setImageBitmap(bitmap)
                         headerCover?.setImageBitmap(bitmap)
                         setCoverTransitionBlur(false)
+                        applyProgress()
                         waveformView?.barColor = colour
                         expandedWaveformView?.barColor = colour
                         seekView?.progressColor = colour
@@ -2342,41 +2359,50 @@ internal class DynamicIslandEngine(
     }
 
     /**
-     * A representative colour from the cover for the waveform: the average
-     * of its saturated, mid-bright pixels, lifted so it reads on black.
-     * Falls back to white for a monochrome cover.
+     * The cover's colours: a representative colour for the waveform and
+     * up to three palette colours for the expanded card's aurora, taken
+     * from the cover's saturated, mid-bright pixels bucketed by hue and
+     * lifted so they read on the card. A monochrome cover gives white
+     * and no palette, so the aurora falls back to the brand colours.
      */
-    private fun dominantArtworkColor(bitmap: Bitmap): Int {
+    private fun artworkColours(bitmap: Bitmap): Pair<Int, List<Int>> {
         val sample = runCatching {
             Bitmap.createScaledBitmap(bitmap, 24, 24, true)
-        }.getOrNull() ?: return Color.WHITE
-        var red = 0L
-        var green = 0L
-        var blue = 0L
-        var count = 0L
+        }.getOrNull() ?: return Color.WHITE to emptyList()
+        val sectors = 8
+        val sums = Array(sectors) { LongArray(4) }
         val hsl = FloatArray(3)
         for (x in 0 until sample.width) {
             for (y in 0 until sample.height) {
                 val pixel = sample.getPixel(x, y)
                 ColorUtils.colorToHSL(pixel, hsl)
                 if (hsl[1] > 0.25f && hsl[2] in 0.18f..0.85f) {
-                    red += Color.red(pixel)
-                    green += Color.green(pixel)
-                    blue += Color.blue(pixel)
-                    count++
+                    val sector = ((hsl[0] / 360f * sectors).toInt()) % sectors
+                    sums[sector][0] += Color.red(pixel)
+                    sums[sector][1] += Color.green(pixel)
+                    sums[sector][2] += Color.blue(pixel)
+                    sums[sector][3]++
                 }
             }
         }
-        if (count == 0L) return Color.WHITE
-        val average = Color.rgb(
-            (red / count).toInt(),
-            (green / count).toInt(),
-            (blue / count).toInt(),
-        )
-        ColorUtils.colorToHSL(average, hsl)
-        hsl[1] = hsl[1].coerceAtLeast(0.55f)
-        hsl[2] = hsl[2].coerceIn(0.55f, 0.72f)
-        return ColorUtils.HSLToColor(hsl)
+        val ranked = sums.filter { it[3] > 0L }.sortedByDescending { it[3] }
+        if (ranked.isEmpty()) return Color.WHITE to emptyList()
+        val strongest = ranked.first()[3]
+        val palette = ranked
+            .filter { it[3] >= strongest * 0.15f }
+            .take(3)
+            .map { sum ->
+                val average = Color.rgb(
+                    (sum[0] / sum[3]).toInt(),
+                    (sum[1] / sum[3]).toInt(),
+                    (sum[2] / sum[3]).toInt(),
+                )
+                ColorUtils.colorToHSL(average, hsl)
+                hsl[1] = hsl[1].coerceAtLeast(0.55f)
+                hsl[2] = hsl[2].coerceIn(0.55f, 0.72f)
+                ColorUtils.HSLToColor(hsl)
+            }
+        return palette.first() to palette
     }
 
     // ---- Lyrics -----------------------------------------------------------
@@ -2563,6 +2589,13 @@ internal class DynamicIslandEngine(
         const val ACTION_NEXT = 0x4C49_0004
     }
 }
+
+/** A decoded cover with its waveform colour and aurora palette. */
+private data class CachedCover(
+    val bitmap: Bitmap,
+    val color: Int,
+    val palette: List<Int>,
+)
 
 /**
  * The capsule's waveform: five bars breathing while music plays, resting
@@ -2828,6 +2861,46 @@ private class IslandBackgroundDrawable : Drawable() {
             }
         }
 
+    /**
+     * The expanded card's aurora gradient: colours, strength, direction
+     * and morph weight. Weight is the morph progress, so the gradient
+     * fades in as the card opens and the mini pill stays solid.
+     */
+    var gradientColors: IntArray = IntArray(0)
+        set(value) {
+            if (!field.contentEquals(value)) {
+                field = value
+                invalidateSelf()
+            }
+        }
+
+    var gradientIntensity: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            if (field != clamped) {
+                field = clamped
+                invalidateSelf()
+            }
+        }
+
+    var gradientDirection: IslandGradientDirection =
+        IslandGradientDirection.DIAGONAL_DOWN
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidateSelf()
+            }
+        }
+
+    var gradientWeight: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            if (field != clamped) {
+                field = clamped
+                invalidateSelf()
+            }
+        }
+
     /** Alpha of the plain rim on the solid card; glass draws its own. */
     var rimAlpha: Int = 0
         set(value) {
@@ -2865,6 +2938,8 @@ private class IslandBackgroundDrawable : Drawable() {
         path.reset()
         path.addRoundRect(rect, cornerRadii, Path.Direction.CW)
         canvas.drawPath(path, paint)
+
+        drawAurora(canvas, rect, path)
 
         if (glass > 0.01f) {
             // Specular sheen: light falling diagonally, gathering as a
@@ -2966,6 +3041,77 @@ private class IslandBackgroundDrawable : Drawable() {
         paint.reset()
     }
 
+    /**
+     * The Home aurora on the card: a soft linear wash along the chosen
+     * direction and large radial colour blobs anchored near the edges,
+     * so only their faint tails cross the surface and the text keeps its
+     * contrast. Static, unlike Home's drift: an overlay redraws on the
+     * morph and the karaoke poll, and the blobs must not cost frames.
+     */
+    private fun drawAurora(canvas: Canvas, rect: RectF, clip: Path) {
+        val strength = gradientIntensity * gradientWeight
+        if (strength <= 0.01f || gradientColors.isEmpty()) return
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        canvas.save()
+        canvas.clipPath(clip)
+        // Linear wash from the first colour to the last.
+        val (startX, startY, endX, endY) = when (gradientDirection) {
+            IslandGradientDirection.DIAGONAL_DOWN ->
+                floatArrayOf(rect.left, rect.top, rect.right, rect.bottom)
+            IslandGradientDirection.DIAGONAL_UP ->
+                floatArrayOf(rect.left, rect.bottom, rect.right, rect.top)
+            IslandGradientDirection.HORIZONTAL ->
+                floatArrayOf(rect.left, rect.centerY(), rect.right, rect.centerY())
+            IslandGradientDirection.VERTICAL ->
+                floatArrayOf(rect.centerX(), rect.top, rect.centerX(), rect.bottom)
+        }
+        paint.shader = LinearGradient(
+            startX, startY, endX, endY,
+            intArrayOf(
+                ColorUtils.setAlphaComponent(
+                    gradientColors.first(), (46 * strength).roundToInt(),
+                ),
+                Color.TRANSPARENT,
+                ColorUtils.setAlphaComponent(
+                    gradientColors.last(), (46 * strength).roundToInt(),
+                ),
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(rect, paint)
+        // Edge blobs, anchored as on Home and mirrored by direction.
+        val blobAlpha = (115 * strength).roundToInt()
+        val minDimension = minOf(rect.width(), rect.height())
+        var index = 0
+        while (index < AURORA_BLOBS.size) {
+            var fx = AURORA_BLOBS[index]
+            var fy = AURORA_BLOBS[index + 1]
+            when (gradientDirection) {
+                IslandGradientDirection.DIAGONAL_DOWN -> Unit
+                IslandGradientDirection.DIAGONAL_UP -> fy = 1f - fy
+                IslandGradientDirection.HORIZONTAL -> fx = 1f - fx
+                IslandGradientDirection.VERTICAL -> {
+                    fx = 1f - fx
+                    fy = 1f - fy
+                }
+            }
+            val centerX = rect.left + fx * rect.width()
+            val centerY = rect.top + fy * rect.height()
+            val radius = AURORA_BLOBS[index + 2] * minDimension
+            val color = gradientColors[(index / 3) % gradientColors.size]
+            paint.shader = RadialGradient(
+                centerX, centerY, radius,
+                ColorUtils.setAlphaComponent(color, blobAlpha),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(centerX, centerY, radius, paint)
+            index += 3
+        }
+        canvas.restore()
+    }
+
     private fun insetRadii(inset: Float): FloatArray =
         FloatArray(8) { index -> (cornerRadii.getOrElse(index) { 0f } - inset).coerceAtLeast(0f) }
 
@@ -2985,5 +3131,14 @@ private class IslandBackgroundDrawable : Drawable() {
     private companion object {
         /** Fill alpha floor at full glass, matching the palette tint. */
         const val GLASS_TINT_FLOOR = 0xDB
+
+        /** Aurora blob anchors: x, y, radius as fractions, as on Home. */
+        val AURORA_BLOBS = floatArrayOf(
+            -0.08f, 0.04f, 0.62f,
+            1.06f, 0.22f, 0.58f,
+            0.96f, 0.86f, 0.66f,
+            0.02f, 0.94f, 0.54f,
+            0.52f, -0.14f, 0.48f,
+        )
     }
 }

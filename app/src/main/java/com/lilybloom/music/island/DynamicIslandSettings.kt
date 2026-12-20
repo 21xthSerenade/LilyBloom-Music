@@ -500,6 +500,8 @@ private fun IslandStateStyleGroup(
     onReset: () -> Unit,
 ) {
     var showCustomColor by remember { mutableStateOf(false) }
+    var showGradientStart by remember { mutableStateOf(false) }
+    var showGradientEnd by remember { mutableStateOf(false) }
     var showFontPopup by remember { mutableStateOf(false) }
 
     if (showCustomColor) {
@@ -514,6 +516,34 @@ private fun IslandStateStyleGroup(
                 )
             },
             onDismiss = { showCustomColor = false },
+        )
+    }
+    if (showGradientStart) {
+        CustomColorPopup(
+            initialArgb = style.gradientCustomStartArgb,
+            onPick = { argb ->
+                onStyle(
+                    style.copy(
+                        gradientPreset = IslandGradientPreset.CUSTOM,
+                        gradientCustomStartArgb = argb,
+                    ),
+                )
+            },
+            onDismiss = { showGradientStart = false },
+        )
+    }
+    if (showGradientEnd) {
+        CustomColorPopup(
+            initialArgb = style.gradientCustomEndArgb,
+            onPick = { argb ->
+                onStyle(
+                    style.copy(
+                        gradientPreset = IslandGradientPreset.CUSTOM,
+                        gradientCustomEndArgb = argb,
+                    ),
+                )
+            },
+            onDismiss = { showGradientEnd = false },
         )
     }
     if (showFontPopup) {
@@ -619,6 +649,61 @@ private fun IslandStateStyleGroup(
             checked = style.liquidGlass,
             onCheckedChange = { onStyle(style.copy(liquidGlass = it)) },
         )
+        if (!isMini) {
+            // Gradient is expanded-card only; the mini pill stays solid.
+            SettingsRow(
+                icon = SfIcons.Gradient,
+                title = stringResource(R.string.island_gradient),
+                subtitle = stringResource(R.string.island_gradient_subtitle),
+                value = stringResource(style.gradientPreset.labelRes()),
+            )
+            GradientSwatches(
+                style = style,
+                onSelect = { preset -> onStyle(style.copy(gradientPreset = preset)) },
+            )
+            if (style.gradientPreset != IslandGradientPreset.NONE) {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = stringResource(R.string.island_gradient_direction),
+                )
+                SegmentedControl(
+                    options = IslandGradientDirection.entries.map {
+                        stringResource(it.labelRes())
+                    },
+                    selectedIndex = IslandGradientDirection.entries
+                        .indexOf(style.gradientDirection),
+                    onSelect = {
+                        onStyle(
+                            style.copy(
+                                gradientDirection = IslandGradientDirection.entries[it],
+                            ),
+                        )
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
+                SliderRow(
+                    icon = SfIcons.Gradient,
+                    title = stringResource(R.string.island_gradient_intensity),
+                    value = "${(style.gradientIntensity * 100).roundToInt()}%",
+                    sliderValue = style.gradientIntensity,
+                    onSliderValue = { onStyle(style.copy(gradientIntensity = it)) },
+                    valueRange = 0f..1f,
+                    steps = 19,
+                )
+                if (style.gradientPreset == IslandGradientPreset.CUSTOM) {
+                    SettingsRow(
+                        icon = SfIcons.Gradient,
+                        title = stringResource(R.string.island_gradient_custom_start),
+                        onClick = { showGradientStart = true },
+                    )
+                    SettingsRow(
+                        icon = SfIcons.Gradient,
+                        title = stringResource(R.string.island_gradient_custom_end),
+                        onClick = { showGradientEnd = true },
+                    )
+                }
+            }
+        }
         RowDivider()
         SettingsRow(
             icon = SfIcons.Appearance,
@@ -772,7 +857,7 @@ private fun MiniPreview(style: IslandStateStyle) {
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier
-                .islandSurface(style, background, radius)
+                .islandSurface(style, background, radius, gradient = false)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .width((190 + style.widthAdjustDp).coerceIn(110f, 300f).dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -842,7 +927,7 @@ private fun ExpandedPreview(style: IslandStateStyle) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .islandSurface(style, background, radius)
+                .islandSurface(style, background, radius, gradient = true)
                 .padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -948,12 +1033,79 @@ private fun Modifier.islandSurface(
     style: IslandStateStyle,
     background: Color,
     radius: Dp,
+    gradient: Boolean,
 ): Modifier {
     val shape = RoundedCornerShape(radius)
-    val base = this
+    var base = this
         .alpha(if (style.liquidGlass) maxOf(style.opacity, 0.92f) else style.opacity)
         .clip(shape)
         .background(background)
+    if (gradient && style.gradientPreset != IslandGradientPreset.NONE) {
+        // The expanded card's aurora, as the island draws it. Artwork
+        // aurora previews in the brand palette; on the card it takes
+        // the playing cover's colours.
+        val colors = style.gradientColors(emptyList()).map { Color(it) }
+        val intensity = style.gradientIntensity
+        val direction = style.gradientDirection
+        base = base.drawBehind {
+            val (start, end) = when (direction) {
+                IslandGradientDirection.DIAGONAL_DOWN ->
+                    Offset.Zero to Offset(size.width, size.height)
+                IslandGradientDirection.DIAGONAL_UP ->
+                    Offset(0f, size.height) to Offset(size.width, 0f)
+                IslandGradientDirection.HORIZONTAL ->
+                    Offset(0f, size.height / 2) to Offset(size.width, size.height / 2)
+                IslandGradientDirection.VERTICAL ->
+                    Offset(size.width / 2, 0f) to Offset(size.width / 2, size.height)
+            }
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        colors.first().copy(alpha = 0.18f * intensity),
+                        Color.Transparent,
+                        colors.last().copy(alpha = 0.18f * intensity),
+                    ),
+                    start = start,
+                    end = end,
+                ),
+            )
+            val anchors = listOf(
+                Triple(-0.08f, 0.04f, 0.62f),
+                Triple(1.06f, 0.22f, 0.58f),
+                Triple(0.96f, 0.86f, 0.66f),
+                Triple(0.02f, 0.94f, 0.54f),
+                Triple(0.52f, -0.14f, 0.48f),
+            )
+            anchors.forEachIndexed { index, (anchorX, anchorY, anchorRadius) ->
+                var fx = anchorX
+                var fy = anchorY
+                when (direction) {
+                    IslandGradientDirection.DIAGONAL_DOWN -> Unit
+                    IslandGradientDirection.DIAGONAL_UP -> fy = 1f - fy
+                    IslandGradientDirection.HORIZONTAL -> fx = 1f - fx
+                    IslandGradientDirection.VERTICAL -> {
+                        fx = 1f - fx
+                        fy = 1f - fy
+                    }
+                }
+                val center = Offset(fx * size.width, fy * size.height)
+                val blobRadius = anchorRadius * size.minDimension
+                val color = colors[index % colors.size]
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            color.copy(alpha = 0.45f * intensity),
+                            color.copy(alpha = 0f),
+                        ),
+                        center = center,
+                        radius = blobRadius,
+                    ),
+                    radius = blobRadius,
+                    center = center,
+                )
+            }
+        }
+    }
     if (!style.liquidGlass) return base
     return base
         .background(
@@ -1140,6 +1292,68 @@ private fun ColorSwatches(
                     Text(
                         text = "+",
                         color = if (background.luminance() > 0.5f) Color.Black else Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Gradient preset swatches for the expanded card, aurora-filled. */
+@Composable
+private fun GradientSwatches(
+    style: IslandStateStyle,
+    onSelect: (IslandGradientPreset) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        IslandGradientPreset.entries.forEach { preset ->
+            val colors = style.copy(gradientPreset = preset)
+                .gradientColors(emptyList())
+                .map { Color(it) }
+            val label = stringResource(preset.labelRes())
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (colors.isEmpty()) {
+                            Modifier.background(Color.Black)
+                        } else {
+                            Modifier.background(Brush.linearGradient(colors))
+                        },
+                    )
+                    .border(
+                        width = if (preset == style.gradientPreset) 2.5.dp else 1.dp,
+                        color = if (preset == style.gradientPreset) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        },
+                        shape = CircleShape,
+                    )
+                    .clickable { onSelect(preset) }
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (preset == style.gradientPreset) {
+                    Icon(
+                        SfIcons.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else if (preset == IslandGradientPreset.CUSTOM) {
+                    Text(
+                        text = "+",
+                        color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -1789,6 +2003,26 @@ private fun IslandLyricFont.labelRes(): Int = when (this) {
     IslandLyricFont.SF_PRO -> R.string.dynamic_island_font_sf_pro
     IslandLyricFont.CORMORANT -> R.string.dynamic_island_font_cormorant
     IslandLyricFont.IMPORTED -> R.string.dynamic_island_font_imported
+}
+
+private fun IslandGradientPreset.labelRes(): Int = when (this) {
+    IslandGradientPreset.NONE -> R.string.island_gradient_none
+    IslandGradientPreset.AURORA -> R.string.island_gradient_aurora
+    IslandGradientPreset.LILY -> R.string.island_gradient_lily
+    IslandGradientPreset.VIOLET -> R.string.island_gradient_violet
+    IslandGradientPreset.SUNSET -> R.string.island_gradient_sunset
+    IslandGradientPreset.OCEAN -> R.string.island_gradient_ocean
+    IslandGradientPreset.ROSE -> R.string.island_gradient_rose
+    IslandGradientPreset.CUSTOM -> R.string.island_gradient_custom
+}
+
+private fun IslandGradientDirection.labelRes(): Int = when (this) {
+    IslandGradientDirection.DIAGONAL_DOWN ->
+        R.string.island_gradient_direction_diagonal_down
+    IslandGradientDirection.DIAGONAL_UP ->
+        R.string.island_gradient_direction_diagonal_up
+    IslandGradientDirection.HORIZONTAL -> R.string.island_gradient_direction_horizontal
+    IslandGradientDirection.VERTICAL -> R.string.island_gradient_direction_vertical
 }
 
 private fun DynamicIslandColor.labelRes(): Int = when (this) {
