@@ -55,6 +55,9 @@ class MediaWidgetPill : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) {
         for (id in ids) {
             lastBody.remove(id)
+            lastDiscFor.remove(id)
+            lastConfig.remove(id)
+            lastFingerprint.remove(id)
             vinylVisible.remove(id)
             MediaWidgetConfig.delete(context, id)
         }
@@ -111,11 +114,14 @@ class MediaWidgetPill : AppWidgetProvider() {
                 val clearGlass = config.glass == WidgetGlass.CLEAR
                 val systemDark = (context.resources.configuration.uiMode and
                     Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                val darkMode = when (config.glass) {
-                    WidgetGlass.DARK -> true
-                    WidgetGlass.LIGHT -> false
-                    WidgetGlass.AUTO, WidgetGlass.CLEAR -> systemDark
+                val darkMode = when {
+                    config.style == WidgetStyle.POSTER || config.style == WidgetStyle.AMBIENT ||
+                        config.style == WidgetStyle.VINYL -> true
+                    config.glass == WidgetGlass.DARK -> true
+                    config.glass == WidgetGlass.LIGHT -> false
+                    else -> systemDark
                 }
+                val sameShape = lastConfig[id] == config && lastFingerprint[id] != null
                 val widthPx = widthPx(context, manager, id)
                 // The disc: the round cover as shipped, the vinyl record
                 // when the style asks for it, the placeholder when minimal.
@@ -131,21 +137,34 @@ class MediaWidgetPill : AppWidgetProvider() {
                     }
                 }
                 val cachedBody = key?.let {
-                    MediaWidgetArt.peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass)
+                    MediaWidgetArt.peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass, config.style)
                 }
                 if ((cachedDisc == null || cachedBody == null) &&
                     generation == renderGeneration.get()
                 ) {
                     // With what this widget last drew, not with nothing: a
                     // RemoteViews replaces the whole tree. See MediaWidget.render.
-                    manager.push(
-                        id,
-                        views(
-                            context, id, snapshot, config, darkMode,
-                            cachedDisc ?: lastDisc.takeUnless { minimal },
-                            cachedBody ?: lastBody[id],
-                        ),
-                    )
+                    if (sameShape && lastBody[id] != null) {
+                        runCatching {
+                            manager.partiallyUpdateAppWidget(
+                                id,
+                                views(
+                                    context, id, MediaWidgetSnapshot.load(context), config, darkMode,
+                                    null, null, partial = true,
+                                ),
+                            )
+                        }
+                    } else {
+                        manager.push(
+                            id,
+                            views(
+                                context, id, snapshot, config, darkMode,
+                                cachedDisc ?: lastDisc.takeUnless { minimal },
+                                cachedBody ?: lastBody[id],
+                            ),
+                        )
+                        lastConfig[id] = config
+                    }
                 }
                 val drawn = withTimeoutOrNull(RENDER_TIMEOUT_MS) {
                     val disc = cachedDisc ?: if (minimal) {
@@ -160,22 +179,42 @@ class MediaWidgetPill : AppWidgetProvider() {
                         }
                     }
                     disc to (cachedBody ?: MediaWidgetArt.pill(
-                        context, snapshot.artworkUrl, widthPx, heightPx, key, minimal, darkMode, clearGlass,
+                        context, snapshot.artworkUrl, widthPx, heightPx, key, minimal, darkMode, clearGlass, config.style,
                     ))
                 } ?: continue
                 val (disc, body) = drawn
                 // A track with no cover, or one that failed, shows the
                 // placeholder disc rather than the previous track's picture.
                 if (generation == renderGeneration.get()) {
-                    lastDisc = disc
-                    lastBody[id] = body
-                    manager.push(
-                        id,
-                        views(
-                            context, id, MediaWidgetSnapshot.load(context),
-                            config, darkMode, disc, body,
-                        ),
-                    )
+                    val fresh = MediaWidgetSnapshot.load(context)
+                    val fingerprint = listOf(
+                        fresh.mediaId, fresh.title, fresh.artist, fresh.artworkUrl,
+                        fresh.isPlaying, fresh.hasPrevious, fresh.hasNext, fresh.isLiked,
+                        fresh.canLike, fresh.shuffleEnabled, fresh.lyricLine,
+                        fresh.positionMs, fresh.durationMs, config, darkMode,
+                        System.identityHashCode(disc), System.identityHashCode(body),
+                    ).joinToString("|")
+                    if (fingerprint != lastFingerprint[id]) {
+                        val partial = sameShape && lastBody[id] === body && lastDiscFor[id] === disc
+                        lastDisc = disc
+                        if (disc != null) lastDiscFor[id] = disc else lastDiscFor.remove(id)
+                        lastBody[id] = body
+                        lastConfig[id] = config
+                        lastFingerprint[id] = fingerprint
+                        if (partial) {
+                            runCatching {
+                                manager.partiallyUpdateAppWidget(
+                                    id,
+                                    views(context, id, fresh, config, darkMode, null, null, partial = true),
+                                )
+                            }
+                        } else {
+                            manager.push(
+                                id,
+                                views(context, id, fresh, config, darkMode, disc, body),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -204,9 +243,10 @@ class MediaWidgetPill : AppWidgetProvider() {
             darkMode: Boolean,
             disc: Bitmap?,
             body: Bitmap?,
+            partial: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
-            disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+            if (!partial) disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             // Vinyl only: the round cover stays upright, the record turns
             // with the playhead. The bitmap is drawn at rest; the host
             // rotates the view, and partial updates keep it moving.
@@ -221,7 +261,15 @@ class MediaWidgetPill : AppWidgetProvider() {
                     0f
                 },
             )
-            body?.let {
+            views.setFloat(
+                R.id.widget_pill_bg, "setAlpha",
+                when (config.style) {
+                    WidgetStyle.LIQUID_GLASS -> 0.88f
+                    WidgetStyle.MINIMAL -> 0.96f
+                    else -> 1f
+                },
+            )
+            if (!partial) body?.let {
                 views.setImageViewBitmap(R.id.widget_pill_bg, it)
                 // The translucent stand-in capsule would show through the
                 // body's own transparency and darken it unevenly.
@@ -260,7 +308,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             // Hidden rather than greyed, like the player's: the spacers either
             // side of the transport share the room out evenly without it.
-            views.setViewVisibility(R.id.widget_like, if (config.showLike && snapshot.canLike) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_like, if (config.showLike && snapshot.canLike && config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT) View.VISIBLE else View.GONE)
             views.setImageViewResource(
                 R.id.widget_like,
                 if (snapshot.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
@@ -280,10 +328,13 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             views.setViewVisibility(
                 R.id.widget_shuffle,
-                if (config.showShuffle) View.VISIBLE else View.GONE,
+                if (config.showShuffle && config.style != WidgetStyle.POSTER &&
+                    config.style != WidgetStyle.AMBIENT
+                ) View.VISIBLE else View.GONE,
             )
             // The ambient door, opt-in on the capsule. See MediaWidget.
             val ambientOn = config.configured && config.showAmbient &&
+                config.style != WidgetStyle.AMBIENT && config.style != WidgetStyle.POSTER &&
                 AmbientPreferences.isEnabled(context)
             views.setViewVisibility(R.id.widget_ambient, if (ambientOn) View.VISIBLE else View.GONE)
             if (ambientOn) {
@@ -371,6 +422,10 @@ class MediaWidgetPill : AppWidgetProvider() {
         /** Whether each instance last drew a vinyl disc. @see vinylVisible */
         private val vinylVisible = ConcurrentHashMap<Int, Boolean>()
 
+        private val lastDiscFor = ConcurrentHashMap<Int, Bitmap>()
+        private val lastConfig = ConcurrentHashMap<Int, MediaWidgetConfig>()
+        private val lastFingerprint = ConcurrentHashMap<Int, String>()
+
         /** Newest render wins; a stale finish must not resurrect its glyph. */
         private val renderGeneration = AtomicLong(0L)
 
@@ -378,7 +433,7 @@ class MediaWidgetPill : AppWidgetProvider() {
         private const val FALLBACK_WIDTH_DP = 250
 
         /** Bounds the bitmap parcelled to the host on a tablet-wide instance. */
-        private const val MAX_WIDTH_PX = 1_600
+        private const val MAX_WIDTH_PX = 960
 
         private const val RENDER_TIMEOUT_MS = 8_000L
 

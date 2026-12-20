@@ -2179,6 +2179,9 @@
     <string name="widget_large_description">Karya seni piringan hitam, lirik, dan kontrol pemutaran, besar.</string>
     <string name="widget_config_style">Gaya</string>
     <string name="widget_config_minimal">Minimal</string>
+    <string name="widget_style_artwork_full">Artwork penuh</string>
+    <string name="widget_style_poster">Poster</string>
+    <string name="widget_style_ambient">Ambient</string>
     <string name="widget_config_size">Ukuran</string>
     <string name="widget_config_compact">Ringkas</string>
     <string name="widget_config_wide">Lebar</string>

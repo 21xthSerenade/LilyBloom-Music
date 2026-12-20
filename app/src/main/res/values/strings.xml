@@ -2111,6 +2111,9 @@
     <string name="widget_large_description">Vinyl artwork, lyrics and playback controls, large.</string>
     <string name="widget_config_style">Style</string>
     <string name="widget_config_minimal">Minimal</string>
+    <string name="widget_style_artwork_full">Artwork full</string>
+    <string name="widget_style_poster">Poster</string>
+    <string name="widget_style_ambient">Ambient</string>
     <string name="widget_config_size">Size</string>
     <string name="widget_config_compact">Compact</string>
     <string name="widget_config_wide">Wide</string>

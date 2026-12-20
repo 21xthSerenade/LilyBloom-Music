@@ -264,9 +264,12 @@ private fun WidgetConfigScreen(
                         title = stringResource(R.string.widget_config_style),
                         options = listOf(
                             WidgetStyle.AUTO to R.string.system,
-                            WidgetStyle.ARTWORK to R.string.widget_artwork,
                             WidgetStyle.VINYL to R.string.vinyl_artwork,
+                            WidgetStyle.ARTWORK to R.string.widget_style_artwork_full,
+                            WidgetStyle.LIQUID_GLASS to R.string.liquid_glass,
                             WidgetStyle.MINIMAL to R.string.widget_config_minimal,
+                            WidgetStyle.POSTER to R.string.widget_style_poster,
+                            WidgetStyle.AMBIENT to R.string.widget_style_ambient,
                         ),
                         selected = config.style,
                         onSelect = { config = config.copy(style = it) },
@@ -659,15 +662,23 @@ private fun WidgetPreview(
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f),
         label = "previewHeight",
     )
-    val effectiveDark = when (config.glass) {
-        WidgetGlass.DARK -> true
-        WidgetGlass.LIGHT -> false
-        WidgetGlass.AUTO, WidgetGlass.CLEAR -> palette.dark
+    val effectiveDark = when {
+        config.style == WidgetStyle.POSTER || config.style == WidgetStyle.AMBIENT ||
+            config.style == WidgetStyle.VINYL -> true
+        config.glass == WidgetGlass.DARK -> true
+        config.glass == WidgetGlass.LIGHT -> false
+        else -> palette.dark
     }
     val previewInk = if (effectiveDark) Color.White else Color(0xFF111318)
     val bandFill by animateColorAsState(
-        targetValue = when (config.glass) {
-            WidgetGlass.CLEAR -> Color.Transparent
+        targetValue = when {
+            config.style == WidgetStyle.POSTER || config.style == WidgetStyle.AMBIENT ||
+                config.style == WidgetStyle.ARTWORK || config.style == WidgetStyle.MINIMAL ->
+                Color.Transparent
+            config.style == WidgetStyle.LIQUID_GLASS ->
+                if (effectiveDark) Color.White.copy(alpha = 0.20f)
+                else Color.White.copy(alpha = 0.55f)
+            config.glass == WidgetGlass.CLEAR -> Color.Transparent
             else -> if (effectiveDark) {
                 Color.Black.copy(alpha = 0.38f)
             } else {
@@ -786,8 +797,39 @@ private fun WidgetPreview(
                     model = request,
                     contentDescription = stringResource(R.string.widget_artwork),
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = when (config.style) {
+                                WidgetStyle.AMBIENT -> 0.26f
+                                WidgetStyle.LIQUID_GLASS -> 0.55f
+                                else -> 1f
+                            }
+                        },
                 )
+                // Style washes, matching the widget composite: poster
+                // vignette, ambient black sink, liquid-glass frost.
+                val wash = when (config.style) {
+                    WidgetStyle.POSTER -> Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                    )
+                    WidgetStyle.AMBIENT -> Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.92f)),
+                    )
+                    WidgetStyle.LIQUID_GLASS -> Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.10f),
+                        ),
+                    )
+                    WidgetStyle.ARTWORK -> Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)),
+                    )
+                    else -> Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Transparent),
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(wash))
             }
         }
         // The glass band.
@@ -797,7 +839,12 @@ private fun WidgetPreview(
                 .fillMaxWidth()
                 .background(bandFill)
                 .then(
-                    if (config.glass == WidgetGlass.CLEAR) {
+                    if (config.glass == WidgetGlass.CLEAR ||
+                        config.style == WidgetStyle.POSTER ||
+                        config.style == WidgetStyle.AMBIENT ||
+                        config.style == WidgetStyle.ARTWORK ||
+                        config.style == WidgetStyle.MINIMAL
+                    ) {
                         Modifier
                     } else {
                         Modifier.border(
@@ -813,7 +860,11 @@ private fun WidgetPreview(
                     },
                 )
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = if (config.style == WidgetStyle.POSTER) {
+                Alignment.Start
+            } else {
+                Alignment.CenterHorizontally
+            },
         ) {
             Text(
                 text = if (snapshot.hasTrack) {
@@ -822,19 +873,25 @@ private fun WidgetPreview(
                     stringResource(R.string.widget_preview_title)
                 },
                 color = previewInk,
-                fontSize = 16.sp,
+                fontSize = when (config.style) {
+                    WidgetStyle.POSTER -> 21.sp
+                    WidgetStyle.AMBIENT, WidgetStyle.MINIMAL -> 15.sp
+                    else -> 16.sp
+                },
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
-            AnimatedVisibility(visible = config.showLyrics) {
+            AnimatedVisibility(
+                visible = config.showLyrics && config.style != WidgetStyle.POSTER,
+            ) {
                 Text(
                     text = snapshot.lyricLine.takeIf { it.isNotBlank() }
                         ?.let { "♪ $it" }
                         ?: stringResource(R.string.widget_preview_artist),
                     color = previewInk.copy(alpha = 0.78f),
-                    fontSize = 13.sp,
+                    fontSize = if (config.style == WidgetStyle.AMBIENT) 15.sp else 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -846,7 +903,9 @@ private fun WidgetPreview(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (config.showLike) PreviewIcon(R.drawable.ic_widget_star, previewInk)
+                val bare = config.style == WidgetStyle.POSTER ||
+                    config.style == WidgetStyle.AMBIENT
+                if (config.showLike && !bare) PreviewIcon(R.drawable.ic_widget_star, previewInk)
                 PreviewIcon(R.drawable.ic_widget_previous, previewInk)
                 PreviewIcon(
                     MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
@@ -854,8 +913,8 @@ private fun WidgetPreview(
                     large = true,
                 )
                 PreviewIcon(R.drawable.ic_widget_next, previewInk)
-                if (config.showShuffle) PreviewIcon(R.drawable.ic_widget_shuffle, previewInk)
-                if (config.showAmbient) PreviewIcon(R.drawable.ic_widget_ambient, previewInk)
+                if (config.showShuffle && !bare) PreviewIcon(R.drawable.ic_widget_shuffle, previewInk)
+                if (config.showAmbient && !bare) PreviewIcon(R.drawable.ic_widget_ambient, previewInk)
             }
         }
     }
