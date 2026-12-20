@@ -113,8 +113,18 @@ data class IslandStateStyle(
     val animationElasticity: Float = DynamicIslandSettings.DEFAULT_ANIMATION_ELASTICITY,
 ) {
     companion object {
-        /** The mini pill as it ships: AMOLED black, lyric at capsule size. */
-        val MINI = IslandStateStyle(lyricFontSizeSp = 13f)
+        /**
+         * The mini pill as it ships: AMOLED black, artwork and waveform
+         * only. Lyric and title start off so no text sits over the camera
+         * cutout the pill wraps; either can be turned on in Settings, and
+         * that explicit choice is then preserved (see
+         * [DynamicIslandPreferences]).
+         */
+        val MINI = IslandStateStyle(
+            lyricFontSizeSp = 13f,
+            showLyric = false,
+            showTitle = false,
+        )
 
         /** The expanded card as it ships. */
         val EXPANDED = IslandStateStyle()
@@ -191,6 +201,18 @@ object DynamicIslandPreferences {
     @Volatile
     private var loaded = false
 
+    /**
+     * Whether the listener has explicitly chosen the mini pill's lyric /
+     * title visibility. Builds before the mini text default changed saved
+     * every field on any settings change, so a saved value alone cannot
+     * prove an explicit choice; from here on [update] records the marker
+     * the moment either toggle actually moves, so a future default change
+     * can tell a choice from a default. Existing saved values are kept
+     * exactly as they are either way.
+     */
+    @Volatile
+    private var miniTextExplicit = false
+
     /** Reads the saved values once per process; later calls are no-ops. */
     fun load(context: Context) {
         if (loaded) return
@@ -226,7 +248,33 @@ object DynamicIslandPreferences {
                     .putFloat(KEY_CAL_OFFSET_Y, 0f)
                     .apply()
             }
+            // Mini lyric/title now ship off. A saved mini style is the
+            // listener's existing look and is preserved untouched below;
+            // only a pill with nothing saved takes the new default. The
+            // legacy single-style lyric flag counts as saved only when it
+            // is actually present, so a fresh install does not inherit
+            // the old lyric-on default through it. The expanded card
+            // keeps its lyric-on default.
+            miniTextExplicit = prefs.getBoolean(KEY_MINI_TEXT_EXPLICIT, false)
+            if (!prefs.contains(KEY_MINI_TEXT_REV)) {
+                // First load since the default changed: a pill that
+                // already has a saved style keeps it, and is marked as
+                // chosen so no later migration second-guesses it. A pill
+                // with nothing saved is a new user on the new default.
+                miniTextExplicit = miniTextExplicit ||
+                    prefs.contains(PREFIX_MINI + "show_lyric") ||
+                    prefs.contains(PREFIX_MINI + "show_title")
+                prefs.edit()
+                    .putInt(KEY_MINI_TEXT_REV, MINI_TEXT_REV)
+                    .putBoolean(KEY_MINI_TEXT_EXPLICIT, miniTextExplicit)
+                    .apply()
+            }
             val legacyShowLyrics = prefs.getBoolean(KEY_LYRICS, true)
+            val legacyMiniShowLyrics = if (prefs.contains(KEY_LYRICS)) {
+                legacyShowLyrics
+            } else {
+                false
+            }
             val legacyDuration = prefs.getInt(
                 KEY_ANIMATION_DURATION,
                 DynamicIslandSettings.DEFAULT_ANIMATION_DURATION_MS,
@@ -248,7 +296,7 @@ object DynamicIslandPreferences {
                 IslandStateStyle.MINI.copy(
                     color = color,
                     shape = legacyShape,
-                    showLyric = legacyShowLyrics,
+                    showLyric = legacyMiniShowLyrics,
                     animationDurationMs = legacyDuration,
                     animationElasticity = legacyElasticity,
                 ),
@@ -307,7 +355,8 @@ object DynamicIslandPreferences {
     /** Applies [transform], publishes the result and persists it. */
     fun update(context: Context, transform: (DynamicIslandSettings) -> DynamicIslandSettings) {
         load(context)
-        val next = transform(_settings.value).let {
+        val previous = _settings.value
+        val next = transform(previous).let {
             it.copy(
                 sizeScale = it.sizeScale.coerceIn(MIN_SIZE, MAX_SIZE),
                 edgeOffsetDp = it.edgeOffsetDp.coerceIn(0, MAX_OFFSET_DP),
@@ -326,7 +375,17 @@ object DynamicIslandPreferences {
             )
         }
         _settings.value = next
+        // The mini lyric/title toggles actually moving is an explicit
+        // choice; record it so the saved value is never mistaken for a
+        // default a later build may change.
+        if (next.mini.showLyric != previous.mini.showLyric ||
+            next.mini.showTitle != previous.mini.showTitle
+        ) {
+            miniTextExplicit = true
+        }
         val editor = prefs(context).edit()
+            .putInt(KEY_MINI_TEXT_REV, MINI_TEXT_REV)
+            .putBoolean(KEY_MINI_TEXT_EXPLICIT, miniTextExplicit)
             .putBoolean(KEY_ENABLED, next.enabled)
             .putString(KEY_PRESET, next.preset.name)
             .putString(KEY_HOST_MODE, next.hostMode.name)
@@ -466,6 +525,10 @@ object DynamicIslandPreferences {
     const val MAX_LYRIC_FONT_SP = 28f
 
     private const val DESIGN_REV = 4
+
+    /** Mini lyric/title default revision; separate from [DESIGN_REV] so
+     *  the default change never re-runs the calibration reset. */
+    private const val MINI_TEXT_REV = 1
     private const val LEGACY_DEFAULT_OFFSET_DP = 36
     private const val PREVIOUS_DEFAULT_OFFSET_DP = 2
 
@@ -492,4 +555,6 @@ object DynamicIslandPreferences {
     private const val KEY_ANIMATION_DURATION = "animation_duration_ms"
     private const val KEY_ANIMATION_ELASTICITY = "animation_elasticity"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_MINI_TEXT_REV = "mini_text_rev"
+    private const val KEY_MINI_TEXT_EXPLICIT = "mini_text_explicit"
 }

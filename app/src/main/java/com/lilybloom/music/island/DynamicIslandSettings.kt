@@ -42,7 +42,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -56,6 +62,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -765,19 +772,7 @@ private fun MiniPreview(style: IslandStateStyle) {
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier
-                .alpha(style.opacity)
-                .clip(RoundedCornerShape(radius))
-                .background(background)
-                .then(
-                    if (style.liquidGlass) {
-                        Modifier.border(
-                            1.dp, Color.White.copy(alpha = 0.45f),
-                            RoundedCornerShape(radius),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
+                .islandSurface(style, background, radius)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .width((190 + style.widthAdjustDp).coerceIn(110f, 300f).dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -847,19 +842,7 @@ private fun ExpandedPreview(style: IslandStateStyle) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .alpha(style.opacity)
-                .clip(RoundedCornerShape(radius))
-                .background(background)
-                .then(
-                    if (style.liquidGlass) {
-                        Modifier.border(
-                            1.dp, Color.White.copy(alpha = 0.45f),
-                            RoundedCornerShape(radius),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
+                .islandSurface(style, background, radius)
                 .padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -952,6 +935,55 @@ private fun ExpandedPreview(style: IslandStateStyle) {
             }
         }
     }
+}
+
+/**
+ * One preview surface, matching the island itself: solid tint by
+ * default, and with liquid glass the same fake glass the overlay draws
+ * (tint and opacity floors, diagonal specular gradient, bright rim,
+ * inner refraction edge), so the preview never promises a transparency
+ * the island does not have.
+ */
+private fun Modifier.islandSurface(
+    style: IslandStateStyle,
+    background: Color,
+    radius: Dp,
+): Modifier {
+    val shape = RoundedCornerShape(radius)
+    val base = this
+        .alpha(if (style.liquidGlass) maxOf(style.opacity, 0.92f) else style.opacity)
+        .clip(shape)
+        .background(background)
+    if (!style.liquidGlass) return base
+    return base
+        .background(
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.28f),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.Transparent,
+                    Color.Black.copy(alpha = 0.12f),
+                ),
+            ),
+        )
+        .border(1.dp, Color.White.copy(alpha = 0.55f), shape)
+        .drawBehind {
+            val inset = 2.2.dp.toPx()
+            val innerRadius = (radius - 2.2.dp).coerceAtLeast(0.dp).toPx()
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.25f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.19f),
+                    ),
+                ),
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - inset * 2, size.height - inset * 2),
+                cornerRadius = CornerRadius(innerRadius, innerRadius),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+        }
 }
 
 @Composable
@@ -1683,7 +1715,7 @@ private fun previewColors(
         DynamicIslandColor.MONO -> Triple(Color.Black, Color.White, Color.White)
     }
     return if (style.liquidGlass) {
-        Triple(base.first.copy(alpha = 0.72f), base.second, base.third)
+        Triple(base.first.copy(alpha = 0.86f), base.second, base.third)
     } else {
         base
     }

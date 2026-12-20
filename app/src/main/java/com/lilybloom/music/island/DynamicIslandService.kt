@@ -1,5 +1,7 @@
 package com.lilybloom.music.island
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
@@ -10,11 +12,16 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -54,11 +61,13 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
+import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.ThemeMode
 import com.lilybloom.music.playback.PlaybackService
@@ -282,12 +291,20 @@ internal class DynamicIslandEngine(
     private var islandBox: FrameLayout? = null
     private var capsuleBox: LinearLayout? = null
     private var expandedBox: LinearLayout? = null
-    private val islandBackground = GradientDrawable()
+    private val islandBackground = IslandBackgroundDrawable()
 
     /** 0 is the capsule, 1 is the open card; a spring may overshoot briefly. */
     private var progress = 0f
     private var expanded = false
     private var animator: ValueAnimator? = null
+
+    /**
+     * Bumped whenever an animation is superseded or grabbed, so a stale
+     * animator's end callback can never snap the island to a target the
+     * listener has already moved away from.
+     */
+    private var animationGeneration = 0
+    private val settleToken = Any()
 
     private var controller: MediaController? = null
     private var controllerFuture:
@@ -295,6 +312,7 @@ internal class DynamicIslandEngine(
 
     private var lastMediaId: String? = null
     private var lastTitle = ""
+    private var lastHeaderTitle = ""
     private var lastSubtitle = ""
     private var lastLyric = ""
     private var lastPlaying: Boolean? = null
@@ -302,9 +320,39 @@ internal class DynamicIslandEngine(
     private var coverBitmap: Bitmap? = null
     private var artworkColor = Color.WHITE
 
+    /**
+     * Covers already decoded for the tracks around the current one, so a
+     * skip swaps the artwork in the same frame instead of waiting on a
+     * fetch. Keyed by media id, bitmap with its waveform colour.
+     */
+    private val coverCache =
+        object : LinkedHashMap<String, Pair<Bitmap, Int>>(6, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<String, Pair<Bitmap, Int>>,
+            ) = size > 6
+        }
+    private val coverInFlight = mutableSetOf<String>()
+    private val coverAttemptAtMs = mutableMapOf<String, Long>()
+
+    /** When the current track started, for cover retry priority. */
+    private var lastTrackChangeAtMs = 0L
+
+    /** Neighbour set last prefetched, so polling does not repeat it. */
+    private var lastPrefetchKey: String? = null
+
     private var lyrics: List<LyricLine>? = null
     private var lyricsCheckedFor: String? = null
-    private var lyricsJob: Job? = null
+
+    /**
+     * The last lyric line actually shown. While the next track's lyrics
+     * load, the card keeps showing it rather than blanking; it is swapped
+     * the moment the new track's own line (or its honest no-lyrics state)
+     * is known.
+     */
+    private var retainedLyricText = ""
+
+    /** One fetch per track, so a slow fetch never blocks the next track. */
+    private val lyricsJobs = mutableMapOf<String, Job>()
     private val lyricsCache = object : LinkedHashMap<String, List<LyricLine>?>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<LyricLine>?>) =
             size > 8
@@ -404,8 +452,10 @@ internal class DynamicIslandEngine(
             DynamicIslandNotificationSignal.onNotificationPosted = null
         }
         handler.removeCallbacks(poll)
-        animator?.cancel()
-        lyricsJob?.cancel()
+        handler.removeCallbacksAndMessages(settleToken)
+        cancelAnimation()
+        lyricsJobs.values.forEach { it.cancel() }
+        lyricsJobs.clear()
         scope.cancel()
         removeWindows()
         controller?.removeListener(playerListener)
@@ -438,7 +488,9 @@ internal class DynamicIslandEngine(
                 if (sourcePackage == null || sourcePackage == SYSTEM_UI_PACKAGE) return
                 if (shadeHidden) {
                     restoreFromShade()
-                } else if (expanded && sourcePackage != context.packageName) {
+                } else if ((expanded || progress > 0.001f) &&
+                    sourcePackage != context.packageName
+                ) {
                     collapse()
                 }
             }
@@ -456,6 +508,7 @@ internal class DynamicIslandEngine(
     private fun hideForShade() {
         if (shadeHidden) return
         shadeHidden = true
+        cancelAnimation()
         expanded = false
         progress = 0f
         removeWindows()
@@ -469,7 +522,22 @@ internal class DynamicIslandEngine(
     }
 
     fun collapse() {
-        if (expanded) animateTo(0f)
+        // Keyed on the drawn progress, not only the target flag: a fold
+        // whose animator was interrupted leaves expanded=false with the
+        // island still drawn wide, and that state must still fold.
+        if (expanded || progress > 0.001f) animateTo(0f)
+    }
+
+    /**
+     * Cancels any running morph without snapping: the generation bump
+     * makes the cancelled animator's end callback a no-op. Used when the
+     * listener grabs the island mid-morph and on teardown.
+     */
+    private fun cancelAnimation() {
+        animationGeneration++
+        handler.removeCallbacksAndMessages(settleToken)
+        animator?.cancel()
+        animator = null
     }
 
     private fun connectController() {
@@ -591,9 +659,13 @@ internal class DynamicIslandEngine(
                 IslandPalette(Color.BLACK, Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
         }
         if (!style.liquidGlass) return base
-        val glassAlpha = 0xB8
+        // Liquid glass keeps a firm tint floor: an overlay cannot blur
+        // what is under it, so a thin alpha only read as broken
+        // transparency. The glass itself is drawn by
+        // IslandBackgroundDrawable (rim highlight, specular gradient,
+        // refraction edge) over this tint.
         return base.copy(
-            background = ColorUtils.setAlphaComponent(base.background, glassAlpha),
+            background = ColorUtils.setAlphaComponent(base.background, GLASS_TINT_ALPHA),
         )
     }
 
@@ -866,11 +938,15 @@ internal class DynamicIslandEngine(
         touchView = buildTouchView()
         // Force the next refresh to repaint text, cover and glyph.
         lastTitle = ""
+        lastHeaderTitle = ""
         lastSubtitle = ""
         lastLyric = ""
         lastLyricKey = ""
         lastNextLyric = ""
         lastPlaying = null
+        if (coverBitmap != null && coverForMediaId != lastMediaId) {
+            setCoverTransitionBlur(true)
+        }
         applyProgress()
         if (wasAdded) addWindows()
     }
@@ -1251,11 +1327,22 @@ internal class DynamicIslandEngine(
 
         val miniPalette = palette(settings.mini)
         val expandedPalette = palette(settings.expanded)
-        islandBackground.shape = GradientDrawable.RECTANGLE
-        islandBackground.setColor(
-            ColorUtils.blendARGB(miniPalette.background, expandedPalette.background, p),
+        islandBackground.fillColor =
+            ColorUtils.blendARGB(miniPalette.background, expandedPalette.background, p)
+        // Glass fades in with the state that carries it; the solid
+        // AMOLED default is untouched when neither state uses glass.
+        val glassFraction = lerp(
+            if (settings.mini.liquidGlass) 1f else 0f,
+            if (settings.expanded.liquidGlass) 1f else 0f,
+            p,
         )
-        island.alpha = lerp(settings.mini.opacity, settings.expanded.opacity, p)
+        islandBackground.glassFraction = glassFraction
+        // Opacity floor under glass, so the opacity slider can soften
+        // the pill but never make the glass broken-transparent.
+        island.alpha = maxOf(
+            lerp(settings.mini.opacity, settings.expanded.opacity, p),
+            GLASS_ALPHA_FLOOR * glassFraction,
+        )
         fun stateRadius(style: IslandStateStyle, autoRadius: Float): Float =
             if (style.radiusDp >= 0f) dp(style.radiusDp).toFloat() else autoRadius
         val capsuleRadius = stateRadius(settings.mini, heightPx / 2f)
@@ -1281,15 +1368,13 @@ internal class DynamicIslandEngine(
             }
             else -> FloatArray(8) { radius }
         }
-        val glass = settings.mini.liquidGlass || settings.expanded.liquidGlass
-        if (glass || p > 0.02f) {
-            val strokeAlpha = if (glass) 90 else (38 * p).roundToInt()
-            islandBackground.setStroke(
-                dp(1f),
-                Color.argb(strokeAlpha, 255, 255, 255),
-            )
+        islandBackground.density = context.resources.displayMetrics.density
+        // The plain rim the solid card always had; glass draws its own
+        // brighter rim inside the drawable.
+        islandBackground.rimAlpha = if (glassFraction > 0.02f) {
+            0
         } else {
-            islandBackground.setStroke(0, Color.TRANSPARENT)
+            (38 * p).roundToInt()
         }
         island.clipToOutline = true
         island.outlineProvider = roundedOutline(radius)
@@ -1300,10 +1385,12 @@ internal class DynamicIslandEngine(
             visibility = if (p > 0.98f) View.GONE else View.VISIBLE
         }
         expandedBox?.apply {
-            alpha = ((p - 0.25f) / 0.6f).coerceIn(0f, 1f)
-            visibility = if (p < 0.02f) View.GONE else View.VISIBLE
-            scaleX = 0.94f + 0.06f * p
-            scaleY = 0.94f + 0.06f * p
+            // At rest as the capsule the card is exactly gone: no stale
+            // expanded height, alpha or scale can linger under the pill.
+            alpha = if (p <= 0f) 0f else ((p - 0.25f) / 0.6f).coerceIn(0f, 1f)
+            visibility = if (p <= 0f || p < 0.02f) View.GONE else View.VISIBLE
+            scaleX = if (p <= 0f) 1f else 0.94f + 0.06f * p
+            scaleY = if (p <= 0f) 1f else 0.94f + 0.06f * p
             pivotX = widthPx / 2f
             pivotY = 0f
         }
@@ -1320,9 +1407,21 @@ internal class DynamicIslandEngine(
     private fun lerp(from: Float, to: Float, fraction: Float): Float =
         from + (to - from) * fraction
 
-    /** Springs the island open or shut, honouring the animation settings. */
+    /**
+     * Springs the island open or shut, honouring the animation settings.
+     *
+     * The settle is deterministic: the end callback snaps [progress] to
+     * the exact target (never a stale mid-morph width or height), and a
+     * watchdog does the same if the animator's callbacks are lost. Both
+     * are generation-guarded, so a superseded or grabbed animation can
+     * never snap the island back. Folding also drops the cached expanded
+     * height, so the next opening measures the card as it then is.
+     */
     private fun animateTo(target: Float) {
+        val generation = ++animationGeneration
+        handler.removeCallbacksAndMessages(settleToken)
         animator?.cancel()
+        animator = null
         expanded = target > 0.5f
         val settings = DynamicIslandPreferences.settings.value
         val systemScale = runCatching {
@@ -1334,6 +1433,7 @@ internal class DynamicIslandEngine(
         }.getOrDefault(1f)
         if (settings.reduceAnimation || systemScale == 0f) {
             progress = target
+            if (target <= 0f) cachedExpandedHeightPx = null
             applyProgress()
             refresh()
             return
@@ -1342,20 +1442,38 @@ internal class DynamicIslandEngine(
         // expanded card's duration and elasticity, folding the pill's.
         val targetStyle = if (target > 0.5f) settings.expanded else settings.mini
         val distance = abs(target - progress).coerceIn(0.15f, 1f)
+        val durationMs = (targetStyle.animationDurationMs * distance * systemScale)
+            .roundToInt().coerceAtLeast(60).toLong()
+        fun settle() {
+            if (generation != animationGeneration) return
+            animator = null
+            progress = target
+            if (target <= 0f) cachedExpandedHeightPx = null
+            applyProgress()
+        }
         animator = ValueAnimator.ofFloat(progress, target).apply {
-            duration = (targetStyle.animationDurationMs * distance * systemScale)
-                .roundToInt().coerceAtLeast(60).toLong()
+            duration = durationMs
             interpolator = if (targetStyle.animationElasticity > 0.03f) {
                 OvershootInterpolator(targetStyle.animationElasticity * 2.6f)
             } else {
                 DecelerateInterpolator(1.6f)
             }
             addUpdateListener { animation ->
-                progress = animation.animatedValue as Float
-                applyProgress()
+                if (generation == animationGeneration) {
+                    progress = animation.animatedValue as Float
+                    applyProgress()
+                }
             }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = settle()
+            })
             start()
         }
+        handler.postAtTime(
+            { if (progress != target) settle() },
+            settleToken,
+            android.os.SystemClock.uptimeMillis() + durationMs + SETTLE_WATCHDOG_MS,
+        )
         refresh()
     }
 
@@ -1450,7 +1568,13 @@ internal class DynamicIslandEngine(
     }
 
     private fun removeWindows() {
-        animator?.cancel()
+        // Windows leaving mid-morph settle to the target state, so the
+        // island never returns drawn at a stale mid-collapse size.
+        if (animator != null) {
+            cancelAnimation()
+            progress = if (expanded) 1f else 0f
+            if (!expanded) cachedExpandedHeightPx = null
+        }
         touchView?.let { if (touchAdded) runCatching { windowManager.removeView(it) } }
         touchAdded = false
         drawRoot?.let { if (drawAdded) runCatching { windowManager.removeView(it) } }
@@ -1623,11 +1747,14 @@ internal class DynamicIslandEngine(
                     // disappear. The status bar either side of the island
                     // was never covered, so pulling the shade from the
                     // clock or the icons works exactly as it always did.
-                    if (expanded) animateTo(0f)
+                    if (expanded || progress > 0.001f) animateTo(0f)
                     true
                 }
                 MotionEvent.ACTION_DOWN -> {
-                    animator?.cancel()
+                    // Grabbing the island supersedes the morph; the
+                    // generation guard keeps its end callback from
+                    // snapping the island under the finger.
+                    cancelAnimation()
                     downRawX = event.rawX
                     downRawY = event.rawY
                     downTime = event.eventTime
@@ -1767,7 +1894,7 @@ internal class DynamicIslandEngine(
                             }
                             animateTo(target)
                         }
-                        isTap && !expanded -> performTapAction()
+                        isTap && !expanded && progress <= 0.5f -> performTapAction()
                         isTap -> handleCardTap(event.x, event.y)
                         else -> animateTo(if (expanded) 1f else 0f)
                     }
@@ -1870,14 +1997,33 @@ internal class DynamicIslandEngine(
         val mediaId = item?.mediaId
         if (mediaId != lastMediaId) {
             lastMediaId = mediaId
+            lastTrackChangeAtMs = android.os.SystemClock.elapsedRealtime()
+            // Title and artist come from the queue metadata in paint()
+            // and swap in this same frame. Cover and lyric are never
+            // blanked while the new track's load: a prefetched cover or
+            // lyric swaps in synchronously from cache, otherwise the
+            // previous track's stays drawn until its replacement lands.
+            if (lastLyric.isNotBlank()) retainedLyricText = lastLyric
             lyrics = null
             lyricsCheckedFor = null
-            coverBitmap = null
-            coverForMediaId = null
-            artworkColor = Color.WHITE
-            lastTitle = ""
-            lastSubtitle = ""
-            lastLyric = ""
+            if (mediaId != null && lyricsCache.containsKey(mediaId)) {
+                lyrics = lyricsCache[mediaId]
+                lyricsCheckedFor = mediaId
+            }
+            val cachedCover = mediaId?.let { coverCache[it] }
+            if (cachedCover != null) {
+                coverBitmap = cachedCover.first
+                artworkColor = cachedCover.second
+                coverForMediaId = mediaId
+                setCoverTransitionBlur(false)
+            } else {
+                // Keep the old cover drawn, blurred, as the transition
+                // placeholder; only its identity is stale.
+                coverForMediaId = null
+                if (coverBitmap != null) setCoverTransitionBlur(true)
+            }
+            cachedExpandedHeightPx = null
+            lastPrefetchKey = null
             lastLyricKey = ""
             lastNextLyric = ""
             lastPlaying = null
@@ -1916,6 +2062,50 @@ internal class DynamicIslandEngine(
         val (lyricLine, nextLyricLine) = currentLyricLines(positionMs)
         paint(song, playing, lyricLine, nextLyricLine, positionMs, durationMs, settings)
         loadCoverIfNeeded(song)
+        if (player != null) prefetchNeighbours(player, settings)
+    }
+
+    /**
+     * Warms the next and previous tracks in the queue: their artwork at
+     * the exact rung the island draws, and their lyrics, so a skip in
+     * either direction swaps everything at once. Neighbour identity comes
+     * from the player's own next/previous indices, which already honour
+     * shuffle and repeat; the queue metadata carries title, artist,
+     * artwork and stated duration, so nothing here waits on playback.
+     *
+     * Priority is current, then next, then previous: refresh() starts
+     * the current track's cover and lyrics before calling this, and the
+     * neighbours launch next-first, all in parallel. Artwork goes
+     * through the app's singleton Coil loader, so its memory and disk
+     * caches are shared with the player; lyrics are cached per track in
+     * [lyricsCache] on top of the repository's own cache.
+     */
+    private fun prefetchNeighbours(player: Player, settings: DynamicIslandSettings) {
+        val count = player.mediaItemCount
+        if (count <= 1) return
+        val current = player.currentMediaItemIndex
+        val neighbours = listOf(player.nextMediaItemIndex, player.previousMediaItemIndex)
+            .filter { it in 0 until count && it != current }
+            .distinct()
+            .map { player.getMediaItemAt(it).toSong() }
+            .filter { it.videoId != lastMediaId }
+        val key = lastMediaId + "|" + neighbours.joinToString(",") { it.videoId }
+        if (key == lastPrefetchKey) return
+        lastPrefetchKey = key
+        for (neighbour in neighbours) {
+            // Coil enqueue at the exact rung, through the app's shared
+            // artwork prefetch, then decode into the island's own cache
+            // for a synchronous swap on arrival.
+            ArtworkPrefetch.enqueue(
+                context,
+                listOf(neighbour.artworkAt(COVER_PX)),
+                COVER_PX,
+            )
+            loadCoverIfNeeded(neighbour)
+            if (settings.mini.showLyric || settings.expanded.showLyric) {
+                fetchLyrics(neighbour, neighbour.durationMillis(), prefetch = true)
+            }
+        }
     }
 
     // Playback position interpolation: the controller's reported position
@@ -1974,6 +2164,11 @@ internal class DynamicIslandEngine(
         if (capsuleText != lastTitle) {
             lastTitle = capsuleText
             capsuleTitleView?.text = capsuleText
+        }
+        // Header title and artist are queue metadata: they swap the
+        // moment the track does, independent of the capsule's line.
+        if (song.title != lastHeaderTitle) {
+            lastHeaderTitle = song.title
             headerTitle?.text = song.title
         }
         if (song.artist != lastSubtitle) {
@@ -1983,9 +2178,14 @@ internal class DynamicIslandEngine(
         val lyricText = lyric?.takeIf { it.isNotBlank() }
             ?: if (lyricsCheckedFor == song.videoId && lyrics.isNullOrEmpty()) {
                 context.getString(R.string.dynamic_island_no_lyrics)
+            } else if (lyricsCheckedFor != song.videoId) {
+                // Still loading this track's lyrics: keep the last line
+                // shown instead of blanking the card.
+                retainedLyricText
             } else {
                 ""
             }
+        if (lyric != null && lyric.isNotBlank()) retainedLyricText = lyric
         val nextLyricText = nextLyricLine?.text?.takeIf { it.isNotBlank() } ?: ""
         // The karaoke repaint is keyed on how much of the line has been
         // sung, so a paused song costs no redraws and a playing one
@@ -2051,28 +2251,92 @@ internal class DynamicIslandEngine(
         return "%d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
     }
 
+    /**
+     * Decodes [song]'s cover at the exact rung the island draws, into
+     * [coverCache]. Used for the current track and for prefetched
+     * neighbours alike; when the track is the one playing, the decoded
+     * cover swaps in at once, and until then the previous cover stays
+     * drawn rather than blanking.
+     */
     private fun loadCoverIfNeeded(song: Song) {
-        if (coverForMediaId == song.videoId) return
-        coverForMediaId = song.videoId
-        val url = song.thumbnailUrl ?: return
-        scope.launch {
-            val request = ImageRequest.Builder(context)
-                .data(url.artworkAt(COVER_PX) ?: url)
-                .size(COVER_PX)
-                .allowHardware(false)
-                .build()
-            val result = runCatching {
-                SingletonImageLoader.get(context).execute(request)
-            }.getOrNull()
-            val bitmap = (result as? SuccessResult)?.image?.toBitmap()
-            if (bitmap != null && lastMediaId == song.videoId) {
-                coverBitmap = bitmap
-                artworkColor = dominantArtworkColor(bitmap)
-                coverView?.setImageBitmap(bitmap)
-                headerCover?.setImageBitmap(bitmap)
+        val cached = coverCache[song.videoId]
+        if (cached != null) {
+            if (lastMediaId == song.videoId && coverForMediaId != song.videoId) {
+                coverBitmap = cached.first
+                artworkColor = cached.second
+                coverForMediaId = song.videoId
+                coverView?.setImageBitmap(cached.first)
+                headerCover?.setImageBitmap(cached.first)
+                setCoverTransitionBlur(false)
                 waveformView?.barColor = artworkColor
                 expandedWaveformView?.barColor = artworkColor
                 seekView?.progressColor = artworkColor
+            }
+            return
+        }
+        if (song.videoId in coverInFlight) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val lastAttempt = coverAttemptAtMs[song.videoId] ?: 0L
+        // A failed prefetch never throttles the track once it arrives:
+        // only attempts made since it became current count.
+        if (now - lastAttempt < COVER_RETRY_MS &&
+            lastAttempt >= lastTrackChangeAtMs
+        ) {
+            return
+        }
+        val url = song.artworkAt(COVER_PX) ?: song.thumbnailUrl ?: return
+        coverAttemptAtMs[song.videoId] = now
+        coverInFlight += song.videoId
+        scope.launch {
+            try {
+                val request = ImageRequest.Builder(context)
+                    .data(url)
+                    .size(COVER_PX)
+                    .allowHardware(false)
+                    .build()
+                val result = runCatching {
+                    SingletonImageLoader.get(context).execute(request)
+                }.getOrNull()
+                val bitmap = (result as? SuccessResult)?.image?.toBitmap()
+                if (bitmap != null) {
+                    val colour = dominantArtworkColor(bitmap)
+                    coverCache[song.videoId] = bitmap to colour
+                    if (lastMediaId == song.videoId) {
+                        coverBitmap = bitmap
+                        artworkColor = colour
+                        coverForMediaId = song.videoId
+                        coverView?.setImageBitmap(bitmap)
+                        headerCover?.setImageBitmap(bitmap)
+                        setCoverTransitionBlur(false)
+                        waveformView?.barColor = colour
+                        expandedWaveformView?.barColor = colour
+                        seekView?.progressColor = colour
+                    }
+                }
+            } finally {
+                coverInFlight -= song.videoId
+            }
+        }
+    }
+
+    /**
+     * Blurs the previous track's cover while the new one loads, so the
+     * transition reads as a placeholder rather than the wrong song's
+     * artwork at full sharpness. Cleared the moment the new cover swaps
+     * in. Older platforms without render effects dim it instead.
+     */
+    private fun setCoverTransitionBlur(blurred: Boolean) {
+        for (view in listOfNotNull(coverView, headerCover)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                view.setRenderEffect(
+                    if (blurred) {
+                        RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP)
+                    } else {
+                        null
+                    },
+                )
+            } else {
+                view.alpha = if (blurred) 0.55f else 1f
             }
         }
     }
@@ -2216,46 +2480,61 @@ internal class DynamicIslandEngine(
     }
 
     private fun fetchLyricsIfNeeded(song: Song, durationMs: Long) {
-        if (lyricsCheckedFor == song.videoId || lyricsJob?.isActive == true) return
-        if (durationMs <= 0L && song.localUri == null) return
-        lyricsCache[song.videoId]?.let { cached ->
-            lyrics = cached
-            lyricsCheckedFor = song.videoId
-            return
-        }
+        if (lyricsCheckedFor == song.videoId) return
         if (lyricsCache.containsKey(song.videoId)) {
-            lyrics = null
+            lyrics = lyricsCache[song.videoId]
             lyricsCheckedFor = song.videoId
             return
         }
+        // The queue metadata's stated duration is enough to start; the
+        // island no longer waits for the player to report one.
+        fetchLyrics(song, maxOf(durationMs, song.durationMillis()), prefetch = false)
+    }
+
+    /**
+     * Fetches one track's lyrics into [lyricsCache]. Each track has its
+     * own job, so a slow fetch for one track never blocks the next. A
+     * prefetch (a queue neighbour) only caches a found result: a miss
+     * there may be a stated-duration mismatch, and the track gets its
+     * real fetch, with the player's duration, when it arrives.
+     */
+    private fun fetchLyrics(song: Song, durationMs: Long, prefetch: Boolean) {
         val videoId = song.videoId
-        lyricsJob = scope.launch {
-            val found = runCatching {
-                val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
-                when {
-                    embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
-                    !AppSettings.syncedLyrics.value -> embedded
-                    durationMs <= 0L -> embedded
-                    else -> LyricsRepository.lyrics(
-                        videoId = videoId,
-                        title = song.title,
-                        artist = song.artist,
-                        durationMs = durationMs,
-                        album = song.albumName,
-                        sources = AppSettings.lyricsSources.value,
-                        order = AppSettings.lyricsSourceOrder.value,
-                        prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
-                    )?.lines ?: embedded
+        if (lyricsCache.containsKey(videoId)) return
+        if (lyricsJobs[videoId]?.isActive == true) return
+        if (durationMs <= 0L && song.localUri == null) return
+        lyricsJobs[videoId] = scope.launch {
+            try {
+                val found = runCatching {
+                    val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
+                    when {
+                        embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
+                        !AppSettings.syncedLyrics.value -> embedded
+                        durationMs <= 0L -> embedded
+                        else -> LyricsRepository.lyrics(
+                            videoId = videoId,
+                            title = song.title,
+                            artist = song.artist,
+                            durationMs = durationMs,
+                            album = song.albumName,
+                            sources = AppSettings.lyricsSources.value,
+                            order = AppSettings.lyricsSourceOrder.value,
+                            prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                        )?.lines ?: embedded
+                    }
+                }.getOrNull()
+                if (found != null || !prefetch) {
+                    lyricsCache[videoId] = found
                 }
-            }.getOrNull()
-            lyricsCache[videoId] = found
-            if (lastMediaId == videoId) {
-                lyrics = found
-                lyricsCheckedFor = videoId
-                lastLyric = ""
-                lastLyricKey = ""
-                lastNextLyric = ""
-                refresh()
+                if (lastMediaId == videoId && (found != null || !prefetch)) {
+                    lyrics = found
+                    lyricsCheckedFor = videoId
+                    lastLyricKey = ""
+                    lastNextLyric = ""
+                    refresh()
+                }
+            } finally {
+                lyricsJobs.remove(videoId)
             }
         }
     }
@@ -2269,6 +2548,14 @@ internal class DynamicIslandEngine(
         const val SIDE_RESERVE_DP = 84f
         const val COVER_PLACEHOLDER = 0xFF26262B.toInt()
         const val COVER_PX = 256
+        /** Liquid-glass tint floor alpha; never broken-transparent. */
+        const val GLASS_TINT_ALPHA = 0xDB
+        /** Liquid-glass whole-island opacity floor. */
+        const val GLASS_ALPHA_FLOOR = 0.92f
+        /** Grace past the morph duration before the settle watchdog fires. */
+        const val SETTLE_WATCHDOG_MS = 180L
+        /** Minimum gap between cover fetch attempts for one track. */
+        const val COVER_RETRY_MS = 8_000L
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         const val ACTION_TOGGLE_EXPANDED = 0x4C49_0001
         const val ACTION_PLAY_PAUSE = 0x4C49_0002
@@ -2502,5 +2789,201 @@ private class SeekView(context: Context) : View(context) {
                 }
             }
         }
+    }
+}
+
+/**
+ * The island's surface. Solid by default (the AMOLED pill), and with
+ * liquid glass an iOS-like fake glass, since an overlay window cannot
+ * sample or blur what is under it: a firm tint floor so it never reads
+ * as broken transparency, a diagonal specular gradient, a bright rim
+ * highlight along the top edge, and a softer refraction edge just inside
+ * it with light gathering at the bottom. [glassFraction] morphs between
+ * the two as the island opens between states styled differently.
+ */
+private class IslandBackgroundDrawable : Drawable() {
+
+    var fillColor: Int = Color.BLACK
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidateSelf()
+            }
+        }
+
+    /** Corner radii in px, eight values as GradientDrawable takes. */
+    var cornerRadii: FloatArray = FloatArray(8)
+        set(value) {
+            field = value
+            invalidateSelf()
+        }
+
+    /** 0 is the solid surface, 1 is full liquid glass. */
+    var glassFraction: Float = 0f
+        set(value) {
+            val clamped = value.coerceIn(0f, 1f)
+            if (field != clamped) {
+                field = clamped
+                invalidateSelf()
+            }
+        }
+
+    /** Alpha of the plain rim on the solid card; glass draws its own. */
+    var rimAlpha: Int = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidateSelf()
+            }
+        }
+
+    var density: Float = 1f
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private var drawableAlpha = 255
+    private var colorFilterValue: android.graphics.ColorFilter? = null
+
+    override fun draw(canvas: Canvas) {
+        val bounds = bounds
+        if (bounds.isEmpty) return
+        val rect = RectF(bounds)
+        val glass = glassFraction
+
+        // Tint, with the glass floor: the fill alpha never drops below
+        // the floor scaled by how much glass is showing.
+        val fillAlpha = maxOf(
+            Color.alpha(fillColor),
+            (GLASS_TINT_FLOOR * glass).roundToInt(),
+        )
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.style = Paint.Style.FILL
+        paint.color = ColorUtils.setAlphaComponent(fillColor, fillAlpha)
+        paint.alpha = (paint.alpha * drawableAlpha / 255f).roundToInt()
+        paint.colorFilter = colorFilterValue
+        path.reset()
+        path.addRoundRect(rect, cornerRadii, Path.Direction.CW)
+        canvas.drawPath(path, paint)
+
+        if (glass > 0.01f) {
+            // Specular sheen: light falling diagonally, gathering as a
+            // soft shade at the lower edge the way refracted light does.
+            paint.shader = LinearGradient(
+                rect.left, rect.top, rect.right, rect.bottom,
+                intArrayOf(
+                    Color.argb((72 * glass).roundToInt(), 255, 255, 255),
+                    Color.argb((26 * glass).roundToInt(), 255, 255, 255),
+                    Color.TRANSPARENT,
+                    Color.argb((30 * glass).roundToInt(), 0, 0, 0),
+                ),
+                floatArrayOf(0f, 0.35f, 0.62f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawPath(path, paint)
+            paint.shader = null
+
+            // Top specular band, brightest at the rim and falling away.
+            val bandHeight = rect.height() * 0.45f
+            paint.shader = LinearGradient(
+                rect.left, rect.top, rect.left, rect.top + bandHeight,
+                Color.argb((56 * glass).roundToInt(), 255, 255, 255),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.save()
+            canvas.clipPath(path)
+            canvas.drawRect(rect.left, rect.top, rect.right, rect.top + bandHeight, paint)
+            canvas.restore()
+            paint.shader = null
+
+            // Rim highlight: bright along the top, quieter down the
+            // sides, gathering again at the bottom refraction edge.
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.2f * density
+            paint.shader = LinearGradient(
+                rect.left, rect.top, rect.left, rect.bottom,
+                intArrayOf(
+                    Color.argb((216 * glass).roundToInt(), 255, 255, 255),
+                    Color.argb((84 * glass).roundToInt(), 255, 255, 255),
+                    Color.argb((140 * glass).roundToInt(), 255, 255, 255),
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            val rimInset = paint.strokeWidth / 2f
+            path.reset()
+            path.addRoundRect(
+                RectF(
+                    rect.left + rimInset, rect.top + rimInset,
+                    rect.right - rimInset, rect.bottom - rimInset,
+                ),
+                insetRadii(rimInset),
+                Path.Direction.CW,
+            )
+            canvas.drawPath(path, paint)
+
+            // Inner refraction edge, one step inside the rim.
+            paint.strokeWidth = 1f * density
+            paint.shader = LinearGradient(
+                rect.left, rect.top, rect.left, rect.bottom,
+                intArrayOf(
+                    Color.argb((64 * glass).roundToInt(), 255, 255, 255),
+                    Color.TRANSPARENT,
+                    Color.argb((48 * glass).roundToInt(), 255, 255, 255),
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            val innerInset = 2.2f * density
+            path.reset()
+            path.addRoundRect(
+                RectF(
+                    rect.left + innerInset, rect.top + innerInset,
+                    rect.right - innerInset, rect.bottom - innerInset,
+                ),
+                insetRadii(innerInset),
+                Path.Direction.CW,
+            )
+            canvas.drawPath(path, paint)
+            paint.shader = null
+        } else if (rimAlpha > 0) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1f * density
+            paint.color = Color.argb(rimAlpha, 255, 255, 255)
+            val rimInset = paint.strokeWidth / 2f
+            path.reset()
+            path.addRoundRect(
+                RectF(
+                    rect.left + rimInset, rect.top + rimInset,
+                    rect.right - rimInset, rect.bottom - rimInset,
+                ),
+                insetRadii(rimInset),
+                Path.Direction.CW,
+            )
+            canvas.drawPath(path, paint)
+        }
+        paint.reset()
+    }
+
+    private fun insetRadii(inset: Float): FloatArray =
+        FloatArray(8) { index -> (cornerRadii.getOrElse(index) { 0f } - inset).coerceAtLeast(0f) }
+
+    override fun setAlpha(alpha: Int) {
+        drawableAlpha = alpha.coerceIn(0, 255)
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        colorFilterValue = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    private companion object {
+        /** Fill alpha floor at full glass, matching the palette tint. */
+        const val GLASS_TINT_FLOOR = 0xDB
     }
 }
