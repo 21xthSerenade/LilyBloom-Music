@@ -502,15 +502,16 @@ internal fun LyricVideoStudio(
                         },
                     )
                     SectionLabel(stringResource(R.string.lyric_video_card_style))
+                    val cardChoices = cardStyleChoices()
                     StylePickerRow(
                         title = stringResource(R.string.lyric_video_card_style),
-                        choices = cardStyleChoices(),
-                        selectedIndex = cardStyleChoices()
+                        choices = cardChoices,
+                        selectedIndex = cardChoices
                             .indexOfFirst { it.first == options.cardStyle },
                         onSelect = { index ->
                             haptics.play(Haptic.Tap)
                             options = options.copy(
-                                cardStyle = cardStyleChoices()[index].first,
+                                cardStyle = cardChoices[index].first,
                             )
                             saved = false
                         },
@@ -549,15 +550,16 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.BACKGROUND -> {
                     SectionLabel(stringResource(R.string.lyric_video_background))
+                    val bgChoices = backgroundChoices()
                     StylePickerRow(
                         title = stringResource(R.string.lyric_video_background),
-                        choices = backgroundChoices(),
-                        selectedIndex = backgroundChoices()
+                        choices = bgChoices,
+                        selectedIndex = bgChoices
                             .indexOfFirst { it.first == options.background },
                         onSelect = { index ->
                             haptics.play(Haptic.Tap)
                             options = options.copy(
-                                background = backgroundChoices()[index].first,
+                                background = bgChoices[index].first,
                             )
                             saved = false
                         },
@@ -614,14 +616,15 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.EFFECTS -> {
                     SectionLabel(stringResource(R.string.lyric_video_effect))
+                    val fxChoices = effectChoices()
                     StylePickerRow(
                         title = stringResource(R.string.lyric_video_effect),
-                        choices = effectChoices(),
-                        selectedIndex = effectChoices()
+                        choices = fxChoices,
+                        selectedIndex = fxChoices
                             .indexOfFirst { it.first == options.effect },
                         onSelect = { index ->
                             haptics.play(Haptic.Tap)
-                            options = options.copy(effect = effectChoices()[index].first)
+                            options = options.copy(effect = fxChoices[index].first)
                             saved = false
                         },
                     )
