@@ -1837,7 +1837,7 @@
     <string name="streak_tier_galaxy">Galaxie</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Eine Musikkapsel über der Kamera, während Musik spielt</string>
-    <string name="dynamic_island_footer">Sie wird ausgeblendet, solange LilyBloom Music im Vordergrund ist, und verschwindet, wenn die Wiedergabe endet. Tippen Sie auf die Kapsel oder ziehen Sie sie nach unten, um sie zu erweitern, ziehen Sie nach oben oder tippen Sie daneben, um sie einzuklappen, und wischen Sie seitwärts, um den Titel zu wechseln. Die erweiterte Insel bleibt offen, bis Sie sie einklappen.</string>
+    <string name="dynamic_island_footer">Sie wird ausgeblendet, solange LilyBloom Music im Vordergrund ist. Nach einer langen Pause verlässt sie den Bildschirm von selbst und kehrt zurück, wenn die Musik wieder spielt, wenn Sie die Benachrichtigungsleiste herunterziehen oder wenn Sie LilyBloom Music öffnen. Tippen Sie auf die Kapsel oder ziehen Sie sie nach unten, um sie zu erweitern, ziehen Sie nach oben oder tippen Sie daneben, um sie einzuklappen, und wischen Sie seitwärts, um den Titel zu wechseln. Die erweiterte Insel bleibt offen, bis Sie sie einklappen.</string>
     <string name="dynamic_island_permission_title">Bedienungshilfen-Dienst</string>
     <string name="dynamic_island_permission_body">Die Dynamic Island liegt auf der Linie der Statusleiste über der Kamera, was Android nur über einen Bedienungshilfen-Dienst erlaubt. Er dient nur dazu, die Insel zu zeichnen und sie einzuklappen, wenn Sie woanders tippen; er kann nicht lesen, was auf Ihrem Bildschirm steht. LilyBloom Music funktioniert auch ohne ihn vollständig.</string>
     <string name="dynamic_island_permission_grant">Bedienungshilfen öffnen</string>
@@ -2237,6 +2237,13 @@
     <string name="island_gradient_intensity">Intensität des Farbverlaufs</string>
     <string name="island_gradient_custom_start">Startfarbe des Farbverlaufs</string>
     <string name="island_gradient_custom_end">Endfarbe des Farbverlaufs</string>
+    <string name="island_idle_hide">Bei Inaktivität ausblenden</string>
+    <string name="island_idle_hide_subtitle">Nachdem die Musik so lange pausiert oder gestoppt war, verlässt die Insel den Bildschirm. Sie kehrt zurück, wenn die Musik wieder spielt, wenn Sie die Benachrichtigungsleiste herunterziehen oder wenn Sie LilyBloom Music öffnen.</string>
+    <string name="island_idle_1_minute">Nach 1 Minute</string>
+    <string name="island_idle_5_minutes">Nach 5 Minuten</string>
+    <string name="island_idle_15_minutes">Nach 15 Minuten</string>
+    <string name="island_idle_30_minutes">Nach 30 Minuten</string>
+    <string name="island_idle_never">Nie</string>
     <string name="ambient_fullscreen_title">Über dem Sperrbildschirm anzeigen</string>
     <string name="ambient_fullscreen_body">Android benötigt Ihre Erlaubnis, damit LilyBloom den Ambient-Player selbst öffnen kann, während Musik auf dem gesperrten Telefon spielt. Ohne sie lässt sich Ambient weiterhin über eine Widget-Schaltfläche öffnen.</string>
     <string name="ambient_fullscreen_open_settings">Einstellungen öffnen</string>

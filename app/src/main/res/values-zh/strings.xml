@@ -1808,7 +1808,7 @@
     <string name="streak_tier_galaxy">银河</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">播放音乐时位于摄像头上方的音乐胶囊</string>
-    <string name="dynamic_island_footer">当 LilyBloom Music 位于前台时它会隐藏，播放停止时消失。点按胶囊或将其向下拖动可展开，向上拖动或点按外部可折叠，横向轻扫可切换曲目。展开的灵动岛会保持打开，直到您将其折叠。</string>
+    <string name="dynamic_island_footer">当 LilyBloom Music 位于前台时它会隐藏。长时间暂停后，它会自行离开屏幕，并在音乐再次播放、您下拉通知栏或打开 LilyBloom Music 时重新出现。点按胶囊或将其向下拖动可展开，向上拖动或点按外部可折叠，横向轻扫可切换曲目。展开的灵动岛会保持打开，直到您将其折叠。</string>
     <string name="dynamic_island_permission_title">无障碍服务</string>
     <string name="dynamic_island_permission_body">灵动岛位于摄像头上方状态栏的线上，Android 仅允许通过无障碍服务实现。它仅用于绘制灵动岛并在您点按其他位置时折叠；它无法读取您屏幕上的内容。没有它，LilyBloom Music 也能完整运行。</string>
     <string name="dynamic_island_permission_grant">打开无障碍设置</string>
@@ -2208,6 +2208,13 @@
     <string name="island_gradient_intensity">渐变强度</string>
     <string name="island_gradient_custom_start">渐变起始颜色</string>
     <string name="island_gradient_custom_end">渐变结束颜色</string>
+    <string name="island_idle_hide">闲置时隐藏</string>
+    <string name="island_idle_hide_subtitle">音乐暂停或停止达到此时长后，灵动岛将离开屏幕。当音乐再次播放、您下拉通知栏或打开 LilyBloom Music 时，它会重新出现。</string>
+    <string name="island_idle_1_minute">1 分钟后</string>
+    <string name="island_idle_5_minutes">5 分钟后</string>
+    <string name="island_idle_15_minutes">15 分钟后</string>
+    <string name="island_idle_30_minutes">30 分钟后</string>
+    <string name="island_idle_never">从不</string>
     <string name="ambient_fullscreen_title">在锁屏上显示</string>
     <string name="ambient_fullscreen_body">Android 需要您的许可，LilyBloom 才能在手机锁定且音乐播放时自行打开环境播放器。没有许可时，仍可从小部件按钮打开环境显示。</string>
     <string name="ambient_fullscreen_open_settings">打开设置</string>

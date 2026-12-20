@@ -1881,7 +1881,7 @@
     <string name="streak_tier_galaxy">Галактика</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Музыкальная капсула над камерой во время воспроизведения</string>
-    <string name="dynamic_island_footer">Она скрывается, пока LilyBloom Music на переднем плане, и исчезает при остановке воспроизведения. Коснитесь капсулы или потяните её вниз, чтобы развернуть, потяните вверх или коснитесь снаружи, чтобы свернуть, и смахните вбок, чтобы сменить трек. Развёрнутый остров остаётся открытым, пока вы его не свернёте.</string>
+    <string name="dynamic_island_footer">Она скрывается, пока LilyBloom Music на переднем плане. После долгой паузы она сама покидает экран и возвращается, когда музыка снова заиграет, когда вы опустите шторку уведомлений или когда откроете LilyBloom Music. Коснитесь капсулы или потяните её вниз, чтобы развернуть, потяните вверх или коснитесь снаружи, чтобы свернуть, и смахните вбок, чтобы сменить трек. Развёрнутый остров остаётся открытым, пока вы его не свернёте.</string>
     <string name="dynamic_island_permission_title">Служба специальных возможностей</string>
     <string name="dynamic_island_permission_body">Dynamic Island находится на линии строки состояния над камерой, что Android разрешает только через службу специальных возможностей. Она используется только для отрисовки острова и его сворачивания при касании в другом месте; она не может читать содержимое вашего экрана. LilyBloom Music полностью работает без неё.</string>
     <string name="dynamic_island_permission_grant">Открыть настройки специальных возможностей</string>
@@ -2281,6 +2281,13 @@
     <string name="island_gradient_intensity">Интенсивность градиента</string>
     <string name="island_gradient_custom_start">Начальный цвет градиента</string>
     <string name="island_gradient_custom_end">Конечный цвет градиента</string>
+    <string name="island_idle_hide">Скрывать при бездействии</string>
+    <string name="island_idle_hide_subtitle">После того как музыка будет на паузе или остановлена в течение этого времени, остров покинет экран. Он вернётся, когда музыка снова заиграет, когда вы опустите шторку уведомлений или когда откроете LilyBloom Music.</string>
+    <string name="island_idle_1_minute">Через 1 минуту</string>
+    <string name="island_idle_5_minutes">Через 5 минут</string>
+    <string name="island_idle_15_minutes">Через 15 минут</string>
+    <string name="island_idle_30_minutes">Через 30 минут</string>
+    <string name="island_idle_never">Никогда</string>
     <string name="ambient_fullscreen_title">Показывать поверх экрана блокировки</string>
     <string name="ambient_fullscreen_body">Android требуется ваше разрешение, прежде чем LilyBloom сможет сам открывать фоновый плеер, пока музыка играет на заблокированном телефоне. Без него фоновый режим по-прежнему открывается кнопкой виджета.</string>
     <string name="ambient_fullscreen_open_settings">Открыть настройки</string>

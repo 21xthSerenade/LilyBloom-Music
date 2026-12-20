@@ -1748,7 +1748,7 @@
     <string name="streak_tier_galaxy">Thiên hà</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Một viên nang nhạc trên camera khi nhạc đang phát</string>
-    <string name="dynamic_island_footer">Nó ẩn đi khi LilyBloom Music ở phía trước và biến mất khi phát dừng. Chạm vào viên nang hoặc kéo xuống để mở rộng, kéo lên hoặc chạm bên ngoài để thu gọn, và vuốt ngang để chuyển bài. Đảo đã mở rộng vẫn mở cho đến khi bạn thu gọn.</string>
+    <string name="dynamic_island_footer">Nó ẩn đi khi LilyBloom Music ở phía trước. Sau một thời gian tạm dừng dài, nó tự rời khỏi màn hình và trở lại khi nhạc phát lại, khi bạn kéo thanh thông báo xuống hoặc khi bạn mở LilyBloom Music. Chạm vào viên nang hoặc kéo xuống để mở rộng, kéo lên hoặc chạm bên ngoài để thu gọn, và vuốt ngang để chuyển bài. Đảo đã mở rộng vẫn mở cho đến khi bạn thu gọn.</string>
     <string name="dynamic_island_permission_title">Dịch vụ trợ năng</string>
     <string name="dynamic_island_permission_body">Dynamic Island nằm trên đường thanh trạng thái phía trên camera, điều mà Android chỉ cho phép thông qua dịch vụ trợ năng. Dịch vụ này chỉ được dùng để vẽ đảo và thu gọn khi bạn chạm nơi khác; nó không thể đọc nội dung trên màn hình của bạn. LilyBloom Music hoạt động đầy đủ mà không cần nó.</string>
     <string name="dynamic_island_permission_grant">Mở cài đặt trợ năng</string>
@@ -2148,6 +2148,13 @@
     <string name="island_gradient_intensity">Cường độ chuyển màu</string>
     <string name="island_gradient_custom_start">Màu bắt đầu chuyển màu</string>
     <string name="island_gradient_custom_end">Màu kết thúc chuyển màu</string>
+    <string name="island_idle_hide">Ẩn khi không hoạt động</string>
+    <string name="island_idle_hide_subtitle">Sau khi nhạc tạm dừng hoặc dừng trong khoảng thời gian này, đảo sẽ rời khỏi màn hình. Đảo sẽ trở lại khi nhạc phát lại, khi bạn kéo thanh thông báo xuống hoặc khi bạn mở LilyBloom Music.</string>
+    <string name="island_idle_1_minute">Sau 1 phút</string>
+    <string name="island_idle_5_minutes">Sau 5 phút</string>
+    <string name="island_idle_15_minutes">Sau 15 phút</string>
+    <string name="island_idle_30_minutes">Sau 30 phút</string>
+    <string name="island_idle_never">Không bao giờ</string>
     <string name="ambient_fullscreen_title">Hiển thị trên màn hình khóa</string>
     <string name="ambient_fullscreen_body">Android cần sự cho phép của bạn trước khi LilyBloom có thể tự mở trình phát ambient trong khi nhạc phát trên điện thoại đã khóa. Không có quyền này, ambient vẫn mở được từ nút tiện ích.</string>
     <string name="ambient_fullscreen_open_settings">Mở cài đặt</string>

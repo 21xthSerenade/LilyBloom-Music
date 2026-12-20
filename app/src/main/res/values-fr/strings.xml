@@ -1843,7 +1843,7 @@
     <string name="streak_tier_galaxy">Galaxie</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Une capsule musicale sur l\'appareil photo pendant la lecture</string>
-    <string name="dynamic_island_footer">Elle se masque lorsque LilyBloom Music est au premier plan et disparaît lorsque la lecture s\'arrête. Touchez la capsule ou faites-la glisser vers le bas pour l\'agrandir, glissez vers le haut ou touchez à l\'extérieur pour la replier, et balayez sur le côté pour changer de titre. L\'îlot agrandi reste ouvert jusqu\'à ce que vous le repliez.</string>
+    <string name="dynamic_island_footer">Elle se masque lorsque LilyBloom Music est au premier plan. Après une longue pause, elle quitte l\'écran d\'elle-même et revient lorsque la musique reprend, lorsque vous abaissez le volet des notifications ou lorsque vous ouvrez LilyBloom Music. Touchez la capsule ou faites-la glisser vers le bas pour l\'agrandir, glissez vers le haut ou touchez à l\'extérieur pour la replier, et balayez sur le côté pour changer de titre. L\'îlot agrandi reste ouvert jusqu\'à ce que vous le repliez.</string>
     <string name="dynamic_island_permission_title">Service d\'accessibilité</string>
     <string name="dynamic_island_permission_body">La Dynamic Island repose sur la ligne de la barre d\'état, au-dessus de l\'appareil photo, ce qu\'Android n\'autorise que par un service d\'accessibilité. Il sert uniquement à dessiner l\'îlot et à le replier lorsque vous touchez ailleurs ; il ne peut pas lire ce qui se trouve sur votre écran. LilyBloom Music fonctionne pleinement sans lui.</string>
     <string name="dynamic_island_permission_grant">Ouvrir les réglages d\'accessibilité</string>
@@ -2243,6 +2243,13 @@
     <string name="island_gradient_intensity">Intensité du dégradé</string>
     <string name="island_gradient_custom_start">Couleur de début du dégradé</string>
     <string name="island_gradient_custom_end">Couleur de fin du dégradé</string>
+    <string name="island_idle_hide">Masquer en cas d\'inactivité</string>
+    <string name="island_idle_hide_subtitle">Une fois la musique en pause ou arrêtée pendant cette durée, l\'îlot quitte l\'écran. Il revient lorsque la musique reprend, lorsque vous abaissez le volet des notifications ou lorsque vous ouvrez LilyBloom Music.</string>
+    <string name="island_idle_1_minute">Après 1 minute</string>
+    <string name="island_idle_5_minutes">Après 5 minutes</string>
+    <string name="island_idle_15_minutes">Après 15 minutes</string>
+    <string name="island_idle_30_minutes">Après 30 minutes</string>
+    <string name="island_idle_never">Jamais</string>
     <string name="ambient_fullscreen_title">Afficher sur l\'écran de verrouillage</string>
     <string name="ambient_fullscreen_body">Android a besoin de votre autorisation pour que LilyBloom puisse ouvrir seul le lecteur ambiant pendant que la musique joue sur le téléphone verrouillé. Sans elle, l\'affichage ambiant s\'ouvre toujours depuis un bouton du widget.</string>
     <string name="ambient_fullscreen_open_settings">Ouvrir les paramètres</string>

@@ -1808,7 +1808,7 @@
     <string name="streak_tier_galaxy">Galaksi</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Kapsul musik di atas kamera saat musik diputar</string>
-    <string name="dynamic_island_footer">Kapsul disembunyikan saat LilyBloom Music berada di depan dan menghilang saat pemutaran berhenti. Ketuk kapsul atau seret ke bawah untuk memperluasnya, seret ke atas atau ketuk di luar untuk melipatnya, dan usap ke samping untuk mengganti lagu. Pulau yang diperluas tetap terbuka sampai Anda melipatnya.</string>
+    <string name="dynamic_island_footer">Kapsul disembunyikan saat LilyBloom Music berada di depan. Setelah jeda yang lama, kapsul meninggalkan layar dengan sendirinya dan kembali saat musik diputar lagi, saat Anda menarik panel notifikasi ke bawah, atau saat Anda membuka LilyBloom Music. Ketuk kapsul atau seret ke bawah untuk memperluasnya, seret ke atas atau ketuk di luar untuk melipatnya, dan usap ke samping untuk mengganti lagu. Pulau yang diperluas tetap terbuka sampai Anda melipatnya.</string>
     <string name="dynamic_island_permission_title">Layanan aksesibilitas</string>
     <string name="dynamic_island_permission_body">Dynamic Island berada pada garis bilah status di atas kamera, yang hanya diizinkan Android melalui layanan aksesibilitas. Layanan ini hanya digunakan untuk menggambar pulau dan melipatnya saat Anda mengetuk di tempat lain; layanan ini tidak dapat membaca isi layar Anda. LilyBloom Music berfungsi penuh tanpanya.</string>
     <string name="dynamic_island_permission_grant">Buka pengaturan aksesibilitas</string>
@@ -2208,6 +2208,13 @@
     <string name="island_gradient_intensity">Intensitas gradien</string>
     <string name="island_gradient_custom_start">Warna awal gradien</string>
     <string name="island_gradient_custom_end">Warna akhir gradien</string>
+    <string name="island_idle_hide">Sembunyikan saat tidak aktif</string>
+    <string name="island_idle_hide_subtitle">Setelah musik dijeda atau berhenti selama ini, pulau meninggalkan layar. Pulau kembali saat musik diputar lagi, saat Anda menarik panel notifikasi ke bawah, atau saat Anda membuka LilyBloom Music.</string>
+    <string name="island_idle_1_minute">Setelah 1 menit</string>
+    <string name="island_idle_5_minutes">Setelah 5 menit</string>
+    <string name="island_idle_15_minutes">Setelah 15 menit</string>
+    <string name="island_idle_30_minutes">Setelah 30 menit</string>
+    <string name="island_idle_never">Tidak pernah</string>
     <string name="ambient_fullscreen_title">Tampilkan di atas layar kunci</string>
     <string name="ambient_fullscreen_body">Android memerlukan izin Anda sebelum LilyBloom dapat membuka pemutar ambient dengan sendirinya saat musik diputar di ponsel yang terkunci. Tanpa izin itu, ambient tetap dapat dibuka dari tombol widget.</string>
     <string name="ambient_fullscreen_open_settings">Buka pengaturan</string>
