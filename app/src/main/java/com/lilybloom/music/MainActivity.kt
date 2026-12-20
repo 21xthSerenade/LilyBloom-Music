@@ -820,69 +820,7 @@ private fun LilyBloomApp(
             PlayerDeepLink.handled()
         }
     }
-    // The floating lyrics permission guide, asked for from outside the
-    // composition: the island card and the widget button save the
-    // switch on, raise the request and bring the app forward, and the
-    // elegant popup is shown here. Returning from the system screen
-    // reopens it on the ready state, the ambient guide's walk.
-    var showFloatingGuide by remember { mutableStateOf(false) }
-    var floatingGuideAwaitingReturn by remember { mutableStateOf(false) }
-    var floatingPermissionGranted by remember {
-        mutableStateOf(FloatingLyricsController.canDrawOverlays(context))
-    }
-    val floatingGuideRequested by
-        FloatingGuideRequest.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(floatingGuideRequested) {
-        if (floatingGuideRequested) {
-            floatingPermissionGranted =
-                FloatingLyricsController.canDrawOverlays(context)
-            showFloatingGuide = true
-            FloatingGuideRequest.handled()
-        }
-    }
-    val floatingLifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(floatingLifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                floatingPermissionGranted =
-                    FloatingLyricsController.onPermissionMaybeGranted(context)
-                if (floatingGuideAwaitingReturn) {
-                    floatingGuideAwaitingReturn = false
-                    if (FloatingLyricsPreferences.isEnabled(context)) {
-                        showFloatingGuide = true
-                    }
-                }
-            }
-        }
-        floatingLifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { floatingLifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    if (showFloatingGuide) {
-        FloatingPermissionPopup(
-            permissionGranted = floatingPermissionGranted,
-            onOpenSettings = {
-                if (floatingPermissionGranted) {
-                    showFloatingGuide = false
-                } else {
-                    showFloatingGuide = false
-                    floatingGuideAwaitingReturn = true
-                    val opened = runCatching {
-                        context.startActivity(
-                            FloatingLyricsController.overlaySettingsIntent(context),
-                        )
-                    }.isSuccess
-                    if (!opened) {
-                        floatingGuideAwaitingReturn = false
-                        showFloatingGuide = true
-                    }
-                }
-            },
-            onDismiss = {
-                showFloatingGuide = false
-                floatingGuideAwaitingReturn = false
-            },
-        )
-    }
+    FloatingGuideHost()
     /**
      * What the in-app browser is open for, or null while it is closed —
      * signing in, or picking a channel in YouTube Music's own Accounts list.
@@ -2310,91 +2248,19 @@ private fun LilyBloomApp(
     val playSongsNext: (List<Song>) -> Unit = { songs -> queueSongs(songs, true) }
 
     // ---- Links from outside the app ----
-
-    /**
-     * A YouTube Music link tapped elsewhere on the device, a link shared into
-     * LilyBloom Music, or "play something" said to the assistant — see [MusicLink].
-     *
-     * Keyed on the controller as well as the request, because a link is as
-     * often as not what cold-starts the app: the session it has to play into is
-     * still connecting the first time this runs, and returning empty-handed
-     * without spending the request is what lets the second run serve it.
-     */
-    val linkRequest by MusicLink.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(linkRequest, controller) {
-        val request = linkRequest ?: return@LaunchedEffect
-        // Nothing here can be served without somewhere to play it — even the
-        // branches that only push a page are a beat away from a tap on one of
-        // its rows, and half-serving a request would spend it.
-        val session = controller ?: return@LaunchedEffect
-        when (request) {
-            is LinkRequest.Track -> {
-                val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
-                if (song == null) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.couldnt_open_link),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                } else {
-                    // A link is one song named on purpose, which is exactly the
-                    // case [playRadio] exists for: play it and let AutoPlay
-                    // carry on, rather than queueing something around it.
-                    playRadio(
-                        song,
-                        QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
-                    )
-                }
-            }
-            is LinkRequest.Page -> {
-                dismissPlayer()
-                // Titled by the page itself once it lands — a link carries a
-                // browse id and nothing else. See MainViewModel.openDetail.
-                viewModel.openDetail(request.browseId, title = "")
-            }
-            is LinkRequest.Search -> {
-                val songs = if (!request.play) null else {
-                    YtMusicRepository.search(request.query, SearchFilter.SONGS).getOrNull()
-                        ?.filterIsInstance<SearchResult.Track>()
-                }
-                val top = songs?.firstOrNull()?.song
-                if (top != null) {
-                    playRadio(top, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                } else {
-                    // Either the link was a search to look at, or "play X"
-                    // found nothing to start — and the results are a better
-                    // answer to a spoken request than silence is.
-                    dismissPlayer()
-                    navigator.clear()
-                    selectedTab = TAB_SEARCH
-                    viewModel.searchFor(request.query)
-                }
-            }
-            // "Play music", nothing named. The playback service restores its
-            // bounded queue before the controller connects, so this resumes
-            // both a live session and one recovered after process death.
-            LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
-            // A file from a file manager. The read grant that came with the
-            // intent lasts as long as this task; a persistable one, when the
-            // sender offered it, keeps the track playable after a restart.
-            is LinkRequest.LocalFile -> {
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        request.uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }
-                val song = LocalMediaRepository.songFromUri(context, request.uri)
-                playFrom(
-                    listOf(song),
-                    0,
-                    QueueSource(openedFileLabel, PlaybackSourceType.SHARED_LINK, song.localUri),
-                )
-                showNowPlaying = true
-            }
-        }
-        MusicLink.handled()
-    }
+    ExternalLinksHost(
+        controller = controller,
+        viewModel = viewModel,
+        navigator = navigator,
+        dismissPlayer = dismissPlayer,
+        playRadio = playRadio,
+        playFrom = { songs, index, source -> playFrom(songs, index, source) },
+        sharedLinkLabel = sharedLinkLabel,
+        searchLabel = searchLabel,
+        openedFileLabel = openedFileLabel,
+        onOpenSearchTab = { selectedTab = TAB_SEARCH },
+        onShowNowPlaying = { showNowPlaying = true },
+    )
 
     // ---- Album / playlist menu ----
 
@@ -5800,6 +5666,186 @@ private fun LilyBloomApp(
 
 
 
+
+/**
+ * The floating lyrics permission guide, asked for from outside the
+ * composition: the island card and the widget button save the
+ * switch on, raise the request and bring the app forward, and the
+ * elegant popup is shown here. Returning from the system screen
+ * reopens it on the ready state, the ambient guide's walk. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit.
+ */
+@Composable
+private fun FloatingGuideHost() {
+    val context = LocalContext.current
+    var showFloatingGuide by remember { mutableStateOf(false) }
+    var floatingGuideAwaitingReturn by remember { mutableStateOf(false) }
+    var floatingPermissionGranted by remember {
+        mutableStateOf(FloatingLyricsController.canDrawOverlays(context))
+    }
+    val floatingGuideRequested by
+        FloatingGuideRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(floatingGuideRequested) {
+        if (floatingGuideRequested) {
+            floatingPermissionGranted =
+                FloatingLyricsController.canDrawOverlays(context)
+            showFloatingGuide = true
+            FloatingGuideRequest.handled()
+        }
+    }
+    val floatingLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(floatingLifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                floatingPermissionGranted =
+                    FloatingLyricsController.onPermissionMaybeGranted(context)
+                if (floatingGuideAwaitingReturn) {
+                    floatingGuideAwaitingReturn = false
+                    if (FloatingLyricsPreferences.isEnabled(context)) {
+                        showFloatingGuide = true
+                    }
+                }
+            }
+        }
+        floatingLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { floatingLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    if (showFloatingGuide) {
+        FloatingPermissionPopup(
+            permissionGranted = floatingPermissionGranted,
+            onOpenSettings = {
+                if (floatingPermissionGranted) {
+                    showFloatingGuide = false
+                } else {
+                    showFloatingGuide = false
+                    floatingGuideAwaitingReturn = true
+                    val opened = runCatching {
+                        context.startActivity(
+                            FloatingLyricsController.overlaySettingsIntent(context),
+                        )
+                    }.isSuccess
+                    if (!opened) {
+                        floatingGuideAwaitingReturn = false
+                        showFloatingGuide = true
+                    }
+                }
+            },
+            onDismiss = {
+                showFloatingGuide = false
+                floatingGuideAwaitingReturn = false
+            },
+        )
+    }
+}
+
+/**
+ * Links from outside the app: a YouTube Music link tapped elsewhere,
+ * a link shared into LilyBloom Music, a local file, or "play
+ * something" said to the assistant. Its own composable rather than
+ * inline in [LilyBloomApp], which sits at the JVM 64 KB
+ * method-size limit.
+ */
+@Composable
+private fun ExternalLinksHost(
+    controller: MediaController?,
+    viewModel: MainViewModel,
+    navigator: AppNavigator,
+    dismissPlayer: () -> Unit,
+    playRadio: (Song, QueueSource) -> Unit,
+    playFrom: (List<Song>, Int, QueueSource) -> Unit,
+    sharedLinkLabel: String,
+    searchLabel: String,
+    openedFileLabel: String,
+    onOpenSearchTab: () -> Unit,
+    onShowNowPlaying: () -> Unit,
+) {
+    val context = LocalContext.current
+    /**
+     * A YouTube Music link tapped elsewhere on the device, a link shared into
+     * LilyBloom Music, or "play something" said to the assistant — see [MusicLink].
+     *
+     * Keyed on the controller as well as the request, because a link is as
+     * often as not what cold-starts the app: the session it has to play into is
+     * still connecting the first time this runs, and returning empty-handed
+     * without spending the request is what lets the second run serve it.
+     */
+    val linkRequest by MusicLink.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(linkRequest, controller) {
+        val request = linkRequest ?: return@LaunchedEffect
+        // Nothing here can be served without somewhere to play it — even the
+        // branches that only push a page are a beat away from a tap on one of
+        // its rows, and half-serving a request would spend it.
+        val session = controller ?: return@LaunchedEffect
+        when (request) {
+            is LinkRequest.Track -> {
+                val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
+                if (song == null) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.couldnt_open_link),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    // A link is one song named on purpose, which is exactly the
+                    // case [playRadio] exists for: play it and let AutoPlay
+                    // carry on, rather than queueing something around it.
+                    playRadio(
+                        song,
+                        QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
+                    )
+                }
+            }
+            is LinkRequest.Page -> {
+                dismissPlayer()
+                // Titled by the page itself once it lands — a link carries a
+                // browse id and nothing else. See MainViewModel.openDetail.
+                viewModel.openDetail(request.browseId, title = "")
+            }
+            is LinkRequest.Search -> {
+                val songs = if (!request.play) null else {
+                    YtMusicRepository.search(request.query, SearchFilter.SONGS).getOrNull()
+                        ?.filterIsInstance<SearchResult.Track>()
+                }
+                val top = songs?.firstOrNull()?.song
+                if (top != null) {
+                    playRadio(top, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+                } else {
+                    // Either the link was a search to look at, or "play X"
+                    // found nothing to start — and the results are a better
+                    // answer to a spoken request than silence is.
+                    dismissPlayer()
+                    navigator.clear()
+                    onOpenSearchTab()
+                    viewModel.searchFor(request.query)
+                }
+            }
+            // "Play music", nothing named. The playback service restores its
+            // bounded queue before the controller connects, so this resumes
+            // both a live session and one recovered after process death.
+            LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
+            // A file from a file manager. The read grant that came with the
+            // intent lasts as long as this task; a persistable one, when the
+            // sender offered it, keeps the track playable after a restart.
+            is LinkRequest.LocalFile -> {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        request.uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                val song = LocalMediaRepository.songFromUri(context, request.uri)
+                playFrom(
+                    listOf(song),
+                    0,
+                    QueueSource(openedFileLabel, PlaybackSourceType.SHARED_LINK, song.localUri),
+                )
+                onShowNowPlaying()
+            }
+        }
+        MusicLink.handled()
+    }
+}
 
 /**
  * History, library show-all, moods, Replay, Spotify, Discord and the
