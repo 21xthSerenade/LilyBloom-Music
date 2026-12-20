@@ -257,8 +257,12 @@ private data class IslandPalette(
  * horizontal flick changes track; a long pull down opens the notification
  * shade. While the shade is open the island hides entirely, as a built-in
  * island does, and returns as the capsule when the shade closes. Folding
- * never dismisses the island: it goes only when playback stops, when the
- * toggle is turned off, or while LilyBloom itself is in front.
+ * never dismisses the island: it goes when playback has been paused or
+ * stopped longer than the idle timeout in Settings (five minutes by
+ * default), when the toggle is turned off, or while LilyBloom itself is
+ * in front. An idle-hidden island returns when music plays again, when
+ * the notification shade is pulled down and closed, or when LilyBloom
+ * is opened and left again.
  */
 internal class DynamicIslandEngine(
     private val context: Context,
@@ -382,6 +386,24 @@ internal class DynamicIslandEngine(
     /** True while the notification shade is open and the island is hidden. */
     private var shadeHidden = false
 
+    /**
+     * Idle auto-hide: when playback paused or stopped (elapsed realtime),
+     * or null while music plays or the clock is not running. Once the
+     * listener's idle timeout passes, [idleHidden] takes the island off
+     * screen until a reappear trigger (play, shade pull, opening the
+     * app) clears it and starts a fresh clock.
+     */
+    private var idleSinceMs: Long? = null
+    private var idleHidden = false
+
+    /**
+     * The track last seen playing or paused on screen. A stopped player
+     * (ended or idle) only lingers for the idle timeout when it is this
+     * track, so a queue restored after the fact never pops an island up
+     * for music nobody was just listening to.
+     */
+    private var idleEligibleMediaId: String? = null
+
     /** Automatic capsule geometry, cached until the display changes. */
     private var autoGeometryCache: AutoGeometry? = null
     private var seekView: SeekView? = null
@@ -435,6 +457,8 @@ internal class DynamicIslandEngine(
                 if (!settings.enabled) {
                     expanded = false
                     progress = 0f
+                    idleHidden = false
+                    idleSinceMs = null
                     removeWindows()
                 } else if (isGeometryOnlyChange(settings)) {
                     lastBuiltSettings = settings
@@ -508,8 +532,15 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** The shade is opening: the island leaves the screen entirely. */
+    /**
+     * The shade is opening: the island leaves the screen entirely.
+     * Pulling the shade down is also an idle reappear trigger, so an
+     * idle-hidden island comes back as the capsule when the shade
+     * closes, with a fresh idle clock from that moment.
+     */
     private fun hideForShade() {
+        idleHidden = false
+        idleSinceMs = null
         if (shadeHidden) return
         shadeHidden = true
         cancelAnimation()
@@ -1762,6 +1793,11 @@ internal class DynamicIslandEngine(
                     true
                 }
                 MotionEvent.ACTION_DOWN -> {
+                    // Touching the island is using it: a paused island
+                    // being handled starts its idle clock over.
+                    if (idleSinceMs != null) {
+                        idleSinceMs = android.os.SystemClock.elapsedRealtime()
+                    }
                     // Grabbing the island supersedes the morph; the
                     // generation guard keeps its end callback from
                     // snapping the island under the finger.
@@ -1999,6 +2035,8 @@ internal class DynamicIslandEngine(
         if (!settings.enabled) {
             expanded = false
             progress = 0f
+            idleHidden = false
+            idleSinceMs = null
             removeWindows()
             return
         }
@@ -2046,17 +2084,52 @@ internal class DynamicIslandEngine(
             player.playbackState != Player.STATE_IDLE
         val stopped = player?.playbackState == Player.STATE_ENDED ||
             player?.playbackState == Player.STATE_IDLE
-        // Nothing here runs on a timer. The open card stays open for as long
-        // as the listener leaves it open, paused or not, so the lyric can be
-        // read; folding it always lands on the capsule. The island goes only
-        // when playback stops, when the toggle is turned off, or while
-        // LilyBloom itself is in front.
+        // Idle auto-hide. Playing clears it at once; a short pause keeps
+        // the island exactly where it was, open card included, and only
+        // a pause or stop longer than the listener's idle timeout takes
+        // it off screen. Opening LilyBloom is a reappear trigger: the
+        // island steps aside while the app is in front as always, and
+        // returns with a fresh clock when the app is left. Pulling the
+        // shade down does the same through hideForShade. A stopped
+        // player lingers only for the track that was just playing or
+        // paused here, never for a restored queue nobody pressed play on.
+        val foreground = DynamicIslandController.appForeground.value
+        if (playing || (song != null && !stopped)) {
+            idleEligibleMediaId = mediaId
+        }
+        if (playing || foreground) {
+            idleHidden = false
+            idleSinceMs = null
+        }
+        val idleCandidate = song != null && !playing &&
+            (!stopped || mediaId == idleEligibleMediaId)
+        if (idleCandidate && !foreground && !shadeHidden) {
+            val timeoutMs = settings.idleTimeout.minutes * 60_000L
+            if (timeoutMs <= 0L) {
+                // Never: no clock, the island stays as it always did.
+                idleHidden = false
+                idleSinceMs = null
+            } else {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val since = idleSinceMs ?: now.also { idleSinceMs = it }
+                if (now - since >= timeoutMs) idleHidden = true
+            }
+        } else if (!idleCandidate) {
+            idleSinceMs = null
+            if (song == null) {
+                idleHidden = false
+                idleEligibleMediaId = null
+            }
+        }
         val shouldShow = song != null &&
-            !stopped &&
+            (!stopped || mediaId == idleEligibleMediaId) &&
+            !idleHidden &&
             !shadeHidden &&
-            !DynamicIslandController.appForeground.value
+            !foreground
         if (!shouldShow) {
-            if (song == null || stopped) {
+            if (song == null || idleHidden) {
+                // Idle expiry folds deterministically, so the island
+                // returns as the capsule, never as a stale open card.
                 expanded = false
                 progress = 0f
             }

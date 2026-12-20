@@ -117,6 +117,7 @@ internal fun DynamicIslandSettingsSection() {
     }
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showHostPopup by remember { mutableStateOf(false) }
+    var showIdlePopup by remember { mutableStateOf(false) }
     var gesturePopup by remember { mutableStateOf<String?>(null) }
 
     val detection = remember(context) { DynamicIslandHost.detect(context) }
@@ -259,6 +260,22 @@ internal fun DynamicIslandSettingsSection() {
                 DynamicIslandController.ensureStarted(context)
             },
             onDismiss = { showHostPopup = false },
+        )
+    }
+
+    if (showIdlePopup) {
+        ChoicePopup(
+            title = stringResource(R.string.island_idle_hide),
+            subtitle = stringResource(R.string.island_idle_hide_subtitle),
+            options = IslandIdleTimeout.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = IslandIdleTimeout.entries.indexOf(settings.idleTimeout),
+            onSelect = { index ->
+                showIdlePopup = false
+                DynamicIslandPreferences.update(context) {
+                    it.copy(idleTimeout = IslandIdleTimeout.entries[index])
+                }
+            },
+            onDismiss = { showIdlePopup = false },
         )
     }
 
@@ -430,6 +447,13 @@ internal fun DynamicIslandSettingsSection() {
                         it.copy(reduceAnimation = value)
                     }
                 },
+            )
+            SettingsRow(
+                icon = SfIcons.Clock,
+                title = stringResource(R.string.island_idle_hide),
+                subtitle = stringResource(R.string.island_idle_hide_subtitle),
+                value = stringResource(settings.idleTimeout.labelRes()),
+                onClick = { showIdlePopup = true },
             )
             RowDivider()
             // Optional, and only ever asked for here: notification access
@@ -1933,6 +1957,14 @@ private fun previewColors(
     } else {
         base
     }
+}
+
+private fun IslandIdleTimeout.labelRes(): Int = when (this) {
+    IslandIdleTimeout.ONE_MINUTE -> R.string.island_idle_1_minute
+    IslandIdleTimeout.FIVE_MINUTES -> R.string.island_idle_5_minutes
+    IslandIdleTimeout.FIFTEEN_MINUTES -> R.string.island_idle_15_minutes
+    IslandIdleTimeout.THIRTY_MINUTES -> R.string.island_idle_30_minutes
+    IslandIdleTimeout.NEVER -> R.string.island_idle_never
 }
 
 private fun DynamicIslandPreset.labelRes(): Int = when (this) {

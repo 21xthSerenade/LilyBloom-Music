@@ -108,6 +108,26 @@ enum class IslandDragAction { EXPAND_COLLAPSE, OPEN_SHADE, NONE }
 enum class IslandFlickAction { CHANGE_TRACK, EXPAND_COLLAPSE, PLAY_PAUSE, NONE }
 
 /**
+ * How long the island lingers after playback pauses or stops before it
+ * leaves the screen on its own. A short pause keeps the capsule where it
+ * was; a long one clears it away until music plays again, the
+ * notification shade is pulled down, or LilyBloom is opened. [NEVER]
+ * turns the clock off entirely: while a track is present the island
+ * stays, paused or stopped, until the queue is cleared, the toggle is
+ * turned off, or LilyBloom comes to the front.
+ * Five minutes is the default, long enough to answer a message and
+ * come back, short enough that a forgotten pause does not sit over the
+ * camera all afternoon.
+ */
+enum class IslandIdleTimeout(val minutes: Int) {
+    ONE_MINUTE(1),
+    FIVE_MINUTES(5),
+    FIFTEEN_MINUTES(15),
+    THIRTY_MINUTES(30),
+    NEVER(0),
+}
+
+/**
  * The lyric typeface, chosen per state. [IMPORTED] is the listener's own
  * TTF/OTF from the shared imported-fonts store
  * (filesDir/imported_fonts, SharedPreferences "imported_fonts",
@@ -201,6 +221,8 @@ data class DynamicIslandSettings(
     val tapAction: IslandTapAction = IslandTapAction.EXPAND_COLLAPSE,
     val dragAction: IslandDragAction = IslandDragAction.EXPAND_COLLAPSE,
     val flickAction: IslandFlickAction = IslandFlickAction.CHANGE_TRACK,
+    /** Idle auto-hide after a long pause or stop; see [IslandIdleTimeout]. */
+    val idleTimeout: IslandIdleTimeout = IslandIdleTimeout.FIVE_MINUTES,
     /** Multiplier on the automatic size, 0.85 to 1.30. */
     val sizeScale: Float = 1.0f,
     val position: DynamicIslandPosition = DynamicIslandPosition.TOP_CENTER,
@@ -378,6 +400,7 @@ object DynamicIslandPreferences {
                 tapAction = enumPref(prefs, KEY_TAP_ACTION, IslandTapAction.EXPAND_COLLAPSE),
                 dragAction = enumPref(prefs, KEY_DRAG_ACTION, IslandDragAction.EXPAND_COLLAPSE),
                 flickAction = enumPref(prefs, KEY_FLICK_ACTION, IslandFlickAction.CHANGE_TRACK),
+                idleTimeout = enumPref(prefs, KEY_IDLE_TIMEOUT, IslandIdleTimeout.FIVE_MINUTES),
                 sizeScale = prefs.getFloat(KEY_SIZE, 1.0f).coerceIn(MIN_SIZE, MAX_SIZE),
                 position = enumPref(prefs, KEY_POSITION, DynamicIslandPosition.TOP_CENTER),
                 edgeOffsetDp = edgeOffsetDp,
@@ -450,6 +473,7 @@ object DynamicIslandPreferences {
             .putString(KEY_TAP_ACTION, next.tapAction.name)
             .putString(KEY_DRAG_ACTION, next.dragAction.name)
             .putString(KEY_FLICK_ACTION, next.flickAction.name)
+            .putString(KEY_IDLE_TIMEOUT, next.idleTimeout.name)
             .putFloat(KEY_SIZE, next.sizeScale)
             .putString(KEY_POSITION, next.position.name)
             .putInt(KEY_OFFSET, next.edgeOffsetDp)
@@ -621,6 +645,7 @@ object DynamicIslandPreferences {
     private const val KEY_TAP_ACTION = "tap_action"
     private const val KEY_DRAG_ACTION = "drag_action"
     private const val KEY_FLICK_ACTION = "flick_action"
+    private const val KEY_IDLE_TIMEOUT = "idle_timeout"
     private const val KEY_COLOR = "color"
     private const val KEY_SIZE = "size_scale"
     private const val KEY_POSITION = "position"
