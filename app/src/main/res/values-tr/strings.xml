@@ -1837,7 +1837,7 @@
     <string name="dynamic_island_notifications_subtitle">İsteğe bağlı bildirim erişimi, başka bir uygulama bildirim yayınladığında genişletilmiş adanın hap şekline geri katlanmasını sağlar; böylece ikisi çakışmaz. Her şey bu erişim olmadan da çalışır.</string>
     <string name="dynamic_island_accessibility_description">Müzik çalarken kameranın üzerinde Dynamic Island müzik kapsülünü çizer ve başka bir yere dokunduğunuzda katlar. Ekranınızda ne olduğunu okuyamaz.</string>
     <string name="dynamic_island_calibration">Kalibrasyon</string>
-    <string name="dynamic_island_calibration_subtitle">Kapsülü kameranın üzerinde hizalayın. Dokunma 0,1 dp, uzun basma 1,0 dp taşır.</string>
+    <string name="dynamic_island_calibration_subtitle">Kapsül kameranın üzerine otomatik yerleştirilir. Yalnızca düzeltmek için kullanın; dokunma 0,1 dp, uzun basma 1,0 dp taşır.</string>
     <string name="dynamic_island_offset_x">Yatay kaydırma</string>
     <string name="dynamic_island_offset_y">Dikey kaydırma</string>
     <string name="dynamic_island_width">Kapsül genişliği</string>
@@ -2023,4 +2023,21 @@
     <string name="poster_sound_stop_preview">Önizlemeyi durdur</string>
     <string name="poster_sound_range">%1$s - %2$s</string>
     <string name="poster_fps_fallback">Bu cihaz %1$d fps ile kodlayamadı, bu nedenle video %2$d fps ile dışa aktarıldı.</string>
+    <string name="poster_best_part">En iyi bölüm</string>
+    <string name="poster_card_reset">Kartı sıfırla</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Şarkı aranıyor…</string>
+    <string name="widget_large_label">Şimdi çalıyor 4×4</string>
+    <string name="widget_large_description">Plak kapağı, şarkı sözleri ve oynatma kontrolleri, büyük.</string>
+    <string name="ambient_display">Ortam ekranı</string>
+    <string name="ambient_display_subtitle">Kilit ekranı için loş saat, kapak ve şarkı sözleri, büyük widgettan açılır.</string>
 </resources>

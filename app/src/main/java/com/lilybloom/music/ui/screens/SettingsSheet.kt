@@ -4,6 +4,7 @@ import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.wear.WatchInstaller
 import com.lilybloom.music.island.DynamicIslandSettingsSection
+import com.lilybloom.music.lockscreen.AmbientSettingsSection
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
@@ -1728,7 +1729,10 @@ fun SettingsScreen(
 
         // Dynamic Island lives on the Appearance page; its section is its
         // own file, so this page only names where it sits.
-        if (section == SettingsCategory.APPEARANCE) DynamicIslandSettingsSection()
+        if (section == SettingsCategory.APPEARANCE) {
+            DynamicIslandSettingsSection()
+            AmbientSettingsSection()
+        }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_frame_rate),

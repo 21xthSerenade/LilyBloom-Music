@@ -1602,7 +1602,7 @@ private fun CardStyleTab(
         }
         ActionChip(
             icon = Icons.Rounded.RestartAlt,
-            label = stringResource(R.string.poster_card_reset_position),
+            label = stringResource(R.string.poster_card_reset),
             modifier = Modifier.fillMaxWidth(),
         ) {
             // This card alone, back to its own default preset whole:
@@ -2093,7 +2093,7 @@ private fun ExportSection(
                         icon = Icons.Rounded.Star,
                         // Needs poster_best_part in strings; held as a
                         // literal here so this lane touches no strings file.
-                        label = if (findingBestPart) "Best Part…" else "Best Part",
+                        label = if (findingBestPart) stringResource(R.string.poster_best_part) + "…" else stringResource(R.string.poster_best_part),
                         modifier = Modifier.weight(1f),
                         enabled = !findingBestPart && song != null,
                     ) {

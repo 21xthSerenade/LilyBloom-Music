@@ -1727,7 +1727,7 @@
     <string name="dynamic_island_notifications_subtitle">선택 사항인 알림 접근 권한을 허용하면 다른 앱이 알림을 게시할 때 확장된 아일랜드가 알약 모양으로 다시 접혀 두 요소가 충돌하지 않습니다. 이 권한이 없어도 모든 기능이 작동합니다.</string>
     <string name="dynamic_island_accessibility_description">음악 재생 중 카메라 위에 Dynamic Island 음악 캡슐을 그리고, 다른 곳을 탭하면 접습니다. 화면 내용을 읽을 수 없습니다.</string>
     <string name="dynamic_island_calibration">보정</string>
-    <string name="dynamic_island_calibration_subtitle">캡슐을 카메라 위에 맞춥니다. 탭하면 0.1dp, 길게 누르면 1.0dp 이동합니다.</string>
+    <string name="dynamic_island_calibration_subtitle">캡슐은 카메라 위에 자동으로 배치됩니다. 보정할 때만 사용하세요. 탭하면 0.1dp, 길게 누르면 1.0dp 이동합니다.</string>
     <string name="dynamic_island_offset_x">가로 이동</string>
     <string name="dynamic_island_offset_y">세로 이동</string>
     <string name="dynamic_island_width">캡슐 너비</string>
@@ -1913,4 +1913,21 @@
     <string name="poster_sound_stop_preview">미리 듣기 중지</string>
     <string name="poster_sound_range">%1$s부터 %2$s까지</string>
     <string name="poster_fps_fallback">이 기기에서는 %1$d fps로 인코딩할 수 없어 동영상이 %2$d fps로 내보내졌습니다.</string>
+    <string name="poster_best_part">베스트 파트</string>
+    <string name="poster_card_reset">카드 초기화</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">곡을 검색하는 중…</string>
+    <string name="widget_large_label">지금 재생 중 4×4</string>
+    <string name="widget_large_description">바이닐 표지, 가사 및 재생 컨트롤, 대형.</string>
+    <string name="ambient_display">앰비언트 디스플레이</string>
+    <string name="ambient_display_subtitle">잠금 화면용 어두운 시계, 표지, 가사. 큰 위젯에서 엽니다.</string>
 </resources>

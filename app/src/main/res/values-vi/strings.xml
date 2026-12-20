@@ -1791,7 +1791,7 @@
     <string name="dynamic_island_notifications_subtitle">Quyền truy cập thông báo tùy chọn cho phép đảo đã mở rộng thu lại thành hình viên thuốc khi một ứng dụng khác đăng thông báo, để hai phần không va chạm với nhau. Mọi thứ vẫn hoạt động mà không cần quyền này.</string>
     <string name="dynamic_island_accessibility_description">Vẽ viên nang nhạc Dynamic Island trên camera khi nhạc đang phát và thu gọn khi bạn chạm nơi khác. Nó không thể đọc nội dung trên màn hình của bạn.</string>
     <string name="dynamic_island_calibration">Hiệu chuẩn</string>
-    <string name="dynamic_island_calibration_subtitle">Căn viên nang trên camera. Chạm di chuyển 0,1 dp; nhấn giữ di chuyển 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">Viên nang được đặt tự động trên camera. Chỉ dùng để sửa; chạm di chuyển 0,1 dp, nhấn giữ 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Dịch ngang</string>
     <string name="dynamic_island_offset_y">Dịch dọc</string>
     <string name="dynamic_island_width">Chiều rộng viên nang</string>
@@ -1977,4 +1977,21 @@
     <string name="poster_sound_stop_preview">Dừng xem trước</string>
     <string name="poster_sound_range">%1$s đến %2$s</string>
     <string name="poster_fps_fallback">Thiết bị này không thể mã hóa ở %1$d fps, vì vậy video đã được xuất ở %2$d fps.</string>
+    <string name="poster_best_part">Đoạn hay nhất</string>
+    <string name="poster_card_reset">Đặt lại thẻ</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Đang tìm bài hát…</string>
+    <string name="widget_large_label">Đang phát 4×4</string>
+    <string name="widget_large_description">Bìa đĩa than, lời bài hát và điều khiển phát, lớn.</string>
+    <string name="ambient_display">Màn hình ambient</string>
+    <string name="ambient_display_subtitle">Đồng hồ mờ, bìa và lời bài hát cho màn hình khóa, mở từ tiện ích lớn.</string>
 </resources>

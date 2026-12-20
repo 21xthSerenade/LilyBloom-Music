@@ -1869,7 +1869,7 @@
     <string name="dynamic_island_notifications_subtitle">通知へのアクセスを任意で許可すると、別のアプリが通知を表示した際に、展開したアイランドがピル状の形に戻ります。これにより、両者が重なりません。許可しなくても、すべての機能をご利用いただけます。</string>
     <string name="dynamic_island_accessibility_description">再生中、カメラの上に Dynamic Island の音楽カプセルを描画し、別の場所をタップすると折りたたみます。画面の内容を読むことはできません。</string>
     <string name="dynamic_island_calibration">キャリブレーション</string>
-    <string name="dynamic_island_calibration_subtitle">カプセルをカメラの上に合わせます。タップで 0.1 dp、長押しで 1.0 dp 移動します。</string>
+    <string name="dynamic_island_calibration_subtitle">カプセルはカメラの上に自動配置されます。修正時のみ使用してください。タップで0.1dp、長押しで1.0dp移動します。</string>
     <string name="dynamic_island_offset_x">水平方向のずれ</string>
     <string name="dynamic_island_offset_y">垂直方向のずれ</string>
     <string name="dynamic_island_width">カプセルの幅</string>
@@ -2055,4 +2055,21 @@
     <string name="poster_sound_stop_preview">プレビューを停止</string>
     <string name="poster_sound_range">%1$s から %2$s</string>
     <string name="poster_fps_fallback">このデバイスでは %1$d fps でエンコードできなかったため、動画は %2$d fps で書き出されました。</string>
+    <string name="poster_best_part">ベストパート</string>
+    <string name="poster_card_reset">カードをリセット</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">曲を検索しています…</string>
+    <string name="widget_large_label">再生中 4×4</string>
+    <string name="widget_large_description">レコードジャケット、歌詞、再生コントロール、大。</string>
+    <string name="ambient_display">アンビエント表示</string>
+    <string name="ambient_display_subtitle">ロック画面用の暗い時計、ジャケット、歌詞。大きなウィジェットから開きます。</string>
 </resources>

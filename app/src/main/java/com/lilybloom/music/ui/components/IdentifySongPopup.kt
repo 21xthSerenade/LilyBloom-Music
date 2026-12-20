@@ -182,7 +182,7 @@ fun IdentifySongPopup(
                         IdentifyState.LISTENING -> R.string.identify_song_listening
                         // The heard words are being matched against the
                         // catalogue; the wait is named, not silent.
-                        IdentifyState.SEARCHING -> R.string.lyric_video_please_wait
+                        IdentifyState.SEARCHING -> R.string.identify_song_searching
                         else -> R.string.identify_song
                     },
                 ),

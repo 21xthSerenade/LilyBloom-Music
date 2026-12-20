@@ -1851,7 +1851,7 @@
     <string name="dynamic_island_notifications_subtitle">Akses notifikasi opsional memungkinkan pulau yang diperluas melipat kembali ke bentuk pilnya ketika aplikasi lain mengirimkan notifikasi, sehingga keduanya tidak bertabrakan. Semuanya tetap berfungsi tanpa akses tersebut.</string>
     <string name="dynamic_island_accessibility_description">Menggambar kapsul musik Dynamic Island di atas kamera saat musik diputar, dan melipatnya saat Anda mengetuk di tempat lain. Layanan ini tidak dapat membaca isi layar Anda.</string>
     <string name="dynamic_island_calibration">Kalibrasi</string>
-    <string name="dynamic_island_calibration_subtitle">Sejajarkan kapsul di atas kamera. Ketukan menggeser 0,1 dp; tekan lama menggeser 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">Kapsul ditempatkan otomatis di atas kamera. Gunakan ini hanya untuk mengoreksi posisinya; ketukan menggeser 0,1 dp, tekan lama 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Geser horizontal</string>
     <string name="dynamic_island_offset_y">Geser vertikal</string>
     <string name="dynamic_island_width">Lebar kapsul</string>
@@ -2037,4 +2037,21 @@
     <string name="poster_sound_stop_preview">Hentikan pratinjau</string>
     <string name="poster_sound_range">%1$s sampai %2$s</string>
     <string name="poster_fps_fallback">Perangkat ini tidak dapat mengenkode pada %1$d fps, jadi video diekspor pada %2$d fps.</string>
+    <string name="poster_best_part">Bagian Terbaik</string>
+    <string name="poster_card_reset">Atur ulang kartu</string>
+    <string name="lyric_video_card_frost">Embun</string>
+    <string name="lyric_video_card_smoke">Asap</string>
+    <string name="lyric_video_card_porcelain">Porselen</string>
+    <string name="lyric_video_background_artwork_sharp">Karya seni tajam</string>
+    <string name="lyric_video_background_artwork_mono">Karya seni monokrom</string>
+    <string name="lyric_video_background_porcelain">Porselen</string>
+    <string name="lyric_video_effect_underline">Garis bawah</string>
+    <string name="lyric_video_effect_highlight">Sorotan</string>
+    <string name="lyric_video_effect_rise">Naik</string>
+    <string name="lyric_video_effect_spotlight">Sorot lampu</string>
+    <string name="identify_song_searching">Mencari lagu…</string>
+    <string name="widget_large_label">Sedang diputar 4×4</string>
+    <string name="widget_large_description">Karya seni piringan hitam, lirik, dan kontrol pemutaran, besar.</string>
+    <string name="ambient_display">Tampilan ambient</string>
+    <string name="ambient_display_subtitle">Jam redup, karya seni, dan lirik untuk layar kunci, dibuka dari widget besar.</string>
 </resources>

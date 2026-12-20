@@ -1857,7 +1857,7 @@
     <string name="dynamic_island_notifications_subtitle">การเข้าถึงการแจ้งเตือนซึ่งเป็นตัวเลือกเสริมช่วยให้เกาะที่ขยายอยู่พับกลับเป็นรูปแคปซูลได้เมื่อแอปอื่นส่งการแจ้งเตือน เพื่อไม่ให้ทั้งสองทับซ้อนกัน ทุกอย่างยังใช้งานได้โดยไม่ต้องเปิดสิทธิ์นี้</string>
     <string name="dynamic_island_accessibility_description">วาดแคปซูลเพลง Dynamic Island เหนือกล้องขณะเล่นเพลง และพับเมื่อคุณแตะที่อื่น ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้</string>
     <string name="dynamic_island_calibration">การปรับเทียบ</string>
-    <string name="dynamic_island_calibration_subtitle">จัดแคปซูลให้ตรงเหนือกล้อง แตะเพื่อเลื่อน 0.1 dp กดค้างเพื่อเลื่อน 1.0 dp</string>
+    <string name="dynamic_island_calibration_subtitle">แคปซูลวางเหนือกล้องโดยอัตโนมัติ ใช้เพื่อแก้ไขเท่านั้น แตะเลื่อน 0.1 dp กดค้างเลื่อน 1.0 dp</string>
     <string name="dynamic_island_offset_x">เลื่อนแนวนอน</string>
     <string name="dynamic_island_offset_y">เลื่อนแนวตั้ง</string>
     <string name="dynamic_island_width">ความกว้างแคปซูล</string>
@@ -2043,4 +2043,21 @@
     <string name="poster_sound_stop_preview">หยุดแสดงตัวอย่าง</string>
     <string name="poster_sound_range">%1$s ถึง %2$s</string>
     <string name="poster_fps_fallback">อุปกรณ์นี้ไม่สามารถเข้ารหัสที่ %1$d fps ได้ วิดีโอจึงถูกส่งออกที่ %2$d fps</string>
+    <string name="poster_best_part">ท่อนที่ดีที่สุด</string>
+    <string name="poster_card_reset">รีเซ็ตการ์ด</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">กำลังค้นหาเพลง…</string>
+    <string name="widget_large_label">กำลังเล่น 4×4</string>
+    <string name="widget_large_description">ปกไวนิล เนื้อเพลง และตัวควบคุมการเล่น ขนาดใหญ่</string>
+    <string name="ambient_display">จอภาพแอมเบียนต์</string>
+    <string name="ambient_display_subtitle">นาฬิกาหรี่ ปก และเนื้อเพลงสำหรับหน้าจอล็อก เปิดจากวิดเจ็ตขนาดใหญ่</string>
 </resources>

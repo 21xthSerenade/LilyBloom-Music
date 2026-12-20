@@ -1886,7 +1886,7 @@
     <string name="dynamic_island_notifications_subtitle">L\'accès optionnel aux notifications permet à l\'îlot développé de se replier dans sa forme de pilule lorsqu\'une autre application publie une notification, afin que les deux ne se chevauchent pas. Tout fonctionne sans lui.</string>
     <string name="dynamic_island_accessibility_description">Dessine la capsule musicale de la Dynamic Island sur l\'appareil photo pendant la lecture et la replie lorsque vous touchez ailleurs. Il ne peut pas lire ce qui se trouve sur votre écran.</string>
     <string name="dynamic_island_calibration">Calibrage</string>
-    <string name="dynamic_island_calibration_subtitle">Alignez la capsule sur l\'appareil photo. Un toucher déplace de 0,1 dp ; un appui long déplace de 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">La capsule est placée automatiquement sur la caméra. À utiliser uniquement pour corriger; un appui déplace de 0,1 dp, un appui long de 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Décalage horizontal</string>
     <string name="dynamic_island_offset_y">Décalage vertical</string>
     <string name="dynamic_island_width">Largeur de la capsule</string>
@@ -2072,4 +2072,21 @@
     <string name="poster_sound_stop_preview">Arrêter l’aperçu</string>
     <string name="poster_sound_range">%1$s à %2$s</string>
     <string name="poster_fps_fallback">Cet appareil n’a pas pu encoder à %1$d ips, la vidéo a donc été exportée à %2$d ips.</string>
+    <string name="poster_best_part">Meilleur passage</string>
+    <string name="poster_card_reset">Réinitialiser la carte</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Recherche de la chanson…</string>
+    <string name="widget_large_label">Lecture en cours 4×4</string>
+    <string name="widget_large_description">Pochette vinyle, paroles et commandes de lecture, grand format.</string>
+    <string name="ambient_display">Affichage ambiant</string>
+    <string name="ambient_display_subtitle">Horloge atténuée, pochette et paroles pour l’écran de verrouillage, depuis le grand widget.</string>
 </resources>

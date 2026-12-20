@@ -1112,12 +1112,9 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun cardStyleChoices(): List<Pair<LyricVideoCardStyle, String>> = listOf(
     LyricVideoCardStyle.GLASS to stringResource(R.string.lyric_video_card_glass),
-    // TODO(strings): lyric_video_card_frost
-    LyricVideoCardStyle.FROST to "Frost",
-    // TODO(strings): lyric_video_card_smoke
-    LyricVideoCardStyle.SMOKE to "Smoke",
-    // TODO(strings): lyric_video_card_porcelain
-    LyricVideoCardStyle.PORCELAIN to "Porcelain",
+    LyricVideoCardStyle.FROST to stringResource(R.string.lyric_video_card_frost),
+    LyricVideoCardStyle.SMOKE to stringResource(R.string.lyric_video_card_smoke),
+    LyricVideoCardStyle.PORCELAIN to stringResource(R.string.lyric_video_card_porcelain),
     LyricVideoCardStyle.NOIR to stringResource(R.string.poster_bg_noir),
     LyricVideoCardStyle.SOLID to stringResource(R.string.lyric_video_card_solid),
     LyricVideoCardStyle.TINTED to stringResource(R.string.lyric_video_card_tinted),
@@ -1129,17 +1126,14 @@ private fun cardStyleChoices(): List<Pair<LyricVideoCardStyle, String>> = listOf
 private fun backgroundChoices(): List<Pair<LyricVideoBackground, String>> = listOf(
     LyricVideoBackground.GLASS to stringResource(R.string.lyric_video_background_glass),
     LyricVideoBackground.ARTWORK_BLUR to stringResource(R.string.poster_bg_blur),
-    // TODO(strings): lyric_video_background_artwork_sharp
-    LyricVideoBackground.ARTWORK_SHARP to "Sharp artwork",
-    // TODO(strings): lyric_video_background_artwork_mono
-    LyricVideoBackground.ARTWORK_MONO to "Mono artwork",
+    LyricVideoBackground.ARTWORK_SHARP to stringResource(R.string.lyric_video_background_artwork_sharp),
+    LyricVideoBackground.ARTWORK_MONO to stringResource(R.string.lyric_video_background_artwork_mono),
     LyricVideoBackground.DOMINANT to
         stringResource(R.string.lyric_video_background_dominant),
     LyricVideoBackground.GRADIENT to
         stringResource(R.string.lyric_video_background_gradient),
     LyricVideoBackground.MESH to stringResource(R.string.poster_bg_mesh),
-    // TODO(strings): lyric_video_background_porcelain
-    LyricVideoBackground.PORCELAIN to "Porcelain",
+    LyricVideoBackground.PORCELAIN to stringResource(R.string.lyric_video_background_porcelain),
     LyricVideoBackground.NOIR to stringResource(R.string.poster_bg_noir),
     LyricVideoBackground.PLAIN to stringResource(R.string.lyric_video_background_plain),
     LyricVideoBackground.CUSTOM to stringResource(R.string.lyric_video_background_custom),
@@ -1151,14 +1145,10 @@ private fun effectChoices(): List<Pair<LyricVideoEffect, String>> = listOf(
     LyricVideoEffect.NONE to stringResource(R.string.lyric_video_effect_none),
     LyricVideoEffect.GLOW to stringResource(R.string.lyric_video_effect_glow),
     LyricVideoEffect.KARAOKE to stringResource(R.string.lyric_video_effect_karaoke),
-    // TODO(strings): lyric_video_effect_underline
-    LyricVideoEffect.UNDERLINE to "Underline",
-    // TODO(strings): lyric_video_effect_highlight
-    LyricVideoEffect.HIGHLIGHT to "Highlight",
-    // TODO(strings): lyric_video_effect_rise
-    LyricVideoEffect.RISE to "Rise",
-    // TODO(strings): lyric_video_effect_spotlight
-    LyricVideoEffect.SPOTLIGHT to "Spotlight",
+    LyricVideoEffect.UNDERLINE to stringResource(R.string.lyric_video_effect_underline),
+    LyricVideoEffect.HIGHLIGHT to stringResource(R.string.lyric_video_effect_highlight),
+    LyricVideoEffect.RISE to stringResource(R.string.lyric_video_effect_rise),
+    LyricVideoEffect.SPOTLIGHT to stringResource(R.string.lyric_video_effect_spotlight),
     LyricVideoEffect.SHIMMER to stringResource(R.string.poster_effect_shimmer),
     LyricVideoEffect.WAVE to stringResource(R.string.lyric_video_effect_wave),
     LyricVideoEffect.PULSE to stringResource(R.string.lyric_video_effect_pulse),

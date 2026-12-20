@@ -1924,7 +1924,7 @@
     <string name="dynamic_island_notifications_subtitle">Необязательный доступ к уведомлениям позволяет развёрнутому острову снова свернуться в форму капсулы, когда другое приложение публикует уведомление, чтобы они не перекрывались. Всё работает и без него.</string>
     <string name="dynamic_island_accessibility_description">Рисует музыкальную капсулу Dynamic Island над камерой во время воспроизведения и сворачивает её при касании в другом месте. Она не может читать содержимое вашего экрана.</string>
     <string name="dynamic_island_calibration">Калибровка</string>
-    <string name="dynamic_island_calibration_subtitle">Выровняйте капсулу над камерой. Касание сдвигает на 0,1 dp; долгое нажатие — на 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">Капсула размещается автоматически над камерой. Используйте только для исправления; касание сдвигает на 0,1 dp, долгое нажатие на 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Сдвиг по горизонтали</string>
     <string name="dynamic_island_offset_y">Сдвиг по вертикали</string>
     <string name="dynamic_island_width">Ширина капсулы</string>
@@ -2110,4 +2110,21 @@
     <string name="poster_sound_stop_preview">Остановить предпросмотр</string>
     <string name="poster_sound_range">С %1$s по %2$s</string>
     <string name="poster_fps_fallback">Это устройство не смогло кодировать с частотой %1$d fps, поэтому видео экспортировано с частотой %2$d fps.</string>
+    <string name="poster_best_part">Лучший фрагмент</string>
+    <string name="poster_card_reset">Сбросить карточку</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Поиск песни…</string>
+    <string name="widget_large_label">Сейчас играет 4×4</string>
+    <string name="widget_large_description">Виниловая обложка, текст и управление воспроизведением, большой.</string>
+    <string name="ambient_display">Фоновый дисплей</string>
+    <string name="ambient_display_subtitle">Приглушённые часы, обложка и текст для экрана блокировки, открывается из большого виджета.</string>
 </resources>

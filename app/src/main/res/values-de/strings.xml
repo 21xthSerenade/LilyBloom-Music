@@ -1880,7 +1880,7 @@
     <string name="dynamic_island_notifications_subtitle">Der optionale Zugriff auf Benachrichtigungen ermöglicht es der erweiterten Insel, sich wieder in ihre Pill-Form zurückzufalten, wenn eine andere App eine Benachrichtigung sendet, damit die beiden nicht miteinander kollidieren. Alles funktioniert auch ohne ihn.</string>
     <string name="dynamic_island_accessibility_description">Zeichnet die Musikkapsel der Dynamic Island über der Kamera, während Musik spielt, und klappt sie ein, wenn Sie woanders tippen. Er kann nicht lesen, was auf Ihrem Bildschirm steht.</string>
     <string name="dynamic_island_calibration">Kalibrierung</string>
-    <string name="dynamic_island_calibration_subtitle">Richten Sie die Kapsel über der Kamera aus. Ein Tippen bewegt 0,1 dp; langes Drücken bewegt 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">Die Kapsel wird automatisch über der Kamera platziert. Nur zur Korrektur; Tippen bewegt 0,1 dp, langes Drücken 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Horizontale Verschiebung</string>
     <string name="dynamic_island_offset_y">Vertikale Verschiebung</string>
     <string name="dynamic_island_width">Kapselbreite</string>
@@ -2066,4 +2066,21 @@
     <string name="poster_sound_stop_preview">Vorschau stoppen</string>
     <string name="poster_sound_range">%1$s bis %2$s</string>
     <string name="poster_fps_fallback">Dieses Gerät konnte nicht mit %1$d fps kodieren, daher wurde das Video mit %2$d fps exportiert.</string>
+    <string name="poster_best_part">Bester Teil</string>
+    <string name="poster_card_reset">Karte zurücksetzen</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Suche nach dem Song…</string>
+    <string name="widget_large_label">Jetzt läuft 4×4</string>
+    <string name="widget_large_description">Vinyl-Cover, Songtext und Wiedergabesteuerung, groß.</string>
+    <string name="ambient_display">Ambient-Anzeige</string>
+    <string name="ambient_display_subtitle">Gedimmte Uhr, Cover und Songtext für den Sperrbildschirm, geöffnet über das große Widget.</string>
 </resources>

@@ -1851,7 +1851,7 @@
     <string name="dynamic_island_notifications_subtitle">可選的通知存取權限能讓展開的島在其他應用程式發布通知時摺回膠囊形狀，避免兩者互相干擾。沒有這項權限時，所有功能仍可正常使用。</string>
     <string name="dynamic_island_accessibility_description">播放音樂時在攝影機上方繪製動態島音樂膠囊，並在您點按其他位置時摺疊。它無法讀取您螢幕上的內容。</string>
     <string name="dynamic_island_calibration">校準</string>
-    <string name="dynamic_island_calibration_subtitle">將膠囊對準攝影機。點按移動 0.1 dp；長按移動 1.0 dp。</string>
+    <string name="dynamic_island_calibration_subtitle">膠囊會自動放置在鏡頭上方。僅用於校正；輕點移動0.1dp，長按移動1.0dp。</string>
     <string name="dynamic_island_offset_x">水平偏移</string>
     <string name="dynamic_island_offset_y">垂直偏移</string>
     <string name="dynamic_island_width">膠囊寬度</string>
@@ -2037,4 +2037,21 @@
     <string name="poster_sound_stop_preview">停止預覽</string>
     <string name="poster_sound_range">%1$s 至 %2$s</string>
     <string name="poster_fps_fallback">此裝置無法以 %1$d fps 編碼，因此影片已以 %2$d fps 匯出。</string>
+    <string name="poster_best_part">最佳片段</string>
+    <string name="poster_card_reset">重設卡片</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">正在搜尋歌曲…</string>
+    <string name="widget_large_label">正在播放 4×4</string>
+    <string name="widget_large_description">黑膠封面、歌詞和播放控制，大尺寸。</string>
+    <string name="ambient_display">環境顯示</string>
+    <string name="ambient_display_subtitle">鎖屏用的暗淡時鐘、封面和歌詞，從大部件開啟。</string>
 </resources>

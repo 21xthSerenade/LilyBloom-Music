@@ -1758,7 +1758,7 @@
     <string name="dynamic_island_notifications_subtitle">Optional notification access lets the expanded island fold back into its pill when another app posts a notification, so the two do not collide. Everything works without it.</string>
     <string name="dynamic_island_accessibility_description">Draws the Dynamic Island music capsule over the camera while music plays, and folds it back when you tap elsewhere. It cannot read what is on your screen.</string>
     <string name="dynamic_island_calibration">Calibration</string>
-    <string name="dynamic_island_calibration_subtitle">Line the capsule up over the camera. A tap moves 0.1 dp; a long press moves 1.0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">The capsule is placed automatically over the camera. Use these only to correct its position; a tap moves 0.1 dp, a long press 1.0 dp.</string>
     <string name="dynamic_island_offset_x">Horizontal shift</string>
     <string name="dynamic_island_offset_y">Vertical shift</string>
     <string name="dynamic_island_width">Capsule width</string>
@@ -1944,4 +1944,21 @@
     <string name="poster_sound_stop_preview">Stop preview</string>
     <string name="poster_sound_range">%1$s to %2$s</string>
     <string name="poster_fps_fallback">This device could not encode at %1$d fps, so the video was exported at %2$d fps.</string>
+    <string name="poster_best_part">Best Part</string>
+    <string name="poster_card_reset">Reset card</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Searching for the song…</string>
+    <string name="widget_large_label">Now playing 4×4</string>
+    <string name="widget_large_description">Vinyl artwork, lyrics and playback controls, large.</string>
+    <string name="ambient_display">Ambient display</string>
+    <string name="ambient_display_subtitle">A dim clock, artwork and lyrics for the lock screen, opened from the large widget.</string>
 </resources>

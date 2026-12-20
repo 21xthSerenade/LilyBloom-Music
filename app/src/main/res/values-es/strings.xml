@@ -1857,7 +1857,7 @@
     <string name="dynamic_island_notifications_subtitle">El acceso opcional a las notificaciones permite que la isla expandida se pliegue de nuevo en su forma de píldora cuando otra aplicación publica una notificación, para que ambas no colisionen. Todo funciona sin él.</string>
     <string name="dynamic_island_accessibility_description">Dibuja la cápsula musical de la Dynamic Island sobre la cámara mientras suena la música y la pliega cuando toca en otro lugar. No puede leer lo que hay en su pantalla.</string>
     <string name="dynamic_island_calibration">Calibración</string>
-    <string name="dynamic_island_calibration_subtitle">Alinee la cápsula sobre la cámara. Un toque mueve 0,1 dp; una pulsación larga mueve 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">La cápsula se coloca automáticamente sobre la cámara. Úselo solo para corregirla; un toque mueve 0,1 dp, una pulsación larga 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Desplazamiento horizontal</string>
     <string name="dynamic_island_offset_y">Desplazamiento vertical</string>
     <string name="dynamic_island_width">Ancho de la cápsula</string>
@@ -2043,4 +2043,21 @@
     <string name="poster_sound_stop_preview">Detener vista previa</string>
     <string name="poster_sound_range">%1$s a %2$s</string>
     <string name="poster_fps_fallback">Este dispositivo no pudo codificar a %1$d fps, por lo que el video se exportó a %2$d fps.</string>
+    <string name="poster_best_part">Mejor parte</string>
+    <string name="poster_card_reset">Restablecer tarjeta</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Buscando la canción…</string>
+    <string name="widget_large_label">Reproduciendo ahora 4×4</string>
+    <string name="widget_large_description">Portada de vinilo, letra y controles de reproducción, grande.</string>
+    <string name="ambient_display">Pantalla ambiental</string>
+    <string name="ambient_display_subtitle">Reloj atenuado, portada y letra para la pantalla de bloqueo, desde el widget grande.</string>
 </resources>

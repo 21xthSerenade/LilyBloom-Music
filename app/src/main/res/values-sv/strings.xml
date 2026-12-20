@@ -1745,7 +1745,7 @@
     <string name="dynamic_island_notifications_subtitle">Valfri åtkomst till aviseringar gör att den expanderade ön kan fällas tillbaka till sin pillerform när en annan app publicerar en avisering, så att de två inte kolliderar. Allt fungerar även utan den.</string>
     <string name="dynamic_island_accessibility_description">Ritar Dynamic Islands musikkapsel över kameran medan musik spelas och fäller ihop den när du trycker någon annanstans. Den kan inte läsa vad som finns på din skärm.</string>
     <string name="dynamic_island_calibration">Kalibrering</string>
-    <string name="dynamic_island_calibration_subtitle">Rikta in kapseln över kameran. Ett tryck flyttar 0,1 dp; ett långt tryck flyttar 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">Kapseln placeras automatiskt över kameran. Använd endast för korrigering; tryck flyttar 0,1 dp, långtryck 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Horisontell förskjutning</string>
     <string name="dynamic_island_offset_y">Vertikal förskjutning</string>
     <string name="dynamic_island_width">Kapselns bredd</string>
@@ -1931,4 +1931,21 @@
     <string name="poster_sound_stop_preview">Stoppa förhandsvisning</string>
     <string name="poster_sound_range">%1$s till %2$s</string>
     <string name="poster_fps_fallback">Den här enheten kunde inte koda med %1$d fps, så videon exporterades med %2$d fps.</string>
+    <string name="poster_best_part">Bästa delen</string>
+    <string name="poster_card_reset">Återställ kort</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">Söker efter låten…</string>
+    <string name="widget_large_label">Spelas nu 4×4</string>
+    <string name="widget_large_description">Vinylomslag, text och uppspelningskontroller, stor.</string>
+    <string name="ambient_display">Ambientdisplay</string>
+    <string name="ambient_display_subtitle">Dämpad klocka, omslag och text för låsskärmen, öppnas från den stora widgeten.</string>
 </resources>

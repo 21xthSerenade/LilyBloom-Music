@@ -1880,7 +1880,7 @@
     <string name="dynamic_island_notifications_subtitle">वैकल्पिक सूचना पहुँच से विस्तारित आइलैंड, किसी अन्य ऐप द्वारा सूचना भेजे जाने पर, अपने पिल आकार में वापस सिमट सकता है, ताकि दोनों आपस में न टकराएँ। इसके बिना भी सब कुछ काम करता है।</string>
     <string name="dynamic_island_accessibility_description">संगीत बजते समय कैमरे के ऊपर Dynamic Island संगीत कैप्सूल बनाता है, और कहीं और छूने पर उसे मोड़ देता है। यह आपकी स्क्रीन पर क्या है, यह नहीं पढ़ सकता।</string>
     <string name="dynamic_island_calibration">अंशांकन</string>
-    <string name="dynamic_island_calibration_subtitle">कैप्सूल को कैमरे के ऊपर संरेखित करें। एक स्पर्श 0.1 dp हटाता है; लंबा दबाव 1.0 dp हटाता है।</string>
+    <string name="dynamic_island_calibration_subtitle">कैप्सूल कैमरे पर स्वतः रखा जाता है। केवल सुधार के लिए उपयोग करें; टैप 0.1 dp, लंबा दबाव 1.0 dp।</string>
     <string name="dynamic_island_offset_x">क्षैतिज विस्थापन</string>
     <string name="dynamic_island_offset_y">ऊर्ध्वाधर विस्थापन</string>
     <string name="dynamic_island_width">कैप्सूल की चौड़ाई</string>
@@ -2066,4 +2066,21 @@
     <string name="poster_sound_stop_preview">झलक रोकें</string>
     <string name="poster_sound_range">%1$s से %2$s</string>
     <string name="poster_fps_fallback">यह डिवाइस %1$d fps पर एन्कोड नहीं कर सका, इसलिए वीडियो %2$d fps पर निर्यात किया गया।</string>
+    <string name="poster_best_part">सबसे अच्छा भाग</string>
+    <string name="poster_card_reset">कार्ड रीसेट करें</string>
+    <string name="lyric_video_card_frost">Frost</string>
+    <string name="lyric_video_card_smoke">Smoke</string>
+    <string name="lyric_video_card_porcelain">Porcelain</string>
+    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_mono">Mono artwork</string>
+    <string name="lyric_video_background_porcelain">Porcelain</string>
+    <string name="lyric_video_effect_underline">Underline</string>
+    <string name="lyric_video_effect_highlight">Highlight</string>
+    <string name="lyric_video_effect_rise">Rise</string>
+    <string name="lyric_video_effect_spotlight">Spotlight</string>
+    <string name="identify_song_searching">गाना खोजा जा रहा है…</string>
+    <string name="widget_large_label">अभी चल रहा है 4×4</string>
+    <string name="widget_large_description">विनाइल कवर, गीत और प्लेबैक नियंत्रण, बड़ा।</string>
+    <string name="ambient_display">एम्बिएंट डिस्प्ले</string>
+    <string name="ambient_display_subtitle">लॉक स्क्रीन के लिए मंद घड़ी, कवर और गीत, बड़े विजेट से खुलता है।</string>
 </resources>
