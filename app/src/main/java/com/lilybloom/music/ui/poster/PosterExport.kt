@@ -49,8 +49,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /**
- * Getting a finished poster out of the app: a still image, a moving photo
- * (animated GIF), or a video with the song on it. The video path follows the
+ * Getting a finished poster out of the app: a still image, a motion photo
+ * (a JPEG still with the rendered MP4 appended, described by XMP), an
+ * animated GIF, or a video with the song on it. The video path follows the
  * lyrics share's Media3 Transformer pattern: a base sequence (the user's
  * video, or the poster's background held still), the cards and person drawn
  * over every frame by a [BitmapOverlay], and the song's audio clipped to the
@@ -69,6 +70,11 @@ internal data class PosterExportResult(
      * export fell back; the editor says so instead of hiding it.
      */
     val frameRateUsed: Int = 0,
+    /**
+     * True for a motion photo, so the gallery save keeps the MP filename
+     * pattern readers look for and the JPEG type galleries index.
+     */
+    val motionPhoto: Boolean = false,
 )
 
 private const val SHARE_FOLDER = "shared"
@@ -91,12 +97,13 @@ internal suspend fun exportPosterImage(
 }
 
 /**
- * The moving photo: an animated GIF of the poster's own animation. GIF is
- * what every gallery and chat app plays inline; it is capped at a 540 short
- * side and 12 frames a second because that is what the format carries well,
+ * The animated GIF of the poster's own animation. GIF is what every
+ * gallery and chat app plays inline; it is capped at a 540 short side
+ * and 12 frames a second because that is what the format carries well,
  * and the export says so by its size rather than pretending otherwise.
+ * The motion photo choice beside it carries the full quality video.
  */
-internal suspend fun exportPosterMoving(
+internal suspend fun exportPosterGif(
     context: Context,
     renderer: PosterRenderer,
     ratio: PosterRatio,
@@ -315,6 +322,172 @@ internal suspend fun exportPosterVideo(
     return null
 }
 
+/**
+ * The poster as a motion photo, in the Android Motion Photo format 1.0:
+ * the video is rendered first by the same path the plain video export
+ * uses, then wrapped behind a JPEG still of the poster's first frame.
+ * The still carries Camera and Container XMP naming the presentation
+ * timestamp of the frame it matches and the exact byte length of the
+ * appended MP4, and the file keeps the MP filename pattern, so a
+ * gallery that knows the format plays the motion on a long press while
+ * every other viewer simply shows the still. Duration, frame rate,
+ * quality and the song are the user's choices, exactly as for video;
+ * nothing here caps them.
+ *
+ * [stillRenderer] draws the JPEG: over the user's own video that is the
+ * scene with the video's first frame as its backdrop, while
+ * [videoRenderer] draws the moving overlay. Without a user video both
+ * are the same renderer.
+ */
+internal suspend fun exportPosterMotionPhoto(
+    context: Context,
+    stillRenderer: PosterRenderer,
+    videoRenderer: PosterRenderer,
+    ratio: PosterRatio,
+    shortSide: Int,
+    durationSeconds: Int,
+    frameRate: Int,
+    userVideo: Uri?,
+    userVideoDurationMs: Long,
+    song: Song?,
+    silent: Boolean,
+    audioStartMs: Long,
+    onProgress: (Int) -> Unit,
+): PosterExportResult? {
+    // The video first, through the plain video export whole: user clip
+    // behind the cards, song or silence, frame rate step-down and all.
+    // Its progress is mapped onto most of the bar; the wrap is quick.
+    val video = exportPosterVideo(
+        context = context,
+        renderer = videoRenderer,
+        ratio = ratio,
+        shortSide = shortSide,
+        durationSeconds = durationSeconds,
+        frameRate = frameRate,
+        userVideo = userVideo,
+        userVideoDurationMs = userVideoDurationMs,
+        song = song,
+        silent = silent,
+        audioStartMs = audioStartMs,
+    ) { progress -> onProgress((progress * 92) / 100) } ?: return null
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            val (width, height) = ratio.size(shortSide)
+            // The still is the poster's first frame, the very frame the
+            // video opens on, so its presentation timestamp is zero.
+            val still = stillRenderer.render(width, height, timeSeconds = 0f)
+            val jpeg = ByteArrayOutputStream().use { sink ->
+                check(still.compress(Bitmap.CompressFormat.JPEG, 95, sink)) {
+                    "jpeg encode failed"
+                }
+                sink.toByteArray()
+            }
+            val mp4 = video.file.readBytes()
+            check(mp4.isNotEmpty()) { "empty video" }
+            val wrapped = wrapMotionPhoto(jpeg, mp4, presentationTimestampUs = 0L)
+            val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
+            val file = File(folder, "poster.MP.jpg")
+            file.writeBytes(wrapped)
+            // The plain MP4 was only the motion photo's moving half;
+            // it does not linger as a second export beside it.
+            runCatching { video.file.delete() }
+            onProgress(100)
+            PosterExportResult(
+                file = file,
+                mimeType = "image/jpeg",
+                audioIncluded = video.audioIncluded,
+                frameRateUsed = video.frameRateUsed,
+                motionPhoto = true,
+            )
+        }.getOrNull()
+    }
+}
+
+/**
+ * The Motion Photo XMP packet for a video of [videoLength] bytes whose
+ * still matches the frame at [presentationTimestampUs]. Camera metadata
+ * marks the file as a motion photo at format version 1; the container
+ * directory lists the primary JPEG first with length zero (its length
+ * is read from the JPEG itself) and the MP4 second with its exact byte
+ * length, tightly packed behind the still with no padding. Namespace
+ * URIs are the specification's; the GCamera prefix is the form Google
+ * Camera writes and gallery readers look for.
+ */
+internal fun motionPhotoXmp(videoLength: Long, presentationTimestampUs: Long): String =
+    """<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="LilyBloom Music">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:GCamera="http://ns.google.com/photos/1.0/camera/"
+    xmlns:Container="http://ns.google.com/photos/1.0/container/"
+    xmlns:Item="http://ns.google.com/photos/1.0/container/item/"
+    GCamera:MotionPhoto="1"
+    GCamera:MotionPhotoVersion="1"
+    GCamera:MotionPhotoPresentationTimestampUs="$presentationTimestampUs">
+   <Container:Directory>
+    <rdf:Seq>
+     <rdf:li rdf:parseType="Resource">
+      <Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0" Item:Padding="0"/>
+     </rdf:li>
+     <rdf:li rdf:parseType="Resource">
+      <Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="$videoLength" Item:Padding="0"/>
+     </rdf:li>
+    </rdf:Seq>
+   </Container:Directory>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>"""
+
+/**
+ * [jpeg] and [mp4] as one motion photo file: the XMP packet inserted as
+ * an APP1 segment immediately after the JPEG start-of-image marker,
+ * then the MP4 appended directly behind the JPEG end-of-image marker
+ * with nothing between them, exactly as the container directory
+ * describes. Anything trailing the JPEG's end marker is dropped, so
+ * the declared video length and the file size always agree.
+ */
+internal fun wrapMotionPhoto(
+    jpeg: ByteArray,
+    mp4: ByteArray,
+    presentationTimestampUs: Long,
+): ByteArray {
+    require(jpeg.size > 4) { "jpeg too small" }
+    require(mp4.isNotEmpty()) { "mp4 empty" }
+    require(
+        jpeg[0] == 0xFF.toByte() && jpeg[1] == 0xD8.toByte(),
+    ) { "not a jpeg" }
+    // The end-of-image marker: the last FF D9 in the file. Entropy data
+    // stuffs a zero after every FF, so no earlier pair can be mistaken
+    // for it inside the scan.
+    var eoi = -1
+    for (i in jpeg.size - 2 downTo 2) {
+        if (jpeg[i] == 0xFF.toByte() && jpeg[i + 1] == 0xD9.toByte()) {
+            eoi = i
+            break
+        }
+    }
+    require(eoi > 0) { "jpeg has no end marker" }
+    val stillLength = eoi + 2
+    val xmp = motionPhotoXmp(mp4.size.toLong(), presentationTimestampUs)
+        .toByteArray(Charsets.UTF_8)
+    val identifier = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.US_ASCII)
+    // Segment length counts its own two bytes and must fit a JPEG APP1.
+    val segmentLength = 2 + identifier.size + xmp.size
+    require(segmentLength <= 0xFFFF) { "xmp too large for one APP1 segment" }
+    val out = ByteArrayOutputStream(stillLength + segmentLength + 2 + mp4.size)
+    out.write(jpeg, 0, 2)
+    out.write(0xFF)
+    out.write(0xE1)
+    out.write((segmentLength shr 8) and 0xFF)
+    out.write(segmentLength and 0xFF)
+    out.write(identifier)
+    out.write(xmp)
+    out.write(jpeg, 2, stillLength - 2)
+    out.write(mp4)
+    return out.toByteArray()
+}
+
 /** The cards and person over every frame, on the video's own clock. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class PosterOverlay(
@@ -484,9 +657,14 @@ internal suspend fun savePosterToGallery(
         val extension = when (result.mimeType) {
             "image/gif" -> "gif"
             "video/mp4" -> "mp4"
+            "image/jpeg" -> "jpg"
             else -> "png"
         }
-        val name = "lilybloom-poster-${label.replace(' ', '-').lowercase(Locale.ROOT)}.$extension"
+        // A motion photo keeps the MP filename pattern the format
+        // specification asks writers for; readers may ignore the
+        // appended video when the name does not carry it.
+        val stem = "lilybloom-poster-${label.replace(' ', '-').lowercase(Locale.ROOT)}"
+        val name = if (result.motionPhoto) "${stem}MP.$extension" else "$stem.$extension"
         val collection = if (isVideo) {
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         } else {

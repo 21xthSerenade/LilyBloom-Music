@@ -102,6 +102,14 @@ internal class PosterRenderer(
     private var personScaled: Bitmap? = null
     private var personScaledFor: Bitmap? = null
     private var personScaledHeight: Int = -1
+    // The subject blended into the background, held against the cut-out
+    // it was made from, the blend amount in twentieths and the tint it
+    // borrowed: feathering walks every pixel, so it runs once per
+    // choice, never per preview frame.
+    private var personBlended: Bitmap? = null
+    private var personBlendedFor: Bitmap? = null
+    private var personBlendedAmount: Int = -1
+    private var personBlendedTint: Int = 0
     // Seeded effect layouts, rolled once per design instead of re-rolled
     // from a fresh Random on every frame.
     private var sparkleSeed: Long = Long.MIN_VALUE
@@ -779,6 +787,12 @@ internal class PosterRenderer(
                     isDither = true
                 },
             )
+            // The card's animated finish over its face, inside the same
+            // placement and 3D projection and on the same clock, so the
+            // preview, still, GIF, motion photo and video all carry the
+            // identical effect at the identical moment. It is never part
+            // of the cached face: the face stands still, the finish moves.
+            drawCardEffect(canvas, frame, index, timeSeconds)
             canvas.restore()
         }
     }
@@ -829,7 +843,7 @@ internal class PosterRenderer(
     private fun cardFace(index: Int, frame: CardFrame): Bitmap {
         val song = scene.songs[index]
         val transform = scene.cardTransforms[song.videoId] ?: PosterCardTransform()
-        val style = transform.style ?: scene.design.cardStyle
+        val style = transform.resolvedStyle(scene.design)
         val bucketW = ((frame.width / 4f).roundToInt() * 4).coerceAtLeast(4)
         val bucketH = ((frame.height / 4f).roundToInt() * 4).coerceAtLeast(4)
         val sleeve = artwork[song.videoId]
@@ -861,7 +875,8 @@ internal class PosterRenderer(
         val radius = cardW * 0.075f
         val rect = RectF(0f, 0f, cardW, cardH)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val style = scene.cardTransforms[song.videoId]?.style ?: scene.design.cardStyle
+        val style = (scene.cardTransforms[song.videoId] ?: PosterCardTransform())
+            .resolvedStyle(scene.design)
         val tilt3d = scene.cardTransforms[song.videoId]?.tilt3d ?: 0f
         // The card's thickness, peeking out on the side turning away, so a
         // turned card reads as a slab floating over the poster.
@@ -1065,6 +1080,362 @@ internal class PosterRenderer(
         drawSkip(canvas, cardW * 0.70f, controlsY, cardW * 0.052f, forward = true)
     }
 
+    /**
+     * One card's animated finish over its face, clipped to the card's
+     * own rounded shape and driven by [timeSeconds] at the card's own
+     * intensity and speed. Every card in the deck runs a little out of
+     * step with its neighbours, so the fan never pulses as one. At
+     * speed zero the finish holds still at its resting pose; the still
+     * image, GIF, motion photo and video read the same clock the
+     * preview does, so the file matches the screen frame for frame.
+     */
+    private fun drawCardEffect(
+        canvas: Canvas,
+        frame: CardFrame,
+        index: Int,
+        timeSeconds: Float,
+    ) {
+        val transform = scene.cardTransforms[frame.videoId] ?: PosterCardTransform()
+        val effect = transform.resolvedEffect(scene.design)
+        if (effect == PosterCardEffect.NONE) return
+        val intensity = transform.resolvedEffectIntensity(scene.design)
+        if (intensity <= 0f) return
+        val speed = transform.resolvedEffectSpeed(scene.design)
+        val cardW = frame.width
+        val cardH = frame.height
+        val radius = cardW * 0.075f
+        val rect = RectF(0f, 0f, cardW, cardH)
+        // The card's own moment: neighbours offset, speed scales time.
+        val t = timeSeconds * speed + index * 0.83f
+        canvas.save()
+        val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+        canvas.clipPath(clip)
+        when (effect) {
+            PosterCardEffect.NONE -> Unit
+            PosterCardEffect.GLASS_SHINE -> drawGlassShine(canvas, cardW, cardH, t, intensity)
+            PosterCardEffect.BUBBLES -> drawCardBubbles(canvas, cardW, cardH, t, intensity, index)
+            PosterCardEffect.HOLOGRAM -> drawHologram(canvas, cardW, cardH, t, intensity)
+            PosterCardEffect.RIM -> drawRimLight(canvas, rect, radius, cardW, t, intensity)
+            PosterCardEffect.MATTE -> drawMatte(canvas, rect, radius, cardW, cardH, intensity)
+        }
+        canvas.restore()
+        // The rim's outer glow lives outside the clip, around the edge.
+        if (effect == PosterCardEffect.RIM) {
+            drawRimGlow(canvas, rect, radius, cardW, t, intensity)
+        }
+    }
+
+    /**
+     * A band of light looping diagonally across the card, bright at its
+     * heart and feathered at both edges, with a thinner companion band
+     * behind it: liquid glass catching the light as it floats.
+     */
+    private fun drawGlassShine(
+        canvas: Canvas,
+        cardW: Float,
+        cardH: Float,
+        t: Float,
+        intensity: Float,
+    ) {
+        // One sweep every 3.2 seconds at speed one, resting off-card
+        // for the last stretch of the loop so the shine breathes. The
+        // loop starts a third in, so the still image and the motion
+        // photo's key frame already carry the shine on the card.
+        val phase = ((t / 3.2f + 0.35f) % 1f + 1f) % 1f
+        val travel = -0.55f + phase * 2.1f
+        val centerX = cardW * travel
+        val band = cardW * 0.34f
+        val peak = (120 * intensity).roundToInt().coerceIn(0, 255)
+        canvas.save()
+        canvas.rotate(-16f, cardW / 2f, cardH / 2f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                centerX - band, 0f, centerX + band, 0f,
+                intArrayOf(
+                    0x00FFFFFF,
+                    ColorUtils.setAlphaComponent(Color.WHITE, peak / 3),
+                    ColorUtils.setAlphaComponent(Color.WHITE, peak),
+                    ColorUtils.setAlphaComponent(Color.WHITE, peak / 3),
+                    0x00FFFFFF,
+                ),
+                floatArrayOf(0f, 0.34f, 0.5f, 0.66f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(centerX - band, -cardH * 0.35f, centerX + band, cardH * 1.35f, paint)
+        val thinBand = cardW * 0.07f
+        val thinX = centerX + band * 1.25f
+        paint.shader = LinearGradient(
+            thinX - thinBand, 0f, thinX + thinBand, 0f,
+            intArrayOf(
+                0x00FFFFFF,
+                ColorUtils.setAlphaComponent(Color.WHITE, peak / 2),
+                0x00FFFFFF,
+            ),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(thinX - thinBand, -cardH * 0.35f, thinX + thinBand, cardH * 1.35f, paint)
+        canvas.restore()
+    }
+
+    /**
+     * Soft bubbles rising inside the card and looping back to the foot,
+     * each with a bright rim and a small highlight. Layout is a hash of
+     * the bubble's number, so no list is built or held per frame and
+     * every export frame places them exactly where the preview did.
+     */
+    private fun drawCardBubbles(
+        canvas: Canvas,
+        cardW: Float,
+        cardH: Float,
+        t: Float,
+        intensity: Float,
+        index: Int,
+    ) {
+        val count = (10 + 14 * intensity).roundToInt()
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        for (i in 0 until count) {
+            // Deterministic pseudo-random shares from the bubble number.
+            val seedA = fract(sin((i * 127.1f + index * 311.7f)) * 43758.547f)
+            val seedB = fract(sin((i * 269.5f + index * 183.3f)) * 28001.838f)
+            val seedC = fract(sin((i * 113.5f + index * 271.9f)) * 12543.123f)
+            val radius = cardW * (0.016f + seedC * 0.042f)
+            val riseRate = 0.05f + seedB * 0.075f
+            val yShare = 1f - fract(seedA + t * riseRate)
+            val wobble = sin(t * (1.1f + seedB) + i * 1.7f) * cardW * 0.012f
+            val x = cardW * (0.08f + seedB * 0.84f) + wobble
+            val y = cardH * yShare
+            // Bubbles fade in at the foot and out at the top of the loop.
+            val fade = sin(yShare * PI.toFloat()).coerceIn(0f, 1f)
+            val alpha = ((36 + 90 * seedC) * intensity * fade).roundToInt()
+                .coerceIn(0, 255)
+            if (alpha <= 0) continue
+            fill.shader = RadialGradient(
+                x - radius * 0.35f, y - radius * 0.35f, radius * 1.25f,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(Color.WHITE, alpha / 2),
+                    ColorUtils.setAlphaComponent(accent, alpha / 3),
+                    ColorUtils.setAlphaComponent(Color.WHITE, 0),
+                ),
+                floatArrayOf(0f, 0.72f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(x, y, radius, fill)
+            rim.color = ColorUtils.setAlphaComponent(Color.WHITE, alpha)
+            rim.strokeWidth = (cardW * 0.0035f).coerceAtLeast(1f)
+            canvas.drawCircle(x, y, radius, rim)
+            fill.shader = null
+            fill.color = ColorUtils.setAlphaComponent(Color.WHITE, (alpha * 1.4f).roundToInt().coerceIn(0, 255))
+            canvas.drawCircle(
+                x - radius * 0.38f, y - radius * 0.42f,
+                (radius * 0.20f).coerceAtLeast(1f), fill,
+            )
+        }
+    }
+
+    /**
+     * Iridescent foil: a rainbow wash whose hues travel with time under
+     * fine diagonal lines that drift the other way, the way a
+     * holographic card turns in the hand. Kept translucent so the
+     * sleeve and type stay legible under the foil.
+     */
+    private fun drawHologram(
+        canvas: Canvas,
+        cardW: Float,
+        cardH: Float,
+        t: Float,
+        intensity: Float,
+    ) {
+        val alpha = (64 * intensity).roundToInt().coerceIn(0, 255)
+        val hueBase = (t * 36f) % 360f
+        val colours = IntArray(6) { step ->
+            val hsl = floatArrayOf((hueBase + step * 60f) % 360f, 0.85f, 0.68f)
+            ColorUtils.setAlphaComponent(ColorUtils.HSLToColor(hsl), alpha)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                // The wash sways rather than jumps, so the foil never
+                // pops back to its start mid-loop.
+                -cardW * 0.4f + (0.5f + 0.5f * sin(t * 0.35f)) * cardW * 0.8f, 0f,
+                cardW * 1.2f, cardH,
+                colours,
+                floatArrayOf(0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, cardW, cardH, paint)
+        // Fine foil lines drifting against the wash.
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.setAlphaComponent(
+                Color.WHITE, (34 * intensity).roundToInt().coerceIn(0, 255),
+            )
+            strokeWidth = (cardW * 0.004f).coerceAtLeast(1f)
+        }
+        val spacing = cardW * 0.09f
+        val drift = (t * cardW * 0.03f) % spacing
+        var x = -cardH * 0.5f + drift
+        while (x < cardW + cardH * 0.5f) {
+            canvas.drawLine(x, cardH, x + cardH * 0.5f, 0f, linePaint)
+            x += spacing
+        }
+        // A soft specular streak so the foil still reads as a surface.
+        val streakX = cardW * (0.5f + 0.34f * sin(t * 0.7f))
+        val streak = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                streakX - cardW * 0.22f, 0f, streakX + cardW * 0.22f, 0f,
+                intArrayOf(
+                    0x00FFFFFF,
+                    ColorUtils.setAlphaComponent(
+                        Color.WHITE, (52 * intensity).roundToInt().coerceIn(0, 255),
+                    ),
+                    0x00FFFFFF,
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, cardW, cardH, streak)
+    }
+
+    /** The bright inner rim: accent light running around the edge. */
+    private fun drawRimLight(
+        canvas: Canvas,
+        rect: RectF,
+        radius: Float,
+        cardW: Float,
+        t: Float,
+        intensity: Float,
+    ) {
+        val pulse = 0.78f + 0.22f * sin(t * 1.9f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            shader = LinearGradient(
+                0f, 0f, rect.width(), rect.height(),
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(
+                        Color.WHITE, (200 * intensity * pulse).roundToInt().coerceIn(0, 255),
+                    ),
+                    ColorUtils.setAlphaComponent(
+                        accent, (170 * intensity * pulse).roundToInt().coerceIn(0, 255),
+                    ),
+                    ColorUtils.setAlphaComponent(
+                        Color.WHITE, (90 * intensity * pulse).roundToInt().coerceIn(0, 255),
+                    ),
+                    ColorUtils.setAlphaComponent(
+                        accent, (190 * intensity * pulse).roundToInt().coerceIn(0, 255),
+                    ),
+                ),
+                floatArrayOf(0f, 0.38f, 0.68f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        val inset = cardW * 0.008f
+        paint.strokeWidth = (cardW * 0.010f).coerceAtLeast(1.5f)
+        canvas.drawRoundRect(
+            RectF(inset, inset, rect.width() - inset, rect.height() - inset),
+            radius - inset, radius - inset, paint,
+        )
+        val innerInset = cardW * 0.026f
+        paint.strokeWidth = (cardW * 0.004f).coerceAtLeast(1f)
+        canvas.drawRoundRect(
+            RectF(innerInset, innerInset, rect.width() - innerInset, rect.height() - innerInset),
+            radius - innerInset, radius - innerInset, paint,
+        )
+    }
+
+    /** The rim's outer glow, feathered layers hugging the silhouette. */
+    private fun drawRimGlow(
+        canvas: Canvas,
+        rect: RectF,
+        radius: Float,
+        cardW: Float,
+        t: Float,
+        intensity: Float,
+    ) {
+        val pulse = 0.78f + 0.22f * sin(t * 1.9f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val layers = listOf(0.030f to 26, 0.020f to 44, 0.011f to 74)
+        for ((grow, alpha) in layers) {
+            val expand = cardW * grow
+            paint.color = ColorUtils.setAlphaComponent(
+                accent, (alpha * intensity * pulse).roundToInt().coerceIn(0, 255),
+            )
+            paint.strokeWidth = (cardW * 0.012f).coerceAtLeast(1.5f)
+            canvas.drawRoundRect(
+                RectF(-expand, -expand, rect.width() + expand, rect.height() + expand),
+                radius + expand, radius + expand, paint,
+            )
+        }
+    }
+
+    /**
+     * A matte laminate over the whole card: a flat soft veil that takes
+     * the gloss down, a gentle inner shadow at the edges and no shine
+     * anywhere, the way a matte print holds light instead of throwing
+     * it back. Still on the clock only through its intensity.
+     */
+    private fun drawMatte(
+        canvas: Canvas,
+        rect: RectF,
+        radius: Float,
+        cardW: Float,
+        cardH: Float,
+        intensity: Float,
+    ) {
+        val veil = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, cardW * 0.3f, cardH,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(
+                        0xFFF2EDE4.toInt(),
+                        (52 * intensity).roundToInt().coerceIn(0, 255),
+                    ),
+                    ColorUtils.setAlphaComponent(
+                        0xFFD8D2C8.toInt(),
+                        (30 * intensity).roundToInt().coerceIn(0, 255),
+                    ),
+                    ColorUtils.setAlphaComponent(
+                        0xFF8E8A84.toInt(),
+                        (44 * intensity).roundToInt().coerceIn(0, 255),
+                    ),
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(rect, radius, radius, veil)
+        // Soft inner shadow so the matte surface sits into the poster.
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = ColorUtils.setAlphaComponent(
+                Color.BLACK, (58 * intensity).roundToInt().coerceIn(0, 255),
+            )
+            strokeWidth = (cardW * 0.020f).coerceAtLeast(2f)
+        }
+        val inset = cardW * 0.010f
+        canvas.drawRoundRect(
+            RectF(inset, inset, cardW - inset, cardH - inset),
+            radius - inset, radius - inset, edge,
+        )
+        val topLight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = ColorUtils.setAlphaComponent(
+                Color.WHITE, (36 * intensity).roundToInt().coerceIn(0, 255),
+            )
+            strokeWidth = (cardW * 0.004f).coerceAtLeast(1f)
+        }
+        val topInset = cardW * 0.024f
+        canvas.drawRoundRect(
+            RectF(topInset, topInset, cardW - topInset, cardH - topInset),
+            radius - topInset, radius - topInset, topLight,
+        )
+    }
+
+    /** The fractional part, always in 0 to 1, for hash layouts. */
+    private fun fract(value: Float): Float = value - kotlin.math.floor(value)
+
     /** A skip glyph: a bar and a triangle pointing the way it skips. */
     private fun drawSkip(canvas: Canvas, centerX: Float, centerY: Float, size: Float, forward: Boolean) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt() }
@@ -1171,7 +1542,41 @@ internal class PosterRenderer(
     private fun drawPerson(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
         val frame = personFrame(w, h) ?: return
         val centerX = frame.centerX()
-        // A soft pool of shadow where they meet the foot of the poster.
+        // The optional subject blend: off, the crisp cut-out stands as
+        // it always has; on, the feathered, light-matched copy stands
+        // in the same frame over a soft halo of the background's own
+        // colour, so the subject belongs to the scene behind them,
+        // custom background included. Cards behind and in front of the
+        // subject keep their layer order either way.
+        val blendAmount = if (scene.design.subjectBlend) {
+            scene.design.subjectBlendAmount.coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val source = if (blendAmount > 0f) blendedPerson(person, blendAmount) else person
+        if (blendAmount > 0f) {
+            val haloAlpha = (70 * blendAmount).roundToInt().coerceIn(0, 255)
+            val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    centerX, frame.centerY(), frame.width() * 0.72f,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(accent, haloAlpha),
+                        ColorUtils.setAlphaComponent(accent, 0),
+                    ),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawOval(
+                RectF(
+                    centerX - frame.width() * 0.72f, frame.top - frame.height() * 0.06f,
+                    centerX + frame.width() * 0.72f, frame.bottom + frame.height() * 0.04f,
+                ),
+                halo,
+            )
+        }
+        // A soft pool of shadow where they meet the foot of the poster,
+        // softer still while the subject is blended into the scene.
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 centerX, h * 0.985f, frame.width() * 0.42f,
@@ -1190,21 +1595,21 @@ internal class PosterRenderer(
         // more than the cards. The export frame is taller, so its copy
         // is made at its own height and the file keeps its detail.
         val targetHeight = ((frame.height() / 64f).roundToInt() * 64)
-            .coerceIn(64, person.height)
-        val shown = if (targetHeight >= person.height) {
-            person
+            .coerceIn(64, source.height)
+        val shown = if (targetHeight >= source.height) {
+            source
         } else {
             val cached = personScaled
-            if (cached != null && personScaledFor === person &&
+            if (cached != null && personScaledFor === source &&
                 personScaledHeight == targetHeight
             ) {
                 cached
             } else {
-                val scaledW = (person.width.toFloat() * targetHeight / person.height)
+                val scaledW = (source.width.toFloat() * targetHeight / source.height)
                     .roundToInt().coerceAtLeast(1)
-                Bitmap.createScaledBitmap(person, scaledW, targetHeight, true).also {
+                Bitmap.createScaledBitmap(source, scaledW, targetHeight, true).also {
                     personScaled = it
-                    personScaledFor = person
+                    personScaledFor = source
                     personScaledHeight = targetHeight
                 }
             }
@@ -1213,6 +1618,28 @@ internal class PosterRenderer(
             shown, null, frame,
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { isDither = true },
         )
+    }
+
+    /**
+     * The blended subject, made once per cut-out, amount step and tint
+     * and held for every frame after. The amount is quantised to
+     * twentieths so dragging its slider re-feathers in steps the eye
+     * cannot tell apart instead of on every tick.
+     */
+    private fun blendedPerson(person: Bitmap, amount: Float): Bitmap {
+        val step = (amount * 20f).roundToInt()
+        val cached = personBlended
+        if (cached != null && personBlendedFor === person &&
+            personBlendedAmount == step && personBlendedTint == accent
+        ) {
+            return cached
+        }
+        val blended = blendSubjectIntoBackground(person, step / 20f, accent)
+        personBlended = blended
+        personBlendedFor = person
+        personBlendedAmount = step
+        personBlendedTint = accent
+        return blended
     }
 
     private fun drawGlow(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {

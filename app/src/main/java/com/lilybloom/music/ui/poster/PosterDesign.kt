@@ -60,6 +60,19 @@ internal enum class PosterBackground {
 /** One finishing treatment over the whole poster. */
 internal enum class PosterEffect { NONE, GRAIN, VIGNETTE, GLOW, SPARKLES, SHIMMER, BOKEH }
 
+/**
+ * One animated finish on a song card itself, drawn by the renderer over
+ * the card's face on the poster's own clock. The same drawing backs the
+ * preview, the still image, the GIF, the motion photo and the video, so
+ * an effect can never look one way on screen and another in the file.
+ * [GLASS_SHINE] is a band of light looping across the card, [BUBBLES]
+ * rises inside it, [HOLOGRAM] is iridescent foil shifting hue,
+ * [RIM] lights the card's edge, and [MATTE] lays a flat matte finish
+ * over the gloss. Intensity and speed ride beside the choice, on the
+ * design as the shared default and on a card as its own override.
+ */
+internal enum class PosterCardEffect { NONE, GLASS_SHINE, BUBBLES, HOLOGRAM, RIM, MATTE }
+
 /** On-device quality enhancement for the user's photo. */
 internal enum class PosterEnhance { OFF, SHARP, HD }
 
@@ -77,8 +90,14 @@ internal enum class PosterFont {
     IMPORTED,
 }
 
-/** What the export button produces. */
-internal enum class PosterExportKind { IMAGE, MOVING, VIDEO }
+/**
+ * What the export button produces. [MOTION] is a motion photo: a JPEG
+ * still with the rendered MP4 appended and described by XMP, the format
+ * Android galleries play on a long press. [GIF] is the animated GIF the
+ * moving photo choice used to be; both stay on offer beside the still
+ * image and the plain video.
+ */
+internal enum class PosterExportKind { IMAGE, MOTION, GIF, VIDEO }
 
 /**
  * Where the user dragged one card away from its rolled place: offsets as
@@ -99,7 +118,100 @@ internal data class PosterCardTransform(
     val frontOfPhoto: Boolean = false,
     /** This card's own surface, or null to follow the poster's card style. */
     val style: PosterCardStyle? = null,
+    /** This card's own finish, or null to follow the poster's card effect. */
+    val effect: PosterCardEffect? = null,
+    /** This card's own effect strength, 0 to 1, or null to follow the poster. */
+    val effectIntensity: Float? = null,
+    /** This card's own effect speed multiplier, or null to follow the poster. */
+    val effectSpeed: Float? = null,
 )
+
+/** The surface this card actually wears: its override, else the poster's. */
+internal fun PosterCardTransform.resolvedStyle(design: PosterDesign): PosterCardStyle =
+    style ?: design.cardStyle
+
+/** The finish this card actually wears: its override, else the poster's. */
+internal fun PosterCardTransform.resolvedEffect(design: PosterDesign): PosterCardEffect =
+    effect ?: design.cardEffect
+
+/** The effect strength this card actually uses, held to 0 to 1. */
+internal fun PosterCardTransform.resolvedEffectIntensity(design: PosterDesign): Float =
+    (effectIntensity ?: design.cardEffectIntensity).coerceIn(0f, 1f)
+
+/** The effect speed this card actually uses, held to a sane multiplier. */
+internal fun PosterCardTransform.resolvedEffectSpeed(design: PosterDesign): Float =
+    (effectSpeed ?: design.cardEffectSpeed).coerceIn(0f, 3f)
+
+/**
+ * Bulk apply to every card: the shared style and effect become the
+ * poster's defaults. A card carrying its own override keeps it exactly
+ * as set, because the transforms are not touched at all; only cards
+ * following the shared look change. That preservation is the point of
+ * the split between the design default and the per-card override.
+ */
+internal fun applyCardLookToAll(
+    design: PosterDesign,
+    style: PosterCardStyle,
+    effect: PosterCardEffect,
+    effectIntensity: Float,
+    effectSpeed: Float,
+): PosterDesign = design.copy(
+    cardStyle = style,
+    cardEffect = effect,
+    cardEffectIntensity = effectIntensity.coerceIn(0f, 1f),
+    cardEffectSpeed = effectSpeed.coerceIn(0f, 3f),
+)
+
+/**
+ * Bulk apply to the selected cards only: each selected card gains the
+ * look as its own explicit override, with its position, size, angles
+ * and layer in front of or behind the subject preserved whole. Cards
+ * outside the selection, and their overrides, are untouched.
+ */
+internal fun applyCardLookToCards(
+    transforms: Map<String, PosterCardTransform>,
+    videoIds: Collection<String>,
+    style: PosterCardStyle,
+    effect: PosterCardEffect,
+    effectIntensity: Float,
+    effectSpeed: Float,
+): Map<String, PosterCardTransform> {
+    if (videoIds.isEmpty()) return transforms
+    val next = transforms.toMutableMap()
+    for (videoId in videoIds) {
+        next[videoId] = (next[videoId] ?: PosterCardTransform()).copy(
+            style = style,
+            effect = effect,
+            effectIntensity = effectIntensity.coerceIn(0f, 1f),
+            effectSpeed = effectSpeed.coerceIn(0f, 3f),
+        )
+    }
+    return next
+}
+
+/**
+ * Drops the look overrides on [videoIds] so those cards follow the
+ * shared style and effect again. Placement and layer stay as dragged;
+ * only the surface and finish return to the poster's defaults.
+ */
+internal fun clearCardLookOverrides(
+    transforms: Map<String, PosterCardTransform>,
+    videoIds: Collection<String>,
+): Map<String, PosterCardTransform> {
+    if (videoIds.isEmpty()) return transforms
+    val next = transforms.toMutableMap()
+    for (videoId in videoIds) {
+        next[videoId]?.let { current ->
+            next[videoId] = current.copy(
+                style = null,
+                effect = null,
+                effectIntensity = null,
+                effectSpeed = null,
+            )
+        }
+    }
+    return next
+}
 
 /**
  * The arrangement the randomiser rolls and the tabs then adjust. [seed] drives
@@ -127,6 +239,21 @@ internal data class PosterDesign(
     val customGradientAngle: Float = 45f,
     /** Finishing effect strength, 0 (barely there) to 1 (full). */
     val effectIntensity: Float = 0.7f,
+    /** The shared card finish every card without its own override wears. */
+    val cardEffect: PosterCardEffect = PosterCardEffect.NONE,
+    /** Shared card effect strength, 0 (barely there) to 1 (full). */
+    val cardEffectIntensity: Float = 0.7f,
+    /** Shared card effect speed multiplier; 1 is the settled pace. */
+    val cardEffectSpeed: Float = 1f,
+    /**
+     * True when the cut-out subject is blended into the background:
+     * feathered edge and a touch of the background's own light, instead
+     * of the crisp cut. Off by default; the remove and restore background
+     * choices and any custom background work exactly as before either way.
+     */
+    val subjectBlend: Boolean = false,
+    /** How far the subject blend goes, 0 (a whisper) to 1 (full). */
+    val subjectBlendAmount: Float = 0.6f,
     /** The face card type is set in; the imported file rides on the scene. */
     val font: PosterFont = PosterFont.APP,
 ) {
