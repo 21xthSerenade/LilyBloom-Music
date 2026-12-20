@@ -1,0 +1,44 @@
+package com.lilybloom.music.lockscreen
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The ambient always-on display's switch, in its own preferences file the
+ * way the Dynamic Island keeps its own — nothing here needs a permission,
+ * and switching it off only hides the entry points (the large widget's
+ * ambient button) and stops [AmbientActivity] from opening. Playback, the
+ * lock-screen media card and the widgets are untouched either way: there
+ * is no gate on any of them.
+ *
+ * On by default: the display only ever appears when the listener asks for
+ * it from the widget, so the switch is there to remove the button, not to
+ * unlock the feature.
+ */
+object AmbientPreferences {
+
+    private const val PREFS_NAME = "lilybloom_ambient"
+    private const val KEY_ENABLED = "enabled"
+
+    private val _enabled = MutableStateFlow(true)
+
+    /** Observed by a settings toggle; read directly by the widget. */
+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    fun isEnabled(context: Context): Boolean {
+        val value = prefs(context).getBoolean(KEY_ENABLED, true)
+        _enabled.value = value
+        return value
+    }
+
+    fun setEnabled(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
+        _enabled.value = value
+    }
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}

@@ -44,11 +44,67 @@ internal data class MediaWidgetSnapshot(
     val canLike: Boolean = false,
     /** Whether shuffle is on. Drawn by the 4×1 widget's Shuffle. */
     val shuffleEnabled: Boolean = false,
+    /**
+     * The synced lyric line at the playhead, without the lock screen's "♪"
+     * prefix, or empty when there is none to show (no synced lyrics, a gap
+     * between lines, synced lyrics switched off, a car connected). The same
+     * line [PlaybackService][com.lilybloom.music.playback.PlaybackService]
+     * puts in the session subtitle, published here because a widget cannot
+     * read the session without starting the service.
+     */
+    val lyricLine: String = "",
+    /**
+     * Where the playhead was when this snapshot was published, and when that
+     * was on the elapsed-realtime clock. A widget extrapolates from the pair
+     * ([positionAt]) instead of being republished every second: the service
+     * only writes here when something a widget draws actually changes, and
+     * progress is the one thing that changes continuously.
+     */
+    val positionMs: Long = 0L,
+    val positionAtElapsedMs: Long = 0L,
+    /** The track's length, or 0 while the player doesn't know it yet. */
+    val durationMs: Long = 0L,
 ) {
     /** Whether there is a track to draw at all. */
     val hasTrack: Boolean get() = mediaId != null
 
+    /**
+     * The playhead at [elapsedMs] (elapsed realtime), extrapolated from the
+     * published position while playing and frozen at it while paused. Never
+     * past the end of the track when the length is known, so a widget left
+     * on screen after the queue ran out shows a finished bar, not one that
+     * keeps filling.
+     */
+    fun positionAt(elapsedMs: Long): Long {
+        val advanced = if (isPlaying && positionAtElapsedMs > 0L) {
+            positionMs + (elapsedMs - positionAtElapsedMs).coerceAtLeast(0L)
+        } else {
+            positionMs
+        }
+        return if (durationMs > 0L) advanced.coerceIn(0L, durationMs) else advanced.coerceAtLeast(0L)
+    }
+
+    /** Progress as a 0..[PROGRESS_MAX] fraction for a RemoteViews progress bar. */
+    fun progressAt(elapsedMs: Long): Int =
+        if (durationMs <= 0L) 0 else (positionAt(elapsedMs) * PROGRESS_MAX / durationMs).toInt()
+
     companion object {
+
+        /** The progress bar's range: fine enough that a second of a long track still moves it. */
+        const val PROGRESS_MAX = 1000
+
+        /** `m:ss`, or `h:mm:ss` past the hour — the player's own time format. */
+        fun formatTime(ms: Long): String {
+            val totalSeconds = (ms.coerceAtLeast(0L) / 1000L).toInt()
+            val seconds = totalSeconds % 60
+            val minutes = (totalSeconds / 60) % 60
+            val hours = totalSeconds / 3600
+            return if (hours > 0) {
+                "%d:%02d:%02d".format(hours, minutes, seconds)
+            } else {
+                "%d:%02d".format(minutes, seconds)
+            }
+        }
 
         val EMPTY = MediaWidgetSnapshot(
             mediaId = null,
@@ -72,6 +128,10 @@ internal data class MediaWidgetSnapshot(
                 .putBoolean(KEY_LIKED, snapshot.isLiked)
                 .putBoolean(KEY_CAN_LIKE, snapshot.canLike)
                 .putBoolean(KEY_SHUFFLE, snapshot.shuffleEnabled)
+                .putString(KEY_LYRIC, snapshot.lyricLine)
+                .putLong(KEY_POSITION, snapshot.positionMs)
+                .putLong(KEY_POSITION_AT, snapshot.positionAtElapsedMs)
+                .putLong(KEY_DURATION, snapshot.durationMs)
                 .apply()
         }
 
@@ -91,6 +151,10 @@ internal data class MediaWidgetSnapshot(
                     isLiked = prefs.getBoolean(KEY_LIKED, false),
                     canLike = prefs.getBoolean(KEY_CAN_LIKE, false),
                     shuffleEnabled = prefs.getBoolean(KEY_SHUFFLE, false),
+                    lyricLine = prefs.getString(KEY_LYRIC, "").orEmpty(),
+                    positionMs = prefs.getLong(KEY_POSITION, 0L),
+                    positionAtElapsedMs = prefs.getLong(KEY_POSITION_AT, 0L),
+                    durationMs = prefs.getLong(KEY_DURATION, 0L),
                 )
             }
             return EMPTY
@@ -110,5 +174,9 @@ internal data class MediaWidgetSnapshot(
         private const val KEY_LIKED = "liked"
         private const val KEY_CAN_LIKE = "can_like"
         private const val KEY_SHUFFLE = "shuffle"
+        private const val KEY_LYRIC = "lyric"
+        private const val KEY_POSITION = "position"
+        private const val KEY_POSITION_AT = "position_at"
+        private const val KEY_DURATION = "duration"
     }
 }

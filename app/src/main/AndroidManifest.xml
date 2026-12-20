@@ -695,7 +695,7 @@
         </provider>
 
         <!--
-          Home-screen widgets. Two providers so the picker lists a 2×2 and a 4×2,
+          Home-screen widgets. Three providers so the picker lists a 2×2, a 4×2 and a 4×4,
           both of which are the same widget resized — see MediaWidget.
 
           Not exported, which is correct for a widget provider despite the
@@ -727,6 +727,41 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_media_wide" />
         </receiver>
+
+        <!--
+          The 4×4 entry: the same widget at the size that takes the large
+          vinyl layout. The label is written out for now; extract it to a
+          string resource with the description in widget_media_large.xml.
+        -->
+        <receiver
+            android:name=".widget.MediaWidgetLarge"
+            android:exported="false"
+            android:label="Now playing 4×4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_large" />
+        </receiver>
+
+        <!--
+          The ambient always-on display, opened from the large widget.
+          Shown over the lock screen, kept out of recents, and not exported:
+          the widget's PendingIntent is the only door. It asks for no
+          permission; keeping the screen on while playing is a window flag.
+          See AmbientActivity for what this can and cannot do about the
+          phone's real always-on display.
+        -->
+        <activity
+            android:name=".lockscreen.AmbientActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/always_on"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <!-- The 4×1 capsule. Its own provider and layout; see MediaWidgetPill. -->
         <receiver

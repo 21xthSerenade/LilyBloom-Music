@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The 4×4 entry in the widget picker: the same widget as the 2×2 and 4×2,
+  placed at the size that takes the large vinyl layout. See
+  widget_media_square for the grid arithmetic and why the resize caps are
+  288dp rather than four cells' nominal 250dp. It can shrink back to two
+  rows, where it takes the wide layout, or two columns, where it takes the
+  compact one.
+
+  The description is written out rather than a string resource for now;
+  extract it with the label in the manifest when strings are next touched.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="Vinyl artwork, lyrics and playback controls, large."
+    android:initialLayout="@layout/widget_media_large"
+    android:maxResizeHeight="288dp"
+    android:maxResizeWidth="288dp"
+    android:minHeight="250dp"
+    android:minResizeHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minWidth="250dp"
+    android:previewImage="@drawable/widget_preview_wide"
+    android:previewLayout="@layout/widget_media_large_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="4"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The widget progress bar in light mode: a dark fill on a faint dark track,
+  drawn over the frosted-white glass band. drawable-night carries the same
+  bar in white for the dark glass. A layer-list rather than a tint because
+  RemoteViews cannot set a progress tint list.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="#2E111318" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="2dp" />
+                <solid android:color="#E6111318" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

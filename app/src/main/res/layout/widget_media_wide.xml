@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The 4×2 widget, and the shape either widget takes at
-  MediaWidget.WIDE_LAYOUT_MIN_DP or wider. Same full-bleed cover and same baked
-  blur as widget_media_compact; the extra width goes to the track, because three
-  glyphs spread across four cells reads as an empty bar.
+  The 4×2 widget, and the shape any widget takes at
+  MediaWidget.WIDE_LAYOUT_MIN_DP or wider but shorter than the large layout:
+  full-bleed cover, and in the liquid-glass band the track, artist and
+  running lyric beside Like and the transport, with progress as a hairline
+  along the bottom edge.
 
-  See widget_media_compact for why the band's height has to match the blurred
-  region, and why nothing in it is clickable except the buttons themselves.
+  See widget_media_compact for why the band's height has to match the
+  blurred region, why the glass follows light/dark mode, and why nothing in
+  the band is clickable except the buttons themselves.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -26,10 +28,12 @@
         android:layout_width="match_parent"
         android:layout_height="@dimen/widget_band_wide"
         android:layout_gravity="bottom"
+        android:background="@drawable/widget_glass_band"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="14dp"
-        android:paddingRight="4dp">
+        android:paddingRight="4dp"
+        android:paddingBottom="5dp">
 
         <LinearLayout
             android:id="@+id/widget_text"
@@ -61,7 +65,29 @@
                 android:maxLines="1"
                 android:textColor="#B3FFFFFF"
                 android:textSize="12sp" />
+
+            <!-- The running lyric line; gone while there is none to show. -->
+            <TextView
+                android:id="@+id/widget_lyric"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/sf_pro_display_regular"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#CCFFFFFF"
+                android:textSize="11sp" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/widget_like"
+            android:layout_width="@dimen/widget_button_wide"
+            android:layout_height="@dimen/widget_button_wide"
+            android:background="@drawable/widget_transport_button"
+            android:contentDescription="@string/like"
+            android:padding="11dp"
+            android:src="@drawable/ic_widget_star" />
 
         <ImageView
             android:id="@+id/widget_previous"
@@ -90,4 +116,17 @@
             android:padding="10dp"
             android:src="@drawable/ic_widget_next" />
     </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="bottom"
+        android:layout_marginLeft="14dp"
+        android:layout_marginRight="14dp"
+        android:layout_marginBottom="2dp"
+        android:max="1000"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress" />
 </FrameLayout>

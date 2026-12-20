@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The large widget's disc before a cover arrives, or when there is none:
+  plain vinyl with a label ring and spindle hole, matching the proportions
+  MediaWidgetArt.vinyl draws real covers into.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#FF0B0B0E" />
+            <stroke
+                android:width="1dp"
+                android:color="#33FFFFFF" />
+        </shape>
+    </item>
+    <item
+        android:width="36%"
+        android:height="36%"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#FF2E3446" />
+            <stroke
+                android:width="1dp"
+                android:color="#66FFFFFF" />
+        </shape>
+    </item>
+    <item
+        android:width="9%"
+        android:height="9%"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#FF000000" />
+            <stroke
+                android:width="1dp"
+                android:color="#80FFFFFF" />
+        </shape>
+    </item>
+</layer-list>
