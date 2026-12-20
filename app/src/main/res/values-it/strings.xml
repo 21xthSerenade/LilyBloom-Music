@@ -1781,7 +1781,7 @@
     <string name="streak_tier_galaxy">Galassia</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Una capsula musicale sopra la fotocamera durante la riproduzione</string>
-    <string name="dynamic_island_footer">Si nasconde mentre LilyBloom Music è in primo piano e scompare quando la riproduzione si interrompe. Tocca la capsula o trascinala verso il basso per espanderla, trascina verso l\'alto o tocca fuori per ripiegarla e scorri di lato per cambiare brano. L\'isola espansa resta aperta finché non la ripieghi.</string>
+    <string name="dynamic_island_footer">Si nasconde mentre LilyBloom Music è in primo piano. Dopo una lunga pausa lascia lo schermo da sola e ritorna quando la musica riprende, quando abbassi il pannello delle notifiche o quando apri LilyBloom Music. Tocca la capsula o trascinala verso il basso per espanderla, trascina verso l\'alto o tocca fuori per ripiegarla e scorri di lato per cambiare brano. L\'isola espansa resta aperta finché non la ripieghi.</string>
     <string name="dynamic_island_permission_title">Servizio di accessibilità</string>
     <string name="dynamic_island_permission_body">La Dynamic Island si trova sulla linea della barra di stato sopra la fotocamera, cosa che Android consente solo tramite un servizio di accessibilità. Serve solo a disegnare l\'isola e a ripiegarla quando tocchi altrove; non può leggere ciò che si trova sullo schermo. LilyBloom Music funziona pienamente anche senza.</string>
     <string name="dynamic_island_permission_grant">Apri impostazioni di accessibilità</string>
@@ -2181,6 +2181,13 @@
     <string name="island_gradient_intensity">Intensità del gradiente</string>
     <string name="island_gradient_custom_start">Colore iniziale del gradiente</string>
     <string name="island_gradient_custom_end">Colore finale del gradiente</string>
+    <string name="island_idle_hide">Nascondi quando inattiva</string>
+    <string name="island_idle_hide_subtitle">Dopo che la musica è rimasta in pausa o ferma per questo tempo, l\'isola lascia lo schermo. Ritorna quando la musica riprende, quando abbassi il pannello delle notifiche o quando apri LilyBloom Music.</string>
+    <string name="island_idle_1_minute">Dopo 1 minuto</string>
+    <string name="island_idle_5_minutes">Dopo 5 minuti</string>
+    <string name="island_idle_15_minutes">Dopo 15 minuti</string>
+    <string name="island_idle_30_minutes">Dopo 30 minuti</string>
+    <string name="island_idle_never">Mai</string>
     <string name="ambient_fullscreen_title">Mostra sulla schermata di blocco</string>
     <string name="ambient_fullscreen_body">Android ha bisogno della Sua autorizzazione prima che LilyBloom possa aprire da solo il lettore ambientale mentre la musica è in riproduzione sul telefono bloccato. Senza di essa, la modalità ambientale si apre comunque da un pulsante del widget.</string>
     <string name="ambient_fullscreen_open_settings">Apri impostazioni</string>

@@ -1889,7 +1889,7 @@
     <string name="streak_tier_galaxy">Galaktyka</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Kapsuła muzyczna nad aparatem podczas odtwarzania</string>
-    <string name="dynamic_island_footer">Ukrywa się, gdy LilyBloom Music jest na pierwszym planie, i znika po zatrzymaniu odtwarzania. Dotknij kapsuły lub przeciągnij ją w dół, aby ją rozwinąć, przeciągnij w górę lub dotknij poza nią, aby ją zwinąć, a przesunięcie w bok zmienia utwór. Rozwinięta wyspa pozostaje otwarta, dopóki jej nie zwiniesz.</string>
+    <string name="dynamic_island_footer">Ukrywa się, gdy LilyBloom Music jest na pierwszym planie. Po długiej pauzie sama znika z ekranu i wraca, gdy muzyka znów zacznie grać, gdy pociągniesz w dół panel powiadomień lub gdy otworzysz LilyBloom Music. Dotknij kapsuły lub przeciągnij ją w dół, aby ją rozwinąć, przeciągnij w górę lub dotknij poza nią, aby ją zwinąć, a przesunięcie w bok zmienia utwór. Rozwinięta wyspa pozostaje otwarta, dopóki jej nie zwiniesz.</string>
     <string name="dynamic_island_permission_title">Usługa ułatwień dostępu</string>
     <string name="dynamic_island_permission_body">Dynamic Island znajduje się na linii paska stanu nad aparatem, co Android dopuszcza tylko za pośrednictwem usługi ułatwień dostępu. Służy wyłącznie do rysowania wyspy i zwijania jej po dotknięciu w innym miejscu; nie może odczytać zawartości ekranu. LilyBloom Music działa w pełni bez niej.</string>
     <string name="dynamic_island_permission_grant">Otwórz ustawienia ułatwień dostępu</string>
@@ -2289,6 +2289,13 @@
     <string name="island_gradient_intensity">Intensywność gradientu</string>
     <string name="island_gradient_custom_start">Kolor początkowy gradientu</string>
     <string name="island_gradient_custom_end">Kolor końcowy gradientu</string>
+    <string name="island_idle_hide">Ukrywaj, gdy nieaktywna</string>
+    <string name="island_idle_hide_subtitle">Gdy muzyka będzie wstrzymana lub zatrzymana przez ten czas, wyspa zniknie z ekranu. Wróci, gdy muzyka znów zacznie grać, gdy pociągniesz w dół panel powiadomień lub gdy otworzysz LilyBloom Music.</string>
+    <string name="island_idle_1_minute">Po 1 minucie</string>
+    <string name="island_idle_5_minutes">Po 5 minutach</string>
+    <string name="island_idle_15_minutes">Po 15 minutach</string>
+    <string name="island_idle_30_minutes">Po 30 minutach</string>
+    <string name="island_idle_never">Nigdy</string>
     <string name="ambient_fullscreen_title">Wyświetlaj nad ekranem blokady</string>
     <string name="ambient_fullscreen_body">Android potrzebuje Twojej zgody, zanim LilyBloom będzie mógł samodzielnie otworzyć odtwarzacz ambient, gdy muzyka gra na zablokowanym telefonie. Bez niej ambient nadal otwiera się z przycisku widżetu.</string>
     <string name="ambient_fullscreen_open_settings">Otwórz ustawienia</string>

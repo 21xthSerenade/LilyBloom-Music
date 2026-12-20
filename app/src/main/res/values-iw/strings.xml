@@ -1847,7 +1847,7 @@
     <string name="streak_tier_galaxy">גלקסיה</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">קפסולת מוזיקה מעל המצלמה בזמן ניגון</string>
-    <string name="dynamic_island_footer">היא מוסתרת כאשר LilyBloom Music בחזית ונעלמת כאשר הניגון נפסק. הקש על הקפסולה או גרור אותה למטה כדי להרחיב אותה, גרור למעלה או הקש בחוץ כדי לקפל אותה, והחלק הצידה כדי להחליף רצועה. האי המורחב נשאר פתוח עד שתקפל אותו.</string>
+    <string name="dynamic_island_footer">היא מוסתרת כאשר LilyBloom Music בחזית. לאחר הפסקה ארוכה היא עוזבת את המסך מעצמה וחוזרת כאשר המוזיקה מתנגנת שוב, כאשר אתה מושך את וילון ההתראות למטה, או כאשר אתה פותח את LilyBloom Music. הקש על הקפסולה או גרור אותה למטה כדי להרחיב אותה, גרור למעלה או הקש בחוץ כדי לקפל אותה, והחלק הצידה כדי להחליף רצועה. האי המורחב נשאר פתוח עד שתקפל אותו.</string>
     <string name="dynamic_island_permission_title">שירות נגישות</string>
     <string name="dynamic_island_permission_body">ה-Dynamic Island נמצא על קו שורת המצב מעל המצלמה, דבר ש-Android מאפשר רק באמצעות שירות נגישות. הוא משמש רק לציור האי ולקיפוּלו כאשר מקישים במקום אחר; הוא אינו יכול לקרוא מה מופיע על המסך שלך. LilyBloom Music עובד במלואו גם בלעדיו.</string>
     <string name="dynamic_island_permission_grant">פתח את הגדרות הנגישות</string>
@@ -2247,6 +2247,13 @@
     <string name="island_gradient_intensity">עוצמת מעבר הצבע</string>
     <string name="island_gradient_custom_start">צבע ההתחלה של מעבר הצבע</string>
     <string name="island_gradient_custom_end">צבע הסיום של מעבר הצבע</string>
+    <string name="island_idle_hide">הסתר במצב חוסר פעילות</string>
+    <string name="island_idle_hide_subtitle">לאחר שהמוזיקה הושהתה או נעצרה למשך זמן זה, האי עוזב את המסך. הוא חוזר כאשר המוזיקה מתנגנת שוב, כאשר אתה מושך את וילון ההתראות למטה, או כאשר אתה פותח את LilyBloom Music.</string>
+    <string name="island_idle_1_minute">לאחר דקה אחת</string>
+    <string name="island_idle_5_minutes">לאחר 5 דקות</string>
+    <string name="island_idle_15_minutes">לאחר 15 דקות</string>
+    <string name="island_idle_30_minutes">לאחר 30 דקות</string>
+    <string name="island_idle_never">לעולם לא</string>
     <string name="ambient_fullscreen_title">הצגה מעל מסך הנעילה</string>
     <string name="ambient_fullscreen_body">Android זקוק לאישור שלך לפני ש-LilyBloom יוכל לפתוח בעצמו את נגן האווירה בזמן שהמוזיקה מתנגנת בטלפון הנעול. בלעדיו, תצוגת האווירה עדיין נפתחת מכפתור ווידג׳ט.</string>
     <string name="ambient_fullscreen_open_settings">פתיחת הגדרות</string>

@@ -1794,7 +1794,7 @@
     <string name="streak_tier_galaxy">Galaksi</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">Müzik çalarken kameranın üzerinde bir müzik kapsülü</string>
-    <string name="dynamic_island_footer">LilyBloom Music öndeyken gizlenir ve oynatma durduğunda kaybolur. Genişletmek için kapsüle dokunun veya aşağı sürükleyin, katlamak için yukarı sürükleyin veya dışarı dokunun, parça değiştirmek için yana kaydırın. Genişletilmiş ada, siz katlayana kadar açık kalır.</string>
+    <string name="dynamic_island_footer">LilyBloom Music öndeyken gizlenir. Uzun bir duraklamadan sonra kendiliğinden ekranı terk eder ve müzik yeniden çaldığında, bildirim panelini aşağı çektiğinizde veya LilyBloom Music uygulamasını açtığınızda geri döner. Genişletmek için kapsüle dokunun veya aşağı sürükleyin, katlamak için yukarı sürükleyin veya dışarı dokunun, parça değiştirmek için yana kaydırın. Genişletilmiş ada, siz katlayana kadar açık kalır.</string>
     <string name="dynamic_island_permission_title">Erişilebilirlik hizmeti</string>
     <string name="dynamic_island_permission_body">Dynamic Island, kameranın üzerinde durum çubuğu çizgisinde durur; Android buna yalnızca bir erişilebilirlik hizmeti aracılığıyla izin verir. Yalnızca adayı çizmek ve başka bir yere dokunduğunuzda katlamak için kullanılır; ekranınızda ne olduğunu okuyamaz. LilyBloom Music onsuz da tam olarak çalışır.</string>
     <string name="dynamic_island_permission_grant">Erişilebilirlik ayarlarını aç</string>
@@ -2194,6 +2194,13 @@
     <string name="island_gradient_intensity">Degrade yoğunluğu</string>
     <string name="island_gradient_custom_start">Degrade başlangıç rengi</string>
     <string name="island_gradient_custom_end">Degrade bitiş rengi</string>
+    <string name="island_idle_hide">Boştayken gizle</string>
+    <string name="island_idle_hide_subtitle">Müzik bu süre boyunca duraklatıldıktan veya durdurulduktan sonra ada ekranı terk eder. Müzik yeniden çaldığında, bildirim panelini aşağı çektiğinizde veya LilyBloom Music uygulamasını açtığınızda geri döner.</string>
+    <string name="island_idle_1_minute">1 dakika sonra</string>
+    <string name="island_idle_5_minutes">5 dakika sonra</string>
+    <string name="island_idle_15_minutes">15 dakika sonra</string>
+    <string name="island_idle_30_minutes">30 dakika sonra</string>
+    <string name="island_idle_never">Asla</string>
     <string name="ambient_fullscreen_title">Kilit ekranının üzerinde göster</string>
     <string name="ambient_fullscreen_body">Telefon kilitliyken müzik çalarken LilyBloom ortam oynatıcısını kendiliğinden açmadan önce Android izninize ihtiyaç duyar. İzin olmadan ortam yine de bir widget düğmesinden açılır.</string>
     <string name="ambient_fullscreen_open_settings">Ayarları aç</string>

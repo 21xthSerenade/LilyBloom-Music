@@ -1826,7 +1826,7 @@
     <string name="streak_tier_galaxy">銀河</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">再生中、カメラの上に表示される音楽カプセル</string>
-    <string name="dynamic_island_footer">LilyBloom Music が前面にある間は隠れ、再生が停止すると消えます。カプセルをタップするか下にドラッグすると展開し、上にドラッグするか外側をタップすると折りたたまれ、横にフリックすると曲が変わります。展開したアイランドは、折りたたむまで開いたままです。</string>
+    <string name="dynamic_island_footer">LilyBloom Music が前面にある間は隠れます。長時間一時停止すると自動的に画面から消え、音楽が再び再生されたとき、通知シェードを引き下げたとき、または LilyBloom Music を開いたときに再び表示されます。カプセルをタップするか下にドラッグすると展開し、上にドラッグするか外側をタップすると折りたたまれ、横にフリックすると曲が変わります。展開したアイランドは、折りたたむまで開いたままです。</string>
     <string name="dynamic_island_permission_title">ユーザー補助サービス</string>
     <string name="dynamic_island_permission_body">Dynamic Island はカメラの上、ステータスバーのライン上に位置します。これは Android ではユーザー補助サービスでのみ許可されます。アイランドの描画と、別の場所をタップしたときに折りたたむためだけに使用され、画面の内容を読むことはできません。LilyBloom Music はこれなしでも完全に動作します。</string>
     <string name="dynamic_island_permission_grant">ユーザー補助設定を開く</string>
@@ -2226,6 +2226,13 @@
     <string name="island_gradient_intensity">グラデーションの強さ</string>
     <string name="island_gradient_custom_start">グラデーションの開始色</string>
     <string name="island_gradient_custom_end">グラデーションの終了色</string>
+    <string name="island_idle_hide">非アクティブ時に隠す</string>
+    <string name="island_idle_hide_subtitle">音楽がこの時間だけ一時停止または停止すると、アイランドは画面から消えます。音楽が再び再生されたとき、通知シェードを引き下げたとき、または LilyBloom Music を開いたときに再び表示されます。</string>
+    <string name="island_idle_1_minute">1分後</string>
+    <string name="island_idle_5_minutes">5分後</string>
+    <string name="island_idle_15_minutes">15分後</string>
+    <string name="island_idle_30_minutes">30分後</string>
+    <string name="island_idle_never">隠さない</string>
     <string name="ambient_fullscreen_title">ロック画面の上に表示</string>
     <string name="ambient_fullscreen_body">ロックされたスマートフォンで音楽が再生されているときに LilyBloom がアンビエントプレーヤーを自動で開くには、Android の許可が必要です。許可がなくても、アンビエント表示はウィジェットのボタンから開けます。</string>
     <string name="ambient_fullscreen_open_settings">設定を開く</string>

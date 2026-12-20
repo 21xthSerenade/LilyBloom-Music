@@ -1837,7 +1837,7 @@
     <string name="streak_tier_galaxy">आकाशगंगा</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">संगीत बजते समय कैमरे के ऊपर एक संगीत कैप्सूल</string>
-    <string name="dynamic_island_footer">यह LilyBloom Music के सामने रहने पर छिप जाता है और प्लेबैक रुकने पर गायब हो जाता है। इसे बढ़ाने के लिए कैप्सूल को छुएं या नीचे खींचें, मोड़ने के लिए ऊपर खींचें या बाहर छुएं, और ट्रैक बदलने के लिए बगल में झटकें। बढ़ा हुआ द्वीप तब तक खुला रहता है जब तक आप इसे मोड़ न दें।</string>
+    <string name="dynamic_island_footer">यह LilyBloom Music के सामने रहने पर छिप जाता है। लंबे विराम के बाद यह अपने आप स्क्रीन से हट जाता है और तब वापस आता है जब संगीत फिर से बजता है, जब आप सूचना पैनल नीचे खींचते हैं, या जब आप LilyBloom Music खोलते हैं। इसे बढ़ाने के लिए कैप्सूल को छुएं या नीचे खींचें, मोड़ने के लिए ऊपर खींचें या बाहर छुएं, और ट्रैक बदलने के लिए बगल में झटकें। बढ़ा हुआ द्वीप तब तक खुला रहता है जब तक आप इसे मोड़ न दें।</string>
     <string name="dynamic_island_permission_title">पहुंच सेवा</string>
     <string name="dynamic_island_permission_body">Dynamic Island कैमरे के ऊपर स्थिति पट्टी की रेखा पर रहता है, जिसे Android केवल पहुंच सेवा के माध्यम से अनुमति देता है। इसका उपयोग केवल द्वीप को बनाने और कहीं और छूने पर उसे मोड़ने के लिए होता है; यह आपकी स्क्रीन पर क्या है, यह नहीं पढ़ सकता। LilyBloom Music इसके बिना पूरी तरह काम करता है।</string>
     <string name="dynamic_island_permission_grant">पहुंच सेटिंग खोलें</string>
@@ -2237,6 +2237,13 @@
     <string name="island_gradient_intensity">ग्रेडिएंट की तीव्रता</string>
     <string name="island_gradient_custom_start">ग्रेडिएंट का आरंभ रंग</string>
     <string name="island_gradient_custom_end">ग्रेडिएंट का अंत रंग</string>
+    <string name="island_idle_hide">निष्क्रिय होने पर छिपाएं</string>
+    <string name="island_idle_hide_subtitle">संगीत इतनी देर तक रुका या बंद रहने के बाद द्वीप स्क्रीन से हट जाता है। यह तब वापस आता है जब संगीत फिर से बजता है, जब आप सूचना पैनल नीचे खींचते हैं, या जब आप LilyBloom Music खोलते हैं।</string>
+    <string name="island_idle_1_minute">1 मिनट बाद</string>
+    <string name="island_idle_5_minutes">5 मिनट बाद</string>
+    <string name="island_idle_15_minutes">15 मिनट बाद</string>
+    <string name="island_idle_30_minutes">30 मिनट बाद</string>
+    <string name="island_idle_never">कभी नहीं</string>
     <string name="ambient_fullscreen_title">लॉक स्क्रीन पर दिखाएं</string>
     <string name="ambient_fullscreen_body">Android को आपकी अनुमति चाहिए ताकि लॉक किए गए फ़ोन पर संगीत चलते समय LilyBloom एम्बिएंट प्लेयर को स्वयं खोल सके। इसके बिना भी एम्बिएंट विजेट बटन से खुलता है।</string>
     <string name="ambient_fullscreen_open_settings">सेटिंग्स खोलें</string>
