@@ -58,7 +58,7 @@ internal object MediaWidgetProgress {
     /** Starts or stops the loop to match what the snapshot says is playing. */
     fun sync(context: Context) {
         appContext = context.applicationContext
-        val snapshot = MediaWidgetSnapshot.load(context)
+        val snapshot = MediaWidgetSnapshot.loadForWidget(context)
         if (snapshot.hasTrack && snapshot.isPlaying) {
             if (!running) {
                 running = true
@@ -82,10 +82,23 @@ internal object MediaWidgetProgress {
      * is how a glyph ended up stuck against the real state.
      */
     private fun pushGlyph(context: Context) {
-        val snapshot = MediaWidgetSnapshot.load(context)
+        pushGlyph(context, MediaWidgetSnapshot.loadForWidget(context).isPlaying)
+    }
+
+    /**
+     * The same glyph-only push for a state the caller already knows:
+     * the optimistic flip the instant a toggle tap lands, and the
+     * authoritative state the session reports once the command has
+     * run. Neither waits for a render, an artwork fetch or the
+     * service's next publish — waiting on any of those is what left
+     * the icon a press behind. An instance whose layout this process
+     * has not drawn yet is skipped here and covered by the full
+     * refresh the caller also triggers.
+     */
+    internal fun pushGlyph(context: Context, isPlaying: Boolean) {
         val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
-        val icon = MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying)
-        val label = context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying))
+        val icon = MediaWidgetSnapshot.toggleIconRes(isPlaying)
+        val label = context.getString(MediaWidgetSnapshot.toggleLabelRes(isPlaying))
         for (provider in MediaWidget.PROVIDER_CLASSES) {
             val ids = runCatching {
                 manager.getAppWidgetIds(ComponentName(context, provider))
@@ -113,7 +126,7 @@ internal object MediaWidgetProgress {
     private fun pushProgress(context: Context): Boolean {
         // Read fresh on every beat: progress, elapsed time and the
         // glyph all answer the state at push time.
-        val snapshot = MediaWidgetSnapshot.load(context)
+        val snapshot = MediaWidgetSnapshot.loadForWidget(context)
         if (!snapshot.hasTrack || !snapshot.isPlaying) return false
         val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return false
         val now = SystemClock.elapsedRealtime()

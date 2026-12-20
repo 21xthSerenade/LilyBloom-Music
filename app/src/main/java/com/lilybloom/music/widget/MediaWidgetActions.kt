@@ -38,6 +38,26 @@ class MediaWidgetActions : BroadcastReceiver() {
         val action = intent.action?.takeIf { it in ACTIONS } ?: return
         val app = context.applicationContext
 
+        // The glyph flips now, before the controller has even
+        // connected. Binding the session and waiting for the
+        // service to publish the new state left a window in which
+        // every render repainted the pre-tap glyph, and the icon
+        // ended up one press behind the music. The optimistic state
+        // stands in the snapshot (see
+        // MediaWidgetSnapshot.loadForWidget) until the session
+        // confirms it below or it expires unconfirmed.
+        val optimisticMediaId = if (action == ACTION_TOGGLE) {
+            val snapshot = MediaWidgetSnapshot.loadForWidget(app)
+            snapshot.mediaId?.also { mediaId ->
+                val optimistic = !snapshot.isPlaying
+                MediaWidgetSnapshot.setOptimisticPlaying(app, mediaId, optimistic)
+                MediaWidgetProgress.pushGlyph(app, optimistic)
+                MediaWidgetProgress.sync(app)
+            }
+        } else {
+            null
+        }
+
         // Held open across the connect: a controller that arrives after the
         // broadcast has returned arrives in a process that may already be gone.
         val pending = goAsync()
@@ -54,8 +74,69 @@ class MediaWidgetActions : BroadcastReceiver() {
 
         future.addListener(
             {
-                runCatching { future.get() }.getOrNull()?.let { controller ->
-                    runCatching { controller.execute(action) }
+                val controller = runCatching { future.get() }.getOrNull()
+                if (controller == null) {
+                    // The session never came up: the optimistic glyph
+                    // has nothing to confirm it, so take it back now
+                    // rather than at expiry.
+                    if (optimisticMediaId != null) {
+                        MediaWidgetSnapshot.clearOptimisticPlaying(app)
+                        MediaWidgetProgress.pushGlyph(
+                            app,
+                            MediaWidgetSnapshot.loadForWidget(app).isPlaying,
+                        )
+                        MediaWidget.refresh(app)
+                    }
+                } else {
+                    val ran = runCatching { controller.execute(action) }.getOrDefault(false)
+                    if (ran) {
+                        // Authoritative refresh, read from the session
+                        // after the command ran — not from the snapshot
+                        // the tap started from, and not synchronously:
+                        // a MediaController's own state only moves when
+                        // the session reports back, so reading it in
+                        // this same breath would confirm the pre-tap
+                        // state and repaint the old glyph. The listener
+                        // confirms the moment the session answers; the
+                        // delayed reads cover commands that change no
+                        // play state (next while playing) and a session
+                        // that refused or redirected the command (a
+                        // locked party, the queue's end), where the
+                        // reported state overwrites the optimistic flip.
+                        fun confirm() {
+                            val playing = runCatching { controller.playWhenReady }
+                                .getOrDefault(MediaWidgetSnapshot.loadForWidget(app).isPlaying)
+                            val mediaId = runCatching {
+                                controller.currentMediaItem?.mediaId
+                            }.getOrNull() ?: optimisticMediaId
+                            MediaWidgetSnapshot.confirmPlaying(app, mediaId, playing)
+                            MediaWidgetProgress.pushGlyph(app, playing)
+                            MediaWidgetProgress.sync(app)
+                            MediaWidget.refresh(app)
+                        }
+                        runCatching {
+                            controller.addListener(object : Player.Listener {
+                                override fun onPlayWhenReadyChanged(
+                                    playWhenReady: Boolean,
+                                    reason: Int,
+                                ) {
+                                    confirm()
+                                }
+                            })
+                        }
+                        handler.postDelayed(::confirm, CONFIRM_READ_MS)
+                        // Once more after the service has had its say,
+                        // so a track change's title, lyric and like
+                        // land even if that publish raced this one.
+                        handler.postDelayed(::confirm, CONFIRM_REFRESH_MS)
+                    } else if (optimisticMediaId != null) {
+                        MediaWidgetSnapshot.clearOptimisticPlaying(app)
+                        MediaWidgetProgress.pushGlyph(
+                            app,
+                            MediaWidgetSnapshot.loadForWidget(app).isPlaying,
+                        )
+                        MediaWidget.refresh(app)
+                    }
                 }
                 // Not released on the spot. The command has been sent, but the
                 // service still has a stream to resolve before it goes foreground
@@ -70,11 +151,21 @@ class MediaWidgetActions : BroadcastReceiver() {
         // PendingResult that is never finished is a broadcast the system waits out
         // and then reports as not responding.
         handler.postDelayed(::release, GIVE_UP_MS)
+        if (optimisticMediaId != null) {
+            // Backstop: an optimistic glyph nobody confirmed expires
+            // in the snapshot, and this repaint is what takes it off
+            // the home screen instead of leaving it standing.
+            handler.postDelayed(
+                { MediaWidget.refresh(app) },
+                MediaWidgetSnapshot.OPTIMISTIC_TTL_MS + EXPIRY_MARGIN_MS,
+            )
+        }
     }
 
-    private fun MediaController.execute(action: String) {
+    /** True when the command reached a live or restored queue. */
+    private fun MediaController.execute(action: String): Boolean {
         // No live or restored queue means the buttons have nothing to control.
-        if (mediaItemCount == 0) return
+        if (mediaItemCount == 0) return false
         when (action) {
             ACTION_TOGGLE -> if (playWhenReady) {
                 pause()
@@ -110,6 +201,7 @@ class MediaWidgetActions : BroadcastReceiver() {
                 Bundle.EMPTY,
             )
         }
+        return true
     }
 
     /** An idle player ignores transport commands until it is prepared. */
@@ -146,5 +238,14 @@ class MediaWidgetActions : BroadcastReceiver() {
 
         /** Backstop for a session that never connects. Inside the broadcast window. */
         private const val GIVE_UP_MS = 7_000L
+
+        /** First authoritative read-back, once the session has reported. */
+        private const val CONFIRM_READ_MS = 300L
+
+        /** Second read-back, after the service publish has had its say. */
+        private const val CONFIRM_REFRESH_MS = 900L
+
+        /** Slack past the optimistic glyph's expiry before repainting it away. */
+        private const val EXPIRY_MARGIN_MS = 250L
     }
 }

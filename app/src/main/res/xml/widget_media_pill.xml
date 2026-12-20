@@ -7,19 +7,23 @@
 
   One row by the launcher's 70n − 30 arithmetic is 40dp, which is the minimum
   asked for; the capsule is wrap_content and centred in whatever the row really
-  is. Resizable horizontally only, and not below three cells: the title and five
-  buttons need that much before the buttons crowd.
+  is. Resizable both ways, not below three cells wide: at narrow widths
+  Like and Shuffle yield to the transport, and a short row shrinks
+  the capsule to fit instead of clipping its buttons.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="com.lilybloom.music.widget.MediaWidgetConfigActivity"
     android:description="@string/widget_pill_description"
     android:initialLayout="@layout/widget_media_pill"
+    android:maxResizeHeight="110dp"
+    android:maxResizeWidth="288dp"
     android:minHeight="40dp"
+    android:minResizeHeight="40dp"
     android:minResizeWidth="180dp"
     android:minWidth="250dp"
     android:previewImage="@drawable/widget_preview_pill"
     android:previewLayout="@layout/widget_media_pill_preview"
-    android:resizeMode="horizontal"
+    android:resizeMode="horizontal|vertical"
     android:targetCellHeight="1"
     android:targetCellWidth="4"
     android:updatePeriodMillis="0"

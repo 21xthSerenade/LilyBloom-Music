@@ -1,6 +1,7 @@
 package com.lilybloom.music.widget
 
 import android.content.Context
+import android.os.SystemClock
 import com.lilybloom.music.R
 
 /**
@@ -132,7 +133,29 @@ internal data class MediaWidgetSnapshot(
         )
 
         fun save(context: Context, snapshot: MediaWidgetSnapshot) {
-            prefs(context).edit()
+            // An authoritative publish confirms or supersedes the
+            // optimistic glyph a widget tap put up (see
+            // [setOptimisticPlaying]): the same track reporting the
+            // same state is the command landing, and a different
+            // track makes the override meaningless. A publish that
+            // still reports the pre-tap state does not clear it —
+            // that is a lyric or seek publish racing the tap, and
+            // clearing on it is how the glyph fell back to the old
+            // state and sat there a press behind.
+            val store = prefs(context)
+            val optimisticMedia = store.getString(KEY_OPTIMISTIC_MEDIA, null)
+            if (optimisticMedia != null &&
+                (optimisticMedia != snapshot.mediaId ||
+                    store.getInt(KEY_OPTIMISTIC_PLAYING, -1) ==
+                    if (snapshot.isPlaying) 1 else 0)
+            ) {
+                store.edit()
+                    .remove(KEY_OPTIMISTIC_MEDIA)
+                    .remove(KEY_OPTIMISTIC_PLAYING)
+                    .remove(KEY_OPTIMISTIC_AT)
+                    .apply()
+            }
+            store.edit()
                 .putString(KEY_MEDIA_ID, snapshot.mediaId)
                 .putString(KEY_TITLE, snapshot.title)
                 .putString(KEY_ARTIST, snapshot.artist)
@@ -175,6 +198,86 @@ internal data class MediaWidgetSnapshot(
             return EMPTY
         }
 
+        /**
+         * The snapshot as a widget should draw it: the published
+         * state, with a just-tapped toggle's optimistic state laid
+         * over it while the command is still travelling to the
+         * session. The published snapshot alone lags a tap by the
+         * controller connect plus the service publish, and every
+         * render in that window — a lyric line, a resize, the
+         * progress beat — used to repaint the pre-tap glyph over
+         * the tap, leaving the icon one press behind the music.
+         * Only widget surfaces read this; the ambient display and
+         * the island keep reading the published state via [load].
+         */
+        fun loadForWidget(context: Context): MediaWidgetSnapshot {
+            val snapshot = load(context)
+            val prefs = prefs(context)
+            val mediaId = prefs.getString(KEY_OPTIMISTIC_MEDIA, null) ?: return snapshot
+            if (mediaId != snapshot.mediaId) return snapshot
+            val playing = when (prefs.getInt(KEY_OPTIMISTIC_PLAYING, -1)) {
+                1 -> true
+                0 -> false
+                else -> return snapshot
+            }
+            val at = prefs.getLong(KEY_OPTIMISTIC_AT, 0L)
+            val age = SystemClock.elapsedRealtime() - at
+            if (at <= 0L || age !in 0..OPTIMISTIC_TTL_MS) return snapshot
+            if (playing == snapshot.isPlaying) return snapshot
+            // Re-anchor the playhead at the tap, so progress
+            // extrapolates (or freezes) from the moment the
+            // listener acted, not from the last publish.
+            return snapshot.copy(
+                isPlaying = playing,
+                positionMs = snapshot.positionAt(at),
+                positionAtElapsedMs = at,
+            )
+        }
+
+        /** Puts [playing] up as the widget glyph until the session confirms it. */
+        fun setOptimisticPlaying(context: Context, mediaId: String, playing: Boolean) {
+            prefs(context).edit()
+                .putString(KEY_OPTIMISTIC_MEDIA, mediaId)
+                .putInt(KEY_OPTIMISTIC_PLAYING, if (playing) 1 else 0)
+                .putLong(KEY_OPTIMISTIC_AT, SystemClock.elapsedRealtime())
+                .apply()
+        }
+
+        /** Drops the optimistic glyph; the published state speaks again. */
+        fun clearOptimisticPlaying(context: Context) {
+            prefs(context).edit()
+                .remove(KEY_OPTIMISTIC_MEDIA)
+                .remove(KEY_OPTIMISTIC_PLAYING)
+                .remove(KEY_OPTIMISTIC_AT)
+                .apply()
+        }
+
+        /**
+         * Writes the playing state the session itself reported after
+         * a widget command ran, so the glyph is right even if the
+         * service's next publish is late or never comes. The next
+         * authoritative [save] overwrites it with the same truth.
+         * A no-op when the snapshot has moved to another track.
+         */
+        fun confirmPlaying(context: Context, mediaId: String?, playing: Boolean) {
+            // Through the widget view, so the playhead anchor carries
+            // the optimistic extrapolation from the tap.
+            val snapshot = loadForWidget(context)
+            if (mediaId == null || snapshot.mediaId != mediaId) return
+            val now = SystemClock.elapsedRealtime()
+            prefs(context).edit()
+                .putBoolean(KEY_PLAYING, playing)
+                .putLong(KEY_POSITION, snapshot.positionAt(now))
+                .putLong(KEY_POSITION_AT, now)
+                .remove(KEY_OPTIMISTIC_MEDIA)
+                .remove(KEY_OPTIMISTIC_PLAYING)
+                .remove(KEY_OPTIMISTIC_AT)
+                .apply()
+        }
+
+        /** How long an unconfirmed optimistic glyph may stand. */
+        const val OPTIMISTIC_TTL_MS = 3_000L
+
         /** Where the snapshot lives; the Quick Settings tile watches it for changes. */
         fun prefs(context: Context) =
             context.getSharedPreferences("lilybloom_widget", Context.MODE_PRIVATE)
@@ -193,5 +296,8 @@ internal data class MediaWidgetSnapshot(
         private const val KEY_POSITION = "position"
         private const val KEY_POSITION_AT = "position_at"
         private const val KEY_DURATION = "duration"
+        private const val KEY_OPTIMISTIC_MEDIA = "optimistic_media"
+        private const val KEY_OPTIMISTIC_PLAYING = "optimistic_playing"
+        private const val KEY_OPTIMISTIC_AT = "optimistic_at"
     }
 }
