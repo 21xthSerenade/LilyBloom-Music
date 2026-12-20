@@ -119,7 +119,7 @@ internal data class PosterCardTransform(
      * starts in front of the photo: a card the user just picked must never
      * open hidden behind the subject. Behind is an explicit layer choice.
      */
-    val frontOfPhoto: Boolean = true,
+    val frontOfPhoto: Boolean = false,
     /** This card's own surface, or null to follow the poster's card style. */
     val style: PosterCardStyle? = null,
     /** This card's own finish, or null to follow the poster's card effect. */

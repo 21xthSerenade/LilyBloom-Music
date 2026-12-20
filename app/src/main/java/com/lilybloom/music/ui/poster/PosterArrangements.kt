@@ -35,7 +35,7 @@ internal data class PosterArrangementSlot(
     val centerY: Float,
     val widthShare: Float,
     val rotation: Float = 0f,
-    val frontOfPhoto: Boolean = true,
+    val frontOfPhoto: Boolean = false,
     /** Turn around the vertical axis in degrees, projected in 3D. */
     val tilt3d: Float = 0f,
 )

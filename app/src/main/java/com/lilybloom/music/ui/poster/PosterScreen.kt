@@ -534,7 +534,6 @@ internal fun PosterScreen(
             backgroundPhoto = backgroundPhoto,
             cardTransforms = cardTransforms,
             overlayBrightness = videoUri != null,
-            watermark = true,
             importedFontPath = importedFontPath,
         )
     }
@@ -705,7 +704,7 @@ internal fun PosterScreen(
             }
             exporting = false
             if (result == null) {
-                Toast.makeText(context, R.string.poster_export_failed, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, posterExportLastError()?.let { context.getString(R.string.poster_export_failed_detail, it) } ?: context.getString(R.string.poster_export_failed), Toast.LENGTH_LONG).show()
                 return@launch
             }
             if (!result.audioIncluded) {

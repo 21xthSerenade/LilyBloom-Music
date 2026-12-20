@@ -25,12 +25,12 @@ import org.junit.Test
 class PosterFinal12EngineTest {
 
     @Test
-    fun cardLayerDefaultsInFrontOfPhoto() {
-        // A card the user just picked must never open hidden behind
-        // the subject; behind is an explicit layer choice.
-        assertTrue(PosterCardTransform().frontOfPhoto)
+    fun cardLayerDefaultsBehindPhoto() {
+        // Cards open behind the photo by default, matching the layer
+        // control; in front is an explicit layer choice.
+        assertFalse(PosterCardTransform().frontOfPhoto)
         for (preset in PosterArrangement.entries) {
-            assertTrue(
+            assertFalse(
                 "$preset single card layer",
                 preset.slots(1).single().frontOfPhoto,
             )
