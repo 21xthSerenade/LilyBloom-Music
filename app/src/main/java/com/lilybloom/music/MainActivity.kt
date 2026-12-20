@@ -134,6 +134,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.auth.DiscordLoginScreen
@@ -143,7 +146,9 @@ import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.island.DynamicIslandController
+import com.lilybloom.music.island.DynamicIslandNotificationListener
 import com.lilybloom.music.lockscreen.AmbientFullScreen
+import com.lilybloom.music.lockscreen.AmbientNotifications
 import com.lilybloom.music.lockscreen.AmbientLockWatcher
 import com.lilybloom.music.lockscreen.AmbientPermissionPopup
 import com.lilybloom.music.lockscreen.AmbientPreferences
@@ -5097,30 +5102,87 @@ private fun LilyBloomApp(
             remember(context) { AmbientPreferences.isEnabled(context) }
             val ambientOn by AmbientPreferences.enabled.collectAsStateWithLifecycle()
             var showAmbientGuide by remember { mutableStateOf(false) }
+            // The guide walks every unfinished authorization step in
+            // one go: returning from a system screen reopens it on
+            // the next step, the same walk Settings offers.
+            var ambientGuideAwaitingReturn by remember { mutableStateOf(false) }
+            var ambientGuideTick by remember { mutableStateOf(0) }
+            val ambientLifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(ambientLifecycleOwner, context) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME &&
+                        ambientGuideAwaitingReturn
+                    ) {
+                        ambientGuideAwaitingReturn = false
+                        ambientGuideTick++
+                        if (AmbientPreferences.isEnabled(context)) {
+                            showAmbientGuide = true
+                        }
+                    }
+                }
+                ambientLifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    ambientLifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
             if (showAmbientGuide) {
-                val ambientBlocked = AmbientFullScreen.blocked(context)
-                val ambientAccessibility = AmbientLockWatcher.isServiceEnabled(context)
+                // Re-read on every return from a step's system screen.
+                val ambientBlocked = remember(ambientGuideTick) {
+                    AmbientFullScreen.blocked(context)
+                }
+                val ambientAccessibility = remember(ambientGuideTick) {
+                    AmbientLockWatcher.isServiceEnabled(context)
+                }
+                val ambientNotifications = remember(ambientGuideTick) {
+                    AmbientNotifications.isAccessEnabled(context)
+                }
+                val ambientAlerts = ambientBlocked ==
+                    AmbientFullScreen.Blocked.NONE ||
+                    ambientBlocked ==
+                    AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+                val ambientFullScreen = ambientBlocked !=
+                    AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
+                    AmbientFullScreen.canUse(context)
                 AmbientPermissionPopup(
                     blocked = ambientBlocked,
-                    fullScreenGranted = ambientBlocked !=
-                        AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
-                        AmbientFullScreen.canUse(context),
+                    fullScreenGranted = ambientFullScreen,
                     accessibilityGranted = ambientAccessibility,
+                    notificationsGranted = ambientNotifications,
                     onOpenSettings = {
-                        showAmbientGuide = false
-                        songActions = null
                         val intent = when {
                             !ambientAccessibility ->
                                 AmbientLockWatcher.accessibilitySettingsIntent()
-                            ambientBlocked ==
-                                AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED ->
+                            !ambientAlerts ->
+                                AmbientFullScreen.channelSettingsIntent(context)
+                            !ambientFullScreen ->
                                 AmbientFullScreen.settingsIntent(context)
-                                    ?: AmbientFullScreen.channelSettingsIntent(context)
-                            else -> AmbientFullScreen.channelSettingsIntent(context)
+                                    ?: AmbientFullScreen
+                                        .channelSettingsIntent(context)
+                            !ambientNotifications ->
+                                DynamicIslandNotificationListener
+                                    .settingsIntent(context)
+                            else -> null
                         }
-                        runCatching { context.startActivity(intent) }
+                        if (intent == null) {
+                            showAmbientGuide = false
+                            ambientGuideAwaitingReturn = false
+                            songActions = null
+                        } else {
+                            showAmbientGuide = false
+                            ambientGuideAwaitingReturn = true
+                            val opened = runCatching {
+                                context.startActivity(intent)
+                            }.isSuccess
+                            if (!opened) {
+                                ambientGuideAwaitingReturn = false
+                                showAmbientGuide = true
+                            }
+                        }
                     },
-                    onDismiss = { showAmbientGuide = false },
+                    onDismiss = {
+                        showAmbientGuide = false
+                        ambientGuideAwaitingReturn = false
+                    },
                 )
             }
             val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
@@ -5414,7 +5476,20 @@ private fun LilyBloomApp(
                         MediaWidget.refresh(context)
                         if (turningOn) {
                             AmbientFullScreen.ensureChannel(context)
-                            if (!AmbientLockWatcher.isServiceEnabled(context)) {
+                            val blockedNow = AmbientFullScreen.blocked(context)
+                            val alertsNow = blockedNow ==
+                                AmbientFullScreen.Blocked.NONE ||
+                                blockedNow == AmbientFullScreen.Blocked
+                                    .FULL_SCREEN_NOT_ALLOWED
+                            val fullScreenNow = blockedNow !=
+                                AmbientFullScreen.Blocked
+                                    .FULL_SCREEN_NOT_ALLOWED &&
+                                AmbientFullScreen.canUse(context)
+                            if (!AmbientLockWatcher.isServiceEnabled(context) ||
+                                !alertsNow || !fullScreenNow ||
+                                !AmbientNotifications.isAccessEnabled(context)
+                            ) {
+                                ambientGuideTick++
                                 showAmbientGuide = true
                             }
                         } else {

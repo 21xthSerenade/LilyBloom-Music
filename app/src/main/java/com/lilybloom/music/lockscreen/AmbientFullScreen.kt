@@ -245,10 +245,20 @@ object AmbientFullScreen {
      * means a second delivery while ambient is already up is a
      * no-op rather than a second copy of the screen.
      */
-    /** The launch itself, shared by the notification and the watcher. */
+    /**
+     * The launch itself, shared by the notification, the watcher and
+     * the widgets' ambient buttons. Ambient carries an empty task
+     * affinity in the manifest, so NEW_TASK lands it in a task of
+     * its own — never stacked on the app's task — and CLEAR_TOP
+     * reuses the one ambient screen if it is already up. Closing
+     * ambient then removes its task cleanly and reveals whatever
+     * was in front before the phone locked.
+     */
     fun activityIntent(context: Context): Intent =
         Intent(context, AmbientActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
     fun pendingIntent(context: Context): PendingIntent {

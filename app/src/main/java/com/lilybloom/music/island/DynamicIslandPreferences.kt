@@ -60,15 +60,34 @@ enum class IslandGradientDirection { DIAGONAL_DOWN, DIAGONAL_UP, HORIZONTAL, VER
 
 /**
  * The three colours one gradient preset draws with, as ARGB. [AURORA]
- * uses the artwork palette when there is one and the brand aurora
- * (teal, purple, pink, as on Home) until a cover lands; [CUSTOM] walks
- * from the listener's start colour through their midpoint to their end.
+ * is the default and automatic: it uses the playing artwork's own
+ * palette, and the brand aurora (teal, purple, pink, as on Home)
+ * only until a cover lands. A cover with one or two strong colours
+ * still gradates — its shades are derived rather than repeating the
+ * single colour flat across the card. The named presets and [CUSTOM]
+ * are the listener's explicit choices and never take artwork colours.
+ * Only the expanded card ever draws these; the mini pill stays on
+ * its solid AMOLED preset.
  */
 fun IslandStateStyle.gradientColors(artworkPalette: List<Int>): List<Int> =
     when (gradientPreset) {
         IslandGradientPreset.NONE -> emptyList()
-        IslandGradientPreset.AURORA -> artworkPalette.take(3).ifEmpty {
-            listOf(0xFF39C5BB.toInt(), 0xFF7C4DFF.toInt(), 0xFFFF7AC6.toInt())
+        IslandGradientPreset.AURORA -> when (val palette = artworkPalette.take(3)) {
+            emptyList<Int>() ->
+                listOf(0xFF39C5BB.toInt(), 0xFF7C4DFF.toInt(), 0xFFFF7AC6.toInt())
+            else -> when (palette.size) {
+                1 -> listOf(
+                    blendArgb(palette[0], 0xFFFFFFFF.toInt()),
+                    palette[0] or 0xFF000000.toInt(),
+                    blendArgb(palette[0], 0xFF000000.toInt()),
+                )
+                2 -> listOf(
+                    palette[0] or 0xFF000000.toInt(),
+                    blendArgb(palette[0], palette[1]),
+                    palette[1] or 0xFF000000.toInt(),
+                )
+                else -> palette.map { it or 0xFF000000.toInt() }
+            }
         }
         IslandGradientPreset.LILY ->
             listOf(0xFF39C5BB.toInt(), 0xFF14B8A6.toInt(), 0xFF7FE3C3.toInt())

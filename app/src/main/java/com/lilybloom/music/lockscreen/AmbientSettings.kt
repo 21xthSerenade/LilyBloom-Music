@@ -24,6 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,14 +68,17 @@ import com.lilybloom.music.widget.MediaWidget
  * player directly and is the route that lands on phones whose lock
  * screen ignores full-screen intents, then the fallback pair, the
  * Android 14 full-screen allowance and notifications with the
- * ambient channel still at High. Turning ambient on without the
- * accessibility service explains itself in a popup and routes to
- * the system screen, but the switch still turns on: refusing it
- * costs only the reliable automatic appearance. Notification access is
- * separate and optional — it only adds other apps' notification
- * icons at the foot of the player, and refusing it changes nothing
- * else. The footer names the extra lock-screen switch this phone's
- * maker is known to hide, where there is one.
+ * ambient channel still at High. Turning ambient on with any step
+ * unfinished opens the guide popup and walks the steps in one go:
+ * each system screen returns to the popup, which re-reads every
+ * allowance and offers the next unfinished step, until all of them
+ * are done or the listener chooses Later. The switch still turns
+ * on either way: refusing a step costs only the automatic
+ * appearance. Notification access is the guide's last, optional
+ * step — it only adds other apps' notification icons at the foot
+ * of the player, and refusing it changes nothing else. The footer
+ * names the extra lock-screen switch this phone's maker is known
+ * to hide, where there is one.
  */
 @Composable
 internal fun AmbientSettingsSection() {
@@ -102,7 +106,13 @@ internal fun AmbientSettingsSection() {
     var accessibilityGranted by remember {
         mutableStateOf(AmbientLockWatcher.isServiceEnabled(context))
     }
-    var showGuide by remember { mutableStateOf(false) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+    // The one-go authorization walk: while it is active, returning
+    // from a system screen reopens the guide on the next unfinished
+    // step instead of dropping the listener back in Settings to
+    // hunt for the next row. Saved across process death, because a
+    // permission screen is exactly where the process can be killed.
+    var guideAwaitingReturn by rememberSaveable { mutableStateOf(false) }
     // Returning from a system permission screen is the moment the
     // answers change, so that is when they are re-read.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -115,6 +125,16 @@ internal fun AmbientSettingsSection() {
                     AmbientFullScreen.ensureChannel(context)
                 }
                 blocked = AmbientFullScreen.blocked(context)
+                if (guideAwaitingReturn) {
+                    // Back from a step's system screen: the walk
+                    // continues in the same popup, on whatever step
+                    // is still unfinished — or on the ready state
+                    // when that was the last one.
+                    guideAwaitingReturn = false
+                    if (AmbientPreferences.isEnabled(context)) {
+                        showGuide = true
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -130,11 +150,17 @@ internal fun AmbientSettingsSection() {
             AmbientFullScreen.ensureChannel(context)
             blocked = AmbientFullScreen.blocked(context)
             accessibilityGranted = AmbientLockWatcher.isServiceEnabled(context)
-            // Never a silent fail: without the accessibility service
-            // the automatic appearance rides on the full-screen
-            // intent alone, which some lock screens ignore even with
-            // every allowance granted, so the guide opens at once.
-            showGuide = !accessibilityGranted
+            // Never a silent fail: with any step unfinished the
+            // automatic appearance is not whole, so the guide opens
+            // at once and walks every unfinished step in one go.
+            val alertsNow = blocked == AmbientFullScreen.Blocked.NONE ||
+                blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+            val fullScreenNow =
+                blocked != AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
+                    AmbientFullScreen.canUse(context)
+            notificationsGranted = AmbientNotifications.isAccessEnabled(context)
+            showGuide = !accessibilityGranted || !alertsNow ||
+                !fullScreenNow || !notificationsGranted
         } else {
             AmbientFullScreen.cancel(context)
         }
@@ -253,10 +279,14 @@ internal fun AmbientSettingsSection() {
                 if (notificationsGranted) R.string.enabled else R.string.off,
             ),
             onClick = {
-                runCatching {
-                    context.startActivity(
-                        DynamicIslandNotificationListener.settingsIntent(context),
-                    )
+                if (notificationsGranted) {
+                    runCatching {
+                        context.startActivity(
+                            DynamicIslandNotificationListener.settingsIntent(context),
+                        )
+                    }
+                } else {
+                    showGuide = true
                 }
             },
         )
@@ -267,24 +297,50 @@ internal fun AmbientSettingsSection() {
             blocked = blocked,
             fullScreenGranted = fullScreenGranted,
             accessibilityGranted = accessibilityGranted,
+            notificationsGranted = notificationsGranted,
             onOpenSettings = {
-                showGuide = false
-                // The first unmet step's own system screen: the
-                // accessibility screen while the service is off, since
-                // that route alone is enough, then the channel screen
-                // for every notification state and the Android 14
-                // allowance screen for the full-screen state.
+                // The first unfinished step's own system screen, in
+                // the popup's order: accessibility, then the
+                // notification channel, then the Android 14
+                // full-screen allowance, then the optional
+                // notification access for the icon row. Returning
+                // reopens this popup on the next unfinished step, so
+                // the whole authorization is one walk, not four
+                // separate hunts through Settings.
                 val intent = when {
                     !accessibilityGranted ->
                         AmbientLockWatcher.accessibilitySettingsIntent()
-                    blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED ->
+                    !alertsGranted ->
+                        AmbientFullScreen.channelSettingsIntent(context)
+                    !fullScreenGranted ->
                         AmbientFullScreen.settingsIntent(context)
                             ?: AmbientFullScreen.channelSettingsIntent(context)
-                    else -> AmbientFullScreen.channelSettingsIntent(context)
+                    !notificationsGranted ->
+                        DynamicIslandNotificationListener.settingsIntent(context)
+                    else -> null
                 }
-                runCatching { context.startActivity(intent) }
+                if (intent == null) {
+                    // Every step is done; the button is the way out.
+                    showGuide = false
+                    guideAwaitingReturn = false
+                } else {
+                    showGuide = false
+                    guideAwaitingReturn = true
+                    val opened = runCatching {
+                        context.startActivity(intent)
+                    }.isSuccess
+                    if (!opened) {
+                        // No system screen to return from: stay in
+                        // the guide rather than vanishing mid-walk.
+                        guideAwaitingReturn = false
+                        showGuide = true
+                    }
+                }
             },
-            onDismiss = { showGuide = false },
+            onDismiss = {
+                showGuide = false
+                guideAwaitingReturn = false
+            },
         )
     }
 }
@@ -293,17 +349,31 @@ internal fun AmbientSettingsSection() {
  * A missing permission, explained in the app's own material — the iOS menu
  * panel, a neutral white pill for the way to the system screen, and
  * the maker's own extra switch named underneath — rather than a
- * system dialog. "Later" is a real answer: ambient stays on and
- * still opens from a widget.
+ * system dialog. The popup is the whole walk: it names the step it
+ * is on, Continue opens that step's system screen, and returning
+ * lands back here on the next unfinished step until every step is
+ * allowed and the popup says so. "Later" is a real answer at any
+ * point: ambient stays on and still opens from a widget.
  */
 @Composable
 internal fun AmbientPermissionPopup(
     blocked: AmbientFullScreen.Blocked,
     fullScreenGranted: Boolean,
     accessibilityGranted: Boolean,
+    notificationsGranted: Boolean,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val alertsGranted = blocked == AmbientFullScreen.Blocked.NONE ||
+        blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+    val stepsDone = listOf(
+        accessibilityGranted,
+        alertsGranted,
+        fullScreenGranted,
+        notificationsGranted,
+    )
+    val currentStep = stepsDone.indexOfFirst { !it }
+    val allDone = currentStep < 0
     val colors = iosMenuColors()
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Dialog(onDismissRequest = onDismiss) {
@@ -333,7 +403,13 @@ internal fun AmbientPermissionPopup(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = stringResource(R.string.ambient_blocked_title),
+                text = stringResource(
+                    if (allDone) {
+                        R.string.ambient_guide_done_title
+                    } else {
+                        R.string.ambient_blocked_title
+                    },
+                ),
                 color = colors.label,
                 fontSize = 20.sp,
                 lineHeight = 24.sp,
@@ -342,18 +418,40 @@ internal fun AmbientPermissionPopup(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.ambient_blocked_body),
+                text = stringResource(
+                    if (allDone) {
+                        R.string.ambient_guide_done_body
+                    } else {
+                        R.string.ambient_blocked_body
+                    },
+                ),
                 color = colors.secondaryLabel,
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
             )
+            if (!allDone) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(
+                        R.string.ambient_guide_step_of,
+                        currentStep + 1,
+                        stepsDone.size,
+                    ),
+                    color = colors.secondaryLabel,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(16.dp))
             // The steps in fix order, each with its live state: the
             // accessibility service first, since it alone opens
             // ambient over the keyguard, then the fallback pair, the
             // notification channel and the full-screen allowance,
-            // then the maker's own switch below.
+            // then the optional notification access, and the maker's
+            // own switch below.
             AmbientGuideStep(
                 text = if (accessibilityGranted) {
                     stringResource(R.string.ambient_accessibility_title) +
@@ -403,6 +501,17 @@ internal fun AmbientPermissionPopup(
                 colors = colors,
             )
             Spacer(Modifier.height(10.dp))
+            AmbientGuideStep(
+                text = if (notificationsGranted) {
+                    stringResource(R.string.ambient_notifications) +
+                        ": " + stringResource(R.string.ambient_step_ready)
+                } else {
+                    stringResource(R.string.ambient_step_notification_icons)
+                },
+                done = notificationsGranted,
+                colors = colors,
+            )
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = stringResource(AmbientFullScreen.oemGuidanceRes()),
                 color = colors.secondaryLabel,
@@ -427,30 +536,38 @@ internal fun AmbientPermissionPopup(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(R.string.ambient_fullscreen_open_settings),
+                    text = stringResource(
+                        if (allDone) {
+                            R.string.done
+                        } else {
+                            R.string.ambient_guide_continue
+                        },
+                    ),
                     color = if (dark) Color.Black else Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
+            if (!allDone) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss,
+                        )
+                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.later),
+                        color = colors.secondaryLabel,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.later),
-                    color = colors.secondaryLabel,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                }
             }
         }
     }

@@ -14,7 +14,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
-import com.lilybloom.music.lockscreen.AmbientActivity
+import com.lilybloom.music.lockscreen.AmbientFullScreen
 import com.lilybloom.music.lockscreen.AmbientPreferences
 import com.lilybloom.music.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
@@ -388,8 +388,7 @@ class MediaWidgetPill : AppWidgetProvider() {
 
         /** Opens the ambient always-on display. See AmbientActivity. */
         private fun openAmbient(context: Context): PendingIntent {
-            val intent = Intent(context, AmbientActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val intent = AmbientFullScreen.activityIntent(context)
             return PendingIntent.getActivity(
                 context,
                 REQUEST_OPEN_AMBIENT,

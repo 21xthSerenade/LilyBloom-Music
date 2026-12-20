@@ -2173,6 +2173,15 @@
     <string name="ambient_oem_huawei">On Huawei and Honor, also allow “Display on lock screen” for LilyBloom in App info if ambient does not appear.</string>
     <string name="ambient_oem_transsion">On Infinix, Tecno and itel, also allow pop-up display and display on the lock screen for LilyBloom in App info if ambient does not appear.</string>
     <string name="ambient_oem_generic">If ambient still does not appear, check App info for LilyBloom for a “Show on lock screen” permission and allow it.</string>
+    <string name="ambient_lyrics_original">Lyrics in the original language. Tap for romanized lyrics.</string>
+    <string name="ambient_lyrics_romanized">Romanized lyrics. Tap for translated lyrics.</string>
+    <string name="ambient_lyrics_translated">Translated lyrics. Tap for the original lyrics.</string>
+    <string name="ambient_lyrics_loading">Loading lyrics in the chosen language</string>
+    <string name="ambient_guide_continue">Continue</string>
+    <string name="ambient_guide_step_of">Step %1$d of %2$d</string>
+    <string name="ambient_guide_done_title">Ambient is ready</string>
+    <string name="ambient_guide_done_body">Every step is allowed. Ambient will open by itself over the lock screen while music plays.</string>
+    <string name="ambient_step_notification_icons">Optional: allow notification access so other apps\' notification icons can sit at the foot of the ambient player. Ambient works fully without it.</string>
     <string name="widget_glass_clear">Transparent</string>
     <string name="poster_pill_photo">Photo</string>
     <string name="poster_pill_songs">Songs</string>
