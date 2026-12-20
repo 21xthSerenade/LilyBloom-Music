@@ -91,6 +91,7 @@ import com.lilybloom.music.ui.components.SongRow
 import com.lilybloom.music.ui.components.SearchPlayingBars
 import com.lilybloom.music.ui.components.thumbnailBorder
 import com.lilybloom.music.ui.components.songListSkeleton
+import com.lilybloom.music.data.model.AVATAR_ART_PX
 import java.util.Locale
 
 @Composable
@@ -1049,7 +1050,7 @@ private fun RecentSearchChip(
             .padding(start = 6.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
     ) {
         AsyncImage(
-            model = entity.artworkUrl,
+            model = entity.artworkUrl.artworkAt(AVATAR_ART_PX),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

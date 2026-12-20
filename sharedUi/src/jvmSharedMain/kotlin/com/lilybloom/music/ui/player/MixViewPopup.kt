@@ -90,6 +90,8 @@ import com.lilybloom.music.data.settings.MixTransitionView
 import com.lilybloom.music.sharedui.resources.*
 import com.lilybloom.music.ui.components.optimizedHazeEffect
 import com.lilybloom.music.ui.utils.containSheetGestures
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -319,7 +321,7 @@ private fun DeckHeader(deck: MixDeck, sweep: State<Float>, modifier: Modifier = 
             SkeletonBlock(sweep, Modifier.size(46.dp), RoundedCornerShape(6.dp))
         } else {
             AsyncImage(
-                model = deck.artworkUrl,
+                model = deck.artworkUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

@@ -86,7 +86,10 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.lilybloom.music.data.model.CARD_ART_PX
+import com.lilybloom.music.data.model.HEADER_ART_PX
 import com.lilybloom.music.data.model.HomeChip
 import com.lilybloom.music.data.model.HomeLayout
 import com.lilybloom.music.data.model.HomeSectionPref
@@ -760,6 +763,18 @@ fun CompactTrackRow(
 /** Featured hero card at the head of Home, from the lead shelf's first item. */
 @Composable
 private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
+    // Drawn near full width, so it takes the header rung: the row copy
+    // it used to fetch was upscaled threefold here and read soft beside
+    // every card below it. The row copy still stands in as the
+    // placeholder while the header copy loads, when a shelf already
+    // cached it, so the hero is never an empty box on a weak network.
+    val heroContext = LocalPlatformContext.current
+    val heroArt = remember(item.thumbnailUrl) {
+        ImageRequest.Builder(heroContext)
+            .data(item.thumbnailUrl.artworkAt(HEADER_ART_PX))
+            .placeholderMemoryCacheKey(item.thumbnailUrl.artworkAt(ROW_ART_PX))
+            .build()
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -770,7 +785,7 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+            model = heroArt,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),

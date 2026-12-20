@@ -28,6 +28,7 @@ import coil3.request.ImageRequest
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.canvas.CanvasSource
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
+import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import kotlin.math.abs
@@ -198,7 +199,16 @@ internal class PlayerArtwork(
         val attempt = attempt
         playerCoverRequest(context, url)
             // Not part of the cache key, so the AutoMix prepared cover still shares it.
-            .placeholderMemoryCacheKey(holdOver?.takeUnless { holdOverDropped })
+            // The previous cover stands in first; with none to hold over
+            // (the player opened straight from a list), the row-sized
+            // copy that list already cached stands in instead, soft at
+            // sleeve size, and sharpens in place when the full copy
+            // lands. A miss is just the old empty sleeve: the
+            // placeholder key never triggers a fetch of its own.
+            .placeholderMemoryCacheKey(
+                holdOver?.takeUnless { holdOverDropped }
+                    ?: url?.artworkAt(ROW_ART_PX)?.let { MemoryCache.Key(it) },
+            )
             // What makes a retry a new request as far as Coil's model comparison
             // is concerned. Only from the second go onwards, so the ordinary
             // request keeps the memory-cache identity of the AutoMix prepared cover

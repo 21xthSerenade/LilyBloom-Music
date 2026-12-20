@@ -41,6 +41,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.data.model.AccountChannel
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -199,7 +201,7 @@ private fun ChannelRow(channel: AccountChannel, selected: Boolean, onClick: () -
     ) {
         if (channel.thumbnailUrl != null) {
             AsyncImage(
-                model = channel.thumbnailUrl,
+                model = channel.thumbnailUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 modifier = Modifier
                     .size(30.dp)

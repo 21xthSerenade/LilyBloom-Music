@@ -161,6 +161,8 @@ import com.lilybloom.music.data.sources.SourceResolver
 import com.lilybloom.music.data.sources.SourceStream
 import com.lilybloom.music.data.sources.StreamFormat
 import com.lilybloom.music.data.sources.TrackMatcher
+import com.lilybloom.music.data.ArtworkPrefetch
+import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.playback.smart.AutomixAnalysisSource
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import com.lilybloom.music.ui.player.KaraokeStatus
@@ -1174,6 +1176,9 @@ class PlaybackService : MediaLibraryService() {
     private val manualUpgradeThrottle = ManualUpgradeThrottle(MANUAL_UPGRADE_COOLDOWN_MS)
     /** The upcoming ids read-ahead was last asked to warm, so an unchanged queue isn't asked again. */
     private var preferredPrefetchRequest: List<String>? = null
+    /** Neighbour covers being warmed; cancelled when the queue moves on. */
+    private var artworkPrefetchJob: Job? = null
+    private var artworkPrefetchKey: String? = null
     private var autoplaySeed: String? = null
 
     /** Index in the live queue represented by entry zero of the persisted window. */
@@ -7616,6 +7621,7 @@ class PlaybackService : MediaLibraryService() {
      * tracks is more than it does anything with, but it decides that, not this.
      */
     private fun prefetchAround(player: ExoPlayer) {
+        prefetchNeighbourArtwork(player)
         // Direct Source Stream reads ahead from its own window instead — see
         // [driveDirectWindow]. Anything the ordinary read-ahead had running
         // for the old queue is dropped with it.
@@ -7944,7 +7950,36 @@ class PlaybackService : MediaLibraryService() {
     /** Stops both rendition selection and byte read-ahead, and makes resume retry. */
     private fun cancelPrefetch() {
         preferredPrefetchRequest = null
+        artworkPrefetchJob?.cancel()
+        artworkPrefetchJob = null
+        artworkPrefetchKey = null
         AudioCache.cancel()
+    }
+
+    /**
+     * The next and previous covers, warmed at the player's rung while
+     * this track plays, so a skip lands on artwork that is already
+     * there instead of starting its download at the tap. Behind
+     * visible loads in the artwork gate and deduplicated in
+     * [ArtworkPrefetch], so this never competes with the cover on
+     * screen; when the queue moves on, the old warm-up is cancelled
+     * rather than finishing downloads nobody will draw.
+     */
+    private fun prefetchNeighbourArtwork(player: ExoPlayer) {
+        val neighbours = listOf(player.nextMediaItemIndex, player.previousMediaItemIndex)
+            .filter { it in 0 until player.mediaItemCount }
+            .distinct()
+            .map { player.getMediaItemAt(it).toSong() }
+        val key = neighbours.joinToString("|") { it.videoId }
+        if (key == artworkPrefetchKey) return
+        artworkPrefetchKey = key
+        artworkPrefetchJob?.cancel()
+        if (neighbours.isEmpty()) return
+        artworkPrefetchJob = ArtworkPrefetch.enqueue(
+            this,
+            neighbours.map { it.artworkAt(PLAYER_ART_PX) },
+            PLAYER_ART_PX,
+        )
     }
 
     /**

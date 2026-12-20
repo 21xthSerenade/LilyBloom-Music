@@ -120,6 +120,8 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.replay.year.BestParts
+import com.lilybloom.music.data.model.ROW_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -1518,7 +1520,7 @@ private fun CardStyleTab(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AsyncImage(
-                model = editing.thumbnailUrl,
+                model = editing.thumbnailUrl.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -1657,7 +1659,7 @@ private fun CardStyleTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         AsyncImage(
-                            model = song.thumbnailUrl,
+                            model = song.artworkAt(ROW_ART_PX),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -1819,7 +1821,7 @@ private fun CardsTab(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AsyncImage(
-                    model = song.thumbnailUrl,
+                    model = song.artworkAt(ROW_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -2028,7 +2030,7 @@ private fun ExportSection(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AsyncImage(
-                            model = song.thumbnailUrl,
+                            model = song.artworkAt(ROW_ART_PX),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -2447,7 +2449,7 @@ private fun AudioSongPickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         AsyncImage(
-                            model = song.thumbnailUrl,
+                            model = song.artworkAt(ROW_ART_PX),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

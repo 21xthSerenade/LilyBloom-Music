@@ -27,7 +27,6 @@ import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
-import com.lilybloom.music.data.ArtworkSharpen
 import com.lilybloom.music.data.model.artworkAt
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
@@ -117,13 +116,12 @@ internal object MediaWidgetArt {
         val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composed)
         if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder(darkMode)
-        // A cover smaller than the widget was upscaled into it and reads
-        // soft; a cached unsharp pass puts the edge contrast back. Only
-        // then: a cover that arrived at size is already sharp, and
-        // sharpening it would only halo the type on the sleeve.
-        if (cover != null && (cover.width < widthPx || cover.height < heightPx)) {
-            ArtworkSharpen.sharpen(composed)
-        }
+        // No sharpening here: upscale-and-sharpen belongs to the poster,
+        // the lyric video and the ambient lock screen. The widget asks
+        // for the exact ladder rung its size needs (see artPxFor), so
+        // the copy it draws is already the right resolution, and an
+        // unsharp pass over every composite only cost CPU on the
+        // launcher's redraw path.
 
         // Taller than the band, so the ramp has room to start invisibly above
         // it — but never taller than the widget. On two cells the band is more
@@ -180,7 +178,6 @@ internal object MediaWidgetArt {
         }
         val square = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         Canvas(square).fillCentreCropped(cover)
-        if (cover.width < sizePx || cover.height < sizePx) ArtworkSharpen.sharpen(square)
         val round = square.withRoundedCorners(sizePx / 2f)
         square.recycle()
         composites.put(circleKey(key, sizePx), round)
@@ -263,7 +260,6 @@ internal object MediaWidgetArt {
             Bitmap.Config.ARGB_8888,
         )
         Canvas(label).fillCentreCropped(cover)
-        if (cover.width < label.width || cover.height < label.height) ArtworkSharpen.sharpen(label)
         val roundLabel = label.withRoundedCorners(labelRadius)
         label.recycle()
         canvas.drawBitmap(

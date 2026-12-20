@@ -37,6 +37,8 @@ import com.lilybloom.music.sharedui.resources.*
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -98,7 +100,7 @@ private fun MemberDrawerRow(member: PartyMember, isYou: Boolean) {
         ) {
             if (member.avatarUrl != null) {
                 AsyncImage(
-                    model = member.avatarUrl,
+                    model = member.avatarUrl.artworkAt(AVATAR_ART_PX),
                     contentDescription = null,
                     modifier = Modifier.size(40.dp).clip(CircleShape),
                 )

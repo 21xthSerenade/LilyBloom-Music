@@ -51,6 +51,8 @@ import com.lilybloom.music.data.spotify.SpotifyPlaylist
 import com.lilybloom.music.data.spotify.SpotifyTrack
 import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.icons.LilyBloomIcons
+import com.lilybloom.music.data.model.ROW_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 
 /**
  * The signed-in Spotify account's playlists. A tap opens one as an ordinary
@@ -169,7 +171,7 @@ private fun LibraryRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         AsyncImage(
-            model = imageUrl,
+            model = imageUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
@@ -330,7 +332,7 @@ fun LibrarySpotifyPlaylists(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         AsyncImage(
-                            model = item.imageUrl,
+                            model = item.imageUrl.artworkAt(ROW_ART_PX),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),

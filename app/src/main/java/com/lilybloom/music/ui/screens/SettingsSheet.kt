@@ -187,6 +187,8 @@ import com.lilybloom.music.data.settings.PlayerTheme
 import com.lilybloom.music.data.stats.Backup
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.ui.player.fullBleedArtworkAvailable
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -2658,7 +2660,7 @@ internal fun AccountCard(
     ) {
         if (account?.thumbnailUrl != null) {
             AsyncImage(
-                model = account.thumbnailUrl,
+                model = account.thumbnailUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
@@ -3008,7 +3010,7 @@ private fun SettingsProfileCard(
         val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
         if (avatarUrl != null) {
             AsyncImage(
-                model = avatarUrl,
+                model = avatarUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(72.dp).clip(CircleShape),

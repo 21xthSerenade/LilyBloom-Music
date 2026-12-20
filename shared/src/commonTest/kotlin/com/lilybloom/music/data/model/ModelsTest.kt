@@ -136,6 +136,21 @@ class ModelsTest {
         assertEquals(null, youTubeThumbnailFallback("https://lh3.googleusercontent.com/x=w544-h544"))
     }
 
+    @Test
+    fun artworkRungIsTheSmallestThatCoversTheDrawnSize() {
+        // A 52dp row on a 3x screen, a 76dp tile, a 150dp card, a
+        // full-width header, the player sleeve: each lands on the rung
+        // its surface draws, never a larger fetch.
+        assertEquals(AVATAR_ART_PX, artworkRungFor(114))
+        assertEquals(ROW_ART_PX, artworkRungFor(228))
+        assertEquals(CARD_ART_PX, artworkRungFor(450))
+        assertEquals(NOTIFICATION_ART_PX, artworkRungFor(600))
+        assertEquals(HEADER_ART_PX, artworkRungFor(1080))
+        assertEquals(PLAYER_ART_PX, artworkRungFor(1200))
+        assertEquals(PLAYER_ART_PX, artworkRungFor(2400))
+        assertEquals(AVATAR_ART_PX, artworkRungFor(0))
+    }
+
     private fun album(id: String) = ShelfItem(id, "", null, null, id)
     private fun song(id: String) = ShelfItem(id, "", null, id, null)
 
