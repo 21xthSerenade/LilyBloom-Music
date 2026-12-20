@@ -253,28 +253,10 @@ internal fun DynamicIslandSettingsSection() {
                     }
                 },
             )
-            CalibrationRow(
-                title = stringResource(R.string.dynamic_island_width),
-                valueDp = settings.capsuleWidthDp,
-                range = DynamicIslandPreferences.MIN_CAPSULE_WIDTH..
-                    DynamicIslandPreferences.MAX_CAPSULE_WIDTH,
-                onValueDp = { value ->
-                    DynamicIslandPreferences.update(context) {
-                        it.copy(capsuleWidthDp = value)
-                    }
-                },
-            )
-            CalibrationRow(
-                title = stringResource(R.string.dynamic_island_height),
-                valueDp = settings.capsuleHeightDp,
-                range = DynamicIslandPreferences.MIN_CAPSULE_HEIGHT..
-                    DynamicIslandPreferences.MAX_CAPSULE_HEIGHT,
-                onValueDp = { value ->
-                    DynamicIslandPreferences.update(context) {
-                        it.copy(capsuleHeightDp = value)
-                    }
-                },
-            )
+            // No width or height rows: the capsule is sized and placed
+            // automatically from the camera cutout and the status bar.
+            // What is left here is only the offset correction above, for
+            // a phone that reports its cutout imprecisely.
             SettingsSubRow(
                 title = stringResource(R.string.dynamic_island_cutout_shape),
                 subtitle = stringResource(R.string.dynamic_island_cutout_shape_subtitle),

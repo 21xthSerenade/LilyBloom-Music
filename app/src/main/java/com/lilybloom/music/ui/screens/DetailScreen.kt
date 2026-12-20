@@ -108,6 +108,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -600,6 +602,7 @@ fun DetailScreen(
     // stock dropdown squeezed into the header row.
     var shortcutMenuOpen by remember(page.browseId) { mutableStateOf(false) }
     var shortcutMenuAnchor by remember(page.browseId) { mutableStateOf<Rect?>(null) }
+    var shortcutOverlayBounds by remember(page.browseId) { mutableStateOf<Rect?>(null) }
     val shortcutUi = if (shortcutOffered) {
         PlaylistShortcutUi(
             mode = shortcutMode,
@@ -1072,10 +1075,56 @@ fun DetailScreen(
                 // as the player's three-dot menu. Choosing a row closes it
                 // and starts the picking on this page's own list; the scrim,
                 // Back and a second look at the header all simply close it.
+                //
+                // The anchor handed to the popover is not the circle's own
+                // bounds. IosMenuPopover hangs its panel down from an
+                // anchor in the upper half of the screen, but an anchor in
+                // the lower half settles the panel at the very bottom,
+                // which is where the shortcut circle sits under the sleeve:
+                // the menu arrived as a bottom sheet instead of the popup
+                // beside the button it was in final6. So the panel's wanted
+                // top edge, just under the circle or just above it when
+                // there is no room below, is expressed as an anchor whose
+                // top is that edge and whose centre stays in the upper
+                // half, and the popover places the panel there, right edge
+                // lined up with the circle, growing out of that corner.
                 shortcutUi?.let { ui ->
+                    val density = LocalDensity.current
+                    val button = shortcutMenuAnchor
+                    val overlay = shortcutOverlayBounds
+                    val popoverAnchor = if (button != null && overlay != null) {
+                        val rows = (if (ui.canPoster) 1 else 0) +
+                            (if (ui.canLyricVideo) 1 else 0)
+                        val panelHeight = with(density) {
+                            (92 + rows * 62).dp.toPx()
+                        }
+                        val gap = with(density) { 8.dp.toPx() }
+                        val below = button.bottom + gap
+                        val panelTop = if (below + panelHeight <= overlay.bottom - gap) {
+                            below
+                        } else {
+                            (button.top - gap - panelHeight)
+                                .coerceAtLeast(overlay.top + gap)
+                        }
+                        Rect(
+                            left = button.left,
+                            top = panelTop,
+                            right = button.right,
+                            bottom = panelTop - overlay.height,
+                        )
+                    } else {
+                        button
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned {
+                                shortcutOverlayBounds = it.boundsInWindow()
+                            },
+                    ) {
                     IosMenuPopover(
                         item = ui.takeIf { shortcutMenuOpen },
-                        anchor = shortcutMenuAnchor,
+                        anchor = popoverAnchor,
                         onDismiss = { shortcutMenuOpen = false },
                     ) { menu ->
                         PlaylistShortcutMenu(
@@ -1092,6 +1141,7 @@ fun DetailScreen(
                                 }
                             },
                         )
+                    }
                     }
                 }
 

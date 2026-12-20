@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -60,15 +61,31 @@ private val MARK_SIZE = 148.dp
 // blooms and settles while the name arrives letter by letter and the slogan
 // follows; the whole overlay then fades onto whatever the app opens with
 // (Home, or the welcome flow on a first run).
-private const val BLOOM_START_MS = 120L
-private const val BLOOM_END_MS = 980L
-private const val NAME_START_MS = 260L
-private const val NAME_LETTER_STAGGER_MS = 38L
+private const val BLOOM_START_MS = 0L
+private const val BLOOM_END_MS = 1_050L
+private const val NAME_START_MS = 180L
+private const val NAME_LETTER_STAGGER_MS = 34L
 private const val NAME_LETTER_MS = 320L
-private const val SLOGAN_START_MS = 860L
+private const val SLOGAN_START_MS = 780L
 private const val SLOGAN_MS = 380L
-private const val FADE_START_MS = 1_520L
-private const val FADE_MS = 380L
+private const val FADE_START_MS = 1_500L
+private const val FADE_MS = 400L
+
+/**
+ * The most timeline one frame may advance, however long that frame took.
+ *
+ * The host composes the whole app underneath this overlay on the frame
+ * after the first, and on a cold launch that composition can hold the main
+ * thread for longer than this entire splash. A timeline read straight off
+ * the frame clock therefore jumped from the first frame to past the end
+ * while no frame could be drawn: the listener saw the system phase's
+ * static mark, then Home, and the bloom, name and slogan never played at
+ * all. Capping each frame's contribution makes a blocked frame cost this
+ * much splash time and no more, so the animation resumes where it left
+ * off and is actually seen. Ordinary frames at any refresh rate are far
+ * under the cap and are unaffected.
+ */
+private const val MAX_FRAME_MS = 50L
 private const val TOTAL_MS = FADE_START_MS + FADE_MS
 
 // With reduce animation on there is no bloom, no stagger and no rise: the
@@ -120,9 +137,12 @@ private fun progress(elapsedMs: Long, startMs: Long, endMs: Long): Float {
  * tap skips it at any point. With reduce animation on the complete splash
  * is simply there from the first frame, rests briefly and fades. The host
  * keeps the shown state saveable, the activity handles rotation itself, and
- * the timeline below is anchored to a saveable start time, so turning the
- * phone neither replays nor restarts it. The name and slogan are the brand
- * itself, so they need no translation.
+ * the accumulated timeline below is saveable, so turning the phone neither
+ * replays nor restarts it. The window background behind all of this is the
+ * plain splash colour with no mark of its own (see
+ * res/drawable/splash_window_background.xml), so there is no static stage
+ * left to show through before, between or after the animated one. The name
+ * and slogan are the brand itself, so they need no translation.
  */
 @Composable
 fun SplashAnimation(
@@ -131,11 +151,27 @@ fun SplashAnimation(
     onFinish: () -> Unit,
 ) {
     var finished by remember { mutableStateOf(false) }
-    // Anchored to the frame clock and kept saveable, so a recreation mid
-    // splash (a day/night flip, a font-scale change) resumes the timeline
-    // where it stood instead of replaying it.
-    var startNanos by rememberSaveable { mutableLongStateOf(0L) }
-    var elapsedMs by remember { mutableLongStateOf(0L) }
+    // The accumulated timeline itself is saveable, so a recreation mid
+    // splash (a day/night flip, a font-scale change) resumes where it
+    // stood instead of replaying or, as a saved frame-clock start did,
+    // jumping straight to the end. Rotation is handled by the activity
+    // and never recreates this at all.
+    var elapsedMs by rememberSaveable { mutableLongStateOf(0L) }
+    var lastFrameNanos by remember { mutableLongStateOf(0L) }
+
+    // Reduce motion is the in-app switch or the system's animator scale
+    // at zero, whichever the listener set.
+    val context = LocalContext.current
+    val systemAnimationsOff = remember(context) {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
+    val reduceMotion = reduceAnimation || systemAnimationsOff
 
     fun finish() {
         if (!finished) {
@@ -144,12 +180,16 @@ fun SplashAnimation(
         }
     }
 
-    LaunchedEffect(Unit) {
-        val totalMs = if (reduceAnimation) REDUCED_REST_MS + REDUCED_FADE_MS else TOTAL_MS
+    LaunchedEffect(reduceMotion) {
+        val totalMs = if (reduceMotion) REDUCED_REST_MS + REDUCED_FADE_MS else TOTAL_MS
+        lastFrameNanos = 0L
         while (!finished) {
             withFrameNanos { frameNanos ->
-                if (startNanos == 0L) startNanos = frameNanos
-                elapsedMs = (frameNanos - startNanos) / 1_000_000L
+                if (lastFrameNanos != 0L) {
+                    val deltaMs = (frameNanos - lastFrameNanos) / 1_000_000L
+                    elapsedMs += deltaMs.coerceIn(0L, MAX_FRAME_MS)
+                }
+                lastFrameNanos = frameNanos
             }
             if (elapsedMs >= totalMs) break
         }
@@ -159,7 +199,7 @@ fun SplashAnimation(
     val background = if (darkTheme) Color.Black else Color.White
     val foreground = if (darkTheme) Color.White else Color.Black
 
-    val overlayAlpha = if (reduceAnimation) {
+    val overlayAlpha = if (reduceMotion) {
         1f - progress(elapsedMs, REDUCED_REST_MS, REDUCED_REST_MS + REDUCED_FADE_MS)
     } else {
         1f - progress(elapsedMs, FADE_START_MS, TOTAL_MS)
@@ -167,13 +207,13 @@ fun SplashAnimation(
     // A gentle swell that returns to exactly 1: the mark opens like a bloom
     // and settles where the system phase left it, so neither end of the
     // splash shows a jump in its size.
-    val bloom = if (reduceAnimation) {
+    val bloom = if (reduceMotion) {
         0f
     } else {
         sin(PI * progress(elapsedMs, BLOOM_START_MS, BLOOM_END_MS)).toFloat()
     }
-    val markScale = 1f + 0.07f * bloom
-    val sloganAlpha = if (reduceAnimation) {
+    val markScale = 1f + 0.09f * bloom
+    val sloganAlpha = if (reduceMotion) {
         1f
     } else {
         progress(elapsedMs, SLOGAN_START_MS, SLOGAN_START_MS + SLOGAN_MS)
@@ -184,7 +224,7 @@ fun SplashAnimation(
     // keeps the two words' timing even.
     val name = buildAnnotatedString {
         APP_NAME.forEachIndexed { index, letter ->
-            val alpha = if (reduceAnimation) {
+            val alpha = if (reduceMotion) {
                 1f
             } else {
                 val start = NAME_START_MS + index * NAME_LETTER_STAGGER_MS

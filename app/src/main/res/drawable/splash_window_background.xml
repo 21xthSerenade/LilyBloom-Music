@@ -1,20 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The starting window before Android 12, and the window floor behind the
-  first Compose frame on every version: the theme background (AMOLED black
-  at night, white by day) with the original line lily centred at the same
-  148dp the system splash icon and the Compose splash use, so no phase of a
-  cold launch is a blank screen and the mark never jumps. The Compose root
-  paints the theme background over this once it draws.
+  first Compose frame on every version: the plain splash colour and
+  nothing else. It deliberately carries no lily. A mark here was a second,
+  static splash stage: it showed before the animated one on older
+  Android, and on every version it could show through after the system
+  splash left, after a tap skipped the animation, or behind a transparent
+  page, which is the old static splash resurfacing. The one mark is the
+  system splash icon's on Android 12+ and the Compose overlay's animated
+  one from the first frame; this floor only has to match their plain
+  white by day and AMOLED black by night (the night variant) so no phase
+  of a cold launch flashes a different colour.
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@android:color/white" />
-    <item
-        android:width="148dp"
-        android:height="127.19dp"
-        android:gravity="center">
-        <bitmap
-            android:src="@drawable/ic_lily_black"
-            android:gravity="fill" />
-    </item>
 </layer-list>

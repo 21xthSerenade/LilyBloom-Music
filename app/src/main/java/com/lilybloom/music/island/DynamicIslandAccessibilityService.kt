@@ -34,7 +34,12 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         DynamicIslandPreferences.load(this)
-        engine = DynamicIslandEngine(this).also { it.start() }
+        engine = DynamicIslandEngine(this) {
+            // A long pull down on the island is a pull on the status bar:
+            // open the shade the way the system would, and the engine
+            // hides itself until the shade closes.
+            performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+        }.also { it.start() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
