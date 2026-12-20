@@ -51,6 +51,16 @@ class ModelsTest {
             "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.webp",
             "https://img.youtube.com/vi/dQw4w9WgXcQ/default.webp".artworkAt(720),
         )
+        // Apple artwork names its size in the last path segment; the stored
+        // catalogue copy must not be the one the player draws large.
+        assertEquals(
+            "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/1200x1200bb.jpg",
+            "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/300x300bb.jpg".artworkAt(1200),
+        )
+        assertEquals(
+            "https://is1-ssl.mzstatic.com/image/thumb/Video/aa/960x540cc.jpg",
+            "https://is1-ssl.mzstatic.com/image/thumb/Video/aa/320x180cc.jpg".artworkAt(960),
+        )
     }
 
     @Test
