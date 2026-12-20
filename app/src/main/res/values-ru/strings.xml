@@ -2281,7 +2281,10 @@
     <string name="island_gradient">Градиент</string>
     <string name="island_gradient_subtitle">Анимированные цвета полярного сияния с обложки поверх развёрнутой карточки. Мини-пилюля остаётся чёрной AMOLED, а «Уменьшение анимации» удерживает сияние неподвижным.</string>
     <string name="island_gradient_none">Нет</string>
-    <string name="island_gradient_aurora">Сияние обложки</string>
+    <string name="island_gradient_aurora">Автоматически (обложка)</string>
+    <string name="island_gradient_source">Источник градиента</string>
+    <string name="island_gradient_automatic_subtitle">Автоматически следует за доминирующим цветом играющей обложки и меняется с каждым треком. Мини-пилюля остаётся чёрной AMOLED.</string>
+    <string name="island_gradient_automatic_note">По умолчанию · следует за каждым треком</string>
     <string name="island_gradient_lily">Лилия</string>
     <string name="island_gradient_violet">Фиолетовый</string>
     <string name="island_gradient_sunset">Закат</string>

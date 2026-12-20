@@ -2214,7 +2214,10 @@
     <string name="island_gradient">ไล่ระดับสี</string>
     <string name="island_gradient_subtitle">สีออโรราเคลื่อนไหวจากปกเหนือการ์ดที่ขยายออก เม็ดยาเล็กยังคงเป็นสีดำ AMOLED และการลดภาพเคลื่อนไหวทำให้ออโรรานิ่งอยู่</string>
     <string name="island_gradient_none">ไม่มี</string>
-    <string name="island_gradient_aurora">ออโรราจากปก</string>
+    <string name="island_gradient_aurora">อัตโนมัติ (ปก)</string>
+    <string name="island_gradient_source">แหล่งที่มาของไล่สี</string>
+    <string name="island_gradient_automatic_subtitle">อัตโนมัติจะตามสีหลักของปกที่กำลังเล่นและเปลี่ยนไปตามแต่ละเพลง เม็ดยาเล็กยังคงเป็นสีดำ AMOLED</string>
+    <string name="island_gradient_automatic_note">ค่าเริ่มต้น · ตามทุกเพลง</string>
     <string name="island_gradient_lily">ลิลลี่</string>
     <string name="island_gradient_violet">ม่วง</string>
     <string name="island_gradient_sunset">พระอาทิตย์ตก</string>

@@ -2217,7 +2217,10 @@
     <string name="island_gradient">Gradien</string>
     <string name="island_gradient_subtitle">Warna aurora beranimasi dari karya seni di atas kartu yang diperluas. Pil mini tetap hitam AMOLED, dan Kurangi animasi membuat aurora tetap diam.</string>
     <string name="island_gradient_none">Tidak ada</string>
-    <string name="island_gradient_aurora">Aurora karya seni</string>
+    <string name="island_gradient_aurora">Otomatis (karya seni)</string>
+    <string name="island_gradient_source">Sumber gradasi</string>
+    <string name="island_gradient_automatic_subtitle">Otomatis mengikuti warna dominan karya seni yang diputar dan berubah di setiap lagu. Pil mini tetap hitam AMOLED.</string>
+    <string name="island_gradient_automatic_note">Bawaan · mengikuti setiap lagu</string>
     <string name="island_gradient_lily">Lili</string>
     <string name="island_gradient_violet">Ungu</string>
     <string name="island_gradient_sunset">Senja</string>

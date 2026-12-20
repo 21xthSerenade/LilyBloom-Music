@@ -2181,7 +2181,10 @@
     <string name="island_gradient">Gradiente</string>
     <string name="island_gradient_subtitle">Colori aurora animati dalla copertina sulla scheda espansa. La mini pillola resta nera AMOLED, e Riduci animazioni tiene l\'aurora ferma.</string>
     <string name="island_gradient_none">Nessuno</string>
-    <string name="island_gradient_aurora">Aurora della copertina</string>
+    <string name="island_gradient_aurora">Automatico (copertina)</string>
+    <string name="island_gradient_source">Sorgente del gradiente</string>
+    <string name="island_gradient_automatic_subtitle">Automatico segue il colore dominante della copertina in riproduzione e cambia a ogni brano. La mini pillola resta nera AMOLED.</string>
+    <string name="island_gradient_automatic_note">Predefinito · segue ogni brano</string>
     <string name="island_gradient_lily">Giglio</string>
     <string name="island_gradient_violet">Viola</string>
     <string name="island_gradient_sunset">Tramonto</string>

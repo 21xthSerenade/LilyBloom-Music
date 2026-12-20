@@ -2247,7 +2247,10 @@
     <string name="island_gradient">Gradiente</string>
     <string name="island_gradient_subtitle">Cores de aurora animadas da capa sobre o cartão expandido. A mini cápsula mantém-se preta AMOLED, e Reduzir animações mantém a aurora imóvel.</string>
     <string name="island_gradient_none">Nenhum</string>
-    <string name="island_gradient_aurora">Aurora da capa</string>
+    <string name="island_gradient_aurora">Automático (capa)</string>
+    <string name="island_gradient_source">Fonte do gradiente</string>
+    <string name="island_gradient_automatic_subtitle">Automático segue a cor dominante da capa em reprodução e muda a cada faixa. A mini pílula permanece preta AMOLED.</string>
+    <string name="island_gradient_automatic_note">Padrão · segue cada faixa</string>
     <string name="island_gradient_lily">Lírio</string>
     <string name="island_gradient_violet">Violeta</string>
     <string name="island_gradient_sunset">Pôr do sol</string>

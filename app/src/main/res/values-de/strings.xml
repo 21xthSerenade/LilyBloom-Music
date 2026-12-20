@@ -2237,7 +2237,10 @@
     <string name="island_gradient">Farbverlauf</string>
     <string name="island_gradient_subtitle">Animierte Aurora-Farben aus dem Cover über der erweiterten Karte. Die Mini-Pille bleibt AMOLED-Schwarz, und „Animation reduzieren“ hält die Aurora still.</string>
     <string name="island_gradient_none">Keine</string>
-    <string name="island_gradient_aurora">Cover-Aurora</string>
+    <string name="island_gradient_aurora">Automatisch (Cover)</string>
+    <string name="island_gradient_source">Quelle des Farbverlaufs</string>
+    <string name="island_gradient_automatic_subtitle">Automatisch folgt der dominanten Farbe des laufenden Covers und wechselt mit jedem Titel. Die Mini-Pille bleibt AMOLED-Schwarz.</string>
+    <string name="island_gradient_automatic_note">Standard · folgt jedem Titel</string>
     <string name="island_gradient_lily">Lilie</string>
     <string name="island_gradient_violet">Violett</string>
     <string name="island_gradient_sunset">Sonnenuntergang</string>

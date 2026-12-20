@@ -2102,7 +2102,10 @@
     <string name="island_gradient">Övertoning</string>
     <string name="island_gradient_subtitle">Animerade aurorafärger från omslaget över det expanderade kortet. Minipillret förblir AMOLED-svart, och Minska animering håller auroran stilla.</string>
     <string name="island_gradient_none">Ingen</string>
-    <string name="island_gradient_aurora">Omslagsaurora</string>
+    <string name="island_gradient_aurora">Automatiskt (omslag)</string>
+    <string name="island_gradient_source">Gradientkälla</string>
+    <string name="island_gradient_automatic_subtitle">Automatiskt följer det spelande omslagets dominerande färg och ändras med varje spår. Mini-pillen förblir AMOLED-svart.</string>
+    <string name="island_gradient_automatic_note">Standard · följer varje spår</string>
     <string name="island_gradient_lily">Lilja</string>
     <string name="island_gradient_violet">Violett</string>
     <string name="island_gradient_sunset">Solnedgång</string>

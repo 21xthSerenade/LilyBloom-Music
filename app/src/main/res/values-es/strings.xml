@@ -2214,7 +2214,10 @@
     <string name="island_gradient">Degradado</string>
     <string name="island_gradient_subtitle">Colores de aurora animados de la portada sobre la tarjeta expandida. La mini píldora se mantiene en negro AMOLED, y Reducir animación mantiene la aurora quieta.</string>
     <string name="island_gradient_none">Ninguno</string>
-    <string name="island_gradient_aurora">Aurora de la portada</string>
+    <string name="island_gradient_aurora">Automático (portada)</string>
+    <string name="island_gradient_source">Fuente del degradado</string>
+    <string name="island_gradient_automatic_subtitle">Automático sigue el color dominante de la portada en reproducción y cambia con cada pista. La píldora mini permanece en negro AMOLED.</string>
+    <string name="island_gradient_automatic_note">Predeterminado · sigue cada pista</string>
     <string name="island_gradient_lily">Lirio</string>
     <string name="island_gradient_violet">Violeta</string>
     <string name="island_gradient_sunset">Atardecer</string>

@@ -530,6 +530,7 @@ private fun IslandStateStyleGroup(
     onReset: () -> Unit,
 ) {
     var showCustomColor by remember { mutableStateOf(false) }
+    var showGradientPopup by remember { mutableStateOf(false) }
     var showGradientStart by remember { mutableStateOf(false) }
     var showGradientEnd by remember { mutableStateOf(false) }
     var showFontPopup by remember { mutableStateOf(false) }
@@ -574,6 +575,16 @@ private fun IslandStateStyleGroup(
                 )
             },
             onDismiss = { showGradientEnd = false },
+        )
+    }
+    if (showGradientPopup) {
+        GradientSourcePopup(
+            style = style,
+            onSelect = { preset ->
+                showGradientPopup = false
+                onStyle(style.copy(gradientPreset = preset))
+            },
+            onDismiss = { showGradientPopup = false },
         )
     }
     if (showFontPopup) {
@@ -680,12 +691,23 @@ private fun IslandStateStyleGroup(
             onCheckedChange = { onStyle(style.copy(liquidGlass = it)) },
         )
         if (!isMini) {
-            // Gradient is expanded-card only; the mini pill stays solid.
+            // Gradient is expanded-card only; the mini pill stays solid
+            // AMOLED with no gradient at all. The source is named in
+            // words, not left to unlabelled swatches: Automatic
+            // (artwork) is the default and follows each track, the
+            // named presets and custom colours are explicit choices.
             SettingsRow(
                 icon = SfIcons.Gradient,
-                title = stringResource(R.string.island_gradient),
-                subtitle = stringResource(R.string.island_gradient_subtitle),
+                title = stringResource(R.string.island_gradient_source),
+                subtitle = stringResource(
+                    if (style.gradientPreset == IslandGradientPreset.AURORA) {
+                        R.string.island_gradient_automatic_subtitle
+                    } else {
+                        R.string.island_gradient_subtitle
+                    },
+                ),
                 value = stringResource(style.gradientPreset.labelRes()),
+                onClick = { showGradientPopup = true },
             )
             GradientSwatches(
                 style = style,
@@ -1111,9 +1133,9 @@ private fun Modifier.islandSurface(
             drawRect(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        colors.first().copy(alpha = 0.18f * intensity),
+                        colors.first().copy(alpha = 0.22f * intensity),
                         Color.Transparent,
-                        colors.last().copy(alpha = 0.18f * intensity),
+                        colors.last().copy(alpha = 0.22f * intensity),
                     ),
                     start = start + drift,
                     end = end + drift,
@@ -1151,7 +1173,7 @@ private fun Modifier.islandSurface(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             color.copy(
-                                alpha = (0.45f + 0.11f *
+                                alpha = (0.52f + 0.11f *
                                     kotlin.math.sin(blobPhase + 0.9f)) * intensity,
                             ),
                             color.copy(alpha = 0f),
@@ -1357,6 +1379,161 @@ private fun ColorSwatches(
                 }
             }
         }
+    }
+}
+
+/**
+ * The expanded card's gradient source, named in words: Automatic
+ * (artwork) first and selected by default, then the fixed presets,
+ * custom colours, and no gradient. Each option carries its swatch and
+ * the selected one its check, in neutral white rather than an accent
+ * colour, so the choice reads at a glance. The mini pill is not part
+ * of this choice; it stays solid AMOLED either way.
+ */
+@Composable
+private fun GradientSourcePopup(
+    style: IslandStateStyle,
+    onSelect: (IslandGradientPreset) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val order = listOf(
+        IslandGradientPreset.AURORA,
+        IslandGradientPreset.LILY,
+        IslandGradientPreset.VIOLET,
+        IslandGradientPreset.SUNSET,
+        IslandGradientPreset.OCEAN,
+        IslandGradientPreset.ROSE,
+        IslandGradientPreset.CUSTOM,
+        IslandGradientPreset.NONE,
+    )
+    IosAlertPopup(onDismiss = onDismiss, widthFraction = 0.88f) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 19.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.island_gradient_source),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.W600,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.island_gradient_automatic_subtitle),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            order.forEach { preset ->
+                val selected = preset == style.gradientPreset
+                val colors = style.copy(gradientPreset = preset)
+                    .gradientColors(emptyList())
+                    .map { Color(it) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .then(
+                            if (selected) {
+                                Modifier.background(
+                                    MaterialTheme.colorScheme.onSurface
+                                        .copy(alpha = 0.08f),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clickable { onSelect(preset) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (colors.isEmpty()) {
+                                    Modifier.background(Color.Black)
+                                } else {
+                                    Modifier.background(
+                                        Brush.linearGradient(colors),
+                                    )
+                                },
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline
+                                    .copy(alpha = 0.4f),
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (preset == IslandGradientPreset.CUSTOM && !selected) {
+                            Text(
+                                text = "+",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(preset.labelRes()),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = if (selected) {
+                                    FontWeight.W600
+                                } else {
+                                    FontWeight.Normal
+                                },
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (preset == IslandGradientPreset.AURORA) {
+                            Text(
+                                text = stringResource(
+                                    R.string.island_gradient_automatic_note,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (selected) {
+                        Icon(
+                            SfIcons.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        }
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.cancel),
+            emphasised = false,
+            onClick = onDismiss,
+        )
     }
 }
 

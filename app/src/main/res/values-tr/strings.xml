@@ -2194,7 +2194,10 @@
     <string name="island_gradient">Degrade</string>
     <string name="island_gradient_subtitle">Genişletilmiş kartın üzerinde kapaktan animasyonlu aurora renkleri. Mini hap AMOLED siyah kalır ve Animasyonu azalt aurorayı sabit tutar.</string>
     <string name="island_gradient_none">Yok</string>
-    <string name="island_gradient_aurora">Kapak aurorası</string>
+    <string name="island_gradient_aurora">Otomatik (kapak)</string>
+    <string name="island_gradient_source">Gradyan kaynağı</string>
+    <string name="island_gradient_automatic_subtitle">Otomatik, çalan kapağın baskın rengini izler ve her parçayla değişir. Mini hap AMOLED siyah kalır.</string>
+    <string name="island_gradient_automatic_note">Varsayılan · her parçayı izler</string>
     <string name="island_gradient_lily">Zambak</string>
     <string name="island_gradient_violet">Menekşe</string>
     <string name="island_gradient_sunset">Gün batımı</string>

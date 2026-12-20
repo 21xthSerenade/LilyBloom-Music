@@ -2247,7 +2247,10 @@
     <string name="island_gradient">מעבר צבע</string>
     <string name="island_gradient_subtitle">צבעי זוהר מונפשים מהעטיפה מעל הכרטיס המורחב. הגלולה המיני נשארת שחורה AMOLED, והפחתת אנימציה שומרת את הזוהר דומם.</string>
     <string name="island_gradient_none">ללא</string>
-    <string name="island_gradient_aurora">זוהר העטיפה</string>
+    <string name="island_gradient_aurora">אוטומטי (עטיפה)</string>
+    <string name="island_gradient_source">מקור מעבר הצבע</string>
+    <string name="island_gradient_automatic_subtitle">אוטומטי עוקב אחר הצבע הדומיננטי של העטיפה המתנגנת ומשתנה בכל רצועה. הגלולה המיני נשארת שחורה AMOLED.</string>
+    <string name="island_gradient_automatic_note">ברירת מחדל · עוקב אחר כל רצועה</string>
     <string name="island_gradient_lily">שושן</string>
     <string name="island_gradient_violet">סגול</string>
     <string name="island_gradient_sunset">שקיעה</string>

@@ -2084,7 +2084,10 @@
     <string name="island_gradient">그라데이션</string>
     <string name="island_gradient_subtitle">확장된 카드 위에 표지에서 가져온 애니메이션 오로라 색상. 미니 알약은 AMOLED 블랙으로 유지되며, 애니메이션 줄이기는 오로라를 정지 상태로 유지합니다.</string>
     <string name="island_gradient_none">없음</string>
-    <string name="island_gradient_aurora">표지 오로라</string>
+    <string name="island_gradient_aurora">자동 (표지)</string>
+    <string name="island_gradient_source">그라디언트 소스</string>
+    <string name="island_gradient_automatic_subtitle">자동은 재생 중인 표지의 주요 색상을 따르며 곡마다 바뀝니다. 미니 필은 AMOLED 블랙으로 유지됩니다.</string>
+    <string name="island_gradient_automatic_note">기본값 · 곡마다 따름</string>
     <string name="island_gradient_lily">백합</string>
     <string name="island_gradient_violet">바이올렛</string>
     <string name="island_gradient_sunset">선셋</string>

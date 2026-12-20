@@ -2237,7 +2237,10 @@
     <string name="island_gradient">ग्रेडिएंट</string>
     <string name="island_gradient_subtitle">विस्तारित कार्ड पर कवर से एनिमेटेड ऑरोरा रंग। मिनी पिल AMOLED काला रहता है, और एनिमेशन कम करें ऑरोरा को स्थिर रखता है।</string>
     <string name="island_gradient_none">कोई नहीं</string>
-    <string name="island_gradient_aurora">कवर ऑरोरा</string>
+    <string name="island_gradient_aurora">स्वचालित (कवर)</string>
+    <string name="island_gradient_source">ग्रेडिएंट स्रोत</string>
+    <string name="island_gradient_automatic_subtitle">स्वचालित चल रहे कवर के प्रमुख रंग का अनुसरण करता है और हर ट्रैक के साथ बदलता है। मिनी पिल AMOLED काली रहती है।</string>
+    <string name="island_gradient_automatic_note">डिफ़ॉल्ट · हर ट्रैक का अनुसरण</string>
     <string name="island_gradient_lily">लिली</string>
     <string name="island_gradient_violet">बैंगनी</string>
     <string name="island_gradient_sunset">सूर्यास्त</string>

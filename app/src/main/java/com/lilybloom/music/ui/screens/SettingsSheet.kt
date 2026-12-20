@@ -83,6 +83,7 @@ import androidx.compose.material.icons.rounded.WebAssetOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
@@ -469,9 +470,24 @@ fun SettingsScreen(
     // A category page shows all of its rows, so it searches for nothing. The
     // main page searches every category at once: typed into, it lays out the
     // rows that answer from all of them, as the single page Settings once was.
-    val search = SettingsSearch(if (section == null) searchQuery else "", inPage = section != null)
-    val searching = section == null && searchQuery.isNotBlank()
-    fun shows(category: SettingsCategory) = section == category || searching
+    // Appearance carries two dedicated sub-pages, Dynamic Island and
+    // Ambient mode, so neither setup is a long scroll past every other
+    // appearance row. The state lives here, keyed by the section, so
+    // leaving Appearance and coming back lands on the Appearance list
+    // again; opening one from search (section == null) keeps the query
+    // underneath, and back returns to whichever list opened it.
+    var appearanceSubPage by rememberSaveable(section) {
+        mutableStateOf<AppearanceSubPage?>(null)
+    }
+    var appearanceListScroll by rememberSaveable(section) { mutableStateOf(0) }
+    val search = SettingsSearch(
+        if (section == null && appearanceSubPage == null) searchQuery else "",
+        inPage = section != null || appearanceSubPage != null,
+    )
+    val searching = section == null && appearanceSubPage == null &&
+        searchQuery.isNotBlank()
+    fun shows(category: SettingsCategory) =
+        appearanceSubPage == null && (section == category || searching)
     val watchAvailable = remember { WatchInstaller.available(context) }
 
     // What is left after a keystroke is a different list, and the offset the
@@ -490,14 +506,78 @@ fun SettingsScreen(
         }
     }
 
+    // A sub-page starts at its own top; back restores the Appearance
+    // list at the offset it was left, rather than at its foot.
+    var subPageScrollPending by remember { mutableStateOf(false) }
+    LaunchedEffect(appearanceSubPage) {
+        if (appearanceSubPage != null) {
+            subPageScrollPending = true
+            scrollState.scrollTo(0)
+        } else if (subPageScrollPending) {
+            subPageScrollPending = false
+            scrollState.scrollTo(appearanceListScroll)
+        }
+    }
+    BackHandler(enabled = appearanceSubPage != null) {
+        appearanceSubPage = null
+    }
+    fun openAppearanceSubPage(page: AppearanceSubPage) {
+        appearanceListScroll = scrollState.value
+        appearanceSubPage = page
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
-        if (section == null) {
+        SettingsPageTitle(
+            stringResource(
+                when (appearanceSubPage) {
+                    AppearanceSubPage.DYNAMIC_ISLAND -> R.string.dynamic_island
+                    AppearanceSubPage.AMBIENT -> R.string.ambient_display
+                    null -> section?.title ?: R.string.settings
+                },
+            ),
+        )
+        if (appearanceSubPage != null) {
+            // The in-page way back to Appearance, beside the system
+            // back gesture: the top bar's own back leaves Settings
+            // section navigation to the shell, this one returns to the
+            // Appearance list the sub-page was opened from.
+            Row(
+                modifier = Modifier
+                    .padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f),
+                    )
+                    .clickable { appearanceSubPage = null }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    SfIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(16.dp).scale(scaleX = -1f, scaleY = 1f),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(
+                        if (section == SettingsCategory.APPEARANCE) {
+                            R.string.appearance
+                        } else {
+                            R.string.settings
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+        }
+        if (section == null && appearanceSubPage == null) {
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -1283,6 +1363,50 @@ fun SettingsScreen(
             }
         }
 
+        // Dynamic Island and Ambient mode open as dedicated sub-pages
+        // from the top of Appearance, instead of sitting under every
+        // other appearance group. The same rows answer a search from
+        // the main page, so looking for the island, its gradient, or
+        // the lock screen still finds the way in.
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+            search, header = stringResource(R.string.appearance),
+            category = stringResource(R.string.appearance),
+        ) {
+            val islandTitle = stringResource(R.string.dynamic_island)
+            val islandSubtitle = stringResource(R.string.dynamic_island_subtitle)
+            row(
+                islandTitle, islandSubtitle, "island", "capsule", "gradient",
+                "aurora", "artwork gradient", "automatic artwork",
+                "expanded card", "mini pill",
+            ) {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = islandTitle,
+                    subtitle = islandSubtitle,
+                    trailing = { Chevron() },
+                    onClick = {
+                        openAppearanceSubPage(AppearanceSubPage.DYNAMIC_ISLAND)
+                    },
+                )
+            }
+            val ambientTitle = stringResource(R.string.ambient_display)
+            val ambientSubtitle = stringResource(R.string.ambient_display_subtitle)
+            row(
+                ambientTitle, ambientSubtitle, "ambient", "ambient mode",
+                "lock screen", "lockscreen",
+            ) {
+                SettingsRow(
+                    icon = SfIcons.Lock,
+                    title = ambientTitle,
+                    subtitle = ambientSubtitle,
+                    trailing = { Chevron() },
+                    onClick = {
+                        openAppearanceSubPage(AppearanceSubPage.AMBIENT)
+                    },
+                )
+            }
+        }
+
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_theme_font),
             category = stringResource(R.string.appearance), subgroup = true,
@@ -1775,11 +1899,14 @@ fun SettingsScreen(
             }
         }
 
-        // Dynamic Island lives on the Appearance page; its section is its
-        // own file, so this page only names where it sits.
-        if (section == SettingsCategory.APPEARANCE) {
-            DynamicIslandSettingsSection()
-            AmbientSettingsSection()
+        // The two Appearance sub-pages. Each section is its own file;
+        // this page only names which one is open. While one is open,
+        // every group above and below is held back by shows(), so the
+        // sub-page is the whole screen and back returns to Appearance.
+        when (appearanceSubPage) {
+            AppearanceSubPage.DYNAMIC_ISLAND -> DynamicIslandSettingsSection()
+            AppearanceSubPage.AMBIENT -> AmbientSettingsSection()
+            null -> Unit
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(
@@ -2361,7 +2488,7 @@ fun SettingsScreen(
 
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
-        if (section == null && searchQuery.isBlank()) {
+        if (section == null && appearanceSubPage == null && searchQuery.isBlank()) {
         SettingsAboutCard(version)
         Text(
             text = buildAnnotatedString {
@@ -3648,6 +3775,9 @@ internal fun SegmentedControl(
 }
 
 // ---- Pages ------------------------------------------------------------------
+
+/** The dedicated sub-pages inside Appearance; see SettingsScreen. */
+private enum class AppearanceSubPage { DYNAMIC_ISLAND, AMBIENT }
 
 /**
  * The groups of Settings that are pages of their own, in the order the main

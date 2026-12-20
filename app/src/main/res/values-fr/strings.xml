@@ -2243,7 +2243,10 @@
     <string name="island_gradient">Dégradé</string>
     <string name="island_gradient_subtitle">Couleurs aurora animées de la pochette sur la carte déployée. La mini-capsule reste noire AMOLED, et Réduire les animations garde l\'aurora immobile.</string>
     <string name="island_gradient_none">Aucun</string>
-    <string name="island_gradient_aurora">Aurora de la pochette</string>
+    <string name="island_gradient_aurora">Automatique (pochette)</string>
+    <string name="island_gradient_source">Source du dégradé</string>
+    <string name="island_gradient_automatic_subtitle">Automatique suit la couleur dominante de la pochette en cours et change à chaque titre. La mini-pilule reste noire AMOLED.</string>
+    <string name="island_gradient_automatic_note">Par défaut · suit chaque titre</string>
     <string name="island_gradient_lily">Lys</string>
     <string name="island_gradient_violet">Violet</string>
     <string name="island_gradient_sunset">Coucher de soleil</string>

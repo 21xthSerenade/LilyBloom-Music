@@ -2208,7 +2208,10 @@
     <string name="island_gradient">渐变</string>
     <string name="island_gradient_subtitle">展开卡片上来自封面的动态极光色彩。迷你胶囊保持 AMOLED 黑色，减少动画可让极光静止。</string>
     <string name="island_gradient_none">无</string>
-    <string name="island_gradient_aurora">封面极光</string>
+    <string name="island_gradient_aurora">自动（封面）</string>
+    <string name="island_gradient_source">渐变来源</string>
+    <string name="island_gradient_automatic_subtitle">自动会跟随正在播放封面的主色，并随每首曲目变化。迷你胶囊保持 AMOLED 黑色。</string>
+    <string name="island_gradient_automatic_note">默认 · 跟随每首曲目</string>
     <string name="island_gradient_lily">百合</string>
     <string name="island_gradient_violet">紫罗兰</string>
     <string name="island_gradient_sunset">日落</string>

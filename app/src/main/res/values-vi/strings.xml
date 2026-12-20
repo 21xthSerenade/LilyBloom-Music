@@ -2148,7 +2148,10 @@
     <string name="island_gradient">Chuyển màu</string>
     <string name="island_gradient_subtitle">Màu cực quang động từ bìa trên thẻ đã mở rộng. Viên thuốc mini vẫn đen AMOLED, và Giảm chuyển động giữ cực quang đứng yên.</string>
     <string name="island_gradient_none">Không có</string>
-    <string name="island_gradient_aurora">Cực quang bìa</string>
+    <string name="island_gradient_aurora">Tự động (bìa)</string>
+    <string name="island_gradient_source">Nguồn chuyển màu</string>
+    <string name="island_gradient_automatic_subtitle">Tự động theo màu chủ đạo của bìa đang phát và thay đổi theo từng bài. Viên nhỏ vẫn đen AMOLED.</string>
+    <string name="island_gradient_automatic_note">Mặc định · theo từng bài</string>
     <string name="island_gradient_lily">Hoa huệ</string>
     <string name="island_gradient_violet">Tím</string>
     <string name="island_gradient_sunset">Hoàng hôn</string>

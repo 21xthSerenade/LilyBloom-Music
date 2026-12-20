@@ -2289,7 +2289,10 @@
     <string name="island_gradient">Gradient</string>
     <string name="island_gradient_subtitle">Animowane kolory zorzy z okładki nad rozwiniętą kartą. Mini pigułka pozostaje czarna AMOLED, a Ogranicz animacje utrzymuje zorzę w bezruchu.</string>
     <string name="island_gradient_none">Brak</string>
-    <string name="island_gradient_aurora">Zorza okładki</string>
+    <string name="island_gradient_aurora">Automatyczny (okładka)</string>
+    <string name="island_gradient_source">Źródło gradientu</string>
+    <string name="island_gradient_automatic_subtitle">Automatyczny podąża za dominującym kolorem odtwarzanej okładki i zmienia się z każdym utworem. Mini pigułka pozostaje czarna AMOLED.</string>
+    <string name="island_gradient_automatic_note">Domyślny · podąża za każdym utworem</string>
     <string name="island_gradient_lily">Lilia</string>
     <string name="island_gradient_violet">Fiolet</string>
     <string name="island_gradient_sunset">Zachód słońca</string>

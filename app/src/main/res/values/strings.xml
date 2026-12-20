@@ -1811,7 +1811,10 @@
     <string name="island_gradient">Gradient</string>
     <string name="island_gradient_subtitle">Animated aurora colours from the artwork over the expanded card. The mini pill stays AMOLED black, and Reduce animation keeps the aurora still.</string>
     <string name="island_gradient_none">None</string>
-    <string name="island_gradient_aurora">Artwork aurora</string>
+    <string name="island_gradient_aurora">Automatic (artwork)</string>
+    <string name="island_gradient_source">Gradient source</string>
+    <string name="island_gradient_automatic_subtitle">Automatic follows the playing artwork\'s dominant colour and changes with each track. The mini pill stays AMOLED black.</string>
+    <string name="island_gradient_automatic_note">Default · follows each track</string>
     <string name="island_gradient_lily">Lily</string>
     <string name="island_gradient_violet">Violet</string>
     <string name="island_gradient_sunset">Sunset</string>

@@ -2226,7 +2226,10 @@
     <string name="island_gradient">グラデーション</string>
     <string name="island_gradient_subtitle">展開したカードに重なる、ジャケットからのアニメーションするオーロラカラー。ミニピルは AMOLED ブラックのままで、アニメーションを減らすとオーロラは静止します。</string>
     <string name="island_gradient_none">なし</string>
-    <string name="island_gradient_aurora">ジャケットのオーロラ</string>
+    <string name="island_gradient_aurora">自動（ジャケット）</string>
+    <string name="island_gradient_source">グラデーションのソース</string>
+    <string name="island_gradient_automatic_subtitle">自動は再生中のジャケットの主要な色に追従し、曲ごとに変わります。ミニピルはAMOLEDブラックのままです。</string>
+    <string name="island_gradient_automatic_note">デフォルト · 曲ごとに追従</string>
     <string name="island_gradient_lily">リリー</string>
     <string name="island_gradient_violet">バイオレット</string>
     <string name="island_gradient_sunset">サンセット</string>

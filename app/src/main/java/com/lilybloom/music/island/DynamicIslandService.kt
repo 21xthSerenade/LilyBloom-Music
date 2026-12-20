@@ -2537,48 +2537,71 @@ internal class DynamicIslandEngine(
 
     /**
      * The cover's colours: a representative colour for the waveform and
-     * up to three palette colours for the expanded card's aurora, taken
-     * from the cover's saturated, mid-bright pixels bucketed by hue and
-     * lifted so they read on the card. A monochrome cover gives white
-     * and no palette, so the aurora falls back to the brand colours.
+     * up to three palette colours for the expanded card's automatic
+     * artwork gradient, dominant first. Saturated mid-bright pixels are
+     * preferred, bucketed by hue and lifted so they read on the card.
+     * A dark, pale or muted cover still has a dominant colour, so when
+     * no pixel clears that bar the same hue buckets are read over every
+     * pixel whose hue means anything, and a truly monochrome cover
+     * gradates in its own grey. Only an undecodable cover gives no
+     * palette; the brand aurora is a placeholder for that moment, never
+     * the resting state of a track whose artwork is on screen.
      */
     private fun artworkColours(bitmap: Bitmap): Pair<Int, List<Int>> {
         val sample = runCatching {
             Bitmap.createScaledBitmap(bitmap, 24, 24, true)
         }.getOrNull() ?: return Color.WHITE to emptyList()
         val sectors = 8
-        val sums = Array(sectors) { LongArray(4) }
+        val vivid = Array(sectors) { LongArray(4) }
+        val dominant = Array(sectors) { LongArray(4) }
+        val grey = LongArray(4)
         val hsl = FloatArray(3)
         for (x in 0 until sample.width) {
             for (y in 0 until sample.height) {
                 val pixel = sample.getPixel(x, y)
+                if (Color.alpha(pixel) < 128) continue
                 ColorUtils.colorToHSL(pixel, hsl)
-                if (hsl[1] > 0.25f && hsl[2] in 0.18f..0.85f) {
-                    val sector = ((hsl[0] / 360f * sectors).toInt()) % sectors
-                    sums[sector][0] += Color.red(pixel)
-                    sums[sector][1] += Color.green(pixel)
-                    sums[sector][2] += Color.blue(pixel)
-                    sums[sector][3]++
+                val sector = ((hsl[0] / 360f * sectors).toInt()) % sectors
+                fun add(bucket: LongArray) {
+                    bucket[0] += Color.red(pixel)
+                    bucket[1] += Color.green(pixel)
+                    bucket[2] += Color.blue(pixel)
+                    bucket[3]++
+                }
+                if (hsl[1] > 0.25f && hsl[2] in 0.18f..0.85f) add(vivid[sector])
+                if (hsl[1] > 0.08f && hsl[2] in 0.03f..0.97f) {
+                    add(dominant[sector])
+                } else {
+                    add(grey)
                 }
             }
         }
-        val ranked = sums.filter { it[3] > 0L }.sortedByDescending { it[3] }
-        if (ranked.isEmpty()) return Color.WHITE to emptyList()
-        val strongest = ranked.first()[3]
-        val palette = ranked
-            .filter { it[3] >= strongest * 0.15f }
-            .take(3)
-            .map { sum ->
-                val average = Color.rgb(
-                    (sum[0] / sum[3]).toInt(),
-                    (sum[1] / sum[3]).toInt(),
-                    (sum[2] / sum[3]).toInt(),
-                )
-                ColorUtils.colorToHSL(average, hsl)
-                hsl[1] = hsl[1].coerceAtLeast(0.55f)
-                hsl[2] = hsl[2].coerceIn(0.55f, 0.72f)
-                ColorUtils.HSLToColor(hsl)
-            }
+        if (sample !== bitmap) sample.recycle()
+        fun ranked(buckets: Array<LongArray>): List<LongArray> {
+            val sorted = buckets.filter { it[3] > 0L }
+                .sortedByDescending { it[3] }
+            if (sorted.isEmpty()) return emptyList()
+            val strongest = sorted.first()[3]
+            return sorted.filter { it[3] >= strongest * 0.15f }.take(3)
+        }
+        val chosen = ranked(vivid).ifEmpty { ranked(dominant) }
+            .ifEmpty { listOf(grey).filter { it[3] > 0L } }
+        if (chosen.isEmpty()) return Color.WHITE to emptyList()
+        val palette = chosen.map { sum ->
+            val average = Color.rgb(
+                (sum[0] / sum[3]).toInt(),
+                (sum[1] / sum[3]).toInt(),
+                (sum[2] / sum[3]).toInt(),
+            )
+            ColorUtils.colorToHSL(average, hsl)
+            // Lift the dominant colour so it glows on the AMOLED card
+            // without inventing a hue the artwork does not have: a
+            // coloured cover keeps its hue at readable saturation and
+            // lightness, a grey cover stays grey.
+            if (hsl[1] > 0.08f) hsl[1] = hsl[1].coerceAtLeast(0.5f)
+            hsl[2] = hsl[2].coerceIn(0.5f, 0.7f)
+            ColorUtils.HSLToColor(hsl)
+        }
         return palette.first() to palette
     }
 
@@ -3333,17 +3356,17 @@ private class IslandBackgroundDrawable : Drawable() {
             startX, startY, endX, endY,
             intArrayOf(
                 ColorUtils.setAlphaComponent(
-                    gradientColors.first(), (78 * strength).roundToInt(),
+                    gradientColors.first(), (96 * strength).roundToInt(),
                 ),
                 Color.TRANSPARENT,
                 ColorUtils.setAlphaComponent(
-                    gradientColors.last(), (78 * strength).roundToInt(),
+                    gradientColors.last(), (96 * strength).roundToInt(),
                 ),
             ),
             floatArrayOf(0f, 0.55f, 1f),
             Shader.TileMode.CLAMP,
         )
-        val blobAlpha = (155 * strength).roundToInt().coerceIn(0, 255)
+        val blobAlpha = (176 * strength).roundToInt().coerceIn(0, 255)
         val minDimension = minOf(rect.width(), rect.height())
         var index = 0
         var blob = 0
