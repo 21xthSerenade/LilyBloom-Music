@@ -258,14 +258,42 @@ internal data class MediaWidgetSnapshot(
          * service's next publish is late or never comes. The next
          * authoritative [save] overwrites it with the same truth.
          * A no-op when the snapshot has moved to another track.
+         * False when the read was ignored — another track, or a
+         * stale pre-tap state inside the override window — so the
+         * caller repaints nothing for it.
          */
-        fun confirmPlaying(context: Context, mediaId: String?, playing: Boolean) {
+        fun confirmPlaying(context: Context, mediaId: String?, playing: Boolean): Boolean {
             // Through the widget view, so the playhead anchor carries
             // the optimistic extrapolation from the tap.
             val snapshot = loadForWidget(context)
-            if (mediaId == null || snapshot.mediaId != mediaId) return
+            if (mediaId == null || snapshot.mediaId != mediaId) return false
+            val store = prefs(context)
+            // A read-back that still reports the pre-tap state inside
+            // the override window is stale, not authoritative: the
+            // controller's connect-time sync and the first delayed
+            // read both race the command they are meant to confirm,
+            // and accepting either cleared the optimistic glyph only
+            // for the session's real answer to flip it back a beat
+            // later — the play/pause jitter. The override stands
+            // until the session agrees with it or the window closes,
+            // after which a still-disagreeing read is a refused or
+            // redirected command and settles the glyph back once.
+            if (store.getString(KEY_OPTIMISTIC_MEDIA, null) == mediaId) {
+                val optimistic = when (store.getInt(KEY_OPTIMISTIC_PLAYING, -1)) {
+                    1 -> true
+                    0 -> false
+                    else -> null
+                }
+                val at = store.getLong(KEY_OPTIMISTIC_AT, 0L)
+                val age = SystemClock.elapsedRealtime() - at
+                if (optimistic != null && optimistic != playing &&
+                    at > 0L && age in 0 until OVERRIDE_SETTLE_MS
+                ) {
+                    return false
+                }
+            }
             val now = SystemClock.elapsedRealtime()
-            prefs(context).edit()
+            store.edit()
                 .putBoolean(KEY_PLAYING, playing)
                 .putLong(KEY_POSITION, snapshot.positionAt(now))
                 .putLong(KEY_POSITION_AT, now)
@@ -273,7 +301,16 @@ internal data class MediaWidgetSnapshot(
                 .remove(KEY_OPTIMISTIC_PLAYING)
                 .remove(KEY_OPTIMISTIC_AT)
                 .apply()
+            return true
         }
+
+        /**
+         * How long a disagreeing read-back is treated as stale after
+         * a toggle tap. Long enough for the controller connect, the
+         * command and the session's answer; short enough that a
+         * refused command settles back promptly. See [confirmPlaying].
+         */
+        const val OVERRIDE_SETTLE_MS = 1_500L
 
         /** How long an unconfirmed optimistic glyph may stand. */
         const val OPTIMISTIC_TTL_MS = 3_000L

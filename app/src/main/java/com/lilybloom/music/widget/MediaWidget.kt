@@ -102,6 +102,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastSizeKey.remove(id)
             lastConfig.remove(id)
             lastFingerprint.remove(id)
+            MediaWidgetProgress.forgetGlyph(id)
             MediaWidgetConfig.delete(context, id)
         }
     }
@@ -114,6 +115,7 @@ abstract class MediaWidget : AppWidgetProvider() {
         lastSizeKey.clear()
         lastConfig.clear()
         lastFingerprint.clear()
+        MediaWidgetProgress.forgetAllGlyphs()
     }
 
     /**
@@ -349,9 +351,10 @@ abstract class MediaWidget : AppWidgetProvider() {
                                 id,
                                 views(context, id, early, size, config, null, null, partial = true),
                             )
-                        }
+                        }.onSuccess { MediaWidgetProgress.noteGlyph(id, early.isPlaying) }
                     } else {
                         manager.push(id, views(context, id, early, size, config, lastArt[id], lastVinyl[id]))
+                        MediaWidgetProgress.noteGlyph(id, early.isPlaying)
                         lastLayout[id] = size.layout
                         lastSizeKey[id] = size.sizeKey
                         lastConfig[id] = config
@@ -412,9 +415,10 @@ abstract class MediaWidget : AppWidgetProvider() {
                         id,
                         views(context, id, fresh, size, config, null, null, partial = true),
                     )
-                }
+                }.onSuccess { MediaWidgetProgress.noteGlyph(id, fresh.isPlaying) }
             } else {
                 manager.push(id, views(context, id, fresh, size, config, art, vinyl))
+                MediaWidgetProgress.noteGlyph(id, fresh.isPlaying)
             }
         }
 
@@ -601,14 +605,22 @@ abstract class MediaWidget : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_duration, secondary)
             }
 
-            views.setImageViewResource(
-                R.id.widget_toggle,
-                MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
-            )
-            views.setContentDescription(
-                R.id.widget_toggle,
-                context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying)),
-            )
+            // A partial update leaves unnamed views as they are, so
+            // a glyph already showing is left out rather than set
+            // to the same image resource again — that re-set is a
+            // repaint the launcher can blink, and it rode every
+            // lyric line and confirm refresh. A full push replaces
+            // the tree and always names it.
+            if (!partial || !MediaWidgetProgress.glyphMatches(id, snapshot.isPlaying)) {
+                views.setImageViewResource(
+                    R.id.widget_toggle,
+                    MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
+                )
+                views.setContentDescription(
+                    R.id.widget_toggle,
+                    context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying)),
+                )
+            }
             for (button in glyphButtons(size.layout)) {
                 views.setInt(button, "setColorFilter", glyphTint)
             }
@@ -735,7 +747,17 @@ abstract class MediaWidget : AppWidgetProvider() {
             return views
         }
 
-        /** Everything a push draws, so an unchanged state pushes nothing. */
+        /**
+         * Everything a push draws, so an unchanged state pushes
+         * nothing. The playhead enters quantized — progress in
+         * half-percent steps, elapsed seconds on the large layout —
+         * never as the raw published position: every publish
+         * re-anchors that, so keying on it made every confirm
+         * refresh and lyric publish a repaint even when nothing
+         * drawn had moved. A seek still changes the fingerprint
+         * through the quantized progress; the per-second beat
+         * keeps the bar itself exact while playing.
+         */
         private fun fingerprint(
             snapshot: MediaWidgetSnapshot,
             config: MediaWidgetConfig,
@@ -743,14 +765,23 @@ abstract class MediaWidget : AppWidgetProvider() {
             art: Bitmap?,
             vinyl: Bitmap?,
             sizeKey: String,
-        ): String = listOf(
-            snapshot.mediaId, snapshot.title, snapshot.artist, snapshot.artworkUrl,
-            snapshot.isPlaying, snapshot.hasPrevious, snapshot.hasNext,
-            snapshot.isLiked, snapshot.canLike, snapshot.shuffleEnabled,
-            snapshot.lyricLine, snapshot.positionMs, snapshot.durationMs,
-            config, layout, sizeKey,
-            System.identityHashCode(art), System.identityHashCode(vinyl),
-        ).joinToString("|")
+        ): String {
+            val now = SystemClock.elapsedRealtime()
+            return listOf(
+                snapshot.mediaId, snapshot.title, snapshot.artist, snapshot.artworkUrl,
+                snapshot.isPlaying, snapshot.hasPrevious, snapshot.hasNext,
+                snapshot.isLiked, snapshot.canLike, snapshot.shuffleEnabled,
+                snapshot.lyricLine, snapshot.progressAt(now) / PROGRESS_FINGERPRINT_STEP,
+                if (layout == R.layout.widget_media_large) {
+                    snapshot.positionAt(now) / 1_000L
+                } else {
+                    0L
+                },
+                snapshot.durationMs,
+                config, layout, sizeKey,
+                System.identityHashCode(art), System.identityHashCode(vinyl),
+            ).joinToString("|")
+        }
 
         /** One capped delayed refresh for a render that timed out. See render. */
         private fun scheduleRetry(context: Context, id: Int) {
@@ -1029,7 +1060,19 @@ abstract class MediaWidget : AppWidgetProvider() {
                     R.layout.widget_media_compact -> widthDp >= SHUFFLE_COMPACT_MIN_WIDTH_DP
                     else -> widthDp >= SHUFFLE_MIN_WIDTH_DP
                 },
-                cornerRadiusPx = resources.getDimension(R.dimen.widget_corner_radius) * scale,
+                // The launcher's own radius, less a hair: the
+                // bitmap is stretched to the cell the host actually
+                // gave, which can differ from the measured size by
+                // a pixel or two, and an arc baked at exactly the
+                // mask's radius then disagrees with it — a
+                // transparent notch inside the mask on one side, a
+                // sliver past it on the other. A pixel inside, the
+                // mask cuts the arc and the transparent root lets
+                // the wallpaper meet it cleanly at every size.
+                cornerRadiusPx = (
+                    resources.getDimension(R.dimen.widget_corner_radius) * scale -
+                        CORNER_INSET_PX
+                    ).coerceAtLeast(0f),
                 darkMode = darkMode,
             )
         }
@@ -1105,6 +1148,12 @@ abstract class MediaWidget : AppWidgetProvider() {
         private fun nextGeneration(): Long = renderGeneration.incrementAndGet()
 
         private const val MAX_BITMAP_PX = 768f
+
+        /** How far inside the launcher's corner mask the artwork arc is baked. */
+        private const val CORNER_INSET_PX = 1f
+
+        /** Progress quantization for [fingerprint], in PROGRESS_MAX units. */
+        private const val PROGRESS_FINGERPRINT_STEP = 5
 
         /** The disc's bitmap cap, whatever the density asks for. */
         private const val MAX_VINYL_PX = 256

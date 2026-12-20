@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -124,6 +125,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -146,6 +148,7 @@ import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.components.StudioPillTab
 import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
+import com.lilybloom.music.ui.components.floatingBarInsets
 import com.lilybloom.music.ui.replay.year.BestParts
 import com.lilybloom.music.data.model.POSTER_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
@@ -1128,7 +1131,18 @@ internal fun PosterScreen(
             )
         }
         // The tabs as a floating pill at the foot, in the Home pill's
-        // shape: Foto, Lagu, Kartu, Latar, Efek.
+        // shape: Foto, Lagu, Kartu, Latar, Efek. The shell already pads
+        // this studio's foot by the navigation inset, so the pill's own
+        // 10dp is its lift above the gesture bar — except with the
+        // gesture hint switched off, when that inset is zero and the
+        // pill would drop to the screen's very edge. Top the lift up to
+        // the floating bars' floor in that case alone, matching the
+        // lyric video studio; with the hint, or three-button
+        // navigation, showing, nothing changes.
+        val pillFloorTopUp = (
+            floatingBarInsets.asPaddingValues().calculateBottomPadding() -
+                contentPadding.calculateBottomPadding()
+            ).coerceAtLeast(0.dp)
         StudioPillTabs(
             tabs = listOf(
                 StudioPillTab(
@@ -1162,7 +1176,7 @@ internal fun PosterScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 19.dp)
-                .padding(bottom = 10.dp),
+                .padding(bottom = 10.dp + pillFloorTopUp),
         )
     }
     if (exportSheetOpen) {
@@ -3351,20 +3365,28 @@ private fun ExportSection(
                 ) { onShortSideChange(1080) }
             }
         }
-        if (kind == PosterExportKind.VIDEO || kind == PosterExportKind.MOTION) {
-            // The size this choice lands near, from the same bitrate
-            // budget the encoder is handed, so a long or fast motion
-            // photo is a few megabytes the user can see coming rather
-            // than a surprise in the gallery.
-            val (estimateW, estimateH) = ratio.size(shortSide)
-            val estimateMb = posterExportEstimateBytes(
-                width = estimateW,
-                height = estimateH,
-                frameRate = frameRate,
-                durationSeconds = durationSeconds,
-                motionPhoto = kind == PosterExportKind.MOTION,
-                silent = silent,
-            ) / 1_000_000f
+        if (kind != PosterExportKind.IMAGE) {
+            // The size this choice lands near, from the same budget
+            // the encoder is handed, so a long or fast motion photo
+            // or GIF is a few megabytes the user can see coming
+            // rather than a surprise in the gallery. The GIF figure
+            // is the modelled size of the plan a typical poster
+            // gets, capped at the hard budget the export enforces;
+            // the export probes the real poster and re-plans from
+            // its measured motion to land near it.
+            val estimateMb = if (kind == PosterExportKind.GIF) {
+                posterGifEstimateBytes(durationSeconds, ratio) / 1_000_000f
+            } else {
+                val (estimateW, estimateH) = ratio.size(shortSide)
+                posterExportEstimateBytes(
+                    width = estimateW,
+                    height = estimateH,
+                    frameRate = frameRate,
+                    durationSeconds = durationSeconds,
+                    motionPhoto = kind == PosterExportKind.MOTION,
+                    silent = silent,
+                ) / 1_000_000f
+            }
             Text(
                 stringResource(
                     R.string.poster_export_estimate,

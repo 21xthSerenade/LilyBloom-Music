@@ -109,10 +109,23 @@ class MediaWidgetActions : BroadcastReceiver() {
                             val mediaId = runCatching {
                                 controller.currentMediaItem?.mediaId
                             }.getOrNull() ?: optimisticMediaId
-                            MediaWidgetSnapshot.confirmPlaying(app, mediaId, playing)
-                            MediaWidgetProgress.pushGlyph(app, playing)
-                            MediaWidgetProgress.sync(app)
-                            MediaWidget.refresh(app)
+                            if (MediaWidgetSnapshot.confirmPlaying(app, mediaId, playing)) {
+                                MediaWidgetProgress.pushGlyph(app, playing)
+                                MediaWidgetProgress.sync(app)
+                                MediaWidget.refresh(app)
+                            } else if (action != ACTION_TOGGLE) {
+                                // The glyph read was stale against a
+                                // just-tapped toggle's override, but
+                                // this command's own news (a new
+                                // track's title and lyric) still
+                                // wants its refresh; the render
+                                // reads the override, so the glyph
+                                // it draws stays the tapped one.
+                                MediaWidget.refresh(app)
+                            }
+                            // A stale toggle read repaints nothing:
+                            // the optimistic glyph stands and the
+                            // settle read below decides it once.
                         }
                         runCatching {
                             controller.addListener(object : Player.Listener {
@@ -129,6 +142,15 @@ class MediaWidgetActions : BroadcastReceiver() {
                         // so a track change's title, lyric and like
                         // land even if that publish raced this one.
                         handler.postDelayed(::confirm, CONFIRM_REFRESH_MS)
+                        // And once past the override window, where a
+                        // still-disagreeing session is a refused
+                        // command rather than a stale read, so the
+                        // glyph settles back instead of standing
+                        // optimistic until expiry.
+                        handler.postDelayed(
+                            ::confirm,
+                            MediaWidgetSnapshot.OVERRIDE_SETTLE_MS + CONFIRM_SETTLE_MARGIN_MS,
+                        )
                     } else if (optimisticMediaId != null) {
                         MediaWidgetSnapshot.clearOptimisticPlaying(app)
                         MediaWidgetProgress.pushGlyph(
@@ -244,6 +266,9 @@ class MediaWidgetActions : BroadcastReceiver() {
 
         /** Second read-back, after the service publish has had its say. */
         private const val CONFIRM_REFRESH_MS = 900L
+
+        /** Slack past the override window before the settling read-back. */
+        private const val CONFIRM_SETTLE_MARGIN_MS = 200L
 
         /** Slack past the optimistic glyph's expiry before repainting it away. */
         private const val EXPIRY_MARGIN_MS = 250L
