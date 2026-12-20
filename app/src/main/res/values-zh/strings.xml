@@ -2075,6 +2075,7 @@
     <string name="poster_enhance_sharp">锐化</string>
     <string name="poster_export">导出</string>
     <string name="poster_export_failed">导出失败，请重试。</string>
+    <string name="poster_export_failed_detail">导出失败：%1$s</string>
     <string name="poster_export_image">图片</string>
     <string name="poster_export_moving">动态照片</string>
     <string name="poster_export_video">视频</string>
@@ -2117,7 +2118,6 @@
     <string name="playlist_shortcut_title">从此播放列表创建</string>
     <string name="poster_title">歌曲海报</string>
     <string name="poster_video_note">视频在浮动卡片后方播放。</string>
-    <string name="poster_watermark">水印</string>
     <string name="poster_duration_custom">自定义</string>
     <string name="poster_duration_custom_hint">时长（秒）</string>
     <string name="poster_duration_invalid">请输入大于零秒的时长。</string>
@@ -2238,6 +2238,18 @@
     <string name="ambient_alerts_title">环境通知</string>
     <string name="ambient_alerts_missing">尚未允许。点按以允许通知并将此频道设为高。</string>
     <string name="ambient_alerts_body">Android 需要允许通知，并将「环境显示」频道设为高，LilyBloom 才能在锁定的手机上自行打开环境播放器。它保持静默。没有它，环境播放器仍可从小部件按钮打开。</string>
+    <string name="ambient_blocked_title">环境模式还需要一步</string>
+    <string name="ambient_blocked_body">环境模式已开启，但 Android 正在阻止它自动出现在锁屏上。请完成以下步骤；无论如何，它仍可从小部件按钮打开。</string>
+    <string name="ambient_step_notifications_off">LilyBloom 的通知已关闭。请允许通知，然后将「环境显示」频道设为高。</string>
+    <string name="ambient_step_channel_blocked">「环境显示」通知频道已关闭。请重新开启并设为高；它将保持静默。</string>
+    <string name="ambient_step_channel_quiet">「环境显示」频道低于高，因此 Android 不会以全屏打开它。请设为高；它将保持静默。</string>
+    <string name="ambient_step_channel_missing">「环境显示」频道尚未创建。请打开其设置一次，以便 Android 将其注册为高。</string>
+    <string name="ambient_step_fullscreen">尚未允许 LilyBloom 的全屏通知。请允许，以便环境模式可以在锁屏上方打开。</string>
+    <string name="ambient_step_ready">已允许</string>
+    <string name="ambient_blocked_status_off">已阻止：通知已关闭。点按查看指南。</string>
+    <string name="ambient_blocked_status_channel">已阻止：「环境显示」频道已关闭。点按查看指南。</string>
+    <string name="ambient_blocked_status_quiet">已阻止：频道低于高。点按查看指南。</string>
+    <string name="ambient_blocked_status_missing">频道尚未设置。点按查看指南。</string>
     <string name="ambient_oem_xiaomi">在 Xiaomi 上，也请在“应用信息”&gt;“其他权限”中为 LilyBloom 允许“在锁屏上显示”和“在后台运行时显示弹出窗口”。</string>
     <string name="ambient_oem_coloros">在 OPPO、realme 和 OnePlus 上，如果环境显示未出现，也请检查 LilyBloom 的“应用信息”，并允许它在锁屏上显示。</string>
     <string name="ambient_oem_vivo">在 vivo 和 iQOO 上，如果环境显示未出现，也请在“应用信息”中为 LilyBloom 允许“在锁屏上显示”。</string>

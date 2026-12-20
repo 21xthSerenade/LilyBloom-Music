@@ -2104,6 +2104,7 @@
     <string name="poster_enhance_sharp">Scharf</string>
     <string name="poster_export">Exportieren</string>
     <string name="poster_export_failed">Export fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
+    <string name="poster_export_failed_detail">Export fehlgeschlagen: %1$s</string>
     <string name="poster_export_image">Bild</string>
     <string name="poster_export_moving">Bewegtes Foto</string>
     <string name="poster_export_video">Video</string>
@@ -2146,7 +2147,6 @@
     <string name="playlist_shortcut_title">Aus dieser Playlist erstellen</string>
     <string name="poster_title">Songposter</string>
     <string name="poster_video_note">Das Video läuft hinter den schwebenden Karten.</string>
-    <string name="poster_watermark">Wasserzeichen</string>
     <string name="poster_duration_custom">Benutzerdefiniert</string>
     <string name="poster_duration_custom_hint">Dauer in Sekunden</string>
     <string name="poster_duration_invalid">Geben Sie eine Dauer von mehr als null Sekunden ein.</string>
@@ -2267,6 +2267,18 @@
     <string name="ambient_alerts_title">Ambient-Benachrichtigungen</string>
     <string name="ambient_alerts_missing">Noch nicht erlaubt. Tippen Sie, um Benachrichtigungen zu erlauben und diesen Kanal auf Hoch zu stellen.</string>
     <string name="ambient_alerts_body">Android braucht erlaubte Benachrichtigungen mit dem Kanal „Ambient-Anzeige“ auf Hoch, damit LilyBloom den Ambient-Player auf dem gesperrten Handy von selbst öffnen kann. Er bleibt still. Ohne ihn öffnet sich Ambient weiterhin über eine Widget-Schaltfläche.</string>
+    <string name="ambient_blocked_title">Ambient benötigt einen weiteren Schritt</string>
+    <string name="ambient_blocked_body">Ambient ist eingeschaltet, doch Android hält sein automatisches Erscheinen auf dem Sperrbildschirm zurück. Arbeiten Sie die folgenden Schritte durch; über eine Widget-Schaltfläche lässt es sich in jedem Fall weiterhin öffnen.</string>
+    <string name="ambient_step_notifications_off">Benachrichtigungen für LilyBloom sind ausgeschaltet. Erlauben Sie sie und stellen Sie den Kanal „Ambient-Anzeige“ anschließend auf Hoch.</string>
+    <string name="ambient_step_channel_blocked">Der Benachrichtigungskanal „Ambient-Anzeige“ ist ausgeschaltet. Schalten Sie ihn wieder ein und stellen Sie ihn auf Hoch; er bleibt still.</string>
+    <string name="ambient_step_channel_quiet">Der Kanal „Ambient-Anzeige“ liegt unter Hoch, daher öffnet Android ihn nicht im Vollbild. Stellen Sie ihn auf Hoch; er bleibt still.</string>
+    <string name="ambient_step_channel_missing">Der Kanal „Ambient-Anzeige“ wurde noch nicht erstellt. Öffnen Sie seine Einstellungen einmal, damit Android ihn auf Hoch registriert.</string>
+    <string name="ambient_step_fullscreen">Vollbild-Benachrichtigungen sind für LilyBloom noch nicht erlaubt. Erlauben Sie sie, damit Ambient über dem Sperrbildschirm geöffnet werden kann.</string>
+    <string name="ambient_step_ready">Erlaubt</string>
+    <string name="ambient_blocked_status_off">Blockiert: Benachrichtigungen sind ausgeschaltet. Tippen Sie für die Anleitung.</string>
+    <string name="ambient_blocked_status_channel">Blockiert: Der Kanal „Ambient-Anzeige“ ist ausgeschaltet. Tippen Sie für die Anleitung.</string>
+    <string name="ambient_blocked_status_quiet">Blockiert: Der Kanal liegt unter Hoch. Tippen Sie für die Anleitung.</string>
+    <string name="ambient_blocked_status_missing">Der Kanal ist noch nicht eingerichtet. Tippen Sie für die Anleitung.</string>
     <string name="ambient_oem_xiaomi">Erlauben Sie bei Xiaomi außerdem „Auf dem Sperrbildschirm anzeigen“ und „Pop-up-Fenster im Hintergrund anzeigen“ für LilyBloom unter App-Info, Weitere Berechtigungen.</string>
     <string name="ambient_oem_coloros">Prüfen Sie bei OPPO, realme und OnePlus außerdem die App-Info von LilyBloom und erlauben Sie die Anzeige auf dem Sperrbildschirm, falls Ambient nicht erscheint.</string>
     <string name="ambient_oem_vivo">Erlauben Sie bei vivo und iQOO außerdem „Auf dem Sperrbildschirm anzeigen“ für LilyBloom in der App-Info, falls Ambient nicht erscheint.</string>

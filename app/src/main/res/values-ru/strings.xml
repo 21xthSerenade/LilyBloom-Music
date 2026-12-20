@@ -2148,6 +2148,7 @@
     <string name="poster_enhance_sharp">Резкость</string>
     <string name="poster_export">Экспорт</string>
     <string name="poster_export_failed">Экспорт не удался. Повторите попытку.</string>
+    <string name="poster_export_failed_detail">Экспорт не удался: %1$s</string>
     <string name="poster_export_image">Изображение</string>
     <string name="poster_export_moving">Живое фото</string>
     <string name="poster_export_video">Видео</string>
@@ -2190,7 +2191,6 @@
     <string name="playlist_shortcut_title">Создать из этого плейлиста</string>
     <string name="poster_title">Постер песен</string>
     <string name="poster_video_note">Видео воспроизводится за плавающими карточками.</string>
-    <string name="poster_watermark">Водяной знак</string>
     <string name="poster_duration_custom">Пользовательская</string>
     <string name="poster_duration_custom_hint">Длительность в секундах</string>
     <string name="poster_duration_invalid">Введите длительность больше нуля секунд.</string>
@@ -2311,6 +2311,18 @@
     <string name="ambient_alerts_title">Оповещения ambient</string>
     <string name="ambient_alerts_missing">Пока не разрешено. Нажмите, чтобы разрешить оповещения и установить этот канал на «Высокий».</string>
     <string name="ambient_alerts_body">Android нужны разрешённые оповещения с каналом «Ambient-дисплей», установленным на «Высокий», чтобы LilyBloom сам открывал ambient-плеер на заблокированном телефоне. Он остаётся тихим. Без этого ambient всё равно открывается с кнопки виджета.</string>
+    <string name="ambient_blocked_title">Для ambient требуется ещё один шаг</string>
+    <string name="ambient_blocked_body">Ambient включён, но Android препятствует его автоматическому появлению на экране блокировки. Выполните шаги ниже; в любом случае он по-прежнему будет открываться с кнопки виджета.</string>
+    <string name="ambient_step_notifications_off">Оповещения LilyBloom отключены. Разрешите их, затем установите канал «Фоновый дисплей» на «Высокий».</string>
+    <string name="ambient_step_channel_blocked">Канал оповещений «Фоновый дисплей» отключён. Включите его снова и установите на «Высокий»; он останется тихим.</string>
+    <string name="ambient_step_channel_quiet">Канал «Фоновый дисплей» ниже уровня «Высокий», поэтому Android не откроет его на весь экран. Установите его на «Высокий»; он останется тихим.</string>
+    <string name="ambient_step_channel_missing">Канал «Фоновый дисплей» ещё не создан. Откройте его настройки один раз, чтобы Android зарегистрировал его на уровне «Высокий».</string>
+    <string name="ambient_step_fullscreen">Полноэкранные оповещения для LilyBloom ещё не разрешены. Разрешите их, чтобы ambient мог открываться поверх экрана блокировки.</string>
+    <string name="ambient_step_ready">Разрешено</string>
+    <string name="ambient_blocked_status_off">Заблокировано: оповещения отключены. Нажмите, чтобы открыть руководство.</string>
+    <string name="ambient_blocked_status_channel">Заблокировано: канал «Фоновый дисплей» отключён. Нажмите, чтобы открыть руководство.</string>
+    <string name="ambient_blocked_status_quiet">Заблокировано: канал ниже уровня «Высокий». Нажмите, чтобы открыть руководство.</string>
+    <string name="ambient_blocked_status_missing">Канал ещё не настроен. Нажмите, чтобы открыть руководство.</string>
     <string name="ambient_oem_xiaomi">На Xiaomi также разрешите для LilyBloom «Показывать на экране блокировки» и «Показывать всплывающие окна при работе в фоновом режиме» в разделе «О приложении», «Другие разрешения».</string>
     <string name="ambient_oem_coloros">На OPPO, realme и OnePlus также проверьте раздел «О приложении» для LilyBloom и разрешите отображение на экране блокировки, если фоновый режим не появляется.</string>
     <string name="ambient_oem_vivo">На vivo и iQOO также разрешите «Показывать на экране блокировки» для LilyBloom в разделе «О приложении», если фоновый режим не появляется.</string>

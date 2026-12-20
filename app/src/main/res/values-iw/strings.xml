@@ -2114,6 +2114,7 @@
     <string name="poster_enhance_sharp">חד</string>
     <string name="poster_export">ייצוא</string>
     <string name="poster_export_failed">הייצוא נכשל. נסו שוב.</string>
+    <string name="poster_export_failed_detail">הייצוא נכשל: %1$s</string>
     <string name="poster_export_image">תמונה</string>
     <string name="poster_export_moving">תמונה נעה</string>
     <string name="poster_export_video">סרטון</string>
@@ -2156,7 +2157,6 @@
     <string name="playlist_shortcut_title">יצירה מרשימת ההשמעה הזו</string>
     <string name="poster_title">פוסטר שירים</string>
     <string name="poster_video_note">הסרטון מתנגן מאחורי הכרטיסים המרחפים.</string>
-    <string name="poster_watermark">סימן מים</string>
     <string name="poster_duration_custom">מותאם אישית</string>
     <string name="poster_duration_custom_hint">משך בשניות</string>
     <string name="poster_duration_invalid">יש להזין משך הגדול מאפס שניות.</string>
@@ -2277,6 +2277,18 @@
     <string name="ambient_alerts_title">התראות אמביינט</string>
     <string name="ambient_alerts_missing">עדיין לא אושר. יש להקיש כדי לאשר התראות ולהגדיר ערוץ זה לגבוה.</string>
     <string name="ambient_alerts_body">Android זקוק להתראות מאושרות, עם ערוץ «תצוגת אמביינט» מוגדר לגבוה, כדי ש-LilyBloom יוכל לפתוח את נגן האמביינט בעצמו בטלפון הנעול. הוא נשאר שקט. בלעדיו, האמביינט עדיין נפתח מכפתור ווידג׳ט.</string>
+    <string name="ambient_blocked_title">האמביינט זקוק לצעד נוסף אחד</string>
+    <string name="ambient_blocked_body">האמביינט מופעל, אך Android מעכב את הופעתו האוטומטית במסך הנעילה. עברו על הצעדים שלהלן; בכל מקרה הוא עדיין ייפתח מכפתור ווידג׳ט.</string>
+    <string name="ambient_step_notifications_off">ההתראות של LilyBloom כבויות. אשרו אותן, ולאחר מכן הגדירו את ערוץ «תצוגת אווירה» לגבוה.</string>
+    <string name="ambient_step_channel_blocked">ערוץ ההתראות «תצוגת אווירה» כבוי. הפעילו אותו מחדש והגדירו אותו לגבוה; הוא יישאר שקט.</string>
+    <string name="ambient_step_channel_quiet">ערוץ «תצוגת אווירה» נמצא מתחת לגבוה, ולכן Android לא יפתח אותו במסך מלא. הגדירו אותו לגבוה; הוא יישאר שקט.</string>
+    <string name="ambient_step_channel_missing">ערוץ «תצוגת אווירה» טרם נוצר. פתחו את ההגדרות שלו פעם אחת כדי ש-Android ירשום אותו כגבוה.</string>
+    <string name="ambient_step_fullscreen">התראות במסך מלא טרם אושרו עבור LilyBloom. אשרו אותן כדי שהאמביינט יוכל להיפתח מעל מסך הנעילה.</string>
+    <string name="ambient_step_ready">אושר</string>
+    <string name="ambient_blocked_status_off">חסום: ההתראות כבויות. הקישו למדריך.</string>
+    <string name="ambient_blocked_status_channel">חסום: ערוץ «תצוגת אווירה» כבוי. הקישו למדריך.</string>
+    <string name="ambient_blocked_status_quiet">חסום: הערוץ נמצא מתחת לגבוה. הקישו למדריך.</string>
+    <string name="ambient_blocked_status_missing">הערוץ טרם הוגדר. הקישו למדריך.</string>
     <string name="ambient_oem_xiaomi">ב-Xiaomi, יש לאשר גם את „הצגה במסך הנעילה” ואת „הצגת חלונות קופצים בזמן ריצה ברקע” עבור LilyBloom, בפרטי האפליקציה, הרשאות אחרות.</string>
     <string name="ambient_oem_coloros">ב-OPPO, ב-realme וב-OnePlus, יש לבדוק גם את פרטי האפליקציה של LilyBloom ולאשר לה להופיע במסך הנעילה אם תצוגת האווירה אינה מופיעה.</string>
     <string name="ambient_oem_vivo">ב-vivo וב-iQOO, יש לאשר גם את „הצגה במסך הנעילה” עבור LilyBloom בפרטי האפליקציה אם תצוגת האווירה אינה מופיעה.</string>

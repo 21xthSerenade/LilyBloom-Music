@@ -1951,6 +1951,7 @@
     <string name="poster_enhance_sharp">선명하게</string>
     <string name="poster_export">내보내기</string>
     <string name="poster_export_failed">내보내기에 실패했습니다. 다시 시도해 주세요.</string>
+    <string name="poster_export_failed_detail">내보내기에 실패했습니다: %1$s</string>
     <string name="poster_export_image">이미지</string>
     <string name="poster_export_moving">움직이는 사진</string>
     <string name="poster_export_video">동영상</string>
@@ -1993,7 +1994,6 @@
     <string name="playlist_shortcut_title">이 재생목록에서 만들기</string>
     <string name="poster_title">곡 포스터</string>
     <string name="poster_video_note">동영상은 떠 있는 카드 뒤에서 재생됩니다.</string>
-    <string name="poster_watermark">워터마크</string>
     <string name="poster_duration_custom">사용자 지정</string>
     <string name="poster_duration_custom_hint">길이(초)</string>
     <string name="poster_duration_invalid">0초보다 긴 길이를 입력하세요.</string>
@@ -2114,6 +2114,18 @@
     <string name="ambient_alerts_title">앰비언트 알림</string>
     <string name="ambient_alerts_missing">아직 허용되지 않았습니다. 탭하여 알림을 허용하고 이 채널을 높음으로 설정하세요.</string>
     <string name="ambient_alerts_body">잠긴 휴대폰에서 LilyBloom이 앰비언트 플레이어를 스스로 열려면 Android에 알림 허용과 «앰비언트 디스플레이» 채널의 높음 설정이 필요합니다. 무음으로 유지됩니다. 없어도 위젯 버튼으로 앰비언트를 열 수 있습니다.</string>
+    <string name="ambient_blocked_title">앰비언트에 한 단계가 더 필요합니다</string>
+    <string name="ambient_blocked_body">앰비언트가 켜져 있지만 Android가 잠금 화면에 자동으로 나타나는 것을 막고 있습니다. 아래 단계를 진행하세요. 어느 경우든 위젯 버튼으로는 계속 열 수 있습니다.</string>
+    <string name="ambient_step_notifications_off">LilyBloom 알림이 꺼져 있습니다. 알림을 허용한 다음 «앰비언트 디스플레이» 채널을 높음으로 설정하세요.</string>
+    <string name="ambient_step_channel_blocked">«앰비언트 디스플레이» 알림 채널이 꺼져 있습니다. 다시 켜고 높음으로 설정하세요. 무음으로 유지됩니다.</string>
+    <string name="ambient_step_channel_quiet">«앰비언트 디스플레이» 채널이 높음보다 낮아 Android가 전체 화면으로 열지 않습니다. 높음으로 설정하세요. 무음으로 유지됩니다.</string>
+    <string name="ambient_step_channel_missing">«앰비언트 디스플레이» 채널이 아직 생성되지 않았습니다. 설정을 한 번 열어 Android가 높음으로 등록하게 하세요.</string>
+    <string name="ambient_step_fullscreen">LilyBloom의 전체 화면 알림이 아직 허용되지 않았습니다. 앰비언트가 잠금 화면 위에 열릴 수 있도록 허용하세요.</string>
+    <string name="ambient_step_ready">허용됨</string>
+    <string name="ambient_blocked_status_off">차단됨: 알림이 꺼져 있습니다. 탭하여 가이드를 확인하세요.</string>
+    <string name="ambient_blocked_status_channel">차단됨: «앰비언트 디스플레이» 채널이 꺼져 있습니다. 탭하여 가이드를 확인하세요.</string>
+    <string name="ambient_blocked_status_quiet">차단됨: 채널이 높음보다 낮습니다. 탭하여 가이드를 확인하세요.</string>
+    <string name="ambient_blocked_status_missing">채널이 아직 설정되지 않았습니다. 탭하여 가이드를 확인하세요.</string>
     <string name="ambient_oem_xiaomi">Xiaomi에서는 앱 정보의 기타 권한에서 LilyBloom의 “잠금 화면에 표시”와 “백그라운드에서 실행 중 팝업 창 표시”도 허용하세요.</string>
     <string name="ambient_oem_coloros">OPPO, realme, OnePlus에서는 앰비언트가 표시되지 않으면 LilyBloom의 앱 정보도 확인하고 잠금 화면에 표시하도록 허용하세요.</string>
     <string name="ambient_oem_vivo">vivo와 iQOO에서는 앰비언트가 표시되지 않으면 앱 정보에서 LilyBloom의 “잠금 화면에 표시”도 허용하세요.</string>

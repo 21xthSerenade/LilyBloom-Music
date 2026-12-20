@@ -2104,6 +2104,7 @@
     <string name="poster_enhance_sharp">तीक्ष्ण</string>
     <string name="poster_export">निर्यात करें</string>
     <string name="poster_export_failed">निर्यात विफल रहा। कृपया पुनः प्रयास करें।</string>
+    <string name="poster_export_failed_detail">निर्यात विफल रहा: %1$s</string>
     <string name="poster_export_image">छवि</string>
     <string name="poster_export_moving">चलती फ़ोटो</string>
     <string name="poster_export_video">वीडियो</string>
@@ -2146,7 +2147,6 @@
     <string name="playlist_shortcut_title">इस प्लेलिस्ट से बनाएँ</string>
     <string name="poster_title">गीत पोस्टर</string>
     <string name="poster_video_note">वीडियो तैरते कार्डों के पीछे चलता है।</string>
-    <string name="poster_watermark">वॉटरमार्क</string>
     <string name="poster_duration_custom">कस्टम</string>
     <string name="poster_duration_custom_hint">अवधि सेकंड में</string>
     <string name="poster_duration_invalid">शून्य से अधिक सेकंड की अवधि दर्ज करें।</string>
@@ -2267,6 +2267,18 @@
     <string name="ambient_alerts_title">एम्बिएंट नोटिफिकेशन</string>
     <string name="ambient_alerts_missing">अभी अनुमति नहीं है। नोटिफिकेशन की अनुमति देने और इस चैनल को हाई पर सेट करने के लिए टैप करें।</string>
     <string name="ambient_alerts_body">Android को नोटिफिकेशन की अनुमति चाहिए, «एम्बिएंट डिस्प्ले» चैनल हाई पर हो, तभी LilyBloom लॉक किए फ़ोन पर एम्बिएंट प्लेयर खुद खोल सकता है। यह साइलेंट रहता है। इसके बिना एम्बिएंट विजेट बटन से फिर भी खुलता है।</string>
+    <string name="ambient_blocked_title">एम्बिएंट के लिए एक और कदम आवश्यक है</string>
+    <string name="ambient_blocked_body">एम्बिएंट चालू है, लेकिन Android लॉक स्क्रीन पर इसके स्वतः दिखाई देने को रोक रहा है। नीचे दिए गए कदम पूरे करें; यह हर स्थिति में विजेट बटन से खुलता रहेगा।</string>
+    <string name="ambient_step_notifications_off">LilyBloom के नोटिफिकेशन बंद हैं। उन्हें अनुमति दें, फिर «एम्बिएंट डिस्प्ले» चैनल को हाई पर सेट करें।</string>
+    <string name="ambient_step_channel_blocked">«एम्बिएंट डिस्प्ले» नोटिफिकेशन चैनल बंद है। उसे फिर चालू करें और हाई पर सेट करें; यह साइलेंट रहेगा।</string>
+    <string name="ambient_step_channel_quiet">«एम्बिएंट डिस्प्ले» चैनल हाई से नीचे है, इसलिए Android उसे फ़ुल-स्क्रीन नहीं खोलेगा। उसे हाई पर सेट करें; यह साइलेंट रहेगा।</string>
+    <string name="ambient_step_channel_missing">«एम्बिएंट डिस्प्ले» चैनल अभी तक नहीं बनाया गया है। उसकी सेटिंग्स एक बार खोलें ताकि Android उसे हाई पर पंजीकृत कर ले।</string>
+    <string name="ambient_step_fullscreen">LilyBloom के लिए फ़ुल-स्क्रीन नोटिफिकेशन की अभी अनुमति नहीं है। उन्हें अनुमति दें ताकि एम्बिएंट लॉक स्क्रीन के ऊपर खुल सके।</string>
+    <string name="ambient_step_ready">अनुमत</string>
+    <string name="ambient_blocked_status_off">अवरुद्ध: नोटिफिकेशन बंद हैं। मार्गदर्शिका के लिए टैप करें।</string>
+    <string name="ambient_blocked_status_channel">अवरुद्ध: «एम्बिएंट डिस्प्ले» चैनल बंद है। मार्गदर्शिका के लिए टैप करें।</string>
+    <string name="ambient_blocked_status_quiet">अवरुद्ध: चैनल हाई से नीचे है। मार्गदर्शिका के लिए टैप करें।</string>
+    <string name="ambient_blocked_status_missing">चैनल अभी सेट नहीं किया गया है। मार्गदर्शिका के लिए टैप करें।</string>
     <string name="ambient_oem_xiaomi">Xiaomi पर, ऐप जानकारी, अन्य अनुमतियों में LilyBloom के लिए “लॉक स्क्रीन पर दिखाएं” और “पृष्ठभूमि में चलते समय पॉप-अप विंडो दिखाएं” की भी अनुमति दें।</string>
     <string name="ambient_oem_coloros">OPPO, realme और OnePlus पर, यदि एम्बिएंट न दिखे तो LilyBloom की ऐप जानकारी भी जांचें और उसे लॉक स्क्रीन पर दिखने की अनुमति दें।</string>
     <string name="ambient_oem_vivo">vivo और iQOO पर, यदि एम्बिएंट न दिखे तो ऐप जानकारी में LilyBloom के लिए “लॉक स्क्रीन पर दिखाएं” की भी अनुमति दें।</string>

@@ -2156,6 +2156,7 @@
     <string name="poster_enhance_sharp">Ostry</string>
     <string name="poster_export">Eksportuj</string>
     <string name="poster_export_failed">Eksport nie powiódł się. Spróbuj ponownie.</string>
+    <string name="poster_export_failed_detail">Eksport nie powiódł się: %1$s</string>
     <string name="poster_export_image">Obraz</string>
     <string name="poster_export_moving">Ruchome zdjęcie</string>
     <string name="poster_export_video">Wideo</string>
@@ -2198,7 +2199,6 @@
     <string name="playlist_shortcut_title">Utwórz z tej playlisty</string>
     <string name="poster_title">Plakat utworów</string>
     <string name="poster_video_note">Wideo odtwarza się za pływającymi kartami.</string>
-    <string name="poster_watermark">Znak wodny</string>
     <string name="poster_duration_custom">Niestandardowy</string>
     <string name="poster_duration_custom_hint">Czas trwania w sekundach</string>
     <string name="poster_duration_invalid">Wprowadź czas trwania dłuższy niż zero sekund.</string>
@@ -2319,6 +2319,18 @@
     <string name="ambient_alerts_title">Powiadomienia ambient</string>
     <string name="ambient_alerts_missing">Jeszcze niedozwolone. Dotknij, aby zezwolić na powiadomienia i ustawić ten kanał na Wysoki.</string>
     <string name="ambient_alerts_body">Android potrzebuje dozwolonych powiadomień, z kanałem „Wyświetlacz ambient” ustawionym na Wysoki, aby LilyBloom mógł sam otworzyć odtwarzacz ambient na zablokowanym telefonie. Pozostaje cichy. Bez niego ambient nadal otwiera się z przycisku widżetu.</string>
+    <string name="ambient_blocked_title">Ambient wymaga jeszcze jednego kroku</string>
+    <string name="ambient_blocked_body">Ambient jest włączony, ale Android wstrzymuje jego automatyczne pojawianie się na ekranie blokady. Wykonaj poniższe kroki; w każdym przypadku nadal będzie się otwierał z przycisku widżetu.</string>
+    <string name="ambient_step_notifications_off">Powiadomienia LilyBloom są wyłączone. Zezwól na nie, a następnie ustaw kanał „Wyświetlacz ambient” na Wysoki.</string>
+    <string name="ambient_step_channel_blocked">Kanał powiadomień „Wyświetlacz ambient” jest wyłączony. Włącz go ponownie i ustaw na Wysoki; pozostanie cichy.</string>
+    <string name="ambient_step_channel_quiet">Kanał „Wyświetlacz ambient” jest poniżej poziomu Wysoki, więc Android nie otworzy go na pełnym ekranie. Ustaw go na Wysoki; pozostanie cichy.</string>
+    <string name="ambient_step_channel_missing">Kanał „Wyświetlacz ambient” nie został jeszcze utworzony. Otwórz raz jego ustawienia, aby Android zarejestrował go na poziomie Wysoki.</string>
+    <string name="ambient_step_fullscreen">Powiadomienia pełnoekranowe nie są jeszcze dozwolone dla LilyBloom. Zezwól na nie, aby ambient mógł otwierać się nad ekranem blokady.</string>
+    <string name="ambient_step_ready">Dozwolone</string>
+    <string name="ambient_blocked_status_off">Zablokowano: powiadomienia są wyłączone. Dotknij, aby zobaczyć przewodnik.</string>
+    <string name="ambient_blocked_status_channel">Zablokowano: kanał „Wyświetlacz ambient” jest wyłączony. Dotknij, aby zobaczyć przewodnik.</string>
+    <string name="ambient_blocked_status_quiet">Zablokowano: kanał jest poniżej poziomu Wysoki. Dotknij, aby zobaczyć przewodnik.</string>
+    <string name="ambient_blocked_status_missing">Kanał nie został jeszcze skonfigurowany. Dotknij, aby zobaczyć przewodnik.</string>
     <string name="ambient_oem_xiaomi">Na Xiaomi zezwól także na „Wyświetlaj na ekranie blokady” i „Wyświetlaj wyskakujące okna podczas działania w tle” dla LilyBloom w sekcji Informacje o aplikacji, Inne uprawnienia.</string>
     <string name="ambient_oem_coloros">Na OPPO, realme i OnePlus sprawdź także Informacje o aplikacji LilyBloom i zezwól na wyświetlanie na ekranie blokady, jeśli ambient się nie pojawia.</string>
     <string name="ambient_oem_vivo">Na vivo i iQOO zezwól także na „Wyświetlaj na ekranie blokady” dla LilyBloom w Informacjach o aplikacji, jeśli ambient się nie pojawia.</string>

@@ -2114,6 +2114,7 @@
     <string name="poster_enhance_sharp">Nítido</string>
     <string name="poster_export">Exportar</string>
     <string name="poster_export_failed">A exportação falhou. Tente novamente.</string>
+    <string name="poster_export_failed_detail">A exportação falhou: %1$s</string>
     <string name="poster_export_image">Imagem</string>
     <string name="poster_export_moving">Foto em movimento</string>
     <string name="poster_export_video">Vídeo</string>
@@ -2156,7 +2157,6 @@
     <string name="playlist_shortcut_title">Criar a partir desta playlist</string>
     <string name="poster_title">Cartaz de músicas</string>
     <string name="poster_video_note">O vídeo reproduz atrás dos cartões flutuantes.</string>
-    <string name="poster_watermark">Marca de água</string>
     <string name="poster_duration_custom">Personalizado</string>
     <string name="poster_duration_custom_hint">Duração em segundos</string>
     <string name="poster_duration_invalid">Insira uma duração maior que zero segundos.</string>
@@ -2277,6 +2277,18 @@
     <string name="ambient_alerts_title">Notificações ambiente</string>
     <string name="ambient_alerts_missing">Ainda não permitido. Toque para permitir as notificações e definir este canal como Alto.</string>
     <string name="ambient_alerts_body">O Android precisa das notificações permitidas, com o canal «Ecrã ambiente» definido como Alto, para o LilyBloom abrir o reprodutor ambiente sozinho no telemóvel bloqueado. Mantém-se silencioso. Sem isso, o ambiente ainda abre a partir de um botão do widget.</string>
+    <string name="ambient_blocked_title">O ambiente necessita de mais um passo</string>
+    <string name="ambient_blocked_body">O ambiente está ativado, mas o Android está a impedir o seu aparecimento automático no ecrã de bloqueio. Siga os passos abaixo; em qualquer caso, continuará a abrir a partir de um botão do widget.</string>
+    <string name="ambient_step_notifications_off">As notificações do LilyBloom estão desativadas. Permita-as e, em seguida, defina o canal «Ecrã ambiente» como Alto.</string>
+    <string name="ambient_step_channel_blocked">O canal de notificações «Ecrã ambiente» está desativado. Volte a ativá-lo e defina-o como Alto; manter-se-á silencioso.</string>
+    <string name="ambient_step_channel_quiet">O canal «Ecrã ambiente» está abaixo de Alto, pelo que o Android não o abrirá em ecrã inteiro. Defina-o como Alto; manter-se-á silencioso.</string>
+    <string name="ambient_step_channel_missing">O canal «Ecrã ambiente» ainda não foi criado. Abra as respetivas definições uma vez para que o Android o registe como Alto.</string>
+    <string name="ambient_step_fullscreen">As notificações em ecrã inteiro ainda não são permitidas para o LilyBloom. Permita-as para que o ambiente possa abrir sobre o ecrã de bloqueio.</string>
+    <string name="ambient_step_ready">Permitido</string>
+    <string name="ambient_blocked_status_off">Bloqueado: as notificações estão desativadas. Toque para ver o guia.</string>
+    <string name="ambient_blocked_status_channel">Bloqueado: o canal «Ecrã ambiente» está desativado. Toque para ver o guia.</string>
+    <string name="ambient_blocked_status_quiet">Bloqueado: o canal está abaixo de Alto. Toque para ver o guia.</string>
+    <string name="ambient_blocked_status_missing">O canal ainda não está configurado. Toque para ver o guia.</string>
     <string name="ambient_oem_xiaomi">No Xiaomi, permita também «Mostrar no ecrã de bloqueio» e «Mostrar janelas pop-up durante a execução em segundo plano» para o LilyBloom, em Informações da aplicação, Outras permissões.</string>
     <string name="ambient_oem_coloros">No OPPO, realme e OnePlus, verifique também as Informações da aplicação do LilyBloom e permita que seja apresentado no ecrã de bloqueio se o modo ambiente não aparecer.</string>
     <string name="ambient_oem_vivo">No vivo e iQOO, permita também «Mostrar no ecrã de bloqueio» para o LilyBloom nas Informações da aplicação se o modo ambiente não aparecer.</string>

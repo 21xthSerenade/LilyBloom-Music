@@ -2061,6 +2061,7 @@
     <string name="poster_enhance_sharp">Keskin</string>
     <string name="poster_export">Dışa aktar</string>
     <string name="poster_export_failed">Dışa aktarma başarısız oldu. Lütfen tekrar deneyin.</string>
+    <string name="poster_export_failed_detail">Dışa aktarma başarısız oldu: %1$s</string>
     <string name="poster_export_image">Görüntü</string>
     <string name="poster_export_moving">Hareketli fotoğraf</string>
     <string name="poster_export_video">Video</string>
@@ -2103,7 +2104,6 @@
     <string name="playlist_shortcut_title">Bu çalma listesinden oluşturun</string>
     <string name="poster_title">Şarkı posteri</string>
     <string name="poster_video_note">Video, yüzen kartların arkasında oynatılır.</string>
-    <string name="poster_watermark">Filigran</string>
     <string name="poster_duration_custom">Özel</string>
     <string name="poster_duration_custom_hint">Süre (saniye)</string>
     <string name="poster_duration_invalid">Sıfır saniyeden uzun bir süre girin.</string>
@@ -2224,6 +2224,18 @@
     <string name="ambient_alerts_title">Ortam bildirimleri</string>
     <string name="ambient_alerts_missing">Henüz izin verilmedi. Bildirimlere izin vermek ve bu kanalı Yüksek olarak ayarlamak için dokunun.</string>
     <string name="ambient_alerts_body">LilyBloom\'un kilitli telefonda ortam oynatıcısını kendiliğinden açması için Android\'in, «Ortam ekranı» kanalı Yüksek olarak ayarlanmış bildirim izinlerine ihtiyacı var. Sessiz kalır. Onsuz ortam yine de bir widget düğmesinden açılır.</string>
+    <string name="ambient_blocked_title">Ortam bir adım daha gerektiriyor</string>
+    <string name="ambient_blocked_body">Ortam açık, ancak Android kilit ekranında otomatik olarak görünmesini engelliyor. Aşağıdaki adımları uygulayın; her durumda bir widget düğmesinden açılmaya devam edecektir.</string>
+    <string name="ambient_step_notifications_off">LilyBloom bildirimleri kapalı. Bunlara izin verin, ardından «Ortam ekranı» kanalını Yüksek olarak ayarlayın.</string>
+    <string name="ambient_step_channel_blocked">«Ortam ekranı» bildirim kanalı kapalı. Kanalı yeniden açın ve Yüksek olarak ayarlayın; sessiz kalacaktır.</string>
+    <string name="ambient_step_channel_quiet">«Ortam ekranı» kanalı Yüksek düzeyinin altında olduğundan Android kanalı tam ekran açmayacaktır. Kanalı Yüksek olarak ayarlayın; sessiz kalacaktır.</string>
+    <string name="ambient_step_channel_missing">«Ortam ekranı» kanalı henüz oluşturulmadı. Android\'in kanalı Yüksek düzeyinde kaydetmesi için kanal ayarlarını bir kez açın.</string>
+    <string name="ambient_step_fullscreen">LilyBloom için tam ekran bildirimlere henüz izin verilmedi. Ortamın kilit ekranının üzerinde açılabilmesi için bunlara izin verin.</string>
+    <string name="ambient_step_ready">İzin verildi</string>
+    <string name="ambient_blocked_status_off">Engellendi: bildirimler kapalı. Kılavuz için dokunun.</string>
+    <string name="ambient_blocked_status_channel">Engellendi: «Ortam ekranı» kanalı kapalı. Kılavuz için dokunun.</string>
+    <string name="ambient_blocked_status_quiet">Engellendi: kanal Yüksek düzeyinin altında. Kılavuz için dokunun.</string>
+    <string name="ambient_blocked_status_missing">Kanal henüz ayarlanmadı. Kılavuz için dokunun.</string>
     <string name="ambient_oem_xiaomi">Xiaomi\'de Uygulama bilgisi, Diğer izinler altında LilyBloom için “Kilit ekranında göster” ve “Arka planda çalışırken açılır pencereleri göster” seçeneklerine de izin verin.</string>
     <string name="ambient_oem_coloros">OPPO, realme ve OnePlus\'ta ortam görünmezse LilyBloom için Uygulama bilgisini de kontrol edin ve kilit ekranında görüntülenmesine izin verin.</string>
     <string name="ambient_oem_vivo">vivo ve iQOO\'da ortam görünmezse Uygulama bilgisinde LilyBloom için “Kilit ekranında göster” seçeneğine de izin verin.</string>

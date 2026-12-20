@@ -2081,6 +2081,7 @@
     <string name="poster_enhance_sharp">คมชัด</string>
     <string name="poster_export">ส่งออก</string>
     <string name="poster_export_failed">ส่งออกไม่สำเร็จ โปรดลองอีกครั้ง</string>
+    <string name="poster_export_failed_detail">ส่งออกไม่สำเร็จ: %1$s</string>
     <string name="poster_export_image">รูปภาพ</string>
     <string name="poster_export_moving">ภาพเคลื่อนไหว</string>
     <string name="poster_export_video">วิดีโอ</string>
@@ -2123,7 +2124,6 @@
     <string name="playlist_shortcut_title">สร้างจากเพลย์ลิสต์นี้</string>
     <string name="poster_title">โปสเตอร์เพลง</string>
     <string name="poster_video_note">วิดีโอเล่นอยู่ด้านหลังการ์ดที่ลอยอยู่</string>
-    <string name="poster_watermark">ลายน้ำ</string>
     <string name="poster_duration_custom">กำหนดเอง</string>
     <string name="poster_duration_custom_hint">ระยะเวลาเป็นวินาที</string>
     <string name="poster_duration_invalid">ป้อนระยะเวลาที่มากกว่าศูนย์วินาที</string>
@@ -2244,6 +2244,18 @@
     <string name="ambient_alerts_title">การแจ้งเตือนแอมเบียนต์</string>
     <string name="ambient_alerts_missing">ยังไม่อนุญาต แตะเพื่ออนุญาตการแจ้งเตือนและตั้งค่าช่องนี้เป็นสูง</string>
     <string name="ambient_alerts_body">Android ต้องการการแจ้งเตือนที่อนุญาต โดยช่อง «จอแสดงผลแอมเบียนต์» ตั้งเป็นสูง เพื่อให้ LilyBloom เปิดเครื่องเล่นแอมเบียนต์เองบนโทรศัพท์ที่ล็อกอยู่ มันจะเงียบอยู่ หากไม่มี แอมเบียนต์ยังเปิดจากปุ่มวิดเจ็ตได้</string>
+    <string name="ambient_blocked_title">แอมเบียนต์ต้องการอีกหนึ่งขั้นตอน</string>
+    <string name="ambient_blocked_body">แอมเบียนต์เปิดอยู่ แต่ Android กำลังขัดขวางไม่ให้ปรากฏโดยอัตโนมัติบนหน้าจอล็อก โปรดทำตามขั้นตอนด้านล่าง ไม่ว่าอย่างไรก็ยังเปิดจากปุ่มวิดเจ็ตได้</string>
+    <string name="ambient_step_notifications_off">การแจ้งเตือนของ LilyBloom ปิดอยู่ โปรดอนุญาต แล้วตั้งค่าช่อง «จอภาพแอมเบียนต์» เป็นสูง</string>
+    <string name="ambient_step_channel_blocked">ช่องการแจ้งเตือน «จอภาพแอมเบียนต์» ปิดอยู่ โปรดเปิดอีกครั้งและตั้งค่าเป็นสูง ช่องนี้จะยังคงเงียบอยู่</string>
+    <string name="ambient_step_channel_quiet">ช่อง «จอภาพแอมเบียนต์» อยู่ต่ำกว่าสูง Android จึงจะไม่เปิดแบบเต็มหน้าจอ โปรดตั้งค่าเป็นสูง ช่องนี้จะยังคงเงียบอยู่</string>
+    <string name="ambient_step_channel_missing">ช่อง «จอภาพแอมเบียนต์» ยังไม่ได้ถูกสร้าง โปรดเปิดการตั้งค่าของช่องนี้หนึ่งครั้งเพื่อให้ Android ลงทะเบียนช่องนี้เป็นสูง</string>
+    <string name="ambient_step_fullscreen">การแจ้งเตือนแบบเต็มหน้าจอยังไม่ได้รับอนุญาตสำหรับ LilyBloom โปรดอนุญาตเพื่อให้แอมเบียนต์เปิดเหนือหน้าจอล็อกได้</string>
+    <string name="ambient_step_ready">อนุญาตแล้ว</string>
+    <string name="ambient_blocked_status_off">ถูกบล็อก: การแจ้งเตือนปิดอยู่ แตะเพื่อดูคำแนะนำ</string>
+    <string name="ambient_blocked_status_channel">ถูกบล็อก: ช่อง «จอภาพแอมเบียนต์» ปิดอยู่ แตะเพื่อดูคำแนะนำ</string>
+    <string name="ambient_blocked_status_quiet">ถูกบล็อก: ช่องอยู่ต่ำกว่าสูง แตะเพื่อดูคำแนะนำ</string>
+    <string name="ambient_blocked_status_missing">ช่องยังไม่ได้ตั้งค่า แตะเพื่อดูคำแนะนำ</string>
     <string name="ambient_oem_xiaomi">บน Xiaomi โปรดอนุญาต “แสดงบนหน้าจอล็อก” และ “แสดงหน้าต่างป๊อปอัปขณะทำงานในพื้นหลัง” สำหรับ LilyBloom ในข้อมูลแอป สิทธิ์อื่นๆ ด้วย</string>
     <string name="ambient_oem_coloros">บน OPPO, realme และ OnePlus หากแอมเบียนต์ไม่ปรากฏ โปรดตรวจสอบข้อมูลแอปของ LilyBloom และอนุญาตให้แสดงบนหน้าจอล็อกด้วย</string>
     <string name="ambient_oem_vivo">บน vivo และ iQOO หากแอมเบียนต์ไม่ปรากฏ โปรดอนุญาต “แสดงบนหน้าจอล็อก” สำหรับ LilyBloom ในข้อมูลแอปด้วย</string>

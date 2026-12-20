@@ -2081,6 +2081,7 @@
     <string name="poster_enhance_sharp">Nítido</string>
     <string name="poster_export">Exportar</string>
     <string name="poster_export_failed">La exportación falló. Inténtalo de nuevo.</string>
+    <string name="poster_export_failed_detail">La exportación falló: %1$s</string>
     <string name="poster_export_image">Imagen</string>
     <string name="poster_export_moving">Foto en movimiento</string>
     <string name="poster_export_video">Video</string>
@@ -2123,7 +2124,6 @@
     <string name="playlist_shortcut_title">Crear desde esta playlist</string>
     <string name="poster_title">Póster de canciones</string>
     <string name="poster_video_note">El video se reproduce detrás de las tarjetas flotantes.</string>
-    <string name="poster_watermark">Marca de agua</string>
     <string name="poster_duration_custom">Personalizado</string>
     <string name="poster_duration_custom_hint">Duración en segundos</string>
     <string name="poster_duration_invalid">Ingrese una duración mayor que cero segundos.</string>
@@ -2244,6 +2244,18 @@
     <string name="ambient_alerts_title">Notificaciones ambientales</string>
     <string name="ambient_alerts_missing">Aún no está permitido. Toque para permitir las notificaciones y poner este canal en Alto.</string>
     <string name="ambient_alerts_body">Android necesita las notificaciones permitidas, con el canal «Pantalla ambiental» en Alto, para que LilyBloom abra el reproductor ambiental por sí solo en el teléfono bloqueado. Permanece en silencio. Sin ello, el modo ambiental aún se abre desde un botón del widget.</string>
+    <string name="ambient_blocked_title">El modo ambiental necesita un paso más</string>
+    <string name="ambient_blocked_body">El modo ambiental está activado, pero Android impide que aparezca automáticamente en la pantalla de bloqueo. Siga los pasos siguientes; en cualquier caso, seguirá abriéndose desde un botón del widget.</string>
+    <string name="ambient_step_notifications_off">Las notificaciones de LilyBloom están desactivadas. Permítalas y, a continuación, ponga el canal «Pantalla ambiental» en Alto.</string>
+    <string name="ambient_step_channel_blocked">El canal de notificaciones «Pantalla ambiental» está desactivado. Vuelva a activarlo y póngalo en Alto; permanecerá en silencio.</string>
+    <string name="ambient_step_channel_quiet">El canal «Pantalla ambiental» está por debajo de Alto, por lo que Android no lo abrirá en pantalla completa. Póngalo en Alto; permanecerá en silencio.</string>
+    <string name="ambient_step_channel_missing">El canal «Pantalla ambiental» aún no se ha creado. Abra sus ajustes una vez para que Android lo registre en Alto.</string>
+    <string name="ambient_step_fullscreen">Las notificaciones en pantalla completa aún no están permitidas para LilyBloom. Permítalas para que el modo ambiental pueda abrirse sobre la pantalla de bloqueo.</string>
+    <string name="ambient_step_ready">Permitido</string>
+    <string name="ambient_blocked_status_off">Bloqueado: las notificaciones están desactivadas. Toque para ver la guía.</string>
+    <string name="ambient_blocked_status_channel">Bloqueado: el canal «Pantalla ambiental» está desactivado. Toque para ver la guía.</string>
+    <string name="ambient_blocked_status_quiet">Bloqueado: el canal está por debajo de Alto. Toque para ver la guía.</string>
+    <string name="ambient_blocked_status_missing">El canal aún no está configurado. Toque para ver la guía.</string>
     <string name="ambient_oem_xiaomi">En Xiaomi, permita también «Mostrar en la pantalla de bloqueo» y «Mostrar ventanas emergentes mientras se ejecuta en segundo plano» para LilyBloom, en Información de la aplicación, Otros permisos.</string>
     <string name="ambient_oem_coloros">En OPPO, realme y OnePlus, compruebe también la Información de la aplicación de LilyBloom y permítale mostrarse en la pantalla de bloqueo si el modo ambiental no aparece.</string>
     <string name="ambient_oem_vivo">En vivo e iQOO, permita también «Mostrar en la pantalla de bloqueo» para LilyBloom en Información de la aplicación si el modo ambiental no aparece.</string>

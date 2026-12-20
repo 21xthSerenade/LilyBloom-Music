@@ -2110,6 +2110,7 @@
     <string name="poster_enhance_sharp">Net</string>
     <string name="poster_export">Exporter</string>
     <string name="poster_export_failed">Échec de l’exportation. Veuillez réessayer.</string>
+    <string name="poster_export_failed_detail">Échec de l’exportation : %1$s</string>
     <string name="poster_export_image">Image</string>
     <string name="poster_export_moving">Photo animée</string>
     <string name="poster_export_video">Vidéo</string>
@@ -2152,7 +2153,6 @@
     <string name="playlist_shortcut_title">Créer à partir de cette playlist</string>
     <string name="poster_title">Affiche de chansons</string>
     <string name="poster_video_note">La vidéo joue derrière les cartes flottantes.</string>
-    <string name="poster_watermark">Filigrane</string>
     <string name="poster_duration_custom">Personnalisé</string>
     <string name="poster_duration_custom_hint">Durée en secondes</string>
     <string name="poster_duration_invalid">Saisissez une durée supérieure à zéro seconde.</string>
@@ -2273,6 +2273,18 @@
     <string name="ambient_alerts_title">Notifications ambiantes</string>
     <string name="ambient_alerts_missing">Pas encore autorisé. Appuyez pour autoriser les notifications et régler ce canal sur Élevé.</string>
     <string name="ambient_alerts_body">Android a besoin des notifications autorisées, avec le canal « Affichage ambiant » réglé sur Élevé, pour que LilyBloom ouvre le lecteur ambiant tout seul sur le téléphone verrouillé. Il reste silencieux. Sans cela, le mode ambiant s\'ouvre toujours depuis un bouton du widget.</string>
+    <string name="ambient_blocked_title">Le mode ambiant nécessite une étape supplémentaire</string>
+    <string name="ambient_blocked_body">Le mode ambiant est activé, mais Android empêche son apparition automatique sur l\'écran de verrouillage. Suivez les étapes ci-dessous ; il continuera de s\'ouvrir depuis un bouton du widget dans tous les cas.</string>
+    <string name="ambient_step_notifications_off">Les notifications de LilyBloom sont désactivées. Autorisez-les, puis réglez le canal « Affichage ambiant » sur Élevé.</string>
+    <string name="ambient_step_channel_blocked">Le canal de notification « Affichage ambiant » est désactivé. Réactivez-le et réglez-le sur Élevé ; il restera silencieux.</string>
+    <string name="ambient_step_channel_quiet">Le canal « Affichage ambiant » est inférieur à Élevé, Android ne l\'ouvrira donc pas en plein écran. Réglez-le sur Élevé ; il restera silencieux.</string>
+    <string name="ambient_step_channel_missing">Le canal « Affichage ambiant » n\'a pas encore été créé. Ouvrez ses paramètres une fois afin qu\'Android l\'enregistre sur Élevé.</string>
+    <string name="ambient_step_fullscreen">Les notifications en plein écran ne sont pas encore autorisées pour LilyBloom. Autorisez-les afin que le mode ambiant puisse s\'ouvrir par-dessus l\'écran de verrouillage.</string>
+    <string name="ambient_step_ready">Autorisé</string>
+    <string name="ambient_blocked_status_off">Bloqué : les notifications sont désactivées. Appuyez pour afficher le guide.</string>
+    <string name="ambient_blocked_status_channel">Bloqué : le canal « Affichage ambiant » est désactivé. Appuyez pour afficher le guide.</string>
+    <string name="ambient_blocked_status_quiet">Bloqué : le canal est inférieur à Élevé. Appuyez pour afficher le guide.</string>
+    <string name="ambient_blocked_status_missing">Le canal n\'est pas encore configuré. Appuyez pour afficher le guide.</string>
     <string name="ambient_oem_xiaomi">Sur Xiaomi, autorisez aussi « Afficher sur l\'écran de verrouillage » et « Afficher les fenêtres contextuelles en arrière-plan » pour LilyBloom, dans Infos sur l\'application, Autres autorisations.</string>
     <string name="ambient_oem_coloros">Sur OPPO, realme et OnePlus, vérifiez aussi les Infos sur l\'application de LilyBloom et autorisez son affichage sur l\'écran de verrouillage si l\'affichage ambiant n\'apparaît pas.</string>
     <string name="ambient_oem_vivo">Sur vivo et iQOO, autorisez aussi « Afficher sur l\'écran de verrouillage » pour LilyBloom dans Infos sur l\'application si l\'affichage ambiant n\'apparaît pas.</string>

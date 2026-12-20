@@ -2015,6 +2015,7 @@
     <string name="poster_enhance_sharp">Sắc nét</string>
     <string name="poster_export">Xuất</string>
     <string name="poster_export_failed">Xuất thất bại. Vui lòng thử lại.</string>
+    <string name="poster_export_failed_detail">Xuất thất bại: %1$s</string>
     <string name="poster_export_image">Hình ảnh</string>
     <string name="poster_export_moving">Ảnh động</string>
     <string name="poster_export_video">Video</string>
@@ -2057,7 +2058,6 @@
     <string name="playlist_shortcut_title">Tạo từ danh sách phát này</string>
     <string name="poster_title">Áp phích bài hát</string>
     <string name="poster_video_note">Video phát phía sau các thẻ nổi.</string>
-    <string name="poster_watermark">Hình mờ</string>
     <string name="poster_duration_custom">Tùy chỉnh</string>
     <string name="poster_duration_custom_hint">Thời lượng tính bằng giây</string>
     <string name="poster_duration_invalid">Nhập thời lượng lớn hơn không giây.</string>
@@ -2178,6 +2178,18 @@
     <string name="ambient_alerts_title">Thông báo ambient</string>
     <string name="ambient_alerts_missing">Chưa được cho phép. Chạm để cho phép thông báo và đặt kênh này thành Cao.</string>
     <string name="ambient_alerts_body">Android cần thông báo được cho phép, với kênh «Màn hình ambient» đặt thành Cao, để LilyBloom tự mở trình phát ambient trên điện thoại đã khóa. Nó vẫn im lặng. Không có nó, ambient vẫn mở từ nút tiện ích.</string>
+    <string name="ambient_blocked_title">Ambient cần thêm một bước nữa</string>
+    <string name="ambient_blocked_body">Ambient đang bật, nhưng Android đang ngăn nó tự động xuất hiện trên màn hình khóa. Hãy thực hiện các bước dưới đây; trong mọi trường hợp, nó vẫn mở được từ nút tiện ích.</string>
+    <string name="ambient_step_notifications_off">Thông báo của LilyBloom đang tắt. Hãy cho phép thông báo, sau đó đặt kênh «Màn hình ambient» thành Cao.</string>
+    <string name="ambient_step_channel_blocked">Kênh thông báo «Màn hình ambient» đang tắt. Hãy bật lại và đặt thành Cao; kênh sẽ vẫn im lặng.</string>
+    <string name="ambient_step_channel_quiet">Kênh «Màn hình ambient» thấp hơn Cao, vì vậy Android sẽ không mở kênh ở chế độ toàn màn hình. Hãy đặt thành Cao; kênh sẽ vẫn im lặng.</string>
+    <string name="ambient_step_channel_missing">Kênh «Màn hình ambient» chưa được tạo. Hãy mở cài đặt của kênh một lần để Android đăng ký kênh ở mức Cao.</string>
+    <string name="ambient_step_fullscreen">Thông báo toàn màn hình chưa được cho phép đối với LilyBloom. Hãy cho phép để ambient có thể mở trên màn hình khóa.</string>
+    <string name="ambient_step_ready">Đã cho phép</string>
+    <string name="ambient_blocked_status_off">Đã chặn: thông báo đang tắt. Chạm để xem hướng dẫn.</string>
+    <string name="ambient_blocked_status_channel">Đã chặn: kênh «Màn hình ambient» đang tắt. Chạm để xem hướng dẫn.</string>
+    <string name="ambient_blocked_status_quiet">Đã chặn: kênh thấp hơn Cao. Chạm để xem hướng dẫn.</string>
+    <string name="ambient_blocked_status_missing">Kênh chưa được thiết lập. Chạm để xem hướng dẫn.</string>
     <string name="ambient_oem_xiaomi">Trên Xiaomi, hãy cho phép thêm “Hiển thị trên màn hình khóa” và “Hiển thị cửa sổ bật lên khi chạy trong nền” cho LilyBloom, trong Thông tin ứng dụng, Quyền khác.</string>
     <string name="ambient_oem_coloros">Trên OPPO, realme và OnePlus, hãy kiểm tra thêm Thông tin ứng dụng của LilyBloom và cho phép hiển thị trên màn hình khóa nếu ambient không xuất hiện.</string>
     <string name="ambient_oem_vivo">Trên vivo và iQOO, hãy cho phép thêm “Hiển thị trên màn hình khóa” cho LilyBloom trong Thông tin ứng dụng nếu ambient không xuất hiện.</string>

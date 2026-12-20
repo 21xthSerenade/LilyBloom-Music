@@ -2050,7 +2050,6 @@
     <string name="playlist_shortcut_title">Create from this playlist</string>
     <string name="poster_title">Song Poster</string>
     <string name="poster_video_note">The video plays behind the floating cards.</string>
-    <string name="poster_watermark">Watermark</string>
     <string name="poster_duration_custom">Custom</string>
     <string name="poster_duration_custom_hint">Duration in seconds</string>
     <string name="poster_duration_invalid">Enter a duration greater than zero seconds.</string>

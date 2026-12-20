@@ -2075,6 +2075,7 @@
     <string name="poster_enhance_sharp">銳化</string>
     <string name="poster_export">匯出</string>
     <string name="poster_export_failed">匯出失敗，請重試。</string>
+    <string name="poster_export_failed_detail">匯出失敗：%1$s</string>
     <string name="poster_export_image">圖片</string>
     <string name="poster_export_moving">動態照片</string>
     <string name="poster_export_video">影片</string>
@@ -2117,7 +2118,6 @@
     <string name="playlist_shortcut_title">從此播放列表建立</string>
     <string name="poster_title">歌曲海報</string>
     <string name="poster_video_note">影片在浮動卡片後方播放。</string>
-    <string name="poster_watermark">浮水印</string>
     <string name="poster_duration_custom">自訂</string>
     <string name="poster_duration_custom_hint">時長（秒）</string>
     <string name="poster_duration_invalid">請輸入大於零秒的時長。</string>
@@ -2238,6 +2238,18 @@
     <string name="ambient_alerts_title">環境通知</string>
     <string name="ambient_alerts_missing">尚未允許。點按以允許通知並將此頻道設為高。</string>
     <string name="ambient_alerts_body">Android 需要允許通知，並將「環境顯示」頻道設為高，LilyBloom 才能在鎖定的手機上自行開啟環境播放器。它保持靜默。沒有它，環境播放器仍可從小工具按鈕開啟。</string>
+    <string name="ambient_blocked_title">環境模式還需要一步</string>
+    <string name="ambient_blocked_body">環境模式已開啟，但 Android 正在阻止它自動出現在鎖定畫面上。請完成以下步驟；無論如何，它仍可從小工具按鈕開啟。</string>
+    <string name="ambient_step_notifications_off">LilyBloom 的通知已關閉。請允許通知，然後將「環境顯示」頻道設為高。</string>
+    <string name="ambient_step_channel_blocked">「環境顯示」通知頻道已關閉。請重新開啟並設為高；它將保持靜默。</string>
+    <string name="ambient_step_channel_quiet">「環境顯示」頻道低於高，因此 Android 不會以全螢幕開啟它。請設為高；它將保持靜默。</string>
+    <string name="ambient_step_channel_missing">「環境顯示」頻道尚未建立。請開啟其設定一次，以便 Android 將其註冊為高。</string>
+    <string name="ambient_step_fullscreen">尚未允許 LilyBloom 的全螢幕通知。請允許，以便環境模式可以在鎖定畫面上方開啟。</string>
+    <string name="ambient_step_ready">已允許</string>
+    <string name="ambient_blocked_status_off">已封鎖：通知已關閉。點按查看指南。</string>
+    <string name="ambient_blocked_status_channel">已封鎖：「環境顯示」頻道已關閉。點按查看指南。</string>
+    <string name="ambient_blocked_status_quiet">已封鎖：頻道低於高。點按查看指南。</string>
+    <string name="ambient_blocked_status_missing">頻道尚未設定。點按查看指南。</string>
     <string name="ambient_oem_xiaomi">在 Xiaomi 上，也請在「應用程式資訊」&gt;「其他權限」中為 LilyBloom 允許「在鎖定畫面上顯示」和「在背景執行時顯示快顯視窗」。</string>
     <string name="ambient_oem_coloros">在 OPPO、realme 和 OnePlus 上，如果環境顯示未出現，也請檢查 LilyBloom 的「應用程式資訊」，並允許它在鎖定畫面上顯示。</string>
     <string name="ambient_oem_vivo">在 vivo 和 iQOO 上，如果環境顯示未出現，也請在「應用程式資訊」中為 LilyBloom 允許「在鎖定畫面上顯示」。</string>

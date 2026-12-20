@@ -2093,6 +2093,7 @@
     <string name="poster_enhance_sharp">シャープ</string>
     <string name="poster_export">書き出し</string>
     <string name="poster_export_failed">書き出しに失敗しました。もう一度お試しください。</string>
+    <string name="poster_export_failed_detail">書き出しに失敗しました：%1$s</string>
     <string name="poster_export_image">画像</string>
     <string name="poster_export_moving">動く写真</string>
     <string name="poster_export_video">動画</string>
@@ -2135,7 +2136,6 @@
     <string name="playlist_shortcut_title">このプレイリストから作成</string>
     <string name="poster_title">ソングポスター</string>
     <string name="poster_video_note">動画は浮かぶカードの後ろで再生されます。</string>
-    <string name="poster_watermark">透かし</string>
     <string name="poster_duration_custom">カスタム</string>
     <string name="poster_duration_custom_hint">長さ（秒）</string>
     <string name="poster_duration_invalid">0秒より長い長さを入力してください。</string>
@@ -2256,6 +2256,18 @@
     <string name="ambient_alerts_title">アンビエント通知</string>
     <string name="ambient_alerts_missing">まだ許可されていません。タップして通知を許可し、このチャンネルを「高」に設定してください。</string>
     <string name="ambient_alerts_body">ロックされたスマートフォンで LilyBloom がアンビエントプレーヤーを自動で開くには、通知の許可と「アンビエント表示」チャンネルの「高」設定が Android に必要です。無音のままです。なくても、ウィジェットのボタンからアンビエントを開けます。</string>
+    <string name="ambient_blocked_title">アンビエントにはもう 1 つの手順が必要です</string>
+    <string name="ambient_blocked_body">アンビエントはオンになっていますが、Android がロック画面への自動表示を妨げています。以下の手順を行ってください。いずれの場合も、ウィジェットのボタンからは開けます。</string>
+    <string name="ambient_step_notifications_off">LilyBloom の通知がオフになっています。許可してから、「アンビエント表示」チャンネルを「高」に設定してください。</string>
+    <string name="ambient_step_channel_blocked">「アンビエント表示」通知チャンネルがオフになっています。再びオンにして「高」に設定してください。無音のままです。</string>
+    <string name="ambient_step_channel_quiet">「アンビエント表示」チャンネルが「高」未満のため、Android は全画面で開きません。「高」に設定してください。無音のままです。</string>
+    <string name="ambient_step_channel_missing">「アンビエント表示」チャンネルはまだ作成されていません。設定を一度開き、Android に「高」で登録させてください。</string>
+    <string name="ambient_step_fullscreen">LilyBloom の全画面通知はまだ許可されていません。アンビエントがロック画面の上に開けるよう、許可してください。</string>
+    <string name="ambient_step_ready">許可済み</string>
+    <string name="ambient_blocked_status_off">ブロック中：通知がオフになっています。タップしてガイドを表示してください。</string>
+    <string name="ambient_blocked_status_channel">ブロック中：「アンビエント表示」チャンネルがオフになっています。タップしてガイドを表示してください。</string>
+    <string name="ambient_blocked_status_quiet">ブロック中：チャンネルが「高」未満です。タップしてガイドを表示してください。</string>
+    <string name="ambient_blocked_status_missing">チャンネルはまだ設定されていません。タップしてガイドを表示してください。</string>
     <string name="ambient_oem_xiaomi">Xiaomi では、アプリ情報の「その他の権限」で LilyBloom の「ロック画面に表示」と「バックグラウンドで実行中にポップアップウィンドウを表示」も許可してください。</string>
     <string name="ambient_oem_coloros">OPPO、realme、OnePlus では、アンビエント表示が表示されない場合、LilyBloom のアプリ情報も確認し、ロック画面への表示を許可してください。</string>
     <string name="ambient_oem_vivo">vivo と iQOO では、アンビエント表示が表示されない場合、アプリ情報で LilyBloom の「ロック画面に表示」も許可してください。</string>
