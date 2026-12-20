@@ -8,7 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
@@ -74,14 +77,20 @@ abstract class MediaWidget : AppWidgetProvider() {
         renderAsync(context, ids)
     }
 
-    /** Fires on every resize, which is a re-render: the bitmap is size-specific. */
+    /**
+     * Fires on every resize, which is a re-render: the bitmap is
+     * size-specific and the layout bucket may change with it. The
+     * bundle travels with the render rather than being re-queried
+     * from the manager, so the size drawn is the size the host just
+     * announced even if a refresh racing the resize measured first.
+     */
     override fun onAppWidgetOptionsChanged(
         context: Context,
         manager: AppWidgetManager,
         id: Int,
         newOptions: Bundle?,
     ) {
-        renderAsync(context, intArrayOf(id))
+        renderAsync(context, intArrayOf(id), newOptions?.let { mapOf(id to it) })
     }
 
     /** A widget that has been dragged off the home screen has no last cover. */
@@ -90,6 +99,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastArt.remove(id)
             lastVinyl.remove(id)
             lastLayout.remove(id)
+            lastSizeKey.remove(id)
             lastConfig.remove(id)
             lastFingerprint.remove(id)
             MediaWidgetConfig.delete(context, id)
@@ -101,6 +111,7 @@ abstract class MediaWidget : AppWidgetProvider() {
         lastArt.clear()
         lastVinyl.clear()
         lastLayout.clear()
+        lastSizeKey.clear()
         lastConfig.clear()
         lastFingerprint.clear()
     }
@@ -114,7 +125,11 @@ abstract class MediaWidget : AppWidgetProvider() {
      * broadcast gets; past it the widget keeps whatever it last drew, which is
      * a better outcome than an ANR.
      */
-    private fun renderAsync(context: Context, ids: IntArray) {
+    private fun renderAsync(
+        context: Context,
+        ids: IntArray,
+        optionsById: Map<Int, Bundle>? = null,
+    ) {
         val generation = nextGeneration()
         val pending = goAsync()
         val app = context.applicationContext
@@ -129,6 +144,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                     fallbackHeight,
                     SystemClock.elapsedRealtime() + BROADCAST_BUDGET_MS,
                     generation,
+                    optionsById,
                 )
             } finally {
                 runCatching { pending.finish() }
@@ -225,9 +241,10 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackHeightDp: Int,
             deadline: Long?,
             generation: Long,
+            optionsById: Map<Int, Bundle>? = null,
         ) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
-            val snapshot = MediaWidgetSnapshot.load(context)
+            val snapshot = MediaWidgetSnapshot.loadForWidget(context)
             // Keyed on the artwork rather than the track: two tracks off one
             // album are one picture, so moving through an album redraws nothing.
             val key = snapshot.artworkUrl ?: KEY_NO_ARTWORK
@@ -240,8 +257,21 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // showing, which is the same thing they would keep if their
                 // render had timed out.
                 if (budget <= 0L) return
-                withTimeoutOrNull(budget) {
-                    render(context, manager, id, snapshot, key, fallbackWidthDp, fallbackHeightDp, generation)
+                val done = withTimeoutOrNull(budget) {
+                    render(
+                        context, manager, id, snapshot, key,
+                        fallbackWidthDp, fallbackHeightDp, generation,
+                        optionsById?.get(id),
+                    )
+                }
+                if (done == null && generation == renderGeneration.get()) {
+                    // The artwork outran the budget and this widget
+                    // keeps its early push — at a resize that is the
+                    // new layout over the old cover, which is right
+                    // for a moment and wrong to leave standing while
+                    // paused, when no publish will retry it. One
+                    // delayed refresh, capped, finishes the job.
+                    scheduleRetry(context, id)
                 }
             }
         }
@@ -255,11 +285,20 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackWidthDp: Int,
             fallbackHeightDp: Int,
             generation: Long,
+            optionsOverride: Bundle? = null,
         ) {
             val config = MediaWidgetConfig.load(context, id)
-            val size = measure(context, manager, id, fallbackWidthDp, fallbackHeightDp, config)
+            val size = measure(
+                context, manager, id, fallbackWidthDp, fallbackHeightDp, config, optionsOverride,
+            )
             val prevLayout = lastLayout[id]
-            val sameShape = prevLayout == size.layout && lastConfig[id] == config
+            // Shape is layout, config and measured size together: a
+            // resize inside one layout still needs a full push at the
+            // new size, not a partial update that leaves the old
+            // tree stretched over the new cell with its buttons
+            // sunk below the band.
+            val sameShape = prevLayout == size.layout && lastConfig[id] == config &&
+                lastSizeKey[id] == size.sizeKey
             val minimal = config.style == WidgetStyle.MINIMAL
             val clearGlass = config.glass == WidgetGlass.CLEAR
             val cached = MediaWidgetArt.peek(
@@ -301,7 +340,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                     // one included: the render-start copy can already
                     // be a tap behind, and a glyph pushed from it is
                     // the one that then sits stuck on play.
-                    val early = MediaWidgetSnapshot.load(context)
+                    val early = MediaWidgetSnapshot.loadForWidget(context)
                     if (sameShape && lastArt[id] != null) {
                         // Picture already on screen: answer the tap with
                         // texts and glyph only, no bitmap parcel at all.
@@ -314,6 +353,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                     } else {
                         manager.push(id, views(context, id, early, size, config, lastArt[id], lastVinyl[id]))
                         lastLayout[id] = size.layout
+                        lastSizeKey[id] = size.sizeKey
                         lastConfig[id] = config
                     }
                     earlyPushed = true
@@ -345,8 +385,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             // Re-read the snapshot for the push itself: the glyph
             // answers the state at push time, not at render start,
             // even when this render is still the newest.
-            val fresh = MediaWidgetSnapshot.load(context)
-            val fingerprint = fingerprint(fresh, config, size.layout, art, vinyl)
+            val fresh = MediaWidgetSnapshot.loadForWidget(context)
+            val fingerprint = fingerprint(fresh, config, size.layout, art, vinyl, size.sizeKey)
             // An early push above may have put an older glyph on
             // screen without touching the fingerprint; skipping the
             // correction because the fingerprint matches the push
@@ -358,8 +398,10 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastArt[id] = art
             if (vinyl != null) lastVinyl[id] = vinyl else lastVinyl.remove(id)
             lastLayout[id] = size.layout
+            lastSizeKey[id] = size.sizeKey
             lastConfig[id] = config
             lastFingerprint[id] = fingerprint
+            retryCounts.remove(id)
             if (partial) {
                 // Lyric, glyph, like, seek: only small fields changed.
                 // A full update would parcel both bitmaps to the
@@ -389,6 +431,37 @@ abstract class MediaWidget : AppWidgetProvider() {
             partial: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, size.layout)
+            // The bucket's geometry, on every push partial or full:
+            // band height, transport size and disc size follow the
+            // measured cell, so a resize re-lays the band out inside
+            // the widget instead of leaving fixed-height contents
+            // to sink below its bottom edge. Layout dimensions can
+            // only be set from API 31; below that the layouts' own
+            // wrap-content band grows upward over the artwork and
+            // the row-hiding below keeps the transport in reach.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setViewLayoutHeight(
+                    R.id.widget_band, size.bandDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                for (button in glyphButtons(size.layout)) {
+                    views.setViewLayoutHeight(
+                        button, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                    )
+                    // Compact buttons share the width by weight;
+                    // fixing their width would unshare it.
+                    if (size.layout != R.layout.widget_media_compact) {
+                        views.setViewLayoutWidth(
+                            button, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                        )
+                    }
+                }
+                views.setViewLayoutWidth(
+                    R.id.widget_vinyl, size.vinylDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                views.setViewLayoutHeight(
+                    R.id.widget_vinyl, size.vinylDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+            }
             if (!partial) art?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             val showVinyl = when (config.style) {
                 WidgetStyle.VINYL -> true
@@ -438,16 +511,10 @@ abstract class MediaWidget : AppWidgetProvider() {
                 else -> Unit
             }
             views.setTextViewTextSize(
-                R.id.widget_title, TypedValue.COMPLEX_UNIT_SP,
-                when (config.style) {
-                    WidgetStyle.POSTER -> 21f
-                    WidgetStyle.AMBIENT, WidgetStyle.MINIMAL -> 15f
-                    else -> 16f
-                },
+                R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, size.titleSp,
             )
             views.setTextViewTextSize(
-                R.id.widget_lyric, TypedValue.COMPLEX_UNIT_SP,
-                if (config.style == WidgetStyle.AMBIENT) 14f else 12f,
+                R.id.widget_lyric, TypedValue.COMPLEX_UNIT_SP, size.lyricSp,
             )
 
             // Text and glyphs follow the same light/dark decision the
@@ -475,7 +542,11 @@ abstract class MediaWidget : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_artist, secondary)
                 views.setViewVisibility(
                     R.id.widget_artist,
-                    if (snapshot.artist.isBlank()) View.GONE else View.VISIBLE,
+                    if (snapshot.artist.isBlank() || !size.showArtist) {
+                        View.GONE
+                    } else {
+                        View.VISIBLE
+                    },
                 )
             }
 
@@ -484,6 +555,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             // otherwise — because two cells carry one line under the title,
             // and the words are the half worth having while they run.
             val lyricText = when {
+                !size.showLyric -> ""
                 config.style == WidgetStyle.POSTER -> ""
                 config.showLyrics && snapshot.lyricLine.isNotBlank() -> "♪ ${snapshot.lyricLine}"
                 size.layout == R.layout.widget_media_compact -> snapshot.artist
@@ -510,6 +582,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 ) View.VISIBLE else View.INVISIBLE,
             )
             if (size.layout == R.layout.widget_media_large) {
+                val timesVisibility = if (size.showTimes) View.VISIBLE else View.GONE
+                views.setViewVisibility(R.id.widget_elapsed, timesVisibility)
+                views.setViewVisibility(R.id.widget_duration, timesVisibility)
                 views.setTextViewText(
                     R.id.widget_elapsed,
                     MediaWidgetSnapshot.formatTime(snapshot.positionAt(now)),
@@ -544,7 +619,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             if (size.layout != R.layout.widget_media_compact) {
                 views.setViewVisibility(
                     R.id.widget_like,
-                    if (config.showLike && snapshot.canLike &&
+                    if (config.showLike && snapshot.canLike && size.showLikeButton &&
                         config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT
                     ) View.VISIBLE else View.GONE,
                 )
@@ -568,7 +643,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             // a widget tap is one of the launches Android exempts from the
             // background-activity restrictions, so this opens over the home
             // screen and, once there, over the lock screen too.
-            val ambientOn = config.showAmbient && config.style != WidgetStyle.AMBIENT &&
+            val ambientOn = config.showAmbient && size.showAmbientButton &&
+                config.style != WidgetStyle.AMBIENT &&
                 config.style != WidgetStyle.POSTER && AmbientPreferences.isEnabled(context)
             views.setViewVisibility(
                 R.id.widget_ambient,
@@ -580,7 +656,7 @@ abstract class MediaWidget : AppWidgetProvider() {
 
             // Shuffle, opt-in per instance on these layouts (the 4×1
             // ships with it). State reads the same way as the capsule's.
-            val shuffleOn = config.showShuffle &&
+            val shuffleOn = config.showShuffle && size.showShuffleButton &&
                 config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT
             views.setViewVisibility(
                 R.id.widget_shuffle,
@@ -666,13 +742,27 @@ abstract class MediaWidget : AppWidgetProvider() {
             layout: Int,
             art: Bitmap?,
             vinyl: Bitmap?,
+            sizeKey: String,
         ): String = listOf(
             snapshot.mediaId, snapshot.title, snapshot.artist, snapshot.artworkUrl,
             snapshot.isPlaying, snapshot.hasPrevious, snapshot.hasNext,
             snapshot.isLiked, snapshot.canLike, snapshot.shuffleEnabled,
             snapshot.lyricLine, snapshot.positionMs, snapshot.durationMs,
-            config, layout, System.identityHashCode(art), System.identityHashCode(vinyl),
+            config, layout, sizeKey,
+            System.identityHashCode(art), System.identityHashCode(vinyl),
         ).joinToString("|")
+
+        /** One capped delayed refresh for a render that timed out. See render. */
+        private fun scheduleRetry(context: Context, id: Int) {
+            val count = (retryCounts[id] ?: 0) + 1
+            if (count > MAX_RENDER_RETRIES) return
+            retryCounts[id] = count
+            val app = context.applicationContext
+            Handler(Looper.getMainLooper()).postDelayed(
+                { refresh(app) },
+                RETRY_DELAY_MS,
+            )
+        }
 
         private fun transportButtons(layout: Int): IntArray =
             if (layout == R.layout.widget_media_compact) {
@@ -736,15 +826,42 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         // ---- measuring ----
 
+        /**
+         * One measured size and the bucket it falls in. The bucket —
+         * not the layout alone — decides what fits: at intermediate
+         * resize sizes the secondary buttons, the artist line, the
+         * lyric and the times give way in that order, the transport
+         * shrinks a step, and the band and disc are sized to the
+         * cell, so previous / play / next are inside the widget at
+         * every size instead of sinking below a fixed-height band
+         * whose contents no longer fit.
+         */
         private class WidgetSize(
             val layout: Int,
+            val widthDp: Int,
+            val heightDp: Int,
             val widthPx: Int,
             val heightPx: Int,
+            val bandDp: Int,
             val bandPx: Int,
+            val vinylDp: Int,
             val vinylPx: Int,
+            val buttonDp: Int,
+            val titleSp: Float,
+            val lyricSp: Float,
+            val showArtist: Boolean,
+            val showLyric: Boolean,
+            val showTimes: Boolean,
+            val showLikeButton: Boolean,
+            val showAmbientButton: Boolean,
+            val showShuffleButton: Boolean,
             val cornerRadiusPx: Float,
             val darkMode: Boolean,
-        )
+        ) {
+            /** Identity of this size for shape and fingerprint checks. */
+            val sizeKey: String =
+                "$layout|${widthDp}x$heightDp|band$bandDp|btn$buttonDp|vinyl$vinylDp"
+        }
 
         /**
          * The size to draw this instance at, in bitmap pixels.
@@ -764,8 +881,10 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackWidthDp: Int,
             fallbackHeightDp: Int,
             config: MediaWidgetConfig,
+            optionsOverride: Bundle? = null,
         ): WidgetSize {
-            val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
+            val options = optionsOverride
+                ?: runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
             val configuration = context.resources.configuration
             val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val widthDp = options?.getInt(
@@ -813,21 +932,48 @@ abstract class MediaWidget : AppWidgetProvider() {
             // binds.
             val longest = maxOf(rawWidth, rawHeight)
             val scale = if (longest > MAX_BITMAP_PX) MAX_BITMAP_PX / longest else 1f
-            val band = resources.getDimensionPixelSize(
-                when (layout) {
-                    R.layout.widget_media_large -> R.dimen.widget_band_large
-                    R.layout.widget_media_wide -> R.dimen.widget_band_wide
-                    else -> R.dimen.widget_band_compact
-                },
-            )
-            // The disc is drawn at its laid-out size, capped: past this the
-            // parcel grows faster than the eye can tell.
-            val vinylPx = when (layout) {
+            // The size bucket. Short cells (a row and a half, a
+            // squeezed variant) get a shorter band with smaller
+            // buttons and no artist or lyric line; the large layout
+            // below its full height drops the artist and the times
+            // rather than overflowing its band. The band height
+            // chosen here is both laid out (views) and blurred
+            // (bandPx), so the two never disagree at any size.
+            val short = heightDp < SHORT_HEIGHT_DP
+            // Large system fonts grow the text lines inside a band
+            // whose height is set exactly from API 31; grow the band
+            // with them (and drop the lyric line below) rather than
+            // letting the contents overflow onto the transport.
+            val fontScale = configuration.fontScale
+            val fontExtraDp = if (fontScale > 1f) {
+                ((fontScale - 1f) * FONT_EXTRA_BASE_DP).roundToInt()
+            } else {
+                0
+            }
+            val bandDp = when (layout) {
                 R.layout.widget_media_large ->
-                    resources.getDimensionPixelSize(R.dimen.widget_vinyl_large)
-                R.layout.widget_media_wide -> (72 * density).roundToInt()
-                else -> (64 * density).roundToInt()
-            }.coerceAtMost(MAX_VINYL_PX)
+                    if (heightDp >= LARGE_FULL_HEIGHT_DP) BAND_LARGE_DP else BAND_LARGE_SHORT_DP
+                else -> if (short) BAND_SHORT_DP else BAND_DP
+            } + fontExtraDp
+            val band = (bandDp * density).roundToInt()
+            val buttonDp = when {
+                short -> BUTTON_SHORT_DP
+                layout == R.layout.widget_media_compact -> BUTTON_COMPACT_DP
+                widthDp >= BUTTON_FULL_MIN_WIDTH_DP -> BUTTON_WIDE_DP
+                widthDp >= BUTTON_MID_MIN_WIDTH_DP -> BUTTON_MID_DP
+                else -> BUTTON_SHORT_DP
+            }
+            // The disc fits the room above the band, capped: past
+            // this the parcel grows faster than the eye can tell,
+            // and below it the disc would slide under the band.
+            val vinylDp = when (layout) {
+                R.layout.widget_media_large ->
+                    (heightDp - bandDp - VINYL_MARGIN_DP).coerceIn(VINYL_MIN_DP, VINYL_LARGE_DP)
+                R.layout.widget_media_wide ->
+                    (heightDp - bandDp - VINYL_MARGIN_DP).coerceIn(VINYL_MIN_DP, VINYL_WIDE_DP)
+                else -> if (short) VINYL_COMPACT_SHORT_DP else VINYL_COMPACT_DP
+            }
+            val vinylPx = (vinylDp * density).roundToInt().coerceAtMost(MAX_VINYL_PX)
             val systemDark = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
             val darkMode = when {
@@ -837,14 +983,52 @@ abstract class MediaWidget : AppWidgetProvider() {
                 config.glass == WidgetGlass.LIGHT -> false
                 else -> systemDark
             }
+            val titleSp = when {
+                short -> 14f
+                config.style == WidgetStyle.POSTER -> 21f
+                config.style == WidgetStyle.AMBIENT || config.style == WidgetStyle.MINIMAL -> 15f
+                layout == R.layout.widget_media_compact && widthDp < 140 -> 15f
+                else -> 16f
+            }
             return WidgetSize(
                 layout = layout,
+                widthDp = widthDp,
+                heightDp = heightDp,
                 widthPx = (rawWidth * scale).roundToInt().coerceAtLeast(1),
                 heightPx = (rawHeight * scale).roundToInt().coerceAtLeast(1),
+                bandDp = bandDp,
                 // Scaled by the same factor as the bitmap, or the blurred region
                 // would stop lining up with the band laid over it.
                 bandPx = (band * scale).roundToInt().coerceAtLeast(1),
+                vinylDp = vinylDp,
                 vinylPx = vinylPx,
+                buttonDp = buttonDp,
+                titleSp = titleSp,
+                lyricSp = when {
+                    short -> 11f
+                    config.style == WidgetStyle.AMBIENT -> 14f
+                    else -> 12f
+                },
+                showArtist = when (layout) {
+                    R.layout.widget_media_large -> heightDp >= LARGE_FULL_HEIGHT_DP
+                    R.layout.widget_media_wide -> heightDp >= ARTIST_MIN_HEIGHT_DP
+                    else -> false
+                },
+                showLyric = layout == R.layout.widget_media_large ||
+                    (!short && fontScale <= FONT_LYRIC_MAX_SCALE),
+                showTimes = layout == R.layout.widget_media_large &&
+                    heightDp >= LARGE_FULL_HEIGHT_DP,
+                // Secondary buttons yield to the transport as width
+                // shrinks; previous / play / next never do.
+                showLikeButton = widthDp >= LIKE_MIN_WIDTH_DP,
+                showAmbientButton = when (layout) {
+                    R.layout.widget_media_compact -> widthDp >= AMBIENT_COMPACT_MIN_WIDTH_DP
+                    else -> widthDp >= AMBIENT_MIN_WIDTH_DP
+                },
+                showShuffleButton = when (layout) {
+                    R.layout.widget_media_compact -> widthDp >= SHUFFLE_COMPACT_MIN_WIDTH_DP
+                    else -> widthDp >= SHUFFLE_MIN_WIDTH_DP
+                },
                 cornerRadiusPx = resources.getDimension(R.dimen.widget_corner_radius) * scale,
                 darkMode = darkMode,
             )
@@ -901,6 +1085,12 @@ abstract class MediaWidget : AppWidgetProvider() {
         /** Config each widget last pushed in full, for partial updates. */
         private val lastConfig = ConcurrentHashMap<Int, MediaWidgetConfig>()
 
+        /** Measured size each widget last drew, for resize shape checks. */
+        private val lastSizeKey = ConcurrentHashMap<Int, String>()
+
+        /** Consecutive timed-out renders per widget, capping [scheduleRetry]. */
+        private val retryCounts = ConcurrentHashMap<Int, Int>()
+
         /** Fingerprint of the last push per widget; see [fingerprint]. */
         private val lastFingerprint = ConcurrentHashMap<Int, String>()
 
@@ -937,6 +1127,38 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         private const val REQUEST_OPEN_PLAYER = 0
         private const val REQUEST_OPEN_AMBIENT = 1
+
+        // Size buckets. Band and button heights mirror the dimens
+        // the layouts ship with; the short variants are what an
+        // intermediate resize height gets instead of a clipped band.
+        private const val BAND_DP = 78
+        private const val BAND_SHORT_DP = 62
+        private const val BAND_LARGE_DP = 122
+        private const val BAND_LARGE_SHORT_DP = 108
+        private const val SHORT_HEIGHT_DP = 100
+        private const val LARGE_FULL_HEIGHT_DP = 250
+        private const val ARTIST_MIN_HEIGHT_DP = 120
+        private const val BUTTON_WIDE_DP = 44
+        private const val BUTTON_MID_DP = 40
+        private const val BUTTON_COMPACT_DP = 40
+        private const val BUTTON_SHORT_DP = 36
+        private const val BUTTON_FULL_MIN_WIDTH_DP = 270
+        private const val BUTTON_MID_MIN_WIDTH_DP = 235
+        private const val LIKE_MIN_WIDTH_DP = 228
+        private const val AMBIENT_MIN_WIDTH_DP = 250
+        private const val AMBIENT_COMPACT_MIN_WIDTH_DP = 150
+        private const val SHUFFLE_MIN_WIDTH_DP = 262
+        private const val SHUFFLE_COMPACT_MIN_WIDTH_DP = 132
+        private const val VINYL_LARGE_DP = 124
+        private const val VINYL_WIDE_DP = 72
+        private const val VINYL_COMPACT_DP = 64
+        private const val VINYL_COMPACT_SHORT_DP = 48
+        private const val VINYL_MIN_DP = 56
+        private const val VINYL_MARGIN_DP = 18
+        private const val FONT_EXTRA_BASE_DP = 30f
+        private const val FONT_LYRIC_MAX_SCALE = 1.3f
+        private const val MAX_RENDER_RETRIES = 2
+        private const val RETRY_DELAY_MS = 1_500L
     }
 }
 

@@ -9,12 +9,18 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -44,6 +50,9 @@ import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.builtInTypeface
 import com.lilybloom.music.widget.MediaWidgetActions
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -71,11 +80,20 @@ enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
  * manifest): clock and date at the top the way a lock screen carries
  * them, a window of lyric lines in the centre with the line being
  * sung always in the middle slot and lit, title and artist, progress
- * with times, and one transport row — favourite, previous,
- * play-pause, next, shuffle and the globe, which cycles the lyric
- * window through the original words, their romanization (romaji,
- * pinyin, hangul romanization and the rest, from the same engine the
- * player uses) and their translation. At the very foot sits the row
+ * with times, and one transport row in the player's order: translate
+ * and favourite on the left, previous, play-pause and next in the
+ * centre, shuffle and the romanization globe on the right. Translate
+ * toggles the lyric window's translation and the globe its
+ * romanization (romaji, pinyin, hangul romanization and the rest),
+ * both from the same engine the player uses; lighting one puts the
+ * other out, since the window shows one rendering at a time. Where
+ * the provider timed the words, the centre line lights word by word
+ * in a karaoke sweep; a line-synced provider falls back to the plain
+ * window with the sung line lit whole. How all of it looks — lyric
+ * face and size, how many lines, karaoke, artwork full or blurred,
+ * clock and date, which side buttons show, text and accent colours —
+ * is the listener's, in [AmbientStyle], read live so a settings
+ * change lands on the screen already up. At the very foot sits the row
  * of notification icons — other apps' live notifications as their
  * app icons, when the optional notification access is granted
  * ([AmbientNotifications]). Without that access the row is simply
@@ -123,11 +141,22 @@ class AmbientActivity : Activity() {
     private lateinit var progress: ProgressBar
     private lateinit var elapsed: TextView
     private lateinit var duration: TextView
+    private lateinit var lyricWindow: LinearLayout
     private lateinit var toggle: ImageButton
     private lateinit var like: ImageButton
     private lateinit var shuffle: ImageButton
+    private lateinit var translate: ImageButton
     private lateinit var globe: ImageButton
     private lateinit var notificationRow: LinearLayout
+
+    /** The listener's ambient style, re-read whenever it changes. */
+    private var style: AmbientStyle = AmbientStyle()
+
+    /** The cover as loaded, before any blur the style asks for. */
+    private var artworkBitmap: Bitmap? = null
+
+    /** Whether the centre line is mid-sweep, for the tick's pace. */
+    private var karaokeActive = false
 
     /** The live snapshot: transport state always follows this one. */
     private var snapshot: MediaWidgetSnapshot = MediaWidgetSnapshot.EMPTY
@@ -185,7 +214,23 @@ class AmbientActivity : Activity() {
     private val ambientPrefsListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             handler.post {
-                if (!AmbientPreferences.isEnabled(this) && !isFinishing) closeCleanly()
+                if (isFinishing || isDestroyed) return@post
+                if (!AmbientPreferences.isEnabled(this)) {
+                    closeCleanly()
+                    return@post
+                }
+                // A style edit in Settings lands on the screen
+                // already up: re-read it and redraw in place.
+                val next = AmbientPreferences.style(this)
+                if (next != style) {
+                    style = next
+                    applyStyle()
+                }
+                lyricMode = AmbientPreferences.lyricMode(this)
+                lyricWindowKey = null
+                updateLyricWindow()
+                ensureModeLines()
+                updateLyricButtons()
             }
         }
 
@@ -197,7 +242,9 @@ class AmbientActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             tick()
-            handler.postDelayed(this, TICK_MS)
+            // The karaoke sweep wants a frame's pace; everything
+            // else on this screen changes by the second.
+            handler.postDelayed(this, if (karaokeActive) KARAOKE_TICK_MS else TICK_MS)
         }
     }
 
@@ -227,6 +274,7 @@ class AmbientActivity : Activity() {
             return
         }
         lyricMode = AmbientPreferences.lyricMode(this)
+        style = AmbientPreferences.style(this)
         // Dimmer than the room, brighter than invisible. A window
         // attribute, not the system setting: leaving restores whatever
         // the listener had. Full-bleed artwork wants more light than
@@ -250,6 +298,7 @@ class AmbientActivity : Activity() {
             )
         }
         setContentView(buildLayout())
+        applyStyle()
         MediaWidgetSnapshot.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         AmbientNotifications.prefs(this)
             .registerOnSharedPreferenceChangeListener(notificationsListener)
@@ -376,56 +425,21 @@ class AmbientActivity : Activity() {
             includeFontPadding = false
             setShadowLayer(8f, 0f, 1f, 0x66000000)
         }
-        // The lyric window owns the centre of the screen: five fixed
+        // The lyric window owns the centre of the screen: fixed
         // slots, the line being sung always in the middle one, lit
         // and larger, its neighbours dimming with distance. Fixed
         // slot heights are what keep the highlight centred — a line
         // wrapping to two rows grows inside its own slot instead of
-        // pushing the window around.
-        lyricViews = (0 until LYRIC_SLOTS).map { slot ->
-            val distance = kotlin.math.abs(slot - LYRIC_CENTRE)
-            TextView(this).apply {
-                setTextColor(
-                    when (distance) {
-                        0 -> Color.WHITE
-                        1 -> 0xB3FFFFFF.toInt()
-                        else -> 0x73FFFFFF
-                    },
-                )
-                textSize = when (distance) {
-                    0 -> 25f
-                    1 -> 17f
-                    else -> 15f
-                }
-                typeface = Typeface.create(
-                    if (distance == 0) "sans-serif-medium" else "sans-serif",
-                    Typeface.NORMAL,
-                )
-                gravity = Gravity.CENTER
-                maxLines = if (distance == 0) 2 else 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setShadowLayer(14f, 0f, 2f, 0x80000000.toInt())
-                setPadding(dp(8), 0, dp(8), 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(
-                        when (distance) {
-                            0 -> 72
-                            1 -> 38
-                            else -> 32
-                        },
-                    ),
-                )
-            }
-        }
-        val lyricWindow = LinearLayout(this).apply {
+        // pushing the window around. How many slots there are is the
+        // listener's line count; applyStyle rebuilds them.
+        lyricViews = emptyList()
+        lyricWindow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
-            lyricViews.forEach { addView(it) }
         }
         title = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -468,8 +482,19 @@ class AmbientActivity : Activity() {
             addView(duration, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-        // One row, in the player's own order with the globe at its
-        // end: favourite, previous, play-pause, next, shuffle, globe.
+        // One row, in the player's own order: translate and
+        // favourite grouped on the left, previous, play-pause and
+        // next centred, shuffle and the romanization globe grouped
+        // on the right. The weighted spaces keep the transport
+        // centred whatever side buttons the listener has hidden.
+        translate = ImageButton(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            setImageResource(R.drawable.ic_widget_translate)
+            setBackgroundResource(R.drawable.widget_transport_button)
+            val pad = dp(11)
+            setPadding(pad, pad, pad, pad)
+            setOnClickListener { toggleLyricMode(AmbientLyricMode.TRANSLATED) }
+        }
         like = transportButton(R.drawable.ic_widget_star, R.string.like, MediaWidgetActions.ACTION_LIKE, 44)
         shuffle = transportButton(
             R.drawable.ic_widget_shuffle, R.string.shuffle_off, MediaWidgetActions.ACTION_SHUFFLE, 44,
@@ -481,7 +506,7 @@ class AmbientActivity : Activity() {
             setBackgroundResource(R.drawable.widget_transport_button)
             val pad = dp(11)
             setPadding(pad, pad, pad, pad)
-            setOnClickListener { cycleLyricMode() }
+            setOnClickListener { toggleLyricMode(AmbientLyricMode.ROMANIZED) }
         }
         val transport = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -490,10 +515,13 @@ class AmbientActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(10) }
+            addView(translate)
             addView(like)
+            addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(transportButton(R.drawable.ic_widget_previous, R.string.widget_previous, MediaWidgetActions.ACTION_PREVIOUS, 52))
             addView(toggle)
             addView(transportButton(R.drawable.ic_widget_next, R.string.widget_next, MediaWidgetActions.ACTION_NEXT, 52))
+            addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(shuffle)
             addView(globe)
         }
@@ -601,7 +629,11 @@ class AmbientActivity : Activity() {
         toggle.contentDescription = getString(
             MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
         )
-        like.visibility = if (snapshot.canLike) View.VISIBLE else View.INVISIBLE
+        like.visibility = when {
+            !style.showFavoriteButton -> View.GONE
+            snapshot.canLike -> View.VISIBLE
+            else -> View.INVISIBLE
+        }
         like.setImageResource(
             if (snapshot.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
         )
@@ -635,7 +667,7 @@ class AmbientActivity : Activity() {
             snapshot.mediaId != pendingMediaId -> startPendingTrack(snapshot)
             else -> fetchLyricsIfNeeded(snapshot)
         }
-        updateGlobe()
+        updateLyricButtons()
         tick()
     }
 
@@ -696,8 +728,8 @@ class AmbientActivity : Activity() {
         val artwork = pendingArtwork
         pendingArtwork = null
         when {
-            artwork != null -> background.setImageBitmap(artwork)
-            displayed.artworkUrl.isNullOrBlank() -> background.setImageDrawable(null)
+            artwork != null -> setArtwork(artwork)
+            displayed.artworkUrl.isNullOrBlank() -> setArtwork(null)
             // Timed out with the cover still loading: the old cover
             // stays as the backdrop until the new one lands, rather
             // than flashing black under the new title.
@@ -753,8 +785,7 @@ class AmbientActivity : Activity() {
                     pendingArtworkSettled = true
                     maybeSwapTrack()
                 }
-                displayedMediaId == id && bitmap != null ->
-                    background.setImageBitmap(bitmap)
+                displayedMediaId == id && bitmap != null -> setArtwork(bitmap)
             }
         }
     }
@@ -821,7 +852,172 @@ class AmbientActivity : Activity() {
         }
     }
 
-    // ---- lyric window and the globe ----
+    // ---- style ----
+
+    /**
+     * Draws the listener's [style] onto the screen already built:
+     * clock and date shown or not, at their sizes; the lyric window
+     * rebuilt at its line count, face and size; artwork full or
+     * blurred; side buttons shown or hidden; text and accent colours
+     * through the type, the sweep and the progress bar. Called once
+     * after the layout and again on every settings edit, so nothing
+     * here may assume a fresh screen.
+     */
+    private fun applyStyle() {
+        if (!::clock.isInitialized) return
+        val text = style.textColorArgb
+        clock.visibility = if (style.showClock) View.VISIBLE else View.GONE
+        clock.textSize = 64f * style.scale(style.clockSizePercent)
+        clock.setTextColor(text)
+        date.visibility = if (style.showDate) View.VISIBLE else View.GONE
+        date.textSize = 15f * style.scale(style.dateSizePercent)
+        date.setTextColor(withAlpha(text, 0.90f))
+        title.setTextColor(text)
+        artist.setTextColor(withAlpha(text, 0.80f))
+        elapsed.setTextColor(withAlpha(text, 0.70f))
+        duration.setTextColor(withAlpha(text, 0.70f))
+        (progress.progressDrawable as? LayerDrawable)
+            ?.findDrawableByLayerId(android.R.id.progress)
+            ?.mutate()
+            ?.setTint(style.accentColorArgb)
+        translate.visibility = if (style.showTranslateButton) View.VISIBLE else View.GONE
+        globe.visibility = if (style.showRomanizationButton) View.VISIBLE else View.GONE
+        shuffle.visibility = if (style.showShuffleButton) View.VISIBLE else View.GONE
+        if (!style.showFavoriteButton) {
+            like.visibility = View.GONE
+        } else if (like.visibility == View.GONE) {
+            like.visibility = if (snapshot.canLike) View.VISIBLE else View.INVISIBLE
+        }
+        rebuildLyricSlots()
+        setArtwork(artworkBitmap)
+        lyricWindowKey = null
+        updateLyricWindow()
+        updateLyricButtons()
+    }
+
+    /**
+     * The lyric slots at the style's line count, face and size. The
+     * centre slot is the sung line: larger, medium weight, full
+     * colour (or the karaoke sweep's canvas). Neighbours step down
+     * in size and alpha with distance, the way the five-line window
+     * always read, whatever count the listener chose.
+     */
+    private fun rebuildLyricSlots() {
+        val count = style.lineCount
+        val centre = count / 2
+        val scale = style.scale(style.lyricSizePercent)
+        lyricWindow.removeAllViews()
+        lyricViews = (0 until count).map { slot ->
+            val distance = kotlin.math.abs(slot - centre)
+            TextView(this).apply {
+                setTextColor(
+                    withAlpha(
+                        style.textColorArgb,
+                        when (distance) {
+                            0 -> 1f
+                            1 -> 0.70f
+                            else -> 0.45f
+                        },
+                    ),
+                )
+                textSize = when (distance) {
+                    0 -> 25f
+                    1 -> 17f
+                    else -> 15f
+                } * scale
+                val (face, fakeBold) = lyricTypeface(if (distance == 0) 500 else 400)
+                typeface = face
+                paint.isFakeBoldText = fakeBold
+                gravity = Gravity.CENTER
+                maxLines = if (distance == 0) 2 else 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setShadowLayer(14f, 0f, 2f, 0x80000000.toInt())
+                setPadding(dp(8), 0, dp(8), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(
+                        (
+                            when (distance) {
+                                0 -> 72
+                                1 -> 38
+                                else -> 32
+                            } * scale
+                            ).toInt().coerceAtLeast(24),
+                    ),
+                )
+            }
+        }
+        lyricViews.forEach { lyricWindow.addView(it) }
+    }
+
+    /**
+     * The chosen lyric face at [weight]: the imported TTF/OTF when
+     * that is the choice, a built-in or system family otherwise, the
+     * platform sans where a file has gone missing. The same shared
+     * store and faces the player's font picker offers.
+     */
+    private fun lyricTypeface(weight: Int): Pair<Typeface, Boolean> {
+        if (style.fontChoice == ImportedFonts.CHOICE_IMPORTED) {
+            ImportedFonts.typefaceFor(style.fontImportedPath, weight)?.let { return it }
+        }
+        val font = BuiltInLyricFonts.firstOrNull { it.id == style.fontChoice }
+            ?: BuiltInLyricFonts.firstOrNull {
+                it.id == AmbientStyle.DEFAULT_FONT_CHOICE
+            }
+            ?: BuiltInLyricFonts.first()
+        return builtInTypeface(this, font, weight)
+    }
+
+    /**
+     * The cover on screen, full or blurred as the style asks. Blur
+     * is a render effect where Android has one; below that, a small
+     * copy of the cover stretched back over the screen, which is
+     * the same softness by cheaper means. The sharp bitmap is kept
+     * either way, so switching back costs no refetch.
+     */
+    private fun setArtwork(bitmap: Bitmap?) {
+        artworkBitmap = bitmap
+        if (!::background.isInitialized) return
+        if (bitmap == null) {
+            background.setImageDrawable(null)
+            return
+        }
+        val blurred = style.artworkStyle == AmbientArtworkStyle.BLUR
+        if (blurred && android.os.Build.VERSION.SDK_INT >= 31) {
+            val radius = (28f * style.scale(style.blurPercent)).coerceIn(4f, 64f)
+            background.setRenderEffect(
+                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
+            )
+            background.setImageBitmap(bitmap)
+        } else {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                background.setRenderEffect(null)
+            }
+            background.setImageBitmap(
+                if (blurred) softened(bitmap) else bitmap,
+            )
+        }
+    }
+
+    /** A cover shrunk until its detail is gone, for the blur fallback. */
+    private fun softened(bitmap: Bitmap): Bitmap {
+        val divisor = (24f * style.scale(style.blurPercent)).toInt().coerceIn(6, 48)
+        val width = (bitmap.width / divisor).coerceAtLeast(8)
+        val height = (bitmap.height / divisor).coerceAtLeast(8)
+        return runCatching {
+            Bitmap.createScaledBitmap(bitmap, width, height, true)
+        }.getOrDefault(bitmap)
+    }
+
+    private fun withAlpha(argb: Int, alpha: Float): Int =
+        Color.argb(
+            (alpha.coerceIn(0f, 1f) * 255f).toInt(),
+            Color.red(argb),
+            Color.green(argb),
+            Color.blue(argb),
+        )
+
+    // ---- lyric window, translate and the globe ----
 
     /** The lines the window draws for the displayed track, in the chosen mode. */
     private fun activeLines(): List<LyricLine>? {
@@ -834,51 +1030,135 @@ class AmbientActivity : Activity() {
     }
 
     /**
-     * Fills the five slots around the line being sung. The sung line
-     * is always the centre slot — before the first line the first
-     * line sits there lit, and past the last line the last one does —
-     * so the eye never has to hunt for the highlight. Without synced
+     * Fills the slots around the line being sung. The sung line is
+     * always the centre slot — before the first line the first line
+     * sits there lit, and past the last line the last one does — so
+     * the eye never has to hunt for the highlight. Without synced
      * lines the snapshot's own current line takes the centre alone.
+     *
+     * Where the centre line carries word timing and karaoke is on,
+     * it lights word by word as it is sung ([karaokeText]); a
+     * provider that only timed the line leaves the plain window,
+     * the sung line lit whole, which is the fallback rather than a
+     * lesser mode the listener has to ask for.
      */
     private fun updateLyricWindow() {
-        if (!::lyricViews.isInitialized) return
+        if (!::lyricViews.isInitialized || lyricViews.isEmpty()) return
+        val centre = lyricViews.size / 2
         val now = SystemClock.elapsedRealtime()
         val lines = activeLines()
             ?.filter { it.text.isNotBlank() }
             .orEmpty()
         if (lines.isEmpty() || lines.none { it.timeMs > 0L }) {
-            val centre = if (displayedMediaId == snapshot.mediaId) {
+            karaokeActive = false
+            val line = if (displayedMediaId == snapshot.mediaId) {
                 snapshot.lyricLine
             } else {
                 displayed.lyricLine
             }
-            val key = "single|$displayedMediaId|$centre"
+            val key = "single|$displayedMediaId|${lyricViews.size}|$line"
             if (key == lyricWindowKey) return
             lyricWindowKey = key
             lyricViews.forEachIndexed { slot, view ->
-                view.text = if (slot == LYRIC_CENTRE) centre else ""
+                view.text = if (slot == centre) line else ""
             }
             return
         }
         val positionMs = displayed.positionAt(now) + AppSettings.lyricsOffsetMs.value
         var current = lines.indexOfLast { it.timeMs <= positionMs }
         if (current < 0) current = 0
-        val key = "window|$displayedMediaId|$lyricMode|$current|${lines[current].text}"
+        val sung = lines[current]
+        val sweep = style.karaoke &&
+            (sung.isWordSynced || sung.timingSource?.isWordSynced == true)
+        karaokeActive = sweep && snapshot.isPlaying
+        // The sweep moves every tick, so its key carries how far
+        // through the line the singing has got, bucketed to the
+        // character it has reached; the plain window keys on the
+        // line alone and redraws only when the line changes.
+        val revealed = if (sweep) sung.revealedChars(positionMs) else -1f
+        val key = "window|$displayedMediaId|$lyricMode|$current|" +
+            "${lyricViews.size}|${sung.text}|${revealed.toInt()}|" +
+            "${((revealed % 1f) * 4f).toInt()}"
         if (key == lyricWindowKey) return
         lyricWindowKey = key
         lyricViews.forEachIndexed { slot, view ->
-            val index = current + (slot - LYRIC_CENTRE)
-            view.text = lines.getOrNull(index)?.text.orEmpty()
+            val index = current + (slot - centre)
+            val line = lines.getOrNull(index)
+            view.text = when {
+                line == null -> ""
+                slot == centre && sweep -> karaokeText(line, revealed)
+                else -> line.text
+            }
         }
     }
 
-    /** Original, then romanized, then translated, then back. */
-    private fun cycleLyricMode() {
-        lyricMode = when (lyricMode) {
-            AmbientLyricMode.ORIGINAL -> AmbientLyricMode.ROMANIZED
-            AmbientLyricMode.ROMANIZED -> AmbientLyricMode.TRANSLATED
-            AmbientLyricMode.TRANSLATED -> AmbientLyricMode.ORIGINAL
+    /**
+     * The centre line mid-sweep: the words already sung in the
+     * accent colour at full strength, the words still to come in
+     * the text colour held back, and the character being sung right
+     * now between the two, so the light travels through the line
+     * instead of jumping word to word. [revealed] is how many of
+     * the line's characters have been sung, from the provider's own
+     * word and syllable timing.
+     */
+    private fun karaokeText(line: LyricLine, revealed: Float): CharSequence {
+        val text = line.text
+        val sung = revealed.coerceIn(0f, text.length.toFloat())
+        val whole = sung.toInt()
+        val spannable = SpannableString(text)
+        spannable.setSpan(
+            ForegroundColorSpan(withAlpha(style.textColorArgb, 0.42f)),
+            0,
+            text.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        if (whole > 0) {
+            spannable.setSpan(
+                ForegroundColorSpan(style.accentColorArgb),
+                0,
+                whole,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
         }
+        val partial = sung - whole
+        if (partial > 0f && whole < text.length) {
+            spannable.setSpan(
+                ForegroundColorSpan(
+                    blendColors(
+                        withAlpha(style.textColorArgb, 0.42f),
+                        style.accentColorArgb,
+                        partial,
+                    ),
+                ),
+                whole,
+                whole + 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        return spannable
+    }
+
+    /** [from] moved [fraction] of the way to [to], channel by channel. */
+    private fun blendColors(from: Int, to: Int, fraction: Float): Int {
+        fun channel(a: Int, b: Int): Int =
+            (a + (b - a) * fraction.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
+        return Color.argb(
+            channel(Color.alpha(from), Color.alpha(to)),
+            channel(Color.red(from), Color.red(to)),
+            channel(Color.green(from), Color.green(to)),
+            channel(Color.blue(from), Color.blue(to)),
+        )
+    }
+
+    /**
+     * One of the two lyric buttons tapped: translate or the
+     * romanization globe. Each toggles its own rendering the way
+     * the player's buttons do — on lights it and puts the other
+     * out, since the window shows one rendering at a time; tapping
+     * the lit one returns to the original words.
+     */
+    private fun toggleLyricMode(mode: AmbientLyricMode) {
+        lyricMode = if (lyricMode == mode) AmbientLyricMode.ORIGINAL else mode
         AmbientPreferences.setLyricMode(this, lyricMode)
         // A fresh tap is a fresh ask: a conversion that failed
         // before (a dead network on the lock screen) may succeed now.
@@ -886,7 +1166,7 @@ class AmbientActivity : Activity() {
         lyricWindowKey = null
         updateLyricWindow()
         ensureModeLines()
-        updateGlobe()
+        updateLyricButtons()
     }
 
     /**
@@ -894,17 +1174,18 @@ class AmbientActivity : Activity() {
      * the same engine and caches the player uses — romaji, pinyin
      * and hangul romanization are the romanizer's own work, and the
      * translation target is the listener's chosen language. A lyric
-     * already in Latin script skips straight to translation; one
-     * already in the target language, or a failed fetch, falls back
-     * to the original words rather than leaving the globe lit over
-     * unchanged text. The chosen mode is kept across tracks, so the
+     * already in Latin script, one already in the target language,
+     * or a failed fetch falls back to the original words and puts
+     * the button out, rather than leaving it lit over unchanged
+     * text or lighting the other button unasked. The chosen mode is
+     * kept across tracks, so the
      * next song's lines are prepared the same way without another
      * tap.
      */
     private fun ensureModeLines() {
         if (lyricMode == AmbientLyricMode.ORIGINAL) {
             modeLoading = false
-            updateGlobe()
+            updateLyricButtons()
             return
         }
         val id = displayedMediaId ?: return
@@ -917,7 +1198,7 @@ class AmbientActivity : Activity() {
             modeLoading = false
             lyricWindowKey = null
             updateLyricWindow()
-            updateGlobe()
+            updateLyricButtons()
             return
         }
         val original = linesByTrack[id]
@@ -925,18 +1206,18 @@ class AmbientActivity : Activity() {
             // No synced lines to convert; the snapshot line stands.
             modeLoading = false
             fetchLyricsIfNeeded(displayed)
-            updateGlobe()
+            updateLyricButtons()
             return
         }
         val attemptKey = "$lyricMode|$id"
         if (attemptKey in modeAttempted) {
             modeLoading = false
-            updateGlobe()
+            updateLyricButtons()
             return
         }
         modeAttempted += attemptKey
         modeLoading = true
-        updateGlobe()
+        updateLyricButtons()
         val mode = lyricMode
         val target = AppSettings.translationLanguage.value
             .ifBlank { Locale.getDefault().toLanguageTag() }
@@ -967,39 +1248,62 @@ class AmbientActivity : Activity() {
             if (displayedMediaId != id || lyricMode != mode) return@launch
             modeLoading = false
             if (converted == null) {
-                // Already romanized reads as a skip to translation;
-                // anything else unconvertible returns to the original.
-                lyricMode = if (mode == AmbientLyricMode.ROMANIZED) {
-                    AmbientLyricMode.TRANSLATED
-                } else {
-                    AmbientLyricMode.ORIGINAL
-                }
+                // Unconvertible here: back to the original words,
+                // with neither button lit.
+                lyricMode = AmbientLyricMode.ORIGINAL
                 AmbientPreferences.setLyricMode(this@AmbientActivity, lyricMode)
             }
             lyricWindowKey = null
             updateLyricWindow()
             ensureModeLines()
-            updateGlobe()
+            updateLyricButtons()
         }
     }
 
-    /** The globe's lit state and spoken label follow the mode. */
-    private fun updateGlobe() {
-        if (!::globe.isInitialized) return
-        globe.setBackgroundResource(
-            if (lyricMode != AmbientLyricMode.ORIGINAL) {
+    /** Both lyric buttons' lit state and spoken labels follow the mode. */
+    private fun updateLyricButtons() {
+        if (!::globe.isInitialized || !::translate.isInitialized) return
+        val loading = modeLoading
+        translate.setBackgroundResource(
+            if (lyricMode == AmbientLyricMode.TRANSLATED) {
                 R.drawable.widget_toggle_on
             } else {
                 R.drawable.widget_transport_button
             },
         )
-        globe.alpha = if (modeLoading) 0.55f else 1f
+        translate.alpha = if (loading && lyricMode == AmbientLyricMode.TRANSLATED) {
+            0.55f
+        } else {
+            1f
+        }
+        translate.contentDescription = getString(
+            when {
+                loading && lyricMode == AmbientLyricMode.TRANSLATED ->
+                    R.string.ambient_lyrics_loading
+                lyricMode == AmbientLyricMode.TRANSLATED ->
+                    R.string.ambient_lyrics_translated_on
+                else -> R.string.ambient_lyrics_translated_off
+            },
+        )
+        globe.setBackgroundResource(
+            if (lyricMode == AmbientLyricMode.ROMANIZED) {
+                R.drawable.widget_toggle_on
+            } else {
+                R.drawable.widget_transport_button
+            },
+        )
+        globe.alpha = if (loading && lyricMode == AmbientLyricMode.ROMANIZED) {
+            0.55f
+        } else {
+            1f
+        }
         globe.contentDescription = getString(
             when {
-                modeLoading -> R.string.ambient_lyrics_loading
-                lyricMode == AmbientLyricMode.ROMANIZED -> R.string.ambient_lyrics_romanized
-                lyricMode == AmbientLyricMode.TRANSLATED -> R.string.ambient_lyrics_translated
-                else -> R.string.ambient_lyrics_original
+                loading && lyricMode == AmbientLyricMode.ROMANIZED ->
+                    R.string.ambient_lyrics_loading
+                lyricMode == AmbientLyricMode.ROMANIZED ->
+                    R.string.ambient_lyrics_romanized_on
+                else -> R.string.ambient_lyrics_romanized_off
             },
         )
     }
@@ -1087,12 +1391,11 @@ class AmbientActivity : Activity() {
 
         const val TICK_MS = 500L
 
+        /** The karaoke sweep's pace while a word-timed line is sung. */
+        const val KARAOKE_TICK_MS = 50L
+
         /** How long a paused ambient screen holds the display awake. */
         const val PAUSED_TIMEOUT_MS = 60_000L
-
-        /** Lyric slots in the window; the centre one is always lit. */
-        const val LYRIC_SLOTS = 5
-        const val LYRIC_CENTRE = LYRIC_SLOTS / 2
 
         /**
          * Longest a track change waits for its artwork and lyrics to

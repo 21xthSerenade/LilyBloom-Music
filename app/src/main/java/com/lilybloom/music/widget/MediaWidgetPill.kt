@@ -7,8 +7,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.Bundle
 import android.graphics.Bitmap
+import android.os.Build
+import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
@@ -41,19 +43,24 @@ class MediaWidgetPill : AppWidgetProvider() {
         renderAsync(context, ids)
     }
 
-    /** A resize changes the capsule's width, and its body is drawn to size. */
+    /**
+     * A resize changes the capsule's width (and, on launchers that
+     * allow it, its row height), and its body is drawn to size. The
+     * announced bundle travels with the render, as in [MediaWidget].
+     */
     override fun onAppWidgetOptionsChanged(
         context: Context,
         manager: AppWidgetManager,
         id: Int,
         newOptions: Bundle?,
     ) {
-        renderAsync(context, intArrayOf(id))
+        renderAsync(context, intArrayOf(id), newOptions?.let { mapOf(id to it) })
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
         for (id in ids) {
             lastBody.remove(id)
+            lastSizeKey.remove(id)
             lastDiscFor.remove(id)
             lastConfig.remove(id)
             lastFingerprint.remove(id)
@@ -61,13 +68,17 @@ class MediaWidgetPill : AppWidgetProvider() {
         }
     }
 
-    private fun renderAsync(context: Context, ids: IntArray) {
+    private fun renderAsync(
+        context: Context,
+        ids: IntArray,
+        optionsById: Map<Int, Bundle>? = null,
+    ) {
         val generation = renderGeneration.incrementAndGet()
         val pending = goAsync()
         val app = context.applicationContext
         scope.launch {
             try {
-                render(app, ids, generation)
+                render(app, ids, generation, optionsById)
             } finally {
                 runCatching { pending.finish() }
             }
@@ -96,14 +107,26 @@ class MediaWidgetPill : AppWidgetProvider() {
          * frame, not after a cover fetch. The disc is one size and shared; the
          * body is per instance, because each can be a different width.
          */
-        private suspend fun render(context: Context, ids: IntArray, generation: Long) {
+        private suspend fun render(
+            context: Context,
+            ids: IntArray,
+            generation: Long,
+            optionsById: Map<Int, Bundle>? = null,
+        ) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
-            val snapshot = MediaWidgetSnapshot.load(context)
+            val snapshot = MediaWidgetSnapshot.loadForWidget(context)
             val key = snapshot.artworkUrl
             val resources = context.resources
-            val discPx = resources.getDimensionPixelSize(R.dimen.widget_pill_art)
-            val heightPx = resources.getDimensionPixelSize(R.dimen.widget_pill_height)
             for (id in ids) {
+                // The size bucket: the capsule fits the row it was
+                // given instead of standing 78dp tall in a shorter
+                // cell with its buttons clipped, and at narrow
+                // widths Like and Shuffle yield to the transport.
+                val size = measure(context, manager, id, optionsById?.get(id))
+                val discPx = (size.artDp * resources.displayMetrics.density)
+                    .roundToInt().coerceAtLeast(1)
+                val heightPx = (size.capsuleDp * resources.displayMetrics.density)
+                    .roundToInt().coerceAtLeast(1)
                 val config = MediaWidgetConfig.load(context, id, pill = true)
                 val minimal = config.style == WidgetStyle.MINIMAL
                 val clearGlass = config.glass == WidgetGlass.CLEAR
@@ -116,8 +139,9 @@ class MediaWidgetPill : AppWidgetProvider() {
                     config.glass == WidgetGlass.LIGHT -> false
                     else -> systemDark
                 }
-                val sameShape = lastConfig[id] == config && lastFingerprint[id] != null
-                val widthPx = widthPx(context, manager, id)
+                val sameShape = lastConfig[id] == config && lastFingerprint[id] != null &&
+                    lastSizeKey[id] == size.sizeKey
+                val widthPx = size.widthPx
                 // The disc: the round cover as shipped, the vinyl record
                 // when the style asks for it, the placeholder when minimal.
                 val cachedDisc = if (minimal) {
@@ -143,13 +167,13 @@ class MediaWidgetPill : AppWidgetProvider() {
                     // And read fresh for the push, early one included: a
                     // glyph pushed from the render-start copy is the one
                     // that then sits stuck on play.
-                    val early = MediaWidgetSnapshot.load(context)
+                    val early = MediaWidgetSnapshot.loadForWidget(context)
                     if (sameShape && lastBody[id] != null) {
                         runCatching {
                             manager.partiallyUpdateAppWidget(
                                 id,
                                 views(
-                                    context, id, early, config, darkMode,
+                                    context, id, early, config, darkMode, size,
                                     null, null, partial = true,
                                 ),
                             )
@@ -158,12 +182,13 @@ class MediaWidgetPill : AppWidgetProvider() {
                         manager.push(
                             id,
                             views(
-                                context, id, early, config, darkMode,
+                                context, id, early, config, darkMode, size,
                                 cachedDisc ?: lastDisc.takeUnless { minimal },
                                 cachedBody ?: lastBody[id],
                             ),
                         )
                         lastConfig[id] = config
+                        lastSizeKey[id] = size.sizeKey
                     }
                     earlyPushed = true
                 }
@@ -187,12 +212,12 @@ class MediaWidgetPill : AppWidgetProvider() {
                 // A track with no cover, or one that failed, shows the
                 // placeholder disc rather than the previous track's picture.
                 if (generation == renderGeneration.get()) {
-                    val fresh = MediaWidgetSnapshot.load(context)
+                    val fresh = MediaWidgetSnapshot.loadForWidget(context)
                     val fingerprint = listOf(
                         fresh.mediaId, fresh.title, fresh.artist, fresh.artworkUrl,
                         fresh.isPlaying, fresh.hasPrevious, fresh.hasNext, fresh.isLiked,
                         fresh.canLike, fresh.shuffleEnabled, fresh.lyricLine,
-                        fresh.positionMs, fresh.durationMs, config, darkMode,
+                        fresh.positionMs, fresh.durationMs, config, darkMode, size.sizeKey,
                         System.identityHashCode(disc), System.identityHashCode(body),
                     ).joinToString("|")
                     // An early push may have put an older glyph on
@@ -204,19 +229,20 @@ class MediaWidgetPill : AppWidgetProvider() {
                         lastDisc = disc
                         if (disc != null) lastDiscFor[id] = disc else lastDiscFor.remove(id)
                         lastBody[id] = body
+                        lastSizeKey[id] = size.sizeKey
                         lastConfig[id] = config
                         lastFingerprint[id] = fingerprint
                         if (partial) {
                             runCatching {
                                 manager.partiallyUpdateAppWidget(
                                     id,
-                                    views(context, id, fresh, config, darkMode, null, null, partial = true),
+                                    views(context, id, fresh, config, darkMode, size, null, null, partial = true),
                                 )
                             }
                         } else {
                             manager.push(
                                 id,
-                                views(context, id, fresh, config, darkMode, disc, body),
+                                views(context, id, fresh, config, darkMode, size, disc, body),
                             )
                         }
                     }
@@ -224,20 +250,71 @@ class MediaWidgetPill : AppWidgetProvider() {
             }
         }
 
+        /** One measured capsule size and what fits inside it. */
+        private class PillSize(
+            val widthPx: Int,
+            val capsuleDp: Int,
+            val artDp: Int,
+            val buttonDp: Int,
+            val showTitle: Boolean,
+            val showLikeButton: Boolean,
+            val showShuffleButton: Boolean,
+            val showAmbientButton: Boolean,
+        ) {
+            val sizeKey: String = "${widthPx}|capsule$capsuleDp|btn$buttonDp"
+        }
+
         /**
-         * The capsule's width in pixels: the widget's width for the orientation
-         * in force, as [MediaWidget.measure] reads it. The capsule is
-         * match_parent, so it is exactly this wide and the body bitmap lands
-         * 1:1 — its round ends stay round rather than being stretched.
+         * The capsule's size, as [MediaWidget.measure] reads it: the
+         * host's range read for the orientation in force. Height is
+         * the row the launcher actually gave — a one-row cell runs
+         * from about 56dp to over 100dp — and the capsule shrinks
+         * to it (cover and buttons with it, title dropped at the
+         * shortest) rather than clipping its transport. Width
+         * buckets drop Like, then Shuffle, then the ambient door,
+         * so previous / play / next always fit.
          */
-        private fun widthPx(context: Context, manager: AppWidgetManager, id: Int): Int {
-            val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
+        private fun measure(
+            context: Context,
+            manager: AppWidgetManager,
+            id: Int,
+            optionsOverride: Bundle?,
+        ): PillSize {
+            val options = optionsOverride
+                ?: runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
             val landscape =
                 context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val widthDp = options?.getInt(
-                if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                if (landscape) {
+                    AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+                } else {
+                    AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
+                },
             )?.takeIf { it > 0 } ?: FALLBACK_WIDTH_DP
-            return (widthDp * context.resources.displayMetrics.density).roundToInt().coerceIn(1, MAX_WIDTH_PX)
+            val heightDp = options?.getInt(
+                if (landscape) {
+                    AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                } else {
+                    AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+                },
+            )?.takeIf { it > 0 } ?: CAPSULE_DP
+            val capsuleDp = minOf(CAPSULE_DP, heightDp).coerceAtLeast(CAPSULE_MIN_DP)
+            val artDp = (capsuleDp - ART_INSET_DP).coerceAtLeast(ART_MIN_DP)
+            val buttonDp = when {
+                capsuleDp < 64 || widthDp < 230 -> BUTTON_SMALL_DP
+                else -> BUTTON_DP
+            }
+            return PillSize(
+                widthPx = (widthDp * context.resources.displayMetrics.density)
+                    .roundToInt().coerceIn(1, MAX_WIDTH_PX),
+                capsuleDp = capsuleDp,
+                artDp = artDp,
+                buttonDp = buttonDp,
+                showTitle = capsuleDp >= TITLE_MIN_CAPSULE_DP,
+                showLikeButton = widthDp >= LIKE_MIN_WIDTH_DP,
+                showShuffleButton = widthDp >= SHUFFLE_MIN_WIDTH_DP,
+                showAmbientButton = widthDp >= AMBIENT_MIN_WIDTH_DP,
+            )
         }
 
         private fun views(
@@ -246,11 +323,46 @@ class MediaWidgetPill : AppWidgetProvider() {
             snapshot: MediaWidgetSnapshot,
             config: MediaWidgetConfig,
             darkMode: Boolean,
+            size: PillSize,
             disc: Bitmap?,
             body: Bitmap?,
             partial: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
+            // The bucket's geometry on every push, as in
+            // MediaWidget.views: capsule, cover and buttons fit the
+            // cell the host gave. API 31+ only; below that the
+            // layout's shipped sizes stand and the button-hiding
+            // below still keeps the transport reachable.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setViewLayoutHeight(
+                    R.id.widget_pill, size.capsuleDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                views.setViewLayoutWidth(
+                    R.id.widget_art, size.artDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                views.setViewLayoutHeight(
+                    R.id.widget_art, size.artDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                for ((button, _) in ACTIONS) {
+                    views.setViewLayoutWidth(
+                        button, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                    )
+                    views.setViewLayoutHeight(
+                        button, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                    )
+                }
+                views.setViewLayoutWidth(
+                    R.id.widget_ambient, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+                views.setViewLayoutHeight(
+                    R.id.widget_ambient, size.buttonDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
+                )
+            }
+            views.setViewVisibility(
+                R.id.widget_title,
+                if (size.showTitle) View.VISIBLE else View.GONE,
+            )
             if (!partial) disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             // The disc rests upright and still, vinyl or round cover
             // alike — see MediaWidget.views. Set outright so a disc
@@ -303,7 +415,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             // Hidden rather than greyed, like the player's: the spacers either
             // side of the transport share the room out evenly without it.
-            views.setViewVisibility(R.id.widget_like, if (config.showLike && snapshot.canLike && config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_like, if (config.showLike && snapshot.canLike && size.showLikeButton && config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT) View.VISIBLE else View.GONE)
             views.setImageViewResource(
                 R.id.widget_like,
                 if (snapshot.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
@@ -323,12 +435,13 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             views.setViewVisibility(
                 R.id.widget_shuffle,
-                if (config.showShuffle && config.style != WidgetStyle.POSTER &&
+                if (config.showShuffle && size.showShuffleButton &&
+                    config.style != WidgetStyle.POSTER &&
                     config.style != WidgetStyle.AMBIENT
                 ) View.VISIBLE else View.GONE,
             )
             // The ambient door, opt-in on the capsule. See MediaWidget.
-            val ambientOn = config.configured && config.showAmbient &&
+            val ambientOn = config.configured && config.showAmbient && size.showAmbientButton &&
                 config.style != WidgetStyle.AMBIENT && config.style != WidgetStyle.POSTER &&
                 AmbientPreferences.isEnabled(context)
             views.setViewVisibility(R.id.widget_ambient, if (ambientOn) View.VISIBLE else View.GONE)
@@ -414,6 +527,7 @@ class MediaWidgetPill : AppWidgetProvider() {
         private val lastBody = ConcurrentHashMap<Int, Bitmap>()
 
         private val lastDiscFor = ConcurrentHashMap<Int, Bitmap>()
+        private val lastSizeKey = ConcurrentHashMap<Int, String>()
         private val lastConfig = ConcurrentHashMap<Int, MediaWidgetConfig>()
         private val lastFingerprint = ConcurrentHashMap<Int, String>()
 
@@ -427,6 +541,19 @@ class MediaWidgetPill : AppWidgetProvider() {
         private const val MAX_WIDTH_PX = 960
 
         private const val RENDER_TIMEOUT_MS = 8_000L
+
+        // Size buckets; see measure. The shipped capsule is 78dp
+        // with a 64dp cover and 38dp buttons (@dimen/widget_pill_*).
+        private const val CAPSULE_DP = 78
+        private const val CAPSULE_MIN_DP = 48
+        private const val ART_INSET_DP = 14
+        private const val ART_MIN_DP = 36
+        private const val BUTTON_DP = 38
+        private const val BUTTON_SMALL_DP = 34
+        private const val TITLE_MIN_CAPSULE_DP = 60
+        private const val LIKE_MIN_WIDTH_DP = 215
+        private const val SHUFFLE_MIN_WIDTH_DP = 235
+        private const val AMBIENT_MIN_WIDTH_DP = 270
 
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90

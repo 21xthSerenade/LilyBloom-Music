@@ -21,6 +21,12 @@
   text and glyph colours are set by MediaWidget to match the scrim baked
   into the bitmap, so the two can never disagree.
 
+  The band wraps its contents with the dimen as a floor (and
+  MediaWidget sets its exact bucket height from API 31), so at an
+  intermediate resize size the transport can never sink below the
+  band's bottom edge: the band grows upward over the artwork, or
+  the bucket hides a line, before a button is clipped.
+
   The band is deliberately not clickable, so a tap on its empty space falls
   through to widget_root and opens the player, like a tap on the cover.
 -->
@@ -59,7 +65,8 @@
     <LinearLayout
         android:id="@+id/widget_band"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/widget_band_compact"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/widget_band_compact"
         android:layout_gravity="bottom"
         android:background="@drawable/widget_glass_band"
         android:gravity="center_horizontal|bottom"

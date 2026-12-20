@@ -38,7 +38,8 @@
     <LinearLayout
         android:id="@+id/widget_band"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/widget_band_large"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/widget_band_large"
         android:layout_gravity="bottom"
         android:background="@drawable/widget_glass_band"
         android:gravity="center_horizontal|bottom"

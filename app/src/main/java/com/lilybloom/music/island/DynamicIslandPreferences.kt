@@ -451,12 +451,24 @@ object DynamicIslandPreferences {
                 } else if (prefs.contains(KEY_IDLE_TIMEOUT)) {
                     idleExplicit = true
                 }
-                if (expandedStyle.gradientPreset == IslandGradientPreset.NONE) {
+                // The gradient source ships as Automatic (artwork).
+                // Until the source popup named that option, the only
+                // picker was a row of unlabelled swatches, so a saved
+                // preset, custom or solid card from those builds cannot
+                // prove the listener ever found, let alone chose,
+                // anything but the artwork colours. Unless a choice was
+                // recorded after the explicit marker existed, the card
+                // takes the automatic source once, at a visible
+                // intensity; presets and custom colours stay one tap
+                // away in the popup and are preserved from then on.
+                if (!gradientExplicit &&
+                    expandedStyle.gradientPreset != IslandGradientPreset.AURORA
+                ) {
                     expandedStyle = expandedStyle.copy(
                         gradientPreset = IslandGradientPreset.AURORA,
+                        gradientIntensity = expandedStyle.gradientIntensity
+                            .takeIf { it >= 0.15f } ?: 0.6f,
                     )
-                } else if (prefs.contains(PREFIX_EXPANDED + "gradient_preset")) {
-                    gradientExplicit = true
                 }
                 prefs.edit()
                     .putInt(KEY_DEFAULTS_REV, DEFAULTS_REV)
@@ -466,6 +478,10 @@ object DynamicIslandPreferences {
                     .putString(
                         PREFIX_EXPANDED + "gradient_preset",
                         expandedStyle.gradientPreset.name,
+                    )
+                    .putFloat(
+                        PREFIX_EXPANDED + "gradient_intensity",
+                        expandedStyle.gradientIntensity,
                     )
                     .apply()
             }
@@ -718,8 +734,8 @@ object DynamicIslandPreferences {
      *  the default change never re-runs the calibration reset. */
     private const val MINI_TEXT_REV = 1
 
-    /** Idle one-minute and expanded aurora default revision. */
-    private const val DEFAULTS_REV = 1
+    /** Idle one-minute and automatic artwork gradient revision. */
+    private const val DEFAULTS_REV = 2
     private const val LEGACY_DEFAULT_OFFSET_DP = 36
     private const val PREVIOUS_DEFAULT_OFFSET_DP = 2
 
