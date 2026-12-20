@@ -70,8 +70,14 @@ data class StudioPillTab<T>(
  * a little along its travel, tappable and draggable sideways across the
  * tabs. It measures like [FloatingBottomBar] (same inset, glyph, label and
  * spring) so moving from Home into a studio does not change the furniture.
- * The studios carry no haze state of their own, so the capsule is a
- * near-opaque surface with the same hairline edge and soft shadow.
+ * The capsule follows the Appearance Liquid Glass setting like the Home
+ * bar does: the lightweight form of the glass (tint and rim, no backdrop
+ * capture — the bar sits inside the recorded page, over controls that
+ * scroll beneath it, and sampling that page would feed the bar back into
+ * itself) while it is on — a firmer tint than a settings card's, since
+ * controls scroll beneath it unblurred and the labels need their ground —
+ * and the near-opaque surface with the same hairline edge and soft
+ * shadow while it is off.
  */
 @Composable
 fun <T> StudioPillTabs(
@@ -154,12 +160,10 @@ fun <T> StudioPillTabs(
         modifier = modifier
             .fillMaxWidth()
             .shadow(elevation = 14.dp, shape = pillShape, clip = false)
-            .clip(pillShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-            .border(
-                GLASS_EDGE_WIDTH,
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                pillShape,
+            .lightweightLiquidGlass(
+                shape = pillShape,
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                glassAlpha = 0.80f,
             )
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {

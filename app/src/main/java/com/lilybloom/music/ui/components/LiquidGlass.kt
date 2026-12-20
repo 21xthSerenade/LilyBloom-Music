@@ -135,26 +135,42 @@ private const val DARK_INDICATOR_OPACITY = 0.14f
  *
  * This keeps the same translucent tint, directional highlight and hairline as
  * [liquidGlass], but intentionally performs no backdrop capture, blur, lens
- * refraction or shadow rendering. When Liquid Glass is disabled or unsupported,
- * [fallbackColor] preserves the control's existing filled appearance.
+ * refraction or shadow rendering. It is the form for surfaces that sit inside
+ * the recorded page itself (settings cards, the profile card, the studios'
+ * pill bars and control surfaces, popups): sampling the backdrop there would
+ * feed the surface back into itself, and the page behind them is a stable
+ * gradient the tint and rim already read as glass over. When Liquid Glass is
+ * disabled or unsupported, [fallbackColor] preserves the control's existing
+ * filled appearance.
+ *
+ * [glassAlpha] is the tint's strength while glass is on. The default suits a
+ * card over the page gradient; a surface floating over scrolling content or
+ * a scrim (a pill bar, a popup) asks for more, so its labels keep a dependable
+ * ground without giving the glass up.
  */
 @Composable
 fun Modifier.lightweightLiquidGlass(
     shape: CornerBasedShape,
     fallbackColor: Color,
+    glassAlpha: Float = SURFACE_OPACITY,
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
-    val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val glassTint = if (light) Color(0xFFFAFAFA) else Color(0xFF121212)
+    // White on dark, as the floating bars wear it; a light surface has
+    // nothing for a white hairline to show against, so light theme takes
+    // the same edge in black.
+    val edgeColor = if (light) Color.Black.copy(alpha = 0.10f) else GLASS_EDGE_COLOR
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
 
     return clip(shape)
         .background(
-            color = if (useGlass) glassTint.copy(alpha = SURFACE_OPACITY) else fallbackColor,
+            color = if (useGlass) {
+                glassTint.copy(alpha = glassAlpha.coerceIn(0f, 1f))
+            } else {
+                fallbackColor
+            },
             shape = shape,
         )
         .then(
@@ -167,7 +183,7 @@ fun Modifier.lightweightLiquidGlass(
                 Modifier
             },
         )
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .border(GLASS_EDGE_WIDTH, edgeColor, shape)
 }
 
 /**
