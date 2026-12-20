@@ -44,14 +44,18 @@ data class DynamicIslandSettings(
     val edgeOffsetDp: Int = DEFAULT_OFFSET_DP,
     val showLyrics: Boolean = true,
     /**
-     * Calibration of the capsule around the camera cutout, in dp with a
-     * tenth-of-a-dp step: horizontal and vertical shift from the centred
-     * status-bar line, and the capsule's own width and height. The defaults
-     * rest the capsule on that line, centred over the camera, narrow enough
-     * to leave the clock and the status icons their corners.
+     * Manual correction only, in dp with a tenth-of-a-dp step. The capsule's
+     * resting place and size are calibrated automatically from the display
+     * cutout and the status bar height (see the engine); these two offsets
+     * merely nudge that automatic result when a phone reports its cutout
+     * imprecisely. Zero is the automatic calibration untouched.
      */
     val calibrationOffsetXDp: Float = 0f,
     val calibrationOffsetYDp: Float = 0f,
+    // Legacy manual capsule size. Kept persisted so an older build still
+    // reads its settings, but the engine no longer uses either value: the
+    // size comes from the cutout and status bar, and Settings offers only
+    // the offset correction above.
     val capsuleWidthDp: Float = DEFAULT_CAPSULE_WIDTH_DP,
     val capsuleHeightDp: Float = DEFAULT_CAPSULE_HEIGHT_DP,
     /** Teardrop cutout shape instead of a plain capsule. */
@@ -100,7 +104,14 @@ object DynamicIslandPreferences {
                 ?: DynamicIslandColor.MONO
             var edgeOffsetDp = prefs.getInt(KEY_OFFSET, DynamicIslandSettings.DEFAULT_OFFSET_DP)
                 .coerceIn(0, MAX_OFFSET_DP)
+            var calibrationReset = false
             if (prefs.getInt(KEY_DESIGN_REV, 0) < DESIGN_REV) {
+                // Calibration became automatic (cutout rect plus status bar
+                // height), with the manual offsets demoted to a small
+                // correction. An offset saved under the old scheme was the
+                // whole alignment, so keeping it would apply the alignment
+                // twice; it starts again from the automatic result.
+                calibrationReset = true
                 // The island's design was locked after its first build: a
                 // black pill resting on the status bar's own line. A saved
                 // value that is still an old default (theme colour, 36dp or
@@ -119,6 +130,8 @@ object DynamicIslandPreferences {
                     .putInt(KEY_DESIGN_REV, DESIGN_REV)
                     .putString(KEY_COLOR, color.name)
                     .putInt(KEY_OFFSET, edgeOffsetDp)
+                    .putFloat(KEY_CAL_OFFSET_X, 0f)
+                    .putFloat(KEY_CAL_OFFSET_Y, 0f)
                     .apply()
             }
             _settings.value = DynamicIslandSettings(
@@ -133,15 +146,15 @@ object DynamicIslandPreferences {
                     ?: DynamicIslandPosition.TOP_CENTER,
                 edgeOffsetDp = edgeOffsetDp,
                 showLyrics = prefs.getBoolean(KEY_LYRICS, true),
-                calibrationOffsetXDp = prefs.getFloat(KEY_CAL_OFFSET_X, 0f)
-                    .coerceIn(MIN_CAL_OFFSET_X, MAX_CAL_OFFSET_X),
-                // Migration: a listener who had nudged the old pill down
-                // from the edge keeps that resting place as the new
-                // vertical calibration until they adjust it.
-                calibrationOffsetYDp = if (prefs.contains(KEY_CAL_OFFSET_Y)) {
-                    prefs.getFloat(KEY_CAL_OFFSET_Y, 0f)
+                calibrationOffsetXDp = if (calibrationReset) {
+                    0f
                 } else {
-                    edgeOffsetDp.toFloat()
+                    prefs.getFloat(KEY_CAL_OFFSET_X, 0f)
+                }.coerceIn(MIN_CAL_OFFSET_X, MAX_CAL_OFFSET_X),
+                calibrationOffsetYDp = if (calibrationReset) {
+                    0f
+                } else {
+                    prefs.getFloat(KEY_CAL_OFFSET_Y, 0f)
                 }.coerceIn(MIN_CAL_OFFSET_Y, MAX_CAL_OFFSET_Y),
                 capsuleWidthDp = prefs.getFloat(
                     KEY_CAPSULE_WIDTH,
@@ -212,10 +225,10 @@ object DynamicIslandPreferences {
     const val MIN_SIZE = 0.85f
     const val MAX_SIZE = 1.30f
     const val MAX_OFFSET_DP = 160
-    const val MIN_CAL_OFFSET_X = -80f
-    const val MAX_CAL_OFFSET_X = 80f
-    const val MIN_CAL_OFFSET_Y = -10f
-    const val MAX_CAL_OFFSET_Y = 160f
+    const val MIN_CAL_OFFSET_X = -32f
+    const val MAX_CAL_OFFSET_X = 32f
+    const val MIN_CAL_OFFSET_Y = -20f
+    const val MAX_CAL_OFFSET_Y = 20f
     const val MIN_CAPSULE_WIDTH = 110f
     const val MAX_CAPSULE_WIDTH = 320f
     const val MIN_CAPSULE_HEIGHT = 24f
@@ -223,7 +236,7 @@ object DynamicIslandPreferences {
     const val MIN_ANIMATION_DURATION_MS = 150
     const val MAX_ANIMATION_DURATION_MS = 900
 
-    private const val DESIGN_REV = 3
+    private const val DESIGN_REV = 4
     private const val LEGACY_DEFAULT_OFFSET_DP = 36
     private const val PREVIOUS_DEFAULT_OFFSET_DP = 2
 

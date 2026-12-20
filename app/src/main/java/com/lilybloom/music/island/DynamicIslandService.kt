@@ -12,19 +12,27 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -177,17 +185,28 @@ private data class IslandPalette(
  * Arusaky's Dynamic Island for Android; see NOTICE.md for the credit.
  *
  * The capsule is AMOLED black in light and dark mode alike, resting on the
- * status bar's own line over the camera cutout, calibrated in Settings in
- * tenth-of-a-dp steps. The cover sits left of the camera and a waveform
- * coloured from the cover sits right of it. A tap, or a drag down that the
- * capsule follows, springs it open into a card: cover, title, artist, the
- * running synced lyric, a seek bar, and previous, play or pause, and next.
- * A drag up, a tap outside, or the close mark folds it back into the
- * capsule; a horizontal flick changes track. Folding never dismisses the
- * island: it goes only when playback stops, when the toggle is turned off,
- * or while LilyBloom itself is in front.
+ * status bar's own line over the camera cutout. Its place and size are
+ * calibrated automatically from the display cutout's bounding rect and the
+ * status bar height; Settings holds only a small manual offset correction
+ * for a phone that reports its cutout imprecisely. The cover sits left of
+ * the camera and a waveform coloured from the cover sits right of it, and
+ * the capsule is kept narrow enough to leave the clock and the status
+ * icons their corners. A tap, or a drag down that the capsule follows,
+ * springs it open across the full width of the screen into a card: cover,
+ * title, artist, the synced lyric sung word by word with the next line
+ * under it, a seek bar, and previous, play or pause, and next. A drag up,
+ * a tap outside, or the close mark folds it back into the capsule; a
+ * horizontal flick changes track; a long pull down opens the notification
+ * shade. While the shade is open the island hides entirely, as a built-in
+ * island does, and returns as the capsule when the shade closes. Folding
+ * never dismisses the island: it goes only when playback stops, when the
+ * toggle is turned off, or while LilyBloom itself is in front.
  */
-internal class DynamicIslandEngine(private val context: Context) {
+internal class DynamicIslandEngine(
+    private val context: Context,
+    /** Opens the notification shade; supplied by the accessibility service. */
+    private val openShade: () -> Unit = {},
+) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
@@ -246,6 +265,15 @@ internal class DynamicIslandEngine(private val context: Context) {
     private var bigPlayPauseButton: ImageButton? = null
     private var nextButton: ImageButton? = null
     private var lyricView: TextView? = null
+    private var nextLyricView: TextView? = null
+    private var lastLyricKey = ""
+    private var lastNextLyric = ""
+
+    /** True while the notification shade is open and the island is hidden. */
+    private var shadeHidden = false
+
+    /** Automatic capsule geometry, cached until the display changes. */
+    private var autoGeometryCache: AutoGeometry? = null
     private var seekView: SeekView? = null
     private var elapsedView: TextView? = null
     private var remainingView: TextView? = null
@@ -259,7 +287,15 @@ internal class DynamicIslandEngine(private val context: Context) {
     private val poll = object : Runnable {
         override fun run() {
             refresh()
-            handler.postDelayed(this, POLL_MS)
+            // The open card's karaoke and seek bar follow the song closely;
+            // the capsule only needs to notice track and state changes.
+            val interval = when {
+                shadeHidden -> POLL_MS
+                expanded && lastPlaying == true -> KARAOKE_POLL_MS
+                expanded -> EXPANDED_POLL_MS
+                else -> POLL_MS
+            }
+            handler.postDelayed(this, interval)
         }
     }
 
@@ -320,21 +356,53 @@ internal class DynamicIslandEngine(private val context: Context) {
     }
 
     /**
-     * The only use made of accessibility events: a click in another app, or
-     * the system window changing (the notification shade opening), folds the
-     * open card back into its capsule. Nothing about the event's content is
+     * The only use made of accessibility events: a click in another app
+     * folds the open card back into its capsule, and the system window
+     * changing is the notification shade opening or closing, which hides
+     * the island and brings it back. Nothing about the event's content is
      * read; the service cannot retrieve window content at all.
+     *
+     * The shade heuristic, honestly: SystemUI becoming the window means
+     * the shade (or another system panel) opened, and the next window
+     * change to an ordinary app, or a click in one, means it closed.
+     * Interactions inside the shade itself keep the island hidden. If a
+     * phone closes its shade without either signal, the next tap in any
+     * app brings the capsule back.
      */
     fun onAccessibilitySignal(eventType: Int, sourcePackage: String?) {
-        if (!expanded) return
         when (eventType) {
             android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED -> {
-                if (sourcePackage != null && sourcePackage != context.packageName) collapse()
+                if (sourcePackage == null || sourcePackage == SYSTEM_UI_PACKAGE) return
+                if (shadeHidden) {
+                    restoreFromShade()
+                } else if (expanded && sourcePackage != context.packageName) {
+                    collapse()
+                }
             }
             android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                if (sourcePackage == SYSTEM_UI_PACKAGE) collapse()
+                if (sourcePackage == SYSTEM_UI_PACKAGE) {
+                    hideForShade()
+                } else if (shadeHidden && sourcePackage != null) {
+                    restoreFromShade()
+                }
             }
         }
+    }
+
+    /** The shade is opening: the island leaves the screen entirely. */
+    private fun hideForShade() {
+        if (shadeHidden) return
+        shadeHidden = true
+        expanded = false
+        progress = 0f
+        removeWindows()
+    }
+
+    /** The shade closed: the capsule returns if a track is playing. */
+    private fun restoreFromShade() {
+        if (!shadeHidden) return
+        shadeHidden = false
+        refresh()
     }
 
     fun collapse() {
@@ -412,22 +480,118 @@ internal class DynamicIslandEngine(private val context: Context) {
     private fun screenWidthDp(): Float =
         screenWidthPx() / context.resources.displayMetrics.density
 
-    /** Capsule size in dp, honouring calibration, preset and the screen. */
+    /**
+     * The capsule's automatic resting geometry: where the camera is, how
+     * tall the status bar is, and the capsule size that covers the cutout
+     * while staying on the status bar's line.
+     */
+    private data class AutoGeometry(
+        val centerXPx: Int,
+        val topPx: Int,
+        val capsuleWidthDp: Float,
+        val capsuleHeightDp: Float,
+        val statusBarHeightPx: Int,
+    )
+
+    private fun autoGeometry(): AutoGeometry =
+        autoGeometryCache ?: readAutoGeometry().also { autoGeometryCache = it }
+
+    /** Geometry from the display itself: cutout rects and status bar inset. */
+    private fun readAutoGeometry(): AutoGeometry {
+        var statusBarPx = 0
+        var cutout: Rect? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val insets = windowManager.maximumWindowMetrics.windowInsets
+                statusBarPx = insets.getInsets(WindowInsets.Type.statusBars()).top
+                cutout = insets.displayCutout?.boundingRects
+                    ?.filter { it.width() > 0 && it.height() > 0 }
+                    ?.minByOrNull { it.top }
+            }
+        }
+        if (statusBarPx <= 0) {
+            val resId = context.resources.getIdentifier(
+                "status_bar_height", "dimen", "android",
+            )
+            if (resId != 0) {
+                statusBarPx = context.resources.getDimensionPixelSize(resId)
+            }
+        }
+        if (statusBarPx <= 0) statusBarPx = dp(24f)
+        return geometryFrom(statusBarPx, cutout)
+    }
+
+    private fun geometryFrom(statusBarPx: Int, cutout: Rect?): AutoGeometry {
+        val density = context.resources.displayMetrics.density
+        val statusBarDp = statusBarPx / density
+        // Only a cutout on the status bar's own line anchors the capsule;
+        // a side or bottom cutout is not the camera the pill wraps.
+        val camera = cutout?.takeIf { it.top <= statusBarPx + dp(8f) }
+        val cutoutWidthDp = camera?.let { it.width() / density } ?: 0f
+        val cutoutHeightDp = camera?.let { it.height() / density } ?: 0f
+        val heightDp = maxOf(statusBarDp - 2f, cutoutHeightDp + 6f)
+            .coerceIn(28f, 44f)
+        // Room for the cover on one side of the camera and the waveform on
+        // the other, and no wider: the clock and status icons keep theirs.
+        val widthDp = if (camera != null) {
+            (cutoutWidthDp + 132f).coerceIn(156f, 224f)
+        } else {
+            190f
+        }
+        val heightPx = dp(heightDp)
+        val topPx = if (camera != null) {
+            (camera.centerY() - heightPx / 2)
+                .coerceIn(0, maxOf(0, statusBarPx - dp(6f)))
+        } else {
+            ((statusBarPx - heightPx) / 2).coerceAtLeast(0)
+        }
+        return AutoGeometry(
+            centerXPx = camera?.centerX() ?: screenWidthPx() / 2,
+            topPx = topPx,
+            capsuleWidthDp = widthDp,
+            capsuleHeightDp = heightDp,
+            statusBarHeightPx = statusBarPx,
+        )
+    }
+
+    /**
+     * Capsule size in dp: the automatic size, shaped by preset and the
+     * listener's size choice, but never so wide that it covers the clock
+     * or the status icons, and never much taller than the status bar line
+     * it rests on.
+     */
     private fun capsuleSizeDp(settings: DynamicIslandSettings): Pair<Float, Float> {
+        val auto = autoGeometry()
         val presetFactor = when (settings.preset) {
             DynamicIslandPreset.PILL -> 1f
             DynamicIslandPreset.LYRICS -> 1.35f
             DynamicIslandPreset.COMPACT -> 0.62f
         }
-        val width = (settings.capsuleWidthDp * presetFactor * settings.sizeScale)
-            .coerceAtMost(screenWidthDp() - 24f)
+        val maxWidth = if (settings.position == DynamicIslandPosition.TOP_CENTER) {
+            screenWidthDp() - 2f * SIDE_RESERVE_DP
+        } else {
+            screenWidthDp() - 24f
+        }
+        val width = (auto.capsuleWidthDp * presetFactor * settings.sizeScale)
+            .coerceAtMost(maxWidth.coerceAtLeast(120f))
             .coerceAtLeast(96f)
-        val height = settings.capsuleHeightDp * settings.sizeScale
+        val density = context.resources.displayMetrics.density
+        val maxHeight = maxOf(
+            auto.capsuleHeightDp + 4f,
+            auto.statusBarHeightPx / density + 4f,
+        )
+        val height = (auto.capsuleHeightDp * settings.sizeScale)
+            .coerceIn(24f, maxHeight)
         return width to height
     }
 
+    /**
+     * The open card spans the screen, edge to edge but for a slim margin,
+     * the way a built-in island expands. The cap only keeps a tablet or a
+     * desktop window from stretching one song across the whole display.
+     */
     private fun expandedWidthDp(settings: DynamicIslandSettings): Float =
-        minOf(348f * settings.sizeScale, screenWidthDp() - 24f).coerceAtLeast(260f)
+        minOf(screenWidthDp() - 16f, 560f).coerceAtLeast(260f)
 
     /** Measured height of the open card in px, for the morph's end point. */
     private fun expandedHeightPx(settings: DynamicIslandSettings): Int {
@@ -448,6 +612,9 @@ internal class DynamicIslandEngine(private val context: Context) {
     private fun rebuild() {
         val settings = DynamicIslandPreferences.settings.value
         lastBuiltSettings = settings
+        // A rebuild follows a configuration or appearance change, either
+        // of which can move the cutout or the status bar.
+        autoGeometryCache = null
         val palette = palette(settings)
         val wasAdded = drawAdded
         if (wasAdded) removeWindows()
@@ -487,12 +654,36 @@ internal class DynamicIslandEngine(private val context: Context) {
                 ),
             )
         }
+        // The overlay's own insets are the second source of automatic
+        // calibration: if the window reports a cutout or status bar the
+        // display metrics did not, the capsule re-seats itself on them.
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val statusBarPx = insets.getInsets(WindowInsets.Type.statusBars()).top
+                val cutout = insets.displayCutout?.boundingRects
+                    ?.filter { it.width() > 0 && it.height() > 0 }
+                    ?.minByOrNull { it.top }
+                if (statusBarPx > 0 || cutout != null) {
+                    val measured = geometryFrom(
+                        if (statusBarPx > 0) statusBarPx else autoGeometry().statusBarHeightPx,
+                        cutout,
+                    )
+                    if (measured != autoGeometryCache) {
+                        autoGeometryCache = measured
+                        applyProgress()
+                    }
+                }
+            }
+            insets
+        }
         drawRoot = root
         touchView = buildTouchView()
         // Force the next refresh to repaint text, cover and glyph.
         lastTitle = ""
         lastSubtitle = ""
         lastLyric = ""
+        lastLyricKey = ""
+        lastNextLyric = ""
         lastPlaying = null
         applyProgress()
         if (wasAdded) addWindows()
@@ -514,7 +705,7 @@ internal class DynamicIslandEngine(private val context: Context) {
         }
         coverView = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            val coverDp = minOf(24f * scale, (settings.capsuleHeightDp - 6f).coerceAtLeast(14f))
+            val coverDp = minOf(24f * scale, (autoGeometry().capsuleHeightDp - 6f).coerceAtLeast(14f))
             layoutParams = LinearLayout.LayoutParams(dp(coverDp), dp(coverDp))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -582,7 +773,7 @@ internal class DynamicIslandEngine(private val context: Context) {
         val scale = settings.sizeScale
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f * scale), dp(14f * scale), dp(16f * scale), dp(14f * scale))
+            setPadding(dp(18f * scale), dp(16f * scale), dp(18f * scale), dp(16f * scale))
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -590,7 +781,7 @@ internal class DynamicIslandEngine(private val context: Context) {
         }
         headerCover = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = LinearLayout.LayoutParams(dp(52f * scale), dp(52f * scale))
+            layoutParams = LinearLayout.LayoutParams(dp(64f * scale), dp(64f * scale))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(12f * scale).toFloat()
@@ -610,7 +801,7 @@ internal class DynamicIslandEngine(private val context: Context) {
         }
         headerTitle = TextView(context).apply {
             setTextColor(palette.onBackground)
-            textSize = 16f * scale
+            textSize = 17f * scale
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -633,20 +824,37 @@ internal class DynamicIslandEngine(private val context: Context) {
         box.addView(header)
 
         if (settings.showLyrics) {
+            // Two lines are reserved whether the sung line needs them or
+            // not, and one more for the line after it, so the card's
+            // height never jumps as lines change under the karaoke.
             lyricView = TextView(context).apply {
-                setTextColor(palette.accent)
-                textSize = 15f * scale
+                setTextColor(palette.onBackground)
+                textSize = 16f * scale
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
+                minLines = 2
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(12f * scale) }
+                ).apply { topMargin = dp(14f * scale) }
             }
             box.addView(lyricView)
+            nextLyricView = TextView(context).apply {
+                setTextColor(palette.muted)
+                textSize = 13f * scale
+                minLines = 1
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(2f * scale) }
+            }
+            box.addView(nextLyricView)
         } else {
             lyricView = null
+            nextLyricView = null
         }
 
         seekView = SeekView(context).apply {
@@ -740,18 +948,44 @@ internal class DynamicIslandEngine(private val context: Context) {
         val heightPx = lerp(dp(capsuleHeightDp), expandedHeightPx(settings), p)
 
         val bottom = settings.position == DynamicIslandPosition.BOTTOM_CENTER
-        val anchorX = when (settings.position) {
+        val auto = autoGeometry()
+        // The capsule anchors on the camera, corrected by the manual
+        // offset; the full-width card anchors on the screen itself, so
+        // opening never leaves it clipped against one edge by a cutout
+        // that sits off centre.
+        val capsuleAnchorX = when (settings.position) {
             DynamicIslandPosition.TOP_LEFT -> dp(12f) + widthPx / 2
             DynamicIslandPosition.TOP_RIGHT -> screenWidthPx() - dp(12f) - widthPx / 2
-            else -> screenWidthPx() / 2 + dp(settings.calibrationOffsetXDp)
+            DynamicIslandPosition.BOTTOM_CENTER ->
+                screenWidthPx() / 2 + dp(settings.calibrationOffsetXDp)
+            DynamicIslandPosition.TOP_CENTER ->
+                auto.centerXPx + dp(settings.calibrationOffsetXDp)
         }
-        val left = (anchorX - widthPx / 2).coerceIn(0, (screenWidthPx() - widthPx).coerceAtLeast(0))
+        val anchorX = lerp(capsuleAnchorX, screenWidthPx() / 2, p)
+        // At rest the capsule keeps the clock's and the status icons'
+        // corners clear even if the camera sits off centre; as it opens
+        // into the full-width card that reserve relaxes to the card's own
+        // slim margin.
+        val minLeft = if (settings.position == DynamicIslandPosition.TOP_CENTER) {
+            lerp(dp(SIDE_RESERVE_DP), dp(8f), p)
+        } else {
+            dp(8f)
+        }
+        val maxLeft = screenWidthPx() - widthPx - minLeft
+        val left = if (maxLeft >= minLeft) {
+            (anchorX - widthPx / 2).coerceIn(minLeft, maxLeft)
+        } else {
+            ((screenWidthPx() - widthPx) / 2).coerceAtLeast(0)
+        }
+        val capsuleTop = auto.topPx + dp(settings.calibrationOffsetYDp)
         val top = if (bottom) {
             // The draw window is anchored to the bottom for this legacy
             // position, so the island rests at its lower edge.
             drawWindowHeightPx(settings) - heightPx - dp(settings.calibrationOffsetYDp)
         } else {
-            dp(settings.calibrationOffsetYDp)
+            // The card grows down from the capsule's own line, settling a
+            // touch below the screen's top edge as it reaches full width.
+            lerp(capsuleTop, maxOf(capsuleTop, dp(6f)), p)
         }.coerceAtLeast(0)
 
         val params = island.layoutParams as FrameLayout.LayoutParams
@@ -869,7 +1103,8 @@ internal class DynamicIslandEngine(private val context: Context) {
      * calibrated resting place, and never changed while the island morphs.
      */
     private fun drawWindowHeightPx(settings: DynamicIslandSettings): Int =
-        dp(settings.calibrationOffsetYDp.coerceAtLeast(0f)) +
+        autoGeometry().topPx +
+            dp(settings.calibrationOffsetYDp.coerceAtLeast(0f)) +
             expandedHeightPx(settings) + dp(48f)
 
     private fun drawWindowParams(settings: DynamicIslandSettings): WindowManager.LayoutParams =
@@ -1109,6 +1344,7 @@ internal class DynamicIslandEngine(private val context: Context) {
         var startProgress = 0f
         var dragging = false
         var flicked = false
+        var shadePulled = false
         var velocityTracker: VelocityTracker? = null
 
         view.setOnTouchListener { _, event ->
@@ -1121,6 +1357,7 @@ internal class DynamicIslandEngine(private val context: Context) {
                     startProgress = progress
                     dragging = false
                     flicked = false
+                    shadePulled = false
                     scrubbing = false
                     velocityTracker?.recycle()
                     velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
@@ -1167,6 +1404,21 @@ internal class DynamicIslandEngine(private val context: Context) {
                         )
                         return@setOnTouchListener true
                     }
+                    // A pull well past fully open is a pull on the status
+                    // bar itself: hand it to the shade, and step aside
+                    // until the shade closes. The status bar either side
+                    // of the capsule was never covered, so an ordinary
+                    // shade pull from the clock or the icons works as it
+                    // always did; this only covers the capsule's own span.
+                    if (!shadePulled && !scrubbing && dy > dp(190f) &&
+                        abs(dy) > abs(dx)
+                    ) {
+                        shadePulled = true
+                        dragging = false
+                        hideForShade()
+                        openShade()
+                        return@setOnTouchListener true
+                    }
                     if (!dragging && abs(dy) > touchSlop && abs(dy) > abs(dx)) {
                         dragging = true
                     }
@@ -1192,6 +1444,7 @@ internal class DynamicIslandEngine(private val context: Context) {
                     val isTap = abs(dx) <= touchSlop && abs(dy) <= touchSlop &&
                         event.eventTime - downTime < 500L
                     when {
+                        shadePulled -> Unit
                         scrubbing -> {
                             scrubbing = false
                             if (lastDurationMs > 0L) {
@@ -1299,6 +1552,8 @@ internal class DynamicIslandEngine(private val context: Context) {
             lastTitle = ""
             lastSubtitle = ""
             lastLyric = ""
+            lastLyricKey = ""
+            lastNextLyric = ""
             lastPlaying = null
         }
         val playing = player?.playWhenReady == true &&
@@ -1313,6 +1568,7 @@ internal class DynamicIslandEngine(private val context: Context) {
         // LilyBloom itself is in front.
         val shouldShow = song != null &&
             !stopped &&
+            !shadeHidden &&
             !DynamicIslandController.appForeground.value
         if (!shouldShow) {
             if (song == null || stopped) {
@@ -1329,19 +1585,21 @@ internal class DynamicIslandEngine(private val context: Context) {
         val durationMs = player?.duration?.takeIf { it > 0L } ?: 0L
         lastDurationMs = durationMs
         if (settings.showLyrics) fetchLyricsIfNeeded(song, durationMs)
-        val lyric = currentLyric(positionMs)
-        paint(song, playing, lyric, positionMs, durationMs, settings)
+        val (lyricLine, nextLyricLine) = currentLyricLines(positionMs)
+        paint(song, playing, lyricLine, nextLyricLine, positionMs, durationMs, settings)
         loadCoverIfNeeded(song)
     }
 
     private fun paint(
         song: Song,
         playing: Boolean,
-        lyric: String?,
+        lyricLine: LyricLine?,
+        nextLyricLine: LyricLine?,
         positionMs: Long,
         durationMs: Long,
         settings: DynamicIslandSettings,
     ) {
+        val lyric = lyricLine?.text
         val capsuleText = when (settings.preset) {
             DynamicIslandPreset.LYRICS -> lyric?.takeIf { it.isNotBlank() } ?: song.title
             else -> song.title
@@ -1361,11 +1619,25 @@ internal class DynamicIslandEngine(private val context: Context) {
             } else {
                 ""
             }
-        if (lyricText != lastLyric) {
+        val nextLyricText = nextLyricLine?.text?.takeIf { it.isNotBlank() } ?: ""
+        // The karaoke repaint is keyed on how much of the line has been
+        // sung, so a paused song costs no redraws and a playing one
+        // repaints as each character lands.
+        val palette = palette(settings)
+        val karaoke = if (lyricLine != null && lyricText == lyricLine.text) {
+            karaokeText(lyricLine, nextLyricLine, positionMs, palette)
+        } else {
+            null
+        }
+        val lyricKey = lyricText + "|" + (karaoke?.second ?: -1)
+        if (lyricKey != lastLyricKey) {
+            lastLyricKey = lyricKey
             lastLyric = lyricText
-            lyricView?.text = lyricText
-            cachedExpandedHeightPx = null
-            if (progress > 0.02f) applyProgress()
+            lyricView?.text = karaoke?.first ?: lyricText
+        }
+        if (nextLyricText != lastNextLyric) {
+            lastNextLyric = nextLyricText
+            nextLyricView?.text = nextLyricText
         }
         if (playing != lastPlaying) {
             lastPlaying = playing
@@ -1475,19 +1747,88 @@ internal class DynamicIslandEngine(private val context: Context) {
 
     // ---- Lyrics -----------------------------------------------------------
 
-    private fun currentLyric(positionMs: Long): String? {
-        val lines = lyrics ?: return null
-        if (lines.none { it.timeMs > 0L }) return null
+    /** The line being sung at [positionMs] and the next sung line after it. */
+    private fun currentLyricLines(positionMs: Long): Pair<LyricLine?, LyricLine?> {
+        val lines = lyrics ?: return null to null
+        if (lines.none { it.timeMs > 0L }) return null to null
         val at = positionMs + AppSettings.lyricsOffsetMs.value
-        var current: LyricLine? = null
-        for (line in lines) {
+        var currentIndex = -1
+        for ((index, line) in lines.withIndex()) {
             if (line.timeMs <= at) {
-                if (line.text.isNotBlank()) current = line
+                if (line.text.isNotBlank()) currentIndex = index
             } else {
                 break
             }
         }
-        return current?.text
+        if (currentIndex < 0) {
+            // The vocal has not reached the first line yet; it is the next.
+            return null to lines.firstOrNull { it.text.isNotBlank() }
+        }
+        val next = lines.drop(currentIndex + 1).firstOrNull { it.text.isNotBlank() }
+        return lines[currentIndex] to next
+    }
+
+    /**
+     * [line] as karaoke at [positionMs]: the sung part lit, the rest
+     * muted, the word being sung right now bold. Word-timed providers
+     * (rich sync, TTML) drive it through [LyricLine.revealedChars], so the
+     * light travels word by word and syllable by syllable on the song's
+     * own clock; a line-timed source shares the line's span between its
+     * characters, which still walks the line in time with the singing
+     * rather than sitting static until the next line lands. The second
+     * value is how many characters are sung, the repaint key.
+     */
+    private fun karaokeText(
+        line: LyricLine,
+        nextLine: LyricLine?,
+        positionMs: Long,
+        palette: IslandPalette,
+    ): Pair<CharSequence, Int> {
+        val at = positionMs + AppSettings.lyricsOffsetMs.value
+        val text = line.text
+        val sungChars: Float = if (line.words.isNotEmpty()) {
+            line.revealedChars(at)
+        } else {
+            val start = line.timeMs
+            val statedEnd = line.sungUntilMs ?: nextLine?.timeMs ?: (start + 4_000L)
+            // A long instrumental gap after the line is not the line being
+            // sung slowly; the walk finishes within a sung line's span.
+            val end = statedEnd.coerceIn(start + 800L, start + 8_000L)
+            val through = (at - start).toFloat() / (end - start).toFloat()
+            through.coerceIn(0f, 1f) * text.length
+        }
+        val sung = sungChars.toInt().coerceIn(0, text.length)
+        val spannable = SpannableString(text)
+        spannable.setSpan(
+            ForegroundColorSpan(palette.muted),
+            0, text.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        if (sung > 0) {
+            spannable.setSpan(
+                ForegroundColorSpan(palette.accent),
+                0, sung, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        // The word under the voice right now, bold as well as lit.
+        val currentWord: IntRange? = if (line.words.isNotEmpty()) {
+            val index = line.words.indexOfFirst { at in it.startMs until it.endMs }
+            if (index >= 0) line.wordSpans.getOrNull(index) else null
+        } else if (sung in 1 until text.length) {
+            val start = text.lastIndexOf(' ', sung - 1) + 1
+            val end = text.indexOf(' ', sung).takeIf { it >= 0 } ?: text.length
+            if (end > start) start until end else null
+        } else {
+            null
+        }
+        if (currentWord != null && !currentWord.isEmpty()) {
+            spannable.setSpan(
+                StyleSpan(Typeface.BOLD),
+                currentWord.first,
+                (currentWord.last + 1).coerceAtMost(text.length),
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        return spannable to sung
     }
 
     private fun fetchLyricsIfNeeded(song: Song, durationMs: Long) {
@@ -1528,6 +1869,8 @@ internal class DynamicIslandEngine(private val context: Context) {
                 lyrics = found
                 lyricsCheckedFor = videoId
                 lastLyric = ""
+                lastLyricKey = ""
+                lastNextLyric = ""
                 refresh()
             }
         }
@@ -1535,6 +1878,10 @@ internal class DynamicIslandEngine(private val context: Context) {
 
     private companion object {
         const val POLL_MS = 400L
+        const val EXPANDED_POLL_MS = 200L
+        const val KARAOKE_POLL_MS = 50L
+        /** Status bar room kept clear on each side of the capsule, in dp. */
+        const val SIDE_RESERVE_DP = 84f
         const val COVER_PLACEHOLDER = 0xFF26262B.toInt()
         const val COVER_PX = 256
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"

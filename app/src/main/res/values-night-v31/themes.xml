@@ -15,8 +15,8 @@
       old-splash residue seen at launch. Without it the icon keeps the
       no-background 288dp canvas and its 192dp mask circle, which the
       148dp mark fits inside whole.
-      The window background carries the same centred mark for the beat
-      between the system splash leaving and the first Compose frame.
+      The window background is the same plain colour with no mark, so
+      no static stage can show through once the system splash leaves.
     -->
     <style name="Theme.LilyBloomMusic" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_window_background</item>
