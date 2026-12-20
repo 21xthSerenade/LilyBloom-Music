@@ -7443,6 +7443,10 @@ class PlaybackService : MediaLibraryService() {
             container = when (format?.containerMimeType) {
                 "audio/x-dsf" -> "DSF"
                 "audio/x-dff" -> "DFF"
+                // A WAV reaches the renderer as raw PCM; naming the
+                // container keeps the stats line from calling a local
+                // 24-bit WAV plain "PCM" with no provenance.
+                "audio/x-wav", "audio/vnd.wave", "audio/wav" -> "WAV"
                 else -> null
             },
             mediaId = mediaId,

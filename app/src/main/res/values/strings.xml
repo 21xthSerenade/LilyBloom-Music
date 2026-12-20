@@ -1164,6 +1164,18 @@
     <string name="playlist_updates_channel">Playlist updates</string>
 
     <string name="output_precision">Output precision</string>
+    <string name="now_playing_format">Now playing format</string>
+    <string name="now_playing_format_none">Nothing measured yet. Play a track and its real codec, bitrate and sample rate appear here.</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">High quality</string>
+    <string name="bit_perfect_fallback_no_usb">no USB DAC connected, playing through normal output</string>
+    <string name="bit_perfect_fallback_permission">USB permission not granted, playing through normal output</string>
+    <string name="bit_perfect_fallback_unsupported">this DAC does not offer this track\'s format, playing through normal output</string>
+    <string name="bit_perfect_fallback_android_version">this Android version cannot open the DAC bit-perfect, playing through normal output</string>
+    <string name="bit_perfect_fallback_no_wired">no wired output connected, playing through normal output</string>
+    <string name="bit_perfect_fallback_exclusive">exclusive output was not granted, playing through normal output</string>
+    <string name="bit_perfect_fallback_busy">the DAC is busy with the other deck, playing through normal output</string>
+    <string name="bit_perfect_fallback_generic">the DAC could not be opened, playing through normal output</string>
 
     <string name="prefer_usb_dac">Prefer USB DAC</string>
 

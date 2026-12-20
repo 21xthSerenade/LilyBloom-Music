@@ -2578,8 +2578,19 @@ private fun ShimmerText(
 @Composable
 private fun NerdStats.Snapshot.describe(): String? {
     val parts = buildList {
-        codecLabel(mimeType)?.let(::add)
-        bitDepth?.let { add(stringResource(Res.string.bit_depth, it)) }
+        // The shared label, so WAV, PCM, E-AC-3 and DSD read the same here
+        // as in the pipeline dialog. A WAV reaches the renderer as raw PCM,
+        // so its container is the name worth printing; other containers
+        // (DSF/DFF) qualify the codec instead of replacing it.
+        val codec = NerdStats.codecLabel(mimeType)
+        when {
+            container == null -> codec
+            codec == null || codec == "PCM" -> container
+            else -> "$codec ($container)"
+        }?.let(::add)
+        // A lossy codec has no bit depth of its own; the decoder's PCM
+        // depth must never dress an Opus stream up as 16-bit audio.
+        if (isLossless) bitDepth?.let { add(stringResource(Res.string.bit_depth, it)) }
         sampleRateHz?.let { add(NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f)) }
         bitrateKbps?.let { add("$it kbps") }
         channels?.let {
@@ -2593,18 +2604,6 @@ private fun NerdStats.Snapshot.describe(): String? {
         }
     }
     return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
-}
-
-/** The codec under its usual name rather than its MIME type. */
-private fun codecLabel(mimeType: String?): String? = when {
-    mimeType == null -> null
-    mimeType.endsWith("opus") -> "Opus"
-    mimeType.endsWith("mp4a-latm") -> "AAC"
-    mimeType.endsWith("vorbis") -> "Vorbis"
-    mimeType.endsWith("mpeg") -> "MP3"
-    mimeType.endsWith("flac") -> "FLAC"
-    mimeType.endsWith("alac") -> "ALAC"
-    else -> mimeType.substringAfter('/').uppercase(Locale.ROOT)
 }
 
 /** Wording for the stats line; see [TrackAnalysisState]. */

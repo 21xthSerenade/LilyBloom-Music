@@ -350,6 +350,9 @@ internal fun LazyListScope.localFolderItems(
                     isCurrent = isCurrentRow(song),
                     isPlaying = isCurrentRow(song) && isPlaying,
                     searchPlayingStyle = true,
+                    // Lossless only where the container proves it; never
+                    // Hi-Res from a file name. See localSourceQuality.
+                    showSourceQuality = true,
                     activeTint = palette.accent,
                     subtitleColor = palette.onBackgroundVariant,
                     rowBackground = Color.Transparent,
