@@ -273,7 +273,18 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         // per request (WebDavCoilAuth); and a dispatcher of its own, as
         // before, so a screen of artwork never queues audio requests.
         Http.transportClient.newBuilder()
-            .dispatcher(okhttp3.Dispatcher())
+            // Not OkHttp's stock dispatcher: it allows only 5 requests per
+            // host, and nearly every cover comes from one host, so a grid
+            // of artwork filled five at a time however fast the network
+            // was. Twelve in flight fills a screen promptly without
+            // turning a weak connection into a retry storm; the shared
+            // retry budget in ThumbnailRetry still bounds the failures.
+            .dispatcher(
+                okhttp3.Dispatcher().apply {
+                    maxRequests = 48
+                    maxRequestsPerHost = 12
+                },
+            )
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
@@ -320,6 +331,10 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
                 // Wikimedia 403s Coil's default client; see [coilHttpClient].
                 add(OkHttpNetworkFetcherFactory(callFactory = { coilHttpClient }))
             }
+            // A fifth of the heap. Decodes are capped at the size each
+            // surface draws (the player's request names its rung, rows and
+            // cards resolve to their layout size), so this holds drawn
+            // bitmaps, not source-resolution ones.
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.20)
@@ -328,7 +343,14 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100L * 1024 * 1024)
+                    // One cover can sit on several rungs of the artwork
+                    // ladder at once (row, card, header, player), each its
+                    // own cache entry; 128MB keeps a few hundred covers'
+                    // worth of rungs before the LRU starts evicting the
+                    // rows a listener scrolls back to. It is a cache: the
+                    // system may clear it under storage pressure, and
+                    // nothing here is the only copy of anything.
+                    .maxSizeBytes(128L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as

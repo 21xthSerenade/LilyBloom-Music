@@ -21,6 +21,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.CARD_ART_PX
+import com.lilybloom.music.data.model.POSTER_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.stats.ReplaySummary
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +80,7 @@ suspend fun renderReplayPoster(
     val covers = (songs + artists + albums)
         .mapNotNull { it.artworkUrl }
         .distinct()
-        .associateWith { url -> async(Dispatchers.IO) { loadBitmap(context, url) } }
+        .associateWith { url -> async(Dispatchers.IO) { loadBitmap(context, url, CARD_ART_PX) } }
         .mapValues { it.value.await() }
 
     withContext(Dispatchers.Default) {
@@ -751,9 +752,24 @@ internal class Fonts(context: Context) {
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
 }
 
-internal suspend fun loadBitmap(context: Context, url: String): Bitmap? = runCatching {
+/**
+ * One sleeve as a software bitmap at [px]. The default is the poster rung:
+ * the poster editor and the lyrics share card draw the sleeve large inside
+ * a 1080px export, and the old card rung (480) was upscaled there. Callers
+ * drawing a dozen small rows pass the card rung instead, so a screenful of
+ * bitmaps is never held at poster size. The decode is capped at [px] even
+ * when the source copy is larger, which bounds the bitmap a low-memory
+ * phone has to hold; the fetch itself still goes through the shared Coil
+ * cache, retry and YouTube fallback.
+ */
+internal suspend fun loadBitmap(
+    context: Context,
+    url: String,
+    px: Int = POSTER_ART_PX,
+): Bitmap? = runCatching {
     val request = ImageRequest.Builder(context)
-        .data(url.artworkAt(CARD_ART_PX))
+        .data(url.artworkAt(px))
+        .size(px)
         // Palette needs pixel access, and a hardware bitmap cannot be drawn
         // into a software canvas at all — which is the whole of this file.
         .allowHardware(false)
