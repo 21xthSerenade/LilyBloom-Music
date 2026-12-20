@@ -52,6 +52,20 @@ internal enum class PosterEffect { NONE, GRAIN, VIGNETTE, GLOW, SPARKLES, SHIMME
 /** On-device quality enhancement for the user's photo. */
 internal enum class PosterEnhance { OFF, SHARP, HD }
 
+/**
+ * The face the poster's card type is set in. The built-ins ship with the
+ * app or the system; [IMPORTED] is a TTF or OTF the user brought in, held
+ * under filesDir/imported_fonts with the shared selection in the
+ * 'imported_fonts' preferences under 'selected_font_path', so every studio
+ * that offers imported type reads the same choice.
+ */
+internal enum class PosterFont {
+    APP, SERIF,
+    SYSTEM_SANS, SYSTEM_LIGHT, SYSTEM_MEDIUM, SYSTEM_BLACK,
+    SYSTEM_SERIF, MONO, CONDENSED, CURSIVE, CASUAL,
+    IMPORTED,
+}
+
 /** What the export button produces. */
 internal enum class PosterExportKind { IMAGE, MOVING, VIDEO }
 
@@ -102,6 +116,8 @@ internal data class PosterDesign(
     val customGradientAngle: Float = 45f,
     /** Finishing effect strength, 0 (barely there) to 1 (full). */
     val effectIntensity: Float = 0.7f,
+    /** The face card type is set in; the imported file rides on the scene. */
+    val font: PosterFont = PosterFont.APP,
 ) {
     companion object {
         /** A fresh roll: style, background, effect, palette turn and scatter. */
@@ -152,22 +168,47 @@ internal data class PosterScene(
      */
     val overlayBrightness: Boolean = false,
     val watermark: Boolean = true,
+    /**
+     * The imported font file for [PosterFont.IMPORTED], by absolute path
+     * inside filesDir/imported_fonts, or null when none is selected. The
+     * preview renderer and every exporter read the same path, so the type
+     * cannot change between screen and file.
+     */
+    val importedFontPath: String? = null,
 ) {
     /** The person is drawn in front only when a cut-out exists and is switched on. */
     val personInFront: Boolean get() = cutout && person != null
 
     /**
-     * Which picture, if any, fills the frame behind everything. A picked
-     * background photo wins and only ever replaces the background; the main
-     * photo fills the frame only when its own background is restored, in
-     * which case the cut-out is off and the person still appears once.
+     * Which picture, if any, fills the frame behind everything. The photo
+     * state machine has exactly two resting states and this is where they
+     * are told apart:
+     *
+     * Restored (cut-out off): the original main photo object itself fills
+     * the frame, exactly as picked, ahead of any separate background photo
+     * — restoring the background can never land on a different picture.
+     *
+     * Removed (cut-out on, person held): the person stands in front and
+     * the chosen design background sits behind them; a picked background
+     * photo fills it only on the photo background, and if that picture was
+     * removed the design gradient stands in rather than the main photo,
+     * which would draw the person twice.
+     *
+     * Between the two — cut-out asked for but not ready or not possible —
+     * the original photo fills the frame whole. The frame is never left
+     * with its background vanished while a photo is held.
      */
     val backdrop: android.graphics.Bitmap?
         get() = when {
+            !cutout -> photo ?: backgroundPhoto
+            person == null -> photo
+                ?: backgroundPhoto?.takeIf { design.background == PosterBackground.PHOTO }
             design.background == PosterBackground.PHOTO -> backgroundPhoto
-            !cutout -> backgroundPhoto ?: photo
             else -> null
         }
+
+    /** True while the backdrop is the original main photo itself. */
+    val backdropIsOriginalPhoto: Boolean get() = backdrop != null && backdrop === photo
 }
 
 /** The most songs one poster carries. */

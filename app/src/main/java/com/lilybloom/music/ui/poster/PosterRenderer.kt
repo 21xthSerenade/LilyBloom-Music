@@ -12,6 +12,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.lilybloom.music.R
@@ -82,6 +83,12 @@ internal class PosterRenderer(
     private var blurredBackdropFor: Bitmap? = null
     private var blurredBackdropAmount: Float = -1f
     private var grainTile: Bitmap? = null
+    // The chosen face, resolved once per choice: building a typeface from
+    // an imported file on every frame would stall the preview, and the
+    // export must set type in exactly the face the preview showed.
+    private var faceKey: Pair<PosterFont, String?>? = null
+    private var faceRegular: Typeface? = null
+    private var faceBold: Typeface? = null
     private var watermarkLogo: android.graphics.drawable.Drawable? = null
     private var watermarkLogoLoaded = false
 
@@ -168,6 +175,8 @@ internal class PosterRenderer(
             width, height, design.background, design.customColor, design.customGradient,
             design.customGradientAngle, design.backgroundBlur, design.backgroundBrightness,
             design.hueShift, scene.backdrop, paletteLead,
+            if (scene.backdropIsOriginalPhoto) scene.personSize else 1f,
+            if (scene.backdropIsOriginalPhoto) scene.personShift else 0f,
         )
         var cached = backgroundCache
         if (cached == null || backgroundCacheKey != key ||
@@ -186,8 +195,20 @@ internal class PosterRenderer(
         if (backdrop != null) {
             // The real photo, as picked: only the user's own blur and
             // brightness choices touch it, plus a foot gradient so the
-            // watermark and the person's shadow sit on something.
-            drawCover(canvas, blurred(backdrop, scene.design.backgroundBlur), w, h)
+            // watermark and the person's shadow sit on something. While
+            // the backdrop is the original main photo, the photo tab's own
+            // size and shift frame it, so the photo stays editable in its
+            // restored state too; at their defaults it fills the frame
+            // exactly as picked. A separate background photo is never
+            // moved by the main photo's controls.
+            if (scene.backdropIsOriginalPhoto) {
+                drawCover(
+                    canvas, blurred(backdrop, scene.design.backgroundBlur), w, h,
+                    scale = scene.personSize, shiftX = scene.personShift,
+                )
+            } else {
+                drawCover(canvas, blurred(backdrop, scene.design.backgroundBlur), w, h)
+            }
             val paint = Paint().apply {
                 shader = LinearGradient(
                     0f, h * 0.62f, 0f, h,
@@ -409,12 +430,33 @@ internal class PosterRenderer(
         return Bitmap.createScaledBitmap(small, 360, 360, true)
     }
 
-    private fun drawCover(canvas: Canvas, bitmap: Bitmap, w: Float, h: Float) {
-        val scale = maxOf(w / bitmap.width, h / bitmap.height)
-        val dw = bitmap.width * scale
-        val dh = bitmap.height * scale
-        val dst = RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f)
-        canvas.drawBitmap(bitmap, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+    private fun drawCover(
+        canvas: Canvas,
+        bitmap: Bitmap,
+        w: Float,
+        h: Float,
+        scale: Float = 1f,
+        shiftX: Float = 0f,
+    ) {
+        // Cover, never letterboxed: the user's framing scale only ever
+        // crops closer, and the shift slides the crop across the photo
+        // without opening a gap at either edge.
+        val cover = maxOf(w / bitmap.width, h / bitmap.height) * scale.coerceAtLeast(1f)
+        val dw = bitmap.width * cover
+        val dh = bitmap.height * cover
+        val maxShift = ((dw - w) / 2f).coerceAtLeast(0f)
+        val shift = (shiftX * w).coerceIn(-maxShift, maxShift)
+        val dst = RectF(
+            (w - dw) / 2f + shift, (h - dh) / 2f,
+            (w + dw) / 2f + shift, (h + dh) / 2f,
+        )
+        // Filtered and dithered at full colour depth: the held photo is
+        // the original-resolution decode, and neither the preview nor the
+        // export steps it down to a banded, posterised copy.
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+        }
+        canvas.drawBitmap(bitmap, null, dst, paint)
     }
 
     // ---- Cards ------------------------------------------------------------
@@ -503,67 +545,63 @@ internal class PosterRenderer(
             canvas.save()
             canvas.translate(frame.centerX, frame.centerY + bob)
             canvas.rotate(frame.rotation + sway)
-            // A soft shadow from translucent slabs instead of a shadow
+            // A soft shadow from translucent layers instead of a shadow
             // layer: a software blur under every card, every frame, was a
-            // measurable share of the preview's cost.
+            // measurable share of the preview's cost. The layers are the
+            // card's own rounded shape grown a little at a time and
+            // lightening as they grow, so the shadow feathers out around
+            // the silhouette it belongs to and never ends in a hard slab
+            // leaking out below the card.
             val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             val shadowRadius = frame.width * 0.075f
+            fun castShadow(offsetX: Float, offsetY: Float, strength: Float) {
+                // Widest and palest first, tightest and darkest last, each
+                // layer the card shape itself: expansion is measured in
+                // card widths on both axes, so the foot of the shadow
+                // follows the card's bottom edge instead of dropping a
+                // rectangle beneath it.
+                val layers = listOf(
+                    0.030f to 0x14, 0.021f to 0x20, 0.013f to 0x2E, 0.006f to 0x3D,
+                )
+                for ((grow, alpha) in layers) {
+                    val expand = frame.width * grow
+                    shadowPaint.color =
+                        ((alpha * strength).roundToInt().coerceIn(0, 255) shl 24)
+                    canvas.drawRoundRect(
+                        RectF(
+                            -frame.width / 2f - expand + offsetX,
+                            -frame.height / 2f - expand + offsetY,
+                            frame.width / 2f + expand + offsetX,
+                            frame.height / 2f + expand + offsetY,
+                        ),
+                        shadowRadius + expand, shadowRadius + expand, shadowPaint,
+                    )
+                }
+            }
             if (transform.tilt3d == 0f) {
-                shadowPaint.color = 0x2E000000
-                canvas.drawRoundRect(
-                    RectF(
-                        -frame.width / 2f - frame.width * 0.012f,
-                        -frame.height / 2f + frame.height * 0.030f,
-                        frame.width / 2f + frame.width * 0.012f,
-                        frame.height / 2f + frame.height * 0.042f,
-                    ),
-                    shadowRadius, shadowRadius, shadowPaint,
-                )
-                shadowPaint.color = 0x47000000
-                canvas.drawRoundRect(
-                    RectF(
-                        -frame.width / 2f,
-                        -frame.height / 2f + frame.height * 0.016f,
-                        frame.width / 2f,
-                        frame.height / 2f + frame.height * 0.024f,
-                    ),
-                    shadowRadius, shadowRadius, shadowPaint,
-                )
+                castShadow(0f, frame.height * 0.014f, 1f)
             }
             // The card's own 3D turn, projected for real: the near edge
             // stands taller, the far edge falls away, and the whole card
             // narrows as it turns. The focal length rides on the card width,
-            // so the preview and the export project identically.
+            // so the preview and the export project identically. This
+            // projection, and where the card sits under it, is unchanged.
             if (transform.tilt3d != 0f) {
                 canvas.concat(perspectiveMatrix(frame.width, frame.height, transform.tilt3d))
                 // A turned card casts its shadow in its own projected
-                // shape, thrown down and away from the edge that stands
-                // toward the viewer, deepening as the turn grows. Drawn
-                // inside the projection, behind the card itself, so the
-                // shadow hugs the turned silhouette instead of the flat
-                // rectangle the card no longer occupies.
+                // shape, thrown a little down and away from the edge that
+                // stands toward the viewer, deepening as the turn grows.
+                // Drawn inside the projection, behind the card itself, so
+                // every layer is the turned silhouette: the shadow hugs
+                // the shape the card actually occupies, near edge taller
+                // and far edge fallen away, with no flat rectangle
+                // escaping underneath it.
                 val turnStrength = (kotlin.math.abs(transform.tilt3d) / 45f)
                     .coerceIn(0f, 1f)
                 val castX = (if (transform.tilt3d > 0f) 1f else -1f) *
-                    frame.width * (0.020f + 0.035f * turnStrength)
-                val castY = frame.height * (0.028f + 0.022f * turnStrength)
-                val slabs = listOf(
-                    Triple(0.030f, 0.052f, 0x24),
-                    Triple(0.018f, 0.034f, 0x38),
-                    Triple(0.006f, 0.018f, 0x4D),
-                )
-                for ((growX, growY, alpha) in slabs) {
-                    shadowPaint.color = (alpha shl 24)
-                    canvas.drawRoundRect(
-                        RectF(
-                            -frame.width / 2f - frame.width * growX + castX,
-                            -frame.height / 2f - frame.height * growY * 0.4f + castY,
-                            frame.width / 2f + frame.width * growX + castX,
-                            frame.height / 2f + frame.height * growY + castY,
-                        ),
-                        shadowRadius, shadowRadius, shadowPaint,
-                    )
-                }
+                    frame.width * (0.010f + 0.018f * turnStrength)
+                val castY = frame.height * (0.012f + 0.010f * turnStrength)
+                castShadow(castX, castY, 0.85f + 0.45f * turnStrength)
             }
             canvas.translate(-frame.width / 2f, -frame.height / 2f)
             drawCard(canvas, frame.width, frame.height, index)
@@ -756,8 +794,8 @@ internal class PosterRenderer(
 
         val textW = cardW - pad * 2f
         var y = pad + artH + cardW * 0.108f
-        val titlePaint = fonts.body(cardW * 0.074f, Color.WHITE, bold = true)
-        val artistPaint = fonts.body(cardW * 0.056f, 0xD9FFFFFF.toInt())
+        val titlePaint = textPaint(cardW * 0.074f, Color.WHITE, bold = true)
+        val artistPaint = textPaint(cardW * 0.056f, 0xD9FFFFFF.toInt())
         if (style == PosterCardStyle.GLASS || style == PosterCardStyle.MINIMAL ||
             style == PosterCardStyle.OUTLINE
         ) {
@@ -787,7 +825,7 @@ internal class PosterRenderer(
         )
         canvas.drawCircle(pad + textW * fraction, y + trackH / 2f, cardW * 0.016f, paint)
         y += cardW * 0.050f
-        val timePaint = fonts.body(cardW * 0.041f, 0xB3FFFFFF.toInt())
+        val timePaint = textPaint(cardW * 0.041f, 0xB3FFFFFF.toInt())
         canvas.drawText(formatClock(((duration ?: 210) * fraction).roundToInt()), pad, y, timePaint)
         val total = song.durationText?.takeIf { it.isNotBlank() } ?: formatClock(duration ?: 210)
         canvas.drawText(total, pad + textW - timePaint.measureText(total), y, timePaint)
@@ -863,7 +901,7 @@ internal class PosterRenderer(
             paint.color = ColorUtils.HSLToColor(floatArrayOf(hue, 0.5f, 0.34f))
             canvas.drawRoundRect(bounds, radius, radius, paint)
             val letter = fallback.trim().firstOrNull()?.uppercase() ?: "L"
-            val letterPaint = fonts.heading(height * 0.42f, Color.WHITE)
+            val letterPaint = textPaint(height * 0.42f, Color.WHITE, bold = true)
             canvas.drawText(
                 letter,
                 x + (width - letterPaint.measureText(letter)) / 2f,
@@ -895,8 +933,14 @@ internal class PosterRenderer(
 
     /** Where the person stands in a frame, for the editor's drag and pinch. */
     internal fun personFrame(w: Float, h: Float): RectF? {
+        // In the restored state the original photo fills the frame and is
+        // itself the thing the photo tab drags, so its frame is the whole
+        // poster. The tab locking in the editor decides whether a finger
+        // may take it; the renderer only says where it stands.
+        if (!scene.personInFront) {
+            return if (scene.backdropIsOriginalPhoto) RectF(0f, 0f, w, h) else null
+        }
         val person = scene.person ?: return null
-        if (!scene.personInFront) return null
         val wide = w > h * 1.05f
         var personH = h * (if (wide) 0.94f else 0.64f) * scene.personSize
         var personW = personH * person.width / person.height.coerceAtLeast(1)
@@ -929,7 +973,7 @@ internal class PosterRenderer(
         )
         canvas.drawBitmap(
             person, null, frame,
-            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
+            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { isDither = true },
         )
     }
 
@@ -1106,7 +1150,7 @@ internal class PosterRenderer(
      */
     private fun drawWatermark(canvas: Canvas, w: Float, h: Float) {
         val textSize = minOf(w * 0.037f, h * 0.052f).coerceAtLeast(10f)
-        val paint = fonts.body(textSize, Color.WHITE, bold = true)
+        val paint = textPaint(textSize, Color.WHITE, bold = true)
         val label = "LilyBloom Music"
         val textW = paint.measureText(label)
         val logoH = textSize * 1.28f
@@ -1154,6 +1198,36 @@ internal class PosterRenderer(
             pill.centerY() + textSize * 0.36f,
             paint,
         )
+    }
+
+    /**
+     * Type in the chosen face. The app face keeps the bundled display
+     * cuts it has always used; every other choice, imported included, is
+     * resolved once and cached, with a synthesised bold where the family
+     * carries no true bold cut. A face that cannot be read falls back to
+     * the app face rather than leaving the card untypeset. Preview and
+     * export share this renderer, so they share the face.
+     */
+    private fun textPaint(size: Float, color: Int, bold: Boolean = false): Paint {
+        if (scene.design.font == PosterFont.APP) return fonts.body(size, color, bold)
+        resolveFace()
+        val face = (if (bold) faceBold else faceRegular) ?: faceRegular ?: faceBold
+            ?: return fonts.body(size, color, bold)
+        return Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = face
+            textSize = size
+            this.color = color
+            isFakeBoldText = bold && !face.isBold
+        }
+    }
+
+    private fun resolveFace() {
+        val key = scene.design.font to scene.importedFontPath
+        if (faceKey == key) return
+        faceKey = key
+        faceRegular = posterTypeface(context, key.first, key.second, bold = false)
+        faceBold = posterTypeface(context, key.first, key.second, bold = true)
+            ?: faceRegular
     }
 
     private fun rotateHue(color: Int, degrees: Float): Int {

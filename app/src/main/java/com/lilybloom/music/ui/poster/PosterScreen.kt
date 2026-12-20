@@ -3,6 +3,8 @@ package com.lilybloom.music.ui.poster
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
+import android.graphics.Typeface
+import android.widget.TextView
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -17,7 +19,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -84,18 +86,23 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -119,11 +126,13 @@ import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.components.TopBarContentHeight
 import com.lilybloom.music.ui.replay.year.BestParts
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import java.io.File
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -170,14 +179,34 @@ internal fun PosterScreen(
     var selected by remember(seed?.videoId, seeds.map { it.videoId }) {
         mutableStateOf(seeds.distinctBy { it.videoId }.take(5).ifEmpty { listOfNotNull(seed) })
     }
-    var design by remember { mutableStateOf(PosterDesign()) }
+    // The imported font selection is shared app-wide: a font selected in
+    // another studio is this poster's imported choice, and picking one
+    // here writes the same selection back. A selected file that is gone
+    // or unreadable falls back to the app face, never to a broken state.
+    var importedFontPath by remember {
+        mutableStateOf(
+            selectedImportedFont(context)
+                ?.takeIf { importedTypeface(it) != null }
+                ?.absolutePath,
+        )
+    }
+    var design by remember {
+        mutableStateOf(
+            PosterDesign(
+                font = if (importedFontPath != null) PosterFont.IMPORTED else PosterFont.APP,
+            ),
+        )
+    }
     var ratio by remember { mutableStateOf(PosterRatio.STORY) }
     var tab by remember { mutableStateOf(PosterTab.PHOTO) }
 
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var person by remember { mutableStateOf<Bitmap?>(null) }
-    var cutoutOn by remember { mutableStateOf(true) }
+    // The photo state machine rests in exactly two states: original
+    // (cut-out off, the picked photo whole) and cut-out (person in
+    // front). It starts original and only a successful cut moves it.
+    var cutoutOn by remember { mutableStateOf(false) }
     var cutting by remember { mutableStateOf(false) }
     var cutoutFailed by remember { mutableStateOf(false) }
     var enhance by remember { mutableStateOf(PosterEnhance.OFF) }
@@ -215,41 +244,67 @@ internal fun PosterScreen(
         }
     }
 
-    // Enhancement is applied to copies, so turning it off restores the photo
-    // exactly as picked.
-    var shownPhoto by remember { mutableStateOf<Bitmap?>(null) }
-    var shownPerson by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(photo, person, enhance, videoInfo) {
-        val sourcePhoto = photo ?: videoInfo?.frame
-        val sourcePerson = person
+    // Enhancement is applied to copies, so turning it off restores the
+    // original photo object exactly as picked. The enhanced copies are
+    // held against the very bitmaps they were made from: while a new
+    // photo is being enhanced the raw original shows, never the previous
+    // photo's enhanced copy left standing in its place.
+    val sourcePhoto = photo ?: videoInfo?.frame
+    var enhancedPhoto by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
+    var enhancedPerson by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
+    LaunchedEffect(sourcePhoto, person, enhance) {
+        if (enhance == PosterEnhance.OFF) return@LaunchedEffect
         val mode = enhance
+        val fromPhoto = sourcePhoto
+        val fromPerson = person
         val enhanced = withContext(Dispatchers.Default) {
-            (sourcePhoto?.let { enhancePhoto(it, mode) }) to
-                (sourcePerson?.let { enhancePhoto(it, mode) })
+            (fromPhoto?.let { it to enhancePhoto(it, mode) }) to
+                (fromPerson?.let { it to enhancePhoto(it, mode) })
         }
-        shownPhoto = enhanced.first
-        shownPerson = enhanced.second
+        enhancedPhoto = enhanced.first
+        enhancedPerson = enhanced.second
+    }
+    val shownPhoto = if (enhance == PosterEnhance.OFF) {
+        sourcePhoto
+    } else {
+        enhancedPhoto?.takeIf { it.first === sourcePhoto }?.second ?: sourcePhoto
+    }
+    val shownPerson = if (enhance == PosterEnhance.OFF) {
+        person
+    } else {
+        enhancedPerson?.takeIf { it.first === person }?.second ?: person
     }
 
+    // One token per media pick: a slow decode or cut-out from a pick the
+    // user has already replaced can never land over the newer photo.
+    var mediaToken by remember { mutableIntStateOf(0) }
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val token = ++mediaToken
         videoUri = null
         videoInfo = null
         photoUri = uri
+        // Rest in the original state from the first frame: the picked
+        // photo whole, until a cut-out actually exists to stand in front.
+        cutoutOn = false
+        person = null
+        personSize = 1f
+        personShift = 0f
         cutoutFailed = false
         cutting = true
         scope.launch {
             val loaded = loadPosterPhoto(context, uri)
+            if (token != mediaToken) return@launch
             photo = loaded
-            person = null
             if (loaded == null) {
                 cutting = false
                 cutoutFailed = true
                 return@launch
             }
             val cut = cutOutPerson(loaded)
+            if (token != mediaToken) return@launch
             person = cut
             cutoutOn = cut != null
             cutoutFailed = cut == null
@@ -260,21 +315,34 @@ internal fun PosterScreen(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val token = ++mediaToken
         photoUri = null
         photo = null
         person = null
+        cutoutOn = false
+        cutting = false
         cutoutFailed = false
         videoUri = uri
-        scope.launch { videoInfo = loadPosterVideo(context, uri) }
+        scope.launch {
+            val info = loadPosterVideo(context, uri)
+            if (token == mediaToken) videoInfo = info
+        }
     }
 
+    var backgroundToken by remember { mutableIntStateOf(0) }
     val backgroundPhotoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val token = ++backgroundToken
         scope.launch {
-            backgroundPhoto = loadPosterPhoto(context, uri)
-            if (backgroundPhoto != null) {
+            // A background photo fills the exported frame, so it is held
+            // near its original resolution, at full colour depth; the
+            // same bitmap backs preview and export.
+            val loaded = loadPosterPhoto(context, uri, MAX_BACKGROUND_PHOTO_SIDE)
+            if (token != backgroundToken) return@launch
+            if (loaded != null) {
+                backgroundPhoto = loaded
                 design = design.copy(background = PosterBackground.PHOTO)
             }
         }
@@ -293,6 +361,7 @@ internal fun PosterScreen(
         cardTransforms = cardTransforms,
         overlayBrightness = videoUri != null,
         watermark = watermark,
+        importedFontPath = importedFontPath,
     )
     // One renderer for the whole editing session, updated in place. Building
     // a new one per recomposition reran palette extraction on every drag
@@ -449,11 +518,32 @@ internal fun PosterScreen(
     // off every scroll in here — the controls, the chip rows, the song
     // picker — stops and clamps exactly at its end.
     val controlsScroll = rememberScrollState()
+    // The preview's travel, known here so the controls can reserve the
+    // same distance at their foot: as the frame shrinks the controls'
+    // viewport grows by exactly that much, and without the reserve the
+    // scroll range would shrink under the finger and clamp the frame
+    // back tall near the end — the preview reading as stuck.
+    val configuration = LocalConfiguration.current
+    val previewHeights = posterPreviewHeights(configuration, ratio)
+    val shrinkReserveDp = (previewHeights.first - previewHeights.second)
+        .coerceAtLeast(0f)
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(contentPadding),
+            .padding(
+                start = contentPadding.calculateLeftPadding(LocalLayoutDirection.current),
+                end = contentPadding.calculateRightPadding(LocalLayoutDirection.current),
+                // The preview's top edge stands level with the back
+                // button: the shell reserves the whole top bar above the
+                // studio, and the button itself sits centred in that bar,
+                // half its own height below the bar's top. Lifting the
+                // studio by the bar's content height puts the frame's
+                // top on the button's top, the floating chrome over it.
+                top = (contentPadding.calculateTopPadding() - TopBarContentHeight)
+                    .coerceAtLeast(0.dp),
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
     ) {
         StickyPosterPreview(
             tab = tab,
@@ -478,17 +568,20 @@ internal fun PosterScreen(
                 if (videoId != null) editingCardId = videoId
             },
             onPreviewScroll = { deltaPx ->
-                scope.launch { controlsScroll.scrollBy(deltaPx) }
+                // Straight into the scroll, in the gesture's own frame:
+                // queuing a coroutine per move let the controls trail
+                // the finger and fight each other for the scroll lock.
+                controlsScroll.dispatchRawDelta(deltaPx)
             },
         )
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(controlsScroll)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             stringResource(R.string.poster_drag_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -520,6 +613,7 @@ internal fun PosterScreen(
                             backgroundBrightness = design.backgroundBrightness,
                             customGradientAngle = design.customGradientAngle,
                             effectIntensity = design.effectIntensity,
+                            font = design.font,
                         )
                         cardTransforms = emptyMap()
                     },
@@ -577,14 +671,22 @@ internal fun PosterScreen(
                     )
                 },
                 onRemoveMedia = {
+                    mediaToken++
                     photoUri = null
                     photo = null
                     person = null
+                    cutoutOn = false
+                    cutting = false
+                    personSize = 1f
+                    personShift = 0f
                     videoUri = null
                     videoInfo = null
                     cutoutFailed = false
                 },
-                onCutoutChange = { cutoutOn = it },
+                // Removing the background is only ever offered from a
+                // cut-out that exists; restoring always returns to the
+                // original photo object, untouched.
+                onCutoutChange = { wanted -> cutoutOn = wanted && person != null },
                 onRestoreBackground = { cutoutOn = false },
                 onEnhanceChange = { enhance = it },
                 onPersonSizeChange = { personSize = it },
@@ -623,6 +725,24 @@ internal fun PosterScreen(
                 editingCardId = editingCardId,
                 cardStyle = design.cardStyle,
                 cardTransforms = cardTransforms,
+                font = design.font,
+                importedFontPath = importedFontPath,
+                onFontChange = { picked, path ->
+                    design = design.copy(font = picked)
+                    if (picked == PosterFont.IMPORTED && path != null) {
+                        importedFontPath = path
+                        selectImportedFont(context, File(path))
+                    }
+                },
+                onImportedFontDeleted = { deletedPath ->
+                    if (importedFontPath == deletedPath) {
+                        importedFontPath = null
+                        selectImportedFont(context, null)
+                        if (design.font == PosterFont.IMPORTED) {
+                            design = design.copy(font = PosterFont.APP)
+                        }
+                    }
+                },
                 onEditingCardChange = { editingCardId = it; activeCardId = it },
                 onCardTransform = { videoId, transform ->
                     cardTransforms = cardTransforms + (videoId to transform)
@@ -659,7 +779,8 @@ internal fun PosterScreen(
                         label = stringResource(R.string.poster_effect_intensity),
                         value = design.effectIntensity,
                         valueRange = 0f..1f,
-                        neutralValue = 0f,
+                        // The settled default stands at the centre, 0%.
+                        neutralValue = 0.7f,
                     ) { design = design.copy(effectIntensity = it) }
                 }
                 SwitchRow(
@@ -739,10 +860,11 @@ internal fun PosterScreen(
             exportProgress = exportProgress,
             onExport = ::runExport,
         )
-        // Just enough air under the last row to clear the navigation
-        // inset the shell already reserved — no reserved band for bars
-        // that are not drawn over the studio.
-        Spacer(Modifier.height(16.dp))
+        // Air under the last row, plus the preview's shrink travel
+        // reserved whole (see above): the export and share rows can
+        // always be scrolled clear of the mini preview, and the scroll
+        // clamps exactly at its end with the frame still shrunk.
+        Spacer(Modifier.height((24f + shrinkReserveDp).dp))
         }
     }
     }
@@ -768,14 +890,32 @@ private fun formatClock(seconds: Float): String {
 }
 
 /**
- * The preview pinned over the controls. It stands tall at the top of the
- * scroll and settles to about a third of the screen once the controls move,
- * still large enough to drag a card in, the way a video editor keeps the
- * frame lifted in sight. The shrink is one-to-one with the scroll itself:
- * the frame gives up exactly the height the controls gain, so nothing jumps,
- * and scrolling back to the top grows it again. The size is set outright
- * rather than left to aspect-ratio constraints, which could hold the frame
- * at its tall size while the controls scrolled under it.
+ * The frame's two heights at [ratio]: large at the top of the scroll,
+ * mini once the controls have moved. The mini height is the lyric video
+ * studio's preview height, so both studios settle to the same frame;
+ * the large height uses the room the top-aligned frame gains. A wide
+ * ratio is already mini at full width and does not travel.
+ */
+private fun posterPreviewHeights(
+    configuration: android.content.res.Configuration,
+    ratio: PosterRatio,
+): Pair<Float, Float> {
+    val screenHeight = configuration.screenHeightDp.toFloat()
+    val availableWidth = (configuration.screenWidthDp - 36).coerceAtLeast(1).toFloat()
+    val heightByWidth = availableWidth * ratio.heightRatio / ratio.widthRatio
+    val expanded = minOf(screenHeight * 0.58f, heightByWidth)
+    val collapsed = minOf(screenHeight * 0.30f, heightByWidth, expanded)
+    return expanded to collapsed
+}
+
+/**
+ * The preview pinned over the controls, the lyric video studio's shape
+ * with the travel the poster needs: it stands large at the top, its top
+ * edge level with the back button, and scrolling the setup below shrinks
+ * it one-to-one to the mini preview stuck at the top, setup roomy under
+ * it; scrolling back to the top grows it again. The size is set outright
+ * rather than left to aspect-ratio constraints, which could hold the
+ * frame at its tall size while the controls scrolled under it.
  */
 @Composable
 private fun StickyPosterPreview(
@@ -796,22 +936,14 @@ private fun StickyPosterPreview(
 ) {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val screenHeight = configuration.screenHeightDp.toFloat()
-    val availableWidth = (configuration.screenWidthDp - 32).coerceAtLeast(1).toFloat()
-    // The tallest the frame can stand at this ratio inside the margins, and
-    // the two heights it travels between: tall at the top of the scroll,
-    // a third of the screen once the controls have moved.
-    val heightByWidth = availableWidth * ratio.heightRatio / ratio.widthRatio
-    val expandedHeight = minOf(screenHeight * 0.52f, heightByWidth)
-    val collapsedHeight = minOf(screenHeight / 3f, heightByWidth)
+    val (expandedHeight, collapsedHeight) = posterPreviewHeights(configuration, ratio)
     val shrinkDistanceDp = (expandedHeight - collapsedHeight).coerceAtLeast(0f)
-    // Read straight from the scroll, quantised to a couple of pixels, so
-    // this wrapper alone recomposes as the controls move and the frame
-    // follows the finger with no animation trailing behind it.
-    val scrollPx = (controlsScroll.value / 2) * 2
+    // Read straight from the scroll so this wrapper alone recomposes as
+    // the controls move and the frame follows the finger with no
+    // animation trailing behind it.
     val shrinkFraction = if (shrinkDistanceDp > 0f) {
         val shrinkDistancePx = with(density) { shrinkDistanceDp.dp.toPx() }
-        (scrollPx / shrinkDistancePx).coerceIn(0f, 1f)
+        (controlsScroll.value / shrinkDistancePx).coerceIn(0f, 1f)
     } else {
         0f
     }
@@ -820,12 +952,7 @@ private fun StickyPosterPreview(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                // Lifted to the very top once shrunk; a little air while tall.
-                top = (8f * (1f - shrinkFraction)).dp,
-            ),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         PosterPreview(
@@ -842,11 +969,13 @@ private fun StickyPosterPreview(
             onActiveCardChange = onActiveCardChange,
             previewWidthDp = previewWidth,
             previewHeightDp = previewHeight,
-            // One thing moves at a time: on the card style tab the photo
-            // is locked and only the cards drag; on the photo tab the
-            // cards are locked and only the photo drags.
-            lockPerson = tab == PosterTab.CARD_STYLE,
-            lockCards = tab == PosterTab.PHOTO,
+            // Strict tab locking, one thing editable at a time: the
+            // photo only on the photo tab, the cards only on the card
+            // style tab, and on every other tab — cards, background,
+            // effects — both are locked in the preview and a finger
+            // there scrolls the setup instead of moving the poster.
+            lockPerson = tab != PosterTab.PHOTO,
+            lockCards = tab != PosterTab.CARD_STYLE,
             onPreviewScroll = onPreviewScroll,
         )
     }
@@ -880,7 +1009,11 @@ private fun PosterPreview(
         val start = withFrameNanos { it }
         while (true) withFrameNanos { elapsedNanos = it - start }
     }
-    val (previewW, previewH) = ratio.size(448)
+    // Held near the size the frame is actually shown at, from the same
+    // held photo the export draws: a small preview bitmap stretched over
+    // the large frame read as soft and banded even when the export was
+    // sharp. The background is cached, so the cost is the cards alone.
+    val (previewW, previewH) = ratio.size(720)
     val previewBitmap = remember(previewW, previewH) {
         Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
     }
@@ -1127,7 +1260,7 @@ private fun PosterPreview(
             drawImage(
                 image = previewBitmap.asImageBitmap(),
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.Medium,
+                filterQuality = FilterQuality.High,
             )
             // The active card's marker, preview only: it never reaches an
             // export. A white outline with corner points, following the
@@ -1187,9 +1320,11 @@ private fun PosterPreview(
                 )
             }
         }
-        if (lockPerson || lockCards) {
-            // The locked side says so on the frame itself, so a drag that
-            // passes through it never reads as the editor ignoring a finger.
+        if (lockPerson && lockCards) {
+            // With both sides locked the frame says so itself, so a drag
+            // that scrolls the setup never reads as the editor ignoring
+            // a finger. On the photo and card style tabs the one
+            // editable side is the tab's own subject and needs no badge.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -1484,6 +1619,10 @@ private fun CardStyleTab(
     editingCardId: String?,
     cardStyle: PosterCardStyle,
     cardTransforms: Map<String, PosterCardTransform>,
+    font: PosterFont,
+    importedFontPath: String?,
+    onFontChange: (PosterFont, String?) -> Unit,
+    onImportedFontDeleted: (String) -> Unit,
     onEditingCardChange: (String) -> Unit,
     onCardTransform: (String, PosterCardTransform) -> Unit,
     onResetAllCards: () -> Unit,
@@ -1561,6 +1700,13 @@ private fun CardStyleTab(
             ),
             selected = transform.style ?: cardStyle,
         ) { update(transform.copy(style = it)) }
+        PosterFontRow(
+            font = font,
+            importedFontPath = importedFontPath,
+            sample = editing.title,
+            onFontChange = onFontChange,
+            onImportedFontDeleted = onImportedFontDeleted,
+        )
         SliderRow(
             label = stringResource(R.string.poster_card_offset_x),
             value = transform.offsetX,
@@ -2163,12 +2309,7 @@ private fun ExportSection(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                val sliderColors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.onSurface,
-                    activeTrackColor = MaterialTheme.colorScheme.onSurface,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-                Slider(
+                PosterIosSlider(
                     value = currentSeconds.coerceIn(0f, songSeconds.coerceAtLeast(1f)),
                     onValueChange = { raw ->
                         val target = raw.roundToInt().toFloat()
@@ -2182,28 +2323,6 @@ private fun ExportSection(
                         if (previewingAudio && target != null) onAudioSeek(target)
                     },
                     valueRange = 0f..songSeconds.coerceAtLeast(1f),
-                    colors = sliderColors,
-                    thumb = {
-                        Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.onSurface)
-                                .border(
-                                    width = 2.dp,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = CircleShape,
-                                ),
-                        )
-                    },
-                    track = { state ->
-                        SliderDefaults.Track(
-                            sliderState = state,
-                            colors = sliderColors,
-                            drawStopIndicator = null,
-                            drawTick = { _, _ -> },
-                        )
-                    },
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2324,6 +2443,354 @@ private fun ExportSection(
             },
             onDismiss = { audioPickerOpen = false },
         )
+    }
+}
+
+/** The label for a built-in face; imported faces carry their file name. */
+private fun posterFontLabelRes(font: PosterFont): Int = when (font) {
+    PosterFont.APP -> R.string.poster_font_app
+    PosterFont.SERIF -> R.string.poster_font_serif
+    PosterFont.SYSTEM_SANS -> R.string.poster_font_system_sans
+    PosterFont.SYSTEM_LIGHT -> R.string.poster_font_system_light
+    PosterFont.SYSTEM_MEDIUM -> R.string.poster_font_system_medium
+    PosterFont.SYSTEM_BLACK -> R.string.poster_font_system_black
+    PosterFont.SYSTEM_SERIF -> R.string.poster_font_system_serif
+    PosterFont.MONO -> R.string.poster_font_mono
+    PosterFont.CONDENSED -> R.string.poster_font_condensed
+    PosterFont.CURSIVE -> R.string.poster_font_cursive
+    PosterFont.CASUAL -> R.string.poster_font_casual
+    PosterFont.IMPORTED -> R.string.poster_font_imported
+}
+
+/** Built-in faces in picker order: the app's own, then the system's. */
+private val POSTER_BUILTIN_FONTS = listOf(
+    PosterFont.APP,
+    PosterFont.SERIF,
+    PosterFont.SYSTEM_SANS,
+    PosterFont.SYSTEM_LIGHT,
+    PosterFont.SYSTEM_MEDIUM,
+    PosterFont.SYSTEM_BLACK,
+    PosterFont.SYSTEM_SERIF,
+    PosterFont.MONO,
+    PosterFont.CONDENSED,
+    PosterFont.CURSIVE,
+    PosterFont.CASUAL,
+)
+
+/**
+ * The card font choice: a row naming the current face, opening the font
+ * popup. The choice is the poster's, shared by every card, and an
+ * imported pick writes the shared selected_font_path selection, so the
+ * same imported face is selected wherever the app offers one. When the
+ * selected imported file is gone the row falls back to naming the app
+ * face, which is what the renderer draws.
+ */
+@Composable
+private fun PosterFontRow(
+    font: PosterFont,
+    importedFontPath: String?,
+    sample: String,
+    onFontChange: (PosterFont, String?) -> Unit,
+    onImportedFontDeleted: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var importedFiles by remember { mutableStateOf(importedFontFiles(context)) }
+    var importing by remember { mutableStateOf(false) }
+
+    val importPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importing = true
+        scope.launch {
+            val imported = importPosterFont(context, uri)
+            importing = false
+            if (imported == null) {
+                Toast.makeText(
+                    context, R.string.poster_font_import_failed, Toast.LENGTH_LONG,
+                ).show()
+            } else {
+                importedFiles = importedFontFiles(context)
+                onFontChange(PosterFont.IMPORTED, imported.absolutePath)
+            }
+        }
+    }
+
+    val importedHeld = importedFontPath?.let { File(it) }?.takeIf { it.isFile }
+    val currentLabel = if (font == PosterFont.IMPORTED && importedHeld != null) {
+        importedHeld.nameWithoutExtension
+    } else {
+        stringResource(posterFontLabelRes(font))
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(16.dp),
+            )
+            .clickable {
+                importedFiles = importedFontFiles(context)
+                query = ""
+                open = true
+            }
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            Icons.Rounded.TextFields,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.poster_font),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                currentLabel,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            Icons.Rounded.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.poster_font),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+
+    if (open) {
+        // The font popup proper: search across app, system and imported
+        // faces, every row previewed in its own face with the song's
+        // title as the sample line, and import, delete and reset held
+        // inside the popup so choosing type never leaves it.
+        IosAlertPopup(onDismiss = { open = false }, widthFraction = 0.9f) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    stringResource(R.string.poster_font),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = {
+                        Text(stringResource(R.string.poster_font_search_hint))
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Search, contentDescription = null)
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val needle = query.trim()
+                val builtins = POSTER_BUILTIN_FONTS.filter { option ->
+                    needle.isBlank() ||
+                        context.getString(posterFontLabelRes(option))
+                            .contains(needle, ignoreCase = true)
+                }
+                val imported = importedFiles.filter { file ->
+                    needle.isBlank() || file.name.contains(needle, ignoreCase = true)
+                }
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    builtins.forEach { option ->
+                        FontChoiceRow(
+                            label = stringResource(posterFontLabelRes(option)),
+                            sample = sample,
+                            typeface = posterTypeface(context, option, null, bold = true),
+                            selected = font == option,
+                            onPick = {
+                                onFontChange(option, null)
+                                open = false
+                            },
+                            onDelete = null,
+                        )
+                    }
+                    imported.forEach { file ->
+                        FontChoiceRow(
+                            label = file.nameWithoutExtension,
+                            sample = sample,
+                            typeface = posterTypeface(
+                                context, PosterFont.IMPORTED, file.absolutePath,
+                                bold = true,
+                            ),
+                            selected = font == PosterFont.IMPORTED &&
+                                importedFontPath == file.absolutePath,
+                            onPick = {
+                                onFontChange(PosterFont.IMPORTED, file.absolutePath)
+                                open = false
+                            },
+                            onDelete = {
+                                val path = file.absolutePath
+                                scope.launch(Dispatchers.IO) { file.delete() }
+                                importedFiles = importedFiles.filterNot {
+                                    it.absolutePath == path
+                                }
+                                onImportedFontDeleted(path)
+                            },
+                        )
+                    }
+                    if (builtins.isEmpty() && imported.isEmpty()) {
+                        Text(
+                            stringResource(R.string.poster_font_no_results),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActionChip(
+                        icon = Icons.Rounded.Download,
+                        label = stringResource(
+                            if (importing) {
+                                R.string.poster_font_importing
+                            } else {
+                                R.string.poster_font_import
+                            },
+                        ),
+                        modifier = Modifier.weight(1f),
+                        enabled = !importing,
+                    ) {
+                        importPicker.launch(arrayOf("*/*"))
+                    }
+                    ActionChip(
+                        icon = Icons.Rounded.RestartAlt,
+                        label = stringResource(R.string.poster_font_reset),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        onFontChange(PosterFont.APP, null)
+                        open = false
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One face in the font popup: the sample line set in the face itself —
+ * the very typeface the renderer will draw the card with — over its
+ * name, the chosen row on the white selected surface with its check,
+ * and a delete affordance on imported faces alone.
+ */
+@Composable
+private fun FontChoiceRow(
+    label: String,
+    sample: String,
+    typeface: Typeface?,
+    selected: Boolean,
+    onPick: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    val fallbackSample = stringResource(R.string.poster_font_preview)
+    val sampleText = sample.ifBlank { fallbackSample }
+    val ink = if (selected) {
+        PosterSelectedForeground
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val inkArgb = ink.toArgb()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) {
+                    PosterSelectedBackground
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                },
+            )
+            .clickable(onClick = onPick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            AndroidView(
+                factory = { ctx ->
+                    TextView(ctx).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        textSize = 19f
+                        includeFontPadding = false
+                    }
+                },
+                update = { view ->
+                    view.text = sampleText
+                    view.setTextColor(inkArgb)
+                    view.typeface = typeface ?: Typeface.DEFAULT_BOLD
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) {
+                    PosterSelectedForeground.copy(alpha = 0.62f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = null,
+                tint = PosterSelectedForeground,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (onDelete != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.poster_font_delete),
+                    tint = if (selected) {
+                        PosterSelectedForeground.copy(alpha = 0.62f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
     }
 }
 
@@ -2625,6 +3092,98 @@ private fun SwitchRow(
 }
 
 /**
+ * The iOS slider model: a thick rounded track, the travelled part in
+ * the foreground colour, and a large white thumb with a soft shadow
+ * riding it, the same in light and dark. A centre mark stands where
+ * the neutral value rests, so minus and plus read off the middle of
+ * the track at a glance. No step ticks, no end-stop dot.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PosterIosSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: (() -> Unit)? = null,
+    centreMark: Boolean = false,
+) {
+    val active = MaterialTheme.colorScheme.onSurface
+    val inactive = MaterialTheme.colorScheme.surfaceVariant
+    val mark = MaterialTheme.colorScheme.onSurfaceVariant
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        valueRange = valueRange,
+        colors = SliderDefaults.colors(
+            thumbColor = Color.White,
+            activeTrackColor = active,
+            inactiveTrackColor = inactive,
+        ),
+        thumb = {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .shadow(3.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(
+                        width = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape,
+                    ),
+            )
+        },
+        track = { state ->
+            val range = state.valueRange
+            val fraction = if (range.endInclusive > range.start) {
+                ((state.value - range.start) / (range.endInclusive - range.start))
+                    .coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp),
+            ) {
+                // The thumb centre travels inset by its radius; the track
+                // is drawn on that same travel so its filled end always
+                // meets the thumb's centre.
+                val inset = 14.dp.toPx()
+                val travel = (size.width - inset * 2f).coerceAtLeast(0f)
+                val trackHeight = 8.dp.toPx()
+                val top = (size.height - trackHeight) / 2f
+                val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+                drawRoundRect(
+                    color = inactive,
+                    topLeft = Offset(inset, top),
+                    size = Size(travel, trackHeight),
+                    cornerRadius = corner,
+                )
+                if (fraction > 0f) {
+                    drawRoundRect(
+                        color = active,
+                        topLeft = Offset(inset, top),
+                        size = Size(travel * fraction, trackHeight),
+                        cornerRadius = corner,
+                    )
+                }
+                if (centreMark) {
+                    val centreX = inset + travel / 2f
+                    drawRoundRect(
+                        color = mark.copy(alpha = 0.55f),
+                        topLeft = Offset(centreX - 1.dp.toPx(), size.height / 2f - 7.dp.toPx()),
+                        size = Size(2.dp.toPx(), 14.dp.toPx()),
+                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                    )
+                }
+            }
+        },
+    )
+}
+
+/**
  * One non-time slider with its signed percent beside the label. The
  * neutral value stands at the middle of the track and reads 0%: left of
  * it reads minus, right of it plus, down to -100% and up to +100% at the
@@ -2680,37 +3239,20 @@ private fun SliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val sliderColors = SliderDefaults.colors(
-            thumbColor = MaterialTheme.colorScheme.onSurface,
-            activeTrackColor = MaterialTheme.colorScheme.onSurface,
-            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-        Slider(
+        PosterIosSlider(
             value = normalised,
-            onValueChange = { onValueChange(fromNormalised(it)) },
+            onValueChange = { raw ->
+                // A gentle catch at the centre, so 0% is a place the
+                // thumb can rest exactly, not a value slid past.
+                val caught = if (neutral > start && kotlin.math.abs(raw) < 0.02f) {
+                    0f
+                } else {
+                    raw
+                }
+                onValueChange(fromNormalised(caught))
+            },
             valueRange = if (neutral <= start) 0f..1f else -1f..1f,
-            colors = sliderColors,
-            thumb = {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface)
-                        .border(
-                            width = 2.dp,
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = CircleShape,
-                        ),
-                )
-            },
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    colors = sliderColors,
-                    drawStopIndicator = null,
-                    drawTick = { _, _ -> },
-                )
-            },
+            centreMark = neutral > start,
         )
     }
 }
