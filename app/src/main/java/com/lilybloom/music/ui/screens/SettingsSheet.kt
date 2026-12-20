@@ -96,6 +96,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -299,6 +302,10 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    // The global lyric font, shared with the player, island and studios.
+    var showLyricsFontPicker by remember { mutableStateOf(false) }
+    var lyricsFontChoice by remember { mutableStateOf(ImportedFonts.refreshChoice(context)) }
+    var lyricsFontPath by remember { mutableStateOf(ImportedFonts.refreshSelected(context)) }
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -1296,6 +1303,45 @@ fun SettingsScreen(
                     subtitle = appFont.description(),
                     value = appFont.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
+                )
+            }
+            val lyricsFontTitle = stringResource(R.string.lyrics_font_title)
+            row(lyricsFontTitle, "lyrics", "font", "typeface", "ttf", "otf", "import") {
+                val lyricsFontLabel = if (
+                    lyricsFontChoice == ImportedFonts.CHOICE_IMPORTED
+                ) {
+                    remember(lyricsFontPath) {
+                        ImportedFonts.list(context)
+                            .firstOrNull { it.path == lyricsFontPath }?.name
+                    } ?: stringResource(R.string.imported_font_title)
+                } else {
+                    val builtIn = BuiltInLyricFonts
+                        .firstOrNull { it.id == lyricsFontChoice }
+                    if (builtIn != null) {
+                        stringResource(builtIn.labelRes)
+                    } else {
+                        stringResource(R.string.lyric_video_font_app)
+                    }
+                }
+                SettingsRow(
+                    icon = SfIcons.Font,
+                    title = lyricsFontTitle,
+                    subtitle = stringResource(R.string.lyrics_font_subtitle),
+                    value = lyricsFontLabel,
+                    onClick = { showLyricsFontPicker = true },
+                )
+            }
+            if (showLyricsFontPicker) {
+                LyricFontPickerPopup(
+                    title = stringResource(R.string.lyrics_font_title),
+                    selectedChoice = lyricsFontChoice,
+                    selectedImportedPath = lyricsFontPath,
+                    onSelect = { choiceId, path ->
+                        ImportedFonts.selectChoice(context, choiceId, path)
+                        lyricsFontChoice = choiceId
+                        lyricsFontPath = path ?: lyricsFontPath
+                    },
+                    onDismiss = { showLyricsFontPicker = false },
                 )
             }
         }

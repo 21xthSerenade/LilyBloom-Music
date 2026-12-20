@@ -2054,4 +2054,22 @@
     <string name="widget_large_description">Karya seni piringan hitam, lirik, dan kontrol pemutaran, besar.</string>
     <string name="ambient_display">Tampilan ambient</string>
     <string name="ambient_display_subtitle">Jam redup, karya seni, dan lirik untuk layar kunci, dibuka dari widget besar.</string>
+    <string name="lyric_video_font_sans_light">Sans ringan</string>
+    <string name="lyric_video_font_sans_medium">Sans medium</string>
+    <string name="lyric_video_font_condensed">Kondensasi</string>
+    <string name="lyric_video_font_condensed_light">Kondensasi ringan</string>
+    <string name="lyric_video_font_mono">Monospace</string>
+    <string name="lyric_video_font_cursive">Kursif</string>
+    <string name="lyric_video_font_casual">Kasual</string>
+    <string name="lyric_video_font_small_caps">Huruf kapital kecil</string>
+    <string name="lyric_video_preview_silent">Audio lagu tidak dapat dimuat untuk pratinjau, jadi pratinjaunya tanpa suara. Video hasil ekspor tetap membawa segmen lagunya.</string>
+    <string name="imported_font_title">Font impor</string>
+    <string name="imported_font_hint">TTF atau OTF milikmu sendiri, dipakai untuk lirik di pemutar, Dynamic Island, video lirik, dan poster.</string>
+    <string name="imported_font_import">Impor berkas font</string>
+    <string name="imported_font_invalid">Berkas itu bukan font TTF atau OTF yang dapat dipakai, jadi tidak ada yang diimpor.</string>
+    <string name="lyrics_font_title">Font lirik</string>
+    <string name="lyrics_font_subtitle">Untuk lirik di pemutar, island, video lirik, dan poster</string>
+    <string name="font_preview_sample">Setiap kata yang kaunyanyikan, kata demi kata</string>
+    <string name="lyric_video_font_system_serif">Serif sistem</string>
+    <string name="font_search_hint">Cari font</string>
 </resources>

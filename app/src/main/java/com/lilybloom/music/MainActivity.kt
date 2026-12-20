@@ -3610,8 +3610,11 @@ private fun LilyBloomApp(
                                 durationMs = pageRoute.durationMs,
                                 positionMs = pageRoute.positionMs,
                                 hazeState = hazeState,
+                                // Aligned under the back button like the
+                                // poster studio, not pushed down by the
+                                // list gap the scrolling pages keep.
                                 contentPadding = PaddingValues(
-                                    top = listPadding.calculateTopPadding(),
+                                    top = topBarHeight() + 4.dp,
                                 ),
                                 onClose = { navigator.pop() },
                             )
@@ -4371,10 +4374,10 @@ private fun LilyBloomApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
-                // No top fade over the poster studio: its preview is
+                // No top fade over the studios: their previews are
                 // pinned at the top and nothing scrolls under the bar, so
                 // the fade only washed over the frame being edited.
-                if (route is AppRoute.Poster) {
+                if (route is AppRoute.Poster || route is AppRoute.LyricVideo) {
                     // Nothing drawn; the preview starts below the bar.
                 } else if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
                     BottomFadeScrim(

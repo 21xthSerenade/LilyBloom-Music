@@ -213,7 +213,7 @@ internal suspend fun exportLyricsVideo(
     }
 
     // Looked up once: for an addon or JioSaavn row it is a YouTube search.
-    val opus = timeline?.let { shareOpusFor(request.song) }?.let { (factory, uri) ->
+    val opus = timeline?.let { lyricSongAudioFor(request.song) }?.let { (factory, uri) ->
         ShareAudio(factory, uri, timeline)
     }
 
@@ -339,19 +339,26 @@ private class RoutingSourceFactory(
 private object SongAudio
 
 /** Where the share video's audio is read from, and which stretches of it. */
-private class ShareAudio(val factory: DataSource.Factory, val uri: Uri, val timeline: ShareTimeline)
+private class ShareAudio(
+    /** Null for a device file, read through the plain chain. */
+    val factory: DataSource.Factory?,
+    val uri: Uri,
+    val timeline: ShareTimeline,
+)
 
 /**
- * The song's YouTube Opus, whatever it is playing from right now.
- *
- * A share is cut from the same rendition every time — the Opus YouTube serves
- * and the player fetches first — rather than from whichever stream playback
- * settled on: Direct Source Stream's addon file, JioSaavn, a lossless upgrade.
- * A YouTube track reads its own; an addon or JioSaavn row (and a file on the
- * device) is matched to its YouTube recording first, the way Automix's analysis
- * is, and has no audio when nothing matches. See [AudioCache.opusShareSource].
+ * Where a song's audio is read from, for the lyric video preview and
+ * the export alike, so the segment heard while editing is the segment
+ * the file carries: a device file directly — the very recording the
+ * lyrics were timed against — and anything else from the YouTube Opus
+ * the player fetches first. An addon or JioSaavn row is matched to its
+ * YouTube recording first, the way Automix's analysis is, and has no
+ * audio when nothing matches. See [AudioCache.opusShareSource]. The
+ * factory is null for a device file, which reads through the plain
+ * chain.
  */
-private suspend fun shareOpusFor(song: Song): Pair<DataSource.Factory, Uri>? {
+internal suspend fun lyricSongAudioFor(song: Song): Pair<DataSource.Factory?, Uri>? {
+    song.localUri?.takeIf { it.isNotBlank() }?.let { return null to Uri.parse(it) }
     val id = youTubeIdOf(song) ?: return null
     return AudioCache.opusShareSource(id)
 }
@@ -443,7 +450,8 @@ private suspend fun transform(
                 .build()
         }
         sequences += EditedMediaItemSequence.Builder(pieces).build()
-        songFactory = DefaultMediaSourceFactory(audio.factory)
+        songFactory = audio.factory?.let { DefaultMediaSourceFactory(it) }
+            ?: DefaultMediaSourceFactory(context)
     }
     // The card goes on over the whole composition, so its clock is the
     // video's own — the same however many times the cover has looped.

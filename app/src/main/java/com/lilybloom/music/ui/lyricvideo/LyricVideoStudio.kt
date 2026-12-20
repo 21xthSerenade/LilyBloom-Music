@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +33,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -44,6 +44,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +75,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.components.IosAlertPopup
+import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.player.LyricsShareRequest
@@ -130,6 +135,13 @@ internal fun LyricVideoStudio(
     initialSelected: Set<Int>? = null,
     /** The sleeve, where the caller already loaded it behind the popup. */
     initialCover: Bitmap? = null,
+    /**
+     * Whether the preview's song segment starts on its own. The route
+     * pauses the playing track for the visit, so it does; the sheet over
+     * the player leaves the first play to the listener, whose track is
+     * still sounding underneath.
+     */
+    autoPlayAudio: Boolean = true,
     coverPreloaded: Boolean = false,
     onFirstFrameReady: () -> Unit = {},
 ) {
@@ -151,7 +163,16 @@ internal fun LyricVideoStudio(
     val chosenLines = remember(sungLines, selected) {
         sungLines.filterIndexed { index, _ -> index in selected }
     }
-    var options by remember(request) { mutableStateOf(LyricVideoOptions()) }
+    // The studio opens in the global lyric font; its own dropdown can
+    // then override it for this video without rewriting the global one.
+    var options by remember(request) {
+        mutableStateOf(
+            LyricVideoOptions(
+                font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
+                importedFontPath = ImportedFonts.refreshSelected(context),
+            ),
+        )
+    }
     var tab by remember(request) { mutableStateOf(LyricVideoTab.LYRICS) }
     // The passage at the length asked for: trimmed, held, or as sung. The
     // preview, the painter's progress and the exporter all run on this
@@ -275,24 +296,53 @@ internal fun LyricVideoStudio(
         }
     }
 
+    // The setup scrolls under a preview that starts large and normal at
+    // the top, aligned under the back button, and settles into a mini
+    // preview stuck to the top as the choices move, so the frame being
+    // changed never leaves sight and the setup gets the room the frame
+    // gives up. The shrink is one-to-one with the scroll, the poster
+    // studio's own pattern; the size is set outright in both dimensions
+    // from the ratio, never left to aspect constraints that could squash
+    // a wide frame into the tall one's box.
+    val setupScroll = rememberScrollState()
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val screenHeightDp = configuration.screenHeightDp.toFloat()
+    val availableWidthDp = (configuration.screenWidthDp - 32).coerceAtLeast(1).toFloat()
+    val heightByWidthDp = availableWidthDp * options.ratio.heightParts / options.ratio.widthParts
+    val expandedHeightDp = minOf(screenHeightDp * 0.48f, heightByWidthDp)
+    val collapsedHeightDp = minOf(screenHeightDp * 0.24f, heightByWidthDp)
+    val shrinkDistanceDp = (expandedHeightDp - collapsedHeightDp).coerceAtLeast(0f)
+    val shrinkFraction = if (shrinkDistanceDp > 0f) {
+        val shrinkDistancePx = with(density) { shrinkDistanceDp.dp.toPx() }
+        ((setupScroll.value / 2) * 2 / shrinkDistancePx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val previewHeightDp = expandedHeightDp - shrinkDistanceDp * shrinkFraction
+    val previewWidthDp = previewHeightDp * options.ratio.widthParts / options.ratio.heightParts
+
     Column(modifier = modifier.fillMaxSize()) {
-        // Live preview on the song's clock, held at the top while the
-        // choices scroll under it.
-        val ratio = options.ratio.widthParts.toFloat() / options.ratio.heightParts
-        val preview = Modifier
-            .fillMaxWidth(0.92f)
-            .wrapContentWidth()
-            .height((LocalConfiguration.current.screenHeightDp * 0.30f).dp)
-            .aspectRatio(ratio, matchHeightConstraintsFirst = true)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
         Box(
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = (6f * (1f - shrinkFraction)).dp,
+                ),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            val preview = Modifier
+                .size(previewWidthDp.dp, previewHeightDp.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             val currentPainter = painter
             when {
-                chosenLines.isEmpty() -> Box(modifier = preview, contentAlignment = Alignment.Center) {
+                chosenLines.isEmpty() -> Box(
+                    modifier = preview,
+                    contentAlignment = Alignment.Center,
+                ) {
                     Note(stringResource(R.string.lyric_video_pick_one))
                 }
                 painterFailed -> Box(modifier = preview, contentAlignment = Alignment.Center) {
@@ -309,20 +359,57 @@ internal fun LyricVideoStudio(
                         }
                     }
                 }
-                currentPainter == null -> Box(modifier = preview, contentAlignment = Alignment.Center) {
+                currentPainter == null -> Box(
+                    modifier = preview,
+                    contentAlignment = Alignment.Center,
+                ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(26.dp),
                         strokeWidth = 2.5.dp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                else -> LyricVideoPreview(currentPainter, timeline?.durationMs, timeline, preview)
+                else -> LyricVideoPreview(
+                    painter = currentPainter,
+                    song = request.song,
+                    timeline = timeline,
+                    autoPlayAudio = autoPlayAudio,
+                    frameModifier = preview,
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val tabs = listOf(
+                LyricVideoTab.LYRICS to R.string.lyric_video_tab_lyrics,
+                LyricVideoTab.CARD_STYLE to R.string.poster_tab_card_style,
+                LyricVideoTab.BACKGROUND to R.string.poster_tab_background,
+                LyricVideoTab.EFFECTS to R.string.poster_tab_effects,
+                LyricVideoTab.EXPORT to R.string.lyric_video_tab_export,
+            )
+            tabs.forEach { (option, label) ->
+                TabChip(
+                    label = stringResource(label),
+                    selected = tab == option,
+                ) {
+                    haptics.play(Haptic.Tap)
+                    tab = option
+                }
             }
         }
 
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(setupScroll)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Spacer(Modifier.height(2.dp))
             SegmentedControl(
@@ -340,39 +427,6 @@ internal fun LyricVideoStudio(
             if (silent) {
                 Note(stringResource(R.string.lyric_video_silent_note))
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val tabs = listOf(
-                    LyricVideoTab.LYRICS to R.string.lyric_video_tab_lyrics,
-                    LyricVideoTab.CARD_STYLE to R.string.poster_tab_card_style,
-                    LyricVideoTab.BACKGROUND to R.string.poster_tab_background,
-                    LyricVideoTab.EFFECTS to R.string.poster_tab_effects,
-                    LyricVideoTab.EXPORT to R.string.lyric_video_tab_export,
-                )
-                tabs.forEach { (option, label) ->
-                    TabChip(
-                        label = stringResource(label),
-                        selected = tab == option,
-                    ) {
-                        haptics.play(Haptic.Tap)
-                        tab = option
-                    }
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Spacer(Modifier.height(2.dp))
             when (tab) {
                 LyricVideoTab.LYRICS -> {
                     Text(
@@ -517,16 +571,11 @@ internal fun LyricVideoStudio(
                         },
                     )
                     SectionLabel(stringResource(R.string.lyric_video_font))
-                    SegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.lyric_video_font_app),
-                            stringResource(R.string.lyric_video_font_serif),
-                            stringResource(R.string.lyric_video_font_system),
-                        ),
-                        selectedIndex = options.font.ordinal,
-                        onSelect = {
+                    FontPickerRow(
+                        options = options,
+                        onSelect = { font, path ->
                             haptics.play(Haptic.Tap)
-                            options = options.copy(font = LyricVideoFont.entries[it])
+                            options = options.copy(font = font, importedFontPath = path)
                             saved = false
                         },
                     )
@@ -868,42 +917,114 @@ internal fun LyricVideoStudio(
 }
 
 /**
- * The preview loop: the painter drawn every frame at the moment of the song
- * the loop has reached, resting a beat on the finished verse before it
- * starts again, with a seek slider and running timer under the frame.
- * Dragging the slider shows the frame at the dragged moment at once and
- * the loop carries on from there on release. A still frame, with no
- * slider, when the lines carry no timing to follow.
+ * The preview loop, on the song's own clock: the segment the export
+ * will cut plays under the frame, the seek slider and timer follow it,
+ * and dragging the slider seeks the song itself, the frame showing the
+ * dragged moment at once and playback carrying on from there. Changing
+ * the picked lines hands this a new timeline and the segment is re-cut
+ * from its new start; an empty pick never reaches here, so no selection
+ * is no song audio. At the end the finished verse rests a beat, then
+ * the segment starts again.
+ *
+ * Where the song's audio cannot be had, the same loop runs on a silent
+ * clock and says so under the timer, rather than pretending. Unsynced
+ * lines have no segment to play: a still frame, no slider.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun LyricVideoPreview(
     painter: LyricVideoPainter,
-    durationMs: Long?,
+    song: com.lilybloom.music.data.model.Song,
     timeline: com.lilybloom.music.ui.player.ShareTimeline?,
-    modifier: Modifier,
+    autoPlayAudio: Boolean,
+    frameModifier: Modifier,
 ) {
-    if (timeline == null || durationMs == null) {
+    val context = LocalContext.current
+    if (timeline == null) {
         val still = remember(painter) { painter.render(null, null) }
-        Image(bitmap = still.asImageBitmap(), contentDescription = null, modifier = modifier)
+        Image(bitmap = still.asImageBitmap(), contentDescription = null, modifier = frameModifier)
         return
     }
-    val lengthMs = durationMs.coerceAtLeast(1L)
-    // The loop's clock: an anchor moment in the video and the frame it was
-    // anchored on. A seek moves the anchor; the loop runs on from there.
-    // Keyed on the timeline alone, so changing an option (which rebuilds
-    // the painter) never sends the preview back to the start mid-drag.
-    var anchorMs by remember(timeline) { mutableLongStateOf(0L) }
+    val lengthMs = timeline.durationMs.coerceAtLeast(1L)
+    val audio = remember(song.videoId) { LyricVideoAudio(context) }
+    var playing by remember(song.videoId) { mutableStateOf(autoPlayAudio) }
     var positionMs by remember(timeline) { mutableLongStateOf(0L) }
     var dragMs by remember(timeline) { mutableStateOf<Long?>(null) }
-    LaunchedEffect(timeline, anchorMs) {
-        val startFrame = withFrameNanos { it }
-        val cycleMs = lengthMs + PREVIEW_REST_MS
+    var audioReady by remember(timeline) { mutableStateOf(false) }
+    var audioUnavailable by remember(timeline) { mutableStateOf(false) }
+    var resting by remember(timeline) { mutableStateOf(false) }
+    val playingNow by rememberUpdatedState(playing)
+
+    DisposableEffect(audio) {
+        onDispose { audio.release() }
+    }
+    // A new timeline is a new segment: load it from its start and play
+    // it if the preview was playing, so the heard start and end always
+    // match the picked lines. The old segment never sounds past this.
+    LaunchedEffect(timeline) {
+        positionMs = 0L
+        dragMs = null
+        resting = false
+        audioReady = false
+        audioUnavailable = false
+        audio.onEnded = { resting = true }
+        audio.onUnavailable = {
+            audioReady = false
+            audioUnavailable = true
+        }
+        val loaded = audio.load(song, timeline, fromOutputMs = 0L, play = playingNow)
+        audioReady = loaded
+        audioUnavailable = !loaded
+    }
+    // The clock: the audio's position while it plays, a silent frame
+    // clock only where the audio could not be had. The rest at the end
+    // holds the finished verse at the total, then loops to the start.
+    LaunchedEffect(timeline) {
+        var silentAnchorMs = 0L
+        var silentAnchorFrame = withFrameNanos { it }
+        var restStartFrame: Long? = null
         while (true) {
             withFrameNanos { frame ->
-                val elapsed = anchorMs + (frame - startFrame) / 1_000_000L
-                // The rest at the end holds the finished verse: the
-                // thumb and timer sit at the total until the loop wraps.
-                positionMs = (elapsed % cycleMs).coerceAtMost(lengthMs)
+                when {
+                    resting -> {
+                        positionMs = lengthMs
+                        val since = restStartFrame ?: frame.also { restStartFrame = it }
+                        if ((frame - since) / 1_000_000L >= PREVIEW_REST_MS) {
+                            restStartFrame = null
+                            resting = false
+                            positionMs = 0L
+                            silentAnchorMs = 0L
+                            silentAnchorFrame = frame
+                            if (audioReady) {
+                                audio.seekToOutput(0L)
+                                if (playingNow) audio.play()
+                            }
+                        }
+                    }
+                    !playingNow || (!audioReady && !audioUnavailable) -> {
+                        // Paused, or the segment is still loading: hold
+                        // the frame where it is rather than running a
+                        // silent clock the audio would then jump back.
+                        silentAnchorMs = positionMs
+                        silentAnchorFrame = frame
+                    }
+                    audioReady -> {
+                        val at = audio.outputPositionMs()
+                        positionMs = at.coerceIn(0L, lengthMs)
+                        silentAnchorMs = positionMs
+                        silentAnchorFrame = frame
+                        if (at >= lengthMs) resting = true
+                    }
+                    else -> {
+                        val elapsed = silentAnchorMs + (frame - silentAnchorFrame) / 1_000_000L
+                        if (elapsed >= lengthMs) {
+                            positionMs = lengthMs
+                            resting = true
+                        } else {
+                            positionMs = elapsed
+                        }
+                    }
+                }
             }
         }
     }
@@ -912,7 +1033,7 @@ private fun LyricVideoPreview(
         Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(modifier) {
+        Canvas(frameModifier) {
             val at = timeline.trackMsAt(shownMs * 1000L)
             painter.render(at, previewBitmap)
             drawImage(
@@ -922,31 +1043,76 @@ private fun LyricVideoPreview(
             )
         }
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         ) {
-            Slider(
-                value = shownMs.toFloat(),
-                onValueChange = { raw ->
-                    // Land on the nearest tenth of a second; the frame
-                    // above already renders the dragged moment.
-                    dragMs = (raw / 100f).roundToInt() * 100L
-                },
-                onValueChangeFinished = {
-                    dragMs?.let {
-                        anchorMs = it
-                        positionMs = it
-                    }
-                    dragMs = null
-                },
-                valueRange = 0f..lengthMs.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.onSurface,
-                    activeTrackColor = MaterialTheme.colorScheme.onSurface,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        )
+                        .clickable(role = Role.Button) {
+                            if (playing) {
+                                playing = false
+                                audio.pause()
+                            } else {
+                                if (resting || positionMs >= lengthMs) {
+                                    resting = false
+                                    positionMs = 0L
+                                    if (audioReady) audio.seekToOutput(0L)
+                                }
+                                playing = true
+                                if (audioReady) audio.play()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (playing) {
+                            Icons.Rounded.Pause
+                        } else {
+                            Icons.Rounded.PlayArrow
+                        },
+                        contentDescription = stringResource(
+                            if (playing) R.string.pause else R.string.play,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Slider(
+                    value = shownMs.toFloat(),
+                    onValueChange = { raw ->
+                        dragMs = (raw / 100f).roundToInt() * 100L
+                    },
+                    onValueChangeFinished = {
+                        dragMs?.let { target ->
+                            resting = false
+                            positionMs = target.coerceIn(0L, lengthMs)
+                            if (audioReady) {
+                                audio.seekToOutput(positionMs)
+                                if (playing) audio.play() else audio.pause()
+                            }
+                        }
+                        dragMs = null
+                    },
+                    valueRange = 0f..lengthMs.toFloat(),
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.onSurface,
+                        activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -959,7 +1125,8 @@ private fun LyricVideoPreview(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 // The stretch of the song itself the video carries, in
-                // song time, beside the elapsed timer.
+                // song time, beside the elapsed timer. It moves with the
+                // picked lines, because the timeline does.
                 val segmentStart = timeline.segments.firstOrNull()?.first
                 val segmentEnd = timeline.segments.lastOrNull()?.second
                 if (segmentStart != null && segmentEnd != null) {
@@ -976,7 +1143,80 @@ private fun LyricVideoPreview(
                     )
                 }
             }
+            if (audioUnavailable) {
+                Note(stringResource(R.string.lyric_video_preview_silent))
+            }
         }
+    }
+}
+
+/**
+ * This mode's font dropdown: the current face named on a row, opening
+ * the shared elegant popup — search, built-in and system faces with a
+ * lyric preview in each, imported files, and import right in the popup.
+ * The pick is this video's own; the global Settings font is untouched,
+ * except that an imported file joins the shared store for every mode.
+ */
+@Composable
+private fun FontPickerRow(
+    options: LyricVideoOptions,
+    onSelect: (LyricVideoFont, String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    var open by remember { mutableStateOf(false) }
+    val label = if (options.font == LyricVideoFont.IMPORTED) {
+        remember(options.importedFontPath) {
+            ImportedFonts.list(context)
+                .firstOrNull { it.path == options.importedFontPath }?.name
+        } ?: stringResource(R.string.imported_font_title)
+    } else {
+        val builtIn = BuiltInLyricFonts.firstOrNull { it.id == options.font.catalogId }
+        if (builtIn != null) {
+            stringResource(builtIn.labelRes)
+        } else {
+            stringResource(R.string.lyric_video_font_app)
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .clickable(role = Role.Button) {
+                haptics.play(Haptic.Tap)
+                open = true
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.lyric_video_font),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    if (open) {
+        LyricFontPickerPopup(
+            title = stringResource(R.string.lyric_video_font),
+            selectedChoice = options.font.catalogId,
+            selectedImportedPath = options.importedFontPath,
+            onSelect = { choiceId, path ->
+                onSelect(lyricVideoFontForCatalogId(choiceId), path)
+            },
+            onDismiss = { open = false },
+        )
     }
 }
 

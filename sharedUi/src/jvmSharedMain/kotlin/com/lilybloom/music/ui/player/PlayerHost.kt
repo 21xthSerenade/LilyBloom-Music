@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.listentogether.PartyMember
@@ -34,6 +35,14 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface PlayerHost {
     val settings: PlayerSettingsSource
+
+    /**
+     * The global lyric font the listener chose, or null where the
+     * player's own typography stands. Re-read as it changes, so a font
+     * picked in Settings or a studio is the font the next line is set in.
+     */
+    @Composable
+    fun rememberLyricsFontFamily(): FontFamily? = null
 
     /** Optional in-process feed; platforms without AutoMix leave it absent. */
     val autoMixVisualState: StateFlow<AutoMixVisualState?>? get() = null

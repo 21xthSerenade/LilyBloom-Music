@@ -84,6 +84,9 @@ internal fun LyricVideoScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    // Back closes the studio, loading popup and all, the same step the
+    // top bar's back button takes; the preview's audio stops with it.
+    BackHandler(onBack = onClose)
     var attempt by remember(song.videoId) { mutableIntStateOf(0) }
     var load by remember(song.videoId) { mutableStateOf<LyricVideoLoad?>(null) }
     var cover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
@@ -207,6 +210,9 @@ internal fun LyricVideoSheet(
             LyricVideoStudio(
                 request = request,
                 initialSelected = initialSelected,
+                // The track is still sounding under the player sheet, so
+                // the segment waits for its play button here.
+                autoPlayAudio = false,
                 onFirstFrameReady = { studioReady = true },
                 modifier = Modifier.weight(1f),
             )

@@ -2386,11 +2386,16 @@ internal fun LyricsPanel(
                 }
             } else {
                 val alignEnd = duet && line.alignment == LyricAlignment.End
+                // The global lyric font, where the listener chose one;
+                // Arabic-script lines still take Vazirmatn in PanelVoice.
+                val lyricsFont = PlayerPlatform.host.rememberLyricsFontFamily()
                 val style = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
                         fontSize = 34.sp,
                         lineHeight = 41.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        fontFamily = lyricsFont
+                            ?: MaterialTheme.typography.headlineLarge.fontFamily,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
@@ -2398,6 +2403,8 @@ internal fun LyricsPanel(
                         fontSize = 30.sp,
                         lineHeight = 38.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        fontFamily = lyricsFont
+                            ?: MaterialTheme.typography.headlineMedium.fontFamily,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 }
@@ -3043,7 +3050,9 @@ private fun CurrentLyricLine(
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
+    val lyricsFont = PlayerPlatform.host.rememberLyricsFontFamily()
     val stripStyle = MaterialTheme.typography.titleMedium.copy(
+        fontFamily = lyricsFont ?: MaterialTheme.typography.titleMedium.fontFamily,
         lineHeight = STRIP_LINE_HEIGHT,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,
