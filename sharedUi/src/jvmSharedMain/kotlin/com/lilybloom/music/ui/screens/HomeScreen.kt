@@ -1244,9 +1244,12 @@ fun VideoShelfCard(
                 .background(placeholderColor),
         ) {
             AsyncImage(
-                // Video stills are not resizable googleusercontent art; the
-                // largest the row listed is already about card size.
-                model = item.thumbnailUrl,
+                // Through the artwork ladder: a video still's listed copy
+                // is the 480px hqdefault, drawn here near full width, and
+                // upscaling it is what made these cards read soft beside
+                // the sharp song covers. Card size asks for the large
+                // rendition, with the usual fallback where none exists.
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

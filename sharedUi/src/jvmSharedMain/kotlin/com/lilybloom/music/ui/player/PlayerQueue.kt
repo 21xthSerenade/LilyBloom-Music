@@ -1548,7 +1548,7 @@ private fun InlineQueueRow(
             handle()
         }
         AsyncImage(
-            model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else rememberRemoteArtworkUrl(song),
+            model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

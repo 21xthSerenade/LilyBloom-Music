@@ -23,6 +23,17 @@
         android:contentDescription="@string/widget_artwork"
         android:scaleType="fitXY" />
 
+    <!-- The vinyl disc, only when this instance's style asks for it. -->
+    <ImageView
+        android:id="@+id/widget_vinyl"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="4dp"
+        android:contentDescription="@string/vinyl_artwork"
+        android:src="@drawable/widget_vinyl_placeholder"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/widget_band"
         android:layout_width="match_parent"
@@ -115,6 +126,27 @@
             android:contentDescription="@string/widget_next"
             android:padding="10dp"
             android:src="@drawable/ic_widget_next" />
+
+        <!-- Shuffle is opt-in here; ambient ships on, as on the large
+             widget, and either can be removed per instance. -->
+        <ImageView
+            android:id="@+id/widget_shuffle"
+            android:layout_width="@dimen/widget_button_wide"
+            android:layout_height="@dimen/widget_button_wide"
+            android:background="@drawable/widget_transport_button"
+            android:contentDescription="@string/shuffle_off"
+            android:padding="11dp"
+            android:src="@drawable/ic_widget_shuffle"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/widget_ambient"
+            android:layout_width="@dimen/widget_button_wide"
+            android:layout_height="@dimen/widget_button_wide"
+            android:background="@drawable/widget_transport_button"
+            android:contentDescription="@string/always_on"
+            android:padding="11dp"
+            android:src="@drawable/ic_widget_ambient" />
     </LinearLayout>
 
     <ProgressBar

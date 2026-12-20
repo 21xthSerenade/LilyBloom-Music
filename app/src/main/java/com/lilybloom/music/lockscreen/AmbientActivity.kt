@@ -20,10 +20,12 @@ import android.widget.TextView
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Precision
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
-import com.lilybloom.music.data.model.CARD_ART_PX
+import com.lilybloom.music.data.ArtworkSharpen
+import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.widget.MediaWidgetActions
 import com.lilybloom.music.widget.MediaWidgetSnapshot
@@ -72,6 +74,7 @@ class AmbientActivity : Activity() {
 
     private lateinit var column: LinearLayout
     private lateinit var clock: TextView
+    private lateinit var date: TextView
     private lateinit var artwork: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
@@ -87,7 +90,11 @@ class AmbientActivity : Activity() {
     private var driftStep: Int = 0
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        refresh()
+        // The listener runs on whichever thread published the snapshot —
+        // the playback service's, not the main thread — and refresh()
+        // touches views. Post it, or the screen can die on the first
+        // track change instead of following it.
+        handler.post { if (!isFinishing && !isDestroyed) refresh() }
     }
 
     private val ticker = object : Runnable {
@@ -108,6 +115,21 @@ class AmbientActivity : Activity() {
         // listener had.
         window.attributes = window.attributes.apply { screenBrightness = BRIGHTNESS }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Over the lock screen, and waking the panel when opened from a
+        // widget tap on a sleeping phone. The manifest carries
+        // showWhenLocked; these are the same ask made at runtime, which
+        // some OEM lock screens honour where the attribute alone does
+        // not. No keyguard dismissal: leaving returns to the lock.
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        }
         setContentView(buildLayout())
         MediaWidgetSnapshot.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         refresh()
@@ -142,6 +164,16 @@ class AmbientActivity : Activity() {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             gravity = Gravity.CENTER
             includeFontPadding = false
+        }
+        date = TextView(this).apply {
+            setTextColor(0x8CFFFFFF.toInt())
+            textSize = 14f
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
         }
         artwork = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(ART_DP), dp(ART_DP)).apply {
@@ -231,6 +263,7 @@ class AmbientActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(36), dp(36), dp(36), dp(36))
             addView(clock)
+            addView(date)
             addView(artwork)
             addView(title)
             addView(artist)
@@ -240,6 +273,19 @@ class AmbientActivity : Activity() {
             addView(transport)
         }
 
+        val close = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_island_close)
+            setBackgroundResource(R.drawable.widget_transport_button)
+            contentDescription = getString(R.string.cancel)
+            val size = dp(48)
+            layoutParams = FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(20)
+                marginEnd = dp(16)
+            }
+            val pad = dp(14)
+            setPadding(pad, pad, pad, pad)
+            setOnClickListener { finish() }
+        }
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(
@@ -249,9 +295,14 @@ class AmbientActivity : Activity() {
                     FrameLayout.LayoutParams.MATCH_PARENT,
                 ),
             )
+            addView(close)
             // A tap anywhere that is not a button leaves. On a lock screen
-            // that is the whole gesture vocabulary worth having.
+            // that is the whole gesture vocabulary worth having. The
+            // column gets the listener too: it covers the whole frame,
+            // and on some OEM builds its children swallow the tap before
+            // the frame ever sees it.
             setOnClickListener { finish() }
+            column.setOnClickListener { finish() }
         }
     }
 
@@ -308,10 +359,13 @@ class AmbientActivity : Activity() {
     }
 
     /**
-     * The cover at the size it is drawn: [ART_DP] on screen, asked for on
-     * the app's existing artwork ladder ([CARD_ART_PX] covers it at any
-     * density) so this shares the disk-cache entry the cards already
-     * filled instead of fetching an ambient-sized copy of its own.
+     * The cover at the size it is drawn: [ART_DP] on screen is past
+     * 500px on a 3× panel, so it is asked for on the notification rung
+     * ([NOTIFICATION_ART_PX]) — the copy the media session already
+     * fetched for the lock screen this sits over, shared from the same
+     * disk-cache entry instead of an ambient-sized fetch of its own.
+     * The card rung it used before was upscaled on exactly the phones
+     * with the sharpest panels and read soft.
      */
     private fun loadArtwork(url: String?) {
         if (url == artworkKey) return
@@ -324,8 +378,9 @@ class AmbientActivity : Activity() {
         artwork.visibility = View.VISIBLE
         scope.launch {
             val request = ImageRequest.Builder(this@AmbientActivity)
-                .data(url.artworkAt(CARD_ART_PX) ?: url)
-                .size(CARD_ART_PX)
+                .data(url.artworkAt(NOTIFICATION_ART_PX) ?: url)
+                .size(NOTIFICATION_ART_PX)
+                .precision(Precision.EXACT)
                 .allowHardware(false)
                 .build()
             val result = withContext(Dispatchers.IO) {
@@ -335,13 +390,29 @@ class AmbientActivity : Activity() {
             // cover of the one now playing.
             if (artworkKey != url) return@launch
             val bitmap = (result as? SuccessResult)?.image?.toBitmap()
-            if (bitmap != null) artwork.setImageBitmap(bitmap)
+            if (bitmap != null) {
+                // A small embedded cover upscaled to the drawn size gets
+                // its edge contrast back; a full-size one is left alone.
+                val drawnPx = (ART_DP * resources.displayMetrics.density).toInt()
+                artwork.setImageBitmap(
+                    if (bitmap.width < drawnPx || bitmap.height < drawnPx) {
+                        ArtworkSharpen.sharpen(bitmap)
+                    } else {
+                        bitmap
+                    },
+                )
+            }
         }
     }
 
     private fun tick() {
         if (!::clock.isInitialized) return
-        clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val nowDate = Date()
+        clock.text = SimpleDateFormat(
+            if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm",
+            Locale.getDefault(),
+        ).format(nowDate)
+        date.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(nowDate)
         val now = SystemClock.elapsedRealtime()
         progress.progress = snapshot.progressAt(now)
         times.text = if (snapshot.durationMs > 0L) {
@@ -370,8 +441,13 @@ class AmbientActivity : Activity() {
     }
 
     private companion object {
-        /** Window brightness while ambient is up: readable, barely lit. */
-        const val BRIGHTNESS = 0.04f
+        /**
+         * Window brightness while ambient is up: readable, barely lit.
+         * Was 0.04, which on several panels is below the visible floor
+         * outside a dark room — the screen opened and read as not having
+         * opened at all. A tenth is still AMOLED-dim and actually seen.
+         */
+        const val BRIGHTNESS = 0.10f
 
         /** The cover's drawn size. Small on purpose: this is a clock that plays music. */
         const val ART_DP = 168

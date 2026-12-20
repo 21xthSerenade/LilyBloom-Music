@@ -173,6 +173,17 @@
                         android:contentDescription="@string/shuffle_off"
                         android:padding="8dp"
                         android:src="@drawable/ic_widget_shuffle" />
+
+                    <!-- Opt-in from the configuration screen; gone by default. -->
+                    <ImageView
+                        android:id="@+id/widget_ambient"
+                        android:layout_width="@dimen/widget_button_pill"
+                        android:layout_height="@dimen/widget_button_pill"
+                        android:background="@drawable/widget_transport_button"
+                        android:contentDescription="@string/always_on"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_widget_ambient"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

@@ -1959,6 +1959,12 @@
     <string name="identify_song_searching">Searching for the song…</string>
     <string name="widget_large_label">Now playing 4×4</string>
     <string name="widget_large_description">Vinyl artwork, lyrics and playback controls, large.</string>
+    <string name="widget_config_style">Style</string>
+    <string name="widget_config_minimal">Minimal</string>
+    <string name="widget_config_size">Size</string>
+    <string name="widget_config_compact">Compact</string>
+    <string name="widget_config_wide">Wide</string>
+    <string name="widget_config_large">Large</string>
     <string name="ambient_display">Ambient display</string>
-    <string name="ambient_display_subtitle">A dim clock, artwork and lyrics for the lock screen, opened from the large widget.</string>
+    <string name="ambient_display_subtitle">A dim clock, artwork and lyrics for the lock screen, opened from a widget.</string>
 </resources>

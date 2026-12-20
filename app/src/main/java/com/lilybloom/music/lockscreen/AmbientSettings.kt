@@ -11,6 +11,7 @@ import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.screens.SettingsGroup
 import com.lilybloom.music.ui.screens.SettingsRow
+import com.lilybloom.music.widget.MediaWidget
 
 /** Ambient display switch on the Appearance page, beside Dynamic Island. */
 @Composable
@@ -26,10 +27,21 @@ internal fun AmbientSettingsSection() {
             trailing = {
                 IosSwitch(
                     checked = enabled,
-                    onCheckedChange = { AmbientPreferences.setEnabled(context, it) },
+                    onCheckedChange = { setAmbient(context, it) },
                 )
             },
-            onClick = { AmbientPreferences.setEnabled(context, !enabled) },
+            onClick = { setAmbient(context, !enabled) },
         )
     }
+}
+
+/**
+ * The switch and the widgets move together. Without the refresh the
+ * ambient button kept whatever visibility it last drew until the next
+ * track change, so switching ambient on appeared to do nothing — the
+ * button simply was not there to tap.
+ */
+private fun setAmbient(context: android.content.Context, value: Boolean) {
+    AmbientPreferences.setEnabled(context, value)
+    MediaWidget.refresh(context)
 }

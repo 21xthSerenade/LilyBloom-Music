@@ -88,6 +88,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastArt.remove(id)
             lastVinyl.remove(id)
             lastLayout.remove(id)
+            MediaWidgetConfig.delete(context, id)
         }
     }
 
@@ -244,16 +245,28 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackWidthDp: Int,
             fallbackHeightDp: Int,
         ) {
-            val size = measure(context, manager, id, fallbackWidthDp, fallbackHeightDp)
+            val config = MediaWidgetConfig.load(context, id)
+            val size = measure(context, manager, id, fallbackWidthDp, fallbackHeightDp, config)
             lastLayout[id] = size.layout
-            val cached = MediaWidgetArt.peek(key, size.widthPx, size.heightPx, size.bandPx, size.darkMode)
+            val minimal = config.style == WidgetStyle.MINIMAL
+            val clearGlass = config.glass == WidgetGlass.CLEAR
+            val cached = MediaWidgetArt.peek(
+                key, size.widthPx, size.heightPx, size.bandPx, size.darkMode, minimal, clearGlass,
+            )
             val angle = vinylAngleDegrees(snapshot)
-            val cachedVinyl = if (size.layout == R.layout.widget_media_large && snapshot.artworkUrl != null) {
+            // The disc: on the large layout as shipped, at any size when
+            // the instance's style asks for vinyl, and never over the
+            // minimal or artwork styles.
+            val needsVinyl = snapshot.artworkUrl != null && when (config.style) {
+                WidgetStyle.VINYL -> true
+                WidgetStyle.AUTO -> size.layout == R.layout.widget_media_large
+                WidgetStyle.ARTWORK, WidgetStyle.MINIMAL -> false
+            }
+            val cachedVinyl = if (needsVinyl) {
                 MediaWidgetArt.peekVinyl(key, size.vinylPx, angle)
             } else {
                 null
             }
-            val needsVinyl = size.layout == R.layout.widget_media_large && snapshot.artworkUrl != null
             if (cached == null || (needsVinyl && cachedVinyl == null)) {
                 // The picture still has to be drawn, and that can mean a network
                 // fetch. Push the transport now so a tap is answered in a frame;
@@ -269,7 +282,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // the old cover for the fraction of a second the new one takes is
                 // the smaller wrong: it is briefly the wrong picture rather than
                 // durably no picture.
-                manager.push(id, views(context, snapshot, size, lastArt[id], lastVinyl[id]))
+                manager.push(id, views(context, snapshot, size, config, lastArt[id], lastVinyl[id]))
             }
             val art = cached ?: MediaWidgetArt.render(
                 context = context,
@@ -280,6 +293,8 @@ abstract class MediaWidget : AppWidgetProvider() {
                 key = key,
                 cornerRadiusPx = size.cornerRadiusPx,
                 darkMode = size.darkMode,
+                minimal = minimal,
+                clearGlass = clearGlass,
             )
             val vinyl = cachedVinyl ?: if (needsVinyl) {
                 MediaWidgetArt.vinyl(context, snapshot.artworkUrl, size.vinylPx, key, angle)
@@ -288,7 +303,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             }
             lastArt[id] = art
             if (vinyl != null) lastVinyl[id] = vinyl else lastVinyl.remove(id)
-            manager.push(id, views(context, snapshot, size, art, vinyl))
+            manager.push(id, views(context, snapshot, size, config, art, vinyl))
         }
 
         /**
@@ -310,13 +325,33 @@ abstract class MediaWidget : AppWidgetProvider() {
             context: Context,
             snapshot: MediaWidgetSnapshot,
             size: WidgetSize,
+            config: MediaWidgetConfig,
             art: Bitmap?,
             vinyl: Bitmap?,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, size.layout)
             art?.let { views.setImageViewBitmap(R.id.widget_art, it) }
-            if (size.layout == R.layout.widget_media_large) {
+            val showVinyl = when (config.style) {
+                WidgetStyle.VINYL -> true
+                WidgetStyle.AUTO -> size.layout == R.layout.widget_media_large
+                WidgetStyle.ARTWORK, WidgetStyle.MINIMAL -> false
+            }
+            views.setViewVisibility(R.id.widget_vinyl, if (showVinyl) View.VISIBLE else View.GONE)
+            if (showVinyl) {
                 vinyl?.let { views.setImageViewBitmap(R.id.widget_vinyl, it) }
+            }
+            // The glass sheet follows the instance's tint, not only the
+            // host's mode: a forced dark or light band needs its own
+            // drawable, and clear glass is no sheet at all. AUTO leaves
+            // the layout's drawable to resolve with the system as before.
+            when (config.glass) {
+                WidgetGlass.DARK ->
+                    views.setInt(R.id.widget_band, "setBackgroundResource", R.drawable.widget_glass_band_dark)
+                WidgetGlass.LIGHT ->
+                    views.setInt(R.id.widget_band, "setBackgroundResource", R.drawable.widget_glass_band_light)
+                WidgetGlass.CLEAR ->
+                    views.setInt(R.id.widget_band, "setBackgroundResource", 0)
+                WidgetGlass.AUTO -> Unit
             }
 
             // Text and glyphs follow the same light/dark decision the
@@ -353,7 +388,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             // otherwise — because two cells carry one line under the title,
             // and the words are the half worth having while they run.
             val lyricText = when {
-                snapshot.lyricLine.isNotBlank() -> "♪ ${snapshot.lyricLine}"
+                config.showLyrics && snapshot.lyricLine.isNotBlank() -> "♪ ${snapshot.lyricLine}"
                 size.layout == R.layout.widget_media_compact -> snapshot.artist
                 else -> ""
             }
@@ -412,7 +447,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             if (size.layout != R.layout.widget_media_compact) {
                 views.setViewVisibility(
                     R.id.widget_like,
-                    if (snapshot.canLike) View.VISIBLE else View.GONE,
+                    if (config.showLike && snapshot.canLike) View.VISIBLE else View.GONE,
                 )
                 views.setImageViewResource(
                     R.id.widget_like,
@@ -426,20 +461,39 @@ abstract class MediaWidget : AppWidgetProvider() {
                 )
             }
 
-            // The ambient display's door, on the large layout only, and
-            // only while it is switched on. A direct activity PendingIntent:
+            // The ambient display's door, on every layout now — it used
+            // to live only on the large widget, so a listener with a 4×2
+            // or 2×2 placed had no way in and the feature read as absent.
+            // Shown while ambient is switched on in Settings and this
+            // instance keeps the button. A direct activity PendingIntent:
             // a widget tap is one of the launches Android exempts from the
             // background-activity restrictions, so this opens over the home
             // screen and, once there, over the lock screen too.
-            if (size.layout == R.layout.widget_media_large) {
-                val ambientOn = AmbientPreferences.isEnabled(context)
-                views.setViewVisibility(
-                    R.id.widget_ambient,
-                    if (ambientOn) View.VISIBLE else View.GONE,
+            val ambientOn = config.showAmbient && AmbientPreferences.isEnabled(context)
+            views.setViewVisibility(
+                R.id.widget_ambient,
+                if (ambientOn) View.VISIBLE else View.GONE,
+            )
+            if (ambientOn) {
+                views.setOnClickPendingIntent(R.id.widget_ambient, openAmbient(context))
+            }
+
+            // Shuffle, opt-in per instance on these layouts (the 4×1
+            // ships with it). State reads the same way as the capsule's.
+            views.setViewVisibility(
+                R.id.widget_shuffle,
+                if (config.showShuffle) View.VISIBLE else View.GONE,
+            )
+            if (config.showShuffle) {
+                views.setInt(
+                    R.id.widget_shuffle,
+                    "setBackgroundResource",
+                    if (snapshot.shuffleEnabled) R.drawable.widget_toggle_on else R.drawable.widget_transport_button,
                 )
-                if (ambientOn) {
-                    views.setOnClickPendingIntent(R.id.widget_ambient, openAmbient(context))
-                }
+                views.setContentDescription(
+                    R.id.widget_shuffle,
+                    context.getString(if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off),
+                )
             }
 
             // On the root, not on widget_art: the root is the last view offered a
@@ -480,6 +534,13 @@ abstract class MediaWidget : AppWidgetProvider() {
                         MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_LIKE),
                     )
                 }
+                if (config.showShuffle) {
+                    views.setImageAlpha(R.id.widget_shuffle, ALPHA_ENABLED)
+                    views.setOnClickPendingIntent(
+                        R.id.widget_shuffle,
+                        MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_SHUFFLE),
+                    )
+                }
             } else {
                 // Nothing has ever played, so there is nothing to control. Dim the
                 // transport and send every button to the app: a control that opens
@@ -487,6 +548,10 @@ abstract class MediaWidget : AppWidgetProvider() {
                 for (button in transportButtons(size.layout)) {
                     views.setImageAlpha(button, ALPHA_DISABLED)
                     views.setOnClickPendingIntent(button, open)
+                }
+                if (config.showShuffle) {
+                    views.setImageAlpha(R.id.widget_shuffle, ALPHA_DISABLED)
+                    views.setOnClickPendingIntent(R.id.widget_shuffle, open)
                 }
             }
             return views
@@ -499,11 +564,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 TRANSPORT_WITH_LIKE
             }
 
-        private fun glyphButtons(layout: Int): IntArray = when (layout) {
-            R.layout.widget_media_compact -> TRANSPORT
-            R.layout.widget_media_large -> TRANSPORT_WITH_LIKE + R.id.widget_ambient
-            else -> TRANSPORT_WITH_LIKE
-        }
+        private fun glyphButtons(layout: Int): IntArray =
+            (if (layout == R.layout.widget_media_compact) TRANSPORT else TRANSPORT_WITH_LIKE) +
+                intArrayOf(R.id.widget_shuffle, R.id.widget_ambient)
 
         /**
          * `setImageAlpha` has no dedicated `RemoteViews` helper, but `ImageView`
@@ -584,6 +647,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             id: Int,
             fallbackWidthDp: Int,
             fallbackHeightDp: Int,
+            config: MediaWidgetConfig,
         ): WidgetSize {
             val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
             val configuration = context.resources.configuration
@@ -603,11 +667,25 @@ abstract class MediaWidget : AppWidgetProvider() {
                 },
             )?.takeIf { it > 0 } ?: fallbackHeightDp
 
-            val layout = when {
-                widthDp >= WIDE_LAYOUT_MIN_DP && heightDp >= LARGE_LAYOUT_MIN_HEIGHT_DP ->
-                    R.layout.widget_media_large
-                widthDp >= WIDE_LAYOUT_MIN_DP -> R.layout.widget_media_wide
-                else -> R.layout.widget_media_compact
+            // The instance's size variant, where it chose one, against
+            // the measured size — clamped to what the cell can carry, so
+            // a large variant squeezed into two rows falls back to a
+            // layout that fits rather than clipping its band away.
+            val layout = when (config.variant) {
+                WidgetVariant.COMPACT -> R.layout.widget_media_compact
+                WidgetVariant.WIDE ->
+                    if (widthDp >= 180) R.layout.widget_media_wide else R.layout.widget_media_compact
+                WidgetVariant.LARGE -> when {
+                    widthDp >= 180 && heightDp >= 180 -> R.layout.widget_media_large
+                    widthDp >= WIDE_LAYOUT_MIN_DP -> R.layout.widget_media_wide
+                    else -> R.layout.widget_media_compact
+                }
+                WidgetVariant.AUTO -> when {
+                    widthDp >= WIDE_LAYOUT_MIN_DP && heightDp >= LARGE_LAYOUT_MIN_HEIGHT_DP ->
+                        R.layout.widget_media_large
+                    widthDp >= WIDE_LAYOUT_MIN_DP -> R.layout.widget_media_wide
+                    else -> R.layout.widget_media_compact
+                }
             }
             val resources = context.resources
             val density = resources.displayMetrics.density
@@ -628,10 +706,19 @@ abstract class MediaWidget : AppWidgetProvider() {
             )
             // The disc is drawn at its laid-out size, capped: past this the
             // parcel grows faster than the eye can tell.
-            val vinylPx = resources.getDimensionPixelSize(R.dimen.widget_vinyl_large)
-                .coerceAtMost(MAX_VINYL_PX)
-            val darkMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            val vinylPx = when (layout) {
+                R.layout.widget_media_large ->
+                    resources.getDimensionPixelSize(R.dimen.widget_vinyl_large)
+                R.layout.widget_media_wide -> (72 * density).roundToInt()
+                else -> (64 * density).roundToInt()
+            }.coerceAtMost(MAX_VINYL_PX)
+            val systemDark = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
+            val darkMode = when (config.glass) {
+                WidgetGlass.DARK -> true
+                WidgetGlass.LIGHT -> false
+                WidgetGlass.AUTO, WidgetGlass.CLEAR -> systemDark
+            }
             return WidgetSize(
                 layout = layout,
                 widthPx = (rawWidth * scale).roundToInt().coerceAtLeast(1),

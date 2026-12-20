@@ -12,6 +12,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import coil3.size.Precision
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
@@ -356,6 +357,13 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             // Covers arriving with a hard cut read as the list flickering as
             // it scrolls; a short fade reads as them developing.
             .crossfade(200)
+            // Exact decodes, pinned. Coil's default is exact today, but
+            // the whole artwork ladder rests on a surface getting the
+            // size it named: an inexact decode may return a smaller
+            // bitmap and the surface stretches it back up, which is a
+            // sharp cover drawn soft. Pinning it keeps that a decision
+            // made here, not a library default that can drift.
+            .precision(Precision.EXACT)
             .allowHardware(!emulatedGpu)
             .build()
 

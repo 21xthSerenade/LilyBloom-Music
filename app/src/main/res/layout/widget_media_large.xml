@@ -165,6 +165,17 @@
                 android:padding="10dp"
                 android:src="@drawable/ic_widget_next" />
 
+            <!-- Opt-in from the configuration screen; gone by default. -->
+            <ImageView
+                android:id="@+id/widget_shuffle"
+                android:layout_width="@dimen/widget_button_wide"
+                android:layout_height="@dimen/widget_button_wide"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/shuffle_off"
+                android:padding="11dp"
+                android:src="@drawable/ic_widget_shuffle"
+                android:visibility="gone" />
+
             <!-- Opens the ambient always-on display. Hidden while that is
                  switched off in AmbientPreferences. -->
             <ImageView
