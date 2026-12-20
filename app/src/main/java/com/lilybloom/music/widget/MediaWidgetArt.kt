@@ -94,9 +94,10 @@ internal object MediaWidgetArt {
         bandPx: Int,
         key: String?,
         cornerRadiusPx: Float,
+        darkMode: Boolean = true,
     ): Bitmap {
-        peek(key, widthPx, heightPx, bandPx)?.let { return it }
-        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx) }
+        peek(key, widthPx, heightPx, bandPx, darkMode)?.let { return it }
+        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, darkMode) }
 
         val cover = if (isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
         // A cover that was asked for and didn't arrive is a failure, not an
@@ -109,7 +110,7 @@ internal object MediaWidgetArt {
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
         val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composed)
-        if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder()
+        if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder(darkMode)
 
         // Taller than the band, so the ramp has room to start invisibly above
         // it — but never taller than the widget. On two cells the band is more
@@ -118,7 +119,7 @@ internal object MediaWidgetArt {
         // untouched.
         val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
         canvas.blurBottom(composed, blurRegion, bandPx)
-        canvas.scrimBottom(bandPx)
+        canvas.scrimBottom(bandPx, darkMode)
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
         composed.recycle()
@@ -136,8 +137,8 @@ internal object MediaWidgetArt {
      * two shows: a play/pause tap — which changes one glyph and nothing else —
      * would blink the cover away and back again.
      */
-    fun peek(key: String?, widthPx: Int, heightPx: Int, bandPx: Int): Bitmap? =
-        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx)] }?.takeIf { !it.isRecycled }
+    fun peek(key: String?, widthPx: Int, heightPx: Int, bandPx: Int, darkMode: Boolean = true): Bitmap? =
+        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, darkMode)] }?.takeIf { !it.isRecycled }
 
     /**
      * The cover cut to a [sizePx] circle, for the 4×1 widget.
@@ -168,6 +169,114 @@ internal object MediaWidgetArt {
         composites[circleKey(key, sizePx)]?.takeIf { !it.isRecycled }
 
     private fun circleKey(key: String, sizePx: Int) = "circle|$key|$sizePx"
+
+    /**
+     * The cover as a record, for the large widget: grooved black vinyl with
+     * the sleeve as its centre label, turned to [angleDegrees].
+     *
+     * A widget cannot animate — RemoteViews has no rotation animator the
+     * host will run — so the disc is drawn at the angle the playhead has
+     * reached and steps to the next one whenever the widget redraws (a lyric
+     * line, a tap, the progress tick's full refreshes). [angleDegrees] is
+     * bucketed by the caller so the cache holds a handful of positions per
+     * track rather than one per second. Null when there is no cover, so the
+     * layout's placeholder disc shows instead.
+     */
+    suspend fun vinyl(
+        context: Context,
+        artworkUrl: String?,
+        sizePx: Int,
+        key: String,
+        angleDegrees: Int,
+    ): Bitmap? {
+        peekVinyl(key, sizePx, angleDegrees)?.let { return it }
+        if (isCoolingOff(key)) return null
+        val cover = loadArtwork(context, artworkUrl, sizePx)
+        if (cover == null) {
+            if (!artworkUrl.isNullOrBlank()) failures[key] = SystemClock.elapsedRealtime()
+            return null
+        }
+        val disc = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(disc)
+        val centre = sizePx / 2f
+        val radius = centre
+        // The record itself, then its grooves: alternating hairlines a
+        // little lighter than the vinyl, denser than any real pressing
+        // because at widget size real spacing would alias into moire.
+        canvas.drawCircle(centre, centre, radius, Paint().apply {
+            isAntiAlias = true
+            color = 0xFF0B0B0E.toInt()
+        })
+        val groove = Paint().apply {
+            isAntiAlias = true
+            style = Paint.Style.STROKE
+            strokeWidth = (sizePx / 240f).coerceAtLeast(1f)
+        }
+        var grooveRadius = radius * 0.97f
+        var light = false
+        while (grooveRadius > radius * VINYL_LABEL_FRACTION) {
+            groove.color = if (light) 0x2EFFFFFF else 0x14000000
+            canvas.drawCircle(centre, centre, grooveRadius, groove)
+            grooveRadius -= sizePx / 56f
+            light = !light
+        }
+        // A soft sheen across the top, the way light catches a record.
+        canvas.drawCircle(centre, centre, radius, Paint().apply {
+            isAntiAlias = true
+            shader = LinearGradient(
+                0f, 0f, sizePx.toFloat(), sizePx.toFloat(),
+                intArrayOf(0x2BFFFFFF, Color.TRANSPARENT, 0x1AFFFFFF),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        })
+        // The label: the cover, turned with the disc, inside a thin ring.
+        val labelRadius = radius * VINYL_LABEL_FRACTION
+        canvas.save()
+        canvas.rotate(angleDegrees.toFloat(), centre, centre)
+        val label = Bitmap.createBitmap(
+            (labelRadius * 2).roundToInt().coerceAtLeast(1),
+            (labelRadius * 2).roundToInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888,
+        )
+        Canvas(label).fillCentreCropped(cover)
+        val roundLabel = label.withRoundedCorners(labelRadius)
+        label.recycle()
+        canvas.drawBitmap(
+            roundLabel,
+            centre - labelRadius,
+            centre - labelRadius,
+            Paint().apply { isFilterBitmap = true },
+        )
+        roundLabel.recycle()
+        canvas.restore()
+        canvas.drawCircle(centre, centre, labelRadius, Paint().apply {
+            isAntiAlias = true
+            style = Paint.Style.STROKE
+            strokeWidth = (sizePx / 160f).coerceAtLeast(1f)
+            color = 0x66FFFFFF
+        })
+        // The spindle hole, with its own rim so it reads at small sizes.
+        canvas.drawCircle(centre, centre, radius * 0.045f, Paint().apply {
+            isAntiAlias = true
+            color = 0xFF000000.toInt()
+        })
+        canvas.drawCircle(centre, centre, radius * 0.045f, Paint().apply {
+            isAntiAlias = true
+            style = Paint.Style.STROKE
+            strokeWidth = (sizePx / 200f).coerceAtLeast(1f)
+            color = 0x80FFFFFF.toInt()
+        })
+        composites.put(vinylKey(key, sizePx, angleDegrees), disc)
+        return disc
+    }
+
+    /** [vinyl]'s result if it has already been drawn. @see peek */
+    fun peekVinyl(key: String, sizePx: Int, angleDegrees: Int): Bitmap? =
+        composites[vinylKey(key, sizePx, angleDegrees)]?.takeIf { !it.isRecycled }
+
+    private fun vinylKey(key: String, sizePx: Int, angleDegrees: Int) =
+        "vinyl|$key|$sizePx|$angleDegrees"
 
     /**
      * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,
@@ -273,8 +382,8 @@ internal object MediaWidgetArt {
         return false
     }
 
-    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int) =
-        "$key|$widthPx|$heightPx|$bandPx"
+    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int, darkMode: Boolean) =
+        "$key|$widthPx|$heightPx|$bandPx|${if (darkMode) "dark" else "light"}"
 
     // ---- artwork ----
 
@@ -368,7 +477,15 @@ internal object MediaWidgetArt {
      * past them — one code path, and a gradient blurs to itself, so it costs
      * nothing to leave it in.
      */
-    private fun Canvas.fillPlaceholder() {
+    private fun Canvas.fillPlaceholder(darkMode: Boolean = true) {
+        // The light placeholder is the same slate family lifted, so a widget
+        // with no cover still belongs to the artwork it stands in for while
+        // the light glass band and dark text stay legible over it.
+        val stops = if (darkMode) {
+            intArrayOf(0xFF2E3446.toInt(), 0xFF1B2130.toInt(), 0xFF07090E.toInt())
+        } else {
+            intArrayOf(0xFFD8DEEA.toInt(), 0xFFB9C2D6.toInt(), 0xFF8E9BB8.toInt())
+        }
         drawRect(
             0f,
             0f,
@@ -377,7 +494,7 @@ internal object MediaWidgetArt {
             Paint().apply {
                 shader = LinearGradient(
                     0f, 0f, 0f, height.toFloat(),
-                    intArrayOf(0xFF2E3446.toInt(), 0xFF1B2130.toInt(), 0xFF07090E.toInt()),
+                    stops,
                     floatArrayOf(0f, 0.45f, 1f),
                     Shader.TileMode.CLAMP,
                 )
@@ -593,8 +710,16 @@ internal object MediaWidgetArt {
      * panel being avoided. Weighted towards the very bottom so the artwork keeps
      * as much of its own brightness as it can.
      */
-    private fun Canvas.scrimBottom(bandPx: Int) {
+    private fun Canvas.scrimBottom(bandPx: Int, darkMode: Boolean = true) {
         val top = (height - bandPx * SCRIM_SCALE).coerceAtLeast(0f)
+        // Light mode frosts the glass the other way: a white wash the dark
+        // text and glyphs read against, at the same weights, so the artwork
+        // keeps the same share of itself in both modes.
+        val stops = if (darkMode) {
+            intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt())
+        } else {
+            intArrayOf(Color.TRANSPARENT, 0x40FFFFFF, 0xC7FFFFFF.toInt())
+        }
         drawRect(
             0f,
             top,
@@ -603,7 +728,7 @@ internal object MediaWidgetArt {
             Paint().apply {
                 shader = LinearGradient(
                     0f, top, 0f, height.toFloat(),
-                    intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt()),
+                    stops,
                     floatArrayOf(0f, 0.45f, 1f),
                     Shader.TileMode.CLAMP,
                 )
@@ -716,6 +841,9 @@ internal object MediaWidgetArt {
 
     /** How far above the band the scrim starts, in bands. */
     private const val SCRIM_SCALE = 1.2f
+
+    /** The vinyl label's radius as a fraction of the disc's. */
+    private const val VINYL_LABEL_FRACTION = 0.36f
 
     /**
      * Finished composites, by track and size.

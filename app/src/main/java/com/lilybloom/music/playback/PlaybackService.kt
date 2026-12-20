@@ -1223,6 +1223,15 @@ class PlaybackService : MediaLibraryService() {
     /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
     private var serviceLyricsFor: String? = null
     private var lastPublishedSubtitle: String? = null
+
+    /**
+     * The lyric line the home-screen widgets and ambient display show: the
+     * same line [updateLyricSubtitle] puts in the session subtitle, without
+     * its "♪" prefix, and the track it belongs to so a line is never
+     * published against the next song. Empty while no line is showing.
+     */
+    private var widgetLyricLine: String = ""
+    private var widgetLyricFor: String? = null
     private var lyricsTickerJob: Job? = null
 
     /**
@@ -1372,6 +1381,10 @@ class PlaybackService : MediaLibraryService() {
                 lastSeekAt = SystemClock.elapsedRealtime()
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
+                // The widgets extrapolate progress from the last published
+                // position the same way; a seek is exactly where that
+                // extrapolation would otherwise run on from the old spot.
+                publishWidgetState()
                 // The watch extrapolates its progress ring from the last
                 // position it was given, the same way Discord does.
                 WearBridge.republish(this@PlaybackService, exoPlayer)
@@ -7473,6 +7486,7 @@ class PlaybackService : MediaLibraryService() {
             // Clearing the queue is a real state: do not leave the launcher
             // and the watch showing the last track's controls forever.
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
+            MediaWidget.refresh(this)
             return
         }
         // LikeState only knows ratings this process has seen: a fresh service
@@ -7498,6 +7512,18 @@ class PlaybackService : MediaLibraryService() {
             isLiked = liked,
             canLike = canLike(exoPlayer.currentMediaItem),
             shuffleEnabled = QueueShuffle.enabled.value,
+            // Only this track's line: between a track change and the next
+            // lyric tick the stored line is still the previous song's.
+            lyricLine = if (widgetLyricFor == song.videoId) widgetLyricLine else "",
+            // The playhead and when it was read, for the widgets' progress
+            // bar to extrapolate from between publishes. Through the
+            // session player, like isPlaying above, so a cast or watch
+            // speaker reports its own position. Duration is TIME_UNSET
+            // (negative) until the stream is known; stored as 0, which the
+            // widgets draw as no bar rather than a wrong one.
+            positionMs = reported.currentPosition.coerceAtLeast(0L),
+            positionAtElapsedMs = SystemClock.elapsedRealtime(),
+            durationMs = reported.duration.takeIf { it > 0L } ?: 0L,
         )
         MediaWidgetSnapshot.save(this, snapshot)
         MediaWidget.refresh(this)
@@ -9493,16 +9519,27 @@ class PlaybackService : MediaLibraryService() {
         // on a car screen is the distraction its guidelines ask apps to avoid anyway.
         // The lock screen and notification read the same session, so they show the artist
         // too while a car is connected, and the lyric line again once it's gone.
-        val subtitleText = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
+        val lyricLine = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
-                "♪ ${currentLine.text}"
+                currentLine.text
             } else {
-                currentSong.artist
+                ""
             }
         } else {
-            currentSong.artist
+            ""
+        }
+        val subtitleText = if (lyricLine.isNotBlank()) "♪ $lyricLine" else currentSong.artist
+        // The widgets and ambient display read the line from the snapshot,
+        // not the session. Republished only when the line itself moves —
+        // this runs on the lyric ticker's 500ms cadence, and a widget
+        // redraw per tick would parcel the artwork twice a second for a
+        // line that changes every few seconds.
+        if (lyricLine != widgetLyricLine || widgetLyricFor != currentSong.videoId) {
+            widgetLyricLine = lyricLine
+            widgetLyricFor = currentSong.videoId
+            publishWidgetState()
         }
 
         val wanted = MediaMetadata.Builder()

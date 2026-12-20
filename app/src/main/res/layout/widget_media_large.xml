@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The 4×4 widget, and the shape any widget takes once it is both wide and
+  tall enough (MediaWidget.LARGE_LAYOUT_MIN_HEIGHT_DP): the cover blurred to
+  colour behind everything, the sleeve as a vinyl disc above a liquid-glass
+  band holding title, artist, the running lyric, progress with elapsed and
+  total times, and Like / previous / play / next / ambient.
+
+  The disc is one bitmap from MediaWidgetArt.vinyl, turned to the playhead's
+  angle; RemoteViews cannot rotate it live, so it steps on each redraw.
+
+  See widget_media_compact for why the band's height has to match the
+  blurred region and why the glass follows light/dark mode.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_art">
+
+    <ImageView
+        android:id="@+id/widget_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_artwork"
+        android:scaleType="fitXY" />
+
+    <ImageView
+        android:id="@+id/widget_vinyl"
+        android:layout_width="@dimen/widget_vinyl_large"
+        android:layout_height="@dimen/widget_vinyl_large"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="10dp"
+        android:contentDescription="@string/vinyl_artwork"
+        android:src="@drawable/widget_vinyl_placeholder" />
+
+    <LinearLayout
+        android:id="@+id/widget_band"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/widget_band_large"
+        android:layout_gravity="bottom"
+        android:background="@drawable/widget_glass_band"
+        android:gravity="center_horizontal|bottom"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_semibold"
+            android:gravity="center_horizontal"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FFFFFFFF"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/widget_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_regular"
+            android:gravity="center_horizontal"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#B3FFFFFF"
+            android:textSize="13sp" />
+
+        <!-- The running lyric line; gone while there is none to show. -->
+        <TextView
+            android:id="@+id/widget_lyric"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_regular"
+            android:gravity="center_horizontal"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#CCFFFFFF"
+            android:textSize="12sp" />
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="8dp"
+            android:max="1000"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_progress" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_elapsed"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/sf_pro_display_regular"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#B3FFFFFF"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/widget_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/sf_pro_display_regular"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#B3FFFFFF"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_like"
+                android:layout_width="@dimen/widget_button_wide"
+                android:layout_height="@dimen/widget_button_wide"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/like"
+                android:padding="11dp"
+                android:src="@drawable/ic_widget_star" />
+
+            <ImageView
+                android:id="@+id/widget_previous"
+                android:layout_width="@dimen/widget_button_wide"
+                android:layout_height="@dimen/widget_button_wide"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/widget_previous"
+                android:padding="10dp"
+                android:src="@drawable/ic_widget_previous" />
+
+            <ImageView
+                android:id="@+id/widget_toggle"
+                android:layout_width="@dimen/widget_button_wide"
+                android:layout_height="@dimen/widget_button_wide"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/widget_play"
+                android:padding="10dp"
+                android:src="@drawable/ic_widget_play" />
+
+            <ImageView
+                android:id="@+id/widget_next"
+                android:layout_width="@dimen/widget_button_wide"
+                android:layout_height="@dimen/widget_button_wide"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/widget_next"
+                android:padding="10dp"
+                android:src="@drawable/ic_widget_next" />
+
+            <!-- Opens the ambient always-on display. Hidden while that is
+                 switched off in AmbientPreferences. -->
+            <ImageView
+                android:id="@+id/widget_ambient"
+                android:layout_width="@dimen/widget_button_wide"
+                android:layout_height="@dimen/widget_button_wide"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/always_on"
+                android:padding="11dp"
+                android:src="@drawable/ic_widget_ambient" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
