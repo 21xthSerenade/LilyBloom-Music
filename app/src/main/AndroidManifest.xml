@@ -11,6 +11,12 @@
     <!-- Saving a track to Music outlives the screen it was asked from. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Dynamic Island on a phone with a built-in island system (or when
+         the listener forces the System host in Settings): the island runs
+         in a plain application overlay and needs only this permission,
+         asked for from the island's Settings section. Everywhere else it
+         uses the accessibility overlay below and never asks for this. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->

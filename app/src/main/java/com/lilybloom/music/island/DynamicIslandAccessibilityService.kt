@@ -3,9 +3,19 @@ package com.lilybloom.music.island
 import android.accessibilityservice.AccessibilityService
 import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
- * The optional accessibility service that hosts the Dynamic Island.
+ * The optional accessibility service that hosts the Dynamic Island on the
+ * fallback path. When a built-in island system is detected (or the
+ * listener forces System in Settings) the island runs in the plain system
+ * overlay instead and this service hosts nothing, even if it is still
+ * enabled; switching the host mode back starts the engine here again
+ * without re-enabling anything.
  *
  * An accessibility overlay window is the one window type an ordinary app may
  * place on the status bar's own line, over the camera cutout, and still
@@ -30,16 +40,35 @@ import android.view.accessibility.AccessibilityEvent
 class DynamicIslandAccessibilityService : AccessibilityService() {
 
     private var engine: DynamicIslandEngine? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         DynamicIslandPreferences.load(this)
-        engine = DynamicIslandEngine(this) {
-            // A long pull down on the island is a pull on the status bar:
-            // open the shade the way the system would, and the engine
-            // hides itself until the shade closes.
-            performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-        }.also { it.start() }
+        DynamicIslandController.ensureStarted(this)
+        scope.launch {
+            DynamicIslandPreferences.settings.collect { syncEngine() }
+        }
+        syncEngine()
+    }
+
+    /** Starts or stops the engine to match the resolved host. */
+    private fun syncEngine() {
+        val settings = DynamicIslandPreferences.settings.value
+        val wantsAccessibility = settings.enabled &&
+            DynamicIslandHost.resolve(this, settings.hostMode) ==
+            DynamicIslandResolvedHost.ACCESSIBILITY
+        if (wantsAccessibility && engine == null) {
+            engine = DynamicIslandEngine(this) {
+                // A long pull down on the island is a pull on the status
+                // bar: open the shade the way the system would, and the
+                // engine hides itself until the shade closes.
+                performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            }.also { it.start() }
+        } else if (!wantsAccessibility && engine != null) {
+            engine?.destroy()
+            engine = null
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -60,6 +89,7 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
         engine?.destroy()
         engine = null
         super.onDestroy()
