@@ -1743,7 +1743,7 @@
     <string name="dynamic_island_no_lyrics">Ingen text för detta spår</string>
     <string name="dynamic_island_notifications">Fäll ihop vid aviseringar</string>
     <string name="dynamic_island_notifications_subtitle">Valfri åtkomst till aviseringar gör att den expanderade ön kan fällas tillbaka till sin pillerform när en annan app publicerar en avisering, så att de två inte kolliderar. Allt fungerar även utan den.</string>
-    <string name="dynamic_island_accessibility_description">Ritar Dynamic Islands musikkapsel över kameran medan musik spelas och fäller ihop den när du trycker någon annanstans. Den kan inte läsa vad som finns på din skärm.</string>
+    <string name="dynamic_island_accessibility_description">Ritar Dynamic Island-musikkapseln över kameran medan musik spelas, fäller in den när du trycker någon annanstans och öppnar ambient-spelaren över låsskärmen medan musik spelas på den låsta telefonen. Den kan inte läsa vad som finns på din skärm.</string>
     <string name="dynamic_island_calibration">Kalibrering</string>
     <string name="dynamic_island_calibration_subtitle">Kapseln placeras automatiskt över kameran. Använd endast för korrigering; tryck flyttar 0,1 dp, långtryck 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Horisontell förskjutning</string>
@@ -2133,7 +2133,7 @@
     <string name="ambient_alerts_missing">Inte tillåtet ännu. Tryck för att tillåta aviseringar och ställa in den här kanalen på Hög.</string>
     <string name="ambient_alerts_body">Android behöver tillåtna aviseringar, med kanalen «Ambient-display» inställd på Hög, för att LilyBloom själv ska öppna ambient-spelaren på den låsta telefonen. Den förblir tyst. Utan den öppnas ambient fortfarande från en widgetknapp.</string>
     <string name="ambient_blocked_title">Ambient kräver ett steg till</string>
-    <string name="ambient_blocked_body">Ambient är på, men Android hindrar det från att visas automatiskt på låsskärmen. Gå igenom stegen nedan; det öppnas fortfarande från en widgetknapp i vilket fall som helst.</string>
+    <string name="ambient_blocked_body">Ambient är på. Hjälpmedelstjänsten är det tillförlitliga sättet för den att öppna sig själv på låsskärmen; utan den behåller vissa telefoner i stället det vanliga mediekortet. Gå igenom stegen nedan; den öppnas fortfarande från en widgetknapp i vilket fall som helst.</string>
     <string name="ambient_step_notifications_off">Aviseringar för LilyBloom är avstängda. Tillåt dem och ställ sedan in kanalen «Ambientdisplay» på Hög.</string>
     <string name="ambient_step_channel_blocked">Aviseringskanalen «Ambientdisplay» är avstängd. Slå på den igen och ställ in den på Hög; den förblir tyst.</string>
     <string name="ambient_step_channel_quiet">Kanalen «Ambientdisplay» ligger under Hög, så Android öppnar den inte i helskärm. Ställ in den på Hög; den förblir tyst.</string>
@@ -2182,4 +2182,13 @@
     <string name="poster_bulk_all">Alla kort</string>
     <string name="poster_bulk_selected">Valda</string>
     <string name="poster_bulk_pick_hint">Välj korten det gäller.</string>
+    <string name="poster_export_estimate">Uppskattad storlek: cirka %1$s MB</string>
+    <string name="widget_style_artwork_full">Omslag i full storlek</string>
+    <string name="widget_style_poster">Affisch</string>
+    <string name="widget_style_ambient">Ambient</string>
+    <string name="ambient_menu">Ambient</string>
+    <string name="ambient_accessibility_title">Öppna över låsskärmen</string>
+    <string name="ambient_accessibility_subtitle">Hjälpmedelstjänsten upptäcker den låsta telefonen medan musik spelas och öppnar ambient direkt. Den kan inte läsa vad som finns på din skärm.</string>
+    <string name="ambient_accessibility_missing">Ännu inte tillåtet. Detta är vägen som fungerar på telefoner vars låsskärm ignorerar helskärmsaviseringar. Tryck för guiden.</string>
+    <string name="ambient_step_accessibility">Tillåt LilyBlooms hjälpmedelstjänst så att ambient kan öppnas över låsskärmen medan musik spelas. Den kan inte läsa vad som finns på din skärm, och Dynamic Island använder samma tjänst.</string>
 </resources>

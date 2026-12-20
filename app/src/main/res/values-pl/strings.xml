@@ -1930,7 +1930,7 @@
     <string name="dynamic_island_no_lyrics">Brak tekstu dla tego utworu</string>
     <string name="dynamic_island_notifications">Zwiń przy powiadomieniach</string>
     <string name="dynamic_island_notifications_subtitle">Opcjonalny dostęp do powiadomień umożliwia zwinięcie rozwiniętej wyspy z powrotem do kształtu pigułki, gdy inna aplikacja opublikuje powiadomienie, aby oba elementy się nie nakładały. Wszystko działa również bez niego.</string>
-    <string name="dynamic_island_accessibility_description">Rysuje kapsułę muzyczną Dynamic Island nad aparatem podczas odtwarzania i zwija ją po dotknięciu w innym miejscu. Nie może odczytać zawartości ekranu.</string>
+    <string name="dynamic_island_accessibility_description">Rysuje kapsułę muzyczną Dynamic Island nad aparatem podczas odtwarzania muzyki, zwija ją po dotknięciu innego miejsca i otwiera odtwarzacz ambient nad ekranem blokady, gdy muzyka gra na zablokowanym telefonie. Nie może odczytać zawartości ekranu.</string>
     <string name="dynamic_island_calibration">Kalibracja</string>
     <string name="dynamic_island_calibration_subtitle">Kapsuła jest umieszczana automatycznie nad aparatem. Używaj tylko do korekty; dotknięcie przesuwa o 0,1 dp, długie naciśnięcie o 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Przesunięcie poziome</string>
@@ -2320,7 +2320,7 @@
     <string name="ambient_alerts_missing">Jeszcze niedozwolone. Dotknij, aby zezwolić na powiadomienia i ustawić ten kanał na Wysoki.</string>
     <string name="ambient_alerts_body">Android potrzebuje dozwolonych powiadomień, z kanałem „Wyświetlacz ambient” ustawionym na Wysoki, aby LilyBloom mógł sam otworzyć odtwarzacz ambient na zablokowanym telefonie. Pozostaje cichy. Bez niego ambient nadal otwiera się z przycisku widżetu.</string>
     <string name="ambient_blocked_title">Ambient wymaga jeszcze jednego kroku</string>
-    <string name="ambient_blocked_body">Ambient jest włączony, ale Android wstrzymuje jego automatyczne pojawianie się na ekranie blokady. Wykonaj poniższe kroki; w każdym przypadku nadal będzie się otwierał z przycisku widżetu.</string>
+    <string name="ambient_blocked_body">Ambient jest włączony. Usługa ułatwień dostępu to niezawodny sposób, aby otwierał się sam na ekranie blokady; bez niej niektóre telefony pozostawiają zamiast tego zwykłą kartę multimediów. Proszę wykonać poniższe kroki; w każdym przypadku nadal otwiera się z przycisku widżetu.</string>
     <string name="ambient_step_notifications_off">Powiadomienia LilyBloom są wyłączone. Zezwól na nie, a następnie ustaw kanał „Wyświetlacz ambient” na Wysoki.</string>
     <string name="ambient_step_channel_blocked">Kanał powiadomień „Wyświetlacz ambient” jest wyłączony. Włącz go ponownie i ustaw na Wysoki; pozostanie cichy.</string>
     <string name="ambient_step_channel_quiet">Kanał „Wyświetlacz ambient” jest poniżej poziomu Wysoki, więc Android nie otworzy go na pełnym ekranie. Ustaw go na Wysoki; pozostanie cichy.</string>
@@ -2369,4 +2369,13 @@
     <string name="poster_bulk_all">Wszystkie karty</string>
     <string name="poster_bulk_selected">Wybrane</string>
     <string name="poster_bulk_pick_hint">Wybierz karty, których to dotyczy.</string>
+    <string name="poster_export_estimate">Szacowany rozmiar: około %1$s MB</string>
+    <string name="widget_style_artwork_full">Pełna okładka</string>
+    <string name="widget_style_poster">Plakat</string>
+    <string name="widget_style_ambient">Ambient</string>
+    <string name="ambient_menu">Ambient</string>
+    <string name="ambient_accessibility_title">Otwieranie nad ekranem blokady</string>
+    <string name="ambient_accessibility_subtitle">Usługa ułatwień dostępu wykrywa zablokowany telefon podczas odtwarzania muzyki i otwiera ambient bezpośrednio. Nie może odczytać zawartości ekranu.</string>
+    <string name="ambient_accessibility_missing">Jeszcze niedozwolone. To ścieżka działająca w telefonach, których ekran blokady ignoruje powiadomienia pełnoekranowe. Proszę dotknąć, aby zobaczyć przewodnik.</string>
+    <string name="ambient_step_accessibility">Proszę zezwolić usłudze ułatwień dostępu LilyBloom, aby ambient mógł otwierać się nad ekranem blokady podczas odtwarzania muzyki. Nie może ona odczytać zawartości ekranu, a Dynamic Island korzysta z tej samej usługi.</string>
 </resources>

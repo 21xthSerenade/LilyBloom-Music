@@ -1835,7 +1835,7 @@
     <string name="dynamic_island_no_lyrics">Bu parça için söz yok</string>
     <string name="dynamic_island_notifications">Bildirimler için daraltın</string>
     <string name="dynamic_island_notifications_subtitle">İsteğe bağlı bildirim erişimi, başka bir uygulama bildirim yayınladığında genişletilmiş adanın hap şekline geri katlanmasını sağlar; böylece ikisi çakışmaz. Her şey bu erişim olmadan da çalışır.</string>
-    <string name="dynamic_island_accessibility_description">Müzik çalarken kameranın üzerinde Dynamic Island müzik kapsülünü çizer ve başka bir yere dokunduğunuzda katlar. Ekranınızda ne olduğunu okuyamaz.</string>
+    <string name="dynamic_island_accessibility_description">Müzik çalarken kameranın üzerinde Dynamic Island müzik kapsülünü çizer, başka bir yere dokunduğunuzda onu katlar ve kilitli telefonda müzik çalarken ortam oynatıcısını kilit ekranının üzerinde açar. Ekranınızda ne olduğunu okuyamaz.</string>
     <string name="dynamic_island_calibration">Kalibrasyon</string>
     <string name="dynamic_island_calibration_subtitle">Kapsül kameranın üzerine otomatik yerleştirilir. Yalnızca düzeltmek için kullanın; dokunma 0,1 dp, uzun basma 1,0 dp taşır.</string>
     <string name="dynamic_island_offset_x">Yatay kaydırma</string>
@@ -2225,7 +2225,7 @@
     <string name="ambient_alerts_missing">Henüz izin verilmedi. Bildirimlere izin vermek ve bu kanalı Yüksek olarak ayarlamak için dokunun.</string>
     <string name="ambient_alerts_body">LilyBloom\'un kilitli telefonda ortam oynatıcısını kendiliğinden açması için Android\'in, «Ortam ekranı» kanalı Yüksek olarak ayarlanmış bildirim izinlerine ihtiyacı var. Sessiz kalır. Onsuz ortam yine de bir widget düğmesinden açılır.</string>
     <string name="ambient_blocked_title">Ortam bir adım daha gerektiriyor</string>
-    <string name="ambient_blocked_body">Ortam açık, ancak Android kilit ekranında otomatik olarak görünmesini engelliyor. Aşağıdaki adımları uygulayın; her durumda bir widget düğmesinden açılmaya devam edecektir.</string>
+    <string name="ambient_blocked_body">Ortam açık. Erişilebilirlik hizmeti, kilit ekranında kendiliğinden açılmasının güvenilir yoludur; bu hizmet olmadan bazı telefonlar bunun yerine olağan medya kartını gösterir. Aşağıdaki adımları uygulayın; her durumda bir widget düğmesinden de açılabilir.</string>
     <string name="ambient_step_notifications_off">LilyBloom bildirimleri kapalı. Bunlara izin verin, ardından «Ortam ekranı» kanalını Yüksek olarak ayarlayın.</string>
     <string name="ambient_step_channel_blocked">«Ortam ekranı» bildirim kanalı kapalı. Kanalı yeniden açın ve Yüksek olarak ayarlayın; sessiz kalacaktır.</string>
     <string name="ambient_step_channel_quiet">«Ortam ekranı» kanalı Yüksek düzeyinin altında olduğundan Android kanalı tam ekran açmayacaktır. Kanalı Yüksek olarak ayarlayın; sessiz kalacaktır.</string>
@@ -2274,4 +2274,13 @@
     <string name="poster_bulk_all">Tüm kartlar</string>
     <string name="poster_bulk_selected">Seçilenler</string>
     <string name="poster_bulk_pick_hint">Bunun uygulanacağı kartları seç.</string>
+    <string name="poster_export_estimate">Tahmini boyut: yaklaşık %1$s MB</string>
+    <string name="widget_style_artwork_full">Tam kapak görseli</string>
+    <string name="widget_style_poster">Poster</string>
+    <string name="widget_style_ambient">Ortam</string>
+    <string name="ambient_menu">Ortam</string>
+    <string name="ambient_accessibility_title">Kilit ekranının üzerinde aç</string>
+    <string name="ambient_accessibility_subtitle">Erişilebilirlik hizmeti, müzik çalarken kilitli telefonu algılar ve ortamı doğrudan açar. Ekranınızda ne olduğunu okuyamaz.</string>
+    <string name="ambient_accessibility_missing">Henüz izin verilmedi. Bu, kilit ekranı tam ekran bildirimleri yok sayan telefonlarda çalışan yoldur. Kılavuz için dokunun.</string>
+    <string name="ambient_step_accessibility">Müzik çalarken ortamın kilit ekranının üzerinde açılabilmesi için LilyBloom erişilebilirlik hizmetine izin verin. Ekranınızda ne olduğunu okuyamaz ve Dynamic Island da aynı hizmeti kullanır.</string>
 </resources>

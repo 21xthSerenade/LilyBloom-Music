@@ -1867,7 +1867,7 @@
     <string name="dynamic_island_no_lyrics">このトラックの歌詞はありません</string>
     <string name="dynamic_island_notifications">通知時に折りたたむ</string>
     <string name="dynamic_island_notifications_subtitle">通知へのアクセスを任意で許可すると、別のアプリが通知を表示した際に、展開したアイランドがピル状の形に戻ります。これにより、両者が重なりません。許可しなくても、すべての機能をご利用いただけます。</string>
-    <string name="dynamic_island_accessibility_description">再生中、カメラの上に Dynamic Island の音楽カプセルを描画し、別の場所をタップすると折りたたみます。画面の内容を読むことはできません。</string>
+    <string name="dynamic_island_accessibility_description">再生中、カメラの上に Dynamic Island の音楽カプセルを描画し、別の場所をタップすると折りたたみ、ロックされたスマートフォンで再生中はロック画面の上にアンビエントプレーヤーを開きます。画面の内容を読むことはできません。</string>
     <string name="dynamic_island_calibration">キャリブレーション</string>
     <string name="dynamic_island_calibration_subtitle">カプセルはカメラの上に自動配置されます。修正時のみ使用してください。タップで0.1dp、長押しで1.0dp移動します。</string>
     <string name="dynamic_island_offset_x">水平方向のずれ</string>
@@ -2257,7 +2257,7 @@
     <string name="ambient_alerts_missing">まだ許可されていません。タップして通知を許可し、このチャンネルを「高」に設定してください。</string>
     <string name="ambient_alerts_body">ロックされたスマートフォンで LilyBloom がアンビエントプレーヤーを自動で開くには、通知の許可と「アンビエント表示」チャンネルの「高」設定が Android に必要です。無音のままです。なくても、ウィジェットのボタンからアンビエントを開けます。</string>
     <string name="ambient_blocked_title">アンビエントにはもう 1 つの手順が必要です</string>
-    <string name="ambient_blocked_body">アンビエントはオンになっていますが、Android がロック画面への自動表示を妨げています。以下の手順を行ってください。いずれの場合も、ウィジェットのボタンからは開けます。</string>
+    <string name="ambient_blocked_body">アンビエントはオンになっています。ユーザー補助サービスは、ロック画面で自動的に開くための確実な方法です。これがない場合、一部のスマートフォンでは通常のメディアカードが表示されたままになります。以下の手順を行ってください。いずれの場合も、ウィジェットのボタンからは開けます。</string>
     <string name="ambient_step_notifications_off">LilyBloom の通知がオフになっています。許可してから、「アンビエント表示」チャンネルを「高」に設定してください。</string>
     <string name="ambient_step_channel_blocked">「アンビエント表示」通知チャンネルがオフになっています。再びオンにして「高」に設定してください。無音のままです。</string>
     <string name="ambient_step_channel_quiet">「アンビエント表示」チャンネルが「高」未満のため、Android は全画面で開きません。「高」に設定してください。無音のままです。</string>
@@ -2306,4 +2306,13 @@
     <string name="poster_bulk_all">すべてのカード</string>
     <string name="poster_bulk_selected">選択中</string>
     <string name="poster_bulk_pick_hint">適用するカードを選んでください。</string>
+    <string name="poster_export_estimate">推定サイズ：約 %1$s MB</string>
+    <string name="widget_style_artwork_full">アートワーク全面</string>
+    <string name="widget_style_poster">ポスター</string>
+    <string name="widget_style_ambient">アンビエント</string>
+    <string name="ambient_menu">アンビエント</string>
+    <string name="ambient_accessibility_title">ロック画面の上に開く</string>
+    <string name="ambient_accessibility_subtitle">ユーザー補助サービスは再生中にロックされたスマートフォンを検出し、アンビエントを直接開きます。画面の内容を読むことはできません。</string>
+    <string name="ambient_accessibility_missing">まだ許可されていません。これは、全画面通知を無視するロック画面のスマートフォンで機能する方法です。タップしてガイドをご覧ください。</string>
+    <string name="ambient_step_accessibility">再生中にアンビエントがロック画面の上に開けるよう、LilyBloom のユーザー補助サービスを許可してください。画面の内容を読むことはできず、Dynamic Island も同じサービスを使用します。</string>
 </resources>

@@ -1849,7 +1849,7 @@
     <string name="dynamic_island_no_lyrics">此歌曲沒有歌詞</string>
     <string name="dynamic_island_notifications">收到通知時收起</string>
     <string name="dynamic_island_notifications_subtitle">可選的通知存取權限可讓已展開的島在其他應用程式發出通知時摺回膠囊形狀，以免兩者互相重疊。即使沒有此權限，所有功能仍可正常使用。</string>
-    <string name="dynamic_island_accessibility_description">播放音樂時在攝影機上方繪製動態島音樂膠囊，並在您點按其他位置時摺疊。它無法讀取您螢幕上的內容。</string>
+    <string name="dynamic_island_accessibility_description">音樂播放時在相機上方繪製 Dynamic Island 音樂膠囊，在您點按其他位置時將其摺疊，並在鎖定的手機播放音樂時在鎖定螢幕上方開啟環境播放器。它無法讀取您螢幕上的內容。</string>
     <string name="dynamic_island_calibration">校準</string>
     <string name="dynamic_island_calibration_subtitle">膠囊會自動放置在鏡頭上方。僅用於校正；輕點移動0.1dp，長按移動1.0dp。</string>
     <string name="dynamic_island_offset_x">水平偏移</string>
@@ -2239,7 +2239,7 @@
     <string name="ambient_alerts_missing">尚未允許。點按以允許通知並將此頻道設為高。</string>
     <string name="ambient_alerts_body">Android 需要允許通知，並將「環境顯示」頻道設為高，LilyBloom 才能在鎖定的手機上自行開啟環境播放器。它保持靜默。沒有它，環境播放器仍可從小工具按鈕開啟。</string>
     <string name="ambient_blocked_title">環境模式還需要一步</string>
-    <string name="ambient_blocked_body">環境模式已開啟，但 Android 正在阻止它自動出現在鎖定畫面上。請完成以下步驟；無論如何，它仍可從小工具按鈕開啟。</string>
+    <string name="ambient_blocked_body">環境模式已開啟。無障礙服務是讓它在鎖定螢幕上自動開啟的可靠方式；沒有該服務時，部分手機會保留一般的媒體卡片。請完成以下步驟；無論如何，它仍可透過小工具按鈕開啟。</string>
     <string name="ambient_step_notifications_off">LilyBloom 的通知已關閉。請允許通知，然後將「環境顯示」頻道設為高。</string>
     <string name="ambient_step_channel_blocked">「環境顯示」通知頻道已關閉。請重新開啟並設為高；它將保持靜默。</string>
     <string name="ambient_step_channel_quiet">「環境顯示」頻道低於高，因此 Android 不會以全螢幕開啟它。請設為高；它將保持靜默。</string>
@@ -2288,4 +2288,13 @@
     <string name="poster_bulk_all">所有卡片</string>
     <string name="poster_bulk_selected">已選</string>
     <string name="poster_bulk_pick_hint">選擇要套用的卡片。</string>
+    <string name="poster_export_estimate">估計大小：約 %1$s MB</string>
+    <string name="widget_style_artwork_full">完整封面</string>
+    <string name="widget_style_poster">海報</string>
+    <string name="widget_style_ambient">環境</string>
+    <string name="ambient_menu">環境</string>
+    <string name="ambient_accessibility_title">在鎖定螢幕上方開啟</string>
+    <string name="ambient_accessibility_subtitle">無障礙服務會在音樂播放時偵測到鎖定的手機，並直接開啟環境模式。它無法讀取您螢幕上的內容。</string>
+    <string name="ambient_accessibility_missing">尚未允許。這是適用於鎖定螢幕忽略全螢幕通知的手機的方法。點按查看指南。</string>
+    <string name="ambient_step_accessibility">請允許 LilyBloom 無障礙服務，以便音樂播放時環境模式能在鎖定螢幕上方開啟。它無法讀取您螢幕上的內容，Dynamic Island 也使用同一服務。</string>
 </resources>

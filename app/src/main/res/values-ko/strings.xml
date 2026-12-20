@@ -1725,7 +1725,7 @@
     <string name="dynamic_island_no_lyrics">이 트랙의 가사가 없습니다</string>
     <string name="dynamic_island_notifications">알림 시 축소</string>
     <string name="dynamic_island_notifications_subtitle">선택 사항인 알림 접근 권한을 허용하면 다른 앱이 알림을 게시할 때 확장된 아일랜드가 알약 모양으로 다시 접혀 두 요소가 충돌하지 않습니다. 이 권한이 없어도 모든 기능이 작동합니다.</string>
-    <string name="dynamic_island_accessibility_description">음악 재생 중 카메라 위에 Dynamic Island 음악 캡슐을 그리고, 다른 곳을 탭하면 접습니다. 화면 내용을 읽을 수 없습니다.</string>
+    <string name="dynamic_island_accessibility_description">음악 재생 중 카메라 위에 Dynamic Island 음악 캡슐을 그리고, 다른 곳을 탭하면 접으며, 잠긴 휴대폰에서 음악이 재생되는 동안 잠금 화면 위에 앰비언트 플레이어를 엽니다. 화면에 표시된 내용을 읽을 수 없습니다.</string>
     <string name="dynamic_island_calibration">보정</string>
     <string name="dynamic_island_calibration_subtitle">캡슐은 카메라 위에 자동으로 배치됩니다. 보정할 때만 사용하세요. 탭하면 0.1dp, 길게 누르면 1.0dp 이동합니다.</string>
     <string name="dynamic_island_offset_x">가로 이동</string>
@@ -2115,7 +2115,7 @@
     <string name="ambient_alerts_missing">아직 허용되지 않았습니다. 탭하여 알림을 허용하고 이 채널을 높음으로 설정하세요.</string>
     <string name="ambient_alerts_body">잠긴 휴대폰에서 LilyBloom이 앰비언트 플레이어를 스스로 열려면 Android에 알림 허용과 «앰비언트 디스플레이» 채널의 높음 설정이 필요합니다. 무음으로 유지됩니다. 없어도 위젯 버튼으로 앰비언트를 열 수 있습니다.</string>
     <string name="ambient_blocked_title">앰비언트에 한 단계가 더 필요합니다</string>
-    <string name="ambient_blocked_body">앰비언트가 켜져 있지만 Android가 잠금 화면에 자동으로 나타나는 것을 막고 있습니다. 아래 단계를 진행하세요. 어느 경우든 위젯 버튼으로는 계속 열 수 있습니다.</string>
+    <string name="ambient_blocked_body">앰비언트가 켜져 있습니다. 접근성 서비스는 잠금 화면에서 스스로 열리게 하는 안정적인 방법입니다. 이 서비스가 없으면 일부 휴대폰에서는 일반 미디어 카드가 그대로 표시됩니다. 아래 단계를 진행해 주세요. 어느 경우든 위젯 버튼으로는 열 수 있습니다.</string>
     <string name="ambient_step_notifications_off">LilyBloom 알림이 꺼져 있습니다. 알림을 허용한 다음 «앰비언트 디스플레이» 채널을 높음으로 설정하세요.</string>
     <string name="ambient_step_channel_blocked">«앰비언트 디스플레이» 알림 채널이 꺼져 있습니다. 다시 켜고 높음으로 설정하세요. 무음으로 유지됩니다.</string>
     <string name="ambient_step_channel_quiet">«앰비언트 디스플레이» 채널이 높음보다 낮아 Android가 전체 화면으로 열지 않습니다. 높음으로 설정하세요. 무음으로 유지됩니다.</string>
@@ -2164,4 +2164,13 @@
     <string name="poster_bulk_all">모든 카드</string>
     <string name="poster_bulk_selected">선택됨</string>
     <string name="poster_bulk_pick_hint">적용할 카드를 고르세요.</string>
+    <string name="poster_export_estimate">예상 크기: 약 %1$s MB</string>
+    <string name="widget_style_artwork_full">아트워크 전체</string>
+    <string name="widget_style_poster">포스터</string>
+    <string name="widget_style_ambient">앰비언트</string>
+    <string name="ambient_menu">앰비언트</string>
+    <string name="ambient_accessibility_title">잠금 화면 위에 열기</string>
+    <string name="ambient_accessibility_subtitle">접근성 서비스는 음악 재생 중 잠긴 휴대폰을 감지하고 앰비언트를 바로 엽니다. 화면에 표시된 내용을 읽을 수 없습니다.</string>
+    <string name="ambient_accessibility_missing">아직 허용되지 않았습니다. 잠금 화면이 전체 화면 알림을 무시하는 휴대폰에서 작동하는 방법입니다. 가이드를 보려면 탭하세요.</string>
+    <string name="ambient_step_accessibility">음악 재생 중 앰비언트가 잠금 화면 위에 열릴 수 있도록 LilyBloom 접근성 서비스를 허용해 주세요. 화면에 표시된 내용을 읽을 수 없으며, Dynamic Island도 같은 서비스를 사용합니다.</string>
 </resources>

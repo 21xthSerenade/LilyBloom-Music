@@ -1884,7 +1884,7 @@
     <string name="dynamic_island_no_lyrics">Aucune parole pour cette piste</string>
     <string name="dynamic_island_notifications">Réduire pour les notifications</string>
     <string name="dynamic_island_notifications_subtitle">L\'accès optionnel aux notifications permet à l\'îlot développé de se replier dans sa forme de pilule lorsqu\'une autre application publie une notification, afin que les deux ne se chevauchent pas. Tout fonctionne sans lui.</string>
-    <string name="dynamic_island_accessibility_description">Dessine la capsule musicale de la Dynamic Island sur l\'appareil photo pendant la lecture et la replie lorsque vous touchez ailleurs. Il ne peut pas lire ce qui se trouve sur votre écran.</string>
+    <string name="dynamic_island_accessibility_description">Dessine la capsule musicale Dynamic Island au-dessus de l\'appareil photo pendant la lecture, la replie lorsque vous touchez ailleurs et ouvre le lecteur ambiant par-dessus l\'écran de verrouillage pendant que la musique joue sur le téléphone verrouillé. Il ne peut pas lire ce qui s\'affiche sur votre écran.</string>
     <string name="dynamic_island_calibration">Calibrage</string>
     <string name="dynamic_island_calibration_subtitle">La capsule est placée automatiquement sur la caméra. À utiliser uniquement pour corriger; un appui déplace de 0,1 dp, un appui long de 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Décalage horizontal</string>
@@ -2274,7 +2274,7 @@
     <string name="ambient_alerts_missing">Pas encore autorisé. Appuyez pour autoriser les notifications et régler ce canal sur Élevé.</string>
     <string name="ambient_alerts_body">Android a besoin des notifications autorisées, avec le canal « Affichage ambiant » réglé sur Élevé, pour que LilyBloom ouvre le lecteur ambiant tout seul sur le téléphone verrouillé. Il reste silencieux. Sans cela, le mode ambiant s\'ouvre toujours depuis un bouton du widget.</string>
     <string name="ambient_blocked_title">Le mode ambiant nécessite une étape supplémentaire</string>
-    <string name="ambient_blocked_body">Le mode ambiant est activé, mais Android empêche son apparition automatique sur l\'écran de verrouillage. Suivez les étapes ci-dessous ; il continuera de s\'ouvrir depuis un bouton du widget dans tous les cas.</string>
+    <string name="ambient_blocked_body">L\'affichage ambiant est activé. Le service d\'accessibilité est le moyen fiable de l\'ouvrir automatiquement sur l\'écran de verrouillage ; sans lui, certains téléphones conservent la carte multimédia ordinaire. Suivez les étapes ci-dessous ; il s\'ouvre toujours depuis un bouton du widget.</string>
     <string name="ambient_step_notifications_off">Les notifications de LilyBloom sont désactivées. Autorisez-les, puis réglez le canal « Affichage ambiant » sur Élevé.</string>
     <string name="ambient_step_channel_blocked">Le canal de notification « Affichage ambiant » est désactivé. Réactivez-le et réglez-le sur Élevé ; il restera silencieux.</string>
     <string name="ambient_step_channel_quiet">Le canal « Affichage ambiant » est inférieur à Élevé, Android ne l\'ouvrira donc pas en plein écran. Réglez-le sur Élevé ; il restera silencieux.</string>
@@ -2323,4 +2323,13 @@
     <string name="poster_bulk_all">Toutes</string>
     <string name="poster_bulk_selected">Sélectionnées</string>
     <string name="poster_bulk_pick_hint">Choisis les cartes concernées.</string>
+    <string name="poster_export_estimate">Taille estimée : environ %1$s MB</string>
+    <string name="widget_style_artwork_full">Pochette plein écran</string>
+    <string name="widget_style_poster">Affiche</string>
+    <string name="widget_style_ambient">Ambiant</string>
+    <string name="ambient_menu">Ambiant</string>
+    <string name="ambient_accessibility_title">Ouvrir par-dessus l\'écran de verrouillage</string>
+    <string name="ambient_accessibility_subtitle">Le service d\'accessibilité détecte le téléphone verrouillé pendant la lecture et ouvre directement l\'affichage ambiant. Il ne peut pas lire ce qui s\'affiche sur votre écran.</string>
+    <string name="ambient_accessibility_missing">Pas encore autorisé. C\'est la voie qui fonctionne sur les téléphones dont l\'écran de verrouillage ignore les notifications plein écran. Touchez pour afficher le guide.</string>
+    <string name="ambient_step_accessibility">Autorisez le service d\'accessibilité de LilyBloom afin que l\'affichage ambiant puisse s\'ouvrir par-dessus l\'écran de verrouillage pendant la lecture. Il ne peut pas lire ce qui s\'affiche sur votre écran, et Dynamic Island utilise le même service.</string>
 </resources>

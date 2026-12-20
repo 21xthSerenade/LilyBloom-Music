@@ -1888,7 +1888,7 @@
     <string name="dynamic_island_no_lyrics">אין מילים לרצועה זו</string>
     <string name="dynamic_island_notifications">כיווץ עבור התראות</string>
     <string name="dynamic_island_notifications_subtitle">גישה אופציונלית להתראות מאפשרת לאי המורחב להתקפל בחזרה לצורת הגלולה שלו כאשר אפליקציה אחרת מפרסמת התראה, כדי שהשניים לא יתנגשו. הכול פועל גם בלעדיה.</string>
-    <string name="dynamic_island_accessibility_description">מצייר את קפסולת המוזיקה של Dynamic Island מעל המצלמה בזמן ניגון, ומקפל אותה כאשר מקישים במקום אחר. הוא אינו יכול לקרוא מה מופיע על המסך שלך.</string>
+    <string name="dynamic_island_accessibility_description">מצייר את קפסולת המוזיקה של Dynamic Island מעל המצלמה בזמן ניגון מוזיקה, מקפל אותה בעת הקשה במקום אחר, ופותח את נגן האווירה מעל מסך הנעילה בזמן ניגון מוזיקה בטלפון הנעול. אין באפשרותו לקרוא את המוצג על המסך.</string>
     <string name="dynamic_island_calibration">כיול</string>
     <string name="dynamic_island_calibration_subtitle">הקפסולה ממוקמת אוטומטית מעל המצלמה. להשתמש רק לתיקון; הקשה מזיזה 0.1 dp, לחיצה ארוכה 1.0 dp.</string>
     <string name="dynamic_island_offset_x">הזזה אופקית</string>
@@ -2278,7 +2278,7 @@
     <string name="ambient_alerts_missing">עדיין לא אושר. יש להקיש כדי לאשר התראות ולהגדיר ערוץ זה לגבוה.</string>
     <string name="ambient_alerts_body">Android זקוק להתראות מאושרות, עם ערוץ «תצוגת אמביינט» מוגדר לגבוה, כדי ש-LilyBloom יוכל לפתוח את נגן האמביינט בעצמו בטלפון הנעול. הוא נשאר שקט. בלעדיו, האמביינט עדיין נפתח מכפתור ווידג׳ט.</string>
     <string name="ambient_blocked_title">האמביינט זקוק לצעד נוסף אחד</string>
-    <string name="ambient_blocked_body">האמביינט מופעל, אך Android מעכב את הופעתו האוטומטית במסך הנעילה. עברו על הצעדים שלהלן; בכל מקרה הוא עדיין ייפתח מכפתור ווידג׳ט.</string>
+    <string name="ambient_blocked_body">מצב האווירה מופעל. שירות הנגישות הוא הדרך האמינה לפתיחתו באופן עצמאי במסך הנעילה; בלעדיו, חלק מהטלפונים משאירים במקומו את כרטיס המדיה הרגיל. יש להשלים את השלבים שלהלן; בכל מקרה ניתן עדיין לפתוח אותו מלחצן של ווידג׳ט.</string>
     <string name="ambient_step_notifications_off">ההתראות של LilyBloom כבויות. אשרו אותן, ולאחר מכן הגדירו את ערוץ «תצוגת אווירה» לגבוה.</string>
     <string name="ambient_step_channel_blocked">ערוץ ההתראות «תצוגת אווירה» כבוי. הפעילו אותו מחדש והגדירו אותו לגבוה; הוא יישאר שקט.</string>
     <string name="ambient_step_channel_quiet">ערוץ «תצוגת אווירה» נמצא מתחת לגבוה, ולכן Android לא יפתח אותו במסך מלא. הגדירו אותו לגבוה; הוא יישאר שקט.</string>
@@ -2327,4 +2327,13 @@
     <string name="poster_bulk_all">כל הכרטיסים</string>
     <string name="poster_bulk_selected">נבחרים</string>
     <string name="poster_bulk_pick_hint">בחרו את הכרטיסים שזה חל עליהם.</string>
+    <string name="poster_export_estimate">גודל משוער: כ־%1$s MB</string>
+    <string name="widget_style_artwork_full">עטיפה מלאה</string>
+    <string name="widget_style_poster">פוסטר</string>
+    <string name="widget_style_ambient">אווירה</string>
+    <string name="ambient_menu">אווירה</string>
+    <string name="ambient_accessibility_title">פתיחה מעל מסך הנעילה</string>
+    <string name="ambient_accessibility_subtitle">שירות הנגישות מזהה את הטלפון הנעול בזמן ניגון מוזיקה ופותח את מצב האווירה ישירות. אין באפשרותו לקרוא את המוצג על המסך.</string>
+    <string name="ambient_accessibility_missing">עדיין לא הותר. זהו הנתיב שעובד בטלפונים שמסך הנעילה שלהם מתעלם מהתראות במסך מלא. יש להקיש לקבלת המדריך.</string>
+    <string name="ambient_step_accessibility">יש לאפשר את שירות הנגישות של LilyBloom כדי שמצב האווירה יוכל להיפתח מעל מסך הנעילה בזמן ניגון מוזיקה. אין באפשרותו לקרוא את המוצג על המסך, ו־Dynamic Island משתמש באותו שירות.</string>
 </resources>

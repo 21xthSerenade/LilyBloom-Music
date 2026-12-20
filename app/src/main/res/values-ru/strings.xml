@@ -1922,7 +1922,7 @@
     <string name="dynamic_island_no_lyrics">Для этого трека нет текста</string>
     <string name="dynamic_island_notifications">Сворачивать при уведомлениях</string>
     <string name="dynamic_island_notifications_subtitle">Необязательный доступ к уведомлениям позволяет развёрнутому острову снова свернуться в форму капсулы, когда другое приложение публикует уведомление, чтобы они не перекрывались. Всё работает и без него.</string>
-    <string name="dynamic_island_accessibility_description">Рисует музыкальную капсулу Dynamic Island над камерой во время воспроизведения и сворачивает её при касании в другом месте. Она не может читать содержимое вашего экрана.</string>
+    <string name="dynamic_island_accessibility_description">Рисует музыкальную капсулу Dynamic Island над камерой во время воспроизведения музыки, сворачивает её при касании в другом месте и открывает фоновый проигрыватель поверх экрана блокировки, пока музыка играет на заблокированном телефоне. Он не может читать содержимое Вашего экрана.</string>
     <string name="dynamic_island_calibration">Калибровка</string>
     <string name="dynamic_island_calibration_subtitle">Капсула размещается автоматически над камерой. Используйте только для исправления; касание сдвигает на 0,1 dp, долгое нажатие на 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Сдвиг по горизонтали</string>
@@ -2312,7 +2312,7 @@
     <string name="ambient_alerts_missing">Пока не разрешено. Нажмите, чтобы разрешить оповещения и установить этот канал на «Высокий».</string>
     <string name="ambient_alerts_body">Android нужны разрешённые оповещения с каналом «Ambient-дисплей», установленным на «Высокий», чтобы LilyBloom сам открывал ambient-плеер на заблокированном телефоне. Он остаётся тихим. Без этого ambient всё равно открывается с кнопки виджета.</string>
     <string name="ambient_blocked_title">Для ambient требуется ещё один шаг</string>
-    <string name="ambient_blocked_body">Ambient включён, но Android препятствует его автоматическому появлению на экране блокировки. Выполните шаги ниже; в любом случае он по-прежнему будет открываться с кнопки виджета.</string>
+    <string name="ambient_blocked_body">Фоновый режим включён. Служба специальных возможностей является надёжным способом, чтобы он сам открывался на экране блокировки; без неё некоторые телефоны вместо этого оставляют обычную карточку мультимедиа. Выполните шаги ниже; в любом случае его по-прежнему можно открыть кнопкой виджета.</string>
     <string name="ambient_step_notifications_off">Оповещения LilyBloom отключены. Разрешите их, затем установите канал «Фоновый дисплей» на «Высокий».</string>
     <string name="ambient_step_channel_blocked">Канал оповещений «Фоновый дисплей» отключён. Включите его снова и установите на «Высокий»; он останется тихим.</string>
     <string name="ambient_step_channel_quiet">Канал «Фоновый дисплей» ниже уровня «Высокий», поэтому Android не откроет его на весь экран. Установите его на «Высокий»; он останется тихим.</string>
@@ -2361,4 +2361,13 @@
     <string name="poster_bulk_all">Все карточки</string>
     <string name="poster_bulk_selected">Выбранные</string>
     <string name="poster_bulk_pick_hint">Выберите карточки, к которым это относится.</string>
+    <string name="poster_export_estimate">Оценочный размер: около %1$s MB</string>
+    <string name="widget_style_artwork_full">Обложка полностью</string>
+    <string name="widget_style_poster">Постер</string>
+    <string name="widget_style_ambient">Фоновый</string>
+    <string name="ambient_menu">Фоновый</string>
+    <string name="ambient_accessibility_title">Открывать поверх экрана блокировки</string>
+    <string name="ambient_accessibility_subtitle">Служба специальных возможностей определяет заблокированный телефон во время воспроизведения музыки и напрямую открывает фоновый режим. Она не может читать содержимое Вашего экрана.</string>
+    <string name="ambient_accessibility_missing">Ещё не разрешено. Это способ, который работает на телефонах, экран блокировки которых игнорирует полноэкранные уведомления. Коснитесь, чтобы открыть руководство.</string>
+    <string name="ambient_step_accessibility">Разрешите службу специальных возможностей LilyBloom, чтобы фоновый режим мог открываться поверх экрана блокировки во время воспроизведения музыки. Она не может читать содержимое Вашего экрана, а Dynamic Island использует ту же службу.</string>
 </resources>

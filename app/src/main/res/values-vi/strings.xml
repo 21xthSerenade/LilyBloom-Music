@@ -1789,7 +1789,7 @@
     <string name="dynamic_island_no_lyrics">Không có lời cho bài này</string>
     <string name="dynamic_island_notifications">Thu gọn khi có thông báo</string>
     <string name="dynamic_island_notifications_subtitle">Quyền truy cập thông báo tùy chọn cho phép đảo đã mở rộng thu lại thành hình viên thuốc khi một ứng dụng khác đăng thông báo, để hai phần không va chạm với nhau. Mọi thứ vẫn hoạt động mà không cần quyền này.</string>
-    <string name="dynamic_island_accessibility_description">Vẽ viên nang nhạc Dynamic Island trên camera khi nhạc đang phát và thu gọn khi bạn chạm nơi khác. Nó không thể đọc nội dung trên màn hình của bạn.</string>
+    <string name="dynamic_island_accessibility_description">Vẽ viên nang nhạc Dynamic Island phía trên camera khi nhạc đang phát, thu gọn khi bạn chạm vào nơi khác và mở trình phát ambient phía trên màn hình khóa khi nhạc phát trên điện thoại đã khóa. Dịch vụ này không thể đọc nội dung trên màn hình của bạn.</string>
     <string name="dynamic_island_calibration">Hiệu chuẩn</string>
     <string name="dynamic_island_calibration_subtitle">Viên nang được đặt tự động trên camera. Chỉ dùng để sửa; chạm di chuyển 0,1 dp, nhấn giữ 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Dịch ngang</string>
@@ -2179,7 +2179,7 @@
     <string name="ambient_alerts_missing">Chưa được cho phép. Chạm để cho phép thông báo và đặt kênh này thành Cao.</string>
     <string name="ambient_alerts_body">Android cần thông báo được cho phép, với kênh «Màn hình ambient» đặt thành Cao, để LilyBloom tự mở trình phát ambient trên điện thoại đã khóa. Nó vẫn im lặng. Không có nó, ambient vẫn mở từ nút tiện ích.</string>
     <string name="ambient_blocked_title">Ambient cần thêm một bước nữa</string>
-    <string name="ambient_blocked_body">Ambient đang bật, nhưng Android đang ngăn nó tự động xuất hiện trên màn hình khóa. Hãy thực hiện các bước dưới đây; trong mọi trường hợp, nó vẫn mở được từ nút tiện ích.</string>
+    <string name="ambient_blocked_body">Ambient đang bật. Dịch vụ trợ năng là cách đáng tin cậy để ambient tự mở trên màn hình khóa; nếu không có dịch vụ này, một số điện thoại sẽ giữ thẻ phương tiện thông thường. Vui lòng thực hiện các bước bên dưới; dù thế nào, ambient vẫn mở được từ nút tiện ích.</string>
     <string name="ambient_step_notifications_off">Thông báo của LilyBloom đang tắt. Hãy cho phép thông báo, sau đó đặt kênh «Màn hình ambient» thành Cao.</string>
     <string name="ambient_step_channel_blocked">Kênh thông báo «Màn hình ambient» đang tắt. Hãy bật lại và đặt thành Cao; kênh sẽ vẫn im lặng.</string>
     <string name="ambient_step_channel_quiet">Kênh «Màn hình ambient» thấp hơn Cao, vì vậy Android sẽ không mở kênh ở chế độ toàn màn hình. Hãy đặt thành Cao; kênh sẽ vẫn im lặng.</string>
@@ -2228,4 +2228,13 @@
     <string name="poster_bulk_all">Tất cả thẻ</string>
     <string name="poster_bulk_selected">Đã chọn</string>
     <string name="poster_bulk_pick_hint">Chọn các thẻ áp dụng.</string>
+    <string name="poster_export_estimate">Kích thước ước tính: khoảng %1$s MB</string>
+    <string name="widget_style_artwork_full">Ảnh bìa toàn phần</string>
+    <string name="widget_style_poster">Áp phích</string>
+    <string name="widget_style_ambient">Ambient</string>
+    <string name="ambient_menu">Ambient</string>
+    <string name="ambient_accessibility_title">Mở phía trên màn hình khóa</string>
+    <string name="ambient_accessibility_subtitle">Dịch vụ trợ năng nhận biết điện thoại đã khóa khi nhạc đang phát và mở ambient trực tiếp. Dịch vụ này không thể đọc nội dung trên màn hình của bạn.</string>
+    <string name="ambient_accessibility_missing">Chưa được phép. Đây là cách hoạt động trên các điện thoại có màn hình khóa bỏ qua thông báo toàn màn hình. Chạm để xem hướng dẫn.</string>
+    <string name="ambient_step_accessibility">Vui lòng cho phép dịch vụ trợ năng của LilyBloom để ambient có thể mở phía trên màn hình khóa khi nhạc đang phát. Dịch vụ này không thể đọc nội dung trên màn hình của bạn và Dynamic Island cũng dùng cùng dịch vụ.</string>
 </resources>

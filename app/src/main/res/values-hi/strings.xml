@@ -1878,7 +1878,7 @@
     <string name="dynamic_island_no_lyrics">इस ट्रैक के लिए कोई बोल नहीं</string>
     <string name="dynamic_island_notifications">सूचनाओं के लिए संकुचित करें</string>
     <string name="dynamic_island_notifications_subtitle">वैकल्पिक सूचना पहुँच से विस्तारित आइलैंड, किसी अन्य ऐप द्वारा सूचना भेजे जाने पर, अपने पिल आकार में वापस सिमट सकता है, ताकि दोनों आपस में न टकराएँ। इसके बिना भी सब कुछ काम करता है।</string>
-    <string name="dynamic_island_accessibility_description">संगीत बजते समय कैमरे के ऊपर Dynamic Island संगीत कैप्सूल बनाता है, और कहीं और छूने पर उसे मोड़ देता है। यह आपकी स्क्रीन पर क्या है, यह नहीं पढ़ सकता।</string>
+    <string name="dynamic_island_accessibility_description">संगीत बजते समय कैमरे के ऊपर Dynamic Island म्यूज़िक कैप्सूल बनाता है, कहीं और टैप करने पर उसे समेट देता है, और लॉक किए गए फ़ोन पर संगीत बजते समय लॉक स्क्रीन के ऊपर एम्बिएंट प्लेयर खोलता है। यह आपकी स्क्रीन पर मौजूद सामग्री नहीं पढ़ सकता।</string>
     <string name="dynamic_island_calibration">अंशांकन</string>
     <string name="dynamic_island_calibration_subtitle">कैप्सूल कैमरे पर स्वतः रखा जाता है। केवल सुधार के लिए उपयोग करें; टैप 0.1 dp, लंबा दबाव 1.0 dp।</string>
     <string name="dynamic_island_offset_x">क्षैतिज विस्थापन</string>
@@ -2268,7 +2268,7 @@
     <string name="ambient_alerts_missing">अभी अनुमति नहीं है। नोटिफिकेशन की अनुमति देने और इस चैनल को हाई पर सेट करने के लिए टैप करें।</string>
     <string name="ambient_alerts_body">Android को नोटिफिकेशन की अनुमति चाहिए, «एम्बिएंट डिस्प्ले» चैनल हाई पर हो, तभी LilyBloom लॉक किए फ़ोन पर एम्बिएंट प्लेयर खुद खोल सकता है। यह साइलेंट रहता है। इसके बिना एम्बिएंट विजेट बटन से फिर भी खुलता है।</string>
     <string name="ambient_blocked_title">एम्बिएंट के लिए एक और कदम आवश्यक है</string>
-    <string name="ambient_blocked_body">एम्बिएंट चालू है, लेकिन Android लॉक स्क्रीन पर इसके स्वतः दिखाई देने को रोक रहा है। नीचे दिए गए कदम पूरे करें; यह हर स्थिति में विजेट बटन से खुलता रहेगा।</string>
+    <string name="ambient_blocked_body">एम्बिएंट चालू है। एक्सेसिबिलिटी सेवा ही वह विश्वसनीय तरीका है जिससे यह लॉक स्क्रीन पर अपने आप खुलता है; इसके बिना कुछ फ़ोन सामान्य मीडिया कार्ड ही दिखाते रहते हैं। नीचे दिए चरण पूरे करें; किसी भी स्थिति में यह विजेट बटन से खुलता रहेगा।</string>
     <string name="ambient_step_notifications_off">LilyBloom के नोटिफिकेशन बंद हैं। उन्हें अनुमति दें, फिर «एम्बिएंट डिस्प्ले» चैनल को हाई पर सेट करें।</string>
     <string name="ambient_step_channel_blocked">«एम्बिएंट डिस्प्ले» नोटिफिकेशन चैनल बंद है। उसे फिर चालू करें और हाई पर सेट करें; यह साइलेंट रहेगा।</string>
     <string name="ambient_step_channel_quiet">«एम्बिएंट डिस्प्ले» चैनल हाई से नीचे है, इसलिए Android उसे फ़ुल-स्क्रीन नहीं खोलेगा। उसे हाई पर सेट करें; यह साइलेंट रहेगा।</string>
@@ -2317,4 +2317,13 @@
     <string name="poster_bulk_all">सभी कार्ड</string>
     <string name="poster_bulk_selected">चुने हुए</string>
     <string name="poster_bulk_pick_hint">वे कार्ड चुनें जिन पर यह लागू हो।</string>
+    <string name="poster_export_estimate">अनुमानित आकार: लगभग %1$s MB</string>
+    <string name="widget_style_artwork_full">पूरी आर्टवर्क</string>
+    <string name="widget_style_poster">पोस्टर</string>
+    <string name="widget_style_ambient">एम्बिएंट</string>
+    <string name="ambient_menu">एम्बिएंट</string>
+    <string name="ambient_accessibility_title">लॉक स्क्रीन के ऊपर खोलें</string>
+    <string name="ambient_accessibility_subtitle">एक्सेसिबिलिटी सेवा संगीत बजते समय लॉक किए गए फ़ोन को पहचानती है और एम्बिएंट को सीधे खोलती है। यह आपकी स्क्रीन पर मौजूद सामग्री नहीं पढ़ सकती।</string>
+    <string name="ambient_accessibility_missing">अभी अनुमति नहीं है। यह वह तरीका है जो उन फ़ोन पर काम करता है जिनकी लॉक स्क्रीन फ़ुल-स्क्रीन सूचनाओं को अनदेखा करती है। मार्गदर्शिका के लिए टैप करें।</string>
+    <string name="ambient_step_accessibility">LilyBloom एक्सेसिबिलिटी सेवा को अनुमति दें ताकि संगीत बजते समय एम्बिएंट लॉक स्क्रीन के ऊपर खुल सके। यह आपकी स्क्रीन पर मौजूद सामग्री नहीं पढ़ सकती, और Dynamic Island भी उसी सेवा का उपयोग करता है।</string>
 </resources>

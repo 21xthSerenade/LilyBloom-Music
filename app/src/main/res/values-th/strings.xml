@@ -1855,7 +1855,7 @@
     <string name="dynamic_island_no_lyrics">ไม่มีเนื้อเพลงสำหรับแทร็กนี้</string>
     <string name="dynamic_island_notifications">ย่อเมื่อมีการแจ้งเตือน</string>
     <string name="dynamic_island_notifications_subtitle">การเข้าถึงการแจ้งเตือนซึ่งเป็นตัวเลือกเสริมช่วยให้เกาะที่ขยายอยู่พับกลับเป็นรูปแคปซูลได้เมื่อแอปอื่นส่งการแจ้งเตือน เพื่อไม่ให้ทั้งสองทับซ้อนกัน ทุกอย่างยังใช้งานได้โดยไม่ต้องเปิดสิทธิ์นี้</string>
-    <string name="dynamic_island_accessibility_description">วาดแคปซูลเพลง Dynamic Island เหนือกล้องขณะเล่นเพลง และพับเมื่อคุณแตะที่อื่น ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้</string>
+    <string name="dynamic_island_accessibility_description">วาดแคปซูลเพลง Dynamic Island เหนือกล้องขณะเล่นเพลง พับเก็บเมื่อคุณแตะที่อื่น และเปิดเครื่องเล่นแอมเบียนต์เหนือหน้าจอล็อกขณะเล่นเพลงบนโทรศัพท์ที่ล็อกอยู่ บริการนี้ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้</string>
     <string name="dynamic_island_calibration">การปรับเทียบ</string>
     <string name="dynamic_island_calibration_subtitle">แคปซูลวางเหนือกล้องโดยอัตโนมัติ ใช้เพื่อแก้ไขเท่านั้น แตะเลื่อน 0.1 dp กดค้างเลื่อน 1.0 dp</string>
     <string name="dynamic_island_offset_x">เลื่อนแนวนอน</string>
@@ -2245,7 +2245,7 @@
     <string name="ambient_alerts_missing">ยังไม่อนุญาต แตะเพื่ออนุญาตการแจ้งเตือนและตั้งค่าช่องนี้เป็นสูง</string>
     <string name="ambient_alerts_body">Android ต้องการการแจ้งเตือนที่อนุญาต โดยช่อง «จอแสดงผลแอมเบียนต์» ตั้งเป็นสูง เพื่อให้ LilyBloom เปิดเครื่องเล่นแอมเบียนต์เองบนโทรศัพท์ที่ล็อกอยู่ มันจะเงียบอยู่ หากไม่มี แอมเบียนต์ยังเปิดจากปุ่มวิดเจ็ตได้</string>
     <string name="ambient_blocked_title">แอมเบียนต์ต้องการอีกหนึ่งขั้นตอน</string>
-    <string name="ambient_blocked_body">แอมเบียนต์เปิดอยู่ แต่ Android กำลังขัดขวางไม่ให้ปรากฏโดยอัตโนมัติบนหน้าจอล็อก โปรดทำตามขั้นตอนด้านล่าง ไม่ว่าอย่างไรก็ยังเปิดจากปุ่มวิดเจ็ตได้</string>
+    <string name="ambient_blocked_body">แอมเบียนต์เปิดอยู่ บริการการช่วยเหลือพิเศษเป็นวิธีที่เชื่อถือได้ในการให้แอมเบียนต์เปิดเองบนหน้าจอล็อก หากไม่มีบริการนี้ โทรศัพท์บางรุ่นจะยังคงแสดงการ์ดสื่อธรรมดาแทน โปรดทำตามขั้นตอนด้านล่าง ไม่ว่ากรณีใด แอมเบียนต์ยังเปิดได้จากปุ่มวิดเจ็ต</string>
     <string name="ambient_step_notifications_off">การแจ้งเตือนของ LilyBloom ปิดอยู่ โปรดอนุญาต แล้วตั้งค่าช่อง «จอภาพแอมเบียนต์» เป็นสูง</string>
     <string name="ambient_step_channel_blocked">ช่องการแจ้งเตือน «จอภาพแอมเบียนต์» ปิดอยู่ โปรดเปิดอีกครั้งและตั้งค่าเป็นสูง ช่องนี้จะยังคงเงียบอยู่</string>
     <string name="ambient_step_channel_quiet">ช่อง «จอภาพแอมเบียนต์» อยู่ต่ำกว่าสูง Android จึงจะไม่เปิดแบบเต็มหน้าจอ โปรดตั้งค่าเป็นสูง ช่องนี้จะยังคงเงียบอยู่</string>
@@ -2294,4 +2294,13 @@
     <string name="poster_bulk_all">การ์ดทั้งหมด</string>
     <string name="poster_bulk_selected">ที่เลือก</string>
     <string name="poster_bulk_pick_hint">เลือกการ์ดที่จะใช้</string>
+    <string name="poster_export_estimate">ขนาดโดยประมาณ: ประมาณ %1$s MB</string>
+    <string name="widget_style_artwork_full">ภาพปกเต็มพื้นที่</string>
+    <string name="widget_style_poster">โปสเตอร์</string>
+    <string name="widget_style_ambient">แอมเบียนต์</string>
+    <string name="ambient_menu">แอมเบียนต์</string>
+    <string name="ambient_accessibility_title">เปิดเหนือหน้าจอล็อก</string>
+    <string name="ambient_accessibility_subtitle">บริการการช่วยเหลือพิเศษจะตรวจพบโทรศัพท์ที่ล็อกอยู่ขณะเล่นเพลงและเปิดแอมเบียนต์โดยตรง บริการนี้ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้</string>
+    <string name="ambient_accessibility_missing">ยังไม่ได้รับอนุญาต นี่คือวิธีที่ใช้ได้กับโทรศัพท์ที่หน้าจอล็อกไม่สนใจการแจ้งเตือนแบบเต็มหน้าจอ แตะเพื่อดูคำแนะนำ</string>
+    <string name="ambient_step_accessibility">โปรดอนุญาตบริการการช่วยเหลือพิเศษของ LilyBloom เพื่อให้แอมเบียนต์เปิดเหนือหน้าจอล็อกได้ขณะเล่นเพลง บริการนี้ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้ และ Dynamic Island ใช้บริการเดียวกัน</string>
 </resources>

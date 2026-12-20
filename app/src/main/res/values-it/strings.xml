@@ -1822,7 +1822,7 @@
     <string name="dynamic_island_no_lyrics">Nessun testo per questo brano</string>
     <string name="dynamic_island_notifications">Comprimi per le notifiche</string>
     <string name="dynamic_island_notifications_subtitle">L\'accesso facoltativo alle notifiche consente all\'isola espansa di ripiegarsi nella sua forma a pillola quando un\'altra app pubblica una notifica, in modo che le due non si sovrappongano. Tutto funziona anche senza di esso.</string>
-    <string name="dynamic_island_accessibility_description">Disegna la capsula musicale della Dynamic Island sopra la fotocamera durante la riproduzione e la ripiega quando tocchi altrove. Non può leggere ciò che si trova sullo schermo.</string>
+    <string name="dynamic_island_accessibility_description">Disegna la capsula musicale Dynamic Island sopra la fotocamera mentre la musica è in riproduzione, la richiude quando tocca altrove e apre il lettore ambientale sopra la schermata di blocco mentre la musica è in riproduzione sul telefono bloccato. Non può leggere ciò che è presente sul Suo schermo.</string>
     <string name="dynamic_island_calibration">Calibrazione</string>
     <string name="dynamic_island_calibration_subtitle">La capsula è posizionata automaticamente sulla fotocamera. Usare solo per correggerla; un tocco sposta 0,1 dp, una pressione lunga 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Spostamento orizzontale</string>
@@ -2212,7 +2212,7 @@
     <string name="ambient_alerts_missing">Non ancora consentito. Toccare per consentire le notifiche e impostare questo canale su Alto.</string>
     <string name="ambient_alerts_body">Android richiede le notifiche consentite, con il canale «Display ambientale» impostato su Alto, perché LilyBloom apra il lettore ambientale da solo sul telefono bloccato. Resta silenzioso. Senza, l\'ambientale si apre comunque da un pulsante del widget.</string>
     <string name="ambient_blocked_title">La modalità ambientale richiede un ulteriore passaggio</string>
-    <string name="ambient_blocked_body">La modalità ambientale è attiva, ma Android ne impedisce la comparsa automatica sulla schermata di blocco. Seguire i passaggi seguenti; in ogni caso continuerà ad aprirsi da un pulsante del widget.</string>
+    <string name="ambient_blocked_body">La modalità ambientale è attiva. Il servizio di accessibilità è il modo affidabile per farla aprire da sola sulla schermata di blocco; senza di esso, alcuni telefoni mantengono invece la normale scheda multimediale. Segua i passaggi seguenti; in ogni caso si apre comunque da un pulsante del widget.</string>
     <string name="ambient_step_notifications_off">Le notifiche di LilyBloom sono disattivate. Consentirle, quindi impostare il canale «Display ambientale» su Alto.</string>
     <string name="ambient_step_channel_blocked">Il canale di notifica «Display ambientale» è disattivato. Riattivarlo e impostarlo su Alto; resterà silenzioso.</string>
     <string name="ambient_step_channel_quiet">Il canale «Display ambientale» è inferiore ad Alto, quindi Android non lo aprirà a schermo intero. Impostarlo su Alto; resterà silenzioso.</string>
@@ -2261,4 +2261,13 @@
     <string name="poster_bulk_all">Tutte</string>
     <string name="poster_bulk_selected">Selezionate</string>
     <string name="poster_bulk_pick_hint">Scegli le carte a cui si applica.</string>
+    <string name="poster_export_estimate">Dimensione stimata: circa %1$s MB</string>
+    <string name="widget_style_artwork_full">Copertina a tutto schermo</string>
+    <string name="widget_style_poster">Poster</string>
+    <string name="widget_style_ambient">Ambientale</string>
+    <string name="ambient_menu">Ambientale</string>
+    <string name="ambient_accessibility_title">Apri sopra la schermata di blocco</string>
+    <string name="ambient_accessibility_subtitle">Il servizio di accessibilità rileva il telefono bloccato mentre la musica è in riproduzione e apre direttamente la modalità ambientale. Non può leggere ciò che è presente sul Suo schermo.</string>
+    <string name="ambient_accessibility_missing">Non ancora consentito. È il percorso che funziona sui telefoni la cui schermata di blocco ignora le notifiche a schermo intero. Tocchi per la guida.</string>
+    <string name="ambient_step_accessibility">Consenta il servizio di accessibilità di LilyBloom affinché la modalità ambientale possa aprirsi sopra la schermata di blocco mentre la musica è in riproduzione. Non può leggere ciò che è presente sul Suo schermo e Dynamic Island utilizza lo stesso servizio.</string>
 </resources>

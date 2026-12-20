@@ -1888,7 +1888,7 @@
     <string name="dynamic_island_no_lyrics">Sem letra para esta faixa</string>
     <string name="dynamic_island_notifications">Recolher para notificações</string>
     <string name="dynamic_island_notifications_subtitle">O acesso opcional às notificações permite que a ilha expandida se recolha novamente em seu formato de cápsula quando outro aplicativo publica uma notificação, para que os dois não colidam. Tudo funciona sem ele.</string>
-    <string name="dynamic_island_accessibility_description">Desenha a cápsula musical da Dynamic Island sobre a câmara durante a reprodução e recolhe-a quando toca noutro lugar. Não pode ler o que está no seu ecrã.</string>
+    <string name="dynamic_island_accessibility_description">Desenha a cápsula musical Dynamic Island sobre a câmara enquanto a música toca, recolhe-a quando toca noutro local e abre o reprodutor ambiente sobre o ecrã de bloqueio enquanto a música toca no telemóvel bloqueado. Não consegue ler o que está no seu ecrã.</string>
     <string name="dynamic_island_calibration">Calibração</string>
     <string name="dynamic_island_calibration_subtitle">A cápsula é colocada automaticamente sobre a câmara. Use apenas para corrigir; um toque move 0,1 dp, uma pressão longa 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Deslocamento horizontal</string>
@@ -2278,7 +2278,7 @@
     <string name="ambient_alerts_missing">Ainda não permitido. Toque para permitir as notificações e definir este canal como Alto.</string>
     <string name="ambient_alerts_body">O Android precisa das notificações permitidas, com o canal «Ecrã ambiente» definido como Alto, para o LilyBloom abrir o reprodutor ambiente sozinho no telemóvel bloqueado. Mantém-se silencioso. Sem isso, o ambiente ainda abre a partir de um botão do widget.</string>
     <string name="ambient_blocked_title">O ambiente necessita de mais um passo</string>
-    <string name="ambient_blocked_body">O ambiente está ativado, mas o Android está a impedir o seu aparecimento automático no ecrã de bloqueio. Siga os passos abaixo; em qualquer caso, continuará a abrir a partir de um botão do widget.</string>
+    <string name="ambient_blocked_body">O modo ambiente está ativado. O serviço de acessibilidade é a forma fiável de o abrir automaticamente no ecrã de bloqueio; sem ele, alguns telemóveis mantêm o cartão multimédia habitual. Siga os passos abaixo; em qualquer caso, continua a abrir a partir de um botão do widget.</string>
     <string name="ambient_step_notifications_off">As notificações do LilyBloom estão desativadas. Permita-as e, em seguida, defina o canal «Ecrã ambiente» como Alto.</string>
     <string name="ambient_step_channel_blocked">O canal de notificações «Ecrã ambiente» está desativado. Volte a ativá-lo e defina-o como Alto; manter-se-á silencioso.</string>
     <string name="ambient_step_channel_quiet">O canal «Ecrã ambiente» está abaixo de Alto, pelo que o Android não o abrirá em ecrã inteiro. Defina-o como Alto; manter-se-á silencioso.</string>
@@ -2327,4 +2327,13 @@
     <string name="poster_bulk_all">Todos</string>
     <string name="poster_bulk_selected">Selecionados</string>
     <string name="poster_bulk_pick_hint">Escolha os cartões a que se aplica.</string>
+    <string name="poster_export_estimate">Tamanho estimado: cerca de %1$s MB</string>
+    <string name="widget_style_artwork_full">Capa completa</string>
+    <string name="widget_style_poster">Cartaz</string>
+    <string name="widget_style_ambient">Ambiente</string>
+    <string name="ambient_menu">Ambiente</string>
+    <string name="ambient_accessibility_title">Abrir sobre o ecrã de bloqueio</string>
+    <string name="ambient_accessibility_subtitle">O serviço de acessibilidade deteta o telemóvel bloqueado enquanto a música toca e abre o modo ambiente diretamente. Não consegue ler o que está no seu ecrã.</string>
+    <string name="ambient_accessibility_missing">Ainda não permitido. Este é o caminho que funciona em telemóveis cujo ecrã de bloqueio ignora notificações em ecrã inteiro. Toque para ver o guia.</string>
+    <string name="ambient_step_accessibility">Permita o serviço de acessibilidade do LilyBloom para que o modo ambiente possa abrir sobre o ecrã de bloqueio enquanto a música toca. Não consegue ler o que está no seu ecrã e o Dynamic Island usa o mesmo serviço.</string>
 </resources>

@@ -1849,7 +1849,7 @@
     <string name="dynamic_island_no_lyrics">此歌曲没有歌词</string>
     <string name="dynamic_island_notifications">收到通知时收起</string>
     <string name="dynamic_island_notifications_subtitle">可选的通知访问权限可让展开的岛在其他应用发布通知时折回胶囊形状，以免两者发生冲突。没有此权限，一切功能也都能正常使用。</string>
-    <string name="dynamic_island_accessibility_description">播放音乐时在摄像头上方绘制灵动岛音乐胶囊，并在您点按其他位置时折叠。它无法读取您屏幕上的内容。</string>
+    <string name="dynamic_island_accessibility_description">音乐播放时在摄像头上方绘制 Dynamic Island 音乐胶囊，在您点按其他位置时将其折叠，并在锁定的手机播放音乐时在锁屏上方打开环境播放器。它无法读取您屏幕上的内容。</string>
     <string name="dynamic_island_calibration">校准</string>
     <string name="dynamic_island_calibration_subtitle">胶囊会自动放置在摄像头上方。仅用于校正；轻点移动0.1dp，长按移动1.0dp。</string>
     <string name="dynamic_island_offset_x">水平偏移</string>
@@ -2239,7 +2239,7 @@
     <string name="ambient_alerts_missing">尚未允许。点按以允许通知并将此频道设为高。</string>
     <string name="ambient_alerts_body">Android 需要允许通知，并将「环境显示」频道设为高，LilyBloom 才能在锁定的手机上自行打开环境播放器。它保持静默。没有它，环境播放器仍可从小部件按钮打开。</string>
     <string name="ambient_blocked_title">环境模式还需要一步</string>
-    <string name="ambient_blocked_body">环境模式已开启，但 Android 正在阻止它自动出现在锁屏上。请完成以下步骤；无论如何，它仍可从小部件按钮打开。</string>
+    <string name="ambient_blocked_body">环境模式已开启。无障碍服务是让它在锁屏上自动打开的可靠方式；没有该服务时，部分手机会保留普通的媒体卡片。请完成以下步骤；无论如何，它仍可通过小部件按钮打开。</string>
     <string name="ambient_step_notifications_off">LilyBloom 的通知已关闭。请允许通知，然后将「环境显示」频道设为高。</string>
     <string name="ambient_step_channel_blocked">「环境显示」通知频道已关闭。请重新开启并设为高；它将保持静默。</string>
     <string name="ambient_step_channel_quiet">「环境显示」频道低于高，因此 Android 不会以全屏打开它。请设为高；它将保持静默。</string>
@@ -2288,4 +2288,13 @@
     <string name="poster_bulk_all">所有卡片</string>
     <string name="poster_bulk_selected">已选</string>
     <string name="poster_bulk_pick_hint">选择要应用的卡片。</string>
+    <string name="poster_export_estimate">估计大小：约 %1$s MB</string>
+    <string name="widget_style_artwork_full">完整封面</string>
+    <string name="widget_style_poster">海报</string>
+    <string name="widget_style_ambient">环境</string>
+    <string name="ambient_menu">环境</string>
+    <string name="ambient_accessibility_title">在锁屏上方打开</string>
+    <string name="ambient_accessibility_subtitle">无障碍服务会在音乐播放时检测到锁定的手机，并直接打开环境模式。它无法读取您屏幕上的内容。</string>
+    <string name="ambient_accessibility_missing">尚未允许。这是适用于锁屏忽略全屏通知的手机的方法。点按查看指南。</string>
+    <string name="ambient_step_accessibility">请允许 LilyBloom 无障碍服务，以便音乐播放时环境模式能在锁屏上方打开。它无法读取您屏幕上的内容，Dynamic Island 也使用同一服务。</string>
 </resources>
