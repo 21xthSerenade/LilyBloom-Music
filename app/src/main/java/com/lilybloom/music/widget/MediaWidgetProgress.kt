@@ -11,7 +11,7 @@ import com.lilybloom.music.R
 
 /**
  * Keeps the widgets' progress bars (and the large widget's elapsed time)
- * moving while a track plays.
+ * moving while a track plays, and turns any vinyl disc with the playhead.
  *
  * A full widget update parcels the artwork bitmap to the launcher, which
  * is far too much to do every second for a hairline. A partial update
@@ -20,7 +20,15 @@ import com.lilybloom.music.R
  * text — once a second, extrapolated from the position the playback
  * service last published ([MediaWidgetSnapshot.positionAt]). The service
  * republishes on every seek, pause and track change, so the extrapolation
- * is re-anchored at exactly the moments it could drift.
+ * is re-anchored at exactly the moments it could drift. The disc turns on
+ * a faster, still throttled beat: every [ROTATION_TICK_MS] a partial
+ * update carries only a rotation float for widgets actually showing
+ * vinyl — the disc bitmap is drawn at rest and cached once, and the host
+ * rotates the view — so the turn follows the playhead in small steps
+ * instead of jumping a bucket on each full redraw, without parcelling a
+ * bitmap per angle. The once-a-second beat also re-asserts the toggle
+ * glyph from the same snapshot, so it can never sit inverted against
+ * the notification while music plays.
  *
  * Runs only while something is playing and at least one widget is placed;
  * [sync] is called from [MediaWidget.refresh], which the service already
@@ -34,6 +42,7 @@ internal object MediaWidgetProgress {
     private val handler = Handler(Looper.getMainLooper())
     private var appContext: Context? = null
     private var running = false
+    private var beat = 0
 
     private val tick = object : Runnable {
         override fun run() {
@@ -41,11 +50,12 @@ internal object MediaWidgetProgress {
                 running = false
                 return
             }
-            if (!pushProgress(context)) {
+            beat++
+            if (!pushProgress(context, fullBeat = beat % BEATS_PER_SECOND == 0)) {
                 running = false
                 return
             }
-            handler.postDelayed(this, TICK_MS)
+            handler.postDelayed(this, ROTATION_TICK_MS)
         }
     }
 
@@ -57,7 +67,7 @@ internal object MediaWidgetProgress {
             if (!running) {
                 running = true
                 handler.removeCallbacks(tick)
-                handler.postDelayed(tick, TICK_MS)
+                handler.postDelayed(tick, ROTATION_TICK_MS)
             }
         } else {
             running = false
@@ -66,7 +76,7 @@ internal object MediaWidgetProgress {
     }
 
     /** One partial update to every placed widget. False when the loop should stop. */
-    private fun pushProgress(context: Context): Boolean {
+    private fun pushProgress(context: Context, fullBeat: Boolean): Boolean {
         val snapshot = MediaWidgetSnapshot.load(context)
         if (!snapshot.hasTrack || !snapshot.isPlaying) return false
         val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return false
@@ -83,24 +93,80 @@ internal object MediaWidgetProgress {
                 // one already on screen or the launcher rebuilds the
                 // widget around the progress bar alone.
                 val layout = MediaWidget.layoutOf(id) ?: continue
+                val vinyl = MediaWidget.vinylVisible(id)
+                if (!fullBeat && !vinyl) continue
                 val views = RemoteViews(context.packageName, layout)
-                views.setProgressBar(
-                    R.id.widget_progress,
-                    MediaWidgetSnapshot.PROGRESS_MAX,
-                    snapshot.progressAt(now),
-                    false,
-                )
-                if (layout == R.layout.widget_media_large) {
-                    views.setTextViewText(
-                        R.id.widget_elapsed,
-                        MediaWidgetSnapshot.formatTime(snapshot.positionAt(now)),
+                if (vinyl) {
+                    views.setFloat(
+                        R.id.widget_vinyl,
+                        "setRotation",
+                        snapshot.vinylAngleDegrees(now),
                     )
+                }
+                if (fullBeat) {
+                    views.setProgressBar(
+                        R.id.widget_progress,
+                        MediaWidgetSnapshot.PROGRESS_MAX,
+                        snapshot.progressAt(now),
+                        false,
+                    )
+                    views.setImageViewResource(
+                        R.id.widget_toggle,
+                        MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
+                    )
+                    views.setContentDescription(
+                        R.id.widget_toggle,
+                        context.getString(
+                            MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
+                        ),
+                    )
+                    if (layout == R.layout.widget_media_large) {
+                        views.setTextViewText(
+                            R.id.widget_elapsed,
+                            MediaWidgetSnapshot.formatTime(snapshot.positionAt(now)),
+                        )
+                    }
                 }
                 runCatching { manager.partiallyUpdateAppWidget(id, views) }
             }
         }
+        // The 4x1 capsule has no progress bar; its vinyl disc turns on
+        // the same beat, and its glyph is re-asserted on the full beat.
+        val pillIds = runCatching {
+            manager.getAppWidgetIds(ComponentName(context, MediaWidgetPill::class.java))
+        }.getOrNull().orEmpty()
+        for (id in pillIds) {
+            anyWidget = true
+            val vinyl = MediaWidgetPill.vinylVisible(id)
+            if (!fullBeat && !vinyl) continue
+            val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
+            if (vinyl) {
+                views.setFloat(
+                    R.id.widget_art,
+                    "setRotation",
+                    snapshot.vinylAngleDegrees(now),
+                )
+            }
+            if (fullBeat) {
+                views.setImageViewResource(
+                    R.id.widget_toggle,
+                    MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
+                )
+                views.setContentDescription(
+                    R.id.widget_toggle,
+                    context.getString(
+                        MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
+                    ),
+                )
+            }
+            runCatching { manager.partiallyUpdateAppWidget(id, views) }
+        }
         return anyWidget
     }
 
-    private const val TICK_MS = 1_000L
+    /** Disc rotation beat: 6 degrees a step at one turn per 12 seconds. */
+    private const val ROTATION_TICK_MS = 200L
+
+    /** Progress, elapsed time and glyph move on the one-second beat. */
+    private const val BEATS_PER_SECOND = 5
 }

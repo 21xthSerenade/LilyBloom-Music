@@ -1,6 +1,7 @@
 package com.lilybloom.music.widget
 
 import android.content.Context
+import com.lilybloom.music.R
 
 /**
  * Everything a home-screen widget needs to know about playback.
@@ -84,6 +85,16 @@ internal data class MediaWidgetSnapshot(
         return if (durationMs > 0L) advanced.coerceIn(0L, durationMs) else advanced.coerceAtLeast(0L)
     }
 
+    /**
+     * Disc angle for the vinyl widgets, tied to the playhead rather than
+     * to when a redraw happened: one revolution per [VINYL_TURN_MS] of
+     * playback, frozen while paused because [positionAt] is. Every
+     * surface that turns a disc reads this one function, so the widget,
+     * the capsule and the setup preview cannot drift apart.
+     */
+    fun vinylAngleDegrees(elapsedMs: Long): Float =
+        (positionAt(elapsedMs) % VINYL_TURN_MS) * 360f / VINYL_TURN_MS
+
     /** Progress as a 0..[PROGRESS_MAX] fraction for a RemoteViews progress bar. */
     fun progressAt(elapsedMs: Long): Int =
         if (durationMs <= 0L) 0 else (positionAt(elapsedMs) * PROGRESS_MAX / durationMs).toInt()
@@ -92,6 +103,23 @@ internal data class MediaWidgetSnapshot(
 
         /** The progress bar's range: fine enough that a second of a long track still moves it. */
         const val PROGRESS_MAX = 1000
+
+        /** One vinyl revolution per this much playhead. @see vinylAngleDegrees */
+        const val VINYL_TURN_MS = 12_000L
+
+        /**
+         * The one play/pause glyph rule, shared by the widgets, the
+         * capsule, the setup preview, the ambient player and the island:
+         * playing shows pause (the action a tap performs), paused shows
+         * play. A single mapping is what keeps a surface from inverting
+         * against the notification.
+         */
+        fun toggleIconRes(isPlaying: Boolean): Int =
+            if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+
+        /** [toggleIconRes]'s spoken label, under the same rule. */
+        fun toggleLabelRes(isPlaying: Boolean): Int =
+            if (isPlaying) R.string.widget_pause else R.string.widget_play
 
         /** `m:ss`, or `h:mm:ss` past the hour — the player's own time format. */
         fun formatTime(ms: Long): String {

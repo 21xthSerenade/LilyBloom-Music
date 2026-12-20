@@ -70,6 +70,41 @@ import com.lilybloom.music.R
  */
 object AmbientFullScreen {
 
+    /**
+     * Why the automatic appearance would not happen right now, in the
+     * order the listener can fix it. Settings names the exact state
+     * instead of a generic off, and [post] records it in
+     * [lastBlocked] rather than failing silently.
+     */
+    enum class Blocked {
+        /** Everything the platform asks for is in place. */
+        NONE,
+
+        /** App notifications are off entirely. */
+        NOTIFICATIONS_OFF,
+
+        /** The ambient channel was turned off (importance none). */
+        CHANNEL_BLOCKED,
+
+        /** The channel exists below High, so no full-screen launch. */
+        CHANNEL_TOO_QUIET,
+
+        /** The channel does not exist yet; creating it is the fix. */
+        CHANNEL_MISSING,
+
+        /** Android 14's full-screen allowance is not granted. */
+        FULL_SCREEN_NOT_ALLOWED,
+    }
+
+    /**
+     * The reason the last [post] attempt did not alert, or [Blocked.NONE]
+     * after a post that went out. Read by Settings so a blocked ambient
+     * is a named state with a way out, never a silent absence.
+     */
+    @Volatile
+    var lastBlocked: Blocked = Blocked.NONE
+        private set
+
     /** The ambient channel: high importance, silent. See [ensureChannel]. */
     const val CHANNEL_ID = "lilybloom_ambient_v1"
 
@@ -142,12 +177,41 @@ object AmbientFullScreen {
      * reports false here, which is exactly the state Settings
      * should name instead of leaving ambient silently absent.
      */
-    fun alertsAllowed(context: Context): Boolean {
+    fun alertsAllowed(context: Context): Boolean =
+        channelBlocked(context) == Blocked.NONE
+
+    /**
+     * The notification half of the blocked state, exactly: notifications
+     * off, the channel missing, blocked, or merely too quiet are
+     * different fixes on different system screens, so they are reported
+     * as different states. A missing channel is not "allowed" — it only
+     * becomes ready once [ensureChannel] has created it at High, which
+     * turning ambient on does before this is read.
+     */
+    fun channelBlocked(context: Context): Blocked {
         val manager = context.getSystemService(NotificationManager::class.java)
-            ?: return false
-        if (!manager.areNotificationsEnabled()) return false
-        val channel = manager.getNotificationChannel(CHANNEL_ID) ?: return true
-        return channel.importance >= NotificationManager.IMPORTANCE_HIGH
+            ?: return Blocked.NOTIFICATIONS_OFF
+        if (!manager.areNotificationsEnabled()) return Blocked.NOTIFICATIONS_OFF
+        val channel = manager.getNotificationChannel(CHANNEL_ID)
+            ?: return Blocked.CHANNEL_MISSING
+        return when {
+            channel.importance == NotificationManager.IMPORTANCE_NONE ->
+                Blocked.CHANNEL_BLOCKED
+            channel.importance < NotificationManager.IMPORTANCE_HIGH ->
+                Blocked.CHANNEL_TOO_QUIET
+            else -> Blocked.NONE
+        }
+    }
+
+    /**
+     * The whole blocked state: the channel first, then the Android 14
+     * full-screen allowance, so the guide walks the listener through
+     * the fixes in the order they unblock each other.
+     */
+    fun blocked(context: Context): Blocked {
+        val channel = channelBlocked(context)
+        if (channel != Blocked.NONE) return channel
+        return if (canUse(context)) Blocked.NONE else Blocked.FULL_SCREEN_NOT_ALLOWED
     }
 
     /**
@@ -195,8 +259,10 @@ object AmbientFullScreen {
      */
     fun post(context: Context, title: String?, artist: String?): Boolean {
         if (!AmbientPreferences.isEnabled(context)) return false
-        if (!canUse(context) || !alertsAllowed(context)) return false
         ensureChannel(context)
+        val blocked = blocked(context)
+        lastBlocked = blocked
+        if (blocked != Blocked.NONE) return false
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_logo)
             .setContentTitle(
@@ -225,13 +291,15 @@ object AmbientFullScreen {
             .build()
         val manager = context.getSystemService(NotificationManager::class.java)
             ?: return false
-        return runCatching {
+        val posted = runCatching {
             // Cancel first: an update to a live notification does
             // not relaunch its full-screen intent, a fresh post does.
             manager.cancel(NOTIFICATION_ID)
             manager.notify(NOTIFICATION_ID, notification)
             true
         }.getOrDefault(false)
+        if (!posted) lastBlocked = blocked(context)
+        return posted
     }
 
     /** Takes the ambient notification down: unlock, pause, stop. */

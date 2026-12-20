@@ -13,6 +13,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -74,6 +75,7 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.ThemeMode
 import com.lilybloom.music.playback.PlaybackService
 import com.lilybloom.music.playback.toSong
+import com.lilybloom.music.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1500,8 +1502,9 @@ internal class DynamicIslandEngine(
             repeatMode = ValueAnimator.RESTART
             interpolator = LinearInterpolator()
             addUpdateListener { animation ->
+                // Draw-phase only: the phase setter invalidates the
+                // background drawable; no layout, no child redraws.
                 islandBackground.gradientPhase = animation.animatedValue as Float
-                islandBox?.invalidate()
             }
             start()
         }
@@ -2385,7 +2388,7 @@ internal class DynamicIslandEngine(
         }
         if (playing != lastPlaying) {
             lastPlaying = playing
-            val icon = if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+            val icon = MediaWidgetSnapshot.toggleIconRes(playing)
             val label = context.getString(if (playing) R.string.pause else R.string.play)
             bigPlayPauseButton?.setImageResource(icon)
             bigPlayPauseButton?.contentDescription = label
@@ -2731,7 +2734,7 @@ internal class DynamicIslandEngine(
 
     private companion object {
         /** One full turn of the expanded aurora's drift. */
-        const val AURORA_DRIFT_MS = 14_000L
+        const val AURORA_DRIFT_MS = 9_000L
         const val POLL_MS = 400L
         const val EXPANDED_POLL_MS = 200L
         const val KARAOKE_POLL_MS = 16L
@@ -3221,21 +3224,91 @@ private class IslandBackgroundDrawable : Drawable() {
         paint.reset()
     }
 
+    // Cached aurora shaders. A frame of drift used to allocate a wash
+    // shader and five radial shaders; now they are built once per
+    // bounds, colours, direction and strength bucket, and each frame
+    // only moves them with a local matrix and a paint alpha. The morph
+    // changes the strength bucket as it opens, which rebuilds a handful
+    // of times, never per frame at rest.
+    private val auroraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val auroraMatrix = Matrix()
+    private var auroraKey: Long = Long.MIN_VALUE
+    private var auroraWash: LinearGradient? = null
+    private var auroraBlobs: Array<RadialGradient?> = arrayOfNulls(AURORA_BLOBS.size / 3)
+    private var auroraBlobCentres = FloatArray(AURORA_BLOBS.size)
+
     /**
      * The Home aurora on the card: a soft linear wash along the chosen
      * direction and large radial colour blobs anchored near the edges,
      * so only their faint tails cross the surface and the text keeps its
-     * contrast. The blobs drift on [gradientPhase] while the card is
-     * open, each on its own offset so the colours breathe past one
-     * another; at phase zero this is the still aurora.
+     * contrast. The blobs travel and breathe on [gradientPhase] while
+     * the card is open, each on its own offset so the colours visibly
+     * pass one another over one slow turn; at phase zero this is the
+     * still aurora Reduce animation holds. The mini pill never reaches
+     * here: its gradient weight is the morph progress, zero at rest, so
+     * it stays solid AMOLED black.
      */
     private fun drawAurora(canvas: Canvas, rect: RectF, clip: Path) {
         val strength = gradientIntensity * gradientWeight
         if (strength <= 0.01f || gradientColors.isEmpty()) return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        ensureAuroraShaders(rect, strength)
+        val wash = auroraWash ?: return
         canvas.save()
         canvas.clipPath(clip)
-        // Linear wash from the first colour to the last.
+        val turn = gradientPhase * 2f * PI.toFloat()
+        // Wash drift: a sixth of the card each way, enough to see the
+        // colour boundary travel without washing the text.
+        auroraMatrix.setTranslate(
+            sin(turn) * 0.16f * rect.width(),
+            cos(turn) * 0.10f * rect.height(),
+        )
+        wash.setLocalMatrix(auroraMatrix)
+        auroraPaint.shader = wash
+        auroraPaint.alpha = 255
+        canvas.drawRect(rect, auroraPaint)
+        var index = 0
+        var blob = 0
+        while (index < AURORA_BLOBS.size) {
+            val shader = auroraBlobs[blob]
+            if (shader != null) {
+                val phase = turn + blob * 1.7f
+                val dx = sin(phase) * 0.14f * rect.width()
+                val dy = cos(phase) * 0.11f * rect.height()
+                auroraMatrix.setTranslate(dx, dy)
+                shader.setLocalMatrix(auroraMatrix)
+                auroraPaint.shader = shader
+                // Breathing: each blob swells and settles out of step,
+                // through paint alpha so the cached shader is untouched.
+                auroraPaint.alpha =
+                    (205f + 50f * sin(phase + 0.9f)).roundToInt().coerceIn(0, 255)
+                val radius = AURORA_BLOBS[index + 2] *
+                    minOf(rect.width(), rect.height())
+                canvas.drawCircle(
+                    auroraBlobCentres[index] + dx,
+                    auroraBlobCentres[index + 1] + dy,
+                    radius,
+                    auroraPaint,
+                )
+            }
+            index += 3
+            blob++
+        }
+        auroraPaint.shader = null
+        auroraPaint.alpha = 255
+        canvas.restore()
+    }
+
+    /** Builds the cached shaders when anything they bake in changes. */
+    private fun ensureAuroraShaders(rect: RectF, strength: Float) {
+        var key = rect.width().roundToInt().toLong() * 1_000_003L +
+            rect.height().roundToInt()
+        key = key * 31 + gradientDirection.ordinal
+        key = key * 31 + (strength * 20f).roundToInt()
+        for (color in gradientColors) key = key * 31 + color
+        if (key == auroraKey && auroraWash != null) return
+        auroraKey = key
         val (startX, startY, endX, endY) = when (gradientDirection) {
             IslandGradientDirection.DIAGONAL_DOWN ->
                 floatArrayOf(rect.left, rect.top, rect.right, rect.bottom)
@@ -3246,27 +3319,24 @@ private class IslandBackgroundDrawable : Drawable() {
             IslandGradientDirection.VERTICAL ->
                 floatArrayOf(rect.centerX(), rect.top, rect.centerX(), rect.bottom)
         }
-        val drift = sin(gradientPhase * 2f * PI.toFloat()) * 0.08f
-        paint.shader = LinearGradient(
-            startX + drift * rect.width(), startY + drift * rect.height(),
-            endX + drift * rect.width(), endY + drift * rect.height(),
+        auroraWash = LinearGradient(
+            startX, startY, endX, endY,
             intArrayOf(
                 ColorUtils.setAlphaComponent(
-                    gradientColors.first(), (46 * strength).roundToInt(),
+                    gradientColors.first(), (78 * strength).roundToInt(),
                 ),
                 Color.TRANSPARENT,
                 ColorUtils.setAlphaComponent(
-                    gradientColors.last(), (46 * strength).roundToInt(),
+                    gradientColors.last(), (78 * strength).roundToInt(),
                 ),
             ),
             floatArrayOf(0f, 0.55f, 1f),
             Shader.TileMode.CLAMP,
         )
-        canvas.drawRect(rect, paint)
-        // Edge blobs, anchored as on Home and mirrored by direction.
-        val blobAlpha = (115 * strength).roundToInt()
+        val blobAlpha = (155 * strength).roundToInt().coerceIn(0, 255)
         val minDimension = minOf(rect.width(), rect.height())
         var index = 0
+        var blob = 0
         while (index < AURORA_BLOBS.size) {
             var fx = AURORA_BLOBS[index]
             var fy = AURORA_BLOBS[index + 1]
@@ -3279,23 +3349,22 @@ private class IslandBackgroundDrawable : Drawable() {
                     fy = 1f - fy
                 }
             }
-            val turn = gradientPhase * 2f * PI.toFloat() + index * 1.7f
-            val centerX = rect.left + fx * rect.width() +
-                sin(turn) * 0.06f * rect.width()
-            val centerY = rect.top + fy * rect.height() +
-                cos(turn) * 0.05f * rect.height()
+            val centerX = rect.left + fx * rect.width()
+            val centerY = rect.top + fy * rect.height()
+            auroraBlobCentres[index] = centerX
+            auroraBlobCentres[index + 1] = centerY
+            auroraBlobCentres[index + 2] = AURORA_BLOBS[index + 2]
             val radius = AURORA_BLOBS[index + 2] * minDimension
-            val color = gradientColors[(index / 3) % gradientColors.size]
-            paint.shader = RadialGradient(
+            val color = gradientColors[blob % gradientColors.size]
+            auroraBlobs[blob] = RadialGradient(
                 centerX, centerY, radius,
                 ColorUtils.setAlphaComponent(color, blobAlpha),
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP,
             )
-            canvas.drawCircle(centerX, centerY, radius, paint)
             index += 3
+            blob++
         }
-        canvas.restore()
     }
 
     private fun insetRadii(inset: Float): FloatArray =

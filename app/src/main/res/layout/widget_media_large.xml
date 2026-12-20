@@ -6,8 +6,9 @@
   band holding title, artist, the running lyric, progress with elapsed and
   total times, and Like / previous / play / next / ambient.
 
-  The disc is one bitmap from MediaWidgetArt.vinyl, turned to the playhead's
-  angle; RemoteViews cannot rotate it live, so it steps on each redraw.
+  The disc is one bitmap from MediaWidgetArt.vinyl, drawn at rest and
+  cached once; the host rotates the view to the playhead's angle, kept
+  moving by throttled partial updates (MediaWidgetProgress).
 
   See widget_media_compact for why the band's height has to match the
   blurred region and why the glass follows light/dark mode.

@@ -11,7 +11,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -717,13 +721,46 @@ private fun WidgetPreview(
                         .fillMaxSize()
                         .graphicsLayer { alpha = 0.45f },
                 )
+                // The same disc the widget draws: glossy black outer
+                // band (the outer 30% of the radius), artwork ring out
+                // to 70%, black centre hub at 10%. While music plays it
+                // turns from the playhead's angle; the animated value is
+                // read inside graphicsLayer, so only the layer redraws,
+                // never the preview around it. Paused, it rests at the
+                // playhead's angle.
+                val discTransition = rememberInfiniteTransition(label = "vinylPreview")
+                val discTurn by discTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(MediaWidgetSnapshot.VINYL_TURN_MS.toInt()),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "vinylPreviewTurn",
+                )
+                val discBase = snapshot.vinylAngleDegrees(
+                    android.os.SystemClock.elapsedRealtime(),
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 16.dp)
                         .size(92.dp)
+                        .graphicsLayer {
+                            rotationZ = discBase +
+                                if (snapshot.isPlaying) discTurn else 0f
+                        }
                         .shadow(14.dp, CircleShape)
                         .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF3A3A42),
+                                    Color(0xFF0B0B0E),
+                                    Color(0xFF26262E),
+                                ),
+                            ),
+                        )
                         .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -731,14 +768,17 @@ private fun WidgetPreview(
                         model = request,
                         contentDescription = stringResource(R.string.widget_artwork),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .size(64.4.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape),
                     )
                     Box(
                         modifier = Modifier
-                            .size(18.dp)
+                            .size(9.2.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                            .background(Color.Black)
+                            .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
                     )
                 }
             } else {
@@ -809,11 +849,7 @@ private fun WidgetPreview(
                 if (config.showLike) PreviewIcon(R.drawable.ic_widget_star, previewInk)
                 PreviewIcon(R.drawable.ic_widget_previous, previewInk)
                 PreviewIcon(
-                    if (snapshot.isPlaying) {
-                        R.drawable.ic_widget_pause
-                    } else {
-                        R.drawable.ic_widget_play
-                    },
+                    MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
                     previewInk,
                     large = true,
                 )

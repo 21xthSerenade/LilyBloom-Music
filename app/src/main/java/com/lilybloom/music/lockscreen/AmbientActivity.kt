@@ -410,11 +410,9 @@ class AmbientActivity : Activity() {
         artist.visibility = if (snapshot.artist.isBlank()) View.GONE else View.VISIBLE
         lyric.text = snapshot.lyricLine
         lyric.visibility = if (snapshot.lyricLine.isBlank()) View.INVISIBLE else View.VISIBLE
-        toggle.setImageResource(
-            if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-        )
+        toggle.setImageResource(MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying))
         toggle.contentDescription = getString(
-            if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play,
+            MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
         )
         like.visibility = if (snapshot.canLike) View.VISIBLE else View.INVISIBLE
         like.setImageResource(

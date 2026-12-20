@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.SystemClock
 import android.graphics.Bitmap
 import android.view.View
 import android.widget.RemoteViews
@@ -22,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -53,16 +55,18 @@ class MediaWidgetPill : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) {
         for (id in ids) {
             lastBody.remove(id)
+            vinylVisible.remove(id)
             MediaWidgetConfig.delete(context, id)
         }
     }
 
     private fun renderAsync(context: Context, ids: IntArray) {
+        val generation = renderGeneration.incrementAndGet()
         val pending = goAsync()
         val app = context.applicationContext
         scope.launch {
             try {
-                render(app, ids)
+                render(app, ids, generation)
             } finally {
                 runCatching { pending.finish() }
             }
@@ -71,8 +75,12 @@ class MediaWidgetPill : AppWidgetProvider() {
 
     companion object {
 
+        /** Whether [id] last drew a vinyl disc, for partial rotation updates. */
+        internal fun vinylVisible(id: Int): Boolean = vinylVisible[id] == true
+
         /** Redraws every placed 4×1 widget. Called from [MediaWidget.refresh]. */
         internal fun refresh(context: Context) {
+            val generation = renderGeneration.incrementAndGet()
             val app = context.applicationContext
             scope.launch {
                 val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
@@ -80,7 +88,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                     manager.getAppWidgetIds(ComponentName(app, MediaWidgetPill::class.java))
                 }.getOrNull()
                 if (ids == null || ids.isEmpty()) return@launch
-                render(app, ids)
+                render(app, ids, generation)
             }
         }
 
@@ -90,7 +98,7 @@ class MediaWidgetPill : AppWidgetProvider() {
          * frame, not after a cover fetch. The disc is one size and shared; the
          * body is per instance, because each can be a different width.
          */
-        private suspend fun render(context: Context, ids: IntArray) {
+        private suspend fun render(context: Context, ids: IntArray, generation: Long) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
             val snapshot = MediaWidgetSnapshot.load(context)
             val key = snapshot.artworkUrl
@@ -116,7 +124,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                 } else {
                     key?.let {
                         if (config.style == WidgetStyle.VINYL) {
-                            MediaWidgetArt.peekVinyl(it, discPx, 0)
+                            MediaWidgetArt.peekVinyl(it, discPx)
                         } else {
                             MediaWidgetArt.peekCircle(it, discPx)
                         }
@@ -125,13 +133,15 @@ class MediaWidgetPill : AppWidgetProvider() {
                 val cachedBody = key?.let {
                     MediaWidgetArt.peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass)
                 }
-                if (cachedDisc == null || cachedBody == null) {
+                if ((cachedDisc == null || cachedBody == null) &&
+                    generation == renderGeneration.get()
+                ) {
                     // With what this widget last drew, not with nothing: a
                     // RemoteViews replaces the whole tree. See MediaWidget.render.
                     manager.push(
                         id,
                         views(
-                            context, snapshot, config, darkMode,
+                            context, id, snapshot, config, darkMode,
                             cachedDisc ?: lastDisc.takeUnless { minimal },
                             cachedBody ?: lastBody[id],
                         ),
@@ -143,7 +153,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                     } else {
                         key?.let {
                             if (config.style == WidgetStyle.VINYL) {
-                                MediaWidgetArt.vinyl(context, snapshot.artworkUrl, discPx, it, 0)
+                                MediaWidgetArt.vinyl(context, snapshot.artworkUrl, discPx, it)
                             } else {
                                 MediaWidgetArt.circle(context, snapshot.artworkUrl, discPx, it)
                             }
@@ -156,9 +166,17 @@ class MediaWidgetPill : AppWidgetProvider() {
                 val (disc, body) = drawn
                 // A track with no cover, or one that failed, shows the
                 // placeholder disc rather than the previous track's picture.
-                lastDisc = disc
-                lastBody[id] = body
-                manager.push(id, views(context, snapshot, config, darkMode, disc, body))
+                if (generation == renderGeneration.get()) {
+                    lastDisc = disc
+                    lastBody[id] = body
+                    manager.push(
+                        id,
+                        views(
+                            context, id, MediaWidgetSnapshot.load(context),
+                            config, darkMode, disc, body,
+                        ),
+                    )
+                }
             }
         }
 
@@ -180,6 +198,7 @@ class MediaWidgetPill : AppWidgetProvider() {
 
         private fun views(
             context: Context,
+            id: Int,
             snapshot: MediaWidgetSnapshot,
             config: MediaWidgetConfig,
             darkMode: Boolean,
@@ -188,6 +207,20 @@ class MediaWidgetPill : AppWidgetProvider() {
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
             disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+            // Vinyl only: the round cover stays upright, the record turns
+            // with the playhead. The bitmap is drawn at rest; the host
+            // rotates the view, and partial updates keep it moving.
+            val showVinyl = config.style == WidgetStyle.VINYL
+            vinylVisible[id] = showVinyl
+            views.setFloat(
+                R.id.widget_art,
+                "setRotation",
+                if (showVinyl) {
+                    snapshot.vinylAngleDegrees(SystemClock.elapsedRealtime())
+                } else {
+                    0f
+                },
+            )
             body?.let {
                 views.setImageViewBitmap(R.id.widget_pill_bg, it)
                 // The translucent stand-in capsule would show through the
@@ -219,11 +252,11 @@ class MediaWidgetPill : AppWidgetProvider() {
 
             views.setImageViewResource(
                 R.id.widget_toggle,
-                if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
             )
             views.setContentDescription(
                 R.id.widget_toggle,
-                context.getString(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
+                context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying)),
             )
             // Hidden rather than greyed, like the player's: the spacers either
             // side of the transport share the room out evenly without it.
@@ -334,6 +367,12 @@ class MediaWidgetPill : AppWidgetProvider() {
 
         /** The body each instance currently shows. @see render */
         private val lastBody = ConcurrentHashMap<Int, Bitmap>()
+
+        /** Whether each instance last drew a vinyl disc. @see vinylVisible */
+        private val vinylVisible = ConcurrentHashMap<Int, Boolean>()
+
+        /** Newest render wins; a stale finish must not resurrect its glyph. */
+        private val renderGeneration = AtomicLong(0L)
 
         /** Four cells by the launcher's 70n − 30 arithmetic, for a host that hasn't said. */
         private const val FALLBACK_WIDTH_DP = 250

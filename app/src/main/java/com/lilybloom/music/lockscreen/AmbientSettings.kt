@@ -81,15 +81,22 @@ internal fun AmbientSettingsSection() {
     var notificationsGranted by remember {
         mutableStateOf(AmbientNotifications.isAccessEnabled(context))
     }
-    var fullScreenGranted by remember {
-        mutableStateOf(AmbientFullScreen.canUse(context))
+    // The exact blocked state, not a pair of booleans: notifications
+    // off, a blocked or quiet channel, and the full-screen allowance
+    // are different fixes, and the rows and popup name the real one.
+    // The channel is ensured first when ambient is on, so a missing
+    // channel is created at High rather than reported as allowed.
+    var blocked by remember {
+        if (AmbientPreferences.isEnabled(context)) {
+            AmbientFullScreen.ensureChannel(context)
+        }
+        mutableStateOf(AmbientFullScreen.blocked(context))
     }
-    var alertsGranted by remember {
-        mutableStateOf(AmbientFullScreen.alertsAllowed(context))
-    }
-    // Which missing permission the popup explains: the full-screen
-    // allowance, or notifications at High. Null is no popup.
-    var permissionPopup by remember { mutableStateOf<String?>(null) }
+    val fullScreenGranted = blocked != AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
+        AmbientFullScreen.canUse(context)
+    val alertsGranted = blocked == AmbientFullScreen.Blocked.NONE ||
+        blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+    var showGuide by remember { mutableStateOf(false) }
     // Returning from a system permission screen is the moment the
     // answers change, so that is when they are re-read.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -97,8 +104,10 @@ internal fun AmbientSettingsSection() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsGranted = AmbientNotifications.isAccessEnabled(context)
-                fullScreenGranted = AmbientFullScreen.canUse(context)
-                alertsGranted = AmbientFullScreen.alertsAllowed(context)
+                if (AmbientPreferences.isEnabled(context)) {
+                    AmbientFullScreen.ensureChannel(context)
+                }
+                blocked = AmbientFullScreen.blocked(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -112,13 +121,10 @@ internal fun AmbientSettingsSection() {
             // The channel exists from the moment ambient is on, so
             // its status row and its system screen are real.
             AmbientFullScreen.ensureChannel(context)
-            alertsGranted = AmbientFullScreen.alertsAllowed(context)
-            fullScreenGranted = AmbientFullScreen.canUse(context)
-            permissionPopup = when {
-                !alertsGranted -> "alerts"
-                !fullScreenGranted -> "fullscreen"
-                else -> null
-            }
+            blocked = AmbientFullScreen.blocked(context)
+            // Never a silent fail: turning ambient on while Android
+            // holds it back opens the guide at once.
+            showGuide = blocked != AmbientFullScreen.Blocked.NONE
         } else {
             AmbientFullScreen.cancel(context)
         }
@@ -161,7 +167,7 @@ internal fun AmbientSettingsSection() {
                             ?: AmbientFullScreen.channelSettingsIntent(context)
                         runCatching { context.startActivity(intent) }
                     } else {
-                        permissionPopup = "fullscreen"
+                        showGuide = true
                     }
                 },
             )
@@ -172,7 +178,19 @@ internal fun AmbientSettingsSection() {
                 subtitle = if (alertsGranted) {
                     null
                 } else {
-                    stringResource(R.string.ambient_alerts_missing)
+                    stringResource(
+                        when (blocked) {
+                            AmbientFullScreen.Blocked.NOTIFICATIONS_OFF ->
+                                R.string.ambient_blocked_status_off
+                            AmbientFullScreen.Blocked.CHANNEL_BLOCKED ->
+                                R.string.ambient_blocked_status_channel
+                            AmbientFullScreen.Blocked.CHANNEL_TOO_QUIET ->
+                                R.string.ambient_blocked_status_quiet
+                            AmbientFullScreen.Blocked.CHANNEL_MISSING ->
+                                R.string.ambient_blocked_status_missing
+                            else -> R.string.ambient_alerts_missing
+                        },
+                    )
                 },
                 value = stringResource(
                     if (alertsGranted) R.string.enabled else R.string.off,
@@ -185,7 +203,7 @@ internal fun AmbientSettingsSection() {
                             )
                         }
                     } else {
-                        permissionPopup = "alerts"
+                        showGuide = true
                     }
                 },
             )
@@ -208,28 +226,26 @@ internal fun AmbientSettingsSection() {
         )
     }
 
-    permissionPopup?.let { kind ->
+    if (showGuide) {
         AmbientPermissionPopup(
-            titleRes = if (kind == "alerts") {
-                R.string.ambient_alerts_title
-            } else {
-                R.string.ambient_fullscreen_title
-            },
-            bodyRes = if (kind == "alerts") {
-                R.string.ambient_alerts_body
-            } else {
-                R.string.ambient_fullscreen_body
-            },
+            blocked = blocked,
+            fullScreenGranted = fullScreenGranted,
             onOpenSettings = {
-                permissionPopup = null
-                val intent = if (kind == "alerts") {
-                    AmbientFullScreen.channelSettingsIntent(context)
-                } else {
+                showGuide = false
+                // The first unmet step's own system screen: the channel
+                // screen for every notification state, the Android 14
+                // allowance screen for the full-screen state.
+                val intent = if (
+                    blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+                ) {
                     AmbientFullScreen.settingsIntent(context)
+                        ?: AmbientFullScreen.channelSettingsIntent(context)
+                } else {
+                    AmbientFullScreen.channelSettingsIntent(context)
                 }
-                intent?.let { runCatching { context.startActivity(it) } }
+                runCatching { context.startActivity(intent) }
             },
-            onDismiss = { permissionPopup = null },
+            onDismiss = { showGuide = false },
         )
     }
 }
@@ -243,8 +259,8 @@ internal fun AmbientSettingsSection() {
  */
 @Composable
 private fun AmbientPermissionPopup(
-    titleRes: Int,
-    bodyRes: Int,
+    blocked: AmbientFullScreen.Blocked,
+    fullScreenGranted: Boolean,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -277,7 +293,7 @@ private fun AmbientPermissionPopup(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = stringResource(titleRes),
+                text = stringResource(R.string.ambient_blocked_title),
                 color = colors.label,
                 fontSize = 20.sp,
                 lineHeight = 24.sp,
@@ -286,11 +302,52 @@ private fun AmbientPermissionPopup(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(bodyRes),
+                text = stringResource(R.string.ambient_blocked_body),
                 color = colors.secondaryLabel,
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            // The steps in fix order, each with its live state: the
+            // notification channel first, then the full-screen
+            // allowance, then the maker's own switch below.
+            AmbientGuideStep(
+                text = if (
+                    blocked == AmbientFullScreen.Blocked.NONE ||
+                    blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+                ) {
+                    stringResource(R.string.ambient_alerts_title) +
+                        ": " + stringResource(R.string.ambient_step_ready)
+                } else {
+                    stringResource(
+                        when (blocked) {
+                            AmbientFullScreen.Blocked.NOTIFICATIONS_OFF ->
+                                R.string.ambient_step_notifications_off
+                            AmbientFullScreen.Blocked.CHANNEL_BLOCKED ->
+                                R.string.ambient_step_channel_blocked
+                            AmbientFullScreen.Blocked.CHANNEL_TOO_QUIET ->
+                                R.string.ambient_step_channel_quiet
+                            AmbientFullScreen.Blocked.CHANNEL_MISSING ->
+                                R.string.ambient_step_channel_missing
+                            else -> R.string.ambient_alerts_body
+                        },
+                    )
+                },
+                done = blocked == AmbientFullScreen.Blocked.NONE ||
+                    blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED,
+                colors = colors,
+            )
+            Spacer(Modifier.height(10.dp))
+            AmbientGuideStep(
+                text = if (fullScreenGranted) {
+                    stringResource(R.string.ambient_fullscreen_title) +
+                        ": " + stringResource(R.string.ambient_step_ready)
+                } else {
+                    stringResource(R.string.ambient_step_fullscreen)
+                },
+                done = fullScreenGranted,
+                colors = colors,
             )
             Spacer(Modifier.height(10.dp))
             Text(
@@ -343,5 +400,40 @@ private fun AmbientPermissionPopup(
                 )
             }
         }
+    }
+}
+
+/** One guide step: a filled dot when done, a ring while it blocks. */
+@Composable
+private fun AmbientGuideStep(
+    text: String,
+    done: Boolean,
+    colors: com.lilybloom.music.ui.components.IosMenuColors,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 5.dp)
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(
+                    if (done) {
+                        colors.label
+                    } else {
+                        colors.secondaryLabel.copy(alpha = 0.35f)
+                    },
+                ),
+        )
+        Spacer(Modifier.size(12.dp))
+        Text(
+            text = text,
+            color = if (done) colors.secondaryLabel else colors.label,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

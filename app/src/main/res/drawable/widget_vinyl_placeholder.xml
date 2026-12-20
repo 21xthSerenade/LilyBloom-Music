@@ -1,38 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The large widget's disc before a cover arrives, or when there is none:
-  plain vinyl with a label ring and spindle hole, matching the proportions
-  MediaWidgetArt.vinyl draws real covers into.
+  The disc before a cover arrives, or when there is none: the same
+  proportions MediaWidgetArt.vinyl draws real covers into, as fractions
+  of the radius in a 100-unit viewport so it scales to every disc size.
+  Glossy black outer band (outer 30%), artwork ring out to 70%, black
+  centre hub at 10%, and the index mark at twelve o'clock.
 -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="#FF0B0B0E" />
-            <stroke
-                android:width="1dp"
-                android:color="#33FFFFFF" />
-        </shape>
-    </item>
-    <item
-        android:width="45dp"
-        android:height="45dp"
-        android:gravity="center">
-        <shape android:shape="oval">
-            <solid android:color="#FF2E3446" />
-            <stroke
-                android:width="1dp"
-                android:color="#66FFFFFF" />
-        </shape>
-    </item>
-    <item
-        android:width="11dp"
-        android:height="11dp"
-        android:gravity="center">
-        <shape android:shape="oval">
-            <solid android:color="#FF000000" />
-            <stroke
-                android:width="1dp"
-                android:color="#80FFFFFF" />
-        </shape>
-    </item>
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="124dp"
+    android:height="124dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FF0B0B0E"
+        android:pathData="M50,0a50,50 0 1,0 0.001,0Z" />
+    <path
+        android:fillColor="#FF2E3446"
+        android:pathData="M50,15a35,35 0 1,0 0.001,0Z"
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="0.8" />
+    <path
+        android:pathData="M14,32A42.5,42.5 0 0,1 86,32"
+        android:strokeColor="#40FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="7" />
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M50,5.4a1.6,1.6 0 1,0 0.001,0Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M50,45a5,5 0 1,0 0.001,0Z"
+        android:strokeColor="#99FFFFFF"
+        android:strokeWidth="0.7" />
+</vector>

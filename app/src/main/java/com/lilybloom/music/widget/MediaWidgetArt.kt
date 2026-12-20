@@ -191,25 +191,25 @@ internal object MediaWidgetArt {
     private fun circleKey(key: String, sizePx: Int) = "circle|$key|$sizePx"
 
     /**
-     * The cover as a record, for the large widget: grooved black vinyl with
-     * the sleeve as its centre label, turned to [angleDegrees].
-     *
-     * A widget cannot animate — RemoteViews has no rotation animator the
-     * host will run — so the disc is drawn at the angle the playhead has
-     * reached and steps to the next one whenever the widget redraws (a lyric
-     * line, a tap, the progress tick's full refreshes). [angleDegrees] is
-     * bucketed by the caller so the cache holds a handful of positions per
-     * track rather than one per second. Null when there is no cover, so the
-     * layout's placeholder disc shows instead.
+     * The cover as a record, drawn once at rest: a black centre hub of
+     * [VINYL_CENTRE_FRACTION] of the radius, the artwork as the ring out
+     * to [VINYL_ARTWORK_FRACTION], and the outer
+     * [VINYL_GLOSS_FRACTION] a glossy grooved black band with one index
+     * mark, so the turn reads even on a sleeve with no direction of its
+     * own. The bitmap itself never rotates and is cached per track and
+     * size only; the host turns the ImageView instead
+     * (`RemoteViews.setFloat(..., "setRotation", ...)`), which costs a
+     * float per throttled partial update rather than a fresh disc bitmap
+     * parcelled to the launcher at every angle. Null when there is no
+     * cover, so the layout's placeholder disc shows instead.
      */
     suspend fun vinyl(
         context: Context,
         artworkUrl: String?,
         sizePx: Int,
         key: String,
-        angleDegrees: Int,
     ): Bitmap? {
-        peekVinyl(key, sizePx, angleDegrees)?.let { return it }
+        peekVinyl(key, sizePx)?.let { return it }
         if (isCoolingOff(key)) return null
         val cover = loadArtwork(context, artworkUrl, sizePx)
         if (cover == null) {
@@ -220,9 +220,10 @@ internal object MediaWidgetArt {
         val canvas = Canvas(disc)
         val centre = sizePx / 2f
         val radius = centre
-        // The record itself, then its grooves: alternating hairlines a
-        // little lighter than the vinyl, denser than any real pressing
-        // because at widget size real spacing would alias into moire.
+        val artworkRadius = radius * VINYL_ARTWORK_FRACTION
+        // The glossy outer band first, full disc underneath: grooves only
+        // in the outer band, denser than a real pressing because at
+        // widget size real spacing would alias into moire.
         canvas.drawCircle(centre, centre, radius, Paint().apply {
             isAntiAlias = true
             color = 0xFF0B0B0E.toInt()
@@ -232,71 +233,101 @@ internal object MediaWidgetArt {
             style = Paint.Style.STROKE
             strokeWidth = (sizePx / 240f).coerceAtLeast(1f)
         }
-        var grooveRadius = radius * 0.97f
+        var grooveRadius = radius * 0.985f
         var light = false
-        while (grooveRadius > radius * VINYL_LABEL_FRACTION) {
-            groove.color = if (light) 0x2EFFFFFF.toInt() else 0x14000000.toInt()
+        while (grooveRadius > artworkRadius) {
+            groove.color = if (light) 0x38FFFFFF.toInt() else 0x1A000000.toInt()
             canvas.drawCircle(centre, centre, grooveRadius, groove)
-            grooveRadius -= sizePx / 56f
+            grooveRadius -= sizePx / 72f
             light = !light
         }
-        // A soft sheen across the top, the way light catches a record.
+        // Gloss: a diagonal sheen plus a bright arc along the top of the
+        // outer band, the way light catches a record's rim.
         canvas.drawCircle(centre, centre, radius, Paint().apply {
             isAntiAlias = true
             shader = LinearGradient(
                 0f, 0f, sizePx.toFloat(), sizePx.toFloat(),
-                intArrayOf(0x2BFFFFFF, Color.TRANSPARENT, 0x1AFFFFFF),
+                intArrayOf(0x33FFFFFF, Color.TRANSPARENT, 0x1FFFFFFF),
                 floatArrayOf(0f, 0.45f, 1f),
                 Shader.TileMode.CLAMP,
             )
         })
-        // The label: the cover, turned with the disc, inside a thin ring.
-        val labelRadius = radius * VINYL_LABEL_FRACTION
-        canvas.save()
-        canvas.rotate(angleDegrees.toFloat(), centre, centre)
+        val glossBand = radius * VINYL_GLOSS_FRACTION
+        canvas.drawArc(
+            RectF(
+                centre - radius + glossBand / 2f, centre - radius + glossBand / 2f,
+                centre + radius - glossBand / 2f, centre + radius - glossBand / 2f,
+            ),
+            -165f, 105f, false,
+            Paint().apply {
+                isAntiAlias = true
+                style = Paint.Style.STROKE
+                strokeWidth = glossBand * 0.72f
+                strokeCap = Paint.Cap.ROUND
+                shader = LinearGradient(
+                    0f, 0f, sizePx.toFloat(), 0f,
+                    intArrayOf(Color.TRANSPARENT, 0x4DFFFFFF, Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            },
+        )
+        // The artwork ring, inside a thin separator ring.
         val label = Bitmap.createBitmap(
-            (labelRadius * 2).roundToInt().coerceAtLeast(1),
-            (labelRadius * 2).roundToInt().coerceAtLeast(1),
+            (artworkRadius * 2).roundToInt().coerceAtLeast(1),
+            (artworkRadius * 2).roundToInt().coerceAtLeast(1),
             Bitmap.Config.ARGB_8888,
         )
         Canvas(label).fillCentreCropped(cover)
-        val roundLabel = label.withRoundedCorners(labelRadius)
+        val roundLabel = label.withRoundedCorners(artworkRadius)
         label.recycle()
         canvas.drawBitmap(
             roundLabel,
-            centre - labelRadius,
-            centre - labelRadius,
+            centre - artworkRadius,
+            centre - artworkRadius,
             Paint().apply { isFilterBitmap = true },
         )
         roundLabel.recycle()
-        canvas.restore()
-        canvas.drawCircle(centre, centre, labelRadius, Paint().apply {
+        canvas.drawCircle(centre, centre, artworkRadius, Paint().apply {
             isAntiAlias = true
             style = Paint.Style.STROKE
-            strokeWidth = (sizePx / 160f).coerceAtLeast(1f)
-            color = 0x66FFFFFF
+            strokeWidth = (sizePx / 140f).coerceAtLeast(1f)
+            color = 0x80FFFFFF.toInt()
         })
-        // The spindle hole, with its own rim so it reads at small sizes.
-        canvas.drawCircle(centre, centre, radius * 0.045f, Paint().apply {
+        // One index mark in the glossy band at twelve o'clock at rest;
+        // it travels with the host-side rotation.
+        val markRadius = radius * 0.032f
+        val markOrbit = radius * (1f - VINYL_GLOSS_FRACTION / 2f)
+        canvas.drawCircle(centre, centre - markOrbit, markRadius, Paint().apply {
+            isAntiAlias = true
+            color = 0xE6FFFFFF.toInt()
+        })
+        // The black centre hub, with its own rim so it reads at small
+        // sizes, and the spindle point inside it.
+        val hubRadius = radius * VINYL_CENTRE_FRACTION
+        canvas.drawCircle(centre, centre, hubRadius, Paint().apply {
             isAntiAlias = true
             color = 0xFF000000.toInt()
         })
-        canvas.drawCircle(centre, centre, radius * 0.045f, Paint().apply {
+        canvas.drawCircle(centre, centre, hubRadius, Paint().apply {
             isAntiAlias = true
             style = Paint.Style.STROKE
-            strokeWidth = (sizePx / 200f).coerceAtLeast(1f)
-            color = 0x80FFFFFF.toInt()
+            strokeWidth = (sizePx / 180f).coerceAtLeast(1f)
+            color = 0x99FFFFFF.toInt()
         })
-        composites.put(vinylKey(key, sizePx, angleDegrees), disc)
+        canvas.drawCircle(centre, centre, radius * 0.022f, Paint().apply {
+            isAntiAlias = true
+            color = 0xFF2A2A30.toInt()
+        })
+        composites.put(vinylKey(key, sizePx), disc)
         return disc
     }
 
     /** [vinyl]'s result if it has already been drawn. @see peek */
-    fun peekVinyl(key: String, sizePx: Int, angleDegrees: Int): Bitmap? =
-        composites[vinylKey(key, sizePx, angleDegrees)]?.takeIf { !it.isRecycled }
+    fun peekVinyl(key: String, sizePx: Int): Bitmap? =
+        composites[vinylKey(key, sizePx)]?.takeIf { !it.isRecycled }
 
-    private fun vinylKey(key: String, sizePx: Int, angleDegrees: Int) =
-        "vinyl|$key|$sizePx|$angleDegrees"
+    private fun vinylKey(key: String, sizePx: Int) = "vinyl2|$key|$sizePx"
 
     /**
      * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,
@@ -915,8 +946,14 @@ internal object MediaWidgetArt {
     /** How far above the band the scrim starts, in bands. */
     private const val SCRIM_SCALE = 1.2f
 
-    /** The vinyl label's radius as a fraction of the disc's. */
-    private const val VINYL_LABEL_FRACTION = 0.36f
+    /** The black centre hub's radius as a fraction of the disc's radius. */
+    private const val VINYL_CENTRE_FRACTION = 0.10f
+
+    /** The artwork ring's outer radius as a fraction of the disc's radius. */
+    private const val VINYL_ARTWORK_FRACTION = 0.70f
+
+    /** The glossy outer band's width as a fraction of the disc's radius. */
+    private const val VINYL_GLOSS_FRACTION = 0.30f
 
     /**
      * Finished composites, by track and size.

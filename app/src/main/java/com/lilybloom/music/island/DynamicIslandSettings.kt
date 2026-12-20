@@ -4,6 +4,12 @@ import android.graphics.Color as AndroidColor
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -1053,6 +1059,7 @@ private fun ExpandedPreview(style: IslandStateStyle) {
  * inner refraction edge), so the preview never promises a transparency
  * the island does not have.
  */
+@Composable
 private fun Modifier.islandSurface(
     style: IslandStateStyle,
     background: Color,
@@ -1071,7 +1078,26 @@ private fun Modifier.islandSurface(
         val colors = style.gradientColors(emptyList()).map { Color(it) }
         val intensity = style.gradientIntensity
         val direction = style.gradientDirection
+        // The preview aurora drifts like the card's, on the same slow
+        // turn. The phase is read inside drawBehind, so each frame is
+        // draw-phase only and the settings around it never recompose.
+        // The mini preview passes gradient = false and stays solid.
+        val transition = rememberInfiniteTransition(label = "auroraPreview")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(9_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "auroraPreviewPhase",
+        )
         base = base.drawBehind {
+            val turn = phase * 2f * Math.PI.toFloat()
+            val drift = Offset(
+                kotlin.math.sin(turn) * 0.16f * size.width,
+                kotlin.math.cos(turn) * 0.10f * size.height,
+            )
             val (start, end) = when (direction) {
                 IslandGradientDirection.DIAGONAL_DOWN ->
                     Offset.Zero to Offset(size.width, size.height)
@@ -1089,8 +1115,8 @@ private fun Modifier.islandSurface(
                         Color.Transparent,
                         colors.last().copy(alpha = 0.18f * intensity),
                     ),
-                    start = start,
-                    end = end,
+                    start = start + drift,
+                    end = end + drift,
                 ),
             )
             val anchors = listOf(
@@ -1112,13 +1138,22 @@ private fun Modifier.islandSurface(
                         fy = 1f - fy
                     }
                 }
-                val center = Offset(fx * size.width, fy * size.height)
+                val blobPhase = turn + index * 1.7f
+                val center = Offset(
+                    fx * size.width +
+                        kotlin.math.sin(blobPhase) * 0.14f * size.width,
+                    fy * size.height +
+                        kotlin.math.cos(blobPhase) * 0.11f * size.height,
+                )
                 val blobRadius = anchorRadius * size.minDimension
                 val color = colors[index % colors.size]
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            color.copy(alpha = 0.45f * intensity),
+                            color.copy(
+                                alpha = (0.45f + 0.11f *
+                                    kotlin.math.sin(blobPhase + 0.9f)) * intensity,
+                            ),
                             color.copy(alpha = 0f),
                         ),
                         center = center,

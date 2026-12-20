@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -88,6 +89,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastArt.remove(id)
             lastVinyl.remove(id)
             lastLayout.remove(id)
+            vinylVisible.remove(id)
             MediaWidgetConfig.delete(context, id)
         }
     }
@@ -97,6 +99,7 @@ abstract class MediaWidget : AppWidgetProvider() {
         lastArt.clear()
         lastVinyl.clear()
         lastLayout.clear()
+        vinylVisible.clear()
     }
 
     /**
@@ -109,6 +112,7 @@ abstract class MediaWidget : AppWidgetProvider() {
      * a better outcome than an ANR.
      */
     private fun renderAsync(context: Context, ids: IntArray) {
+        val generation = nextGeneration()
         val pending = goAsync()
         val app = context.applicationContext
         val fallbackWidth = fallbackWidthDp
@@ -121,6 +125,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                     fallbackWidth,
                     fallbackHeight,
                     SystemClock.elapsedRealtime() + BROADCAST_BUDGET_MS,
+                    generation,
                 )
             } finally {
                 runCatching { pending.finish() }
@@ -168,6 +173,9 @@ abstract class MediaWidget : AppWidgetProvider() {
         /** The layout [id] last drew in full, for partial progress updates. */
         internal fun layoutOf(id: Int): Int? = lastLayout[id]
 
+        /** Whether [id] last drew its vinyl disc, for partial rotation updates. */
+        internal fun vinylVisible(id: Int): Boolean = vinylVisible[id] == true
+
         /**
          * Redraws every placed widget of any kind, the 4×1 included.
          *
@@ -179,6 +187,7 @@ abstract class MediaWidget : AppWidgetProvider() {
          * and that thread is the one ExoPlayer runs on.
          */
         fun refresh(context: Context) {
+            val generation = nextGeneration()
             val app = context.applicationContext
             MediaWidgetPill.refresh(app)
             // The progress bar moves between these refreshes; the ticker
@@ -195,7 +204,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                     // hot path — it runs on every track change, play and pause —
                     // so it is also the one where starving the second widget of
                     // its render would be noticed most.
-                    render(app, ids, fallbackWidthDp, fallbackHeightDp, deadline = null)
+                    render(app, ids, fallbackWidthDp, fallbackHeightDp, deadline = null, generation)
                 }
             }
         }
@@ -215,6 +224,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackWidthDp: Int,
             fallbackHeightDp: Int,
             deadline: Long?,
+            generation: Long,
         ) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
             val snapshot = MediaWidgetSnapshot.load(context)
@@ -231,7 +241,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // render had timed out.
                 if (budget <= 0L) return
                 withTimeoutOrNull(budget) {
-                    render(context, manager, id, snapshot, key, fallbackWidthDp, fallbackHeightDp)
+                    render(context, manager, id, snapshot, key, fallbackWidthDp, fallbackHeightDp, generation)
                 }
             }
         }
@@ -244,6 +254,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             key: String,
             fallbackWidthDp: Int,
             fallbackHeightDp: Int,
+            generation: Long,
         ) {
             val config = MediaWidgetConfig.load(context, id)
             val size = measure(context, manager, id, fallbackWidthDp, fallbackHeightDp, config)
@@ -253,7 +264,6 @@ abstract class MediaWidget : AppWidgetProvider() {
             val cached = MediaWidgetArt.peek(
                 key, size.widthPx, size.heightPx, size.bandPx, size.darkMode, minimal, clearGlass,
             )
-            val angle = vinylAngleDegrees(snapshot)
             // The disc: on the large layout as shipped, at any size when
             // the instance's style asks for vinyl, and never over the
             // minimal or artwork styles.
@@ -263,7 +273,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 WidgetStyle.ARTWORK, WidgetStyle.MINIMAL -> false
             }
             val cachedVinyl = if (needsVinyl) {
-                MediaWidgetArt.peekVinyl(key, size.vinylPx, angle)
+                MediaWidgetArt.peekVinyl(key, size.vinylPx)
             } else {
                 null
             }
@@ -282,7 +292,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // the old cover for the fraction of a second the new one takes is
                 // the smaller wrong: it is briefly the wrong picture rather than
                 // durably no picture.
-                manager.push(id, views(context, snapshot, size, config, lastArt[id], lastVinyl[id]))
+                if (generation == renderGeneration.get()) {
+                    manager.push(id, views(context, id, snapshot, size, config, lastArt[id], lastVinyl[id]))
+                }
             }
             val art = cached ?: MediaWidgetArt.render(
                 context = context,
@@ -297,32 +309,31 @@ abstract class MediaWidget : AppWidgetProvider() {
                 clearGlass = clearGlass,
             )
             val vinyl = cachedVinyl ?: if (needsVinyl) {
-                MediaWidgetArt.vinyl(context, snapshot.artworkUrl, size.vinylPx, key, angle)
+                MediaWidgetArt.vinyl(context, snapshot.artworkUrl, size.vinylPx, key)
             } else {
                 null
             }
+            // A newer refresh landed while this render waited on artwork:
+            // pushing now would resurrect the older snapshot over it —
+            // the play/pause glyph included — so the stale render drops
+            // its push and the newer one owns the widget.
+            if (generation != renderGeneration.get()) return
             lastArt[id] = art
             if (vinyl != null) lastVinyl[id] = vinyl else lastVinyl.remove(id)
-            manager.push(id, views(context, snapshot, size, config, art, vinyl))
-        }
-
-        /**
-         * Where the disc has turned to: one revolution per
-         * [VINYL_TURN_MS] of playhead, bucketed so the bitmap cache holds
-         * a handful of angles per track. RemoteViews cannot rotate a view
-         * live, so the disc steps to the next bucket on each redraw — a
-         * lyric line, a tap — rather than spinning smoothly.
-         */
-        private fun vinylAngleDegrees(snapshot: MediaWidgetSnapshot): Int {
-            val position = snapshot.positionAt(SystemClock.elapsedRealtime())
-            val degrees = (position % VINYL_TURN_MS) * 360 / VINYL_TURN_MS
-            return (degrees / VINYL_ANGLE_BUCKET).toInt() * VINYL_ANGLE_BUCKET
+            // Re-read the snapshot for the push itself: the glyph and the
+            // disc angle answer the state at push time, not at render
+            // start, even when this render is still the newest.
+            manager.push(
+                id,
+                views(context, id, MediaWidgetSnapshot.load(context), size, config, art, vinyl),
+            )
         }
 
         // ---- views ----
 
         private fun views(
             context: Context,
+            id: Int,
             snapshot: MediaWidgetSnapshot,
             size: WidgetSize,
             config: MediaWidgetConfig,
@@ -337,8 +348,18 @@ abstract class MediaWidget : AppWidgetProvider() {
                 WidgetStyle.ARTWORK, WidgetStyle.MINIMAL -> false
             }
             views.setViewVisibility(R.id.widget_vinyl, if (showVinyl) View.VISIBLE else View.GONE)
+            vinylVisible[id] = showVinyl
             if (showVinyl) {
                 vinyl?.let { views.setImageViewBitmap(R.id.widget_vinyl, it) }
+                // The disc bitmap is drawn at rest and cached once; the
+                // host turns the view to the playhead's angle. Partial
+                // updates keep it turning (MediaWidgetProgress) with a
+                // float, not a re-parcelled bitmap per angle.
+                views.setFloat(
+                    R.id.widget_vinyl,
+                    "setRotation",
+                    snapshot.vinylAngleDegrees(SystemClock.elapsedRealtime()),
+                )
             }
             // The glass sheet follows the instance's tint, not only the
             // host's mode: a forced dark or light band needs its own
@@ -429,13 +450,11 @@ abstract class MediaWidget : AppWidgetProvider() {
 
             views.setImageViewResource(
                 R.id.widget_toggle,
-                if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+                MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying),
             )
             views.setContentDescription(
                 R.id.widget_toggle,
-                context.getString(
-                    if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play,
-                ),
+                context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying)),
             )
             for (button in glyphButtons(size.layout)) {
                 views.setInt(button, "setColorFilter", glyphTint)
@@ -780,16 +799,23 @@ abstract class MediaWidget : AppWidgetProvider() {
         /** The layout each widget last drew, for partial progress updates. */
         private val lastLayout = ConcurrentHashMap<Int, Int>()
 
+        /** Whether each widget last drew its disc. @see vinylVisible */
+        private val vinylVisible = ConcurrentHashMap<Int, Boolean>()
+
+        /**
+         * Render generation: every refresh or host update takes the next
+         * number, and only the newest render may push. Renders race on
+         * artwork waits; without this an older render finishing late
+         * overwrote a newer play/pause state.
+         */
+        private val renderGeneration = AtomicLong(0L)
+
+        private fun nextGeneration(): Long = renderGeneration.incrementAndGet()
+
         private const val MAX_BITMAP_PX = 1_200f
 
         /** The disc's bitmap cap, whatever the density asks for. */
         private const val MAX_VINYL_PX = 512
-
-        /** One disc revolution per this much playhead. @see vinylAngleDegrees */
-        private const val VINYL_TURN_MS = 12_000L
-
-        /** Disc angles are drawn in steps of this many degrees. */
-        private const val VINYL_ANGLE_BUCKET = 15
 
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90
