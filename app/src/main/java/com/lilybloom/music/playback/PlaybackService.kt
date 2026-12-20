@@ -2397,6 +2397,10 @@ class PlaybackService : MediaLibraryService() {
         // Last, so a receiver that outlived the app is adopted by a service
         // whose queue is already restored.
         CastController.ensureStarted(this)
+        // Floating lyrics, when the listener has it on: restored with
+        // playback so the bubble survives a process reclaim while music
+        // plays. No-op when off or not permitted, never a gate.
+        com.lilybloom.music.floating.FloatingLyricsController.ensureStarted(this)
         CastController.attach(castPlayback)
     }
 

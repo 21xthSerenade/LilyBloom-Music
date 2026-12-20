@@ -184,6 +184,15 @@
                         android:padding="9dp"
                         android:src="@drawable/ic_widget_ambient"
                         android:visibility="gone" />
+                    <ImageView
+                        android:id="@+id/widget_floating"
+                        android:layout_width="@dimen/widget_button_pill"
+                        android:layout_height="@dimen/widget_button_pill"
+                        android:background="@drawable/widget_transport_button"
+                        android:contentDescription="@string/floating_lyrics"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_floating_lyrics"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

@@ -16,6 +16,10 @@ import androidx.media3.session.SessionToken
 import com.lilybloom.music.playback.ACTION_TOGGLE_FAVORITE
 import com.lilybloom.music.playback.ACTION_TOGGLE_SHUFFLE
 import com.lilybloom.music.playback.PlaybackService
+import com.lilybloom.music.MainActivity
+import com.lilybloom.music.floating.FloatingGuideRequest
+import com.lilybloom.music.floating.FloatingLyricsController
+import com.lilybloom.music.floating.FloatingToggleResult
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -37,6 +41,29 @@ class MediaWidgetActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action?.takeIf { it in ACTIONS } ?: return
         val app = context.applicationContext
+
+        // The floating lyrics button needs no session: it switches
+        // the bubble on or off in this process, which the broadcast
+        // has just brought up. Permission missing since the widget
+        // rendered sends the listener to the in-app guide instead.
+        if (action == ACTION_FLOATING) {
+            val result = FloatingLyricsController.toggle(app)
+            if (result == FloatingToggleResult.NEEDS_PERMISSION) {
+                FloatingGuideRequest.request()
+                runCatching {
+                    app.startActivity(
+                        Intent(app, MainActivity::class.java)
+                            .addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                            )
+                            .putExtra(FloatingGuideRequest.EXTRA_SHOW_GUIDE, true),
+                    )
+                }
+            }
+            MediaWidget.refresh(app)
+            return
+        }
 
         // The glyph flips now, before the controller has even
         // connected. Binding the session and waiting for the
@@ -238,6 +265,7 @@ class MediaWidgetActions : BroadcastReceiver() {
         const val ACTION_PREVIOUS = "com.lilybloom.music.widget.PREVIOUS"
         const val ACTION_LIKE = "com.lilybloom.music.widget.LIKE"
         const val ACTION_SHUFFLE = "com.lilybloom.music.widget.SHUFFLE"
+        const val ACTION_FLOATING = "com.lilybloom.music.widget.FLOATING"
 
         fun pendingIntent(context: Context, action: String): PendingIntent =
             PendingIntent.getBroadcast(
@@ -250,8 +278,39 @@ class MediaWidgetActions : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
+        /**
+         * The floating button's tap. With the draw-over-apps
+         * permission granted it is a broadcast that toggles the
+         * bubble in place; without it, an activity intent that opens
+         * the app on the permission guide, since a widget tap is one
+         * of the launches Android exempts from the background
+         * restrictions and the guide is an in-app popup.
+         */
+        fun floatingPendingIntent(context: Context): PendingIntent =
+            if (FloatingLyricsController.canDrawOverlays(context)) {
+                pendingIntent(context, ACTION_FLOATING)
+            } else {
+                PendingIntent.getActivity(
+                    context,
+                    REQUEST_FLOATING_GUIDE,
+                    Intent(context, MainActivity::class.java)
+                        .addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                        )
+                        .putExtra(FloatingGuideRequest.EXTRA_SHOW_GUIDE, true),
+                    PendingIntent.FLAG_UPDATE_CURRENT or
+                        PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+
+        private const val REQUEST_FLOATING_GUIDE = 200
+
         private val ACTIONS =
-            listOf(ACTION_TOGGLE, ACTION_NEXT, ACTION_PREVIOUS, ACTION_LIKE, ACTION_SHUFFLE)
+            listOf(
+                ACTION_TOGGLE, ACTION_NEXT, ACTION_PREVIOUS,
+                ACTION_LIKE, ACTION_SHUFFLE, ACTION_FLOATING,
+            )
 
         private const val REQUEST_BASE = 100
 

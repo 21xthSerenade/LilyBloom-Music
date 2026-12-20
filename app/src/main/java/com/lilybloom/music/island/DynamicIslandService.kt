@@ -73,6 +73,9 @@ import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.ThemeMode
+import com.lilybloom.music.floating.FloatingGuideRequest
+import com.lilybloom.music.floating.FloatingLyricsController
+import com.lilybloom.music.floating.FloatingToggleResult
 import com.lilybloom.music.playback.PlaybackService
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.widget.MediaWidgetSnapshot
@@ -384,6 +387,7 @@ internal class DynamicIslandEngine(
     private var headerTitle: TextView? = null
     private var headerArtist: TextView? = null
     private var closeButton: ImageButton? = null
+    private var floatingButton: ImageButton? = null
     private var previousButton: ImageButton? = null
     private var bigPlayPauseButton: ImageButton? = null
     private var nextButton: ImageButton? = null
@@ -1175,6 +1179,17 @@ internal class DynamicIslandEngine(
         } else {
             expandedWaveformView = null
         }
+        // The floating lyrics door on the expanded card: one tap
+        // switches the bubble on or off, beside the close mark. The
+        // island itself is otherwise untouched.
+        floatingButton = transportButton(
+            R.drawable.ic_floating_lyrics, palette, 34f * scale,
+        ).apply {
+            contentDescription = context.getString(R.string.floating_lyrics)
+            layoutParams = LinearLayout.LayoutParams(dp(34f * scale), dp(34f * scale))
+                .apply { marginStart = dp(4f * scale) }
+        }
+        header.addView(floatingButton)
         closeButton = transportButton(R.drawable.ic_island_close, palette, 34f * scale).apply {
             contentDescription = context.getString(R.string.dynamic_island_collapse)
             layoutParams = LinearLayout.LayoutParams(dp(34f * scale), dp(34f * scale))
@@ -2056,6 +2071,14 @@ internal class DynamicIslandEngine(
     /** Forwards a tap on the open card to the control drawn under it. */
     private fun handleCardTap(x: Float, y: Float) {
         when {
+            controlBounds(floatingButton)?.contains(x, y) == true -> {
+                val result = FloatingLyricsController.toggle(context)
+                if (result == FloatingToggleResult.NEEDS_PERMISSION) {
+                    // The island cannot draw the guide; the app can.
+                    FloatingGuideRequest.request()
+                    openApp()
+                }
+            }
             controlBounds(closeButton)?.contains(x, y) == true -> animateTo(0f)
             controlBounds(previousButton)?.contains(x, y) == true -> {
                 controller?.seekToPreviousMediaItem()

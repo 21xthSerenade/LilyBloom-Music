@@ -18,6 +18,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
+import com.lilybloom.music.floating.FloatingLyricsPreferences
 import com.lilybloom.music.lockscreen.AmbientFullScreen
 import com.lilybloom.music.lockscreen.AmbientPreferences
 import com.lilybloom.music.playback.PlayerDeepLink
@@ -666,6 +667,33 @@ abstract class MediaWidget : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_ambient, openAmbient(context))
             }
 
+            // The floating lyrics door, beside ambient on every layout
+            // with room for it. Unlike ambient it shows while switched
+            // off too: it is one of the ways back on. Lit while the
+            // bubble is on, the shuffle button's own state language.
+            val floatingShown = size.showAmbientButton &&
+                config.style != WidgetStyle.AMBIENT &&
+                config.style != WidgetStyle.POSTER
+            views.setViewVisibility(
+                R.id.widget_floating,
+                if (floatingShown) View.VISIBLE else View.GONE,
+            )
+            if (floatingShown) {
+                views.setInt(
+                    R.id.widget_floating,
+                    "setBackgroundResource",
+                    if (FloatingLyricsPreferences.isEnabled(context)) {
+                        R.drawable.widget_toggle_on
+                    } else {
+                        R.drawable.widget_transport_button
+                    },
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_floating,
+                    MediaWidgetActions.floatingPendingIntent(context),
+                )
+            }
+
             // Shuffle, opt-in per instance on these layouts (the 4×1
             // ships with it). State reads the same way as the capsule's.
             val shuffleOn = config.showShuffle && size.showShuffleButton &&
@@ -804,7 +832,7 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         private fun glyphButtons(layout: Int): IntArray =
             (if (layout == R.layout.widget_media_compact) TRANSPORT else TRANSPORT_WITH_LIKE) +
-                intArrayOf(R.id.widget_shuffle, R.id.widget_ambient)
+                intArrayOf(R.id.widget_shuffle, R.id.widget_ambient, R.id.widget_floating)
 
         /**
          * `setImageAlpha` has no dedicated `RemoteViews` helper, but `ImageView`

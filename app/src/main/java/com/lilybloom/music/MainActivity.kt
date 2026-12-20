@@ -148,6 +148,11 @@ import com.lilybloom.music.auth.SpotifyLoginScreen
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
+import com.lilybloom.music.floating.FloatingGuideRequest
+import com.lilybloom.music.floating.FloatingLyricsController
+import com.lilybloom.music.floating.FloatingLyricsPreferences
+import com.lilybloom.music.floating.FloatingPermissionPopup
+import com.lilybloom.music.floating.FloatingToggleResult
 import com.lilybloom.music.island.DynamicIslandController
 import com.lilybloom.music.island.DynamicIslandNotificationListener
 import com.lilybloom.music.lockscreen.AmbientFullScreen
@@ -516,6 +521,9 @@ class MainActivity : AppCompatActivity() {
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time LilyBloomApp first reads it.
         PlayerDeepLink.consume(intent)
+        if (FloatingGuideRequest.consume(intent)) {
+            FloatingLyricsController.setEnabled(this, true)
+        }
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
@@ -523,7 +531,10 @@ class MainActivity : AppCompatActivity() {
         // foreground, because a plain service cannot be launched from the
         // background later, but posted after the first frame so it never
         // delays the splash. No-op when off or not permitted.
-        window.decorView.post { DynamicIslandController.ensureStarted(this) }
+        window.decorView.post {
+            DynamicIslandController.ensureStarted(this)
+            FloatingLyricsController.ensureStarted(this)
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -688,6 +699,9 @@ class MainActivity : AppCompatActivity() {
         // one that just arrived and not the one the task was started with.
         setIntent(intent)
         PlayerDeepLink.consume(intent)
+        if (FloatingGuideRequest.consume(intent)) {
+            FloatingLyricsController.setEnabled(this, true)
+        }
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
     }
@@ -805,6 +819,69 @@ private fun LilyBloomApp(
             showNowPlaying = true
             PlayerDeepLink.handled()
         }
+    }
+    // The floating lyrics permission guide, asked for from outside the
+    // composition: the island card and the widget button save the
+    // switch on, raise the request and bring the app forward, and the
+    // elegant popup is shown here. Returning from the system screen
+    // reopens it on the ready state, the ambient guide's walk.
+    var showFloatingGuide by remember { mutableStateOf(false) }
+    var floatingGuideAwaitingReturn by remember { mutableStateOf(false) }
+    var floatingPermissionGranted by remember {
+        mutableStateOf(FloatingLyricsController.canDrawOverlays(context))
+    }
+    val floatingGuideRequested by
+        FloatingGuideRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(floatingGuideRequested) {
+        if (floatingGuideRequested) {
+            floatingPermissionGranted =
+                FloatingLyricsController.canDrawOverlays(context)
+            showFloatingGuide = true
+            FloatingGuideRequest.handled()
+        }
+    }
+    val floatingLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(floatingLifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                floatingPermissionGranted =
+                    FloatingLyricsController.onPermissionMaybeGranted(context)
+                if (floatingGuideAwaitingReturn) {
+                    floatingGuideAwaitingReturn = false
+                    if (FloatingLyricsPreferences.isEnabled(context)) {
+                        showFloatingGuide = true
+                    }
+                }
+            }
+        }
+        floatingLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { floatingLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    if (showFloatingGuide) {
+        FloatingPermissionPopup(
+            permissionGranted = floatingPermissionGranted,
+            onOpenSettings = {
+                if (floatingPermissionGranted) {
+                    showFloatingGuide = false
+                } else {
+                    showFloatingGuide = false
+                    floatingGuideAwaitingReturn = true
+                    val opened = runCatching {
+                        context.startActivity(
+                            FloatingLyricsController.overlaySettingsIntent(context),
+                        )
+                    }.isSuccess
+                    if (!opened) {
+                        floatingGuideAwaitingReturn = false
+                        showFloatingGuide = true
+                    }
+                }
+            },
+            onDismiss = {
+                showFloatingGuide = false
+                floatingGuideAwaitingReturn = false
+            },
+        )
     }
     /**
      * What the in-app browser is open for, or null while it is closed —
@@ -4423,6 +4500,11 @@ private fun LilyBloomApp(
             // then observed, so the tile and Settings never disagree.
             remember(context) { AmbientPreferences.isEnabled(context) }
             val ambientOn by AmbientPreferences.enabled.collectAsStateWithLifecycle()
+            // The floating lyrics switch beside it, same loading and
+            // observing, so the tile, Settings and the widget agree.
+            remember(context) { FloatingLyricsPreferences.isEnabled(context) }
+            val floatingOn by
+                FloatingLyricsPreferences.enabled.collectAsStateWithLifecycle()
             var showAmbientGuide by remember { mutableStateOf(false) }
             // The guide walks every unfinished authorization step in
             // one go: returning from a system screen reopens it on
@@ -4816,6 +4898,21 @@ private fun LilyBloomApp(
                             }
                         } else {
                             AmbientFullScreen.cancel(context)
+                        }
+                    }
+                } else {
+                    null
+                },
+                // The floating lyrics switch in the same top row,
+                // player only. The menu stays up so the tile shows
+                // its new state; turning it on without the
+                // draw-over-apps permission opens the guide popup.
+                floatingEnabled = if (fromPlayer && !fromQueue) floatingOn else null,
+                onToggleFloating = if (fromPlayer && !fromQueue) {
+                    {
+                        val result = FloatingLyricsController.toggle(context)
+                        if (result == FloatingToggleResult.NEEDS_PERMISSION) {
+                            FloatingGuideRequest.request()
                         }
                     }
                 } else {
