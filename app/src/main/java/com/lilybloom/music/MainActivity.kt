@@ -6362,7 +6362,7 @@ private fun ServiceRoutesPage(
     onWebSessionChange: (WebSessionMode?) -> Unit,
     onEditingPartyServer: () -> Unit,
 ) {
-    } else if (pageRoute == AppRoute.Sources) {
+    if (pageRoute == AppRoute.Sources) {
         SourcesScreen(
             contentPadding = contentPadding,
             onEditSource = onEditingSource,
