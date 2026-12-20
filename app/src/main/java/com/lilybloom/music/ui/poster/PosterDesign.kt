@@ -99,6 +99,9 @@ internal enum class PosterFont {
  */
 internal enum class PosterExportKind { IMAGE, MOTION, GIF, VIDEO }
 
+/** Which cards a card-tab change lands on: one, every card, or a picked set. */
+internal enum class PosterBulkScope { THIS_CARD, ALL_CARDS, SELECTED_CARDS }
+
 /**
  * Where the user dragged one card away from its rolled place: offsets as
  * shares of the frame, a pinch scale, and a pinch rotation in degrees. The
