@@ -5052,26 +5052,36 @@ fun NowPlayingScreen(
                     }
                     }
                 }
-                // Star + ⋯, top-right, on the caption line above the sleeve.
+                // Star + ⋯, top-right, on the caption line above the sleeve,
+                // held in one floating pill.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .zIndex(2f)
                             // On the "Playing from" caption's line, clear
-                            // of the artwork: 34dp discs starting at the
-                            // status bar's foot end above the sleeve,
-                            // which starts a top strip plus pad lower.
+                            // of the artwork: the pill's buttons are the
+                            // same 34dp targets the discs were, starting
+                            // at the status bar's foot above the sleeve,
+                            // which starts a top strip plus pad lower. The
+                            // pill's own inset lifts it 3dp so its centre
+                            // stays on the discs' old centre, and its right
+                            // edge keeps the discs' old edge.
                             .padding(
                                 top = statusBarTop,
                                 end = PLAYER_GUTTER - 8.dp,
                             )
+                            .offset(y = (-3).dp)
                             .graphicsLayer { alpha = spotifyChromeAlpha },
                     ) {
                         // Star and ⋯ in the top-right corner, on the caption line. Guests get no
                             // star, since there's no account to record it
                             // against — except on a local file or a finished
                             // download, whose star is the device's own Liked
-                            // playlist and needs no account.
+                            // playlist and needs no account. The pill is
+                            // their shared ground now, so neither wears its
+                            // own disc — except the lit star, whose filled
+                            // glyph keeps its highlight inside the pill.
+                            PlayerActionPill { pillInk ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (signedIn || song.localUri != null) {
                                     val liked = likeStatus == LikeStatus.LIKE
@@ -5083,8 +5093,9 @@ fun NowPlayingScreen(
                                         onClick = onToggleLike,
                                         active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                                        showDisc = true,
+                                        showDisc = liked,
                                         iconSize = 22.dp,
+                                        tint = pillInk,
                                         modifier = Modifier.size(34.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
@@ -5136,9 +5147,11 @@ fun NowPlayingScreen(
                                         null
                                     },
                                     modifier = Modifier.size(34.dp).menuAnchor(),
-                                    showDisc = true,
+                                    showDisc = false,
                                     iconSize = 22.dp,
+                                    tint = pillInk,
                                 )
+                            }
                             }
                     }
 

@@ -327,6 +327,12 @@ interface PlayerSettingsSource {
     val prioritizeSpotifyCanvas: StateFlow<Boolean>
     val reduceAnimation: StateFlow<Boolean>
     val reduceDynamicBlur: StateFlow<Boolean>
+    /**
+     * The Appearance liquid-glass switch, as the player's floating action
+     * pill reads it. Off where the platform has no such setting, which
+     * leaves the pill on its plain surface.
+     */
+    val liquidGlass: StateFlow<Boolean> get() = defaultLiquidGlassOff
     /** Turns [LocalPlayerChrome] off: glyphs and text over the artwork in plain white. */
     val disableBlendEffects: StateFlow<Boolean>
     val showNerdStats: StateFlow<Boolean>
@@ -382,6 +388,8 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
+
+private val defaultLiquidGlassOff: StateFlow<Boolean> = MutableStateFlow(false)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 
