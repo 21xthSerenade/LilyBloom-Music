@@ -39,6 +39,9 @@ internal class LyricVideoAudio(private val context: Context) {
     var onUnavailable: (() -> Unit)? = null
 
     private var segments: List<Pair<Long, Long>> = emptyList()
+
+    /** Output milliseconds before each segment, for the frame clock. */
+    private var segmentStartsMs = LongArray(0)
     private var ready = false
 
     private val playerDelegate = lazy {
@@ -105,6 +108,12 @@ internal class LyricVideoAudio(private val context: Context) {
             mediaSourceFactory.createMediaSource(item)
         }
         segments = timeline.segments
+        segmentStartsMs = LongArray(segments.size)
+        var before = 0L
+        segments.forEachIndexed { index, (start, end) ->
+            segmentStartsMs[index] = before
+            before += (end - start).coerceAtLeast(0L)
+        }
         player.setMediaSources(sources)
         seekToOutput(fromOutputMs)
         player.prepare()
@@ -143,14 +152,16 @@ internal class LyricVideoAudio(private val context: Context) {
     /** Where the segment has reached, in output milliseconds. */
     fun outputPositionMs(): Long {
         if (!playerDelegate.isInitialized() || segments.isEmpty()) return 0L
+        // Asked every frame by the preview clock: a table lookup, not
+        // a walk over the segments building a sublist each time.
         val index = player.currentMediaItemIndex.coerceIn(0, segments.lastIndex)
-        val before = segments.take(index).sumOf { (it.second - it.first).coerceAtLeast(0L) }
-        return before + player.currentPosition.coerceAtLeast(0L)
+        return segmentStartsMs[index] + player.currentPosition.coerceAtLeast(0L)
     }
 
     fun stop() {
         ready = false
         segments = emptyList()
+        segmentStartsMs = LongArray(0)
         if (playerDelegate.isInitialized()) {
             runCatching {
                 player.pause()

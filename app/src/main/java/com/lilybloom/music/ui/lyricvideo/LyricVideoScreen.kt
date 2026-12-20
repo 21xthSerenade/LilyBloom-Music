@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -57,6 +61,9 @@ import com.lilybloom.music.ui.player.LyricsShareRequest
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The lyric video studio as its own full-screen page, the way the poster
@@ -101,22 +108,56 @@ internal fun LyricVideoScreen(
         load = null
         studioReady = false
         fetchingSource = null
-        val result = loadLyricVideo(
-            context, song, durationMs, positionMs,
-            onSource = { fetchingSource = it },
-        )
-        fetchingSource = null
-        // The sleeve loads behind the same popup: the studio's first
-        // frame is the one with the artwork in it, not a placeholder
-        // that swaps a moment later. A sleeve that cannot be fetched
-        // leaves the painter its plain ground, as before.
-        cover = (result as? LyricVideoLoad.Loaded)?.request?.artworkUrl
-            ?.let { loadLyricVideoCover(context, it) }
-        load = result
+        cover = null
+        // Artwork and lyrics together, at the same priority, the way
+        // the player asks for them: the sleeve used to wait for the
+        // lyrics race to finish before it was even requested, so the
+        // studio's first frame paid both waits end to end. Whichever
+        // lands first is kept — the sleeve becomes the loading
+        // placeholder below — and the studio opens when both have,
+        // so its first frame is still the one with the artwork in it.
+        // A sleeve that cannot be fetched leaves the painter its
+        // plain ground, as before. Both halves are per-song cached,
+        // so a reopened studio usually finds them already here.
+        coroutineScope {
+            val coverJob = async {
+                song.thumbnailUrl?.let { loadLyricVideoCover(context, it) }
+            }
+            val loadJob = async {
+                loadLyricVideo(
+                    context, song, durationMs, positionMs,
+                    onSource = { fetchingSource = it },
+                )
+            }
+            launch { cover = coverJob.await() }
+            val result = loadJob.await()
+            fetchingSource = null
+            cover = coverJob.await()
+            load = result
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         val loaded = load as? LyricVideoLoad.Loaded
+        // While the first frame is still being fetched, the sleeve —
+        // which usually lands first, and is cached from the list or
+        // player that led here — sits blurred behind the popup, so
+        // the wait already looks like this song rather than a blank
+        // page. A tiny decode stretched full-screen is the blur; no
+        // effect runs per frame for it.
+        val placeholder = cover
+        if (placeholder != null && (load == null || !studioReady)) {
+            val blurred = remember(placeholder) {
+                Bitmap.createScaledBitmap(placeholder, 48, 48, true).asImageBitmap()
+            }
+            Image(
+                bitmap = blurred,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Low,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         if (loaded != null) {
             key(attempt) {
                 LyricVideoStudio(
@@ -164,8 +205,15 @@ internal fun LyricVideoSheet(
     initialSelected: Set<Int>? = null,
 ) {
     val haptics = rememberHaptics()
+    val context = LocalContext.current
     var studioReady by remember(request) { mutableStateOf(false) }
     BackHandler(onBack = onDismiss)
+    // The sleeve is asked for the moment the sheet opens, in parallel
+    // with the studio composing, so the studio's own load lands on
+    // the cache entry this started instead of beginning after it.
+    LaunchedEffect(request.artworkUrl) {
+        request.artworkUrl?.let { loadLyricVideoCover(context, it) }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
