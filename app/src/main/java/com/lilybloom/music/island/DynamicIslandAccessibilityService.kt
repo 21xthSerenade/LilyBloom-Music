@@ -59,12 +59,12 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
             DynamicIslandHost.resolve(this, settings.hostMode) ==
             DynamicIslandResolvedHost.ACCESSIBILITY
         if (wantsAccessibility && engine == null) {
-            engine = DynamicIslandEngine(this) {
+            engine = DynamicIslandEngine(this, openShade = {
                 // A long pull down on the island is a pull on the status
                 // bar: open the shade the way the system would, and the
                 // engine hides itself until the shade closes.
                 performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-            }.also { it.start() }
+            }).also { it.start() }
         } else if (!wantsAccessibility && engine != null) {
             engine?.destroy()
             engine = null

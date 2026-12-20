@@ -484,7 +484,7 @@ fun builtInTypeface(
         else -> {
             val family = font.familyName ?: "sans-serif"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                Typeface.create(family, weight.coerceIn(1, 1000), false) to false
+                Typeface.create(Typeface.create(family, Typeface.NORMAL), weight.coerceIn(1, 1000), false) to false
             } else {
                 val bold = weight >= 600
                 Typeface.create(family, if (bold) Typeface.BOLD else Typeface.NORMAL) to

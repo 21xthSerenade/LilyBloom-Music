@@ -235,7 +235,7 @@ internal object MediaWidgetArt {
         var grooveRadius = radius * 0.97f
         var light = false
         while (grooveRadius > radius * VINYL_LABEL_FRACTION) {
-            groove.color = if (light) 0x2EFFFFFF else 0x14000000
+            groove.color = if (light) 0x2EFFFFFF.toInt() else 0x14000000.toInt()
             canvas.drawCircle(centre, centre, grooveRadius, groove)
             grooveRadius -= sizePx / 56f
             light = !light
@@ -362,10 +362,10 @@ internal object MediaWidgetArt {
         val scrimTop: Int
         val scrimBottom: Int
         when {
-            clearGlass && darkMode -> { scrimTop = 0x14000000; scrimBottom = 0x2E000000 }
-            clearGlass -> { scrimTop = 0x14FFFFFF; scrimBottom = 0x2EFFFFFF }
-            darkMode -> { scrimTop = 0x40000000; scrimBottom = 0x70000000 }
-            else -> { scrimTop = 0x59FFFFFF; scrimBottom = 0x8CFFFFFF }
+            clearGlass && darkMode -> { scrimTop = 0x14000000.toInt(); scrimBottom = 0x2E000000.toInt() }
+            clearGlass -> { scrimTop = 0x14FFFFFF.toInt(); scrimBottom = 0x2EFFFFFF.toInt() }
+            darkMode -> { scrimTop = 0x40000000.toInt(); scrimBottom = 0x70000000.toInt() }
+            else -> { scrimTop = 0x59FFFFFF.toInt(); scrimBottom = 0x8CFFFFFF.toInt() }
         }
         canvas.drawRect(
             0f,
@@ -785,11 +785,11 @@ internal object MediaWidgetArt {
         // keeps the same share of itself in both modes.
         val stops = when {
             clearGlass && darkMode ->
-                intArrayOf(Color.TRANSPARENT, 0x14000000, 0x47000000)
+                intArrayOf(Color.TRANSPARENT, 0x14000000.toInt(), 0x47000000)
             clearGlass ->
-                intArrayOf(Color.TRANSPARENT, 0x14FFFFFF, 0x47FFFFFF)
+                intArrayOf(Color.TRANSPARENT, 0x14FFFFFF.toInt(), 0x47FFFFFF)
             darkMode ->
-                intArrayOf(Color.TRANSPARENT, 0x40000000, 0xB8000000.toInt())
+                intArrayOf(Color.TRANSPARENT, 0x40000000.toInt(), 0xB8000000.toInt())
             else ->
                 intArrayOf(Color.TRANSPARENT, 0x40FFFFFF, 0xC7FFFFFF.toInt())
         }

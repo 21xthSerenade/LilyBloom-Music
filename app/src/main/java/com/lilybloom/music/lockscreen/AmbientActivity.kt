@@ -333,7 +333,7 @@ class AmbientActivity : Activity() {
 
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(background)
+            addView(this@AmbientActivity.background)
             addView(scrim)
             addView(
                 column,

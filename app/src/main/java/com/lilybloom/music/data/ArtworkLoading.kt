@@ -264,7 +264,7 @@ internal object ArtworkPerf {
 object ArtworkPrefetch {
 
     /** Marks a request as a prefetch for [ArtworkGateInterceptor]. */
-    internal val PREFETCH_KEY = Extras.Key<Boolean>()
+    internal val PREFETCH_KEY = Extras.Key<Boolean>(default = false)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
