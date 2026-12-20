@@ -67,10 +67,7 @@ internal suspend fun loadLyricVideo(
     // by (the credited artists when the row's byline came back blank, as
     // playlist rows sometimes do), and the length from the caller or,
     // failing that, from the song's own stated duration.
-    val title = song.title.trim()
-    val artist = song.artist.trim().ifBlank {
-        song.artists.joinToString(", ") { it.name.trim() }.trim()
-    }
+    val (title, artist) = lyricVideoIdentity(song)
     val lengthMs = durationMs.takeIf { it > 0L } ?: song.durationMillis()
 
     val found = try {
@@ -78,7 +75,7 @@ internal suspend fun loadLyricVideo(
         when {
             embedded != null && EmbeddedLyrics.isSynced(embedded) -> embedded
             title.isBlank() -> embedded
-            else -> fetchLyrics(song, title, artist, lengthMs, onSource)
+            else -> fetchAndCacheLyricVideoLyrics(context, song, title, artist, lengthMs, onSource)
                 ?: embedded
         }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -122,6 +119,21 @@ internal suspend fun loadLyricVideo(
 }
 
 /**
+ * The name the lyrics sources are asked by: the title as stated, and
+ * the artist — the credited artists when the row's byline came back
+ * blank, as playlist rows sometimes do. Settled once here so the
+ * studio, its cache key and the neighbour prefetch all ask by the
+ * same name.
+ */
+internal fun lyricVideoIdentity(song: Song): Pair<String, String> {
+    val title = song.title.trim()
+    val artist = song.artist.trim().ifBlank {
+        song.artists.joinToString(", ") { it.name.trim() }.trim()
+    }
+    return title to artist
+}
+
+/**
  * The network half of [loadLyricVideo]: every source the listener left
  * enabled, in their order, first against the stated length and then —
  * only if that found nothing — once more with no length stated. The
@@ -133,7 +145,7 @@ internal suspend fun loadLyricVideo(
  * which still covers a source that was briefly unreachable. Null only
  * when every enabled source missed on both passes.
  */
-private suspend fun fetchLyrics(
+internal suspend fun fetchLyricVideoLyrics(
     song: Song,
     title: String,
     artist: String,

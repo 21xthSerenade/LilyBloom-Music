@@ -3,7 +3,7 @@ package com.lilybloom.music.ui.lyricvideo
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,9 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +94,7 @@ import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The studio's tabs, in the order they are worked through. */
@@ -200,12 +205,29 @@ internal fun LyricVideoStudio(
     // Preview at 720p whatever the export quality: the same painter, fewer
     // pixels to redraw sixty times a second on the studio's clock. Built
     // on a background dispatcher, so entering the studio and changing an
-    // option never block the interface.
+    // option never block the interface. Only the options the preview
+    // frame actually shows rebuild it: the effect slider, duration,
+    // frame rate and export quality used to rebuild the whole painter
+    // (base picture, palette, wrapped rows) on every slider tick,
+    // which was the studio's worst jank. Those now update the live
+    // painter in place, and [previewTick] — read only in the canvas's
+    // draw phase — asks for the repaint.
+    val previewOptions = remember(options) {
+        options.copy(
+            quality = LyricVideoQuality.P720,
+            effectIntensity = 1f,
+            duration = LyricVideoDuration.AUTO,
+            customDurationSeconds = 20,
+            frameRate = LyricVideoFrameRate.FPS60,
+        )
+    }
+    val previewTick = remember(request) { mutableIntStateOf(0) }
+    val effectIntensityNow by rememberUpdatedState(options.effectIntensity)
     var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
     var firstFrameReported by remember(request) { mutableStateOf(false) }
-    LaunchedEffect(chosenLines, options, videoDark, coverLoaded, painterAttempt) {
+    LaunchedEffect(chosenLines, previewOptions, videoDark, coverLoaded, painterAttempt) {
         if (!coverLoaded) return@LaunchedEffect
         if (chosenLines.isEmpty()) {
             if (!firstFrameReported) {
@@ -219,12 +241,12 @@ internal fun LyricVideoStudio(
                 context = context,
                 request = request,
                 lines = chosenLines,
-                options = options.copy(quality = LyricVideoQuality.P720),
+                options = previewOptions,
                 darkTheme = videoDark,
                 segments = timeline?.segments.orEmpty(),
                 cover = cover,
                 coverLoaded = true,
-            )
+            ).also { it.effectIntensity = effectIntensityNow }
             painterFailed = false
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -234,6 +256,15 @@ internal fun LyricVideoStudio(
         if (!firstFrameReported) {
             firstFrameReported = true
             firstFrameReady()
+        }
+    }
+
+    // A duration change re-cuts the timeline; the painter's progress
+    // follows it in place rather than through a rebuild.
+    LaunchedEffect(timeline, painter) {
+        painter?.let {
+            it.segments = timeline?.segments.orEmpty()
+            previewTick.intValue++
         }
     }
 
@@ -303,40 +334,20 @@ internal fun LyricVideoStudio(
     // gives up. The shrink is one-to-one with the scroll, the poster
     // studio's own pattern; the size is set outright in both dimensions
     // from the ratio, never left to aspect constraints that could squash
-    // a wide frame into the tall one's box.
+    // a wide frame into the tall one's box. The scroll value is read
+    // inside [StickyPreviewFrame] alone: reading it here recomposed
+    // the whole studio — every lyric row included — on every scrolled
+    // pixel, which is what made scrolling the setup stutter.
     val setupScroll = rememberScrollState()
     val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val screenHeightDp = configuration.screenHeightDp.toFloat()
-    val availableWidthDp = (configuration.screenWidthDp - 32).coerceAtLeast(1).toFloat()
-    val heightByWidthDp = availableWidthDp * options.ratio.heightParts / options.ratio.widthParts
-    val expandedHeightDp = minOf(screenHeightDp * 0.48f, heightByWidthDp)
-    val collapsedHeightDp = minOf(screenHeightDp * 0.24f, heightByWidthDp)
-    val shrinkDistanceDp = (expandedHeightDp - collapsedHeightDp).coerceAtLeast(0f)
-    val shrinkFraction = if (shrinkDistanceDp > 0f) {
-        val shrinkDistancePx = with(density) { shrinkDistanceDp.dp.toPx() }
-        ((setupScroll.value / 2) * 2 / shrinkDistancePx).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val previewHeightDp = expandedHeightDp - shrinkDistanceDp * shrinkFraction
-    val previewWidthDp = previewHeightDp * options.ratio.widthParts / options.ratio.heightParts
 
     Column(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = (6f * (1f - shrinkFraction)).dp,
-                ),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            val preview = Modifier
-                .size(previewWidthDp.dp, previewHeightDp.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+        StickyPreviewFrame(
+            scrollState = setupScroll,
+            ratio = options.ratio,
+            screenWidthDp = configuration.screenWidthDp,
+            screenHeightDp = configuration.screenHeightDp,
+        ) { preview ->
             val currentPainter = painter
             when {
                 chosenLines.isEmpty() -> Box(
@@ -374,6 +385,7 @@ internal fun LyricVideoStudio(
                     song = request.song,
                     timeline = timeline,
                     autoPlayAudio = autoPlayAudio,
+                    previewTick = previewTick,
                     frameModifier = preview,
                 )
             }
@@ -682,10 +694,20 @@ internal fun LyricVideoStudio(
                             label = stringResource(R.string.poster_effect_intensity),
                             value = options.effectIntensity,
                             valueRange = 0f..2f,
-                        ) {
-                            options = options.copy(effectIntensity = it)
-                            saved = false
-                        }
+                            // Live on the painter while dragging, so the
+                            // preview answers the finger; committed to
+                            // the options (and the export) on release,
+                            // so a drag does not recompose the studio
+                            // or rebuild anything per tick.
+                            onValueChange = {
+                                painter?.effectIntensity = it
+                                previewTick.intValue++
+                            },
+                            onValueChangeFinished = {
+                                options = options.copy(effectIntensity = it)
+                                saved = false
+                            },
+                        )
                     }
                 }
 
@@ -917,6 +939,57 @@ internal fun LyricVideoStudio(
 }
 
 /**
+ * The sticky preview's frame: large at the top of the setup scroll,
+ * settling into a mini preview stuck to the top as the choices move.
+ * This is the one place the scroll value is read, so scrolling
+ * recomposes this frame and the preview inside it — never the tabs,
+ * the lyric rows or the rest of the studio. The height is quantized
+ * to whole dp so a slow scroll does not relayout and repaint the
+ * frame for sub-pixel steps.
+ */
+@Composable
+private fun StickyPreviewFrame(
+    scrollState: ScrollState,
+    ratio: LyricVideoRatio,
+    screenWidthDp: Int,
+    screenHeightDp: Int,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val density = LocalDensity.current
+    val availableWidthDp = (screenWidthDp - 32).coerceAtLeast(1).toFloat()
+    val heightByWidthDp = availableWidthDp * ratio.heightParts / ratio.widthParts
+    val expandedHeightDp = minOf(screenHeightDp * 0.48f, heightByWidthDp)
+    val collapsedHeightDp = minOf(screenHeightDp * 0.24f, heightByWidthDp)
+    val shrinkDistanceDp = (expandedHeightDp - collapsedHeightDp).coerceAtLeast(0f)
+    val shrinkFraction = if (shrinkDistanceDp > 0f) {
+        val shrinkDistancePx = with(density) { shrinkDistanceDp.dp.toPx() }
+        (scrollState.value / shrinkDistancePx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val previewHeightDp = (expandedHeightDp - shrinkDistanceDp * shrinkFraction)
+        .roundToInt().toFloat()
+    val previewWidthDp = previewHeightDp * ratio.widthParts / ratio.heightParts
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = (6f * (1f - shrinkFraction)).dp,
+            ),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        content(
+            Modifier
+                .size(previewWidthDp.dp, previewHeightDp.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+        )
+    }
+}
+
+/**
  * The preview loop, on the song's own clock: the segment the export
  * will cut plays under the frame, the seek slider and timer follow it,
  * and dragging the slider seeks the song itself, the frame showing the
@@ -929,6 +1002,13 @@ internal fun LyricVideoStudio(
  * Where the song's audio cannot be had, the same loop runs on a silent
  * clock and says so under the timer, rather than pretending. Unsynced
  * lines have no segment to play: a still frame, no slider.
+ *
+ * The clock's position lives in a state holder read only in the
+ * canvas's draw phase and, quantized, in the transport below it, so a
+ * frame of playback redraws the sung line and nothing else. It used
+ * to be read in this composable's body, which recomposed the canvas,
+ * the slider, the timer and both rows sixty times a second — the
+ * preview's lag, and the highlight stuttering behind it.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -937,23 +1017,35 @@ private fun LyricVideoPreview(
     song: com.lilybloom.music.data.model.Song,
     timeline: com.lilybloom.music.ui.player.ShareTimeline?,
     autoPlayAudio: Boolean,
+    previewTick: State<Int>,
     frameModifier: Modifier,
 ) {
     val context = LocalContext.current
     if (timeline == null) {
         val still = remember(painter) { painter.render(null, null) }
-        Image(bitmap = still.asImageBitmap(), contentDescription = null, modifier = frameModifier)
+        val stillImage = remember(still) { still.asImageBitmap() }
+        Canvas(frameModifier) {
+            previewTick.value
+            // Repaint in place: an effect-slider drag on the still frame
+            // answers at once instead of waiting for a rebuild.
+            painter.render(null, still)
+            drawImage(
+                image = stillImage,
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.Low,
+            )
+        }
         return
     }
     val lengthMs = timeline.durationMs.coerceAtLeast(1L)
     val audio = remember(song.videoId) { LyricVideoAudio(context) }
-    var playing by remember(song.videoId) { mutableStateOf(autoPlayAudio) }
-    var positionMs by remember(timeline) { mutableLongStateOf(0L) }
-    var dragMs by remember(timeline) { mutableStateOf<Long?>(null) }
+    val playingState = remember(song.videoId) { mutableStateOf(autoPlayAudio) }
+    val positionState = remember(timeline) { mutableLongStateOf(0L) }
+    val dragState = remember(timeline) { mutableStateOf<Long?>(null) }
+    val audioUnavailableState = remember(timeline) { mutableStateOf(false) }
     var audioReady by remember(timeline) { mutableStateOf(false) }
-    var audioUnavailable by remember(timeline) { mutableStateOf(false) }
     var resting by remember(timeline) { mutableStateOf(false) }
-    val playingNow by rememberUpdatedState(playing)
+    val playingNow by rememberUpdatedState(playingState.value)
 
     DisposableEffect(audio) {
         onDispose { audio.release() }
@@ -962,37 +1054,51 @@ private fun LyricVideoPreview(
     // it if the preview was playing, so the heard start and end always
     // match the picked lines. The old segment never sounds past this.
     LaunchedEffect(timeline) {
-        positionMs = 0L
-        dragMs = null
+        positionState.longValue = 0L
+        dragState.value = null
         resting = false
         audioReady = false
-        audioUnavailable = false
+        audioUnavailableState.value = false
         audio.onEnded = { resting = true }
         audio.onUnavailable = {
             audioReady = false
-            audioUnavailable = true
+            audioUnavailableState.value = true
         }
         val loaded = audio.load(song, timeline, fromOutputMs = 0L, play = playingNow)
         audioReady = loaded
-        audioUnavailable = !loaded
+        audioUnavailableState.value = !loaded
     }
     // The clock: the audio's position while it plays, a silent frame
     // clock only where the audio could not be had. The rest at the end
     // holds the finished verse at the total, then loops to the start.
+    // Paused, it sleeps instead of asking for frames nobody needs.
     LaunchedEffect(timeline) {
         var silentAnchorMs = 0L
-        var silentAnchorFrame = withFrameNanos { it }
+        var silentAnchorFrame = 0L
+        var anchorStale = true
         var restStartFrame: Long? = null
         while (true) {
+            if (!playingNow && !resting) {
+                anchorStale = true
+                delay(120L)
+                continue
+            }
             withFrameNanos { frame ->
+                if (anchorStale) {
+                    silentAnchorMs = positionState.longValue
+                    silentAnchorFrame = frame
+                    anchorStale = false
+                }
                 when {
                     resting -> {
-                        positionMs = lengthMs
+                        if (positionState.longValue != lengthMs) {
+                            positionState.longValue = lengthMs
+                        }
                         val since = restStartFrame ?: frame.also { restStartFrame = it }
                         if ((frame - since) / 1_000_000L >= PREVIEW_REST_MS) {
                             restStartFrame = null
                             resting = false
-                            positionMs = 0L
+                            positionState.longValue = 0L
                             silentAnchorMs = 0L
                             silentAnchorFrame = frame
                             if (audioReady) {
@@ -1001,151 +1107,203 @@ private fun LyricVideoPreview(
                             }
                         }
                     }
-                    !playingNow || (!audioReady && !audioUnavailable) -> {
-                        // Paused, or the segment is still loading: hold
-                        // the frame where it is rather than running a
-                        // silent clock the audio would then jump back.
-                        silentAnchorMs = positionMs
+                    !audioReady && !audioUnavailableState.value -> {
+                        // The segment is still loading: hold the frame
+                        // where it is rather than running a silent clock
+                        // the audio would then jump back.
+                        silentAnchorMs = positionState.longValue
                         silentAnchorFrame = frame
                     }
                     audioReady -> {
                         val at = audio.outputPositionMs()
-                        positionMs = at.coerceIn(0L, lengthMs)
-                        silentAnchorMs = positionMs
+                        val clamped = at.coerceIn(0L, lengthMs)
+                        if (positionState.longValue != clamped) {
+                            positionState.longValue = clamped
+                        }
+                        silentAnchorMs = clamped
                         silentAnchorFrame = frame
                         if (at >= lengthMs) resting = true
                     }
                     else -> {
                         val elapsed = silentAnchorMs + (frame - silentAnchorFrame) / 1_000_000L
                         if (elapsed >= lengthMs) {
-                            positionMs = lengthMs
+                            positionState.longValue = lengthMs
                             resting = true
-                        } else {
-                            positionMs = elapsed
+                        } else if (positionState.longValue != elapsed) {
+                            positionState.longValue = elapsed
                         }
                     }
                 }
             }
         }
     }
-    val shownMs = (dragMs ?: positionMs).coerceIn(0L, lengthMs)
     val previewBitmap = remember(painter) {
         Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
     }
+    val previewImage = remember(previewBitmap) { previewBitmap.asImageBitmap() }
+    val onTogglePlay = remember(audio, timeline) {
+        {
+            if (playingState.value) {
+                playingState.value = false
+                audio.pause()
+            } else {
+                if (resting || positionState.longValue >= lengthMs) {
+                    resting = false
+                    positionState.longValue = 0L
+                    if (audioReady) audio.seekToOutput(0L)
+                }
+                playingState.value = true
+                if (audioReady) audio.play()
+            }
+            Unit
+        }
+    }
+    val onSeekFinished = remember(audio, timeline) {
+        { target: Long ->
+            resting = false
+            positionState.longValue = target.coerceIn(0L, lengthMs)
+            if (audioReady) {
+                audio.seekToOutput(positionState.longValue)
+                if (playingState.value) audio.play() else audio.pause()
+            }
+            Unit
+        }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(frameModifier) {
-            val at = timeline.trackMsAt(shownMs * 1000L)
-            painter.render(at, previewBitmap)
+            // Read in the draw phase only: a new position or an effect
+            // tick redraws this canvas, recomposing nothing.
+            previewTick.value
+            val shownMs = (dragState.value ?: positionState.longValue)
+                .coerceIn(0L, lengthMs)
+            painter.render(timeline.trackMsAt(shownMs * 1000L), previewBitmap)
             drawImage(
-                image = previewBitmap.asImageBitmap(),
+                image = previewImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 filterQuality = FilterQuality.Low,
             )
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        PreviewTransport(
+            positionState = positionState,
+            dragState = dragState,
+            playingState = playingState,
+            audioUnavailableState = audioUnavailableState,
+            lengthMs = lengthMs,
+            timeline = timeline,
+            onTogglePlay = onTogglePlay,
+            onSeekFinished = onSeekFinished,
+        )
+    }
+}
+
+/**
+ * The preview's play button, seek slider and timers. The position is
+ * read here quantized to a tenth of a second, so this row recomposes
+ * ten times a second while the sung line above it still moves every
+ * frame; its parameters are stable holders and remembered callbacks,
+ * so the sticky frame's scroll recomposition skips it entirely.
+ */
+@Composable
+private fun PreviewTransport(
+    positionState: State<Long>,
+    dragState: MutableState<Long?>,
+    playingState: State<Boolean>,
+    audioUnavailableState: State<Boolean>,
+    lengthMs: Long,
+    timeline: com.lilybloom.music.ui.player.ShareTimeline,
+    onTogglePlay: () -> Unit,
+    onSeekFinished: (Long) -> Unit,
+) {
+    val shownMs by remember(positionState, dragState, lengthMs) {
+        derivedStateOf {
+            val raw = (dragState.value ?: positionState.value).coerceIn(0L, lengthMs)
+            // The end itself is shown exactly, not rounded down from it.
+            if (raw >= lengthMs) lengthMs else (raw / 100L) * 100L
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        )
-                        .clickable(role = Role.Button) {
-                            if (playing) {
-                                playing = false
-                                audio.pause()
-                            } else {
-                                if (resting || positionMs >= lengthMs) {
-                                    resting = false
-                                    positionMs = 0L
-                                    if (audioReady) audio.seekToOutput(0L)
-                                }
-                                playing = true
-                                if (audioReady) audio.play()
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (playing) {
-                            Icons.Rounded.Pause
-                        } else {
-                            Icons.Rounded.PlayArrow
-                        },
-                        contentDescription = stringResource(
-                            if (playing) R.string.pause else R.string.play,
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                     )
-                }
-                Slider(
-                    value = shownMs.toFloat(),
-                    onValueChange = { raw ->
-                        dragMs = (raw / 100f).roundToInt() * 100L
+                    .clickable(role = Role.Button, onClick = onTogglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (playingState.value) {
+                        Icons.Rounded.Pause
+                    } else {
+                        Icons.Rounded.PlayArrow
                     },
-                    onValueChangeFinished = {
-                        dragMs?.let { target ->
-                            resting = false
-                            positionMs = target.coerceIn(0L, lengthMs)
-                            if (audioReady) {
-                                audio.seekToOutput(positionMs)
-                                if (playing) audio.play() else audio.pause()
-                            }
-                        }
-                        dragMs = null
-                    },
-                    valueRange = 0f..lengthMs.toFloat(),
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.onSurface,
-                        activeTrackColor = MaterialTheme.colorScheme.onSurface,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentDescription = stringResource(
+                        if (playingState.value) R.string.pause else R.string.play,
                     ),
-                    modifier = Modifier.weight(1f),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Slider(
+                value = shownMs.toFloat(),
+                onValueChange = { raw ->
+                    dragState.value = (raw / 100f).roundToInt() * 100L
+                },
+                onValueChangeFinished = {
+                    dragState.value?.let(onSeekFinished)
+                    dragState.value = null
+                },
+                valueRange = 0f..lengthMs.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.onSurface,
+                    activeTrackColor = MaterialTheme.colorScheme.onSurface,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${formatClockMs(shownMs)} / ${formatClockMs(lengthMs)}",
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            // The stretch of the song itself the video carries, in
+            // song time, beside the elapsed timer. It moves with the
+            // picked lines, because the timeline does.
+            val segmentStart = timeline.segments.firstOrNull()?.first
+            val segmentEnd = timeline.segments.lastOrNull()?.second
+            if (segmentStart != null && segmentEnd != null) {
                 Text(
-                    text = "${formatClockMs(shownMs)} / ${formatClockMs(lengthMs)}",
+                    text = stringResource(
+                        R.string.poster_sound_range,
+                        formatClockMs(segmentStart),
+                        formatClockMs(segmentEnd),
+                    ),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFeatureSettings = "tnum",
                     ),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                // The stretch of the song itself the video carries, in
-                // song time, beside the elapsed timer. It moves with the
-                // picked lines, because the timeline does.
-                val segmentStart = timeline.segments.firstOrNull()?.first
-                val segmentEnd = timeline.segments.lastOrNull()?.second
-                if (segmentStart != null && segmentEnd != null) {
-                    Text(
-                        text = stringResource(
-                            R.string.poster_sound_range,
-                            formatClockMs(segmentStart),
-                            formatClockMs(segmentEnd),
-                        ),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
-            if (audioUnavailable) {
-                Note(stringResource(R.string.lyric_video_preview_silent))
-            }
+        }
+        if (audioUnavailableState.value) {
+            Note(stringResource(R.string.lyric_video_preview_silent))
         }
     }
 }
@@ -1242,11 +1400,17 @@ private fun SignedPercentSliderRow(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: (Float) -> Unit = onValueChange,
 ) {
+    // The drag lives here until it is released: the label and thumb
+    // follow the finger from local state, [onValueChange] previews
+    // the value where it is shown, and only the release commits it
+    // to the caller's state.
+    var local by remember(value) { mutableStateOf(value) }
     val centre = (valueRange.start + valueRange.endInclusive) / 2f
     val half = (valueRange.endInclusive - valueRange.start) / 2f
     val percent = if (half > 0f) {
-        ((value - centre) / half * 100f).roundToInt().coerceIn(-100, 100)
+        ((local - centre) / half * 100f).roundToInt().coerceIn(-100, 100)
     } else {
         0
     }
@@ -1272,8 +1436,12 @@ private fun SignedPercentSliderRow(
             )
         }
         Slider(
-            value = value,
-            onValueChange = onValueChange,
+            value = local,
+            onValueChange = {
+                local = it
+                onValueChange(it)
+            },
+            onValueChangeFinished = { onValueChangeFinished(local) },
             valueRange = valueRange,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.onSurface,
