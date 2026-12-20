@@ -4,28 +4,31 @@ import android.app.Activity
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Space
 import android.widget.TextView
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import coil3.size.Precision
 import coil3.request.allowHardware
+import coil3.size.Precision
 import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkSharpen
-import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
+import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.widget.MediaWidgetActions
 import com.lilybloom.music.widget.MediaWidgetSnapshot
@@ -40,54 +43,59 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The ambient always-on display: a black, dim, mostly-empty screen with the
- * clock, a small cover, the track, the running lyric and the transport.
+ * The ambient lock screen: the whole display becomes a compact music
+ * player over the artwork, full-bleed.
  *
- * What this is not: a takeover of the phone's real always-on display. That
- * surface belongs to the system and the OEM; no app draws on it, and the
- * media card the system already shows there (artwork, title, the lyric
- * line in the session subtitle, transport, progress) is LilyBloom's
- * presence on it. This activity is the manual equivalent for a phone
- * propped on a desk or a bedside table: opened from the large widget's
- * ambient button, shown over the lock screen ([android.R.attr.showWhenLocked]
- * in the manifest), and gone the moment it is dismissed.
+ * Not floating lyrics, and not a takeover of the phone's real
+ * always-on display — that surface belongs to the system and the OEM,
+ * and the media card there is LilyBloom's presence on it. This is the
+ * player a listener opens from a widget's ambient button and leaves
+ * over the lock screen ([android.R.attr.showWhenLocked] in the
+ * manifest): clock and date at the top the way a lock screen carries
+ * them, the running lyric in the centre, title and artist, progress
+ * with times, previous / play-pause / next with Like and Shuffle
+ * beside them, and at the very foot the row of notification icons —
+ * other apps' live notifications as their app icons, when the
+ * optional notification access is granted ([AmbientNotifications]).
+ * Without that access the row is simply absent and everything else
+ * works the same; it is an extra, never a gate.
  *
- * Battery and burn-in are the design constraints, in that order. The
- * window runs at a few percent brightness on pure black, so an OLED panel
- * lights only the glyphs. The screen is kept on only while something is
- * playing; paused, it lets go after [PAUSED_TIMEOUT_MS] and the phone
- * sleeps as usual. The whole column drifts a few pixels every minute so
- * no glyph sits on the same diodes all night.
+ * The artwork is the background, drawn at the player's own rung and
+ * dimmed by a gradient scrim rather than shrunk to a thumbnail on
+ * black. The window still runs dim and the screen is kept on only
+ * while something is playing; paused, it lets go after
+ * [PAUSED_TIMEOUT_MS] and the phone sleeps as usual.
  *
- * State comes from [MediaWidgetSnapshot], the same file the widgets read,
- * watched for changes — the playback service already publishes every track
- * change, lyric line and play/pause there, so this screen needs no media
- * controller of its own to stay current. Transport taps go through
- * [MediaWidgetActions]' PendingIntents, the same bind-the-session path the
- * widget buttons use, so nothing here can start playback differently from
- * anywhere else.
+ * State comes from [MediaWidgetSnapshot], the same file the widgets
+ * read, watched for changes — the playback service already publishes
+ * every track change, lyric line and play/pause there, so this screen
+ * needs no media controller of its own to stay current. Transport taps
+ * go through [MediaWidgetActions]' PendingIntents, the same
+ * bind-the-session path the widget buttons use.
  */
 class AmbientActivity : Activity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
 
-    private lateinit var column: LinearLayout
+    private lateinit var background: ImageView
     private lateinit var clock: TextView
     private lateinit var date: TextView
-    private lateinit var artwork: ImageView
+    private lateinit var lyric: TextView
     private lateinit var title: TextView
     private lateinit var artist: TextView
-    private lateinit var lyric: TextView
     private lateinit var progress: ProgressBar
-    private lateinit var times: TextView
+    private lateinit var elapsed: TextView
+    private lateinit var duration: TextView
     private lateinit var toggle: ImageButton
     private lateinit var like: ImageButton
+    private lateinit var shuffle: ImageButton
+    private lateinit var notificationRow: LinearLayout
 
     private var snapshot: MediaWidgetSnapshot = MediaWidgetSnapshot.EMPTY
     private var artworkKey: String? = null
     private var pausedSinceMs: Long = 0L
-    private var driftStep: Int = 0
+    private var notificationKey: List<String> = emptyList()
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         // The listener runs on whichever thread published the snapshot —
@@ -96,6 +104,11 @@ class AmbientActivity : Activity() {
         // track change instead of following it.
         handler.post { if (!isFinishing && !isDestroyed) refresh() }
     }
+
+    private val notificationsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            handler.post { if (!isFinishing && !isDestroyed) refreshNotifications() }
+        }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -110,9 +123,11 @@ class AmbientActivity : Activity() {
             finish()
             return
         }
-        // Dim enough to read in a dark room and no brighter. A window
-        // attribute, not the system setting: leaving restores whatever the
-        // listener had.
+        // Dimmer than the room, brighter than invisible. A window
+        // attribute, not the system setting: leaving restores whatever
+        // the listener had. Full-bleed artwork wants more light than
+        // the old glyphs-on-black screen did, and 4% read as the screen
+        // not having opened at all.
         window.attributes = window.attributes.apply { screenBrightness = BRIGHTNESS }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Over the lock screen, and waking the panel when opened from a
@@ -132,7 +147,10 @@ class AmbientActivity : Activity() {
         }
         setContentView(buildLayout())
         MediaWidgetSnapshot.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
+        AmbientNotifications.prefs(this)
+            .registerOnSharedPreferenceChangeListener(notificationsListener)
         refresh()
+        refreshNotifications()
     }
 
     override fun onResume() {
@@ -148,137 +166,161 @@ class AmbientActivity : Activity() {
 
     override fun onDestroy() {
         MediaWidgetSnapshot.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
+        AmbientNotifications.prefs(this)
+            .unregisterOnSharedPreferenceChangeListener(notificationsListener)
         scope.cancel()
         super.onDestroy()
     }
 
     // ---- layout ----
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun buildLayout(): View {
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
+        background = ImageView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = getString(R.string.widget_artwork)
+        }
+        // The scrim that makes white type read over any sleeve: heavier
+        // where the clock and the player sit, lighter through the
+        // middle where the artwork and the lyric are.
+        val scrim = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x8C000000.toInt(), 0x33000000, 0x59000000, 0xD9000000.toInt()),
+            ).apply {
+                setGradientCenter(0.5f, 0.45f)
+            }
+        }
 
         clock = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 56f
+            textSize = 64f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             gravity = Gravity.CENTER
             includeFontPadding = false
+            setShadowLayer(12f, 0f, 2f, 0x66000000)
         }
         date = TextView(this).apply {
-            setTextColor(0x8CFFFFFF.toInt())
-            textSize = 14f
+            setTextColor(0xE6FFFFFF.toInt())
+            textSize = 15f
             gravity = Gravity.CENTER
             includeFontPadding = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) }
+            setShadowLayer(8f, 0f, 1f, 0x66000000)
         }
-        artwork = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(ART_DP), dp(ART_DP)).apply {
-                topMargin = dp(28)
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = getString(R.string.widget_artwork)
-            // Rounded by clipping to the outline; a plain rectangle cover
-            // reads as a sticker on a black screen.
-            clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: android.graphics.Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(16).toFloat())
-                }
-            }
+        // The lyric owns the centre of the screen.
+        lyric = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 26f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setShadowLayer(14f, 0f, 2f, 0x80000000.toInt())
+            setPadding(dp(8), 0, dp(8), 0)
         }
         title = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 20f
+            textSize = 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(20) }
+            setShadowLayer(10f, 0f, 1f, 0x66000000)
         }
         artist = TextView(this).apply {
-            setTextColor(0xB3FFFFFF.toInt())
+            setTextColor(0xCCFFFFFF.toInt())
             textSize = 15f
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setShadowLayer(8f, 0f, 1f, 0x66000000)
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(4) }
-        }
-        lyric = TextView(this).apply {
-            setTextColor(0xCCFFFFFF.toInt())
-            textSize = 16f
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(18) }
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(2) }
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = MediaWidgetSnapshot.PROGRESS_MAX
             progressDrawable = getDrawable(R.drawable.widget_progress_ambient)
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(3),
-            ).apply { topMargin = dp(24) }
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(4),
+            ).apply { topMargin = dp(18) }
         }
-        times = TextView(this).apply {
-            setTextColor(0x8CFFFFFF.toInt())
-            textSize = 12f
-            gravity = Gravity.CENTER
+        elapsed = timeLabel(Gravity.START)
+        duration = timeLabel(Gravity.END)
+        val times = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(6) }
+            addView(elapsed, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(duration, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-        like = transportButton(R.drawable.ic_widget_star, R.string.like, MediaWidgetActions.ACTION_LIKE)
-        toggle = transportButton(R.drawable.ic_widget_play, R.string.widget_play, MediaWidgetActions.ACTION_TOGGLE)
+        like = transportButton(R.drawable.ic_widget_star, R.string.like, MediaWidgetActions.ACTION_LIKE, 48)
+        shuffle = transportButton(
+            R.drawable.ic_widget_shuffle, R.string.shuffle_off, MediaWidgetActions.ACTION_SHUFFLE, 48,
+        )
+        toggle = transportButton(R.drawable.ic_widget_play, R.string.widget_play, MediaWidgetActions.ACTION_TOGGLE, 72)
         val transport = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(16) }
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
             addView(like)
-            addView(transportButton(R.drawable.ic_widget_previous, R.string.widget_previous, MediaWidgetActions.ACTION_PREVIOUS))
+            addView(transportButton(R.drawable.ic_widget_previous, R.string.widget_previous, MediaWidgetActions.ACTION_PREVIOUS, 60))
             addView(toggle)
-            addView(transportButton(R.drawable.ic_widget_next, R.string.widget_next, MediaWidgetActions.ACTION_NEXT))
+            addView(transportButton(R.drawable.ic_widget_next, R.string.widget_next, MediaWidgetActions.ACTION_NEXT, 60))
+            addView(shuffle)
         }
 
-        column = LinearLayout(this).apply {
+        // Other apps' notification icons, at the very foot of the lock
+        // screen where a lock screen keeps them. Empty without the
+        // optional access; see AmbientNotifications.
+        notificationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(22) }
+        }
+
+        val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(36), dp(36), dp(36), dp(36))
+            setPadding(dp(28), dp(44), dp(28), dp(26))
             addView(clock)
             addView(date)
-            addView(artwork)
+            addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(lyric)
+            addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(1, 0, 1f))
             addView(title)
             addView(artist)
-            addView(lyric)
             addView(progress)
             addView(times)
             addView(transport)
+            addView(notificationRow)
         }
 
         val close = ImageButton(this).apply {
             setImageResource(R.drawable.ic_island_close)
             setBackgroundResource(R.drawable.widget_transport_button)
             contentDescription = getString(R.string.cancel)
-            val size = dp(48)
-            layoutParams = FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(20)
                 marginEnd = dp(16)
             }
@@ -286,67 +328,81 @@ class AmbientActivity : Activity() {
             setPadding(pad, pad, pad, pad)
             setOnClickListener { finish() }
         }
+
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
+            addView(background)
+            addView(scrim)
             addView(
                 column,
                 FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
                 ),
             )
             addView(close)
-            // A tap anywhere that is not a button leaves. On a lock screen
-            // that is the whole gesture vocabulary worth having. The
-            // column gets the listener too: it covers the whole frame,
-            // and on some OEM builds its children swallow the tap before
-            // the frame ever sees it.
+            // A tap anywhere that is not a button leaves. On a lock
+            // screen that is the whole gesture vocabulary worth having.
+            // The column gets the listener too: it covers the frame,
+            // and on some OEM builds its children swallow the tap
+            // before the frame ever sees it.
             setOnClickListener { finish() }
             column.setOnClickListener { finish() }
         }
     }
 
-    private fun transportButton(icon: Int, description: Int, action: String): ImageButton {
-        val density = resources.displayMetrics.density
-        val size = (56 * density).toInt()
-        return ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(size, size)
+    private fun timeLabel(gravity: Int): TextView = TextView(this).apply {
+        setTextColor(0xB3FFFFFF.toInt())
+        textSize = 12f
+        this.gravity = gravity
+        includeFontPadding = false
+    }
+
+    private fun transportButton(icon: Int, description: Int, action: String, sizeDp: Int): ImageButton =
+        ImageButton(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
             setImageResource(icon)
             setBackgroundResource(R.drawable.widget_transport_button)
             contentDescription = getString(description)
-            val pad = (14 * density).toInt()
+            val pad = dp(sizeDp / 4)
             setPadding(pad, pad, pad, pad)
             setOnClickListener {
-                // The widget buttons' own PendingIntent: binds the session
-                // and sends the command, without this activity needing a
-                // controller connection of its own.
+                // The widget buttons' own PendingIntent: binds the
+                // session and sends the command, without this activity
+                // needing a controller connection of its own.
                 runCatching { MediaWidgetActions.pendingIntent(this@AmbientActivity, action).send() }
             }
         }
-    }
 
     // ---- state ----
 
     private fun refresh() {
+        if (!::title.isInitialized) return
         snapshot = MediaWidgetSnapshot.load(this)
         val hasTrack = snapshot.hasTrack
         title.text = if (hasTrack) snapshot.title else getString(R.string.widget_nothing_played)
         artist.text = snapshot.artist
         artist.visibility = if (snapshot.artist.isBlank()) View.GONE else View.VISIBLE
         lyric.text = snapshot.lyricLine
-        lyric.visibility = if (snapshot.lyricLine.isBlank()) View.GONE else View.VISIBLE
+        lyric.visibility = if (snapshot.lyricLine.isBlank()) View.INVISIBLE else View.VISIBLE
         toggle.setImageResource(
             if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
         toggle.contentDescription = getString(
             if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play,
         )
-        like.visibility = if (snapshot.canLike) View.VISIBLE else View.GONE
+        like.visibility = if (snapshot.canLike) View.VISIBLE else View.INVISIBLE
         like.setImageResource(
             if (snapshot.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
         )
         like.contentDescription = getString(
             if (snapshot.isLiked) R.string.remove_from_liked else R.string.like,
+        )
+        shuffle.setBackgroundResource(
+            if (snapshot.shuffleEnabled) R.drawable.widget_toggle_on else R.drawable.widget_transport_button,
+        )
+        shuffle.contentDescription = getString(
+            if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off,
         )
         if (snapshot.isPlaying) {
             pausedSinceMs = 0L
@@ -359,49 +415,86 @@ class AmbientActivity : Activity() {
     }
 
     /**
-     * The cover at the size it is drawn: [ART_DP] on screen is past
-     * 500px on a 3× panel, so it is asked for on the notification rung
-     * ([NOTIFICATION_ART_PX]) — the copy the media session already
-     * fetched for the lock screen this sits over, shared from the same
-     * disk-cache entry instead of an ambient-sized fetch of its own.
-     * The card rung it used before was upscaled on exactly the phones
-     * with the sharpest panels and read soft.
+     * The notification icons at the foot of the screen: each live
+     * notification's app icon in a frosted circle, the way a lock
+     * screen stacks them. No access, no notifications, or an app that
+     * has since gone — the row is just shorter, never an error.
+     */
+    private fun refreshNotifications() {
+        if (!::notificationRow.isInitialized) return
+        val packages = if (AmbientNotifications.isAccessEnabled(this)) {
+            AmbientNotifications.load(this)
+        } else {
+            emptyList()
+        }
+        if (packages == notificationKey) return
+        notificationKey = packages
+        notificationRow.removeAllViews()
+        notificationRow.visibility = if (packages.isEmpty()) View.GONE else View.VISIBLE
+        for (pkg in packages) {
+            val icon = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() ?: continue
+            val label = runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0))
+            }.getOrNull()
+            notificationRow.addView(FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x40FFFFFF)
+                }
+                contentDescription = label
+                addView(ImageView(this@AmbientActivity).apply {
+                    layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+                    setImageDrawable(icon)
+                })
+            })
+        }
+    }
+
+    /**
+     * The artwork as the background, at the player's own rung
+     * ([PLAYER_ART_PX]) — full-bleed is the largest this cover is ever
+     * drawn, and that rung is the copy the player already fetched, so
+     * it shares the disk-cache entry instead of fetching an
+     * ambient-sized one of its own.
      */
     private fun loadArtwork(url: String?) {
         if (url == artworkKey) return
         artworkKey = url
         if (url.isNullOrBlank()) {
-            artwork.setImageDrawable(null)
-            artwork.visibility = View.GONE
+            background.setImageDrawable(null)
             return
         }
-        artwork.visibility = View.VISIBLE
         scope.launch {
             val request = ImageRequest.Builder(this@AmbientActivity)
-                .data(url.artworkAt(NOTIFICATION_ART_PX) ?: url)
-                .size(NOTIFICATION_ART_PX)
+                .data(url.artworkAt(PLAYER_ART_PX) ?: url)
+                .size(PLAYER_ART_PX)
                 .precision(Precision.EXACT)
                 .allowHardware(false)
                 .build()
             val result = withContext(Dispatchers.IO) {
                 runCatching { SingletonImageLoader.get(this@AmbientActivity).execute(request) }.getOrNull()
             }
-            // A slower fetch for the previous track must not land over the
-            // cover of the one now playing.
+            // A slower fetch for the previous track must not land over
+            // the cover of the one now playing.
             if (artworkKey != url) return@launch
-            val bitmap = (result as? SuccessResult)?.image?.toBitmap()
-            if (bitmap != null) {
-                // A small embedded cover upscaled to the drawn size gets
-                // its edge contrast back; a full-size one is left alone.
-                val drawnPx = (ART_DP * resources.displayMetrics.density).toInt()
-                artwork.setImageBitmap(
-                    if (bitmap.width < drawnPx || bitmap.height < drawnPx) {
-                        ArtworkSharpen.sharpen(bitmap)
-                    } else {
-                        bitmap
-                    },
-                )
-            }
+            val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return@launch
+            // A small embedded cover stretched full-bleed gets its edge
+            // contrast back; a full-size one is left alone.
+            val drawnPx = maxOf(
+                resources.displayMetrics.widthPixels,
+                resources.displayMetrics.heightPixels,
+            )
+            background.setImageBitmap(
+                if (bitmap.width < drawnPx && bitmap.height < drawnPx) {
+                    ArtworkSharpen.sharpen(bitmap)
+                } else {
+                    bitmap
+                },
+            )
         }
     }
 
@@ -415,9 +508,13 @@ class AmbientActivity : Activity() {
         date.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(nowDate)
         val now = SystemClock.elapsedRealtime()
         progress.progress = snapshot.progressAt(now)
-        times.text = if (snapshot.durationMs > 0L) {
-            "${MediaWidgetSnapshot.formatTime(snapshot.positionAt(now))} / " +
-                MediaWidgetSnapshot.formatTime(snapshot.durationMs)
+        elapsed.text = if (snapshot.durationMs > 0L) {
+            MediaWidgetSnapshot.formatTime(snapshot.positionAt(now))
+        } else {
+            ""
+        }
+        duration.text = if (snapshot.durationMs > 0L) {
+            MediaWidgetSnapshot.formatTime(snapshot.durationMs)
         } else {
             ""
         }
@@ -428,40 +525,19 @@ class AmbientActivity : Activity() {
         if (!snapshot.isPlaying && pausedSinceMs > 0L && now - pausedSinceMs > PAUSED_TIMEOUT_MS) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-        // Burn-in drift: a few pixels around a small square, one step a
-        // minute. Invisible as movement, enough that no glyph is static.
-        val step = (now / DRIFT_PERIOD_MS).toInt()
-        if (step != driftStep) {
-            driftStep = step
-            val density = resources.displayMetrics.density
-            val offsets = DRIFT_OFFSETS_DP[step.mod(DRIFT_OFFSETS_DP.size)]
-            column.translationX = offsets.first * density
-            column.translationY = offsets.second * density
-        }
     }
 
     private companion object {
         /**
-         * Window brightness while ambient is up: readable, barely lit.
-         * Was 0.04, which on several panels is below the visible floor
-         * outside a dark room — the screen opened and read as not having
-         * opened at all. A tenth is still AMOLED-dim and actually seen.
+         * Window brightness while ambient is up. Full-bleed artwork at
+         * the old 4% was a black screen; a fifth is a dim lock screen
+         * that still reads as ambient beside a bed.
          */
-        const val BRIGHTNESS = 0.10f
-
-        /** The cover's drawn size. Small on purpose: this is a clock that plays music. */
-        const val ART_DP = 168
+        const val BRIGHTNESS = 0.20f
 
         const val TICK_MS = 1_000L
 
         /** How long a paused ambient screen holds the display awake. */
         const val PAUSED_TIMEOUT_MS = 60_000L
-
-        const val DRIFT_PERIOD_MS = 60_000L
-
-        val DRIFT_OFFSETS_DP = listOf(
-            0f to 0f, 3f to 2f, 5f to -1f, 2f to -4f,
-            -2f to -3f, -5f to 1f, -3f to 4f, 1f to 5f,
-        )
     }
 }

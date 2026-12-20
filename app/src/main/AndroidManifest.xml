@@ -746,12 +746,13 @@
         </receiver>
 
         <!--
-          The ambient always-on display, opened from the large widget.
-          Shown over the lock screen, kept out of recents, and not exported:
-          the widget's PendingIntent is the only door. It asks for no
-          permission; keeping the screen on while playing is a window flag.
-          See AmbientActivity for what this can and cannot do about the
-          phone's real always-on display.
+          The ambient lock-screen player, opened from a widget's ambient
+          button. Shown over the lock screen, kept out of recents, and not
+          exported: the widget's PendingIntent is the only door. It asks
+          for no permission; keeping the screen on while playing is a
+          window flag, and the notification icons at its foot ride on the
+          optional notification access the island already offers.
+          See AmbientActivity.
         -->
         <activity
             android:name=".lockscreen.AmbientActivity"

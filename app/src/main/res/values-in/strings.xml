@@ -2059,5 +2059,7 @@
     <string name="widget_config_wide">Lebar</string>
     <string name="widget_config_large">Besar</string>
     <string name="ambient_display">Tampilan ambient</string>
-    <string name="ambient_display_subtitle">Jam redup, karya seni, dan lirik untuk layar kunci, dibuka dari widget.</string>
+    <string name="ambient_display_subtitle">Pemutar ringkas layar kunci di atas karya seni penuh, dibuka dari widget.</string>
+    <string name="ambient_notifications">Ikon notifikasi</string>
+    <string name="ambient_notifications_subtitle">Akses notifikasi opsional menampilkan ikon notifikasi aplikasi lain di bagian bawah pemutar ambient. Semuanya tetap berjalan tanpanya.</string>
 </resources>
