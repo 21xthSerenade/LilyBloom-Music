@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -80,6 +79,15 @@ internal data class PosterExportResult(
      * export fell back; the editor says so instead of hiding it.
      */
     val frameRateUsed: Int = 0,
+    /**
+     * The frame the moving half actually encoded at. The requested
+     * size unless this device's encoder refused every budgeted
+     * configuration at that size and the ladder stepped the video
+     * down; the editor says so instead of hiding it. Zero when the
+     * export carries no video.
+     */
+    val widthUsed: Int = 0,
+    val heightUsed: Int = 0,
     /**
      * True for a motion photo, so the gallery save keeps the MP filename
      * pattern readers look for and the JPEG type galleries index.
@@ -188,23 +196,9 @@ internal fun posterVideoBitrate(
     val bitsPerPixel = if (motionPhoto) 0.06f else 0.10f
     var bitrate = pixels * effectiveFps * bitsPerPixel
     if (motionPhoto) {
-        val seconds = durationSeconds.coerceAtLeast(1).toLong()
-        val still = if (stillBytes >= 0L) {
-            stillBytes
-        } else {
-            motionPhotoStillEstimateBytes(width, height)
-        }
-        val audioBytes = if (silent) {
-            0L
-        } else {
-            MOTION_PHOTO_AUDIO_BITRATE.toLong() * seconds / 8L
-        }
-        val videoBudgetBytes = minOf(
-            MOTION_PHOTO_VIDEO_BUDGET_BYTES,
-            MOTION_PHOTO_BUDGET_BYTES - still - audioBytes -
-                MOTION_PHOTO_CONTAINER_RESERVE_BYTES,
-        ).coerceAtLeast(0L)
-        val budgetBitrate = videoBudgetBytes * 8f / seconds
+        val budgetBitrate = motionPhotoBudgetBitrate(
+            width, height, durationSeconds, silent, stillBytes,
+        ).toFloat()
         bitrate = minOf(bitrate, budgetBitrate, 6_000_000f)
     } else {
         bitrate = minOf(bitrate, 12_000_000f)
@@ -213,6 +207,41 @@ internal fun posterVideoBitrate(
     // past the budget at exactly the boundary, and hard means hard.
     val rounded = if (motionPhoto) floor(bitrate).toInt() else bitrate.roundToInt()
     return rounded.coerceAtLeast(200_000)
+}
+
+/**
+ * The most a motion photo's video may spend per second and stay
+ * inside the whole-file budget: what is left after the still, the
+ * song and the container reserve are paid for, never more than the
+ * moving half's own sub-cap. This is the ceiling the encode ladder
+ * may raise a reluctant encoder's floor to; the bitrate it starts
+ * from is usually leaner, which is the headroom that keeps the
+ * estimate honest when an encoder demands more.
+ */
+internal fun motionPhotoBudgetBitrate(
+    width: Int,
+    height: Int,
+    durationSeconds: Int,
+    silent: Boolean = false,
+    stillBytes: Long = -1L,
+): Int {
+    val seconds = durationSeconds.coerceAtLeast(1).toLong()
+    val still = if (stillBytes >= 0L) {
+        stillBytes
+    } else {
+        motionPhotoStillEstimateBytes(width, height)
+    }
+    val audioBytes = if (silent) {
+        0L
+    } else {
+        MOTION_PHOTO_AUDIO_BITRATE.toLong() * seconds / 8L
+    }
+    val videoBudgetBytes = minOf(
+        MOTION_PHOTO_VIDEO_BUDGET_BYTES,
+        MOTION_PHOTO_BUDGET_BYTES - still - audioBytes -
+            MOTION_PHOTO_CONTAINER_RESERVE_BYTES,
+    ).coerceAtLeast(0L)
+    return floor(videoBudgetBytes * 8f / seconds).toInt()
 }
 
 /**
@@ -324,11 +353,30 @@ internal suspend fun exportPosterImage(
 }
 
 /**
+ * The GIF's short side and frame rate for a stretch of
+ * [durationSeconds]. An adaptive palette preserves far more of the
+ * frame's colour than the fixed cube did, and that colour is
+ * entropy the LZW stream has to carry, so the frame steps down
+ * from the old 540 to pay for it: a short clip keeps 432 at 12
+ * frames a second, a longer one steps the frame and then the rate
+ * down so the whole file stays sendable instead of growing
+ * linearly into tens of megabytes. The palette and dithering carry
+ * the quality; these caps carry the size.
+ */
+internal fun posterGifPlan(durationSeconds: Int): Pair<Int, Int> = when {
+    durationSeconds <= 5 -> 432 to 12
+    durationSeconds <= 10 -> 400 to 10
+    durationSeconds <= 20 -> 360 to 10
+    else -> 320 to 8
+}
+
+/**
  * The animated GIF of the poster's own animation. GIF is what every
- * gallery and chat app plays inline; it is capped at a 540 short side
- * and 12 frames a second because that is what the format carries well,
- * and the export says so by its size rather than pretending otherwise.
- * The motion photo choice beside it carries the full quality video.
+ * gallery and chat app plays inline; its frame and rate follow
+ * [posterGifPlan], sized so a long stretch stays a file a chat app
+ * will actually send, and the export says so by its size rather than
+ * pretending otherwise. The motion photo choice beside it carries
+ * the full quality video.
  *
  * Frames render into two reused bitmaps on a renderer snapshot, in a
  * pipeline: the next frame renders while the LZW writer compresses
@@ -348,8 +396,8 @@ internal suspend fun exportPosterGif(
 ): PosterExportResult? = withContext(Dispatchers.Default) {
     clearPosterExportError()
     runCatching {
-        val (w, h) = ratio.size(540)
-        val fps = 12
+        val (shortSide, fps) = posterGifPlan(durationSeconds)
+        val (w, h) = ratio.size(shortSide)
         // A custom duration can be long; count frames in Long so the loop
         // itself never overflows, however long the user asked for.
         val frames = durationSeconds.toLong() * fps
@@ -379,7 +427,7 @@ internal suspend fun exportPosterGif(
                     currentCoroutineContext().ensureActive()
                     val bitmap = pending.await()
                     if (frame + 1L < frames) pending = renderAsync(frame + 1L)
-                    gif.writeFrame(bitmap, delayCentiseconds = 100 / fps)
+                    gif.writeFrame(bitmap, delayCentiseconds = (100 + fps / 2) / fps)
                     val progress = (((frame + 1) * 100) / frames).toInt()
                     if (progress != lastProgress) {
                         lastProgress = progress
@@ -466,11 +514,28 @@ internal suspend fun exportPosterVideo(
                 audioStartMs = audioStartMs,
                 out = out,
                 onProgress = onProgress,
+                // The ladder may raise a reluctant encoder's floor
+                // as far as the budget ceiling, and no further on
+                // its budgeted rungs.
+                bitrateCeiling = if (motionPhoto) {
+                    maxOf(
+                        videoBitrate,
+                        motionPhotoBudgetBitrate(
+                            width, height, durationSeconds,
+                            silent = silent || song == null,
+                            stillBytes = stillBytes,
+                        ),
+                    )
+                } else {
+                    videoBitrate
+                },
             )
             return PosterExportResult(
                 out, "video/mp4",
                 audioIncluded = direct.audioIncluded || silent || song == null,
                 frameRateUsed = direct.frameRateUsed,
+                widthUsed = direct.widthUsed,
+                heightUsed = direct.heightUsed,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -584,8 +649,11 @@ private suspend fun exportPosterVideoViaTransformer(
         EditedMediaItemSequence.Builder(still).build()
     }
 
-    suspend fun attempt(withAudio: Boolean, fps: Int): TransformOutcome {
-        val sequences = mutableListOf(baseSequence(fps))
+    suspend fun attempt(
+        withAudio: Boolean,
+        config: PosterEncodeConfig,
+    ): TransformOutcome {
+        val sequences = mutableListOf(baseSequence(config.frameRate))
         var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
         if (withAudio) {
             val source = audio ?: return TransformOutcome(false, "no audio source", false)
@@ -615,9 +683,17 @@ private suspend fun exportPosterVideoViaTransformer(
                 Effects(
                     emptyList(),
                     listOf(
-                        OverlayEffect(listOf(PosterOverlay(renderer, width, height, fps))),
+                        OverlayEffect(
+                            listOf(
+                                PosterOverlay(
+                                    renderer, config.width, config.height,
+                                    config.frameRate,
+                                ),
+                            ),
+                        ),
                         Presentation.createForWidthAndHeight(
-                            width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
+                            config.width, config.height,
+                            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
                         ),
                     ),
                 ),
@@ -626,38 +702,57 @@ private suspend fun exportPosterVideoViaTransformer(
         // Portrait frames encoded as portrait, upright in the file itself.
         // A device whose encoder refuses true portrait falls back to the
         // rotation-flag default rather than failing the export.
-        // A stepped down frame rate keeps the same total budget: the
+        // A stepped down rung keeps the same total budget: the
         // bitrate was chosen for the duration and frame, and fewer
-        // frames only spend it more richly each.
+        // frames or a smaller frame only spend it more richly each.
         val portrait = transformPoster(
-            context, composition, songFactory, out, videoBitrate, audioBitrate,
-            iFrameIntervalSeconds, true, onProgress, constantBitrate,
+            context, composition, songFactory, out, config.bitrate, audioBitrate,
+            iFrameIntervalSeconds, true, onProgress, config.mode,
         )
-        if (portrait.success || height <= width || !portrait.encoderRefusal) return portrait
+        if (portrait.success || config.height <= config.width ||
+            !portrait.encoderRefusal
+        ) {
+            return portrait
+        }
         return transformPoster(
-            context, composition, songFactory, out, videoBitrate, audioBitrate,
-            iFrameIntervalSeconds, false, onProgress, constantBitrate,
+            context, composition, songFactory, out, config.bitrate, audioBitrate,
+            iFrameIntervalSeconds, false, onProgress, config.mode,
         )
     }
 
     var withAudio = audio != null
-    for (fps in posterFrameRateAttempts(frameRate)) {
-        var outcome = attempt(withAudio, fps)
+    // The same ladder the direct encoder walks, minus constant
+    // quality, which Transformer cannot be handed a quality for.
+    // This path is the only one a user video behind the cards takes,
+    // so a motion photo over a clip needs the mode and frame steps
+    // here too: stepping the frame rate alone carried the rejected
+    // constant-bitrate format into every attempt and all of them
+    // died at the last rate with the same codec exception.
+    val ladder = posterEncodeLadder(
+        width, height, frameRate, videoBitrate, constantBitrate,
+    ).filter { it.mode != PosterBitrateMode.CQ }
+    for (config in ladder) {
+        var outcome = attempt(withAudio, config)
         if (!outcome.success && withAudio && !outcome.encoderRefusal) {
-            // The audio is what failed; the same rate silent is the one
-            // retry that can change the answer.
+            // The audio is what failed; the same rung silent is the
+            // one retry that can change the answer.
             recordPosterExportError("video audio: ${outcome.error}; exporting silent")
             withAudio = false
-            outcome = attempt(false, fps)
+            outcome = attempt(false, config)
         }
         if (outcome.success) {
             return PosterExportResult(
                 out, "video/mp4",
                 audioIncluded = withAudio || silentExpected,
-                frameRateUsed = fps,
+                frameRateUsed = config.frameRate,
+                widthUsed = config.width,
+                heightUsed = config.height,
             )
         }
-        recordPosterExportError("video at $fps fps: ${outcome.error}")
+        recordPosterExportError(
+            "video at ${config.frameRate} fps ${config.width}x${config.height} " +
+                "${config.mode}: ${outcome.error}",
+        )
         if (!outcome.encoderRefusal) return null
     }
     return null
@@ -793,6 +888,8 @@ internal suspend fun exportPosterMotionPhoto(
                     mimeType = "image/jpeg",
                     audioIncluded = video.audioIncluded,
                     frameRateUsed = video.frameRateUsed,
+                    widthUsed = video.widthUsed,
+                    heightUsed = video.heightUsed,
                     motionPhoto = true,
                 )
             }.onFailure { error ->
@@ -1077,7 +1174,7 @@ private suspend fun transformPoster(
     iFrameIntervalSeconds: Float,
     portraitEncoding: Boolean,
     onProgress: (Int) -> Unit,
-    constantBitrate: Boolean = false,
+    mode: PosterBitrateMode = PosterBitrateMode.VBR,
 ): TransformOutcome = withContext(Dispatchers.Main) {
     suspendCancellableCoroutine { continuation ->
         val progressHolder = ProgressHolder()
@@ -1128,12 +1225,16 @@ private suspend fun transformPoster(
                         VideoEncoderSettings.Builder()
                             .setBitrate(videoBitrate.coerceAtLeast(200_000))
                             .setBitrateMode(
-                                if (constantBitrate) {
-                                    android.media.MediaCodecInfo
-                                        .EncoderCapabilities.BITRATE_MODE_CBR
-                                } else {
-                                    android.media.MediaCodecInfo
-                                        .EncoderCapabilities.BITRATE_MODE_VBR
+                                when (mode) {
+                                    PosterBitrateMode.CBR ->
+                                        android.media.MediaCodecInfo
+                                            .EncoderCapabilities.BITRATE_MODE_CBR
+                                    PosterBitrateMode.CQ ->
+                                        android.media.MediaCodecInfo
+                                            .EncoderCapabilities.BITRATE_MODE_CQ
+                                    PosterBitrateMode.VBR ->
+                                        android.media.MediaCodecInfo
+                                            .EncoderCapabilities.BITRATE_MODE_VBR
                                 },
                             )
                             .setiFrameIntervalSeconds(iFrameIntervalSeconds)
@@ -1313,35 +1414,43 @@ internal fun sharePosterToInstagramStory(
 // ---- Animated GIF -----------------------------------------------------------
 
 /**
- * A small GIF89a writer: 3-3-2 colour, LZW, looping forever. Written here
- * rather than pulled in as a dependency, since the moving photo is the only
- * place the app encodes a GIF.
+ * A small GIF89a writer: an adaptive 256-colour palette cut from each
+ * frame itself, Floyd-Steinberg dithering onto that palette, LZW,
+ * looping forever. Written here rather than pulled in as a
+ * dependency, since the moving photo is the only place the app
+ * encodes a GIF.
+ *
+ * The palette used to be a fixed 3-3-2 cube: eight reds, eight greens
+ * and four blues for every poster ever exported, with no dithering,
+ * so every gradient in the artwork, the glass and the aurora broke
+ * into visible posterised bands and the file was still large,
+ * because band edges are exactly what LZW cannot compress. A palette
+ * cut from the frame spends its 256 colours where the frame's
+ * colours actually are, and the dithering trades the remaining error
+ * for a fine grain the eye reads as the smooth tone it came from.
  */
 private class GifWriter(
     private val out: OutputStream,
     private val width: Int,
     private val height: Int,
 ) {
-    // Held across frames: a fresh pixel array, index array and hash
-    // table per frame was most of the GIF export's allocation churn.
+    // Held across frames: a fresh pixel array, index array, histogram
+    // and hash table per frame was most of the GIF export's
+    // allocation churn.
     private val pixels = IntArray(width * height)
     private val indices = ByteArray(width * height)
+    private val quantizer = GifQuantizer(width)
     private val lzw = GifLzw()
+
     fun writeHeader() {
         out.write("GIF89a".toByteArray(Charsets.US_ASCII))
         writeShort(width)
         writeShort(height)
-        out.write(0xF7) // global colour table, 8-bit colour resolution, 256 entries
+        // No global colour table: every frame carries its own local
+        // palette, cut from that frame. 8-bit colour resolution.
+        out.write(0x70)
         out.write(0) // background colour index
         out.write(0) // pixel aspect ratio
-        for (i in 0 until 256) {
-            val r = ((i shr 5) and 0x07) * 255 / 7
-            val g = ((i shr 2) and 0x07) * 255 / 7
-            val b = (i and 0x03) * 255 / 3
-            out.write(r)
-            out.write(g)
-            out.write(b)
-        }
         // NETSCAPE2.0 loop extension, forever.
         out.write(0x21)
         out.write(0xFF)
@@ -1354,6 +1463,9 @@ private class GifWriter(
     }
 
     fun writeFrame(bitmap: Bitmap, delayCentiseconds: Int) {
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val palette = quantizer.palette(pixels)
+        quantizer.dither(pixels, height, palette, indices)
         // Graphics control extension: disposal 1 (leave in place), the delay.
         out.write(0x21)
         out.write(0xF9)
@@ -1362,19 +1474,18 @@ private class GifWriter(
         writeShort(delayCentiseconds)
         out.write(0)
         out.write(0)
-        // Image descriptor.
+        // Image descriptor with a local 256-entry colour table.
         out.write(0x2C)
         writeShort(0)
         writeShort(0)
         writeShort(width)
         writeShort(height)
-        out.write(0)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        for (i in pixels.indices) {
-            val colour = pixels[i]
-            indices[i] = (((Color.red(colour) shr 5) shl 5) or
-                ((Color.green(colour) shr 5) shl 2) or
-                (Color.blue(colour) shr 6)).toByte()
+        out.write(0x87)
+        for (i in 0 until 256) {
+            val colour = palette[minOf(i, palette.size - 1)]
+            out.write((colour shr 16) and 0xFF)
+            out.write((colour shr 8) and 0xFF)
+            out.write(colour and 0xFF)
         }
         out.write(8) // LZW minimum code size
         val compressed = lzw.compress(indices)
@@ -1397,11 +1508,266 @@ private class GifWriter(
         out.write(value and 0xFF)
         out.write((value shr 8) and 0xFF)
     }
-
 }
 
 /**
- * GIF LZW over 3-3-2 indices. The dictionary is a flat array indexed
+ * The adaptive palette and dithering for one GIF frame size, with
+ * every buffer held across frames. The palette is a median cut over
+ * a 15-bit histogram of the frame: boxes of colour space split at
+ * their population median along their widest channel until 256 boxes
+ * stand, and each box contributes its population-weighted centroid,
+ * so the colours a poster actually shows are the colours it gets.
+ * Pixels then map to the palette through Floyd-Steinberg error
+ * diffusion on a serpentine scan, with a 15-bit nearest-colour cache
+ * so the mapping is a table lookup per pixel after the first visit
+ * to each colour neighbourhood. Flat areas whose colour is in the
+ * palette diffuse no error and stay flat, which is what keeps the
+ * LZW stream, and the export's pace, where they were.
+ */
+internal class GifQuantizer(private val width: Int) {
+    private val counts = IntArray(1 shl 15)
+    private val sums = IntArray((1 shl 15) * 3)
+    private val cache = IntArray(1 shl 15)
+    private var errorCurrent = IntArray((width + 2) * 3)
+    private var errorNext = IntArray((width + 2) * 3)
+
+    /** One median-cut box: histogram bins, their population, channel ranges. */
+    private class Box(val bins: IntArray, val population: Int) {
+        var rMin = 31
+        var rMax = 0
+        var gMin = 31
+        var gMax = 0
+        var bMin = 31
+        var bMax = 0
+
+        init {
+            for (bin in bins) {
+                val r = (bin shr 10) and 31
+                val g = (bin shr 5) and 31
+                val b = bin and 31
+                if (r < rMin) rMin = r
+                if (r > rMax) rMax = r
+                if (g < gMin) gMin = g
+                if (g > gMax) gMax = g
+                if (b < bMin) bMin = b
+                if (b > bMax) bMax = b
+            }
+        }
+
+        val widestRange: Int
+            get() = maxOf(rMax - rMin, gMax - gMin, bMax - bMin)
+
+        /** Split worth: population weighted by spread, so busy wide boxes go first. */
+        val score: Long
+            get() = population.toLong() * widestRange
+    }
+
+    /**
+     * The adaptive palette for [pixels] as packed RGB ints, at most
+     * [maxColors] entries. A frame with fewer distinct colours than
+     * that keeps every one of them exactly.
+     */
+    fun palette(pixels: IntArray, maxColors: Int = 256): IntArray {
+        val distinct = IntArray(minOf(pixels.size, 1 shl 15))
+        var distinctCount = 0
+        for (pixel in pixels) {
+            val r = (pixel shr 16) and 0xFF
+            val g = (pixel shr 8) and 0xFF
+            val b = pixel and 0xFF
+            val bin = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
+            if (counts[bin] == 0) distinct[distinctCount++] = bin
+            counts[bin]++
+            val base = bin * 3
+            sums[base] += r
+            sums[base + 1] += g
+            sums[base + 2] += b
+        }
+        val bins = distinct.copyOf(distinctCount)
+        val boxes = mutableListOf(Box(bins, pixels.size))
+        while (boxes.size < maxColors) {
+            var bestIndex = -1
+            var bestScore = 0L
+            for (i in boxes.indices) {
+                val box = boxes[i]
+                if (box.bins.size > 1 && box.score > bestScore) {
+                    bestScore = box.score
+                    bestIndex = i
+                }
+            }
+            if (bestIndex < 0) break
+            val (first, second) = split(boxes.removeAt(bestIndex))
+            boxes += first
+            boxes += second
+        }
+        val palette = IntArray(boxes.size)
+        for (i in boxes.indices) {
+            var population = 0
+            var r = 0L
+            var g = 0L
+            var b = 0L
+            for (bin in boxes[i].bins) {
+                population += counts[bin]
+                val base = bin * 3
+                r += sums[base]
+                g += sums[base + 1]
+                b += sums[base + 2]
+            }
+            val count = maxOf(population, 1)
+            palette[i] = (((r / count).toInt()) shl 16) or
+                (((g / count).toInt()) shl 8) or (b / count).toInt()
+        }
+        // The histogram is scratch for the next frame: only the bins
+        // this frame touched need clearing.
+        for (bin in bins) {
+            counts[bin] = 0
+            val base = bin * 3
+            sums[base] = 0
+            sums[base + 1] = 0
+            sums[base + 2] = 0
+        }
+        return palette
+    }
+
+    /** [box] cut in two at its population median along its widest channel. */
+    private fun split(box: Box): Pair<Box, Box> {
+        val channel = when (box.widestRange) {
+            box.rMax - box.rMin -> 10
+            box.gMax - box.gMin -> 5
+            else -> 0
+        }
+        // Counting sort by the channel's 5-bit value: linear in the
+        // box, no comparator, no boxing, however many bins it holds.
+        val buckets = IntArray(32)
+        for (bin in box.bins) buckets[(bin shr channel) and 31]++
+        var offset = 0
+        for (i in buckets.indices) {
+            val size = buckets[i]
+            buckets[i] = offset
+            offset += size
+        }
+        val sorted = IntArray(box.bins.size)
+        for (bin in box.bins) {
+            sorted[buckets[(bin shr channel) and 31]++] = bin
+        }
+        var cumulative = 0
+        var cut = sorted.size - 1
+        for (i in sorted.indices) {
+            cumulative += counts[sorted[i]]
+            if (cumulative >= box.population / 2) {
+                cut = (i + 1).coerceIn(1, sorted.size - 1)
+                break
+            }
+        }
+        val firstBins = sorted.copyOfRange(0, cut)
+        val secondBins = sorted.copyOfRange(cut, sorted.size)
+        return Box(firstBins, firstBins.sumOf { counts[it] }) to
+            Box(secondBins, secondBins.sumOf { counts[it] })
+    }
+
+    /**
+     * [pixels] of [height] rows mapped onto [palette] into [indices]
+     * with Floyd-Steinberg dithering. The error a pixel cannot show
+     * is handed to its unvisited neighbours, so a gradient the
+     * palette can only step through is rendered as a fine mixture of
+     * the two nearest palette colours in the right proportion.
+     */
+    fun dither(pixels: IntArray, height: Int, palette: IntArray, indices: ByteArray) {
+        cache.fill(-1)
+        errorCurrent.fill(0)
+        errorNext.fill(0)
+        for (y in 0 until height) {
+            val leftToRight = y % 2 == 0
+            val step = if (leftToRight) 1 else -1
+            var x = if (leftToRight) 0 else width - 1
+            while (x in 0 until width) {
+                val pixel = pixels[y * width + x]
+                val errorBase = (x + 1) * 3
+                val r = (((pixel shr 16) and 0xFF) + errorCurrent[errorBase] / 16)
+                    .coerceIn(0, 255)
+                val g = (((pixel shr 8) and 0xFF) + errorCurrent[errorBase + 1] / 16)
+                    .coerceIn(0, 255)
+                val b = ((pixel and 0xFF) + errorCurrent[errorBase + 2] / 16)
+                    .coerceIn(0, 255)
+                val key = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
+                var index = cache[key]
+                if (index < 0) {
+                    index = nearest(palette, r, g, b)
+                    cache[key] = index
+                }
+                indices[y * width + x] = index.toByte()
+                val chosen = palette[index]
+                val errorR = r - ((chosen shr 16) and 0xFF)
+                val errorG = g - ((chosen shr 8) and 0xFF)
+                val errorB = b - (chosen and 0xFF)
+                if (errorR != 0 || errorG != 0 || errorB != 0) {
+                    // Ahead on this row, then the three below, in
+                    // scan direction so the serpentine stays honest.
+                    spread(errorCurrent, x + 1 + step, errorR, errorG, errorB, 7)
+                    spread(errorNext, x + 1 - step, errorR, errorG, errorB, 3)
+                    spread(errorNext, x + 1, errorR, errorG, errorB, 5)
+                    spread(errorNext, x + 1 + step, errorR, errorG, errorB, 1)
+                }
+                x += step
+            }
+            val swap = errorCurrent
+            errorCurrent = errorNext
+            errorNext = swap
+            errorNext.fill(0)
+        }
+    }
+
+    private fun spread(
+        row: IntArray,
+        slot: Int,
+        errorR: Int,
+        errorG: Int,
+        errorB: Int,
+        weight: Int,
+    ) {
+        val base = slot * 3
+        row[base] += errorR * weight
+        row[base + 1] += errorG * weight
+        row[base + 2] += errorB * weight
+    }
+
+    /** The palette entry nearest [r], [g], [b], green weighted as the eye weights it. */
+    private fun nearest(palette: IntArray, r: Int, g: Int, b: Int): Int {
+        var best = 0
+        var bestDistance = Int.MAX_VALUE
+        for (i in palette.indices) {
+            val colour = palette[i]
+            val dr = r - ((colour shr 16) and 0xFF)
+            val dg = g - ((colour shr 8) and 0xFF)
+            val db = b - (colour and 0xFF)
+            val distance = dr * dr * 3 + dg * dg * 4 + db * db * 2
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = i
+                if (distance == 0) break
+            }
+        }
+        return best
+    }
+}
+
+/** The adaptive palette for [pixels]; see [GifQuantizer.palette]. */
+internal fun gifAdaptivePalette(pixels: IntArray, maxColors: Int = 256): IntArray =
+    GifQuantizer(1).palette(pixels, maxColors)
+
+/** [pixels] dithered onto [palette]; see [GifQuantizer.dither]. */
+internal fun gifDitherFrame(
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+    palette: IntArray,
+): ByteArray {
+    val indices = ByteArray(width * height)
+    GifQuantizer(width).dither(pixels, height, palette, indices)
+    return indices
+}
+
+/**
+ * GIF LZW over palette indices. The dictionary is a flat array indexed
  * by (prefix, next) with a generation stamp per entry, so clearing it
  * between frames is one increment instead of a hash map rebuilt from
  * empty: at 540 by 960 and twelve frames a second the map was the

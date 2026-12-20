@@ -575,6 +575,10 @@ internal fun PosterScreen(
     var shortSide by remember { mutableIntStateOf(1080) }
     var frameRate by remember { mutableIntStateOf(30) }
     var exporting by remember { mutableStateOf(false) }
+    // The honest note when this device's encoder could not use the
+    // chosen settings and the export stepped down; shown in the
+    // app's own elegant popup, never a stock dialog.
+    var exportFallbackNote by remember { mutableStateOf<String?>(null) }
     val exportProgressState = remember { mutableIntStateOf(0) }
     var exportProgress by exportProgressState
     // The song on the exported video, chosen apart from the cards: it starts
@@ -722,19 +726,22 @@ internal fun PosterScreen(
             if (!result.audioIncluded) {
                 Toast.makeText(context, R.string.poster_audio_unavailable, Toast.LENGTH_LONG).show()
             }
-            if ((exportKind == PosterExportKind.VIDEO ||
-                    exportKind == PosterExportKind.MOTION) &&
-                result.frameRateUsed in 1 until frameRate
+            if (exportKind == PosterExportKind.VIDEO ||
+                exportKind == PosterExportKind.MOTION
             ) {
-                // The encoder refused the requested rate and the export
-                // stepped down; say which rate the file really carries.
-                Toast.makeText(
-                    context,
-                    context.getString(
-                        R.string.poster_fps_fallback, frameRate, result.frameRateUsed,
-                    ),
-                    Toast.LENGTH_LONG,
-                ).show()
+                // The encoder refused the requested settings and the
+                // export stepped down the ladder; say what the file
+                // really carries instead of hiding the step.
+                val requestedWidth = ratio.size(shortSide).first
+                if (result.frameRateUsed in 1 until frameRate ||
+                    result.widthUsed in 1 until requestedWidth
+                ) {
+                    exportFallbackNote = context.getString(
+                        R.string.poster_encoder_fallback,
+                        result.widthUsed, result.heightUsed,
+                        result.frameRateUsed,
+                    )
+                }
             }
             val label = selected.firstOrNull()?.title ?: "poster"
             when (action) {
@@ -751,6 +758,37 @@ internal fun PosterScreen(
                 )
                 ExportAction.SHARE -> sharePoster(
                     context, result, context.getString(R.string.poster_share_other),
+                )
+            }
+        }
+    }
+
+    exportFallbackNote?.let { note ->
+        IosAlertPopup(
+            onDismiss = { exportFallbackNote = null },
+            widthFraction = 0.86f,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    stringResource(R.string.karaoke_failed_ok),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { exportFallbackNote = null }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
         }

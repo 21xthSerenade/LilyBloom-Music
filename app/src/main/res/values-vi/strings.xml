@@ -2066,6 +2066,7 @@
     <string name="poster_sound_stop_preview">Dừng xem trước</string>
     <string name="poster_sound_range">%1$s đến %2$s</string>
     <string name="poster_fps_fallback">Thiết bị này không thể mã hóa ở %1$d fps, vì vậy video đã được xuất ở %2$d fps.</string>
+    <string name="poster_encoder_fallback">Thiết bị này không thể mã hóa với cài đặt đã chọn, vì vậy video đã được xuất ở %1$d×%2$d và %3$d fps.</string>
     <string name="poster_best_part">Đoạn hay nhất</string>
     <string name="poster_card_reset">Đặt lại thẻ</string>
     <string name="poster_font">Phông chữ thẻ</string>

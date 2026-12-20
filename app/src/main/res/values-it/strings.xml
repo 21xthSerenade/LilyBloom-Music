@@ -2099,6 +2099,7 @@
     <string name="poster_sound_stop_preview">Interrompi anteprima</string>
     <string name="poster_sound_range">Da %1$s a %2$s</string>
     <string name="poster_fps_fallback">Questo dispositivo non è riuscito a codificare a %1$d fps, quindi il video è stato esportato a %2$d fps.</string>
+    <string name="poster_encoder_fallback">Questo dispositivo non è riuscito a codificare con le impostazioni scelte, quindi il video è stato esportato a %1$d×%2$d e %3$d fps.</string>
     <string name="poster_best_part">Parte migliore</string>
     <string name="poster_card_reset">Reimposta scheda</string>
     <string name="poster_font">Carattere della scheda</string>

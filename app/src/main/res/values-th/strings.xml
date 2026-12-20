@@ -2132,6 +2132,7 @@
     <string name="poster_sound_stop_preview">หยุดแสดงตัวอย่าง</string>
     <string name="poster_sound_range">%1$s ถึง %2$s</string>
     <string name="poster_fps_fallback">อุปกรณ์นี้ไม่สามารถเข้ารหัสที่ %1$d fps ได้ วิดีโอจึงถูกส่งออกที่ %2$d fps</string>
+    <string name="poster_encoder_fallback">อุปกรณ์นี้ไม่สามารถเข้ารหัสด้วยการตั้งค่าที่เลือกได้ วิดีโอจึงถูกส่งออกที่ %1$d×%2$d และ %3$d fps</string>
     <string name="poster_best_part">ท่อนที่ดีที่สุด</string>
     <string name="poster_card_reset">รีเซ็ตการ์ด</string>
     <string name="poster_font">ฟอนต์การ์ด</string>

@@ -2112,6 +2112,7 @@
     <string name="poster_sound_stop_preview">Önizlemeyi durdur</string>
     <string name="poster_sound_range">%1$s - %2$s</string>
     <string name="poster_fps_fallback">Bu cihaz %1$d fps ile kodlayamadı, bu nedenle video %2$d fps ile dışa aktarıldı.</string>
+    <string name="poster_encoder_fallback">Bu cihaz seçilen ayarlarla kodlama yapamadı, bu nedenle video %1$d×%2$d ve %3$d fps olarak dışa aktarıldı.</string>
     <string name="poster_best_part">En iyi bölüm</string>
     <string name="poster_card_reset">Kartı sıfırla</string>
     <string name="poster_font">Kart yazı tipi</string>

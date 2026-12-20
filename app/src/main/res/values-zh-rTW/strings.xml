@@ -2126,6 +2126,7 @@
     <string name="poster_sound_stop_preview">停止預覽</string>
     <string name="poster_sound_range">%1$s 至 %2$s</string>
     <string name="poster_fps_fallback">此裝置無法以 %1$d fps 編碼，因此影片已以 %2$d fps 匯出。</string>
+    <string name="poster_encoder_fallback">此裝置無法使用所選設定進行編碼，因此影片已以 %1$d×%2$d、%3$d fps 匯出。</string>
     <string name="poster_best_part">最佳片段</string>
     <string name="poster_card_reset">重設卡片</string>
     <string name="poster_font">卡片字體</string>

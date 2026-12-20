@@ -2155,6 +2155,7 @@
     <string name="poster_sound_stop_preview">झलक रोकें</string>
     <string name="poster_sound_range">%1$s से %2$s</string>
     <string name="poster_fps_fallback">यह डिवाइस %1$d fps पर एन्कोड नहीं कर सका, इसलिए वीडियो %2$d fps पर निर्यात किया गया।</string>
+    <string name="poster_encoder_fallback">यह डिवाइस चुनी गई सेटिंग्स के साथ एन्कोड नहीं कर सका, इसलिए वीडियो %1$d×%2$d और %3$d fps पर निर्यात किया गया।</string>
     <string name="poster_best_part">सबसे अच्छा भाग</string>
     <string name="poster_card_reset">कार्ड रीसेट करें</string>
     <string name="poster_font">कार्ड फ़ॉन्ट</string>

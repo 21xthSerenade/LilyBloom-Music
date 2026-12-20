@@ -63,6 +63,25 @@ internal data class DirectVideoResult(
     val audioIncluded: Boolean,
     val frameRateUsed: Int,
     val encoderName: String,
+    /** The frame the video actually encoded at; the request unless the ladder stepped down. */
+    val widthUsed: Int = 0,
+    val heightUsed: Int = 0,
+)
+
+/** How the encoder is told to spend its bits. */
+internal enum class PosterBitrateMode { CBR, VBR, CQ }
+
+/**
+ * One rung of the encode ladder: a whole configuration an encoder is
+ * asked to accept, not just a frame rate. A refusal moves to the next
+ * rung, which changes the thing that was refused.
+ */
+internal data class PosterEncodeConfig(
+    val width: Int,
+    val height: Int,
+    val frameRate: Int,
+    val bitrate: Int,
+    val mode: PosterBitrateMode,
 )
 
 /** True for a vendor hardware encoder name, false for the software ones. */
@@ -82,6 +101,123 @@ internal fun isHardwareEncoderName(name: String): Boolean {
 internal fun posterFrameRateAttempts(requested: Int): List<Int> =
     (listOf(requested) + POSTER_FRAME_RATES.filter { it < requested }.sortedDescending())
         .distinct()
+
+/** [value] scaled by [numerator]/[denominator], even and never below 176. */
+private fun scaledEven(value: Int, numerator: Int, denominator: Int): Int =
+    ((value * numerator / denominator) and 1.inv()).coerceAtLeast(176)
+
+/**
+ * The configurations to try, best first, for a poster video of
+ * [width] by [height] at [frameRate] and [bitrate].
+ *
+ * A plain video keeps the old behaviour: variable bitrate at the
+ * requested frame, stepping the rate down only on a refusal. A motion
+ * photo ([constantBitrate], the budgeted export) gets the full
+ * ladder, because its failure on a real device taught the lesson: the
+ * budget hands the encoder constant bitrate at a lean bits-per-pixel
+ * rate, and some vendor encoders reject that combination outright.
+ * Stepping the frame rate down alone, which is all the old code did,
+ * carried the same rejected mode and the same lean rate into every
+ * attempt, so a 30, 60 or 90 fps request all died at the 24 fps last
+ * rung with the same codec exception. The ladder therefore changes
+ * one meaningful variable at a time, in the order that loses least:
+ *
+ * 1. Constant bitrate at the request, as before: devices that accept
+ *    it land exactly on the estimated size.
+ * 2. Variable bitrate at the same frame, rate and bitrate: the mode
+ *    was the poison on encoders that do not offer constant bitrate,
+ *    and the target bitrate still names the budget.
+ * 3. Lower frame rates at variable bitrate: the same total bits over
+ *    fewer frames is a richer bits-per-pixel rate, which clears an
+ *    encoder floor stated per frame, inside the same budget.
+ * 4. Smaller frames at variable bitrate, two thirds then half, for
+ *    the same reason with more force. The still keeps the requested
+ *    size; only the moving half steps down, and the result says so.
+ * 5. Constant quality at the smaller frames, for encoders that offer
+ *    neither bitrate mode at this size; the quality is derived from
+ *    the budgeted bits per pixel, so a leaner retry asks for less.
+ * 6. One desperate rung at half size and a raised bitrate: the hard
+ *    budget must not be the thing that kills the export, so if every
+ *    budgeted configuration was refused by every encoder, a finished
+ *    motion photo over budget beats no motion photo at all. It is
+ *    reached only after every compliant rung failed.
+ *
+ * The user's presets stay the first rung and the estimate's basis;
+ * nothing here caps what they may pick, and every step down is named
+ * in the result instead of hidden.
+ */
+internal fun posterEncodeLadder(
+    width: Int,
+    height: Int,
+    frameRate: Int,
+    bitrate: Int,
+    constantBitrate: Boolean,
+): List<PosterEncodeConfig> {
+    if (!constantBitrate) {
+        return posterFrameRateAttempts(frameRate).map { fps ->
+            PosterEncodeConfig(width, height, fps, bitrate, PosterBitrateMode.VBR)
+        }
+    }
+    val ladder = mutableListOf<PosterEncodeConfig>()
+    fun add(w: Int, h: Int, fps: Int, rate: Int, mode: PosterBitrateMode) {
+        val config = PosterEncodeConfig(w, h, fps, rate, mode)
+        if (config !in ladder) ladder += config
+    }
+    add(width, height, frameRate, bitrate, PosterBitrateMode.CBR)
+    add(width, height, frameRate, bitrate, PosterBitrateMode.VBR)
+    for (fps in posterFrameRateAttempts(frameRate).drop(1)) {
+        add(width, height, fps, bitrate, PosterBitrateMode.VBR)
+    }
+    val calmFps = minOf(frameRate, 30)
+    for ((numerator, denominator) in listOf(2 to 3, 1 to 2)) {
+        add(
+            scaledEven(width, numerator, denominator),
+            scaledEven(height, numerator, denominator),
+            calmFps, bitrate, PosterBitrateMode.VBR,
+        )
+    }
+    add(
+        scaledEven(width, 1, 2), scaledEven(height, 1, 2),
+        24, bitrate, PosterBitrateMode.VBR,
+    )
+    for ((numerator, denominator) in listOf(2 to 3, 1 to 2)) {
+        add(
+            scaledEven(width, numerator, denominator),
+            scaledEven(height, numerator, denominator),
+            calmFps, bitrate, PosterBitrateMode.CQ,
+        )
+    }
+    add(
+        scaledEven(width, 1, 2), scaledEven(height, 1, 2),
+        24, maxOf(bitrate, 1_500_000), PosterBitrateMode.VBR,
+    )
+    return ladder
+}
+
+/**
+ * The constant-quality value that spends about [bitrate] over a
+ * [width] by [height] frame at [frameRate]: the budgeted bits per
+ * pixel mapped onto the usual 0 to 100 quality scale, so the motion
+ * photo's lean rate asks for a lean quality and a retry at a leaner
+ * bitrate asks for less again instead of repeating the overshoot.
+ */
+internal fun posterCqQuality(
+    width: Int,
+    height: Int,
+    frameRate: Int,
+    bitrate: Int,
+): Int {
+    val bitsPerPixel = bitrate.toDouble() /
+        (width.toLong() * height.toLong() * frameRate.coerceAtLeast(1))
+    return when {
+        bitsPerPixel >= 0.20 -> 88
+        bitsPerPixel >= 0.12 -> 82
+        bitsPerPixel >= 0.08 -> 76
+        bitsPerPixel >= 0.05 -> 70
+        bitsPerPixel >= 0.03 -> 62
+        else -> 54
+    }
+}
 
 /**
  * Encodes the poster video to [out]. [audio] is the song source to cut
@@ -104,35 +240,53 @@ internal suspend fun encodePosterVideoDirect(
     audioStartMs: Long,
     out: File,
     onProgress: (Int) -> Unit,
+    // The most the video may spend and stay inside its budget: an
+    // encoder whose own bitrate floor sits above the starting
+    // bitrate may be raised as far as this ceiling and no further
+    // on the budgeted rungs.
+    bitrateCeiling: Int = videoBitrate,
 ): DirectVideoResult = withContext(Dispatchers.Default) {
     val folder = out.parentFile ?: context.cacheDir
     val silentFile = File(folder, "poster-video-silent.mp4")
     val videoShare = if (audio == null) 100 else 78
     var lastConfigError: Exception? = null
-    var encoded: Pair<Int, String>? = null
-    for (fps in posterFrameRateAttempts(frameRate)) {
+    var encoded: Pair<PosterEncodeConfig, String>? = null
+    // A refused rung restarts its own progress; the bar the editor
+    // shows only ever moves forward.
+    var furthestProgress = -1
+    fun report(progress: Int) {
+        if (progress > furthestProgress) {
+            furthestProgress = progress
+            onProgress(progress)
+        }
+    }
+    for (config in posterEncodeLadder(width, height, frameRate, videoBitrate, constantBitrate)) {
         try {
             val encoderName = encodeVideoOnly(
-                renderer, width, height, durationSeconds, fps, videoBitrate,
-                constantBitrate, iFrameIntervalSeconds, silentFile,
-            ) { progress -> onProgress(progress * videoShare / 100) }
-            encoded = fps to encoderName
+                renderer, config, durationSeconds, iFrameIntervalSeconds,
+                bitrateCeiling, silentFile,
+            ) { progress -> report(progress * videoShare / 100) }
+            encoded = config to encoderName
             break
         } catch (e: PosterEncoderConfigException) {
-            // This device's encoders refused this rate before a frame
-            // ran; stepping down is quick and honest, and the result
-            // names the rate that finally encoded.
+            // This device's encoders refused this configuration; the
+            // next rung changes the mode, the rate or the frame that
+            // was refused, and the result names the rung that finally
+            // encoded instead of hiding the step down.
             lastConfigError = e
         }
     }
-    val (fpsUsed, encoderName) = encoded ?: throw PosterEncodeException(
+    val (configUsed, encoderName) = encoded ?: throw PosterEncodeException(
         "No H.264 encoder accepted ${width}x$height: ${lastConfigError?.message}",
         lastConfigError,
     )
     if (audio == null) {
         moveFile(silentFile, out)
         onProgress(100)
-        return@withContext DirectVideoResult(false, fpsUsed, encoderName)
+        return@withContext DirectVideoResult(
+            false, configUsed.frameRate, encoderName,
+            configUsed.width, configUsed.height,
+        )
     }
     // The song, cut to the chosen stretch as AAC, then remuxed beside
     // the video. Either stage failing leaves the silent video standing.
@@ -153,11 +307,17 @@ internal suspend fun encodePosterVideoDirect(
         recordPosterExportError("audio: ${audioError.message}")
         moveFile(silentFile, out)
         onProgress(100)
-        return@withContext DirectVideoResult(false, fpsUsed, encoderName)
+        return@withContext DirectVideoResult(
+            false, configUsed.frameRate, encoderName,
+            configUsed.width, configUsed.height,
+        )
     }
     runCatching { silentFile.delete() }
     onProgress(100)
-    DirectVideoResult(true, fpsUsed, encoderName)
+    DirectVideoResult(
+        true, configUsed.frameRate, encoderName,
+        configUsed.width, configUsed.height,
+    )
 }
 
 private fun moveFile(from: File, to: File) {
@@ -170,107 +330,186 @@ private fun moveFile(from: File, to: File) {
 }
 
 /**
- * Video only, at exactly [frameRate]. Returns the encoder's name.
+ * Video only, at exactly [config]. Returns the encoder's name.
  * Throws [PosterEncoderConfigException] when every candidate encoder
- * refuses the configuration, so the caller can step the rate down;
- * a failure after frames have run is a [PosterEncodeException].
+ * refuses the configuration, at configure time or with a codec
+ * exception once frames start, so the caller can move to the next
+ * rung of the ladder; a renderer or file failure is a
+ * [PosterEncodeException] and stops the export honestly.
  */
 private suspend fun encodeVideoOnly(
     renderer: PosterRenderer,
-    width: Int,
-    height: Int,
+    config: PosterEncodeConfig,
     durationSeconds: Int,
-    frameRate: Int,
-    videoBitrate: Int,
-    constantBitrate: Boolean,
     iFrameIntervalSeconds: Int,
+    bitrateCeiling: Int,
     out: File,
     onProgress: (Int) -> Unit,
 ): String {
-    val candidates = hardwareAvcEncoders(width, height, frameRate)
+    val candidates = avcEncodersFor(config, bitrateCeiling)
     if (candidates.isEmpty()) {
         throw PosterEncoderConfigException(
-            "no surface H.264 encoder for ${width}x$height at $frameRate fps",
+            "no surface H.264 encoder for ${config.width}x${config.height} " +
+                "at ${config.frameRate} fps in ${config.mode} mode",
         )
     }
     var configError: Exception? = null
-    for (name in candidates) {
+    for (candidate in candidates) {
         try {
             encodeWithEncoder(
-                name, renderer, width, height, durationSeconds, frameRate,
-                videoBitrate, constantBitrate, iFrameIntervalSeconds, out,
-                onProgress,
+                candidate, renderer, config, durationSeconds,
+                iFrameIntervalSeconds, out, onProgress,
             )
-            return name
+            return candidate.name
         } catch (e: PosterEncoderConfigException) {
             configError = e
         }
     }
     throw PosterEncoderConfigException(
-        "encoders refused ${width}x$height at $frameRate fps: ${configError?.message}",
+        "encoders refused ${config.width}x${config.height} at " +
+            "${config.frameRate} fps in ${config.mode} mode: ${configError?.message}",
         configError,
     )
 }
 
+/** An encoder that claims [PosterEncodeConfig], with the rate it will be handed. */
+private data class PosterEncoderChoice(
+    val name: String,
+    /** The bitrate after the encoder's own range had its say. */
+    val bitrate: Int,
+    /** The constant-quality value, clamped to the encoder's range; CQ only. */
+    val quality: Int,
+)
+
 /**
- * Surface-capable H.264 encoders that claim this size and rate,
- * hardware first. The software encoder stays in the list last: a slow
- * success beats a fast failure, and it is only reached when every
- * hardware encoder has refused.
+ * Surface-capable H.264 encoders that claim this configuration,
+ * hardware first. The claim is checked whole, not just size and rate:
+ * the bitrate mode must be one the encoder offers, because handing a
+ * constant-bitrate format to an encoder that only offers variable
+ * bitrate is a configure-time codec exception on exactly the vendor
+ * encoders a budgeted motion photo meets, and no frame-rate step
+ * down changes that. The bitrate is clamped into the encoder's own
+ * range, raised to its floor only as far as [bitrateCeiling] allows
+ * so the budget is not spent past on a rung a smaller frame could
+ * have saved; an encoder whose floor sits above the ceiling is not
+ * a candidate for this rung at all. The software encoder stays in
+ * the list last: a slow success beats a fast failure, and it is only
+ * reached when every hardware encoder has refused.
  */
-private fun hardwareAvcEncoders(width: Int, height: Int, frameRate: Int): List<String> {
+private fun avcEncodersFor(
+    config: PosterEncodeConfig,
+    bitrateCeiling: Int,
+): List<PosterEncoderChoice> {
     val infos = runCatching {
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
     }.getOrDefault(emptyList())
-    val usable = infos.filter { info ->
-        info.isEncoder && runCatching {
+    val choices = mutableListOf<Pair<Boolean, PosterEncoderChoice>>()
+    for (info in infos) {
+        if (!info.isEncoder) continue
+        val choice = runCatching {
             val caps = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
             val surface = caps.colorFormats.any {
                 it == MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
             }
-            val video = caps.videoCapabilities
-            surface && video != null && video.isSizeSupported(width, height) &&
-                runCatching {
-                    video.getSupportedFrameRatesFor(width, height).contains(frameRate.toDouble())
-                }.getOrDefault(true)
-        }.getOrDefault(false)
-    }
-    fun hardware(info: MediaCodecInfo): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val video = caps.videoCapabilities ?: return@runCatching null
+            if (!surface || !video.isSizeSupported(config.width, config.height)) {
+                return@runCatching null
+            }
+            val rateSupported = runCatching {
+                video.getSupportedFrameRatesFor(config.width, config.height)
+                    .contains(config.frameRate.toDouble())
+            }.getOrDefault(true)
+            if (!rateSupported) return@runCatching null
+            val mode = when (config.mode) {
+                PosterBitrateMode.CBR ->
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+                PosterBitrateMode.VBR ->
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+                PosterBitrateMode.CQ ->
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ
+            }
+            val encoderCaps = caps.encoderCapabilities
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                encoderCaps != null && !encoderCaps.isBitrateModeSupported(mode)
+            ) {
+                return@runCatching null
+            }
+            // Constant quality needs the quality key and range, which
+            // arrive with Android 12; below that the rung is skipped
+            // rather than handed a format the encoder cannot read.
+            if (config.mode == PosterBitrateMode.CQ &&
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+            ) {
+                return@runCatching null
+            }
+            val range = video.bitrateRange
+            val bitrate = when {
+                config.bitrate < range.lower ->
+                    if (range.lower <= maxOf(bitrateCeiling, config.bitrate)) {
+                        range.lower
+                    } else {
+                        return@runCatching null
+                    }
+                config.bitrate > range.upper -> range.upper
+                else -> config.bitrate
+            }
+            var quality = posterCqQuality(
+                config.width, config.height, config.frameRate, config.bitrate,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && encoderCaps != null) {
+                val qualityRange = runCatching { encoderCaps.qualityRange }.getOrNull()
+                if (qualityRange != null) {
+                    quality = quality.coerceIn(qualityRange.lower, qualityRange.upper)
+                }
+            }
+            PosterEncoderChoice(info.name, bitrate, quality)
+        }.getOrNull() ?: continue
+        val hardware = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             info.isHardwareAccelerated
         } else {
             isHardwareEncoderName(info.name)
         }
-    return usable.sortedByDescending { hardware(it) }.map { it.name }
+        choices += hardware to choice
+    }
+    return choices.sortedByDescending { it.first }.map { it.second }
 }
 
 private suspend fun encodeWithEncoder(
-    encoderName: String,
+    choice: PosterEncoderChoice,
     renderer: PosterRenderer,
-    width: Int,
-    height: Int,
+    config: PosterEncodeConfig,
     durationSeconds: Int,
-    frameRate: Int,
-    videoBitrate: Int,
-    constantBitrate: Boolean,
     iFrameIntervalSeconds: Int,
     out: File,
     onProgress: (Int) -> Unit,
 ) {
-    // Chosen by posterVideoBitrate for this frame, rate and duration:
-    // a motion photo arrives budgeted whole and constant bitrate, so
-    // the encoder cannot spend past its share; a plain video keeps
-    // variable bitrate at the richer poster rate. A frame rate step
-    // down keeps the same bitrate, so the file size the editor
-    // estimated is the file size that lands.
-    val bitrate = videoBitrate
+    val encoderName = choice.name
+    val width = config.width
+    val height = config.height
+    val frameRate = config.frameRate
+    // Chosen by posterVideoBitrate for this frame, rate and duration,
+    // then clamped to this encoder's own range: a motion photo
+    // arrives budgeted whole, so the encoder cannot spend past its
+    // share on the rungs that keep the budget, and a step down the
+    // ladder keeps the same total bitrate over fewer frames or a
+    // smaller frame, so the file size the editor estimated is the
+    // file size that lands.
+    val bitrate = choice.bitrate
     val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         .apply {
             setInteger(
                 MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
             )
-            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            // Constant quality is told a quality, not a bitrate;
+            // handing it both is a format some encoders refuse.
+            if (config.mode == PosterBitrateMode.CQ) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setInteger(MediaFormat.KEY_QUALITY, choice.quality)
+                }
+            } else {
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            }
             setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
             // A motion photo plays from its first frame in the
             // gallery, so its keyframes stand two seconds apart
@@ -280,10 +519,13 @@ private suspend fun encodeWithEncoder(
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, iFrameIntervalSeconds)
             setInteger(
                 MediaFormat.KEY_BITRATE_MODE,
-                if (constantBitrate) {
-                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
-                } else {
-                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+                when (config.mode) {
+                    PosterBitrateMode.CBR ->
+                        MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+                    PosterBitrateMode.VBR ->
+                        MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+                    PosterBitrateMode.CQ ->
+                        MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ
                 },
             )
             // Exactly the picked rate, never an unbounded operating
@@ -365,10 +607,18 @@ private suspend fun encodeWithEncoder(
         codec.signalEndOfInputStream()
         drain.drain(endOfStream = true)
         if (!drain.muxerStarted || drain.samplesWritten == 0L) {
-            throw PosterEncodeException("$encoderName produced no samples")
+            throw PosterEncoderConfigException("$encoderName produced no samples")
         }
     } catch (e: CancellationException) {
         throw e
+    } catch (e: PosterEncoderConfigException) {
+        throw e
+    } catch (e: MediaCodec.CodecException) {
+        // The encoder accepted the format and then refused it once
+        // frames ran, which is the same refusal arriving late: the
+        // next rung changes the configuration instead of the export
+        // dying here with the codec exception as its whole story.
+        throw PosterEncoderConfigException("$encoderName encode: ${e.message}", e)
     } catch (e: PosterEncodeException) {
         throw e
     } catch (e: Exception) {
@@ -381,7 +631,7 @@ private suspend fun encodeWithEncoder(
         runCatching { muxer?.release() }
     }
     if (out.length() == 0L) {
-        throw PosterEncodeException("$encoderName wrote an empty file")
+        throw PosterEncoderConfigException("$encoderName wrote an empty file")
     }
 }
 
@@ -406,7 +656,7 @@ private class EncoderDrain(
                     // At end of stream a silent encoder is a failure the
                     // caller hears about through the sample count.
                     if (samplesWritten > 0L && muxerStarted) return
-                    throw PosterEncodeException("encoder stalled at end of stream")
+                    throw PosterEncoderConfigException("encoder stalled at end of stream")
                 }
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     check(!muxerStarted) { "encoder format changed twice" }

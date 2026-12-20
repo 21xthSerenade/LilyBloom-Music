@@ -2126,6 +2126,7 @@
     <string name="poster_sound_stop_preview">Hentikan pratinjau</string>
     <string name="poster_sound_range">%1$s sampai %2$s</string>
     <string name="poster_fps_fallback">Perangkat ini tidak dapat mengenkode pada %1$d fps, jadi video diekspor pada %2$d fps.</string>
+    <string name="poster_encoder_fallback">Perangkat ini tidak dapat mengenkode dengan pengaturan yang dipilih, jadi video diekspor pada %1$d×%2$d dan %3$d fps.</string>
     <string name="poster_best_part">Bagian Terbaik</string>
     <string name="poster_card_reset">Atur ulang kartu</string>
     <string name="poster_font">Font kartu</string>
