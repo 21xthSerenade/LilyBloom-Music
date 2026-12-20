@@ -503,40 +503,70 @@ internal class PosterRenderer(
             canvas.save()
             canvas.translate(frame.centerX, frame.centerY + bob)
             canvas.rotate(frame.rotation + sway)
-            // A soft shadow from two translucent slabs instead of a shadow
+            // A soft shadow from translucent slabs instead of a shadow
             // layer: a software blur under every card, every frame, was a
             // measurable share of the preview's cost.
             val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             val shadowRadius = frame.width * 0.075f
-            shadowPaint.color = 0x2E000000
-            canvas.drawRoundRect(
-                RectF(
-                    -frame.width / 2f - frame.width * 0.012f,
-                    -frame.height / 2f + frame.height * 0.030f,
-                    frame.width / 2f + frame.width * 0.012f,
-                    frame.height / 2f + frame.height * 0.042f,
-                ),
-                shadowRadius, shadowRadius, shadowPaint,
-            )
-            shadowPaint.color = 0x47000000
-            canvas.drawRoundRect(
-                RectF(
-                    -frame.width / 2f,
-                    -frame.height / 2f + frame.height * 0.016f,
-                    frame.width / 2f,
-                    frame.height / 2f + frame.height * 0.024f,
-                ),
-                shadowRadius, shadowRadius, shadowPaint,
-            )
+            if (transform.tilt3d == 0f) {
+                shadowPaint.color = 0x2E000000
+                canvas.drawRoundRect(
+                    RectF(
+                        -frame.width / 2f - frame.width * 0.012f,
+                        -frame.height / 2f + frame.height * 0.030f,
+                        frame.width / 2f + frame.width * 0.012f,
+                        frame.height / 2f + frame.height * 0.042f,
+                    ),
+                    shadowRadius, shadowRadius, shadowPaint,
+                )
+                shadowPaint.color = 0x47000000
+                canvas.drawRoundRect(
+                    RectF(
+                        -frame.width / 2f,
+                        -frame.height / 2f + frame.height * 0.016f,
+                        frame.width / 2f,
+                        frame.height / 2f + frame.height * 0.024f,
+                    ),
+                    shadowRadius, shadowRadius, shadowPaint,
+                )
+            }
             // The card's own 3D turn, projected for real: the near edge
             // stands taller, the far edge falls away, and the whole card
             // narrows as it turns. The focal length rides on the card width,
             // so the preview and the export project identically.
             if (transform.tilt3d != 0f) {
                 canvas.concat(perspectiveMatrix(frame.width, frame.height, transform.tilt3d))
+                // A turned card casts its shadow in its own projected
+                // shape, thrown down and away from the edge that stands
+                // toward the viewer, deepening as the turn grows. Drawn
+                // inside the projection, behind the card itself, so the
+                // shadow hugs the turned silhouette instead of the flat
+                // rectangle the card no longer occupies.
+                val turnStrength = (kotlin.math.abs(transform.tilt3d) / 45f)
+                    .coerceIn(0f, 1f)
+                val castX = (if (transform.tilt3d > 0f) 1f else -1f) *
+                    frame.width * (0.020f + 0.035f * turnStrength)
+                val castY = frame.height * (0.028f + 0.022f * turnStrength)
+                val slabs = listOf(
+                    Triple(0.030f, 0.052f, 0x24),
+                    Triple(0.018f, 0.034f, 0x38),
+                    Triple(0.006f, 0.018f, 0x4D),
+                )
+                for ((growX, growY, alpha) in slabs) {
+                    shadowPaint.color = (alpha shl 24)
+                    canvas.drawRoundRect(
+                        RectF(
+                            -frame.width / 2f - frame.width * growX + castX,
+                            -frame.height / 2f - frame.height * growY * 0.4f + castY,
+                            frame.width / 2f + frame.width * growX + castX,
+                            frame.height / 2f + frame.height * growY + castY,
+                        ),
+                        shadowRadius, shadowRadius, shadowPaint,
+                    )
+                }
             }
             canvas.translate(-frame.width / 2f, -frame.height / 2f)
-            drawCard(canvas, frame.width, frame.height, index, timeSeconds)
+            drawCard(canvas, frame.width, frame.height, index)
             canvas.restore()
         }
     }
@@ -574,7 +604,7 @@ internal class PosterRenderer(
         return Matrix().apply { setPolyToPoly(src, 0, dst, 0, 4) }
     }
 
-    private fun drawCard(canvas: Canvas, cardW: Float, cardH: Float, index: Int, timeSeconds: Float) {
+    private fun drawCard(canvas: Canvas, cardW: Float, cardH: Float, index: Int) {
         val song = scene.songs[index]
         val radius = cardW * 0.075f
         val rect = RectF(0f, 0f, cardW, cardH)
@@ -741,14 +771,13 @@ internal class PosterRenderer(
         val artistLine = song.artist.takeIf { it.isNotBlank() } ?: "LilyBloom Music"
         canvas.drawText(ellipsised(artistLine, artistPaint, textW), pad, y, artistPaint)
 
-        // Progress on the poster's clock, with the song's own length.
+        // Progress stands still on the card, in the preview and in every
+        // export alike: a poster is a moment in the song, not a player
+        // counting through it. Each card rests at its own point, with the
+        // song's own length beside it.
         y += cardW * 0.062f
         val duration = parseClock(song.durationText)
-        val fraction = run {
-            val seedFraction = 0.22f + (index * 0.17f) % 0.5f
-            val span = (duration ?: 210).toFloat()
-            (seedFraction + timeSeconds / span) % 1f
-        }
+        val fraction = 0.22f + (index * 0.17f) % 0.5f
         val trackH = (cardW * 0.013f).coerceAtLeast(2f)
         paint.color = 0x47FFFFFF
         canvas.drawRoundRect(RectF(pad, y, pad + textW, y + trackH), trackH, trackH, paint)
