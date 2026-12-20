@@ -43,7 +43,18 @@ internal enum class PosterCardStyle { PLAYER, GLASS, SOLID, OUTLINE, MINIMAL }
 
 /** What sits behind the cards and the person. */
 internal enum class PosterBackground {
-    GRADIENT, MESH, BLURRED_ARTWORK, AURORA, SUNSET, NOIR, DARK, LIGHT, PHOTO, CUSTOM,
+    GRADIENT, MESH,
+
+    /** The lead sleeve blurred smooth across the whole frame. */
+    BLURRED_ARTWORK,
+
+    /** The lead sleeve itself, sharp across the whole frame. */
+    SHARP_ARTWORK,
+
+    /** The lead sleeve in black and white, sharp, neutral under any card. */
+    MONO_ARTWORK,
+
+    AURORA, SUNSET, NOIR, DARK, LIGHT, PHOTO, CUSTOM,
 }
 
 /** One finishing treatment over the whole poster. */
