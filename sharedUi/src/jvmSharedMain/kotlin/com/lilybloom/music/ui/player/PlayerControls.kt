@@ -107,6 +107,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.painterResource
@@ -1249,6 +1250,12 @@ internal fun CircleGlyph(
     modifier: Modifier = Modifier,
     showDisc: Boolean = true,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
+    /**
+     * The glyph's ink. White over the artwork, as the player's chrome has
+     * always been; the floating action pill passes its own theme ink, black
+     * on its light surface and white on its dark one.
+     */
+    tint: Color = Color.White,
 ) {
     val haptics = rememberHaptics()
     val discAlpha by animateFloatAsState(
@@ -1277,17 +1284,29 @@ internal fun CircleGlyph(
         contentAlignment = Alignment.Center,
     ) {
         if (showDisc) {
-            // The disc carries the blend, dodged as the bottom row's glyphs are, and
-            // the glyph sits on it in plain white. The ink is mixed in at a few times
-            // the plain disc's strength: a dodge laid on this thinly is next to nothing.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome, discAlpha)),
-            )
-            // Outside the blend: the rim is light catching the edge, not ink.
-            Box(Modifier.matchParentSize().glassRim(CircleShape))
+            if (tint.luminance() > 0.5f) {
+                // The disc carries the blend, dodged as the bottom row's glyphs are, and
+                // the glyph sits on it in plain white. The ink is mixed in at a few times
+                // the plain disc's strength: a dodge laid on this thinly is next to nothing.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .vibrantChrome(chrome)
+                        .background(discFill(chrome, discAlpha)),
+                )
+                // Outside the blend: the rim is light catching the edge, not ink.
+                Box(Modifier.matchParentSize().glassRim(CircleShape))
+            } else {
+                // On the pill's light surface the lit disc is the same lift in
+                // black, at a gentler strength: a white disc there would
+                // vanish into the surface it is meant to stand out from.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(Color.Black.copy(alpha = discAlpha * 0.45f), CircleShape)
+                        .border(0.5.dp, Color.Black.copy(alpha = 0.08f), CircleShape),
+                )
+            }
         }
         Crossfade(
             targetState = icon,
@@ -1297,7 +1316,7 @@ internal fun CircleGlyph(
             Icon(
                 imageVector = glyph,
                 contentDescription = contentDescription,
-                tint = Color.White,
+                tint = tint,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -1314,6 +1333,88 @@ private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
     } else {
         Color.White.copy(alpha = alpha)
     }
+
+/**
+ * The floating pill that holds the player's top-right actions — the star
+ * and the ⋯ menu — as one capsule on the "Playing from" caption's line,
+ * where the two used to sit as separate discs.
+ *
+ * Its material follows the Appearance liquid-glass switch, in the
+ * lightweight form the studios' pill bars wear: on, a translucent theme
+ * tint with the glass rim catching the light along its top edge; off — or
+ * while dynamic blur is reduced, which promises flat surfaces everywhere —
+ * the plain theme surface with the same hairline edge. No backdrop is
+ * sampled either way: the pill floats over the player's own artwork, and
+ * the tint and rim already read as glass over it without paying for a
+ * second live blur above a playing Canvas.
+ *
+ * Light and dark follow the theme the way the app's other glass does: a
+ * light surface with black glyphs, a dark one with white. The glyph ink is
+ * handed to [content] so the buttons inside never have to guess which
+ * surface they are standing on. The buttons keep their own hit targets;
+ * the pill only lends them its ground, with a small inset so the capsule
+ * breathes around them instead of hugging their edges.
+ */
+@Composable
+internal fun PlayerActionPill(
+    modifier: Modifier = Modifier,
+    content: @Composable (contentColor: Color) -> Unit,
+) {
+    val liquidGlass by PlayerSettings.liquidGlass.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glass = liquidGlass && !reduceDynamicBlur
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val shape = CircleShape
+    val fill = if (glass) {
+        // The lightweight glass tint, firmer than a settings card's: the
+        // artwork scrolls and plays beneath this pill unblurred, and the
+        // glyphs need their ground in both themes.
+        if (light) Color(0xFFFAFAFA).copy(alpha = 0.72f) else Color(0xFF121212).copy(alpha = 0.58f)
+    } else {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+    }
+    Box(
+        modifier = modifier
+            .shadow(elevation = 6.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(fill, shape)
+            .then(
+                if (glass) {
+                    // The glass rim: brighter along the top where the light
+                    // would catch it, settling to the hairline at the foot.
+                    Modifier.border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            0f to if (light) {
+                                Color.White.copy(alpha = 0.65f)
+                            } else {
+                                Color.White.copy(alpha = 0.42f)
+                            },
+                            1f to if (light) {
+                                Color.Black.copy(alpha = 0.08f)
+                            } else {
+                                Color.White.copy(alpha = 0.14f)
+                            },
+                        ),
+                        shape = shape,
+                    )
+                } else {
+                    Modifier.border(
+                        width = 0.5.dp,
+                        color = if (light) {
+                            Color.Black.copy(alpha = 0.10f)
+                        } else {
+                            Color.White.copy(alpha = 0.10f)
+                        },
+                        shape = shape,
+                    )
+                },
+            )
+            .padding(horizontal = 4.dp, vertical = 3.dp),
+    ) {
+        content(if (light) Color.Black else Color.White)
+    }
+}
 
 /**
  * Whether an AutoMix transition is armed or mixing. The glass goes flat for it, as it
