@@ -14,7 +14,6 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.os.Build
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import coil3.SingletonImageLoader
@@ -24,6 +23,9 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.builtInTypeface
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.player.ShareFramePainter
@@ -103,7 +105,7 @@ internal class LyricVideoPainter(
     private val fakeBold: Boolean
 
     init {
-        val (resolved, fake) = resolveTypeface(context, options.font, options.weight)
+        val (resolved, fake) = resolveTypeface(context, options)
         face = resolved
         fakeBold = fake
     }
@@ -149,37 +151,6 @@ internal class LyricVideoPainter(
 
     private val wordInk: Int = if (groundDark) Color.WHITE else 0xFF141414.toInt()
 
-    /** The accent, lightened or deepened until it reads on [surfaceLuminance]. */
-    private fun accentFor(surfaceLuminance: Double): Int {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(accent, hsl)
-        // Kept muted: the sung word is lit, not neon.
-        hsl[1] = hsl[1].coerceIn(0.32f, 0.72f)
-        val darkSurface = surfaceLuminance < 0.18
-        hsl[2] = if (darkSurface) hsl[2].coerceIn(0.62f, 0.82f) else hsl[2].coerceIn(0.26f, 0.46f)
-        var colour = ColorUtils.HSLToColor(hsl)
-        // Walk the lightness away from the surface until the contrast is
-        // honestly readable, or the walk runs out of room.
-        repeat(12) {
-            val luminance = ColorUtils.calculateLuminance(colour)
-            val contrast = if (luminance >= surfaceLuminance) {
-                (luminance + 0.05) / (surfaceLuminance + 0.05)
-            } else {
-                (surfaceLuminance + 0.05) / (luminance + 0.05)
-            }
-            if (contrast >= 3.4) return colour
-            hsl[2] = if (darkSurface) {
-                (hsl[2] + 0.04f).coerceAtMost(0.88f)
-            } else {
-                (hsl[2] - 0.04f).coerceAtLeast(0.18f)
-            }
-            colour = ColorUtils.HSLToColor(hsl)
-        }
-        return colour
-    }
-
-    private val wordAccent: Int = accentFor(groundLuminance)
-
     /** Ink for words inside a card of the chosen style. */
     private fun cardInk(): Int = when (options.cardStyle) {
         // Opaque surfaces carry their own ink whatever the ground is.
@@ -188,29 +159,6 @@ internal class LyricVideoPainter(
         LyricVideoCardStyle.NOIR, LyricVideoCardStyle.SMOKE -> Color.WHITE
         else -> wordInk
     }
-
-    /**
-     * The luminance words inside the panel sit on, near enough: an opaque
-     * card is its own surface, a translucent one is mostly the ground.
-     * The sung word's accent is chosen against this, so a bright accent
-     * tuned for a dark ground never lands pale on a porcelain card.
-     */
-    private val panelLuminance: Double = when (options.cardStyle) {
-        LyricVideoCardStyle.SOLID -> if (darkTheme) 0.01 else 1.0
-        LyricVideoCardStyle.PORCELAIN, LyricVideoCardStyle.FROST -> 0.92
-        LyricVideoCardStyle.NOIR, LyricVideoCardStyle.SMOKE -> 0.01
-        else -> groundLuminance
-    }
-    private val panelAccent: Int = accentFor(panelLuminance)
-
-    /** The accent at a lightness that reads inside the full-screen card. */
-    private val cardAccent: Int = accentFor(
-        when (options.cardStyle) {
-            LyricVideoCardStyle.SOLID -> if (darkTheme) 0.01 else 1.0
-            LyricVideoCardStyle.PORCELAIN, LyricVideoCardStyle.FROST -> 0.92
-            else -> 0.01
-        },
-    )
 
     /** Ink inside the full-screen card, by the surface the style lays down. */
     private val fullCardInk: Int
@@ -223,10 +171,12 @@ internal class LyricVideoPainter(
     /** Each line's words on the song's clock, word stamps or interpolated. */
     private val timed: List<List<TimedWord>> = lines.map(::timedWords)
 
-    // Type sizes per staging, shrunk on a ladder until the longest line fits
-    // the rows its staging allows. The floor keeps type readable; a line that
-    // still overflows wraps to one more row rather than shrinking further.
-    private val focusSize = fittedSize(unit * 0.082f, maxRows = 4)
+    // Type sizes per staging, shrunk on a ladder until the longest line
+    // fits the rows, width and block height its staging allows, however
+    // far down the ladder that takes.
+    private val focusSize = fittedSize(
+        unit * 0.082f, maxRows = 4, maxBlockHeight = height * 0.34f,
+    )
     private val neighbourSize = focusSize * 0.52f
     // The lyrics staging shows a window of lines around the sung one, so
     // picking many lines never shrinks the type to nothing or spills the
@@ -235,8 +185,14 @@ internal class LyricVideoPainter(
     private val lyricsSize = fittedSize(
         unit * 0.058f, maxRows = 3, fitWindowLines = lyricsWindow,
     )
-    private val cardSize = fittedSize(unit * 0.052f, maxRows = 3)
-    private val fullCardSize = fittedSize(unit * 0.052f, maxRows = 3, width = cardLyricsWidth)
+    private val cardSize = fittedSize(
+        unit * 0.052f, maxRows = 3, width = contentWidth * 0.86f,
+        maxBlockHeight = unit * 0.052f * LINE_HEIGHT * 3,
+    )
+    private val fullCardSize = fittedSize(
+        unit * 0.052f, maxRows = 3, width = cardLyricsWidth,
+        maxBlockHeight = (if (cardStacked) height * 0.20f else height * 0.42f) * 0.66f,
+    )
     private val fullCardNeighbourSize = fullCardSize * 0.62f
 
     /** Wrapped rows per line at each staging's size, laid out once. */
@@ -272,23 +228,38 @@ internal class LyricVideoPainter(
         // The line before, small above; the line after, small below. Both dim,
         // so the eye stays on the line being sung.
         lines.getOrNull(active - 1)?.let {
-            drawLineRows(canvas, active - 1, neighbourRows[active - 1], neighbourSize,
-                centreX = width / 2f, bottomY = centreY - focusBlockHeight(active) / 2f - unit * 0.05f,
-                positionMs = null, alphaScale = 0.62f, anchorBottom = true, colourOverride = cardInk(), accentOverride = panelAccent)
+            val neighbourBottom = centreY - focusBlockHeight(active) / 2f - unit * 0.05f
+            val neighbourHeight = neighbourRows[active - 1].size *
+                neighbourSize * LINE_HEIGHT
+            // On a wide frame the panel is short: a neighbour that would
+            // stand outside it is left out rather than spilling over the
+            // header or the card's edge.
+            if (neighbourBottom - neighbourHeight >= panel.top + unit * 0.03f) {
+                drawLineRows(canvas, active - 1, neighbourRows[active - 1], neighbourSize,
+                    centreX = width / 2f, bottomY = neighbourBottom,
+                    positionMs = null, alphaScale = 0.80f, anchorBottom = true,
+                    colourOverride = cardInk())
+            }
         }
         drawLineRows(canvas, active, focusRows.getOrElse(active) { emptyList() }, focusSize,
             centreX = width / 2f, bottomY = centreY, positionMs = positionMs,
             alphaScale = 1f, anchorBottom = false, centreBlock = true,
-            colourOverride = cardInk(), accentOverride = panelAccent)
+            colourOverride = cardInk())
         lines.getOrNull(active)?.subText?.takeIf { it.isNotBlank() }?.let { sub ->
             drawCentredText(canvas, sub, unit * 0.032f,
                 centreY + focusBlockHeight(active) / 2f + unit * 0.045f, alpha = 0.62f,
                 colour = cardInk())
         }
         lines.getOrNull(active + 1)?.let {
-            drawLineRows(canvas, active + 1, neighbourRows[active + 1], neighbourSize,
-                centreX = width / 2f, bottomY = centreY + focusBlockHeight(active) / 2f + unit * 0.11f,
-                positionMs = null, alphaScale = 0.62f, anchorBottom = false, colourOverride = cardInk(), accentOverride = panelAccent)
+            val neighbourTop = centreY + focusBlockHeight(active) / 2f + unit * 0.11f
+            val neighbourHeight = neighbourRows[active + 1].size *
+                neighbourSize * LINE_HEIGHT
+            if (neighbourTop + neighbourHeight <= panel.bottom - unit * 0.03f) {
+                drawLineRows(canvas, active + 1, neighbourRows[active + 1], neighbourSize,
+                    centreX = width / 2f, bottomY = neighbourTop,
+                    positionMs = null, alphaScale = 0.80f, anchorBottom = false,
+                    colourOverride = cardInk())
+            }
         }
         drawFooter(canvas)
     }
@@ -307,20 +278,28 @@ internal class LyricVideoPainter(
         val blockHeights = lyricsRows.map { it.size * lyricsSize * LINE_HEIGHT }
         val total = shown.sumOf { blockHeights[it].toDouble() }.toFloat() +
             gap * (shown.count() - 1).coerceAtLeast(0)
-        var y = (height - total) / 2f
+        var y = panel.centerY() - total / 2f
+        canvas.save()
+        canvas.clipRect(
+            RectF(
+                panel.left + unit * 0.02f, panel.top + unit * 0.02f,
+                panel.right - unit * 0.02f, panel.bottom - unit * 0.02f,
+            ),
+        )
         shown.forEach { index ->
             val distance = kotlin.math.abs(index - active)
             val alpha = when {
                 positionMs == null -> 1f
                 index == active -> 1f
-                distance == 1 -> 0.74f
-                else -> 0.56f
+                distance == 1 -> 0.86f
+                else -> 0.70f
             }
             drawLineRows(canvas, index, lyricsRows[index], lyricsSize,
                 centreX = width / 2f, bottomY = y, positionMs = positionMs,
-                alphaScale = alpha, anchorBottom = false, colourOverride = cardInk(), accentOverride = panelAccent)
+                alphaScale = alpha, anchorBottom = false, colourOverride = cardInk())
             y += blockHeights[index] + gap
         }
+        canvas.restore()
         drawFooter(canvas)
     }
 
@@ -363,7 +342,7 @@ internal class LyricVideoPainter(
         canvas.drawRoundRect(RectF(barLeft, y, barRight, y + unit * 0.008f),
             unit * 0.004f, unit * 0.004f, shapePaint)
         val through = if (total > 0) (elapsed.toFloat() / total).coerceIn(0f, 1f) else 0f
-        shapePaint.color = panelAccent
+        shapePaint.color = cardInk
         if (through > 0f) {
             canvas.drawRoundRect(RectF(barLeft, y, barLeft + (barRight - barLeft) * through,
                 y + unit * 0.008f), unit * 0.004f, unit * 0.004f, shapePaint)
@@ -380,14 +359,14 @@ internal class LyricVideoPainter(
         val lyricsTop = y + unit * 0.075f
         drawLineRows(canvas, active, cardRows.getOrElse(active) { emptyList() }, cardSize,
             centreX = width / 2f, bottomY = lyricsTop, positionMs = positionMs,
-            alphaScale = 1f, anchorBottom = false, colourOverride = cardInk, accentOverride = panelAccent)
+            alphaScale = 1f, anchorBottom = false, colourOverride = cardInk)
         lines.getOrNull(active + 1)?.let {
             val nextTop = lyricsTop + cardRows[active].size * cardSize * LINE_HEIGHT + cardSize * 0.55f
             val nextBottom = nextTop + cardRows[active + 1].size * cardSize * 0.82f * LINE_HEIGHT
             if (nextBottom > top + cardHeight - pad * 0.5f) return@let
             drawLineRows(canvas, active + 1, cardRows[active + 1], cardSize * 0.82f,
                 centreX = width / 2f, bottomY = nextTop, positionMs = null,
-                alphaScale = 0.55f, anchorBottom = false, colourOverride = cardInk, accentOverride = panelAccent)
+                alphaScale = 0.76f, anchorBottom = false, colourOverride = cardInk)
         }
         drawFooter(canvas)
     }
@@ -606,8 +585,8 @@ internal class LyricVideoPainter(
                 canvas, active - 1, fullCardNeighbourRows[active - 1],
                 fullCardNeighbourSize, centreX = area.centerX(),
                 bottomY = activeTop - fullCardSize * 0.45f - neighbourH,
-                positionMs = null, alphaScale = 0.55f, anchorBottom = false,
-                colourOverride = fullCardInk, accentOverride = cardAccent,
+                positionMs = null, alphaScale = 0.76f, anchorBottom = false,
+                colourOverride = fullCardInk,
                 leftX = area.left,
             )
         }
@@ -615,7 +594,7 @@ internal class LyricVideoPainter(
             canvas, active, fullCardRows.getOrElse(active) { emptyList() },
             fullCardSize, centreX = area.centerX(), bottomY = activeTop,
             positionMs = positionMs, alphaScale = 1f, anchorBottom = false,
-            colourOverride = fullCardInk, accentOverride = cardAccent,
+            colourOverride = fullCardInk,
             leftX = area.left,
         )
         lines.getOrNull(active + 1)?.let {
@@ -623,8 +602,8 @@ internal class LyricVideoPainter(
                 canvas, active + 1, fullCardNeighbourRows[active + 1],
                 fullCardNeighbourSize, centreX = area.centerX(),
                 bottomY = activeTop + activeH + fullCardSize * 0.45f,
-                positionMs = null, alphaScale = 0.55f, anchorBottom = false,
-                colourOverride = fullCardInk, accentOverride = cardAccent,
+                positionMs = null, alphaScale = 0.76f, anchorBottom = false,
+                colourOverride = fullCardInk,
                 leftX = area.left,
             )
         }
@@ -744,6 +723,10 @@ internal class LyricVideoPainter(
     private class Row(val words: List<Int>, val offsets: List<Float>, val width: Float)
 
     private fun wrap(lineIndex: Int, size: Float, maxWidth: Float): List<Row> {
+        // Broken a little inside the true width: the sung word is set
+        // bold, wider than the measure taken here, and a row packed to
+        // the edge would spill past the card when it lands.
+        val maxWidth = maxWidth * 0.96f
         val words = timed.getOrElse(lineIndex) { emptyList() }
         if (words.isEmpty()) return emptyList()
         wordPaint.textSize = size
@@ -768,21 +751,35 @@ internal class LyricVideoPainter(
         return rows
     }
 
+    /**
+     * The largest size at or under [start] where every line wraps inside
+     * [width] in at most [maxRows] rows and one line's block stands no
+     * taller than [maxBlockHeight]. The ladder keeps going well past the
+     * old floor: a very long line, or one very long word, shrinks until
+     * it truly fits the card instead of overflowing it, because a small
+     * line inside the frame reads better than a large one cut off by it.
+     */
     private fun fittedSize(
         start: Float,
         maxRows: Int,
         fitWindowLines: Int = 0,
         width: Float = contentWidth,
+        maxBlockHeight: Float = Float.MAX_VALUE,
     ): Float {
         var size = start
-        val floor = start * 0.42f
+        val floor = start * 0.16f
         while (size > floor) {
-            val fits = lines.indices.all { wrap(it, size, width).size <= maxRows }
+            val rowsPerLine = lines.indices.map { wrap(it, size, width) }
+            val fits = rowsPerLine.all { rows ->
+                rows.size <= maxRows &&
+                    rows.all { it.width <= width * 0.96f } &&
+                    rows.size * size * LINE_HEIGHT <= maxBlockHeight
+            }
             // The tallest window of [fitWindowLines] consecutive lines, at
             // this size, must sit inside the frame with room for the
             // header and the watermark.
             val heightFits = fitWindowLines <= 0 || run {
-                val rows = lines.indices.map { wrap(it, size, width).size }
+                val rows = rowsPerLine.map { it.size }
                 val tallest = (0..(rows.size - fitWindowLines).coerceAtLeast(0)).maxOf { from ->
                     rows.subList(from, min(rows.size, from + fitWindowLines)).sum()
                 }
@@ -816,7 +813,6 @@ internal class LyricVideoPainter(
         anchorBottom: Boolean,
         centreBlock: Boolean = false,
         colourOverride: Int? = null,
-        accentOverride: Int? = null,
         leftX: Float? = null,
     ) {
         if (rows.isEmpty()) return
@@ -839,7 +835,7 @@ internal class LyricVideoPainter(
             row.words.forEachIndexed { position, wordIndex ->
                 val word = words[wordIndex]
                 val (colour, alpha, rise) =
-                    wordState(word, positionMs, colourOverride, accentOverride)
+                    wordState(word, positionMs, colourOverride)
                 val x = startX + row.offsets[position]
                 val wordWidth = wordPaint.measureText(word.text)
                 // The effect slider's strength: 1 is the tuned default,
@@ -858,6 +854,10 @@ internal class LyricVideoPainter(
                 } else {
                     0f
                 }
+                // The sung word is bold ink — white on a dark card, black
+                // on a light one, never a sleeve accent — whatever weight
+                // the rest of the line is set in.
+                wordPaint.isFakeBoldText = fakeBold || singing
                 // The word's edge: a soft shadow in the ink's opposite,
                 // always, so no pool of colour or patch of sleeve can
                 // swallow a letter; the glow and shimmer stage their own.
@@ -865,7 +865,7 @@ internal class LyricVideoPainter(
                     singing && options.effect == LyricVideoEffect.GLOW -> {
                         wordPaint.setShadowLayer(size * 0.16f * strength, 0f, 0f,
                             ColorUtils.setAlphaComponent(
-                                accentOverride ?: wordAccent,
+                                colour,
                                 (175f * strength).roundToInt().coerceIn(0, 255),
                             ))
                     }
@@ -874,7 +874,7 @@ internal class LyricVideoPainter(
                         wordPaint.setShadowLayer(
                             size * (0.08f + 0.09f * sheen) * strength, 0f, 0f,
                             ColorUtils.setAlphaComponent(
-                                accentOverride ?: wordAccent,
+                                colour,
                                 ((110f + 90f * sheen) * strength).roundToInt()
                                     .coerceIn(0, 255),
                             ),
@@ -918,8 +918,8 @@ internal class LyricVideoPainter(
                     .coerceIn(0, 255)
                 when {
                     options.effect == LyricVideoEffect.KARAOKE && singing -> {
-                        // The word fills with the accent as it is sung: the
-                        // dim word first, then the accent clipped to how
+                        // The word fills with bold ink as it is sung: the
+                        // dim word first, then the ink clipped to how
                         // far through the word the vocal has reached.
                         drawWord(
                             word.text, colourOverride ?: wordInk,
@@ -936,7 +936,7 @@ internal class LyricVideoPainter(
                             x + wordWidth * sweep, y + size * 0.35f,
                         )
                         drawWord(
-                            word.text, accentOverride ?: wordAccent,
+                            word.text, colour,
                             (alphaScale * (0.6f + 0.4f * strength)
                                 .coerceAtMost(1f) * 255).roundToInt()
                                 .coerceIn(0, 255),
@@ -957,7 +957,7 @@ internal class LyricVideoPainter(
                         val padX = size * 0.10f * strength.coerceAtLeast(0.4f)
                         shapePaint.style = Paint.Style.FILL
                         shapePaint.color = ColorUtils.setAlphaComponent(
-                            accentOverride ?: wordAccent,
+                            colour,
                             (88f * strength).roundToInt().coerceIn(0, 200),
                         )
                         canvas.drawRoundRect(
@@ -974,7 +974,7 @@ internal class LyricVideoPainter(
                         val ruleH = (size * 0.055f * strength).coerceAtLeast(2f)
                         shapePaint.style = Paint.Style.FILL
                         shapePaint.color = ColorUtils.setAlphaComponent(
-                            accentOverride ?: wordAccent,
+                            colour,
                             (alphaScale * 255).roundToInt().coerceIn(0, 255),
                         )
                         canvas.drawRoundRect(
@@ -990,11 +990,14 @@ internal class LyricVideoPainter(
         }
         wordPaint.clearShadowLayer()
         wordPaint.alpha = 255
+        wordPaint.isFakeBoldText = fakeBold
     }
 
     /**
-     * A word's colour, alpha and lift at [positionMs]: dim before it is sung,
-     * accent and lifted while it is, full ink once it has landed. The alpha
+     * A word's colour, alpha and lift at [positionMs]: dim ink before it
+     * is sung, bold full ink while it is, full ink once it has landed.
+     * The ink is white on a dark card and black on a light one; no effect
+     * recolours the sung word into a sleeve accent. The alpha
      * eases across the word's own span, so lines appear word by word rather
      * than switching on whole.
      */
@@ -1002,7 +1005,6 @@ internal class LyricVideoPainter(
         word: TimedWord,
         positionMs: Long?,
         colourOverride: Int?,
-        accentOverride: Int? = null,
     ): Triple<Int, Float, Float> {
         val base = colourOverride ?: wordInk
         if (positionMs == null || (word.startMs == 0L && word.endMs == 0L)) {
@@ -1027,16 +1029,7 @@ internal class LyricVideoPainter(
                 val through = ((positionMs - word.startMs).toFloat() / span).coerceIn(0f, 1f)
                 val eased = through * through * (3f - 2f * through)
                 Triple(
-                    // Underline, highlight and spotlight stage the word
-                    // around the ink rather than recolouring it, so the
-                    // sung word stays ink and the accent works beside it.
-                    when (options.effect) {
-                        LyricVideoEffect.UNDERLINE,
-                        LyricVideoEffect.HIGHLIGHT,
-                        LyricVideoEffect.SPOTLIGHT,
-                        -> base
-                        else -> accentOverride ?: wordAccent
-                    },
+                    base,
                     dim + (1f - dim) * eased,
                     when (options.effect) {
                         // The glow lifts the word and lets it settle.
@@ -1556,53 +1549,31 @@ internal class LyricVideoPainter(
 
     private companion object {
         const val LINE_HEIGHT = 1.28f
-        const val DIM_ALPHA = 0.56f
+        const val DIM_ALPHA = 0.62f
         const val SPOTLIGHT_DIM_ALPHA = 0.30f
         const val LYRICS_WINDOW_LINES = 7
     }
 }
 
 /**
- * The face for [font] at [weight], with whether bold must be faked because
- * the family has no true cut that heavy (the serif ships two weights, and
- * older systems only know normal and bold).
+ * The face for the options at [weight], with whether bold must be faked
+ * because the family has no true cut that heavy. Built-ins resolve
+ * through the shared lyric font catalog; an imported file through the
+ * shared store, falling back to the app face if the file has gone or
+ * stopped being a font since it was picked, so the export never fails
+ * over a font.
  */
 private fun resolveTypeface(
     context: Context,
-    font: LyricVideoFont,
-    weight: LyricVideoWeight,
+    options: LyricVideoOptions,
 ): Pair<Typeface, Boolean> {
-    fun bundled(id: Int): Typeface? =
-        runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
-    return when (font) {
-        LyricVideoFont.APP -> {
-            val id = when (weight) {
-                LyricVideoWeight.REGULAR -> R.font.sf_pro_display_regular
-                LyricVideoWeight.MEDIUM -> R.font.sf_pro_display_medium
-                LyricVideoWeight.SEMIBOLD -> R.font.sf_pro_display_semibold
-                LyricVideoWeight.BOLD -> R.font.sf_pro_display_bold
-                LyricVideoWeight.HEAVY -> R.font.sf_pro_display_heavy
-            }
-            (bundled(id) ?: Typeface.DEFAULT_BOLD) to false
-        }
-        LyricVideoFont.SERIF -> when (weight) {
-            LyricVideoWeight.REGULAR -> (bundled(R.font.cormorant_garamond_regular)
-                ?: Typeface.SERIF) to false
-            LyricVideoWeight.MEDIUM -> (bundled(R.font.cormorant_garamond_regular)
-                ?: Typeface.SERIF) to true
-            LyricVideoWeight.SEMIBOLD, LyricVideoWeight.BOLD ->
-                (bundled(R.font.cormorant_garamond_bold) ?: Typeface.SERIF) to false
-            LyricVideoWeight.HEAVY -> (bundled(R.font.cormorant_garamond_bold)
-                ?: Typeface.SERIF) to true
-        }
-        LyricVideoFont.SYSTEM -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Typeface.create(Typeface.SANS_SERIF, weight.cssWeight, false) to false
-        } else {
-            val bold = weight.cssWeight >= 600
-            Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL) to
-                (weight == LyricVideoWeight.HEAVY)
-        }
+    if (options.font == LyricVideoFont.IMPORTED) {
+        ImportedFonts.typefaceFor(options.importedFontPath, options.weight.cssWeight)
+            ?.let { return it }
     }
+    val font = BuiltInLyricFonts.firstOrNull { it.id == options.font.catalogId }
+        ?: BuiltInLyricFonts.first()
+    return builtInTypeface(context, font, options.weight.cssWeight)
 }
 
 /**

@@ -2071,4 +2071,22 @@
     <string name="widget_large_description">Vinyl artwork, lyrics and playback controls, large.</string>
     <string name="ambient_display">Ambient display</string>
     <string name="ambient_display_subtitle">A dim clock, artwork and lyrics for the lock screen, opened from the large widget.</string>
+    <string name="lyric_video_font_sans_light">Sans light</string>
+    <string name="lyric_video_font_sans_medium">Sans medium</string>
+    <string name="lyric_video_font_condensed">Condensed</string>
+    <string name="lyric_video_font_condensed_light">Condensed light</string>
+    <string name="lyric_video_font_mono">Monospace</string>
+    <string name="lyric_video_font_cursive">Cursive</string>
+    <string name="lyric_video_font_casual">Casual</string>
+    <string name="lyric_video_font_small_caps">Small caps</string>
+    <string name="lyric_video_preview_silent">The song audio could not be loaded for the preview, so the preview is silent. The exported video still carries the song segment.</string>
+    <string name="imported_font_title">Imported fonts</string>
+    <string name="imported_font_hint">Your own TTF or OTF, used for lyrics in the player, the Dynamic Island, lyric videos and posters.</string>
+    <string name="imported_font_import">Import a font file</string>
+    <string name="imported_font_invalid">That file is not a usable TTF or OTF font, so nothing was imported.</string>
+    <string name="lyrics_font_title">Lyrics font</string>
+    <string name="lyrics_font_subtitle">For lyrics in the player, island, lyric videos and posters</string>
+    <string name="font_preview_sample">Every word you sing, word by word</string>
+    <string name="lyric_video_font_system_serif">System serif</string>
+    <string name="font_search_hint">Search fonts</string>
 </resources>

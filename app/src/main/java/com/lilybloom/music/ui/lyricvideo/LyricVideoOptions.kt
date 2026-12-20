@@ -116,13 +116,13 @@ internal enum class LyricVideoCardStyle {
 
 /** How the word being sung is staged. */
 internal enum class LyricVideoEffect {
-    /** Lit in the accent, nothing more. */
+    /** Bold ink, nothing more. */
     NONE,
 
-    /** Lit in the accent with a soft glow and a small lift. */
+    /** Bold ink with a soft glow and a small lift. */
     GLOW,
 
-    /** Swept across in the accent as it is sung, karaoke style. */
+    /** Swept across in bold ink as it is sung, karaoke style. */
     KARAOKE,
 
     /** The sung line rides a gentle wave. */
@@ -131,10 +131,10 @@ internal enum class LyricVideoEffect {
     /** The sung word swells as it lands. */
     PULSE,
 
-    /** An accent rule draws itself under the sung word. */
+    /** An ink rule draws itself under the sung word. */
     UNDERLINE,
 
-    /** A marker pill sits behind the sung word, ink unchanged. */
+    /** A marker pill sits behind the sung word, type flipped to match it. */
     HIGHLIGHT,
 
     /** The sung word rises into place as it fades in, no glow. */
@@ -143,7 +143,7 @@ internal enum class LyricVideoEffect {
     /** Everything unsung dims away; the sung word alone is lit. */
     SPOTLIGHT,
 
-    /** The sung word catches a moving sheen of the accent. */
+    /** The sung word catches a moving sheen of its own ink. */
     SHIMMER,
 }
 
@@ -188,7 +188,13 @@ internal val LYRIC_VIDEO_CUSTOM_COLORS: List<Int> = listOf(
     0xFF8C4A32.toInt(), // clay
 )
 
-/** The face the words are set in. All three ship with the app or the system. */
+/**
+ * The face the words are set in: the app's bundled faces, the families
+ * Android ships on every device, or a font file the listener imported
+ * (see ImportedFonts, shared with the player, island and poster). Every
+ * choice is offered to everyone; a family a device lacks falls back to
+ * its sans rather than disappearing from the list.
+ */
 internal enum class LyricVideoFont {
     /** The app's own display face. */
     APP,
@@ -198,7 +204,59 @@ internal enum class LyricVideoFont {
 
     /** Whatever sans the device ships. */
     SYSTEM,
+
+    /** The system sans at its light cut. */
+    SANS_LIGHT,
+
+    /** The system sans at its medium cut. */
+    SANS_MEDIUM,
+
+    /** The condensed sans, for long lines in a narrow card. */
+    CONDENSED,
+
+    /** The condensed sans at its light cut. */
+    CONDENSED_LIGHT,
+
+    /** The system serif. */
+    SYSTEM_SERIF,
+
+    /** Monospace, typewriter style. */
+    MONO,
+
+    /** The system cursive hand. */
+    CURSIVE,
+
+    /** The casual hand Android ships. */
+    CASUAL,
+
+    /** Small caps, where the device carries them. */
+    SMALL_CAPS,
+
+    /** The listener's imported TTF/OTF, at [LyricVideoOptions.importedFontPath]. */
+    IMPORTED,
 }
+
+/** This face's id in the shared lyric font catalog (see ImportedFonts). */
+internal val LyricVideoFont.catalogId: String
+    get() = when (this) {
+        LyricVideoFont.APP -> "app"
+        LyricVideoFont.SERIF -> "serif"
+        LyricVideoFont.SYSTEM -> "system"
+        LyricVideoFont.SANS_LIGHT -> "sans-light"
+        LyricVideoFont.SANS_MEDIUM -> "sans-medium"
+        LyricVideoFont.CONDENSED -> "condensed"
+        LyricVideoFont.CONDENSED_LIGHT -> "condensed-light"
+        LyricVideoFont.SYSTEM_SERIF -> "system-serif"
+        LyricVideoFont.MONO -> "mono"
+        LyricVideoFont.CURSIVE -> "cursive"
+        LyricVideoFont.CASUAL -> "casual"
+        LyricVideoFont.SMALL_CAPS -> "small-caps"
+        LyricVideoFont.IMPORTED -> "imported"
+    }
+
+/** The lyric video face for a shared catalog id, app face when unknown. */
+internal fun lyricVideoFontForCatalogId(id: String): LyricVideoFont =
+    LyricVideoFont.entries.firstOrNull { it.catalogId == id } ?: LyricVideoFont.APP
 
 /** How heavy the words are set. */
 internal enum class LyricVideoWeight(val cssWeight: Int) {
@@ -229,6 +287,8 @@ internal data class LyricVideoOptions(
      */
     val effectIntensity: Float = 1f,
     val font: LyricVideoFont = LyricVideoFont.APP,
+    /** The imported font's file, when [font] is IMPORTED. Absolute path. */
+    val importedFontPath: String? = null,
     val weight: LyricVideoWeight = LyricVideoWeight.BOLD,
     val quality: LyricVideoQuality = LyricVideoQuality.P1080,
     val duration: LyricVideoDuration = LyricVideoDuration.AUTO,

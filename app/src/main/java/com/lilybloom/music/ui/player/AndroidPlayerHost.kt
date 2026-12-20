@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.canvas.CanvasRepository
@@ -35,6 +36,8 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBack
 import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.menuBackdropFrost
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.globalFontFamily
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +64,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     private val main = Handler(Looper.getMainLooper())
 
     override val autoMixVisualState get() = AutoMixVisualFeed.state
+
+    @Composable
+    override fun rememberLyricsFontFamily(): FontFamily? {
+        // Follow the shared selection live: a font imported or picked in
+        // Settings, the island or a studio lands here without a restart.
+        val choice by ImportedFonts.selectedChoice.collectAsStateWithLifecycle()
+        val path by ImportedFonts.selectedPath.collectAsStateWithLifecycle()
+        return remember(choice, path) { ImportedFonts.globalFontFamily(app) }
+    }
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
 

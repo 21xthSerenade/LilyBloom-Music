@@ -10,7 +10,11 @@ import com.lilybloom.music.ui.lyricvideo.lyricVideoTimeline
 import com.lilybloom.music.ui.lyricvideo.songDurationMs
 import com.lilybloom.music.ui.lyricvideo.LyricVideoQuality
 import com.lilybloom.music.ui.lyricvideo.LyricVideoRatio
+import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
+import com.lilybloom.music.ui.lyricvideo.LyricVideoFont
 import com.lilybloom.music.ui.lyricvideo.LyricVideoStyle
+import com.lilybloom.music.ui.lyricvideo.catalogId
+import com.lilybloom.music.ui.lyricvideo.lyricVideoFontForCatalogId
 import com.lilybloom.music.ui.lyricvideo.activeLineIndex
 import com.lilybloom.music.ui.lyricvideo.timedWords
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -167,6 +171,34 @@ class LyricVideoOptionsTest {
         assertTrue(LyricVideoBackground.entries.none { it.name == "BLUR" })
         assertTrue(LyricVideoBackground.entries.contains(LyricVideoBackground.DOMINANT))
         assertTrue(LyricVideoBackground.entries.contains(LyricVideoBackground.CUSTOM))
+    }
+
+    @Test fun everyLyricFontChoiceMapsToTheSharedCatalog() {
+        // The studio dropdown, Settings and the other modes share one
+        // catalog; every built-in choice must round-trip through its id,
+        // and the imported choice is the one extra the catalog leaves to
+        // the listener's own files.
+        val catalogIds = BuiltInLyricFonts.map { it.id }
+        assertEquals(catalogIds.size, catalogIds.toSet().size)
+        LyricVideoFont.entries.forEach { font ->
+            assertEquals(font, lyricVideoFontForCatalogId(font.catalogId))
+            if (font != LyricVideoFont.IMPORTED) {
+                assertTrue(font.catalogId in catalogIds)
+            }
+        }
+        assertEquals(LyricVideoFont.APP, lyricVideoFontForCatalogId("no-such-font"))
+        assertTrue(BuiltInLyricFonts.size >= 10)
+    }
+
+    @Test fun pickedLinesSetTheSegmentStartAndEnd() {
+        // The preview and export segment is the picked passage: picking
+        // later lines moves both ends, and picking none is no timeline
+        // at all, which is what keeps an empty selection silent.
+        val later = passage().drop(1)
+        val timeline = lyricVideoTimeline(later, targetDurationMs = null)
+        assertEquals(4_000L, timeline?.segments?.first()?.first)
+        assertEquals(12_000L, timeline?.segments?.last()?.second)
+        assertEquals(null, lyricVideoTimeline(emptyList(), targetDurationMs = null))
     }
 
     @Test fun songDurationParsesStatedLengths() {
