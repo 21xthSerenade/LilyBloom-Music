@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -9,7 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,6 +66,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 data class BottomTab(
@@ -195,7 +201,14 @@ fun FloatingBottomBar(
     // their target leaves the tap itself instant rather than eased.
     val glassSpec: AnimationSpec<Float> = if (reduceAnimation) snap() else GlassSpring
 
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    // The liquid bubble: where the finger is holding the selection, as the
+    // pill's target left edge, or NaN while no finger is down. Pressing
+    // anywhere on the bar lifts the white pill into a glass bubble under
+    // the finger, dragging carries it across the tabs with the nearest tab
+    // lit as it passes, and releasing settles it on that tab. A plain tap
+    // still lands through the item's own click; the bubble only previews.
+    var dragTargetPx by remember { mutableFloatStateOf(Float.NaN) }
+    var bubblePressed by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     val density = LocalDensity.current
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
@@ -218,36 +231,55 @@ fun FloatingBottomBar(
     // reads everything that can change under it through these. Read plainly,
     // each would stay what it was on the first touch.
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
+    val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
     val currentLastIndex by rememberUpdatedState(tabs.lastIndex)
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
+    val currentGlassSpec by rememberUpdatedState(glassSpec)
 
-    val pillTargetPx = if (tabStepPx > 0f) {
-        selectedIndex * tabStepPx + dragOffset
-    } else 0f
-
-    val animatedPillOffset by animateFloatAsState(
-        targetValue = pillTargetPx,
-        animationSpec = glassSpec,
-        label = "pillOffset",
+    // The pill's travel on an Animatable driven from snapshotFlow, so a
+    // drag's per-move targets retarget the spring without recomposing the
+    // bar: composition reads only the quantised preview tab below, and the
+    // pill's own offset is read inside its graphicsLayer.
+    val pillOffset = remember { Animatable(0f) }
+    var pillPlaced by remember { mutableStateOf(false) }
+    LaunchedEffect(tabStepPx, selectedIndex) {
+        if (tabStepPx <= 0f) return@LaunchedEffect
+        if (!pillPlaced) {
+            pillOffset.snapTo(selectedIndex * tabStepPx)
+            pillPlaced = true
+        }
+        // Each new target cancels the run before it: collecting the
+        // animation inline would queue targets behind a spring that is
+        // already travelling somewhere the finger has left.
+        var travel: kotlinx.coroutines.Job? = null
+        snapshotFlow { dragTargetPx }.collect { target ->
+            val destination = if (target.isNaN()) selectedIndex * tabStepPx else target
+            travel?.cancel()
+            travel = launch { pillOffset.animateTo(destination, currentGlassSpec) }
+        }
+    }
+    // Which tab the bubble is over, quantised: the bar recomposes when the
+    // lit tab changes, never per pixel of travel.
+    val previewIndex by remember {
+        derivedStateOf {
+            val target = dragTargetPx
+            val step = currentTabStepPx
+            if (target.isNaN() || step <= 0f) {
+                currentSelectedIndex
+            } else {
+                (target / step).roundToInt().coerceIn(0, currentLastIndex)
+            }
+        }
+    }
+    // The bubble's growth while held, read only in the pill's layer.
+    val bubbleGrow: State<Float> = animateFloatAsState(
+        targetValue = if (bubblePressed && !reduceAnimation) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "bubbleGrow",
     )
 
-    // How much of a tab's stride is still ahead of the indicator: 0 at rest,
-    // toward 1 in the middle of a move or under a drag that has run away from
-    // it. The stretch below is a function of this and nothing else, which is
-    // what keeps it honest — the shape can only be deformed while it is
-    // actually behind where it is going.
-    val lag = if (tabStepPx > 0f) {
-        (abs(pillTargetPx - animatedPillOffset) / tabStepPx).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
-
-    LaunchedEffect(selectedIndex) {
-        dragOffset = 0f
-        lastHapticTab = selectedIndex
-    }
+    LaunchedEffect(selectedIndex) { lastHapticTab = selectedIndex }
 
     Box(
         modifier = modifier
@@ -285,14 +317,30 @@ fun FloatingBottomBar(
                     .width(with(density) { tabWidthPx.toDp() })
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
-                        translationX = animatedPillOffset
-                        // Around its own centre, so the indicator draws out
-                        // both ways rather than growing a tail off one edge —
-                        // a leading edge that ran ahead of the glyph it is
-                        // meant to be behind would read as two things moving,
-                        // not one thing stretching.
-                        scaleX = 1f + lag * STRETCH
-                        scaleY = 1f - lag * STRETCH * SQUASH
+                        // Read in the layer phase: the spring's frames and
+                        // the finger's moves invalidate this layer alone.
+                        val offset = pillOffset.value
+                        translationX = offset
+                        // How much of a tab's stride is still ahead of the
+                        // indicator: 0 at rest, toward 1 mid-move. Around
+                        // its own centre, so it draws out both ways rather
+                        // than growing a tail off one edge.
+                        val target = dragTargetPx
+                        val destination = if (target.isNaN()) {
+                            currentSelectedIndex * tabStepPx
+                        } else {
+                            target
+                        }
+                        val lag = if (tabStepPx > 0f) {
+                            (abs(destination - offset) / tabStepPx).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        // Held, the pill gathers into a bubble: a little
+                        // taller than wide, like glass under a finger.
+                        val grow = bubbleGrow.value
+                        scaleX = 1f + lag * STRETCH + grow * 0.05f
+                        scaleY = 1f - lag * STRETCH * SQUASH + grow * 0.12f
                     }
                     .clip(pillShape)
                     // The selection is a plain white pill carrying a black
@@ -312,45 +360,72 @@ fun FloatingBottomBar(
                 .fillMaxWidth()
                 .onSizeChanged { rowSize = it }
                 .pointerInput(Unit) {
-                    // Every drag measures from the tab selected when it starts.
-                    // A stale index here measured them all from the tab the bar
-                    // first opened on: a drag right of it still landed, while
-                    // one to the left clamped back onto it and read as no change.
-                    var totalDrag = 0f
-                    var dragStartIndex = currentSelectedIndex
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            totalDrag = 0f
-                            dragStartIndex = currentSelectedIndex
-                        },
-                        onDragCancel = { dragOffset = 0f },
-                        onDragEnd = {
-                            val step = currentTabStepPx
-                            if (step > 0f) {
-                                val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                    .coerceIn(0f, currentLastIndex.toFloat())
-                                val newIndex = absoluteIndexFloat.roundToInt()
-                                if (newIndex != currentSelectedIndex) {
-                                    currentOnTabSelected(newIndex)
+                    // Press, hold and drag: the bubble lifts under the
+                    // finger wherever it lands, follows it across the
+                    // tabs, and release selects the tab it rests over.
+                    // Nothing is consumed until the finger has clearly
+                    // travelled sideways, so a tap still reaches the
+                    // item's click and a vertical pull cancels the bubble
+                    // instead of trapping the page's scroll.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val step = currentTabStepPx
+                        if (step <= 0f) return@awaitEachGesture
+                        fun targetFor(x: Float): Float =
+                            (x - currentTabWidthPx / 2f)
+                                .coerceIn(0f, currentLastIndex * step)
+                        bubblePressed = true
+                        dragTargetPx = targetFor(down.position.x)
+                        lastHapticTab = (dragTargetPx / step).roundToInt()
+                            .coerceIn(0, currentLastIndex)
+                        var dragging = false
+                        var cancelled = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null) break
+                            if (!change.pressed) {
+                                if (dragging && !cancelled) {
+                                    change.consume()
+                                    val newIndex = (targetFor(change.position.x) / step)
+                                        .roundToInt().coerceIn(0, currentLastIndex)
+                                    if (newIndex != currentSelectedIndex) {
+                                        haptics.play(Haptic.Select)
+                                        currentOnTabSelected(newIndex)
+                                    }
+                                }
+                                break
+                            }
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (!dragging && !cancelled) {
+                                if (abs(dx) > viewConfiguration.touchSlop &&
+                                    abs(dx) >= abs(dy)
+                                ) {
+                                    dragging = true
+                                } else if (abs(dy) > viewConfiguration.touchSlop &&
+                                    abs(dy) > abs(dx)
+                                ) {
+                                    cancelled = true
+                                    bubblePressed = false
+                                    dragTargetPx = Float.NaN
                                 }
                             }
-                            dragOffset = 0f
-                        },
-                        onHorizontalDrag = { _, delta ->
-                            val step = currentTabStepPx
-                            if (step <= 0f) return@detectHorizontalDragGestures
-                            totalDrag += delta
-                            val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                .coerceIn(0f, currentLastIndex.toFloat())
-                            dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
-
-                            val approxTab = absoluteIndexFloat.roundToInt()
-                            if (approxTab != lastHapticTab) {
-                                haptics.play(Haptic.Tick)
-                                lastHapticTab = approxTab
+                            if (dragging && !cancelled) {
+                                change.consume()
+                                dragTargetPx = targetFor(change.position.x)
+                                val approxTab = (dragTargetPx / step).roundToInt()
+                                    .coerceIn(0, currentLastIndex)
+                                if (approxTab != lastHapticTab) {
+                                    haptics.play(Haptic.Tick)
+                                    lastHapticTab = approxTab
+                                }
                             }
-                        },
-                    )
+                        }
+                        bubblePressed = false
+                        dragTargetPx = Float.NaN
+                    }
                 },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -365,7 +440,10 @@ fun FloatingBottomBar(
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
                     tab = tab,
-                    selected = index == selectedIndex,
+                    selected = index == previewIndex,
+                    // The click answers for the tab actually active, not
+                    // the one the bubble is previewing under the finger.
+                    active = index == selectedIndex,
                     glassSpec = glassSpec,
                     // Black on the white selection pill, always.
                     selectedTint = Color.Black,
@@ -383,6 +461,7 @@ fun FloatingBottomBar(
 private fun BottomBarItem(
     tab: BottomTab,
     selected: Boolean,
+    active: Boolean,
     glassSpec: AnimationSpec<Float>,
     onClick: () -> Unit,
     onActiveTabTap: () -> Unit,
@@ -417,7 +496,7 @@ private fun BottomBarItem(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) {
-                if (selected) {
+                if (active) {
                     onActiveTabTap()
                 } else {
                     haptics.play(Haptic.Select)

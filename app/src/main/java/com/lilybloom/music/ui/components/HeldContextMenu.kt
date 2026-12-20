@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -106,6 +107,9 @@ fun <T : Any> HeldContextMenu(
     val shown = requested ?: last ?: return
     val (menuItem, heldItem) = shown
     val open = requested != null
+    // Rows register for press-hold-drag highlight and release-select,
+    // the same registry the ⋮ popover provides.
+    val dragRegistry = remember(menuItem) { MenuDragRegistry() }
 
     val context = LocalContext.current
     val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -247,8 +251,10 @@ fun <T : Any> HeldContextMenu(
                     .padding(vertical = 8.dp),
             ) {
                 // Added onto the plate, on a dark one only: see [IosMenuPopover].
-                Column(Modifier.additiveChrome(dark && !plain)) {
-                    actions(menuItem)
+                CompositionLocalProvider(LocalMenuDragRegistry provides dragRegistry) {
+                    Column(Modifier.additiveChrome(dark && !plain)) {
+                        actions(menuItem)
+                    }
                 }
             }
         },

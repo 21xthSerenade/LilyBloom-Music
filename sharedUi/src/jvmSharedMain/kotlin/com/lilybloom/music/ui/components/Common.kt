@@ -21,6 +21,7 @@ import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.WelcomeMeshPalettes
 import com.lilybloom.music.ui.player.cyclingMeshPalette
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.compositionLocalOf
@@ -654,6 +655,7 @@ private fun SongRowContent(
  * content edge, mirroring the artwork on the left, rather than a whole
  * button's width short of it — and the row's text gets that width back.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RowMoreButton(
     onClick: () -> Unit,
@@ -668,7 +670,10 @@ fun RowMoreButton(
             .size(36.dp)
             .menuAnchor()
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            // A hold opens the same menu under the finger, so it can
+            // slide onto a row and release to pick it; a tap opens it
+            // the plain way. See MenuAnchor's drag session.
+            .combinedClickable(onClick = onClick, onLongClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

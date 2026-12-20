@@ -42,7 +42,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -1234,11 +1236,14 @@ private fun sliderInk(): SliderInk? =
  *
  * [showDisc] controls the optional disc and rim without changing the hit target.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CircleGlyph(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    /** A hold that does the same as the tap, for the ⋯ menu's drag-select. */
+    onLongClick: (() -> Unit)? = null,
     active: Boolean = false,
     haptic: Haptic = Haptic.Tap,
     modifier: Modifier = Modifier,
@@ -1255,13 +1260,20 @@ internal fun CircleGlyph(
         modifier = modifier
             .size(34.dp)
             .clip(CircleShape)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) {
-                haptics.play(haptic)
-                onClick()
-            },
+                onClick = {
+                    haptics.play(haptic)
+                    onClick()
+                },
+                onLongClick = onLongClick?.let { longClick ->
+                    {
+                        haptics.play(haptic)
+                        longClick()
+                    }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (showDisc) {

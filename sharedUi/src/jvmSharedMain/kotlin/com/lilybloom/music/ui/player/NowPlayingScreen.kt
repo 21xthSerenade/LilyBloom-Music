@@ -5128,6 +5128,13 @@ fun NowPlayingScreen(
                                     } else {
                                         Haptic.Tap
                                     },
+                                    onLongClick = if (!showRevertCue &&
+                                        !lyricsShareGlyphVisible
+                                    ) {
+                                        onOpenMenu
+                                    } else {
+                                        null
+                                    },
                                     modifier = Modifier.size(34.dp).menuAnchor(),
                                     showDisc = true,
                                     iconSize = 22.dp,

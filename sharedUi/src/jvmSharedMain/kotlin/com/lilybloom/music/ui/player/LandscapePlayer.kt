@@ -529,6 +529,7 @@ internal fun LandscapeCredits(
                 icon = if (showRevertCue) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.MoreHoriz,
                 contentDescription = stringResource(Res.string.more),
                 onClick = onOpenMenu,
+                onLongClick = if (showRevertCue) null else onOpenMenu,
                 modifier = Modifier.menuAnchor(),
                 showDisc = false,
                 iconSize = iconSize,

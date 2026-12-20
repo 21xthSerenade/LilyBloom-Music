@@ -22,8 +22,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,20 +72,31 @@ fun LiquidBubbleSlider(
     val dragged by interactionSource.collectIsDraggedAsState()
     val held = (pressed || dragged) && enabled
     // One spring for thumb and bubble, so they grow as one drop of glass.
-    val grow by animateFloatAsState(
+    // Held as a State and read only inside graphicsLayer and the track's
+    // draw phase below, so the spring's frames invalidate the layer and
+    // the canvas alone instead of recomposing the thumb, bubble and label
+    // sixty times a second while it grows.
+    val growState: State<Float> = animateFloatAsState(
         targetValue = if (held) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
         label = "bubbleGrow",
     )
-    val label = bubbleLabel ?: run {
-        val span = valueRange.endInclusive - valueRange.start
-        val percent = if (span > 0f) {
-            ((value - valueRange.start) / span * 100f).roundToInt().coerceIn(0, 100)
-        } else {
-            0
+    // Quantised to whole percent through derivedStateOf: a drag fires far
+    // more values than the bubble can spell differently, and only a new
+    // spelling recomposes the bubble's text.
+    val currentValue by rememberUpdatedState(value)
+    val derivedLabel by remember(valueRange) {
+        derivedStateOf {
+            val span = valueRange.endInclusive - valueRange.start
+            val percent = if (span > 0f) {
+                ((currentValue - valueRange.start) / span * 100f).roundToInt().coerceIn(0, 100)
+            } else {
+                0
+            }
+            "$percent%"
         }
-        "$percent%"
     }
+    val label = bubbleLabel ?: derivedLabel
     Slider(
         value = value,
         onValueChange = onValueChange,
@@ -104,6 +118,7 @@ fun LiquidBubbleSlider(
                     modifier = Modifier
                         .offset(y = (-48).dp)
                         .graphicsLayer {
+                            val grow = growState.value
                             val scale = 0.55f + 0.45f * grow
                             scaleX = scale
                             scaleY = scale
@@ -136,13 +151,19 @@ fun LiquidBubbleSlider(
                     modifier = Modifier
                         .size(28.dp)
                         .graphicsLayer {
+                            val grow = growState.value
                             val scale = 1f + 0.38f * grow
                             scaleX = scale
                             scaleY = scale
+                            alpha = 1f - 0.18f * grow
                         }
-                        .shadow(3.dp + 5.dp * grow, CircleShape)
+                        // Fixed elevation: animating it recomposed the
+                        // thumb every spring frame for a shadow nobody
+                        // can measure mid-grow; the layer scale above
+                        // carries the growth.
+                        .shadow(6.dp, CircleShape)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 1f - 0.18f * grow))
+                        .background(Color.White)
                         .border(
                             width = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant,
@@ -152,18 +173,21 @@ fun LiquidBubbleSlider(
             }
         },
         track = { state ->
-            val range = state.valueRange
-            val fraction = if (range.endInclusive > range.start) {
-                ((state.value - range.start) / (range.endInclusive - range.start))
-                    .coerceIn(0f, 1f)
-            } else {
-                0f
-            }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(28.dp),
             ) {
+                // Read in the draw phase: a value tick or a grow frame
+                // redraws this canvas and nothing above it.
+                val range = state.valueRange
+                val fraction = if (range.endInclusive > range.start) {
+                    ((state.value - range.start) / (range.endInclusive - range.start))
+                        .coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                val grow = growState.value
                 // The thumb centre travels inset by its radius; the track
                 // is drawn on that same travel so its filled end always
                 // meets the thumb's centre. The track thickens a little

@@ -1,12 +1,15 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** One tab of a [StudioPillTabs] bar: its value, short label and glyph. */
@@ -81,7 +88,12 @@ fun <T> StudioPillTabs(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentTabs by rememberUpdatedState(tabs)
 
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    // The same liquid bubble as the Home bar: pressing lifts the white
+    // pill under the finger, dragging carries it across the studio tabs
+    // with the nearest lit, release settles on that tab. NaN while no
+    // finger is down; a plain tap still lands through the tab's click.
+    var dragTargetPx by remember { mutableFloatStateOf(Float.NaN) }
+    var bubblePressed by remember { mutableStateOf(false) }
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     val gapPx = with(density) { 6.dp.toPx() }
     val n = tabs.size
@@ -96,23 +108,47 @@ fun <T> StudioPillTabs(
         0f
     }
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
+    val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
 
-    val pillTargetPx = if (tabStepPx > 0f) selectedIndex * tabStepPx + dragOffset else 0f
-    val animatedPillOffset by animateFloatAsState(
-        targetValue = pillTargetPx,
-        animationSpec = GlassSpring,
-        label = "studioPillOffset",
+    // Travel on an Animatable fed by snapshotFlow: per-move drag targets
+    // retarget the spring without recomposing the bar, and the offset is
+    // read only inside the pill's graphicsLayer.
+    val pillOffset = remember { Animatable(0f) }
+    var pillPlaced by remember { mutableStateOf(false) }
+    LaunchedEffect(tabStepPx, selectedIndex) {
+        if (tabStepPx <= 0f) return@LaunchedEffect
+        if (!pillPlaced) {
+            pillOffset.snapTo(selectedIndex * tabStepPx)
+            pillPlaced = true
+        }
+        // Each new target cancels the run before it: collecting the
+        // animation inline would queue targets behind a spring that is
+        // already travelling somewhere the finger has left.
+        var travel: kotlinx.coroutines.Job? = null
+        snapshotFlow { dragTargetPx }.collect { target ->
+            val destination = if (target.isNaN()) selectedIndex * tabStepPx else target
+            travel?.cancel()
+            travel = launch { pillOffset.animateTo(destination, GlassSpring) }
+        }
+    }
+    val previewIndex by remember {
+        derivedStateOf {
+            val target = dragTargetPx
+            val step = currentTabStepPx
+            if (target.isNaN() || step <= 0f) {
+                currentSelectedIndex
+            } else {
+                (target / step).roundToInt().coerceIn(0, currentTabs.lastIndex)
+            }
+        }
+    }
+    val bubbleGrow: State<Float> = animateFloatAsState(
+        targetValue = if (bubblePressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "studioBubbleGrow",
     )
-    val lag = if (tabStepPx > 0f) {
-        (abs(pillTargetPx - animatedPillOffset) / tabStepPx).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
-    LaunchedEffect(selectedIndex) {
-        dragOffset = 0f
-        lastHapticTab = selectedIndex
-    }
+    LaunchedEffect(selectedIndex) { lastHapticTab = selectedIndex }
 
     Box(
         modifier = modifier
@@ -133,9 +169,22 @@ fun <T> StudioPillTabs(
                     .width(with(density) { tabWidthPx.toDp() })
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
-                        translationX = animatedPillOffset
-                        scaleX = 1f + lag * STRETCH
-                        scaleY = 1f - lag * STRETCH * SQUASH
+                        val offset = pillOffset.value
+                        translationX = offset
+                        val target = dragTargetPx
+                        val destination = if (target.isNaN()) {
+                            currentSelectedIndex * tabStepPx
+                        } else {
+                            target
+                        }
+                        val lag = if (tabStepPx > 0f) {
+                            (abs(destination - offset) / tabStepPx).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        val grow = bubbleGrow.value
+                        scaleX = 1f + lag * STRETCH + grow * 0.05f
+                        scaleY = 1f - lag * STRETCH * SQUASH + grow * 0.12f
                     }
                     .clip(pillShape)
                     .background(Color.White)
@@ -151,51 +200,74 @@ fun <T> StudioPillTabs(
                 .fillMaxWidth()
                 .onSizeChanged { rowSize = it }
                 .pointerInput(Unit) {
-                    var totalDrag = 0f
-                    var dragStartIndex = currentSelectedIndex
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            totalDrag = 0f
-                            dragStartIndex = currentSelectedIndex
-                        },
-                        onDragCancel = { dragOffset = 0f },
-                        onDragEnd = {
-                            val step = currentTabStepPx
-                            if (step > 0f) {
-                                val absoluteIndexFloat =
-                                    (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, currentTabs.lastIndex.toFloat())
-                                val newIndex = absoluteIndexFloat.roundToInt()
-                                if (newIndex != currentSelectedIndex) {
-                                    currentTabs.getOrNull(newIndex)?.let {
-                                        currentOnSelect(it.value)
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val step = currentTabStepPx
+                        if (step <= 0f) return@awaitEachGesture
+                        fun targetFor(x: Float): Float =
+                            (x - currentTabWidthPx / 2f)
+                                .coerceIn(0f, currentTabs.lastIndex * step)
+                        bubblePressed = true
+                        dragTargetPx = targetFor(down.position.x)
+                        lastHapticTab = (dragTargetPx / step).roundToInt()
+                            .coerceIn(0, currentTabs.lastIndex)
+                        var dragging = false
+                        var cancelled = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null) break
+                            if (!change.pressed) {
+                                if (dragging && !cancelled) {
+                                    change.consume()
+                                    val newIndex = (targetFor(change.position.x) / step)
+                                        .roundToInt()
+                                        .coerceIn(0, currentTabs.lastIndex)
+                                    if (newIndex != currentSelectedIndex) {
+                                        haptics.play(Haptic.Select)
+                                        currentTabs.getOrNull(newIndex)?.let {
+                                            currentOnSelect(it.value)
+                                        }
                                     }
                                 }
+                                break
                             }
-                            dragOffset = 0f
-                        },
-                        onHorizontalDrag = { _, delta ->
-                            val step = currentTabStepPx
-                            if (step <= 0f) return@detectHorizontalDragGestures
-                            totalDrag += delta
-                            val absoluteIndexFloat =
-                                (dragStartIndex + totalDrag / step)
-                                    .coerceIn(0f, currentTabs.lastIndex.toFloat())
-                            dragOffset =
-                                absoluteIndexFloat * step - currentSelectedIndex * step
-                            val approxTab = absoluteIndexFloat.roundToInt()
-                            if (approxTab != lastHapticTab) {
-                                haptics.play(Haptic.Tick)
-                                lastHapticTab = approxTab
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (!dragging && !cancelled) {
+                                if (abs(dx) > viewConfiguration.touchSlop &&
+                                    abs(dx) >= abs(dy)
+                                ) {
+                                    dragging = true
+                                } else if (abs(dy) > viewConfiguration.touchSlop &&
+                                    abs(dy) > abs(dx)
+                                ) {
+                                    cancelled = true
+                                    bubblePressed = false
+                                    dragTargetPx = Float.NaN
+                                }
                             }
-                        },
-                    )
+                            if (dragging && !cancelled) {
+                                change.consume()
+                                dragTargetPx = targetFor(change.position.x)
+                                val approxTab = (dragTargetPx / step).roundToInt()
+                                    .coerceIn(0, currentTabs.lastIndex)
+                                if (approxTab != lastHapticTab) {
+                                    haptics.play(Haptic.Tick)
+                                    lastHapticTab = approxTab
+                                }
+                            }
+                        }
+                        bubblePressed = false
+                        dragTargetPx = Float.NaN
+                    }
                 },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
-                val isSelected = index == selectedIndex
+                val isSelected = index == previewIndex
                 val scale by animateFloatAsState(
                     targetValue = if (isSelected) 1.08f else 1f,
                     animationSpec = GlassSpring,
@@ -220,7 +292,7 @@ fun <T> StudioPillTabs(
                             indication = null,
                             role = Role.Tab,
                         ) {
-                            if (!isSelected) haptics.play(Haptic.Select)
+                            if (index != selectedIndex) haptics.play(Haptic.Select)
                             onSelect(tab.value)
                         }
                         .padding(vertical = TAB_VERTICAL_PADDING),

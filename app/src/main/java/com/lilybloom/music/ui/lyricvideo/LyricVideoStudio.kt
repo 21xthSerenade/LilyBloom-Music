@@ -2,6 +2,8 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -18,8 +20,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +47,9 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +72,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -78,11 +89,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.coerceAtLeast
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.components.StudioPillTab
 import com.lilybloom.music.ui.components.StudioPillTabs
+import com.lilybloom.music.ui.components.TopBarContentHeight
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
@@ -102,7 +115,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The studio's tabs, in the order they are worked through. */
-private enum class LyricVideoTab { LYRICS, CARD_STYLE, BACKGROUND, EFFECTS, EXPORT }
+private enum class LyricVideoTab { LYRICS, CARD_STYLE, BACKGROUND, EFFECTS }
 
 /**
  * The chosen state: white with near-black type in both themes, outlined so
@@ -116,10 +129,12 @@ private val StudioSelectedForeground = Color(0xFF111114)
  * The lyric video studio itself: the picked lines, staged four ways,
  * rendered as a short video of the song segment with the words lighting
  * word by word. A full-screen page in the poster studio's shape — the live
- * preview stays put at the top, the ratio sits under it, and the choices
- * are tabbed below (lyrics, card style, background, effects, export) with
- * Save and Share pinned at the foot, so no choice is a long scroll away
- * from the frame it changes.
+ * preview stays put at the top with its top edge level with the back
+ * button, the ratio sits under it, and the choices are tabbed below
+ * (lyrics, card style, background, effects). Export lives behind the
+ * check at the top right, in a bottom sheet carrying the quality,
+ * duration and frame rate with Save and Share, exactly as the poster
+ * studio finishes.
  *
  * Rendering reuses the share video's exporter, audio cut and all, at
  * whatever quality was picked; there is no device or plan gate on any of
@@ -131,6 +146,7 @@ private val StudioSelectedForeground = Color(0xFF111114)
  * honestly cannot), which is what dismisses the loading popup the route
  * opened with; later option changes repaint in place without it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LyricVideoStudio(
     request: LyricsShareRequest,
@@ -153,6 +169,12 @@ internal fun LyricVideoStudio(
     autoPlayAudio: Boolean = true,
     coverPreloaded: Boolean = false,
     onFirstFrameReady: () -> Unit = {},
+    /**
+     * The shell's padding on the full-screen route, so the preview can
+     * lift level with the back button the way the poster studio's does.
+     * Zero in the player sheet, whose own title row already sits above.
+     */
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,6 +205,10 @@ internal fun LyricVideoStudio(
         )
     }
     var tab by remember(request) { mutableStateOf(LyricVideoTab.LYRICS) }
+    // The export choices and Save/Share live behind the check at the top
+    // right, in a bottom sheet, so the setup below the preview is only
+    // editing — the poster studio's finishing shape.
+    var exportSheetOpen by remember(request) { mutableStateOf(false) }
     // The passage at the length asked for: trimmed, held, or as sung. The
     // preview, the painter's progress and the exporter all run on this
     // one timeline, so the length shown is the length rendered.
@@ -345,7 +371,25 @@ internal fun LyricVideoStudio(
     val setupScroll = rememberScrollState()
     val configuration = LocalConfiguration.current
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(
+                start = contentPadding.calculateStartPadding(
+                    LocalLayoutDirection.current,
+                ),
+                end = contentPadding.calculateEndPadding(
+                    LocalLayoutDirection.current,
+                ),
+                // The preview's top edge stands level with the back
+                // button, as in the poster studio: the shell reserves
+                // the whole top bar above, and lifting by its content
+                // height puts the frame's top on the button's top.
+                top = (contentPadding.calculateTopPadding() - TopBarContentHeight)
+                    .coerceAtLeast(0.dp),
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
+    ) {
     Column(Modifier.fillMaxSize()) {
         StickyPreviewFrame(
             scrollState = setupScroll,
@@ -691,7 +735,101 @@ internal fun LyricVideoStudio(
                     }
                 }
 
-                LyricVideoTab.EXPORT -> {
+            }
+            Spacer(Modifier.height(120.dp))
+        }
+
+    }
+        // The check at the top right, level with the back button: it
+        // opens the export sheet, the studio's one finishing action.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 18.dp)
+                .size(44.dp)
+                .shadow(10.dp, CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(StudioSelectedBackground)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = CircleShape,
+                )
+                .clickable(role = Role.Button) {
+                    haptics.play(Haptic.Tap)
+                    exportSheetOpen = true
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = stringResource(R.string.poster_export_options),
+                tint = StudioSelectedForeground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        // The tabs as a floating pill, in the Home pill's shape and the
+        // poster studio's: Lirik, Kartu, Latar, Efek. Export is the
+        // check at the top right, not a tab.
+        StudioPillTabs(
+            tabs = listOf(
+                StudioPillTab(
+                    LyricVideoTab.LYRICS,
+                    stringResource(R.string.lyric_video_tab_lyrics),
+                    Icons.Rounded.MusicNote,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.CARD_STYLE,
+                    stringResource(R.string.poster_pill_cards),
+                    Icons.Rounded.Style,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.BACKGROUND,
+                    stringResource(R.string.poster_pill_backdrop),
+                    Icons.Rounded.Wallpaper,
+                ),
+                StudioPillTab(
+                    LyricVideoTab.EFFECTS,
+                    stringResource(R.string.poster_pill_effects),
+                    Icons.Rounded.AutoAwesome,
+                ),
+            ),
+            selected = tab,
+            onSelect = {
+                haptics.play(Haptic.Tap)
+                tab = it
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 19.dp)
+                .padding(bottom = 10.dp),
+        )
+    }
+    if (exportSheetOpen) {
+        // The elegant sheet, the poster studio's own: rounded top, the
+        // app's surface, every export choice (quality, duration, frame
+        // rate) and Save and Share with their progress and cancel.
+        ModalBottomSheet(
+            onDismissRequest = { exportSheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.lyric_video_tab_export),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                     SectionLabel(stringResource(R.string.lyric_video_quality))
                     SegmentedControl(
                         options = LyricVideoQuality.entries.map { it.label },
@@ -780,18 +918,6 @@ internal fun LyricVideoStudio(
                             saved = false
                         },
                     )
-                }
-            }
-            Spacer(Modifier.height(96.dp))
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
             if (failed) {
                 Text(
                     text = stringResource(R.string.lyric_video_failed),
@@ -914,50 +1040,8 @@ internal fun LyricVideoStudio(
                     },
                 )
             }
+            }
         }
-    }
-        // The tabs as a floating pill, in the Home pill's shape and the
-        // poster studio's: Lirik, Kartu, Latar, Efek, Ekspor. It floats
-        // over the setup's foot, above the pinned save and share row.
-        StudioPillTabs(
-            tabs = listOf(
-                StudioPillTab(
-                    LyricVideoTab.LYRICS,
-                    stringResource(R.string.lyric_video_tab_lyrics),
-                    Icons.Rounded.MusicNote,
-                ),
-                StudioPillTab(
-                    LyricVideoTab.CARD_STYLE,
-                    stringResource(R.string.poster_pill_cards),
-                    Icons.Rounded.Style,
-                ),
-                StudioPillTab(
-                    LyricVideoTab.BACKGROUND,
-                    stringResource(R.string.poster_pill_backdrop),
-                    Icons.Rounded.Wallpaper,
-                ),
-                StudioPillTab(
-                    LyricVideoTab.EFFECTS,
-                    stringResource(R.string.poster_pill_effects),
-                    Icons.Rounded.AutoAwesome,
-                ),
-                StudioPillTab(
-                    LyricVideoTab.EXPORT,
-                    stringResource(R.string.lyric_video_tab_export),
-                    Icons.Rounded.IosShare,
-                ),
-            ),
-            selected = tab,
-            onSelect = {
-                haptics.play(Haptic.Tap)
-                tab = it
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 19.dp)
-                .padding(bottom = 92.dp),
-        )
     }
 }
 
@@ -979,7 +1063,7 @@ private fun StickyPreviewFrame(
     content: @Composable (Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
-    val availableWidthDp = (screenWidthDp - 32).coerceAtLeast(1).toFloat()
+    val availableWidthDp = (screenWidthDp - 36).coerceAtLeast(1).toFloat()
     val heightByWidthDp = availableWidthDp * ratio.heightParts / ratio.widthParts
     val expandedHeightDp = minOf(screenHeightDp * 0.48f, heightByWidthDp)
     val collapsedHeightDp = minOf(screenHeightDp * 0.24f, heightByWidthDp)
@@ -996,11 +1080,7 @@ private fun StickyPreviewFrame(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = (6f * (1f - shrinkFraction)).dp,
-            ),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         content(
@@ -1605,18 +1685,20 @@ private fun <T> StylePickerRow(
                 )
                 choices.forEachIndexed { index, choice ->
                     val isSelected = index == selectedIndex
+                    val rowBackground by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            StudioSelectedBackground
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
+                        animationSpec = tween(220),
+                        label = "stylePickerRowBackground",
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (isSelected) {
-                                    StudioSelectedBackground
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                        .copy(alpha = 0.55f)
-                                },
-                            )
+                            .background(rowBackground)
                             .border(
                                 width = 1.dp,
                                 color = if (isSelected) {
@@ -1678,16 +1760,28 @@ private fun ChipRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) ->
     ) {
         labels.forEachIndexed { index, label ->
             val isSelected = index == selectedIndex
+            val chipBackground by animateColorAsState(
+                targetValue = if (isSelected) {
+                    StudioSelectedBackground
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                },
+                animationSpec = tween(220),
+                label = "lyricChipBackground",
+            )
+            val chipForeground by animateColorAsState(
+                targetValue = if (isSelected) {
+                    StudioSelectedForeground
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(220),
+                label = "lyricChipForeground",
+            )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(
-                        if (isSelected) {
-                            StudioSelectedBackground
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                        },
-                    )
+                    .background(chipBackground)
                     .border(
                         width = 1.dp,
                         color = if (isSelected) {
@@ -1704,11 +1798,7 @@ private fun ChipRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) ->
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) {
-                        StudioSelectedForeground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = chipForeground,
                 )
             }
         }
