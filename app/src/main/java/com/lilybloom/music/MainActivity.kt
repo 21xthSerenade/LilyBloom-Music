@@ -3559,52 +3559,32 @@ private fun LilyBloomApp(
                                 onOpenSpotify = { navigator.push(AppRoute.Spotify) },
                                 contentPadding = listPadding,
                             )
-                        } else if (pageRoute == AppRoute.Sources) {
-                            SourcesScreen(
-                                contentPadding = listPadding,
-                                onEditSource = { editingSource = it },
-                                onChooseSourceQuality = { choosingSourceQuality = it },
-                                onEditSourceProxy = { editingSourceProxy = it },
-                                onEditWebDav = { showWebDavEditor = true },
-                                onEditSmb = { showSmbEditor = true },
-                                onConfirmJioSaavn = { confirmJioSaavn = true },
-                            )
-                        } else if (pageRoute == AppRoute.Downloads) {
-                            DownloadManagerPage(
-                                onCleared = { navigator.pop() },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute == AppRoute.WearOs) {
-                            WearOsScreen(contentPadding = listPadding)
-                        } else if (pageRoute == AppRoute.DriveBackup) {
-                            DriveBackupScreen(
-                                contentPadding = listPadding,
-                                onOpenDevices = { navigator.push(AppRoute.DriveDevices) },
-                                onConfirmDisconnect = { driveAlerts.disconnect = true },
-                                onConfirmRemove = { driveAlerts.remove = it },
-                                onRename = { driveAlerts.renaming = it },
-                            )
-                        } else if (pageRoute == AppRoute.DriveDevices) {
-                            DriveDevicesScreen(
-                                contentPadding = listPadding,
-                                onConfirmRestore = { driveAlerts.restore = it },
-                                onDone = { navigator.pop() },
-                            )
-                        } else if (pageRoute == AppRoute.ListenTogether) {
-                            ListenTogetherScreen(
+                        } else if (
+                            pageRoute == AppRoute.Sources || pageRoute == AppRoute.Downloads ||
+                            pageRoute == AppRoute.WearOs || pageRoute == AppRoute.DriveBackup ||
+                            pageRoute == AppRoute.DriveDevices ||
+                            pageRoute == AppRoute.ListenTogether
+                        ) {
+                            ServiceRoutesPage(
+                                pageRoute = pageRoute,
+                                navigator = navigator,
                                 signedIn = signedIn,
-                                inviteCode = activeJamInviteCode,
-                                inviteServer = activeJamInviteServer,
+                                activeJamInviteCode = activeJamInviteCode,
+                                activeJamInviteServer = activeJamInviteServer,
+                                driveAlerts = driveAlerts,
+                                contentPadding = listPadding,
+                                onEditingSource = { editingSource = it },
+                                onChoosingSourceQuality = { choosingSourceQuality = it },
+                                onEditingSourceProxy = { editingSourceProxy = it },
+                                onShowWebDavEditor = { showWebDavEditor = true },
+                                onShowSmbEditor = { showSmbEditor = true },
+                                onConfirmJioSaavn = { confirmJioSaavn = true },
                                 onInviteHandled = {
                                     activeJamInviteCode = null
                                     activeJamInviteServer = null
                                 },
-                                onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionMode.SIGN_IN
-                                },
-                                contentPadding = listPadding,
-                                onEditServer = { editingPartyServer = true },
+                                onWebSessionChange = { webSession = it },
+                                onEditingPartyServer = { editingPartyServer = true },
                             )
                         } else if (
                             pageRoute is AppRoute.Poster || pageRoute is AppRoute.LyricVideo ||
@@ -6356,6 +6336,78 @@ private fun LilyBloomApp(
 }
 
 
+
+
+/**
+ * Sources, downloads, Wear OS, Drive backup and Listen Together
+ * routes. Its own composable rather than inline in [LilyBloomApp],
+ * which sits at the JVM 64 KB method-size limit.
+ */
+@Composable
+private fun ServiceRoutesPage(
+    pageRoute: AppRoute,
+    navigator: AppNavigator,
+    signedIn: Boolean,
+    activeJamInviteCode: String?,
+    activeJamInviteServer: String?,
+    driveAlerts: DriveBackupAlerts,
+    contentPadding: PaddingValues,
+    onEditingSource: (SourceConfig?) -> Unit,
+    onChoosingSourceQuality: (SourceConfig?) -> Unit,
+    onEditingSourceProxy: (SourceConfig?) -> Unit,
+    onShowWebDavEditor: () -> Unit,
+    onShowSmbEditor: () -> Unit,
+    onConfirmJioSaavn: () -> Unit,
+    onInviteHandled: () -> Unit,
+    onWebSessionChange: (WebSessionMode?) -> Unit,
+    onEditingPartyServer: () -> Unit,
+) {
+    } else if (pageRoute == AppRoute.Sources) {
+        SourcesScreen(
+            contentPadding = contentPadding,
+            onEditSource = onEditingSource,
+            onChooseSourceQuality = onChoosingSourceQuality,
+            onEditSourceProxy = onEditingSourceProxy,
+            onEditWebDav = onShowWebDavEditor,
+            onEditSmb = onShowSmbEditor,
+            onConfirmJioSaavn = onConfirmJioSaavn,
+        )
+    } else if (pageRoute == AppRoute.Downloads) {
+        DownloadManagerPage(
+            onCleared = { navigator.pop() },
+            contentPadding = contentPadding,
+        )
+    } else if (pageRoute == AppRoute.WearOs) {
+        WearOsScreen(contentPadding = contentPadding)
+    } else if (pageRoute == AppRoute.DriveBackup) {
+        DriveBackupScreen(
+            contentPadding = contentPadding,
+            onOpenDevices = { navigator.push(AppRoute.DriveDevices) },
+            onConfirmDisconnect = { driveAlerts.disconnect = true },
+            onConfirmRemove = { driveAlerts.remove = it },
+            onRename = { driveAlerts.renaming = it },
+        )
+    } else if (pageRoute == AppRoute.DriveDevices) {
+        DriveDevicesScreen(
+            contentPadding = contentPadding,
+            onConfirmRestore = { driveAlerts.restore = it },
+            onDone = { navigator.pop() },
+        )
+    } else if (pageRoute == AppRoute.ListenTogether) {
+        ListenTogetherScreen(
+            signedIn = signedIn,
+            inviteCode = activeJamInviteCode,
+            inviteServer = activeJamInviteServer,
+            onInviteHandled = onInviteHandled,
+            onSignIn = {
+                navigator.clear()
+                onWebSessionChange(WebSessionMode.SIGN_IN)
+            },
+            contentPadding = contentPadding,
+            onEditServer = onEditingPartyServer,
+        )
+    }
+}
 
 /**
  * Poster, lyric-video, equalizer and settings-choice routes. Its own
