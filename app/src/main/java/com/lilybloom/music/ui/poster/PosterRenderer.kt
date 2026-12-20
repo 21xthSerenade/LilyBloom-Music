@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -78,7 +80,36 @@ internal class PosterRenderer(
     private var paletteReady = false
 
     private var blurredArtwork: Bitmap? = null
-    private var blurredArtworkAmount: Float = -1f
+    private var blurredArtworkFor: Bitmap? = null
+    private var blurredArtworkSmallSide: Int = -1
+    private var blurredArtworkOutW: Int = -1
+    private var blurredArtworkOutH: Int = -1
+    // One card's finished drawing, reused while only its bob, sway and
+    // place in the frame change: redrawing every card's gradients, sleeve
+    // shader, sheen clip and type sixty times a second was the preview's
+    // main cost on a weak phone. The shadow and the 3D projection are
+    // drawn outside this cache exactly as before, so a turned card keeps
+    // its approved shape; only the card's own face is held. Bounded, and
+    // an evicted bitmap is left for the collector rather than recycled,
+    // because an export may still be drawing it on another thread.
+    private val cardCache = LinkedHashMap<String, Bitmap>(16, 0.75f, true)
+    // The watermark pill at one frame size, and the person scaled to the
+    // height they are actually drawn at: both were rebuilt or resampled
+    // from full resolution on every preview frame.
+    private var watermarkCache: Bitmap? = null
+    private var watermarkCacheW: Int = -1
+    private var watermarkCacheH: Int = -1
+    private var personScaled: Bitmap? = null
+    private var personScaledFor: Bitmap? = null
+    private var personScaledHeight: Int = -1
+    // Seeded effect layouts, rolled once per design instead of re-rolled
+    // from a fresh Random on every frame.
+    private var sparkleSeed: Long = Long.MIN_VALUE
+    private var sparkles: List<Sparkle> = emptyList()
+    private var bokehSeed: Long = Long.MIN_VALUE
+    private var bokeh: List<BokehLight> = emptyList()
+    private var vignettePaint: Paint? = null
+    private var vignetteKey: List<Any?>? = null
     private var blurredBackdrop: Bitmap? = null
     private var blurredBackdropFor: Bitmap? = null
     private var blurredBackdropAmount: Float = -1f
@@ -124,6 +155,7 @@ internal class PosterRenderer(
         hsl[2] = hsl[2].coerceIn(0.62f, 0.78f)
         accent = ColorUtils.HSLToColor(hsl)
         blurredArtwork = null
+        blurredArtworkFor = null
         backgroundCache = null
         backgroundCacheKey = null
     }
@@ -173,7 +205,7 @@ internal class PosterRenderer(
         val design = scene.design
         val key = listOf<Any?>(
             width, height, design.background, design.customColor, design.customGradient,
-            design.customGradientAngle, design.backgroundBlur, design.backgroundBrightness,
+            design.customGradientAngle, quantisedBlur(design.backgroundBlur),
             design.hueShift, scene.backdrop, paletteLead,
             if (scene.backdropIsOriginalPhoto) scene.personSize else 1f,
             if (scene.backdropIsOriginalPhoto) scene.personShift else 0f,
@@ -188,7 +220,20 @@ internal class PosterRenderer(
             backgroundCacheKey = key
         }
         canvas.drawBitmap(cached, 0f, 0f, null)
+        // Brightness rides outside the cached background: it is one wash
+        // of colour, and keeping it in the key redrew the whole ground,
+        // photo cover and blur included, on every tick of its slider.
+        drawBrightness(canvas, width.toFloat(), height.toFloat())
     }
+
+    /**
+     * The blur slider in fortieths. A drag fires far more values than the
+     * eye can tell apart, and each distinct one used to re-blur the
+     * backdrop and redraw the background; the settled value lands within
+     * half a step of where the finger left it.
+     */
+    private fun quantisedBlur(amount: Float): Float =
+        (amount.coerceIn(0f, 1f) * 40f).roundToInt() / 40f
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
         val backdrop = scene.backdrop
@@ -218,7 +263,6 @@ internal class PosterRenderer(
                 )
             }
             canvas.drawRect(0f, h * 0.62f, w, h, paint)
-            drawBrightness(canvas, w, h)
             return
         }
         when (scene.design.background) {
@@ -249,19 +293,6 @@ internal class PosterRenderer(
                 }
                 paint.shader = null
                 canvas.drawColor(0x38000000)
-            }
-            PosterBackground.BLURRED_ARTWORK -> {
-                if (blurredArtworkAmount != scene.design.backgroundBlur) {
-                    blurredArtwork = null
-                    blurredArtworkAmount = scene.design.backgroundBlur
-                }
-                val blurred = blurredArtwork ?: makeBlurredArtwork()?.also { blurredArtwork = it }
-                if (blurred != null) {
-                    drawCover(canvas, blurred, w, h)
-                    canvas.drawColor(0x66000000)
-                } else {
-                    canvas.drawColor(dim(palette[0], 0.55f))
-                }
             }
             PosterBackground.AURORA -> {
                 canvas.drawColor(dim(palette[0], 0.30f))
@@ -378,8 +409,145 @@ internal class PosterRenderer(
                     canvas.drawColor(base)
                 }
             }
+            PosterBackground.BLURRED_ARTWORK,
+            PosterBackground.SHARP_ARTWORK,
+            PosterBackground.MONO_ARTWORK -> drawArtworkBackground(canvas, w, h)
         }
-        drawBrightness(canvas, w, h)
+    }
+
+    /**
+     * The lead sleeve across the whole frame, centre cropped: blurred
+     * smooth, sharp as photographed, or sharp in black and white. All
+     * three start from the same high resolution sleeve the cards draw,
+     * never from a thumbnail, and the same drawing backs the preview and
+     * every export, so the ground cannot change quality between screen
+     * and file. The blur slider still applies over the sharp grounds
+     * when the user asks for it; at rest they are sharp. A wash and a
+     * foot gradient settle the sleeve under the cards and watermark,
+     * deeper under the blurred ground as it has always been. With no
+     * sleeve loaded yet the palette ground stands in, and the real
+     * sleeve replaces it the moment it lands.
+     */
+    private fun drawArtworkBackground(canvas: Canvas, w: Float, h: Float) {
+        val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
+        if (lead == null) {
+            canvas.drawColor(dim(palette[0], 0.55f))
+            return
+        }
+        val background = scene.design.background
+        val amount = quantisedBlur(scene.design.backgroundBlur)
+        val blurredGround = background == PosterBackground.BLURRED_ARTWORK
+        val source: Bitmap
+        val filter: ColorMatrixColorFilter?
+        if (blurredGround || amount > 0.01f) {
+            // The blurred ground is blurred even at rest, deepening with
+            // the slider; the sharp grounds only blur as far as the
+            // slider is pushed. Either way the small side the sleeve is
+            // taken down to is what sets the softness.
+            val smallSide = if (blurredGround) {
+                (44f - amount * 34f).roundToInt().coerceAtLeast(10)
+            } else {
+                (180f - amount * 170f).roundToInt().coerceAtLeast(10)
+            }
+            source = blurredArtworkBitmap(lead, w, h, smallSide)
+            filter = when {
+                background == PosterBackground.MONO_ARTWORK ->
+                    ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+                // Blurred colour goes grey at the edges; a little
+                // saturation back keeps the sleeve's own mood.
+                else -> ColorMatrixColorFilter(
+                    ColorMatrix().apply { setSaturation(1.18f) },
+                )
+            }
+        } else {
+            source = lead
+            filter = if (background == PosterBackground.MONO_ARTWORK) {
+                ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            } else {
+                null
+            }
+        }
+        drawCover(canvas, source, w, h, colorFilter = filter)
+        canvas.drawColor(if (blurredGround) 0x66000000 else 0x40000000)
+        val foot = Paint().apply {
+            shader = LinearGradient(
+                0f, h * 0.62f, 0f, h,
+                intArrayOf(0x00000000, 0x59000000),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, h * 0.62f, w, h, foot)
+    }
+
+    /**
+     * [lead] centre cropped to the frame and blurred smooth: taken down
+     * to [smallSide] across in halving steps, then brought back up in
+     * doubling steps, every step filtered. The old path shrank the
+     * sleeve to a dozen pixels in one jump and stretched that straight
+     * over the frame, which banded and broke into blocks; stepping the
+     * scale keeps each resample inside what bilinear filtering does
+     * cleanly, so the result is a smooth fall of colour at full colour
+     * depth. Held at up to 960px on the long side, past which a blur
+     * holds no more detail to show, and cached against the sleeve, the
+     * softness and the frame shape, so it is computed once per choice
+     * rather than once per frame or per slider tick.
+     */
+    private fun blurredArtworkBitmap(lead: Bitmap, w: Float, h: Float, smallSide: Int): Bitmap {
+        val scale = minOf(1f, 960f / maxOf(w, h))
+        val outW = (w * scale).roundToInt().coerceAtLeast(1)
+        val outH = (h * scale).roundToInt().coerceAtLeast(1)
+        val cached = blurredArtwork
+        if (cached != null && blurredArtworkFor === lead &&
+            blurredArtworkSmallSide == smallSide &&
+            blurredArtworkOutW == outW && blurredArtworkOutH == outH
+        ) {
+            return cached
+        }
+        val frameAspect = w / h
+        val leadAspect = lead.width.toFloat() / lead.height.toFloat()
+        val cropped = if (leadAspect > frameAspect) {
+            val cropW = (lead.height * frameAspect).roundToInt().coerceIn(1, lead.width)
+            Bitmap.createBitmap(lead, (lead.width - cropW) / 2, 0, cropW, lead.height)
+        } else {
+            val cropH = (lead.width / frameAspect).roundToInt().coerceIn(1, lead.height)
+            Bitmap.createBitmap(lead, 0, (lead.height - cropH) / 2, lead.width, cropH)
+        }
+        val smallW = smallSide.coerceAtLeast(4)
+        val smallH = (smallW * outH.toFloat() / outW).roundToInt().coerceAtLeast(4)
+        val result = steppedScale(steppedScale(cropped, smallW, smallH), outW, outH)
+        blurredArtwork = result
+        blurredArtworkFor = lead
+        blurredArtworkSmallSide = smallSide
+        blurredArtworkOutW = outW
+        blurredArtworkOutH = outH
+        return result
+    }
+
+    /**
+     * [source] resampled to [targetW] by [targetH] in steps of at most
+     * two to one, each filtered, so neither a deep shrink nor a long
+     * stretch ever asks one bilinear pass to do the whole journey.
+     */
+    private fun steppedScale(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
+        var current = source
+        while (true) {
+            val nextW = when {
+                current.width > targetW * 2 -> current.width / 2
+                current.width < targetW / 2 -> current.width * 2
+                else -> targetW
+            }
+            val nextH = when {
+                current.height > targetH * 2 -> current.height / 2
+                current.height < targetH / 2 -> current.height * 2
+                else -> targetH
+            }
+            if (nextW == current.width && nextH == current.height) return current
+            current = Bitmap.createScaledBitmap(
+                current, nextW.coerceAtLeast(1), nextH.coerceAtLeast(1), true,
+            )
+            if (current.width == targetW && current.height == targetH) return current
+        }
     }
 
     /** The user's dark-to-light choice over whatever background was drawn. */
@@ -394,40 +562,34 @@ internal class PosterRenderer(
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = colour })
     }
 
-    /** [source] blurred by [amount] through a thumbnail round trip, cached. */
+    /**
+     * [source] blurred by [amount], cached against the quantised amount
+     * so a slider drag re-blurs in fortieths rather than per tick. The
+     * same stepped pipeline as the artwork ground: down in halving
+     * steps from the held photo itself, back up in doubling steps, so
+     * the blur is smooth instead of a blocky thumbnail stretched wide.
+     */
     private fun blurred(source: Bitmap, amount: Float): Bitmap {
-        if (amount <= 0.01f) return source
+        val quantised = quantisedBlur(amount)
+        if (quantised <= 0.01f) return source
         val cached = blurredBackdrop
-        if (cached != null && blurredBackdropFor === source && blurredBackdropAmount == amount) {
+        if (cached != null && blurredBackdropFor === source &&
+            blurredBackdropAmount == quantised
+        ) {
             return cached
         }
-        val smallSide = (240f - amount.coerceIn(0f, 1f) * 216f).roundToInt().coerceAtLeast(16)
-        val scale = smallSide.toFloat() / maxOf(source.width, source.height)
-        val small = Bitmap.createScaledBitmap(
-            source,
-            (source.width * scale).roundToInt().coerceAtLeast(1),
-            (source.height * scale).roundToInt().coerceAtLeast(1),
-            true,
-        )
-        val result = Bitmap.createScaledBitmap(
-            small,
-            (small.width * 4).coerceAtMost(960),
-            (small.height * 4).coerceAtMost(960),
-            true,
-        )
+        val smallSide = (240f - quantised * 216f).roundToInt().coerceAtLeast(16)
+        val downScale = smallSide.toFloat() / maxOf(source.width, source.height)
+        val smallW = (source.width * downScale).roundToInt().coerceAtLeast(1)
+        val smallH = (source.height * downScale).roundToInt().coerceAtLeast(1)
+        val upScale = minOf(1f, 960f / maxOf(source.width, source.height).toFloat())
+        val outW = (source.width * upScale).roundToInt().coerceAtLeast(1)
+        val outH = (source.height * upScale).roundToInt().coerceAtLeast(1)
+        val result = steppedScale(steppedScale(source, smallW, smallH), outW, outH)
         blurredBackdrop = result
         blurredBackdropFor = source
-        blurredBackdropAmount = amount
+        blurredBackdropAmount = quantised
         return result
-    }
-
-    /** The lead sleeve shrunk and stretched back: a blur the slider deepens. */
-    private fun makeBlurredArtwork(): Bitmap? {
-        val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] } ?: return null
-        val smallSide = (64f - scene.design.backgroundBlur.coerceIn(0f, 1f) * 48f)
-            .roundToInt().coerceAtLeast(12)
-        val small = Bitmap.createScaledBitmap(lead, smallSide, smallSide, true)
-        return Bitmap.createScaledBitmap(small, 360, 360, true)
     }
 
     private fun drawCover(
@@ -437,6 +599,7 @@ internal class PosterRenderer(
         h: Float,
         scale: Float = 1f,
         shiftX: Float = 0f,
+        colorFilter: ColorMatrixColorFilter? = null,
     ) {
         // Cover, never letterboxed: the user's framing scale only ever
         // crops closer, and the shift slides the crop across the photo
@@ -455,6 +618,7 @@ internal class PosterRenderer(
         // export steps it down to a banded, posterised copy.
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
             isDither = true
+            this.colorFilter = colorFilter
         }
         canvas.drawBitmap(bitmap, null, dst, paint)
     }
@@ -604,7 +768,17 @@ internal class PosterRenderer(
                 castShadow(castX, castY, 0.85f + 0.45f * turnStrength)
             }
             canvas.translate(-frame.width / 2f, -frame.height / 2f)
-            drawCard(canvas, frame.width, frame.height, index)
+            // The card's face from its cache: the bob, sway, shadow and
+            // 3D projection above still run every frame exactly as
+            // before, but the gradients, sleeve, sheen and type inside
+            // the card are drawn once per choice, not once per frame.
+            val face = cardFace(index, frame)
+            canvas.drawBitmap(
+                face, null, RectF(0f, 0f, frame.width, frame.height),
+                Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+                    isDither = true
+                },
+            )
             canvas.restore()
         }
     }
@@ -640,6 +814,46 @@ internal class PosterRenderer(
             dst[index * 2 + 1] = py
         }
         return Matrix().apply { setPolyToPoly(src, 0, dst, 0, 4) }
+    }
+
+    /**
+     * One card's finished face at [frame]'s size, from the cache when
+     * nothing it reads has changed. The key names everything the face
+     * depends on: the song, its sleeve bitmap, the surface, the 3D
+     * shading angle in half degrees, the typeface, the palette and the
+     * size in four pixel steps, so a pinch or a slider drag reuses the
+     * face between steps instead of repainting it per tick, and the
+     * settled card is within a step of exact. The projection and the
+     * shadow are not part of the face and are never cached.
+     */
+    private fun cardFace(index: Int, frame: CardFrame): Bitmap {
+        val song = scene.songs[index]
+        val transform = scene.cardTransforms[song.videoId] ?: PosterCardTransform()
+        val style = transform.style ?: scene.design.cardStyle
+        val bucketW = ((frame.width / 4f).roundToInt() * 4).coerceAtLeast(4)
+        val bucketH = ((frame.height / 4f).roundToInt() * 4).coerceAtLeast(4)
+        val sleeve = artwork[song.videoId]
+        val key = listOf<Any?>(
+            song.videoId, index, bucketW, bucketH, style,
+            (transform.tilt3d * 2f).roundToInt(),
+            sleeve?.let { System.identityHashCode(it) },
+            song.title, song.artist, song.durationText,
+            scene.design.font, scene.importedFontPath,
+            accent, palette[index % palette.size],
+        ).joinToString("|")
+        synchronized(cardCache) { cardCache[key]?.let { return it } }
+        val face = Bitmap.createBitmap(bucketW, bucketH, Bitmap.Config.ARGB_8888)
+        drawCard(Canvas(face), bucketW.toFloat(), bucketH.toFloat(), index)
+        synchronized(cardCache) {
+            cardCache[key] = face
+            while (cardCache.size > 10) {
+                val eldest = cardCache.entries.iterator()
+                if (!eldest.hasNext()) break
+                eldest.next()
+                eldest.remove()
+            }
+        }
+        return face
     }
 
     private fun drawCard(canvas: Canvas, cardW: Float, cardH: Float, index: Int) {
@@ -971,8 +1185,32 @@ internal class PosterRenderer(
                 centerX + frame.width() * 0.42f, h * 1.03f),
             shadow,
         )
+        // Drawn from a copy held near the height on screen: resampling
+        // the full resolution cut-out into every preview frame cost
+        // more than the cards. The export frame is taller, so its copy
+        // is made at its own height and the file keeps its detail.
+        val targetHeight = ((frame.height() / 64f).roundToInt() * 64)
+            .coerceIn(64, person.height)
+        val shown = if (targetHeight >= person.height) {
+            person
+        } else {
+            val cached = personScaled
+            if (cached != null && personScaledFor === person &&
+                personScaledHeight == targetHeight
+            ) {
+                cached
+            } else {
+                val scaledW = (person.width.toFloat() * targetHeight / person.height)
+                    .roundToInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(person, scaledW, targetHeight, true).also {
+                    personScaled = it
+                    personScaledFor = person
+                    personScaledHeight = targetHeight
+                }
+            }
+        }
         canvas.drawBitmap(
-            person, null, frame,
+            shown, null, frame,
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { isDither = true },
         )
     }
@@ -1000,18 +1238,27 @@ internal class PosterRenderer(
             PosterEffect.SHIMMER -> drawShimmer(canvas, w, h, timeSeconds)
             PosterEffect.BOKEH -> drawBokeh(canvas, w, h, timeSeconds)
             PosterEffect.VIGNETTE -> {
-                val paint = Paint().apply {
-                    shader = RadialGradient(
-                        w / 2f, h / 2f, maxOf(w, h) * 0.72f,
-                        intArrayOf(
-                            0x00000000,
-                            ColorUtils.setAlphaComponent(
-                                Color.BLACK, (115 * effectFactor()).roundToInt().coerceIn(0, 255),
+                // The gradient is held per frame size and strength
+                // instead of rebuilt on every frame it stands still.
+                val key = listOf<Any?>(w, h, (effectFactor() * 40f).roundToInt())
+                var paint = vignettePaint
+                if (paint == null || vignetteKey != key) {
+                    paint = Paint().apply {
+                        shader = RadialGradient(
+                            w / 2f, h / 2f, maxOf(w, h) * 0.72f,
+                            intArrayOf(
+                                0x00000000,
+                                ColorUtils.setAlphaComponent(
+                                    Color.BLACK,
+                                    (115 * effectFactor()).roundToInt().coerceIn(0, 255),
+                                ),
                             ),
-                        ),
-                        floatArrayOf(0.55f, 1f),
-                        Shader.TileMode.CLAMP,
-                    )
+                            floatArrayOf(0.55f, 1f),
+                            Shader.TileMode.CLAMP,
+                        )
+                    }
+                    vignettePaint = paint
+                    vignetteKey = key
                 }
                 canvas.drawRect(0f, 0f, w, h, paint)
             }
@@ -1037,14 +1284,37 @@ internal class PosterRenderer(
      * Four-point stars in white and pale gold, twinkling on the poster's
      * clock: a finish, not confetti, so sizes stay small and alpha low.
      */
+    private data class Sparkle(
+        val xShare: Float, val yShare: Float, val baseShare: Float, val gold: Boolean,
+    )
+
+    private data class BokehLight(
+        val xShare: Float, val yShare: Float, val radiusShare: Float,
+        val colourIndex: Int, val alphaBase: Float,
+    )
+
     private fun drawSparkles(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
-        val random = Random(scene.design.seed + 99)
+        // The layout is rolled once per design; only the twinkle is
+        // per frame. Re-rolling forty-six stars from a fresh Random on
+        // every frame was pure waste on the preview's clock.
+        if (sparkleSeed != scene.design.seed) {
+            sparkleSeed = scene.design.seed
+            val random = Random(scene.design.seed + 99)
+            sparkles = List(46) {
+                Sparkle(
+                    xShare = random.nextFloat(),
+                    yShare = random.nextFloat(),
+                    baseShare = 0.006f + random.nextFloat() * 0.011f,
+                    gold = random.nextFloat() < 0.4f,
+                )
+            }
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        repeat(46) { index ->
-            val x = random.nextFloat() * w
-            val y = random.nextFloat() * h
-            val base = (0.006f + random.nextFloat() * 0.011f) * w
-            val gold = random.nextFloat() < 0.4f
+        sparkles.forEachIndexed { index, sparkle ->
+            val x = sparkle.xShare * w
+            val y = sparkle.yShare * h
+            val base = sparkle.baseShare * w
+            val gold = sparkle.gold
             val twinkle = 0.5f + 0.5f * sin(timeSeconds * 2.2f + index * 1.9f)
             val r = base * (0.55f + twinkle * 0.75f)
             paint.color = if (gold) 0xFFFFD98A.toInt() else Color.WHITE
@@ -1104,19 +1374,31 @@ internal class PosterRenderer(
     private fun drawBokeh(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
         val factor = effectFactor()
         if (factor <= 0f) return
-        val random = Random(scene.design.seed + 417)
+        if (bokehSeed != scene.design.seed) {
+            bokehSeed = scene.design.seed
+            val random = Random(scene.design.seed + 417)
+            bokeh = List(26) { index ->
+                BokehLight(
+                    xShare = random.nextFloat(),
+                    yShare = random.nextFloat(),
+                    radiusShare = 0.025f + random.nextFloat() * 0.075f,
+                    colourIndex = index,
+                    alphaBase = 16f + random.nextFloat() * 40f,
+                )
+            }
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        repeat(26) { index ->
-            val baseX = random.nextFloat() * w
-            val baseY = random.nextFloat() * h
-            val radius = (0.025f + random.nextFloat() * 0.075f) * w
+        bokeh.forEachIndexed { index, light ->
+            val baseX = light.xShare * w
+            val baseY = light.yShare * h
+            val radius = light.radiusShare * w
             val colour = when (index % 4) {
                 0 -> Color.WHITE
                 1 -> 0xFFFFD98A.toInt()
                 else -> palette[index % palette.size]
             }
             val drift = sin(timeSeconds * 0.35f + index * 1.7f) * w * 0.012f
-            val alpha = ((16 + random.nextFloat() * 40) * factor).roundToInt().coerceIn(0, 255)
+            val alpha = (light.alphaBase * factor).roundToInt().coerceIn(0, 255)
             paint.shader = RadialGradient(
                 baseX + drift, baseY, radius,
                 intArrayOf(
@@ -1149,6 +1431,25 @@ internal class PosterRenderer(
      * same on a bright background as on a dark one.
      */
     private fun drawWatermark(canvas: Canvas, w: Float, h: Float) {
+        // The pill is drawn once per frame size and blitted after: it
+        // never moves, and measuring its type on every preview frame
+        // bought nothing.
+        val cacheW = w.roundToInt().coerceAtLeast(1)
+        val cacheH = h.roundToInt().coerceAtLeast(1)
+        val cached = watermarkCache
+        if (cached != null && watermarkCacheW == cacheW && watermarkCacheH == cacheH) {
+            canvas.drawBitmap(cached, 0f, 0f, null)
+            return
+        }
+        val pill = Bitmap.createBitmap(cacheW, cacheH, Bitmap.Config.ARGB_8888)
+        drawWatermarkPill(Canvas(pill), w, h)
+        watermarkCache = pill
+        watermarkCacheW = cacheW
+        watermarkCacheH = cacheH
+        canvas.drawBitmap(pill, 0f, 0f, null)
+    }
+
+    private fun drawWatermarkPill(canvas: Canvas, w: Float, h: Float) {
         val textSize = minOf(w * 0.037f, h * 0.052f).coerceAtLeast(10f)
         val paint = textPaint(textSize, Color.WHITE, bold = true)
         val label = "LilyBloom Music"
@@ -1261,13 +1562,48 @@ internal class PosterRenderer(
 internal suspend fun loadPosterArtwork(
     context: Context,
     songs: List<com.lilybloom.music.data.model.Song>,
+    px: Int = com.lilybloom.music.data.model.POSTER_ART_PX,
 ): Map<String, Bitmap> = coroutineScope {
     songs.map { song ->
         async {
             val url = song.thumbnailUrl ?: return@async null
-            loadBitmap(context, url)?.let { song.videoId to it }
+            loadBitmap(context, url, px)?.let { song.videoId to it }
         }
     }.awaitAll().filterNotNull().toMap()
+}
+
+/**
+ * A soft placeholder from a sleeve already in hand: the small copy the
+ * rows and player cached, blurred smooth, standing on the card and the
+ * artwork ground until the full sleeve lands over it. The card never
+ * waits on the network to show the song's own colours, and the swap to
+ * sharp is the only change the eye sees.
+ */
+internal fun blurredPlaceholder(source: Bitmap): Bitmap {
+    val smallSide = 40
+    val scale = smallSide.toFloat() / maxOf(source.width, source.height)
+    val smallW = (source.width * scale).roundToInt().coerceAtLeast(1)
+    val smallH = (source.height * scale).roundToInt().coerceAtLeast(1)
+    var current = source
+    while (current.width > smallW * 2 || current.height > smallH * 2) {
+        current = Bitmap.createScaledBitmap(
+            current,
+            (current.width / 2).coerceAtLeast(smallW),
+            (current.height / 2).coerceAtLeast(smallH),
+            true,
+        )
+    }
+    val small = Bitmap.createScaledBitmap(current, smallW, smallH, true)
+    var up = small
+    while (up.width < source.width / 2 || up.height < source.height / 2) {
+        up = Bitmap.createScaledBitmap(
+            up,
+            (up.width * 2).coerceAtMost(source.width),
+            (up.height * 2).coerceAtMost(source.height),
+            true,
+        )
+    }
+    return Bitmap.createScaledBitmap(up, source.width, source.height, true)
 }
 
 /**
