@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import android.os.SystemClock
 import android.graphics.Bitmap
 import android.view.View
 import android.widget.RemoteViews
@@ -58,7 +57,6 @@ class MediaWidgetPill : AppWidgetProvider() {
             lastDiscFor.remove(id)
             lastConfig.remove(id)
             lastFingerprint.remove(id)
-            vinylVisible.remove(id)
             MediaWidgetConfig.delete(context, id)
         }
     }
@@ -77,9 +75,6 @@ class MediaWidgetPill : AppWidgetProvider() {
     }
 
     companion object {
-
-        /** Whether [id] last drew a vinyl disc, for partial rotation updates. */
-        internal fun vinylVisible(id: Int): Boolean = vinylVisible[id] == true
 
         /** Redraws every placed 4×1 widget. Called from [MediaWidget.refresh]. */
         internal fun refresh(context: Context) {
@@ -139,17 +134,22 @@ class MediaWidgetPill : AppWidgetProvider() {
                 val cachedBody = key?.let {
                     MediaWidgetArt.peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass, config.style)
                 }
+                var earlyPushed = false
                 if ((cachedDisc == null || cachedBody == null) &&
                     generation == renderGeneration.get()
                 ) {
                     // With what this widget last drew, not with nothing: a
                     // RemoteViews replaces the whole tree. See MediaWidget.render.
+                    // And read fresh for the push, early one included: a
+                    // glyph pushed from the render-start copy is the one
+                    // that then sits stuck on play.
+                    val early = MediaWidgetSnapshot.load(context)
                     if (sameShape && lastBody[id] != null) {
                         runCatching {
                             manager.partiallyUpdateAppWidget(
                                 id,
                                 views(
-                                    context, id, MediaWidgetSnapshot.load(context), config, darkMode,
+                                    context, id, early, config, darkMode,
                                     null, null, partial = true,
                                 ),
                             )
@@ -158,13 +158,14 @@ class MediaWidgetPill : AppWidgetProvider() {
                         manager.push(
                             id,
                             views(
-                                context, id, snapshot, config, darkMode,
+                                context, id, early, config, darkMode,
                                 cachedDisc ?: lastDisc.takeUnless { minimal },
                                 cachedBody ?: lastBody[id],
                             ),
                         )
                         lastConfig[id] = config
                     }
+                    earlyPushed = true
                 }
                 val drawn = withTimeoutOrNull(RENDER_TIMEOUT_MS) {
                     val disc = cachedDisc ?: if (minimal) {
@@ -194,7 +195,11 @@ class MediaWidgetPill : AppWidgetProvider() {
                         fresh.positionMs, fresh.durationMs, config, darkMode,
                         System.identityHashCode(disc), System.identityHashCode(body),
                     ).joinToString("|")
-                    if (fingerprint != lastFingerprint[id]) {
+                    // An early push may have put an older glyph on
+                    // screen without touching the fingerprint; only a
+                    // render that pushed nothing early may dedup away,
+                    // or that glyph stays stuck. See MediaWidget.render.
+                    if (earlyPushed || fingerprint != lastFingerprint[id]) {
                         val partial = sameShape && lastBody[id] === body && lastDiscFor[id] === disc
                         lastDisc = disc
                         if (disc != null) lastDiscFor[id] = disc else lastDiscFor.remove(id)
@@ -247,20 +252,10 @@ class MediaWidgetPill : AppWidgetProvider() {
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
             if (!partial) disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
-            // Vinyl only: the round cover stays upright, the record turns
-            // with the playhead. The bitmap is drawn at rest; the host
-            // rotates the view, and partial updates keep it moving.
-            val showVinyl = config.style == WidgetStyle.VINYL
-            vinylVisible[id] = showVinyl
-            views.setFloat(
-                R.id.widget_art,
-                "setRotation",
-                if (showVinyl) {
-                    snapshot.vinylAngleDegrees(SystemClock.elapsedRealtime())
-                } else {
-                    0f
-                },
-            )
+            // The disc rests upright and still, vinyl or round cover
+            // alike — see MediaWidget.views. Set outright so a disc
+            // an older build left turned comes back upright.
+            views.setFloat(R.id.widget_art, "setRotation", 0f)
             views.setFloat(
                 R.id.widget_pill_bg, "setAlpha",
                 when (config.style) {
@@ -418,9 +413,6 @@ class MediaWidgetPill : AppWidgetProvider() {
 
         /** The body each instance currently shows. @see render */
         private val lastBody = ConcurrentHashMap<Int, Bitmap>()
-
-        /** Whether each instance last drew a vinyl disc. @see vinylVisible */
-        private val vinylVisible = ConcurrentHashMap<Int, Boolean>()
 
         private val lastDiscFor = ConcurrentHashMap<Int, Bitmap>()
         private val lastConfig = ConcurrentHashMap<Int, MediaWidgetConfig>()

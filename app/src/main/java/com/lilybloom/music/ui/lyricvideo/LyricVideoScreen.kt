@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
+import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.ALERT_CORNER
@@ -58,6 +59,7 @@ import com.lilybloom.music.ui.components.optimizedHazeEffect
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.player.LyricsShareRequest
+import com.lilybloom.music.ui.replay.loadBitmap
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -97,6 +99,12 @@ internal fun LyricVideoScreen(
     var attempt by remember(song.videoId) { mutableIntStateOf(0) }
     var load by remember(song.videoId) { mutableStateOf<LyricVideoLoad?>(null) }
     var cover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
+    // The small sleeve rung the list or player already cached, asked
+    // for beside the full cover: it lands first and stands as the
+    // loading placeholder, so the wait is this song's colours from
+    // the first frame instead of a blank page until the large
+    // rendition arrives.
+    var placeholderCover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
     var studioReady by remember(song.videoId) { mutableStateOf(false) }
     // Which lyrics source the fetch is asking right now, named in the
     // loading popup so opening from a playlist shows the sources being
@@ -109,6 +117,7 @@ internal fun LyricVideoScreen(
         studioReady = false
         fetchingSource = null
         cover = null
+        placeholderCover = null
         // Artwork and lyrics together, at the same priority, the way
         // the player asks for them: the sleeve used to wait for the
         // lyrics race to finish before it was even requested, so the
@@ -129,6 +138,11 @@ internal fun LyricVideoScreen(
                     onSource = { fetchingSource = it },
                 )
             }
+            launch {
+                placeholderCover = song.thumbnailUrl?.let {
+                    loadBitmap(context, it, CARD_ART_PX)
+                }
+            }
             launch { cover = coverJob.await() }
             val result = loadJob.await()
             fetchingSource = null
@@ -137,25 +151,41 @@ internal fun LyricVideoScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Opaque from the first frame: without its own ground the page
+    // underneath — list, profile photo and all — showed through the
+    // loading state until the sleeve landed.
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         val loaded = load as? LyricVideoLoad.Loaded
-        // While the first frame is still being fetched, the sleeve —
-        // which usually lands first, and is cached from the list or
-        // player that led here — sits blurred behind the popup, so
-        // the wait already looks like this song rather than a blank
-        // page. A tiny decode stretched full-screen is the blur; no
-        // effect runs per frame for it.
-        val placeholder = cover
+        // While the first frame is still being fetched, the sleeve
+        // sits blurred behind the popup, so the wait already looks
+        // like this song rather than a blank page: the small cached
+        // rung first, the full cover in its place when it lands.
+        // The blur is drawn once — stepped down, then the painter's
+        // own box blur — and stretched with bilinear filtering, so
+        // it reads as soft colour, never as pixel blocks. No effect
+        // runs per frame for it.
+        val placeholder = cover ?: placeholderCover
         if (placeholder != null && (load == null || !studioReady)) {
             val blurred = remember(placeholder) {
-                Bitmap.createScaledBitmap(placeholder, 48, 48, true).asImageBitmap()
+                smoothPlaceholder(placeholder).asImageBitmap()
             }
             Image(
                 bitmap = blurred,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Low,
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
+            )
+            // A quiet scrim over the colours, so the popup and the
+            // top bar keep their contrast on a bright sleeve.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(SCRIM_COLOR),
             )
         }
         if (loaded != null) {
@@ -402,3 +432,43 @@ private fun LyricVideoLoadingPopup(
         }
     }
 }
+
+/**
+ * [cover] softened for the loading ground: halved down to a small
+ * intermediate — each step keeps the detail the next spreads, where
+ * one jump to a thumbnail threw it into blocks — then the painter's
+ * box blur over it. Drawn once per sleeve, on a bitmap small enough
+ * that the passes cost nothing; the stretch to full screen is
+ * bilinear, so the result is a smooth wash of the sleeve's colours.
+ */
+private fun smoothPlaceholder(cover: Bitmap): Bitmap {
+    var current = cover
+    while (current.width > PLACEHOLDER_PX * 2 || current.height > PLACEHOLDER_PX * 2) {
+        current = Bitmap.createScaledBitmap(
+            current,
+            (current.width / 2).coerceAtLeast(1),
+            (current.height / 2).coerceAtLeast(1),
+            true,
+        )
+    }
+    val scale = PLACEHOLDER_PX.toFloat() / maxOf(current.width, current.height)
+    val small = Bitmap.createScaledBitmap(
+        current,
+        (current.width * scale).toInt().coerceAtLeast(1),
+        (current.height * scale).toInt().coerceAtLeast(1),
+        true,
+    )
+    val mutable = if (small.isMutable) {
+        small
+    } else {
+        small.copy(Bitmap.Config.ARGB_8888, true) ?: small
+    }
+    if (mutable.isMutable) boxBlur(mutable, PLACEHOLDER_BLUR_RADIUS)
+    return mutable
+}
+
+/** The loading ground's intermediate: large enough to stay smooth stretched. */
+private const val PLACEHOLDER_PX = 128
+
+/** Blur radius on that intermediate, about a tenth of its width. */
+private const val PLACEHOLDER_BLUR_RADIUS = 12

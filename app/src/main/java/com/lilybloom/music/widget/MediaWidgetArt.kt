@@ -231,13 +231,11 @@ internal object MediaWidgetArt {
      * [VINYL_CENTRE_FRACTION] of the radius, the artwork as the ring out
      * to [VINYL_ARTWORK_FRACTION], and the outer
      * [VINYL_GLOSS_FRACTION] a glossy grooved black band with one index
-     * mark, so the turn reads even on a sleeve with no direction of its
-     * own. The bitmap itself never rotates and is cached per track and
-     * size only; the host turns the ImageView instead
-     * (`RemoteViews.setFloat(..., "setRotation", ...)`), which costs a
-     * float per throttled partial update rather than a fresh disc bitmap
-     * parcelled to the launcher at every angle. Null when there is no
-     * cover, so the layout's placeholder disc shows instead.
+     * mark at twelve o'clock. The widget's disc rests upright and
+     * still — the mini player's is the one that turns — so the bitmap
+     * is cached per track and size only and no rotation beat wakes
+     * the launcher to redraw it. Null when there is no cover, so the
+     * layout's placeholder disc shows instead.
      */
     suspend fun vinyl(
         context: Context,
@@ -334,8 +332,8 @@ internal object MediaWidgetArt {
             strokeWidth = (sizePx / 140f).coerceAtLeast(1f)
             color = 0x80FFFFFF.toInt()
         })
-        // One index mark in the glossy band at twelve o'clock at rest;
-        // it travels with the host-side rotation.
+        // One index mark in the glossy band at twelve o'clock, where
+        // the resting disc keeps it.
         val markRadius = radius * 0.032f
         val markOrbit = radius * (1f - VINYL_GLOSS_FRACTION / 2f)
         canvas.drawCircle(centre, centre - markOrbit, markRadius, Paint().apply {

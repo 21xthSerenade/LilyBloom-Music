@@ -195,6 +195,7 @@ import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.lyricvideo.LyricVideoScreen
+import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
 import com.lilybloom.music.ui.poster.PosterScreen
 import com.lilybloom.music.ui.screens.EqualizerPresetPage
 import com.lilybloom.music.ui.screens.SettingsChoicePage
@@ -2478,6 +2479,10 @@ private fun LilyBloomApp(
     // or a way out, instead of the tap appearing to do nothing while the
     // fetch ran.
     val openLyricVideoStudio: (Song, Long, Long) -> Unit = { song, durationMs, positionMs ->
+        // Warm the sleeve and lyrics on the tap itself: the studio
+        // route joins the same in-flight fetch and cache entries
+        // instead of starting its own a frame later.
+        prefetchLyricVideo(context, listOf(song))
         navigator.push(AppRoute.LyricVideo(song, durationMs, positionMs))
     }
     // Shared by the Library tab itself and by a shelf's "Show all" page, so a
@@ -4564,8 +4569,12 @@ private fun LilyBloomApp(
                         }
                         // None on Settings or the pages opened from it: those are
                         // about the account, and the photo would only reopen them.
+                        // None in either studio either: the profile photo sat
+                        // over the lyric video preview's corner the same way it
+                        // once sat over the poster's. The studios' own bars —
+                        // the Export pill at the right end included — stay.
                         if (!(route != null && AppRoute.Settings in navigator) &&
-                            route !is AppRoute.Poster
+                            route !is AppRoute.Poster && route !is AppRoute.LyricVideo
                         ) {
                             // Left of the account photo, and only on Library itself:
                             // a history is a record of what was played, which reads
