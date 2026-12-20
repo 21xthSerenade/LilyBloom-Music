@@ -157,6 +157,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import java.io.File
+import java.util.Locale
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -550,10 +551,18 @@ internal fun PosterScreen(
             emptyMap(),
         )
     }
+    // Bumped on every scene change so the preview redraws the moment
+    // an edit lands, while its idle animation clock runs at thirty
+    // frames a second below. Without this the two were one clock at
+    // full refresh rate, and the software renderer repainted the
+    // whole poster on the main thread sixty or more times a second
+    // whether anything had changed or not.
+    val sceneVersionState = remember { mutableIntStateOf(0) }
     LaunchedEffect(renderer) {
         snapshotFlow { buildScene() to artwork }.collect { (scene, sleeves) ->
             renderer.scene = scene
             renderer.artwork = sleeves
+            sceneVersionState.intValue++
         }
     }
 
@@ -790,6 +799,7 @@ internal fun PosterScreen(
             tab = tab,
             controlsScroll = controlsScroll,
             renderer = renderer,
+            sceneVersion = sceneVersionState,
             ratio = ratio,
             videoUri = videoUri,
             cutting = cutting,
@@ -1128,6 +1138,7 @@ internal fun PosterScreen(
                     .padding(bottom = 28.dp),
             ) {
             ExportSection(
+                ratio = ratio,
                 kind = exportKind,
                 onKindChange = { exportKind = it },
                 durationSeconds = durationSeconds,
@@ -1254,6 +1265,7 @@ private fun StickyPosterPreview(
     tab: PosterTab,
     controlsScroll: ScrollState,
     renderer: PosterRenderer,
+    sceneVersion: State<Int>,
     ratio: PosterRatio,
     videoUri: Uri?,
     cutting: Boolean,
@@ -1305,6 +1317,7 @@ private fun StickyPosterPreview(
     ) {
         PosterPreview(
             renderer = renderer,
+            sceneVersion = sceneVersion,
             ratio = ratio,
             videoUri = videoUri,
             cutting = cutting,
@@ -1337,6 +1350,7 @@ private fun StickyPosterPreview(
 @Composable
 private fun PosterPreview(
     renderer: PosterRenderer,
+    sceneVersion: State<Int>,
     ratio: PosterRatio,
     videoUri: Uri?,
     cutting: Boolean,
@@ -1355,9 +1369,28 @@ private fun PosterPreview(
     onPreviewScroll: (Float) -> Unit,
 ) {
     var elapsedNanos by remember { mutableLongStateOf(0L) }
+    // The idle clock at thirty frames a second. The bob, sway and
+    // every card and ground effect are slow, looping motion; at full
+    // refresh the software renderer repainted the whole frame on the
+    // main thread sixty or more times a second and the controls,
+    // scroll and sliders queued behind it, which was the studio's
+    // lag. Edits do not wait for this clock: a scene change bumps
+    // [sceneVersion], read in the draw below, and redraws at once, so
+    // a drag or a slider still answers in the frame it lands. The
+    // animation itself keeps its speed and every effect; only the
+    // idle repaint rate halves.
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
-        while (true) withFrameNanos { elapsedNanos = it - start }
+        var lastShown = 0L
+        while (true) {
+            withFrameNanos { now ->
+                val elapsed = now - start
+                if (elapsed - lastShown >= 33_333_333L) {
+                    lastShown = elapsed
+                    elapsedNanos = elapsed
+                }
+            }
+        }
     }
     // Held at the size the expanded frame is actually shown at, from
     // the same held photo the export draws: a small preview bitmap
@@ -1604,6 +1637,9 @@ private fun PosterPreview(
             )
         }
         Canvas(Modifier.fillMaxSize()) {
+            // Read in the draw phase: an edit invalidates this canvas
+            // alone, never the studio around it.
+            sceneVersion.value
             val mode = if (videoUri != null) {
                 PosterRenderer.Mode.OVERLAY
             } else {
@@ -1613,7 +1649,10 @@ private fun PosterPreview(
             drawImage(
                 image = previewImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.High,
+                // Bilinear with mipmaps. Cubic filtering of the whole
+                // frame on a weak GPU bought nothing a photographic
+                // poster can show and cost a pass every frame.
+                filterQuality = FilterQuality.Medium,
             )
             // The active card's marker, preview only: it never reaches an
             // export. A white outline with corner points, following the
@@ -2875,6 +2914,7 @@ private fun PosterSongRow(
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ExportSection(
+    ratio: PosterRatio,
     kind: PosterExportKind,
     onKindChange: (PosterExportKind) -> Unit,
     durationSeconds: Int,
@@ -3247,6 +3287,29 @@ private fun ExportSection(
                     modifier = Modifier.weight(1f),
                 ) { onShortSideChange(1080) }
             }
+        }
+        if (kind == PosterExportKind.VIDEO || kind == PosterExportKind.MOTION) {
+            // The size this choice lands near, from the same bitrate
+            // budget the encoder is handed, so a long or fast motion
+            // photo is a few megabytes the user can see coming rather
+            // than a surprise in the gallery.
+            val (estimateW, estimateH) = ratio.size(shortSide)
+            val estimateMb = posterExportEstimateBytes(
+                width = estimateW,
+                height = estimateH,
+                frameRate = frameRate,
+                durationSeconds = durationSeconds,
+                motionPhoto = kind == PosterExportKind.MOTION,
+                silent = silent,
+            ) / 1_000_000f
+            Text(
+                stringResource(
+                    R.string.poster_export_estimate,
+                    String.format(Locale.getDefault(), "%.1f", estimateMb),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (exporting) {
             LinearProgressIndicator(

@@ -61,13 +61,16 @@ import com.lilybloom.music.widget.MediaWidget
  * ambient button and the player opens over the lock screen — by
  * itself while music plays locked, where Android allows it; off,
  * the button goes and the player will not open. Nothing else is
- * gated by it. Under the switch, the two permissions the automatic
- * appearance rides on carry their live status: the Android 14
- * full-screen allowance, and notifications with the ambient
- * channel still at High. Turning ambient on without either
- * explains itself in a popup and routes to the system screen, but
- * the switch still turns on: refusing either costs only the
- * automatic appearance. Notification access is
+ * gated by it. Under the switch, the routes the automatic
+ * appearance rides on carry their live status: the shared
+ * accessibility service, which sees the keyguard and opens the
+ * player directly and is the route that lands on phones whose lock
+ * screen ignores full-screen intents, then the fallback pair, the
+ * Android 14 full-screen allowance and notifications with the
+ * ambient channel still at High. Turning ambient on without the
+ * accessibility service explains itself in a popup and routes to
+ * the system screen, but the switch still turns on: refusing it
+ * costs only the reliable automatic appearance. Notification access is
  * separate and optional — it only adds other apps' notification
  * icons at the foot of the player, and refusing it changes nothing
  * else. The footer names the extra lock-screen switch this phone's
@@ -96,6 +99,9 @@ internal fun AmbientSettingsSection() {
         AmbientFullScreen.canUse(context)
     val alertsGranted = blocked == AmbientFullScreen.Blocked.NONE ||
         blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+    var accessibilityGranted by remember {
+        mutableStateOf(AmbientLockWatcher.isServiceEnabled(context))
+    }
     var showGuide by remember { mutableStateOf(false) }
     // Returning from a system permission screen is the moment the
     // answers change, so that is when they are re-read.
@@ -104,6 +110,7 @@ internal fun AmbientSettingsSection() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsGranted = AmbientNotifications.isAccessEnabled(context)
+                accessibilityGranted = AmbientLockWatcher.isServiceEnabled(context)
                 if (AmbientPreferences.isEnabled(context)) {
                     AmbientFullScreen.ensureChannel(context)
                 }
@@ -122,9 +129,12 @@ internal fun AmbientSettingsSection() {
             // its status row and its system screen are real.
             AmbientFullScreen.ensureChannel(context)
             blocked = AmbientFullScreen.blocked(context)
-            // Never a silent fail: turning ambient on while Android
-            // holds it back opens the guide at once.
-            showGuide = blocked != AmbientFullScreen.Blocked.NONE
+            accessibilityGranted = AmbientLockWatcher.isServiceEnabled(context)
+            // Never a silent fail: without the accessibility service
+            // the automatic appearance rides on the full-screen
+            // intent alone, which some lock screens ignore even with
+            // every allowance granted, so the guide opens at once.
+            showGuide = !accessibilityGranted
         } else {
             AmbientFullScreen.cancel(context)
         }
@@ -146,6 +156,32 @@ internal fun AmbientSettingsSection() {
             onClick = { setAmbient(!enabled) },
         )
         if (enabled) {
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Lock,
+                title = stringResource(R.string.ambient_accessibility_title),
+                subtitle = stringResource(
+                    if (accessibilityGranted) {
+                        R.string.ambient_accessibility_subtitle
+                    } else {
+                        R.string.ambient_accessibility_missing
+                    },
+                ),
+                value = stringResource(
+                    if (accessibilityGranted) R.string.enabled else R.string.off,
+                ),
+                onClick = {
+                    if (accessibilityGranted) {
+                        runCatching {
+                            context.startActivity(
+                                AmbientLockWatcher.accessibilitySettingsIntent(),
+                            )
+                        }
+                    } else {
+                        showGuide = true
+                    }
+                },
+            )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Fullscreen,
@@ -230,18 +266,21 @@ internal fun AmbientSettingsSection() {
         AmbientPermissionPopup(
             blocked = blocked,
             fullScreenGranted = fullScreenGranted,
+            accessibilityGranted = accessibilityGranted,
             onOpenSettings = {
                 showGuide = false
-                // The first unmet step's own system screen: the channel
-                // screen for every notification state, the Android 14
+                // The first unmet step's own system screen: the
+                // accessibility screen while the service is off, since
+                // that route alone is enough, then the channel screen
+                // for every notification state and the Android 14
                 // allowance screen for the full-screen state.
-                val intent = if (
-                    blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
-                ) {
-                    AmbientFullScreen.settingsIntent(context)
-                        ?: AmbientFullScreen.channelSettingsIntent(context)
-                } else {
-                    AmbientFullScreen.channelSettingsIntent(context)
+                val intent = when {
+                    !accessibilityGranted ->
+                        AmbientLockWatcher.accessibilitySettingsIntent()
+                    blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED ->
+                        AmbientFullScreen.settingsIntent(context)
+                            ?: AmbientFullScreen.channelSettingsIntent(context)
+                    else -> AmbientFullScreen.channelSettingsIntent(context)
                 }
                 runCatching { context.startActivity(intent) }
             },
@@ -258,9 +297,10 @@ internal fun AmbientSettingsSection() {
  * still opens from a widget.
  */
 @Composable
-private fun AmbientPermissionPopup(
+internal fun AmbientPermissionPopup(
     blocked: AmbientFullScreen.Blocked,
     fullScreenGranted: Boolean,
+    accessibilityGranted: Boolean,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -310,8 +350,21 @@ private fun AmbientPermissionPopup(
             )
             Spacer(Modifier.height(16.dp))
             // The steps in fix order, each with its live state: the
-            // notification channel first, then the full-screen
-            // allowance, then the maker's own switch below.
+            // accessibility service first, since it alone opens
+            // ambient over the keyguard, then the fallback pair, the
+            // notification channel and the full-screen allowance,
+            // then the maker's own switch below.
+            AmbientGuideStep(
+                text = if (accessibilityGranted) {
+                    stringResource(R.string.ambient_accessibility_title) +
+                        ": " + stringResource(R.string.ambient_step_ready)
+                } else {
+                    stringResource(R.string.ambient_step_accessibility)
+                },
+                done = accessibilityGranted,
+                colors = colors,
+            )
+            Spacer(Modifier.height(10.dp))
             AmbientGuideStep(
                 text = if (
                     blocked == AmbientFullScreen.Blocked.NONE ||

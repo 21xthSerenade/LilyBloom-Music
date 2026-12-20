@@ -16,6 +16,15 @@ internal enum class WidgetStyle {
 
     /** No cover at all: the placeholder gradient and the transport. */
     MINIMAL,
+
+    /** Frosted artwork everywhere, thick glass band, soft ink. */
+    LIQUID_GLASS,
+
+    /** Full artwork as a poster: big title, no band, bare transport. */
+    POSTER,
+
+    /** Near-black ambient player: dim art, lyric first, bare transport. */
+    AMBIENT,
 }
 
 /** The glass band's tint. */

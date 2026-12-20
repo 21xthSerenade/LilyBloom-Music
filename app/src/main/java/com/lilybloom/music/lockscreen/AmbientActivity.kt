@@ -1,6 +1,10 @@
 package com.lilybloom.music.lockscreen
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
@@ -108,6 +112,23 @@ class AmbientActivity : Activity() {
         handler.post { if (!isFinishing && !isDestroyed) refresh() }
     }
 
+    // Unlocking ends ambient: it is a lock-screen surface, and the
+    // listener who just unlocked means to use the phone, not land in
+    // a dim player over their home screen. Turning ambient off while
+    // it is up ends it the same way.
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT) finish()
+        }
+    }
+
+    private val ambientPrefsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            handler.post {
+                if (!AmbientPreferences.isEnabled(this) && !isFinishing) finish()
+            }
+        }
+
     private val notificationsListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             handler.post { if (!isFinishing && !isDestroyed) refreshNotifications() }
@@ -152,6 +173,14 @@ class AmbientActivity : Activity() {
         MediaWidgetSnapshot.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         AmbientNotifications.prefs(this)
             .registerOnSharedPreferenceChangeListener(notificationsListener)
+        AmbientPreferences.prefs(this)
+            .registerOnSharedPreferenceChangeListener(ambientPrefsListener)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            unlockReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         refresh()
         refreshNotifications()
     }
@@ -193,6 +222,9 @@ class AmbientActivity : Activity() {
         MediaWidgetSnapshot.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         AmbientNotifications.prefs(this)
             .unregisterOnSharedPreferenceChangeListener(notificationsListener)
+        AmbientPreferences.prefs(this)
+            .unregisterOnSharedPreferenceChangeListener(ambientPrefsListener)
+        runCatching { unregisterReceiver(unlockReceiver) }
         scope.cancel()
         super.onDestroy()
     }

@@ -2812,9 +2812,22 @@ class PlaybackService : MediaLibraryService() {
                 // seen from the other side. Both cancel and re-post
                 // the separate ambient notification; neither touches
                 // the ongoing media card.
-                Intent.ACTION_SCREEN_OFF -> postAmbient(context, screenOff = true)
+                Intent.ACTION_SCREEN_OFF -> {
+                    // A new wake may open ambient once more, even for
+                    // the track it was dismissed on before the screen
+                    // went off.
+                    ambientFiredFor = null
+                    postAmbient(context, screenOff = true)
+                }
                 Intent.ACTION_SCREEN_ON -> {
                     if (AmbientFullScreen.isLocked(context)) {
+                        // The screen-off post may never have launched
+                        // (some lock screens ignore the full-screen
+                        // intent), and marking it fired at post time
+                        // would block this wake for good. Not showing
+                        // means it did not launch, so re-arm and post
+                        // fresh; showing means leave it alone.
+                        if (!AmbientFullScreen.isShowing) ambientFiredFor = null
                         postAmbient(context, screenOff = false)
                     }
                 }

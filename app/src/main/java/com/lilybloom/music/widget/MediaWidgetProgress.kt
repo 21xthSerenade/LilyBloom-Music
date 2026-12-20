@@ -70,8 +70,53 @@ internal object MediaWidgetProgress {
                 handler.postDelayed(tick, ROTATION_TICK_MS)
             }
         } else {
+            val wasRunning = running
             running = false
             handler.removeCallbacks(tick)
+            // The loop only re-asserts the glyph while playing, so the
+            // pause itself gets one correction push: paused must read
+            // play, never a leftover pause glyph from a stale render.
+            if (wasRunning) pushGlyph(context, snapshot)
+        }
+    }
+
+    /** One glyph-only partial update to every placed widget. */
+    private fun pushGlyph(context: Context, snapshot: MediaWidgetSnapshot) {
+        val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+        val icon = MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying)
+        val label = context.getString(MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying))
+        for (provider in MediaWidget.PROVIDER_CLASSES) {
+            val ids = runCatching {
+                manager.getAppWidgetIds(ComponentName(context, provider))
+            }.getOrNull() ?: continue
+            for (id in ids) {
+                val layout = MediaWidget.layoutOf(id) ?: continue
+                val views = RemoteViews(context.packageName, layout)
+                views.setImageViewResource(R.id.widget_toggle, icon)
+                views.setContentDescription(R.id.widget_toggle, label)
+                if (MediaWidget.vinylVisible(id)) {
+                    views.setFloat(
+                        R.id.widget_vinyl, "setRotation",
+                        snapshot.vinylAngleDegrees(SystemClock.elapsedRealtime()),
+                    )
+                }
+                runCatching { manager.partiallyUpdateAppWidget(id, views) }
+            }
+        }
+        val pillIds = runCatching {
+            manager.getAppWidgetIds(ComponentName(context, MediaWidgetPill::class.java))
+        }.getOrNull() ?: intArrayOf()
+        for (id in pillIds) {
+            val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
+            views.setImageViewResource(R.id.widget_toggle, icon)
+            views.setContentDescription(R.id.widget_toggle, label)
+            if (MediaWidgetPill.vinylVisible(id)) {
+                views.setFloat(
+                    R.id.widget_art, "setRotation",
+                    snapshot.vinylAngleDegrees(SystemClock.elapsedRealtime()),
+                )
+            }
+            runCatching { manager.partiallyUpdateAppWidget(id, views) }
         }
     }
 
@@ -164,9 +209,15 @@ internal object MediaWidgetProgress {
         return anyWidget
     }
 
-    /** Disc rotation beat: 6 degrees a step at one turn per 12 seconds. */
-    private const val ROTATION_TICK_MS = 200L
+    /**
+     * Disc rotation beat. Every tick is a binder call into the launcher
+     * and a redraw of the whole widget tree there, so 200ms bought
+     * smoothness with the home screen's frame budget. At one turn per
+     * 16 seconds a 333ms step is 7.5 degrees: still a turning record,
+     * at two thirds of the wake-ups.
+     */
+    private const val ROTATION_TICK_MS = 333L
 
     /** Progress, elapsed time and glyph move on the one-second beat. */
-    private const val BEATS_PER_SECOND = 5
+    private const val BEATS_PER_SECOND = 3
 }

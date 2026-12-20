@@ -10,6 +10,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -98,9 +99,10 @@ internal object MediaWidgetArt {
         darkMode: Boolean = true,
         minimal: Boolean = false,
         clearGlass: Boolean = false,
+        style: WidgetStyle = WidgetStyle.AUTO,
     ): Bitmap {
-        peek(key, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass)?.let { return it }
-        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass) }
+        peek(key, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass, style)?.let { return it }
+        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass, style) }
 
         // Minimal is a chosen look, not a failure: no cover is fetched,
         // and the placeholder below is the finished picture, cached as one.
@@ -128,9 +130,42 @@ internal object MediaWidgetArt {
         // than half the height and this clamp binds, which is fine: the ramp's
         // first stop is a quarter of the way down and the artwork above it is
         // untouched.
-        val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
-        canvas.blurBottom(composed, blurRegion, bandPx)
-        canvas.scrimBottom(bandPx, darkMode, clearGlass)
+        // Each style is a different picture, not a tint on the same one:
+        // artwork and poster stay sharp edge to edge, liquid glass frosts
+        // the whole sleeve, vinyl dims its backdrop so the disc owns the
+        // widget, ambient sinks the art to near-black behind the lyric.
+        when (style) {
+            WidgetStyle.ARTWORK -> canvas.scrimBottom(bandPx, darkMode, clearGlass = true)
+            WidgetStyle.POSTER -> {
+                canvas.posterVignette()
+                canvas.scrimBottom(bandPx, darkMode = true, clearGlass = false)
+            }
+            WidgetStyle.LIQUID_GLASS -> {
+                canvas.blurBottom(composed, (bandPx * 3).coerceIn(1, heightPx), bandPx)
+                canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply {
+                    color = if (darkMode) 0x2EFFFFFF.toInt() else 0x33FFFFFF.toInt()
+                })
+                canvas.scrimBottom(bandPx, darkMode, clearGlass)
+            }
+            WidgetStyle.VINYL -> {
+                canvas.blurBottom(composed, (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx), bandPx)
+                canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply {
+                    color = 0x8C000000.toInt()
+                })
+                canvas.scrimBottom(bandPx, darkMode = true, clearGlass = false)
+            }
+            WidgetStyle.AMBIENT -> {
+                canvas.blurBottom(composed, heightPx, bandPx)
+                canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply {
+                    color = 0xC4000000.toInt()
+                })
+            }
+            else -> {
+                val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
+                canvas.blurBottom(composed, blurRegion, bandPx)
+                canvas.scrimBottom(bandPx, darkMode, clearGlass)
+            }
+        }
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
         composed.recycle()
@@ -156,8 +191,9 @@ internal object MediaWidgetArt {
         darkMode: Boolean = true,
         minimal: Boolean = false,
         clearGlass: Boolean = false,
+        style: WidgetStyle = WidgetStyle.AUTO,
     ): Bitmap? =
-        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass)] }
+        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass, style)] }
             ?.takeIf { !it.isRecycled }
 
     /**
@@ -209,6 +245,10 @@ internal object MediaWidgetArt {
         sizePx: Int,
         key: String,
     ): Bitmap? {
+        // Bucketed small: the disc is decoration over artwork, and a
+        // 256px bitmap parcels a quarter of the old 512px one while
+        // sharing one cache entry across layouts and densities.
+        val sizePx = vinylBucket(sizePx)
         peekVinyl(key, sizePx)?.let { return it }
         if (isCoolingOff(key)) return null
         val cover = loadArtwork(context, artworkUrl, sizePx)
@@ -325,9 +365,15 @@ internal object MediaWidgetArt {
 
     /** [vinyl]'s result if it has already been drawn. @see peek */
     fun peekVinyl(key: String, sizePx: Int): Bitmap? =
-        composites[vinylKey(key, sizePx)]?.takeIf { !it.isRecycled }
+        composites[vinylKey(key, vinylBucket(sizePx))]?.takeIf { !it.isRecycled }
 
-    private fun vinylKey(key: String, sizePx: Int) = "vinyl2|$key|$sizePx"
+    private fun vinylBucket(sizePx: Int): Int = when {
+        sizePx <= 160 -> 160
+        sizePx <= 224 -> 224
+        else -> 256
+    }
+
+    private fun vinylKey(key: String, sizePx: Int) = "vinyl3|$key|$sizePx"
 
     /**
      * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,
@@ -351,8 +397,9 @@ internal object MediaWidgetArt {
         minimal: Boolean = false,
         darkMode: Boolean = true,
         clearGlass: Boolean = false,
+        style: WidgetStyle = WidgetStyle.AUTO,
     ): Bitmap {
-        key?.let { peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass) }?.let { return it }
+        key?.let { peekPill(it, widthPx, heightPx, minimal, darkMode, clearGlass, style) }?.let { return it }
         val cover = if (minimal || key == null || isCoolingOff(key)) {
             null
         } else {
@@ -410,12 +457,25 @@ internal object MediaWidgetArt {
                 )
             },
         )
+        // Style wash for the capsule body, same language as the big
+        // widget: ambient sinks to black, vinyl dims behind its disc,
+        // liquid glass frosts, poster/artwork stay comparatively clear.
+        val wash = when (style) {
+            WidgetStyle.AMBIENT -> 0xB8000000.toInt()
+            WidgetStyle.VINYL -> 0x66000000.toInt()
+            WidgetStyle.LIQUID_GLASS -> if (darkMode) 0x2EFFFFFF.toInt() else 0x40FFFFFF.toInt()
+            WidgetStyle.POSTER -> 0x33000000.toInt()
+            else -> 0
+        }
+        if (wash != 0) {
+            canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply { color = wash })
+        }
 
         // A little of the wallpaper through it too, so the capsule sits on
         // the home screen rather than being pasted over it.
         val rounded = composed.withRoundedCorners(heightPx / 2f, PILL_ALPHA)
         composed.recycle()
-        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass), rounded)
+        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass, style), rounded)
         return rounded
     }
 
@@ -427,8 +487,9 @@ internal object MediaWidgetArt {
         minimal: Boolean = false,
         darkMode: Boolean = true,
         clearGlass: Boolean = false,
+        style: WidgetStyle = WidgetStyle.AUTO,
     ): Bitmap? =
-        composites[pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass)]?.takeIf { !it.isRecycled }
+        composites[pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass, style)]?.takeIf { !it.isRecycled }
 
     private fun pillKey(
         key: String,
@@ -437,7 +498,8 @@ internal object MediaWidgetArt {
         minimal: Boolean,
         darkMode: Boolean,
         clearGlass: Boolean,
-    ) = "pill|$key|$widthPx|$heightPx|${if (darkMode) "dark" else "light"}" +
+        style: WidgetStyle = WidgetStyle.AUTO,
+    ) = "pill|$key|$widthPx|$heightPx|${if (darkMode) "dark" else "light"}|${style.name}" +
         "${if (minimal) "|minimal" else ""}${if (clearGlass) "|clear" else ""}"
 
     /** Drops every remembered composite — the last widget has just been removed. */
@@ -477,7 +539,8 @@ internal object MediaWidgetArt {
         darkMode: Boolean,
         minimal: Boolean,
         clearGlass: Boolean,
-    ) = "$key|$widthPx|$heightPx|$bandPx|${if (darkMode) "dark" else "light"}" +
+        style: WidgetStyle = WidgetStyle.AUTO,
+    ) = "$key|$widthPx|$heightPx|$bandPx|${if (darkMode) "dark" else "light"}|${style.name}" +
         "${if (minimal) "|minimal" else ""}${if (clearGlass) "|clear" else ""}"
 
     // ---- artwork ----
@@ -798,6 +861,18 @@ internal object MediaWidgetArt {
     private fun boxRadiusFor(sigma: Float): Int =
         ((-1f + sqrt(1f + 12f * sigma * sigma / BLUR_PASSES)) / 2f).roundToInt()
 
+    /** Poster edges: a radial falloff so the sleeve reads as a print. */
+    private fun Canvas.posterVignette() {
+        val radius = maxOf(width, height) * 0.72f
+        drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint().apply {
+            shader = RadialGradient(
+                width / 2f, height * 0.42f, radius,
+                intArrayOf(Color.TRANSPARENT, 0x59000000.toInt()),
+                floatArrayOf(0.55f, 1f), Shader.TileMode.CLAMP,
+            )
+        })
+    }
+
     // ---- scrim and corners ----
 
     /**
@@ -963,7 +1038,7 @@ internal object MediaWidgetArt {
      * would mean a cover decode and four scaling passes to draw the identical
      * bitmap again. Sized for a handful of widgets' worth at phone resolutions.
      */
-    private val composites = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+    private val composites = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 

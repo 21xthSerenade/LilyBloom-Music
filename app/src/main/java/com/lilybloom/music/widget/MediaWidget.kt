@@ -10,6 +10,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.lilybloom.music.MainActivity
@@ -89,6 +90,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             lastArt.remove(id)
             lastVinyl.remove(id)
             lastLayout.remove(id)
+            lastConfig.remove(id)
+            lastFingerprint.remove(id)
             vinylVisible.remove(id)
             MediaWidgetConfig.delete(context, id)
         }
@@ -99,6 +102,8 @@ abstract class MediaWidget : AppWidgetProvider() {
         lastArt.clear()
         lastVinyl.clear()
         lastLayout.clear()
+        lastConfig.clear()
+        lastFingerprint.clear()
         vinylVisible.clear()
     }
 
@@ -258,11 +263,13 @@ abstract class MediaWidget : AppWidgetProvider() {
         ) {
             val config = MediaWidgetConfig.load(context, id)
             val size = measure(context, manager, id, fallbackWidthDp, fallbackHeightDp, config)
-            lastLayout[id] = size.layout
+            val prevLayout = lastLayout[id]
+            val sameShape = prevLayout == size.layout && lastConfig[id] == config
             val minimal = config.style == WidgetStyle.MINIMAL
             val clearGlass = config.glass == WidgetGlass.CLEAR
             val cached = MediaWidgetArt.peek(
                 key, size.widthPx, size.heightPx, size.bandPx, size.darkMode, minimal, clearGlass,
+                config.style,
             )
             // The disc: on the large layout as shipped, at any size when
             // the instance's style asks for vinyl, and never over the
@@ -270,7 +277,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             val needsVinyl = snapshot.artworkUrl != null && when (config.style) {
                 WidgetStyle.VINYL -> true
                 WidgetStyle.AUTO -> size.layout == R.layout.widget_media_large
-                WidgetStyle.ARTWORK, WidgetStyle.MINIMAL -> false
+                WidgetStyle.ARTWORK, WidgetStyle.MINIMAL, WidgetStyle.LIQUID_GLASS,
+                WidgetStyle.POSTER, WidgetStyle.AMBIENT -> false
             }
             val cachedVinyl = if (needsVinyl) {
                 MediaWidgetArt.peekVinyl(key, size.vinylPx)
@@ -293,7 +301,20 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // the smaller wrong: it is briefly the wrong picture rather than
                 // durably no picture.
                 if (generation == renderGeneration.get()) {
-                    manager.push(id, views(context, id, snapshot, size, config, lastArt[id], lastVinyl[id]))
+                    if (sameShape && lastArt[id] != null) {
+                        // Picture already on screen: answer the tap with
+                        // texts and glyph only, no bitmap parcel at all.
+                        runCatching {
+                            manager.partiallyUpdateAppWidget(
+                                id,
+                                views(context, id, MediaWidgetSnapshot.load(context), size, config, null, null, partial = true),
+                            )
+                        }
+                    } else {
+                        manager.push(id, views(context, id, snapshot, size, config, lastArt[id], lastVinyl[id]))
+                        lastLayout[id] = size.layout
+                        lastConfig[id] = config
+                    }
                 }
             }
             val art = cached ?: MediaWidgetArt.render(
@@ -307,6 +328,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 darkMode = size.darkMode,
                 minimal = minimal,
                 clearGlass = clearGlass,
+                style = config.style,
             )
             val vinyl = cachedVinyl ?: if (needsVinyl) {
                 MediaWidgetArt.vinyl(context, snapshot.artworkUrl, size.vinylPx, key)
@@ -318,15 +340,33 @@ abstract class MediaWidget : AppWidgetProvider() {
             // the play/pause glyph included — so the stale render drops
             // its push and the newer one owns the widget.
             if (generation != renderGeneration.get()) return
-            lastArt[id] = art
-            if (vinyl != null) lastVinyl[id] = vinyl else lastVinyl.remove(id)
             // Re-read the snapshot for the push itself: the glyph and the
             // disc angle answer the state at push time, not at render
             // start, even when this render is still the newest.
-            manager.push(
-                id,
-                views(context, id, MediaWidgetSnapshot.load(context), size, config, art, vinyl),
-            )
+            val fresh = MediaWidgetSnapshot.load(context)
+            val fingerprint = fingerprint(fresh, config, size.layout, art, vinyl)
+            if (fingerprint == lastFingerprint[id]) return
+            val partial = sameShape && lastArt[id] === art &&
+                (vinyl == null || lastVinyl[id] === vinyl) && lastFingerprint[id] != null
+            lastArt[id] = art
+            if (vinyl != null) lastVinyl[id] = vinyl else lastVinyl.remove(id)
+            lastLayout[id] = size.layout
+            lastConfig[id] = config
+            lastFingerprint[id] = fingerprint
+            if (partial) {
+                // Lyric, glyph, like, seek: only small fields changed.
+                // A full update would parcel both bitmaps to the
+                // launcher again for a one-line text change, which is
+                // the lag this path exists to remove.
+                runCatching {
+                    manager.partiallyUpdateAppWidget(
+                        id,
+                        views(context, id, fresh, size, config, null, null, partial = true),
+                    )
+                }
+            } else {
+                manager.push(id, views(context, id, fresh, size, config, art, vinyl))
+            }
         }
 
         // ---- views ----
@@ -339,18 +379,23 @@ abstract class MediaWidget : AppWidgetProvider() {
             config: MediaWidgetConfig,
             art: Bitmap?,
             vinyl: Bitmap?,
+            partial: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, size.layout)
-            art?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+            if (!partial) art?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             val showVinyl = when (config.style) {
                 WidgetStyle.VINYL -> true
                 WidgetStyle.AUTO -> size.layout == R.layout.widget_media_large
-                WidgetStyle.ARTWORK, WidgetStyle.MINIMAL -> false
+                WidgetStyle.ARTWORK, WidgetStyle.MINIMAL, WidgetStyle.LIQUID_GLASS,
+                WidgetStyle.POSTER, WidgetStyle.AMBIENT -> false
             }
             views.setViewVisibility(R.id.widget_vinyl, if (showVinyl) View.VISIBLE else View.GONE)
             vinylVisible[id] = showVinyl
             if (showVinyl) {
-                vinyl?.let { views.setImageViewBitmap(R.id.widget_vinyl, it) }
+                if (!partial) vinyl?.let { views.setImageViewBitmap(R.id.widget_vinyl, it) }
+                val discScale = if (config.style == WidgetStyle.VINYL) 1.14f else 1f
+                views.setFloat(R.id.widget_vinyl, "setScaleX", discScale)
+                views.setFloat(R.id.widget_vinyl, "setScaleY", discScale)
                 // The disc bitmap is drawn at rest and cached once; the
                 // host turns the view to the playhead's angle. Partial
                 // updates keep it turning (MediaWidgetProgress) with a
@@ -374,6 +419,31 @@ abstract class MediaWidget : AppWidgetProvider() {
                     views.setInt(R.id.widget_band, "setBackgroundResource", 0)
                 WidgetGlass.AUTO -> Unit
             }
+            // The band is where the styles part company on screen:
+            // poster and ambient have no sheet at all, artwork full
+            // keeps only its baked scrim, liquid glass wears the thick
+            // sheet even when the tint choice was clear.
+            when (config.style) {
+                WidgetStyle.POSTER, WidgetStyle.AMBIENT, WidgetStyle.ARTWORK, WidgetStyle.MINIMAL ->
+                    views.setInt(R.id.widget_band, "setBackgroundResource", 0)
+                WidgetStyle.LIQUID_GLASS -> views.setInt(
+                    R.id.widget_band, "setBackgroundResource",
+                    if (size.darkMode) R.drawable.widget_glass_band_dark else R.drawable.widget_glass_band_light,
+                )
+                else -> Unit
+            }
+            views.setTextViewTextSize(
+                R.id.widget_title, TypedValue.COMPLEX_UNIT_SP,
+                when (config.style) {
+                    WidgetStyle.POSTER -> 21f
+                    WidgetStyle.AMBIENT, WidgetStyle.MINIMAL -> 15f
+                    else -> 16f
+                },
+            )
+            views.setTextViewTextSize(
+                R.id.widget_lyric, TypedValue.COMPLEX_UNIT_SP,
+                if (config.style == WidgetStyle.AMBIENT) 14f else 12f,
+            )
 
             // Text and glyphs follow the same light/dark decision the
             // bitmap's scrim was baked with, set here rather than left to
@@ -409,6 +479,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             // otherwise — because two cells carry one line under the title,
             // and the words are the half worth having while they run.
             val lyricText = when {
+                config.style == WidgetStyle.POSTER -> ""
                 config.showLyrics && snapshot.lyricLine.isNotBlank() -> "♪ ${snapshot.lyricLine}"
                 size.layout == R.layout.widget_media_compact -> snapshot.artist
                 else -> ""
@@ -429,7 +500,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             )
             views.setViewVisibility(
                 R.id.widget_progress,
-                if (snapshot.hasTrack && snapshot.durationMs > 0L) View.VISIBLE else View.INVISIBLE,
+                if (snapshot.hasTrack && snapshot.durationMs > 0L &&
+                    config.style != WidgetStyle.MINIMAL
+                ) View.VISIBLE else View.INVISIBLE,
             )
             if (size.layout == R.layout.widget_media_large) {
                 views.setTextViewText(
@@ -466,7 +539,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             if (size.layout != R.layout.widget_media_compact) {
                 views.setViewVisibility(
                     R.id.widget_like,
-                    if (config.showLike && snapshot.canLike) View.VISIBLE else View.GONE,
+                    if (config.showLike && snapshot.canLike &&
+                        config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT
+                    ) View.VISIBLE else View.GONE,
                 )
                 views.setImageViewResource(
                     R.id.widget_like,
@@ -488,7 +563,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             // a widget tap is one of the launches Android exempts from the
             // background-activity restrictions, so this opens over the home
             // screen and, once there, over the lock screen too.
-            val ambientOn = config.showAmbient && AmbientPreferences.isEnabled(context)
+            val ambientOn = config.showAmbient && config.style != WidgetStyle.AMBIENT &&
+                config.style != WidgetStyle.POSTER && AmbientPreferences.isEnabled(context)
             views.setViewVisibility(
                 R.id.widget_ambient,
                 if (ambientOn) View.VISIBLE else View.GONE,
@@ -499,11 +575,13 @@ abstract class MediaWidget : AppWidgetProvider() {
 
             // Shuffle, opt-in per instance on these layouts (the 4×1
             // ships with it). State reads the same way as the capsule's.
+            val shuffleOn = config.showShuffle &&
+                config.style != WidgetStyle.POSTER && config.style != WidgetStyle.AMBIENT
             views.setViewVisibility(
                 R.id.widget_shuffle,
-                if (config.showShuffle) View.VISIBLE else View.GONE,
+                if (shuffleOn) View.VISIBLE else View.GONE,
             )
-            if (config.showShuffle) {
+            if (shuffleOn) {
                 views.setInt(
                     R.id.widget_shuffle,
                     "setBackgroundResource",
@@ -553,7 +631,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                         MediaWidgetActions.pendingIntent(context, MediaWidgetActions.ACTION_LIKE),
                     )
                 }
-                if (config.showShuffle) {
+                if (shuffleOn) {
                     views.setImageAlpha(R.id.widget_shuffle, ALPHA_ENABLED)
                     views.setOnClickPendingIntent(
                         R.id.widget_shuffle,
@@ -568,13 +646,28 @@ abstract class MediaWidget : AppWidgetProvider() {
                     views.setImageAlpha(button, ALPHA_DISABLED)
                     views.setOnClickPendingIntent(button, open)
                 }
-                if (config.showShuffle) {
+                if (shuffleOn) {
                     views.setImageAlpha(R.id.widget_shuffle, ALPHA_DISABLED)
                     views.setOnClickPendingIntent(R.id.widget_shuffle, open)
                 }
             }
             return views
         }
+
+        /** Everything a push draws, so an unchanged state pushes nothing. */
+        private fun fingerprint(
+            snapshot: MediaWidgetSnapshot,
+            config: MediaWidgetConfig,
+            layout: Int,
+            art: Bitmap?,
+            vinyl: Bitmap?,
+        ): String = listOf(
+            snapshot.mediaId, snapshot.title, snapshot.artist, snapshot.artworkUrl,
+            snapshot.isPlaying, snapshot.hasPrevious, snapshot.hasNext,
+            snapshot.isLiked, snapshot.canLike, snapshot.shuffleEnabled,
+            snapshot.lyricLine, snapshot.positionMs, snapshot.durationMs,
+            config, layout, System.identityHashCode(art), System.identityHashCode(vinyl),
+        ).joinToString("|")
 
         private fun transportButtons(layout: Int): IntArray =
             if (layout == R.layout.widget_media_compact) {
@@ -733,10 +826,12 @@ abstract class MediaWidget : AppWidgetProvider() {
             }.coerceAtMost(MAX_VINYL_PX)
             val systemDark = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
-            val darkMode = when (config.glass) {
-                WidgetGlass.DARK -> true
-                WidgetGlass.LIGHT -> false
-                WidgetGlass.AUTO, WidgetGlass.CLEAR -> systemDark
+            val darkMode = when {
+                config.style == WidgetStyle.POSTER || config.style == WidgetStyle.AMBIENT ||
+                    config.style == WidgetStyle.VINYL -> true
+                config.glass == WidgetGlass.DARK -> true
+                config.glass == WidgetGlass.LIGHT -> false
+                else -> systemDark
             }
             return WidgetSize(
                 layout = layout,
@@ -802,6 +897,12 @@ abstract class MediaWidget : AppWidgetProvider() {
         /** Whether each widget last drew its disc. @see vinylVisible */
         private val vinylVisible = ConcurrentHashMap<Int, Boolean>()
 
+        /** Config each widget last pushed in full, for partial updates. */
+        private val lastConfig = ConcurrentHashMap<Int, MediaWidgetConfig>()
+
+        /** Fingerprint of the last push per widget; see [fingerprint]. */
+        private val lastFingerprint = ConcurrentHashMap<Int, String>()
+
         /**
          * Render generation: every refresh or host update takes the next
          * number, and only the newest render may push. Renders race on
@@ -812,10 +913,10 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         private fun nextGeneration(): Long = renderGeneration.incrementAndGet()
 
-        private const val MAX_BITMAP_PX = 1_200f
+        private const val MAX_BITMAP_PX = 768f
 
         /** The disc's bitmap cap, whatever the density asks for. */
-        private const val MAX_VINYL_PX = 512
+        private const val MAX_VINYL_PX = 256
 
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90

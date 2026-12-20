@@ -105,7 +105,7 @@ internal data class MediaWidgetSnapshot(
         const val PROGRESS_MAX = 1000
 
         /** One vinyl revolution per this much playhead. @see vinylAngleDegrees */
-        const val VINYL_TURN_MS = 12_000L
+        const val VINYL_TURN_MS = 16_000L
 
         /**
          * The one play/pause glyph rule, shared by the widgets, the

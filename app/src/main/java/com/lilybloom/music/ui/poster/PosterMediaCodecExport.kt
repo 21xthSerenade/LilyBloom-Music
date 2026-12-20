@@ -93,7 +93,9 @@ internal suspend fun encodePosterVideoDirect(
     height: Int,
     durationSeconds: Int,
     frameRate: Int,
-    shortSide: Int,
+    videoBitrate: Int,
+    audioBitrate: Int,
+    iFrameIntervalSeconds: Int,
     audio: PosterAudio?,
     audioStartMs: Long,
     out: File,
@@ -107,7 +109,8 @@ internal suspend fun encodePosterVideoDirect(
     for (fps in posterFrameRateAttempts(frameRate)) {
         try {
             val encoderName = encodeVideoOnly(
-                renderer, width, height, durationSeconds, fps, shortSide, silentFile,
+                renderer, width, height, durationSeconds, fps, videoBitrate,
+                iFrameIntervalSeconds, silentFile,
             ) { progress -> onProgress(progress * videoShare / 100) }
             encoded = fps to encoderName
             break
@@ -133,7 +136,9 @@ internal suspend fun encodePosterVideoDirect(
     val audioError = runCatching {
         val cut = transformPosterAudio(
             context, audio, audioStartMs, durationSeconds * 1000L, audioFile,
-        ) { progress -> onProgress(videoShare + progress * 14 / 100) }
+            { progress -> onProgress(videoShare + progress * 14 / 100) },
+            audioBitrate,
+        )
         if (!cut) throw PosterEncodeException("audio cut produced no file")
         remuxVideoAndAudio(silentFile, audioFile, out)
         check(out.length() > 0L) { "remuxed file is empty" }
@@ -172,7 +177,8 @@ private suspend fun encodeVideoOnly(
     height: Int,
     durationSeconds: Int,
     frameRate: Int,
-    shortSide: Int,
+    videoBitrate: Int,
+    iFrameIntervalSeconds: Int,
     out: File,
     onProgress: (Int) -> Unit,
 ): String {
@@ -186,8 +192,8 @@ private suspend fun encodeVideoOnly(
     for (name in candidates) {
         try {
             encodeWithEncoder(
-                name, renderer, width, height, durationSeconds, frameRate, shortSide, out,
-                onProgress,
+                name, renderer, width, height, durationSeconds, frameRate,
+                videoBitrate, iFrameIntervalSeconds, out, onProgress,
             )
             return name
         } catch (e: PosterEncoderConfigException) {
@@ -239,12 +245,17 @@ private suspend fun encodeWithEncoder(
     height: Int,
     durationSeconds: Int,
     frameRate: Int,
-    shortSide: Int,
+    videoBitrate: Int,
+    iFrameIntervalSeconds: Int,
     out: File,
     onProgress: (Int) -> Unit,
 ) {
-    val bitrate = ((if (shortSide >= 1080) 12_000_000 else 7_000_000) *
-        (frameRate / 30f).coerceIn(1f, 2.5f)).toInt()
+    // Chosen by posterVideoBitrate for this frame, rate and duration:
+    // a motion photo arrives budgeted to a few megabytes whole, a
+    // plain video at the richer poster rate. A frame rate step down
+    // keeps the same bitrate, so the file size the editor estimated
+    // is the file size that lands.
+    val bitrate = videoBitrate
     val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         .apply {
             setInteger(
@@ -253,7 +264,12 @@ private suspend fun encodeWithEncoder(
             )
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            // A motion photo plays from its first frame in the
+            // gallery, so its keyframes stand two seconds apart
+            // instead of one: half the full frames in a file whose
+            // whole point is staying small. A plain video keeps
+            // one second seeks.
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, iFrameIntervalSeconds)
             setInteger(
                 MediaFormat.KEY_BITRATE_MODE,
                 MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,

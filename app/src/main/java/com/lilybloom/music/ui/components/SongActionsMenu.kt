@@ -201,6 +201,14 @@ fun SongActionsMenu(
      */
     onAutomixOverview: (() -> Unit)? = null,
     /**
+     * The ambient lock-screen player's switch, as a tile in the top
+     * quick-actions row beside Like and Share. Null hides it; only
+     * the player's menu passes one, and the menu stays up after a
+     * tap so the tile shows its new state in place.
+     */
+    ambientEnabled: Boolean? = null,
+    onToggleAmbient: (() -> Unit)? = null,
+    /**
      * True while a lookup for this track's album/artist ids is still in
      * flight, so it isn't yet known whether "Open album" and "Open artist"
      * belong on this menu at all. Only the player ever opens a menu before
@@ -235,8 +243,9 @@ fun SongActionsMenu(
         val shareAction = onShare?.takeIf { !isOffline }
 
         // Leads with the actions it is opened for most, as tiles: the rating
-        // — kept up after a tap, so the new state shows in place — and Share.
-        if (canRate || shareAction != null) {
+        // — kept up after a tap, so the new state shows in place — Share,
+        // and, from the player, the ambient lock-screen switch.
+        if (canRate || shareAction != null || onToggleAmbient != null) {
             if (startsGroup()) IosMenuSeparator()
             IosMenuQuickActions {
                 if (canRate) {
@@ -259,6 +268,14 @@ fun SongActionsMenu(
                 }
                 shareAction?.let {
                     IosMenuQuickAction(icon = SfIcons.Share, label = stringResource(R.string.share), onClick = it)
+                }
+                onToggleAmbient?.let {
+                    IosMenuQuickAction(
+                        icon = SfIcons.Lock,
+                        label = stringResource(R.string.ambient_menu),
+                        tint = if (ambientEnabled == true) palette.accent else null,
+                        onClick = it,
+                    )
                 }
             }
         }

@@ -1849,7 +1849,7 @@
     <string name="dynamic_island_no_lyrics">Tidak ada lirik untuk lagu ini</string>
     <string name="dynamic_island_notifications">Ciutkan saat ada notifikasi</string>
     <string name="dynamic_island_notifications_subtitle">Akses notifikasi opsional memungkinkan pulau yang diperluas melipat kembali ke bentuk pilnya ketika aplikasi lain mengirimkan notifikasi, sehingga keduanya tidak bertabrakan. Semuanya tetap berfungsi tanpa akses tersebut.</string>
-    <string name="dynamic_island_accessibility_description">Menggambar kapsul musik Dynamic Island di atas kamera saat musik diputar, dan melipatnya saat Anda mengetuk di tempat lain. Layanan ini tidak dapat membaca isi layar Anda.</string>
+    <string name="dynamic_island_accessibility_description">Menggambar kapsul musik Dynamic Island di atas kamera saat musik diputar, melipatnya saat Anda mengetuk di tempat lain, dan membuka pemutar ambient di atas layar kunci saat musik diputar di ponsel yang terkunci. Layanan ini tidak dapat membaca isi layar Anda.</string>
     <string name="dynamic_island_calibration">Kalibrasi</string>
     <string name="dynamic_island_calibration_subtitle">Kapsul ditempatkan otomatis di atas kamera. Gunakan ini hanya untuk mengoreksi posisinya; ketukan menggeser 0,1 dp, tekan lama 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Geser horizontal</string>
@@ -2151,6 +2151,7 @@
     <string name="poster_font_preview">Aa LilyBloom</string>
     <string name="poster_export_gif">GIF</string>
     <string name="poster_export_motion_note">Foto bergerak untuk galeri yang mendukungnya: gambar JPEG dengan video di dalamnya.</string>
+    <string name="poster_export_estimate">Perkiraan ukuran: sekitar %1$s MB</string>
     <string name="poster_subject_blend">Padukan subjek ke latar</string>
     <string name="poster_subject_blend_amount">Kekuatan paduan</string>
     <string name="poster_card_effect">Efek kartu</string>
@@ -2179,11 +2180,19 @@
     <string name="widget_large_description">Karya seni piringan hitam, lirik, dan kontrol pemutaran, besar.</string>
     <string name="widget_config_style">Gaya</string>
     <string name="widget_config_minimal">Minimal</string>
+    <string name="widget_style_artwork_full">Artwork penuh</string>
+    <string name="widget_style_poster">Poster</string>
+    <string name="widget_style_ambient">Ambient</string>
     <string name="widget_config_size">Ukuran</string>
     <string name="widget_config_compact">Ringkas</string>
     <string name="widget_config_wide">Lebar</string>
     <string name="widget_config_large">Besar</string>
     <string name="ambient_display">Tampilan ambient</string>
+    <string name="ambient_menu">Ambient</string>
+    <string name="ambient_accessibility_title">Buka di atas layar kunci</string>
+    <string name="ambient_accessibility_subtitle">Layanan aksesibilitas melihat ponsel yang terkunci saat musik diputar dan membuka ambient secara langsung. Layanan ini tidak dapat membaca isi layar Anda.</string>
+    <string name="ambient_accessibility_missing">Belum diizinkan. Ini jalur yang bekerja di ponsel yang layar kuncinya mengabaikan notifikasi layar penuh. Ketuk untuk panduan.</string>
+    <string name="ambient_step_accessibility">Izinkan layanan aksesibilitas LilyBloom agar ambient dapat terbuka di atas layar kunci saat musik diputar. Layanan ini tidak dapat membaca isi layar Anda, dan Dynamic Island memakai layanan yang sama.</string>
     <string name="lyric_video_font_sans_light">Sans ringan</string>
     <string name="lyric_video_font_sans_medium">Sans medium</string>
     <string name="lyric_video_font_condensed">Kondensasi</string>
@@ -2239,7 +2248,7 @@
     <string name="ambient_alerts_missing">Belum diizinkan. Ketuk untuk mengizinkan notifikasi dan mengatur saluran ini ke Tinggi.</string>
     <string name="ambient_alerts_body">Android memerlukan notifikasi yang diizinkan, dengan saluran «Tampilan ambient» diatur ke Tinggi, agar LilyBloom dapat membuka pemutar ambient sendiri di ponsel terkunci. Tetap senyap. Tanpanya, ambient tetap terbuka dari tombol widget.</string>
     <string name="ambient_blocked_title">Ambient memerlukan satu langkah lagi</string>
-    <string name="ambient_blocked_body">Ambient sudah aktif, tetapi Android menahan kemunculan otomatisnya di layar kunci. Ikuti langkah di bawah; ambient tetap dapat dibuka dari tombol widget.</string>
+    <string name="ambient_blocked_body">Ambient sudah aktif. Layanan aksesibilitas adalah cara yang andal agar ambient terbuka sendiri di layar kunci; tanpanya, sebagian ponsel tetap menampilkan kartu media biasa. Ikuti langkah di bawah; ambient tetap dapat dibuka dari tombol widget.</string>
     <string name="ambient_step_notifications_off">Notifikasi LilyBloom mati. Izinkan notifikasi, lalu atur saluran Tampilan ambient ke Tinggi.</string>
     <string name="ambient_step_channel_blocked">Saluran notifikasi Tampilan ambient dimatikan. Nyalakan kembali dan atur ke Tinggi; tetap senyap.</string>
     <string name="ambient_step_channel_quiet">Saluran Tampilan ambient berada di bawah Tinggi, sehingga Android tidak membukanya layar penuh. Atur ke Tinggi; tetap senyap.</string>
