@@ -2007,6 +2007,7 @@
     <string name="poster_enhance_sharp">Sharp</string>
     <string name="poster_export">Export</string>
     <string name="poster_export_failed">Export failed. Please try again.</string>
+    <string name="poster_export_failed_detail">Export failed: %1$s</string>
     <string name="poster_export_image">Image</string>
     <string name="poster_export_moving">Moving photo</string>
     <string name="poster_export_video">Video</string>

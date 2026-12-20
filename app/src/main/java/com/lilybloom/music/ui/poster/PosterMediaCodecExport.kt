@@ -1,0 +1,641 @@
+package com.lilybloom.music.ui.poster
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLSurface
+import android.opengl.GLES20
+import android.opengl.GLUtils
+import android.os.Build
+import android.view.Surface
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+/**
+ * The poster's video through the device's hardware H.264 encoder,
+ * directly: frames rendered by [PosterRenderer] on a background thread,
+ * uploaded to the encoder's input surface over EGL, and muxed with
+ * [MediaMuxer]. No part of this path runs on the main thread.
+ *
+ * This replaces the Media3 Transformer as the first choice for a still
+ * backdrop because Transformer asks the encoder for an unbounded
+ * operating rate, which several vendor encoders reject outright, and
+ * because its failure arrived as one opaque error after a long chain of
+ * silent retries at every frame rate. Here the encoder is chosen by
+ * name from the hardware list, configured at exactly the frame rate
+ * the user picked, and a refusal is reported with the encoder's name
+ * and the stage that failed. The song's audio is cut by the existing
+ * Media3 audio chain into an AAC file and remuxed beside the video;
+ * if the audio cannot be had the silent video still succeeds and says
+ * so. A user video behind the cards still goes through Transformer,
+ * which owns decoding that clip, and Transformer remains the fallback
+ * if this path fails on a device.
+ */
+
+/** An export stage failed, with the detail the editor can show. */
+internal class PosterEncodeException(message: String, cause: Throwable? = null) :
+    Exception(message, cause)
+
+/** The chosen encoder refused its configuration before any frame ran. */
+private class PosterEncoderConfigException(message: String, cause: Throwable? = null) :
+    Exception(message, cause)
+
+internal data class DirectVideoResult(
+    val audioIncluded: Boolean,
+    val frameRateUsed: Int,
+    val encoderName: String,
+)
+
+/** True for a vendor hardware encoder name, false for the software ones. */
+internal fun isHardwareEncoderName(name: String): Boolean {
+    val lower = name.lowercase()
+    return !lower.startsWith("omx.google") &&
+        !lower.startsWith("c2.android") &&
+        !lower.contains("software")
+}
+
+/**
+ * Frame rates to try for [requested]: the request first, then the lower
+ * offered rates in descending order. A lower rate is only ever reached
+ * when an encoder refuses the higher one, and the result names the
+ * rate that actually encoded.
+ */
+internal fun posterFrameRateAttempts(requested: Int): List<Int> =
+    (listOf(requested) + POSTER_FRAME_RATES.filter { it < requested }.sortedDescending())
+        .distinct()
+
+/**
+ * Encodes the poster video to [out]. [audio] is the song source to cut
+ * from [audioStartMs], or null for silence. Throws [PosterEncodeException]
+ * with a stage detail when the video itself cannot be encoded; an audio
+ * failure alone never fails the export.
+ */
+internal suspend fun encodePosterVideoDirect(
+    context: Context,
+    renderer: PosterRenderer,
+    width: Int,
+    height: Int,
+    durationSeconds: Int,
+    frameRate: Int,
+    shortSide: Int,
+    audio: PosterAudio?,
+    audioStartMs: Long,
+    out: File,
+    onProgress: (Int) -> Unit,
+): DirectVideoResult = withContext(Dispatchers.Default) {
+    val folder = out.parentFile ?: context.cacheDir
+    val silentFile = File(folder, "poster-video-silent.mp4")
+    val videoShare = if (audio == null) 100 else 78
+    var lastConfigError: Exception? = null
+    var encoded: Pair<Int, String>? = null
+    for (fps in posterFrameRateAttempts(frameRate)) {
+        try {
+            val encoderName = encodeVideoOnly(
+                renderer, width, height, durationSeconds, fps, shortSide, silentFile,
+            ) { progress -> onProgress(progress * videoShare / 100) }
+            encoded = fps to encoderName
+            break
+        } catch (e: PosterEncoderConfigException) {
+            // This device's encoders refused this rate before a frame
+            // ran; stepping down is quick and honest, and the result
+            // names the rate that finally encoded.
+            lastConfigError = e
+        }
+    }
+    val (fpsUsed, encoderName) = encoded ?: throw PosterEncodeException(
+        "No H.264 encoder accepted ${width}x$height: ${lastConfigError?.message}",
+        lastConfigError,
+    )
+    if (audio == null) {
+        moveFile(silentFile, out)
+        onProgress(100)
+        return@withContext DirectVideoResult(false, fpsUsed, encoderName)
+    }
+    // The song, cut to the chosen stretch as AAC, then remuxed beside
+    // the video. Either stage failing leaves the silent video standing.
+    val audioFile = File(folder, "poster-audio.m4a")
+    val audioError = runCatching {
+        val cut = transformPosterAudio(
+            context, audio, audioStartMs, durationSeconds * 1000L, audioFile,
+        ) { progress -> onProgress(videoShare + progress * 14 / 100) }
+        if (!cut) throw PosterEncodeException("audio cut produced no file")
+        remuxVideoAndAudio(silentFile, audioFile, out)
+        check(out.length() > 0L) { "remuxed file is empty" }
+    }.exceptionOrNull()
+    runCatching { audioFile.delete() }
+    if (audioError != null) {
+        if (audioError is CancellationException) throw audioError
+        recordPosterExportError("audio: ${audioError.message}")
+        moveFile(silentFile, out)
+        onProgress(100)
+        return@withContext DirectVideoResult(false, fpsUsed, encoderName)
+    }
+    runCatching { silentFile.delete() }
+    onProgress(100)
+    DirectVideoResult(true, fpsUsed, encoderName)
+}
+
+private fun moveFile(from: File, to: File) {
+    if (to.exists()) to.delete()
+    if (!from.renameTo(to)) {
+        from.inputStream().use { input -> to.outputStream().use { input.copyTo(it) } }
+        from.delete()
+    }
+    check(to.length() > 0L) { "encoded file is empty" }
+}
+
+/**
+ * Video only, at exactly [frameRate]. Returns the encoder's name.
+ * Throws [PosterEncoderConfigException] when every candidate encoder
+ * refuses the configuration, so the caller can step the rate down;
+ * a failure after frames have run is a [PosterEncodeException].
+ */
+private suspend fun encodeVideoOnly(
+    renderer: PosterRenderer,
+    width: Int,
+    height: Int,
+    durationSeconds: Int,
+    frameRate: Int,
+    shortSide: Int,
+    out: File,
+    onProgress: (Int) -> Unit,
+): String {
+    val candidates = hardwareAvcEncoders(width, height, frameRate)
+    if (candidates.isEmpty()) {
+        throw PosterEncoderConfigException(
+            "no surface H.264 encoder for ${width}x$height at $frameRate fps",
+        )
+    }
+    var configError: Exception? = null
+    for (name in candidates) {
+        try {
+            encodeWithEncoder(
+                name, renderer, width, height, durationSeconds, frameRate, shortSide, out,
+                onProgress,
+            )
+            return name
+        } catch (e: PosterEncoderConfigException) {
+            configError = e
+        }
+    }
+    throw PosterEncoderConfigException(
+        "encoders refused ${width}x$height at $frameRate fps: ${configError?.message}",
+        configError,
+    )
+}
+
+/**
+ * Surface-capable H.264 encoders that claim this size and rate,
+ * hardware first. The software encoder stays in the list last: a slow
+ * success beats a fast failure, and it is only reached when every
+ * hardware encoder has refused.
+ */
+private fun hardwareAvcEncoders(width: Int, height: Int, frameRate: Int): List<String> {
+    val infos = runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
+    }.getOrDefault(emptyList())
+    val usable = infos.filter { info ->
+        info.isEncoder && runCatching {
+            val caps = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            val surface = caps.colorFormats.any {
+                it == MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+            }
+            val video = caps.videoCapabilities
+            surface && video != null && video.isSizeSupported(width, height) &&
+                runCatching {
+                    video.getSupportedFrameRatesFor(width, height).contains(frameRate.toDouble())
+                }.getOrDefault(true)
+        }.getOrDefault(false)
+    }
+    fun hardware(info: MediaCodecInfo): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            info.isHardwareAccelerated
+        } else {
+            isHardwareEncoderName(info.name)
+        }
+    return usable.sortedByDescending { hardware(it) }.map { it.name }
+}
+
+private suspend fun encodeWithEncoder(
+    encoderName: String,
+    renderer: PosterRenderer,
+    width: Int,
+    height: Int,
+    durationSeconds: Int,
+    frameRate: Int,
+    shortSide: Int,
+    out: File,
+    onProgress: (Int) -> Unit,
+) {
+    val bitrate = ((if (shortSide >= 1080) 12_000_000 else 7_000_000) *
+        (frameRate / 30f).coerceIn(1f, 2.5f)).toInt()
+    val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
+        .apply {
+            setInteger(
+                MediaFormat.KEY_COLOR_FORMAT,
+                MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+            )
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setInteger(
+                MediaFormat.KEY_BITRATE_MODE,
+                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+            )
+            // Exactly the picked rate, never an unbounded operating
+            // rate: vendor encoders that reject the latter accept this.
+            setInteger(MediaFormat.KEY_OPERATING_RATE, frameRate)
+            setInteger(MediaFormat.KEY_PRIORITY, 1)
+            val profiles = runCatching {
+                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                    .firstOrNull { it.name == encoderName }
+                    ?.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                    ?.profileLevels?.map { it.profile }.orEmpty()
+            }.getOrDefault(emptyList())
+            val profile = when {
+                profiles.contains(MediaCodecInfo.CodecProfileLevel.AVCProfileHigh) ->
+                    MediaCodecInfo.CodecProfileLevel.AVCProfileHigh
+                profiles.contains(MediaCodecInfo.CodecProfileLevel.AVCProfileMain) ->
+                    MediaCodecInfo.CodecProfileLevel.AVCProfileMain
+                else -> MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline
+            }
+            setInteger(MediaFormat.KEY_PROFILE, profile)
+        }
+    val codec = try {
+        MediaCodec.createByCodecName(encoderName).apply {
+            configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+    } catch (e: Exception) {
+        throw PosterEncoderConfigException("$encoderName configure: ${e.message}", e)
+    }
+    var muxer: MediaMuxer? = null
+    var egl: EncoderEgl? = null
+    var started = false
+    try {
+        val surface = codec.createInputSurface()
+        codec.start()
+        started = true
+        egl = EncoderEgl(surface, width, height)
+        if (out.exists()) out.delete()
+        muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val drain = EncoderDrain(codec, muxer)
+        val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val totalFrames = (durationSeconds.toLong() * frameRate).coerceAtLeast(1L)
+        var lastProgress = -1
+        var index = 0L
+        while (index < totalFrames) {
+            currentCoroutineContext().ensureActive()
+            renderer.renderInto(frame, index.toFloat() / frameRate)
+            egl.drawFrame(frame)
+            egl.setPresentationTime(index * 1_000_000_000L / frameRate)
+            egl.swapBuffers()
+            drain.drain(endOfStream = false)
+            index++
+            val progress = (index * 100 / totalFrames).toInt()
+            if (progress != lastProgress) {
+                lastProgress = progress
+                onProgress(progress)
+            }
+        }
+        codec.signalEndOfInputStream()
+        drain.drain(endOfStream = true)
+        if (!drain.muxerStarted || drain.samplesWritten == 0L) {
+            throw PosterEncodeException("$encoderName produced no samples")
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: PosterEncodeException) {
+        throw e
+    } catch (e: Exception) {
+        throw PosterEncodeException("$encoderName encode: ${e.message}", e)
+    } finally {
+        runCatching { egl?.release() }
+        if (started) runCatching { codec.stop() }
+        runCatching { codec.release() }
+        runCatching { muxer?.stop() }
+        runCatching { muxer?.release() }
+    }
+    if (out.length() == 0L) {
+        throw PosterEncodeException("$encoderName wrote an empty file")
+    }
+}
+
+/** Pulls encoded samples out of [codec] into [muxer] as they arrive. */
+private class EncoderDrain(
+    private val codec: MediaCodec,
+    private val muxer: MediaMuxer,
+) {
+    private val info = MediaCodec.BufferInfo()
+    private var trackIndex = -1
+    var muxerStarted = false
+        private set
+    var samplesWritten = 0L
+        private set
+
+    fun drain(endOfStream: Boolean) {
+        while (true) {
+            val index = codec.dequeueOutputBuffer(info, if (endOfStream) 10_000L else 0L)
+            when {
+                index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!endOfStream) return
+                    // At end of stream a silent encoder is a failure the
+                    // caller hears about through the sample count.
+                    if (samplesWritten > 0L && muxerStarted) return
+                    throw PosterEncodeException("encoder stalled at end of stream")
+                }
+                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    check(!muxerStarted) { "encoder format changed twice" }
+                    trackIndex = muxer.addTrack(codec.outputFormat)
+                    muxer.start()
+                    muxerStarted = true
+                }
+                index >= 0 -> {
+                    val buffer = codec.getOutputBuffer(index)
+                    if (buffer != null && info.size > 0 &&
+                        info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0
+                    ) {
+                        check(muxerStarted) { "sample before encoder format" }
+                        buffer.position(info.offset)
+                        buffer.limit(info.offset + info.size)
+                        muxer.writeSampleData(trackIndex, buffer, info)
+                        samplesWritten++
+                    }
+                    codec.releaseOutputBuffer(index, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
+                }
+                else -> Unit
+            }
+        }
+    }
+}
+
+/** Copies the video track of [videoFile] and the audio of [audioFile] into [out]. */
+private fun remuxVideoAndAudio(videoFile: File, audioFile: File, out: File) {
+    val videoExtractor = MediaExtractor()
+    val audioExtractor = MediaExtractor()
+    var muxer: MediaMuxer? = null
+    try {
+        videoExtractor.setDataSource(videoFile.path)
+        audioExtractor.setDataSource(audioFile.path)
+        val videoTrack = selectTrack(videoExtractor, "video/")
+            ?: throw PosterEncodeException("encoded video has no video track")
+        val audioTrack = selectTrack(audioExtractor, "audio/")
+            ?: throw PosterEncodeException("cut audio has no audio track")
+        if (out.exists()) out.delete()
+        muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val videoOut = muxer.addTrack(videoExtractor.getTrackFormat(videoTrack))
+        val audioOut = muxer.addTrack(audioExtractor.getTrackFormat(audioTrack))
+        muxer.start()
+        copyInterleaved(videoExtractor, videoOut, audioExtractor, audioOut, muxer)
+    } finally {
+        runCatching { muxer?.stop() }
+        runCatching { muxer?.release() }
+        videoExtractor.release()
+        audioExtractor.release()
+    }
+}
+
+private fun selectTrack(extractor: MediaExtractor, prefix: String): Int? {
+    for (index in 0 until extractor.trackCount) {
+        val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME) ?: continue
+        if (mime.startsWith(prefix)) {
+            extractor.selectTrack(index)
+            return index
+        }
+    }
+    return null
+}
+
+private fun copyInterleaved(
+    first: MediaExtractor,
+    firstOut: Int,
+    second: MediaExtractor,
+    secondOut: Int,
+    muxer: MediaMuxer,
+) {
+    val buffer = ByteBuffer.allocate(4 * 1024 * 1024)
+    val info = MediaCodec.BufferInfo()
+    var firstDone = false
+    var secondDone = false
+    while (!firstDone || !secondDone) {
+        val takeFirst = when {
+            firstDone -> false
+            secondDone -> true
+            else -> first.sampleTime <= second.sampleTime
+        }
+        val extractor = if (takeFirst) first else second
+        buffer.clear()
+        val size = extractor.readSampleData(buffer, 0)
+        if (size < 0) {
+            if (takeFirst) firstDone = true else secondDone = true
+            continue
+        }
+        info.offset = 0
+        info.size = size
+        info.presentationTimeUs = extractor.sampleTime.coerceAtLeast(0L)
+        info.flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+            MediaCodec.BUFFER_FLAG_KEY_FRAME
+        } else {
+            0
+        }
+        muxer.writeSampleData(if (takeFirst) firstOut else secondOut, buffer, info)
+        extractor.advance()
+    }
+}
+
+/**
+ * The encoder input surface over EGL: one textured quad, the rendered
+ * bitmap uploaded per frame. The bitmap is the renderer's own cached
+ * composition, so the upload is the only full-frame cost left here.
+ */
+private class EncoderEgl(surface: Surface, private val width: Int, private val height: Int) {
+    private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
+    private var context: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var program = 0
+    private var texture = 0
+    private var textureUploaded = false
+    private val vertices: FloatBuffer = floatBuffer(
+        floatArrayOf(
+            -1f, -1f, 0f, 1f,
+            1f, -1f, 1f, 1f,
+            -1f, 1f, 0f, 0f,
+            1f, 1f, 1f, 0f,
+        ),
+    )
+
+    init {
+        display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+        check(display != EGL14.EGL_NO_DISPLAY) { "no EGL display" }
+        val version = IntArray(2)
+        check(EGL14.eglInitialize(display, version, 0, version, 1)) { "EGL init failed" }
+        val configAttribs = intArrayOf(
+            EGL14.EGL_RED_SIZE, 8,
+            EGL14.EGL_GREEN_SIZE, 8,
+            EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+            EGL_RECORDABLE_ANDROID, 1,
+            EGL14.EGL_NONE,
+        )
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val count = IntArray(1)
+        check(
+            EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, count, 0) &&
+                count[0] > 0,
+        ) { "no recordable EGL config" }
+        val config = configs[0]
+        context = EGL14.eglCreateContext(
+            display, config, EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0,
+        )
+        check(context != EGL14.EGL_NO_CONTEXT) { "EGL context failed" }
+        eglSurface = EGL14.eglCreateWindowSurface(
+            display, config, surface, intArrayOf(EGL14.EGL_NONE), 0,
+        )
+        check(eglSurface != EGL14.EGL_NO_SURFACE) { "EGL surface failed" }
+        check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) {
+            "EGL make current failed"
+        }
+        program = buildProgram()
+        val textures = IntArray(1)
+        GLES20.glGenTextures(1, textures, 0)
+        texture = textures[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+        GLES20.glTexParameteri(
+            GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR,
+        )
+        GLES20.glTexParameteri(
+            GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR,
+        )
+        GLES20.glTexParameteri(
+            GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE,
+        )
+        GLES20.glTexParameteri(
+            GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE,
+        )
+        GLES20.glViewport(0, 0, width, height)
+    }
+
+    fun drawFrame(bitmap: Bitmap) {
+        GLES20.glUseProgram(program)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+        if (textureUploaded) {
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bitmap)
+        } else {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            textureUploaded = true
+        }
+        val position = GLES20.glGetAttribLocation(program, "aPosition")
+        val texCoord = GLES20.glGetAttribLocation(program, "aTexCoord")
+        vertices.position(0)
+        GLES20.glEnableVertexAttribArray(position)
+        GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 16, vertices)
+        vertices.position(2)
+        GLES20.glEnableVertexAttribArray(texCoord)
+        GLES20.glVertexAttribPointer(texCoord, 2, GLES20.GL_FLOAT, false, 16, vertices)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(position)
+        GLES20.glDisableVertexAttribArray(texCoord)
+    }
+
+    fun setPresentationTime(nanos: Long) {
+        android.opengl.EGLExt.eglPresentationTimeANDROID(display, eglSurface, nanos)
+    }
+
+    fun swapBuffers() {
+        check(EGL14.eglSwapBuffers(display, eglSurface)) { "encoder surface swap failed" }
+    }
+
+    fun release() {
+        if (display != EGL14.EGL_NO_DISPLAY) {
+            EGL14.eglMakeCurrent(
+                display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT,
+            )
+            if (eglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglDestroySurface(display, eglSurface)
+            }
+            if (context != EGL14.EGL_NO_CONTEXT) {
+                EGL14.eglDestroyContext(display, context)
+            }
+            EGL14.eglTerminate(display)
+        }
+        display = EGL14.EGL_NO_DISPLAY
+        context = EGL14.EGL_NO_CONTEXT
+        eglSurface = EGL14.EGL_NO_SURFACE
+    }
+
+    private fun buildProgram(): Int {
+        val vertex = compileShader(
+            GLES20.GL_VERTEX_SHADER,
+            """
+            attribute vec4 aPosition;
+            attribute vec2 aTexCoord;
+            varying vec2 vTexCoord;
+            void main() {
+                gl_Position = aPosition;
+                vTexCoord = aTexCoord;
+            }
+            """.trimIndent(),
+        )
+        val fragment = compileShader(
+            GLES20.GL_FRAGMENT_SHADER,
+            """
+            precision mediump float;
+            varying vec2 vTexCoord;
+            uniform sampler2D uTexture;
+            void main() {
+                gl_FragColor = texture2D(uTexture, vTexCoord);
+            }
+            """.trimIndent(),
+        )
+        val id = GLES20.glCreateProgram()
+        GLES20.glAttachShader(id, vertex)
+        GLES20.glAttachShader(id, fragment)
+        GLES20.glLinkProgram(id)
+        val status = IntArray(1)
+        GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, status, 0)
+        check(status[0] != 0) { "GL program link failed" }
+        return id
+    }
+
+    private fun compileShader(type: Int, source: String): Int {
+        val id = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(id, source)
+        GLES20.glCompileShader(id)
+        val status = IntArray(1)
+        GLES20.glGetShaderiv(id, GLES20.GL_COMPILE_STATUS, status, 0)
+        check(status[0] != 0) { "GL shader compile failed" }
+        return id
+    }
+
+    private fun floatBuffer(values: FloatArray): FloatBuffer =
+        ByteBuffer.allocateDirect(values.size * 4)
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
+            .apply {
+                put(values)
+                position(0)
+            }
+
+    private companion object {
+        const val EGL_RECORDABLE_ANDROID = 0x3142
+    }
+}

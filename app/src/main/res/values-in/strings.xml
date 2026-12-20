@@ -2075,6 +2075,7 @@
     <string name="poster_enhance_sharp">Tajam</string>
     <string name="poster_export">Ekspor</string>
     <string name="poster_export_failed">Ekspor gagal. Silakan coba lagi.</string>
+    <string name="poster_export_failed_detail">Ekspor gagal: %1$s</string>
     <string name="poster_export_image">Gambar</string>
     <string name="poster_export_moving">Foto bergerak</string>
     <string name="poster_export_video">Video</string>
