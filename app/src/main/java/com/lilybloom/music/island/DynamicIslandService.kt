@@ -43,6 +43,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -84,6 +85,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -258,11 +260,13 @@ private data class IslandPalette(
  * shade. While the shade is open the island hides entirely, as a built-in
  * island does, and returns as the capsule when the shade closes. Folding
  * never dismisses the island: it goes when playback has been paused or
- * stopped longer than the idle timeout in Settings (five minutes by
+ * stopped longer than the idle timeout in Settings (one minute by
  * default), when the toggle is turned off, or while LilyBloom itself is
  * in front. An idle-hidden island returns when music plays again, when
  * the notification shade is pulled down and closed, or when LilyBloom
- * is opened and left again.
+ * is opened and left again. The mini pill is solid AMOLED black; the
+ * expanded card carries a slowly drifting aurora in the artwork's own
+ * colours, held still by Reduce animation.
  */
 internal class DynamicIslandEngine(
     private val context: Context,
@@ -302,6 +306,9 @@ internal class DynamicIslandEngine(
     private var progress = 0f
     private var expanded = false
     private var animator: ValueAnimator? = null
+
+    /** The expanded card's aurora drift; null while it must not run. */
+    private var auroraAnimator: ValueAnimator? = null
 
     /**
      * Bumped whenever an animation is superseded or grabbed, so a stale
@@ -481,6 +488,7 @@ internal class DynamicIslandEngine(
         }
         handler.removeCallbacks(poll)
         handler.removeCallbacksAndMessages(settleToken)
+        stopAurora()
         cancelAnimation()
         lyricsJobs.values.forEach { it.cancel() }
         lyricsJobs.clear()
@@ -549,10 +557,19 @@ internal class DynamicIslandEngine(
         removeWindows()
     }
 
-    /** The shade closed: the capsule returns if a track is playing. */
+    /**
+     * The shade closed: the capsule returns, paused or playing. The
+     * shade pull is an idle reappear trigger in its own right, so
+     * the idle state is cleared here as well as in [hideForShade] —
+     * a shade that opened before the idle clock expired, or whose
+     * opening signal was missed, still brings the island back with
+     * a fresh clock from the close.
+     */
     private fun restoreFromShade() {
         if (!shadeHidden) return
         shadeHidden = false
+        idleHidden = false
+        idleSinceMs = null
         refresh()
     }
 
@@ -1373,7 +1390,8 @@ internal class DynamicIslandEngine(
         )
         islandBackground.glassFraction = glassFraction
         // Aurora gradient on the expanded card only, fading in with the
-        // morph; the mini pill stays on its solid colour preset.
+        // morph; the mini pill stays solid AMOLED black (its default
+        // preset) with no gradient weight at all.
         islandBackground.gradientColors =
             settings.expanded.gradientColors(artworkPalette).toIntArray()
         islandBackground.gradientIntensity = settings.expanded.gradientIntensity
@@ -1441,6 +1459,59 @@ internal class DynamicIslandEngine(
         touchView?.contentDescription = context.getString(
             if (expanded) R.string.dynamic_island_collapse else R.string.dynamic_island_expand,
         )
+        syncAurora(settings)
+    }
+
+    /**
+     * The expanded aurora's slow drift. It runs only while the card
+     * is actually open on screen — never under the mini pill, never
+     * while the shade, the app, or the idle hide has the island off
+     * screen — and Reduce animation, the system's animator scale at
+     * zero, a solid gradient, or zero intensity each hold it still
+     * at its resting phase instead. The drift is one repeating
+     * animator invalidating the island background; the morph and
+     * the karaoke poll already redraw the card around it.
+     */
+    private fun syncAurora(settings: DynamicIslandSettings) {
+        val systemScale = runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        }.getOrDefault(1f)
+        val shouldRun = drawAdded &&
+            progress > 0.02f &&
+            !shadeHidden &&
+            !idleHidden &&
+            !DynamicIslandController.appForeground.value &&
+            settings.expanded.gradientPreset != IslandGradientPreset.NONE &&
+            settings.expanded.gradientIntensity > 0.01f &&
+            !settings.reduceAnimation &&
+            systemScale > 0f
+        if (!shouldRun) {
+            stopAurora()
+            return
+        }
+        if (auroraAnimator != null) return
+        auroraAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = AURORA_DRIFT_MS
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            interpolator = LinearInterpolator()
+            addUpdateListener { animation ->
+                islandBackground.gradientPhase = animation.animatedValue as Float
+                islandBox?.invalidate()
+            }
+            start()
+        }
+    }
+
+    /** Stops the aurora drift and rests it at its still phase. */
+    private fun stopAurora() {
+        auroraAnimator?.cancel()
+        auroraAnimator = null
+        islandBackground.gradientPhase = 0f
     }
 
     private fun lerp(from: Int, to: Int, fraction: Float): Int =
@@ -1610,6 +1681,7 @@ internal class DynamicIslandEngine(
     }
 
     private fun removeWindows() {
+        stopAurora()
         // Windows leaving mid-morph settle to the target state, so the
         // island never returns drawn at a stale mid-collapse size.
         if (animator != null) {
@@ -2045,6 +2117,15 @@ internal class DynamicIslandEngine(
         val song = item?.toSong()
         val mediaId = item?.mediaId
         if (mediaId != lastMediaId) {
+            // A different track chosen while the island was
+            // idle-hidden is the listener acting on the music — a
+            // headset skip, a queue tap — so it reappears with a
+            // fresh idle clock instead of inheriting the old
+            // track's expired one and staying gone.
+            if (idleHidden && mediaId != null) {
+                idleHidden = false
+                idleSinceMs = android.os.SystemClock.elapsedRealtime()
+            }
             lastMediaId = mediaId
             lastTrackChangeAtMs = android.os.SystemClock.elapsedRealtime()
             // Title and artist come from the queue metadata in paint()
@@ -2082,6 +2163,12 @@ internal class DynamicIslandEngine(
         val playing = player?.playWhenReady == true &&
             player.playbackState != Player.STATE_ENDED &&
             player.playbackState != Player.STATE_IDLE
+        // The press of play itself, before the player is ready: a
+        // headset press spends a moment buffering or preparing from
+        // idle, and that press is the reappear trigger, not the
+        // first audible frame after it.
+        val playIntent = player?.playWhenReady == true &&
+            player.playbackState != Player.STATE_ENDED
         val stopped = player?.playbackState == Player.STATE_ENDED ||
             player?.playbackState == Player.STATE_IDLE
         // Idle auto-hide. Playing clears it at once; a short pause keeps
@@ -2097,11 +2184,11 @@ internal class DynamicIslandEngine(
         if (playing || (song != null && !stopped)) {
             idleEligibleMediaId = mediaId
         }
-        if (playing || foreground) {
+        if (playIntent || foreground) {
             idleHidden = false
             idleSinceMs = null
         }
-        val idleCandidate = song != null && !playing &&
+        val idleCandidate = song != null && !playIntent &&
             (!stopped || mediaId == idleEligibleMediaId)
         if (idleCandidate && !foreground && !shadeHidden) {
             val timeoutMs = settings.idleTimeout.minutes * 60_000L
@@ -2112,7 +2199,11 @@ internal class DynamicIslandEngine(
             } else {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val since = idleSinceMs ?: now.also { idleSinceMs = it }
-                if (now - since >= timeoutMs) idleHidden = true
+                // Recomputed, not latched: lengthening the timeout
+                // in Settings brings a hidden island back at once
+                // when the pause is no longer past the new limit,
+                // and shortening it hides on the next poll.
+                idleHidden = now - since >= timeoutMs
             }
         } else if (!idleCandidate) {
             idleSinceMs = null
@@ -2639,6 +2730,8 @@ internal class DynamicIslandEngine(
     }
 
     private companion object {
+        /** One full turn of the expanded aurora's drift. */
+        const val AURORA_DRIFT_MS = 14_000L
         const val POLL_MS = 400L
         const val EXPANDED_POLL_MS = 200L
         const val KARAOKE_POLL_MS = 16L
@@ -2974,6 +3067,20 @@ private class IslandBackgroundDrawable : Drawable() {
             }
         }
 
+    /**
+     * The aurora drift, 0 to 1 over one slow turn. Zero is the
+     * resting aurora Reduce animation holds; the engine animates
+     * it only while the expanded card is open on screen.
+     */
+    var gradientPhase: Float = 0f
+        set(value) {
+            val wrapped = value - kotlin.math.floor(value)
+            if (field != wrapped) {
+                field = wrapped
+                invalidateSelf()
+            }
+        }
+
     /** Alpha of the plain rim on the solid card; glass draws its own. */
     var rimAlpha: Int = 0
         set(value) {
@@ -3118,8 +3225,9 @@ private class IslandBackgroundDrawable : Drawable() {
      * The Home aurora on the card: a soft linear wash along the chosen
      * direction and large radial colour blobs anchored near the edges,
      * so only their faint tails cross the surface and the text keeps its
-     * contrast. Static, unlike Home's drift: an overlay redraws on the
-     * morph and the karaoke poll, and the blobs must not cost frames.
+     * contrast. The blobs drift on [gradientPhase] while the card is
+     * open, each on its own offset so the colours breathe past one
+     * another; at phase zero this is the still aurora.
      */
     private fun drawAurora(canvas: Canvas, rect: RectF, clip: Path) {
         val strength = gradientIntensity * gradientWeight
@@ -3138,8 +3246,10 @@ private class IslandBackgroundDrawable : Drawable() {
             IslandGradientDirection.VERTICAL ->
                 floatArrayOf(rect.centerX(), rect.top, rect.centerX(), rect.bottom)
         }
+        val drift = sin(gradientPhase * 2f * PI.toFloat()) * 0.08f
         paint.shader = LinearGradient(
-            startX, startY, endX, endY,
+            startX + drift * rect.width(), startY + drift * rect.height(),
+            endX + drift * rect.width(), endY + drift * rect.height(),
             intArrayOf(
                 ColorUtils.setAlphaComponent(
                     gradientColors.first(), (46 * strength).roundToInt(),
@@ -3169,8 +3279,11 @@ private class IslandBackgroundDrawable : Drawable() {
                     fy = 1f - fy
                 }
             }
-            val centerX = rect.left + fx * rect.width()
-            val centerY = rect.top + fy * rect.height()
+            val turn = gradientPhase * 2f * PI.toFloat() + index * 1.7f
+            val centerX = rect.left + fx * rect.width() +
+                sin(turn) * 0.06f * rect.width()
+            val centerY = rect.top + fy * rect.height() +
+                cos(turn) * 0.05f * rect.height()
             val radius = AURORA_BLOBS[index + 2] * minDimension
             val color = gradientColors[(index / 3) % gradientColors.size]
             paint.shader = RadialGradient(

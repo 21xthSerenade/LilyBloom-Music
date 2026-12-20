@@ -45,12 +45,13 @@ enum class DynamicIslandHostMode { AUTO, SYSTEM, ACCESSIBILITY }
 enum class IslandShape { PILL, CUTOUT, ROUNDED }
 
 /**
- * The expanded card's surface gradient. [NONE] is the solid surface as
- * it ships. [AURORA] is the Home backdrop effect on the card: soft
- * radial colour blobs from the playing artwork's own palette over the
- * chosen surface colour. The named presets are fixed aurora palettes,
- * and [CUSTOM] is the listener's own two colours. The mini pill never
- * takes a gradient; it stays on its solid AMOLED colour preset.
+ * The expanded card's surface gradient. [AURORA] is how it ships:
+ * soft radial colour blobs from the playing artwork's own palette
+ * over the chosen surface colour, drifting slowly while the card is
+ * open unless Reduce animation holds them still. [NONE] is the solid
+ * surface. The named presets are fixed aurora palettes, and [CUSTOM]
+ * is the listener's own two colours. The mini pill never takes a
+ * gradient; it stays on its solid AMOLED colour preset.
  */
 enum class IslandGradientPreset { NONE, AURORA, LILY, VIOLET, SUNSET, OCEAN, ROSE, CUSTOM }
 
@@ -115,9 +116,9 @@ enum class IslandFlickAction { CHANGE_TRACK, EXPAND_COLLAPSE, PLAY_PAUSE, NONE }
  * turns the clock off entirely: while a track is present the island
  * stays, paused or stopped, until the queue is cleared, the toggle is
  * turned off, or LilyBloom comes to the front.
- * Five minutes is the default, long enough to answer a message and
- * come back, short enough that a forgotten pause does not sit over the
- * camera all afternoon.
+ * One minute is the default: a pause long enough to be a stop
+ * clears the capsule off the camera, and play, the shade, or
+ * opening LilyBloom brings it straight back.
  */
 enum class IslandIdleTimeout(val minutes: Int) {
     ONE_MINUTE(1),
@@ -204,8 +205,14 @@ data class IslandStateStyle(
             showTitle = false,
         )
 
-        /** The expanded card as it ships. */
-        val EXPANDED = IslandStateStyle()
+        /**
+         * The expanded card as it ships: AMOLED black under an
+         * animated aurora taken from the playing artwork. The mini
+         * pill above stays solid AMOLED with no gradient at all.
+         */
+        val EXPANDED = IslandStateStyle(
+            gradientPreset = IslandGradientPreset.AURORA,
+        )
     }
 }
 
@@ -222,7 +229,7 @@ data class DynamicIslandSettings(
     val dragAction: IslandDragAction = IslandDragAction.EXPAND_COLLAPSE,
     val flickAction: IslandFlickAction = IslandFlickAction.CHANGE_TRACK,
     /** Idle auto-hide after a long pause or stop; see [IslandIdleTimeout]. */
-    val idleTimeout: IslandIdleTimeout = IslandIdleTimeout.FIVE_MINUTES,
+    val idleTimeout: IslandIdleTimeout = IslandIdleTimeout.ONE_MINUTE,
     /** Multiplier on the automatic size, 0.85 to 1.30. */
     val sizeScale: Float = 1.0f,
     val position: DynamicIslandPosition = DynamicIslandPosition.TOP_CENTER,
@@ -292,6 +299,22 @@ object DynamicIslandPreferences {
      */
     @Volatile
     private var miniTextExplicit = false
+
+    /**
+     * Whether the listener has explicitly chosen the idle timeout
+     * and the expanded gradient since their defaults changed (one
+     * minute, artwork aurora). Builds before the markers saved every
+     * field on any settings change, so a saved five minutes or a
+     * saved solid card cannot prove a choice; the one-time migration
+     * in [load] moves those saved defaults to the new ones, and
+     * [update] records the marker the moment either choice actually
+     * moves, so it is preserved from then on.
+     */
+    @Volatile
+    private var idleExplicit = false
+
+    @Volatile
+    private var gradientExplicit = false
 
     /** Reads the saved values once per process; later calls are no-ops. */
     fun load(context: Context) {
@@ -391,16 +414,52 @@ object DynamicIslandPreferences {
                     animationElasticity = legacyElasticity,
                 ),
             )
+            // One-time default migration: idle hide ships at one
+            // minute and the expanded card ships with the artwork
+            // aurora. A saved value that is not the old default is a
+            // real choice and is kept; the old default itself, saved
+            // by builds that persisted every field, takes the new
+            // default once.
+            idleExplicit = prefs.getBoolean(KEY_IDLE_EXPLICIT, false)
+            gradientExplicit = prefs.getBoolean(KEY_GRADIENT_EXPLICIT, false)
+            var idleTimeout = enumPref(
+                prefs, KEY_IDLE_TIMEOUT, IslandIdleTimeout.ONE_MINUTE,
+            )
+            var expandedStyle = expanded
+            if (prefs.getInt(KEY_DEFAULTS_REV, 0) < DEFAULTS_REV) {
+                if (idleTimeout == IslandIdleTimeout.FIVE_MINUTES) {
+                    idleTimeout = IslandIdleTimeout.ONE_MINUTE
+                } else if (prefs.contains(KEY_IDLE_TIMEOUT)) {
+                    idleExplicit = true
+                }
+                if (expandedStyle.gradientPreset == IslandGradientPreset.NONE) {
+                    expandedStyle = expandedStyle.copy(
+                        gradientPreset = IslandGradientPreset.AURORA,
+                    )
+                } else if (prefs.contains(PREFIX_EXPANDED + "gradient_preset")) {
+                    gradientExplicit = true
+                }
+                prefs.edit()
+                    .putInt(KEY_DEFAULTS_REV, DEFAULTS_REV)
+                    .putBoolean(KEY_IDLE_EXPLICIT, idleExplicit)
+                    .putBoolean(KEY_GRADIENT_EXPLICIT, gradientExplicit)
+                    .putString(KEY_IDLE_TIMEOUT, idleTimeout.name)
+                    .putString(
+                        PREFIX_EXPANDED + "gradient_preset",
+                        expandedStyle.gradientPreset.name,
+                    )
+                    .apply()
+            }
             _settings.value = DynamicIslandSettings(
                 enabled = prefs.getBoolean(KEY_ENABLED, false),
                 preset = enumPref(prefs, KEY_PRESET, DynamicIslandPreset.PILL),
                 hostMode = enumPref(prefs, KEY_HOST_MODE, DynamicIslandHostMode.AUTO),
                 mini = mini,
-                expanded = expanded,
+                expanded = expandedStyle,
                 tapAction = enumPref(prefs, KEY_TAP_ACTION, IslandTapAction.EXPAND_COLLAPSE),
                 dragAction = enumPref(prefs, KEY_DRAG_ACTION, IslandDragAction.EXPAND_COLLAPSE),
                 flickAction = enumPref(prefs, KEY_FLICK_ACTION, IslandFlickAction.CHANGE_TRACK),
-                idleTimeout = enumPref(prefs, KEY_IDLE_TIMEOUT, IslandIdleTimeout.FIVE_MINUTES),
+                idleTimeout = idleTimeout,
                 sizeScale = prefs.getFloat(KEY_SIZE, 1.0f).coerceIn(MIN_SIZE, MAX_SIZE),
                 position = enumPref(prefs, KEY_POSITION, DynamicIslandPosition.TOP_CENTER),
                 edgeOffsetDp = edgeOffsetDp,
@@ -415,8 +474,8 @@ object DynamicIslandPreferences {
                     prefs.getFloat(KEY_CAL_OFFSET_Y, 0f)
                 }.coerceIn(MIN_CAL_OFFSET_Y, MAX_CAL_OFFSET_Y),
                 reduceAnimation = prefs.getBoolean(KEY_REDUCE_ANIMATION, false),
-                color = expanded.color,
-                showLyrics = expanded.showLyric,
+                color = expandedStyle.color,
+                showLyrics = expandedStyle.showLyric,
                 capsuleWidthDp = prefs.getFloat(
                     KEY_CAPSULE_WIDTH,
                     DynamicIslandSettings.DEFAULT_CAPSULE_WIDTH_DP,
@@ -426,8 +485,8 @@ object DynamicIslandPreferences {
                     DynamicIslandSettings.DEFAULT_CAPSULE_HEIGHT_DP,
                 ).coerceIn(MIN_CAPSULE_HEIGHT, MAX_CAPSULE_HEIGHT),
                 cutoutShape = mini.shape == IslandShape.CUTOUT,
-                animationDurationMs = expanded.animationDurationMs,
-                animationElasticity = expanded.animationElasticity,
+                animationDurationMs = expandedStyle.animationDurationMs,
+                animationElasticity = expandedStyle.animationElasticity,
             )
             loaded = true
         }
@@ -464,9 +523,16 @@ object DynamicIslandPreferences {
         ) {
             miniTextExplicit = true
         }
+        if (next.idleTimeout != previous.idleTimeout) idleExplicit = true
+        if (next.expanded.gradientPreset != previous.expanded.gradientPreset) {
+            gradientExplicit = true
+        }
         val editor = prefs(context).edit()
             .putInt(KEY_MINI_TEXT_REV, MINI_TEXT_REV)
             .putBoolean(KEY_MINI_TEXT_EXPLICIT, miniTextExplicit)
+            .putInt(KEY_DEFAULTS_REV, DEFAULTS_REV)
+            .putBoolean(KEY_IDLE_EXPLICIT, idleExplicit)
+            .putBoolean(KEY_GRADIENT_EXPLICIT, gradientExplicit)
             .putBoolean(KEY_ENABLED, next.enabled)
             .putString(KEY_PRESET, next.preset.name)
             .putString(KEY_HOST_MODE, next.hostMode.name)
@@ -632,6 +698,9 @@ object DynamicIslandPreferences {
     /** Mini lyric/title default revision; separate from [DESIGN_REV] so
      *  the default change never re-runs the calibration reset. */
     private const val MINI_TEXT_REV = 1
+
+    /** Idle one-minute and expanded aurora default revision. */
+    private const val DEFAULTS_REV = 1
     private const val LEGACY_DEFAULT_OFFSET_DP = 36
     private const val PREVIOUS_DEFAULT_OFFSET_DP = 2
 
@@ -661,4 +730,7 @@ object DynamicIslandPreferences {
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_MINI_TEXT_REV = "mini_text_rev"
     private const val KEY_MINI_TEXT_EXPLICIT = "mini_text_explicit"
+    private const val KEY_DEFAULTS_REV = "defaults_rev"
+    private const val KEY_IDLE_EXPLICIT = "idle_explicit"
+    private const val KEY_GRADIENT_EXPLICIT = "gradient_explicit"
 }
