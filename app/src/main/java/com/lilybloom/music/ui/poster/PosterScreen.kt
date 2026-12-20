@@ -3351,20 +3351,28 @@ private fun ExportSection(
                 ) { onShortSideChange(1080) }
             }
         }
-        if (kind == PosterExportKind.VIDEO || kind == PosterExportKind.MOTION) {
-            // The size this choice lands near, from the same bitrate
-            // budget the encoder is handed, so a long or fast motion
-            // photo is a few megabytes the user can see coming rather
-            // than a surprise in the gallery.
-            val (estimateW, estimateH) = ratio.size(shortSide)
-            val estimateMb = posterExportEstimateBytes(
-                width = estimateW,
-                height = estimateH,
-                frameRate = frameRate,
-                durationSeconds = durationSeconds,
-                motionPhoto = kind == PosterExportKind.MOTION,
-                silent = silent,
-            ) / 1_000_000f
+        if (kind != PosterExportKind.IMAGE) {
+            // The size this choice lands near, from the same budget
+            // the encoder is handed, so a long or fast motion photo
+            // or GIF is a few megabytes the user can see coming
+            // rather than a surprise in the gallery. The GIF figure
+            // is the modelled size of the plan a typical poster
+            // gets, capped at the hard budget the export enforces;
+            // the export probes the real poster and re-plans from
+            // its measured motion to land near it.
+            val estimateMb = if (kind == PosterExportKind.GIF) {
+                posterGifEstimateBytes(durationSeconds, ratio) / 1_000_000f
+            } else {
+                val (estimateW, estimateH) = ratio.size(shortSide)
+                posterExportEstimateBytes(
+                    width = estimateW,
+                    height = estimateH,
+                    frameRate = frameRate,
+                    durationSeconds = durationSeconds,
+                    motionPhoto = kind == PosterExportKind.MOTION,
+                    silent = silent,
+                ) / 1_000_000f
+            }
             Text(
                 stringResource(
                     R.string.poster_export_estimate,

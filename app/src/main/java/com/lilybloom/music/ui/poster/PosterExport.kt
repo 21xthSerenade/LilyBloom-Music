@@ -45,7 +45,11 @@ import java.io.File
 import java.io.OutputStream
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.log2
+import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.Deferred
@@ -353,39 +357,333 @@ internal suspend fun exportPosterImage(
 }
 
 /**
- * The GIF's short side and frame rate for a stretch of
- * [durationSeconds]. An adaptive palette preserves far more of the
- * frame's colour than the fixed cube did, and that colour is
- * entropy the LZW stream has to carry, so the frame steps down
- * from the old 540 to pay for it: a short clip keeps 432 at 12
- * frames a second, a longer one steps the frame and then the rate
- * down so the whole file stays sendable instead of growing
- * linearly into tens of megabytes. The palette and dithering carry
- * the quality; these caps carry the size.
+ * A GIF export is budgeted whole, and the budget is hard. Ten seconds
+ * lands inside eight megabytes, the size a chat app will actually
+ * send; shorter stretches get less, longer ones more, but only with
+ * the square root of the duration and never past twelve megabytes,
+ * so a minute of poster cannot grow linearly into the tens of
+ * megabytes the per-frame palette export produced. The duration
+ * itself stays the user's choice, however long they asked for: the
+ * plan below steps resolution, rate, colours and dithering down to
+ * fit, and the writer's guard holds the finished file inside this
+ * number even when a poster's motion costs more than the plan
+ * predicted.
  */
-internal fun posterGifPlan(durationSeconds: Int): Pair<Int, Int> = when {
-    durationSeconds <= 5 -> 432 to 12
-    durationSeconds <= 10 -> 400 to 10
-    durationSeconds <= 20 -> 360 to 10
-    else -> 320 to 8
+internal fun posterGifBudgetBytes(durationSeconds: Int): Long {
+    val seconds = durationSeconds.coerceAtLeast(1).toDouble()
+    return (8_000_000.0 * sqrt(seconds / 10.0)).roundToLong()
+        .coerceIn(2_500_000L, 12_000_000L)
+}
+
+/**
+ * One rung of the GIF plan ladder: the frame's short side, its frame
+ * rate, how many colours the one global palette may hold (the slot
+ * after them is transparency), the ordered dither's peak-to-peak
+ * amplitude in channel units, and how far a pixel's colour may drift
+ * from what is already displayed before the diff repaints it.
+ */
+internal data class PosterGifPlan(
+    val shortSide: Int,
+    val fps: Int,
+    val colors: Int,
+    val ditherAmplitude: Int,
+    val diffTolerance: Int,
+)
+
+/**
+ * The ladder, richest first. Short stretches keep a 480 to 540 short
+ * side at twelve frames a second, which is where the poster stops
+ * looking burik; the rungs below trade rate, then frame, then
+ * colours and dither, in that order, because a slightly softer frame
+ * at a steady rate reads better than a sharp one that stutters, and
+ * dither noise is the most expensive thing LZW carries. The leanest
+ * rung exists so an arbitrarily long stretch still has a plan: the
+ * guard then holds frames rather than letting the file grow.
+ */
+private val POSTER_GIF_PLANS = listOf(
+    PosterGifPlan(540, 12, 255, 14, 6),
+    PosterGifPlan(480, 12, 255, 12, 7),
+    PosterGifPlan(480, 10, 255, 10, 8),
+    PosterGifPlan(432, 10, 255, 10, 9),
+    PosterGifPlan(400, 10, 191, 8, 10),
+    PosterGifPlan(360, 10, 127, 8, 11),
+    PosterGifPlan(360, 8, 127, 6, 12),
+    PosterGifPlan(320, 8, 95, 6, 14),
+    PosterGifPlan(288, 8, 63, 4, 16),
+    PosterGifPlan(256, 6, 63, 0, 20),
+)
+
+/**
+ * Typical diff-frame cost in bytes a pixel at the reference settings
+ * (255 colours, dither amplitude 12, tolerance 7, twelve frames a
+ * second), for the estimate the editor shows before anything has
+ * rendered. The export itself probes the actual poster and chooses
+ * its plan from the measured cost instead; this constant only has to
+ * be honest for a typical poster, and the hard budget bounds how far
+ * wrong it can be.
+ */
+private const val GIF_TYPICAL_DIFF_BPP = 0.16
+
+/** Full first frame cost in bytes a pixel at the reference settings. */
+private const val GIF_FIRST_FRAME_BPP = 0.34
+
+/** The share of the budget a plan may predict spending; the rest is headroom. */
+private const val GIF_BUDGET_FILL = 0.86
+
+/** Bits of colour table [colors] palette entries plus transparency need. */
+internal fun gifTableBits(colors: Int): Int {
+    var bits = 2
+    while ((1 shl bits) < colors + 1) bits++
+    return bits
+}
+
+/**
+ * Modelled finished size of a GIF at [plan] over [durationSeconds],
+ * from a diff-frame cost of [diffBytesPerPixel] measured or assumed
+ * at the reference settings. Fewer colours, lighter dither and a
+ * wider diff tolerance each shrink the LZW stream; a lower frame
+ * rate makes each surviving frame differ more from the last, which
+ * the square-root term charges for. The header and the global colour
+ * table are counted, not waved at.
+ */
+internal fun posterGifModelBytes(
+    plan: PosterGifPlan,
+    width: Int,
+    height: Int,
+    durationSeconds: Int,
+    diffBytesPerPixel: Double = GIF_TYPICAL_DIFF_BPP,
+): Long {
+    val pixels = width.toLong() * height.toLong()
+    val frames = durationSeconds.coerceAtLeast(1).toLong() * plan.fps
+    val colorFactor = (log2(plan.colors + 1.0) / 8.0).pow(1.5)
+    val ditherFactor = 0.82 + 0.015 * plan.ditherAmplitude
+    val toleranceFactor = (8.0 / (plan.diffTolerance + 1)).pow(0.35)
+    val fpsFactor = sqrt(12.0 / plan.fps)
+    val first = pixels * GIF_FIRST_FRAME_BPP * colorFactor * ditherFactor
+    val diff = (frames - 1).coerceAtLeast(0L) * pixels * diffBytesPerPixel *
+        colorFactor * ditherFactor * toleranceFactor * fpsFactor
+    val header = 1024L + (1 shl gifTableBits(plan.colors)) * 3L
+    return header + (first + diff).roundToLong()
+}
+
+/**
+ * The richest plan whose modelled size fits inside
+ * [GIF_BUDGET_FILL] of the hard budget for [durationSeconds] at
+ * [ratio]. [measuredDiffBpp] is the probe's reading of this poster's
+ * actual motion; without it the typical cost stands in, which is
+ * what the editor's estimate is built on. A stretch so long that
+ * even the leanest rung models over budget still gets that rung:
+ * the writer's guard holds frames to keep the file inside the
+ * budget, and the duration is never shortened behind the user.
+ */
+internal fun posterGifChoosePlan(
+    durationSeconds: Int,
+    ratio: PosterRatio,
+    measuredDiffBpp: Double? = null,
+): PosterGifPlan {
+    val budget = posterGifBudgetBytes(durationSeconds)
+    val bpp = (measuredDiffBpp ?: GIF_TYPICAL_DIFF_BPP).coerceIn(0.005, 0.80)
+    return POSTER_GIF_PLANS.firstOrNull { plan ->
+        val (width, height) = ratio.size(plan.shortSide)
+        posterGifModelBytes(plan, width, height, durationSeconds, bpp) <=
+            budget * GIF_BUDGET_FILL
+    } ?: POSTER_GIF_PLANS.last()
+}
+
+/** The GIF's short side and frame rate for a typical poster; see [posterGifChoosePlan]. */
+internal fun posterGifPlan(durationSeconds: Int): Pair<Int, Int> =
+    posterGifChoosePlan(durationSeconds, PosterRatio.STORY)
+        .let { it.shortSide to it.fps }
+
+/**
+ * Estimated finished GIF size for the number the editor shows
+ * beforehand: the modelled size of the plan a typical poster would
+ * get, never above the hard budget the export enforces. The export
+ * probes the real poster and re-plans from its measured motion, so
+ * a quiet poster lands under this figure at a richer plan and a busy
+ * one lands near it at a leaner plan, instead of the old export's
+ * silent eighteen megabytes.
+ */
+internal fun posterGifEstimateBytes(durationSeconds: Int, ratio: PosterRatio): Long {
+    val plan = posterGifChoosePlan(durationSeconds, ratio)
+    val (width, height) = ratio.size(plan.shortSide)
+    return minOf(
+        posterGifBudgetBytes(durationSeconds),
+        posterGifModelBytes(plan, width, height, durationSeconds),
+    )
+}
+
+/**
+ * Delay of frame [frame] at [fps] in centiseconds, by cumulative
+ * rounding, so twelve frames a second alternates eight and nine
+ * centiseconds and a ten second GIF lasts ten seconds rather than
+ * the eight and a third a flat eight would give it.
+ */
+internal fun gifFrameDelayCs(frame: Long, fps: Int): Int =
+    (((frame + 1) * 100.0 / fps).roundToLong() -
+        (frame * 100.0 / fps).roundToLong()).toInt().coerceAtLeast(2)
+
+/**
+ * The writer guard's lean level for the frames still to come, from
+ * what the file has spent so far. The projection charges the first
+ * frame as roughly three diff frames, so an expensive opening does
+ * not trigger a panic; past that, a projection over budget steps
+ * the level up, and levels never step back down, because the
+ * catch-up burst a wider tolerance was holding back would cost
+ * more than the calm it bought. Level one halves the dither and
+ * doubles the diff tolerance, level two drops dither and quadruples
+ * the tolerance, level three also holds every second frame.
+ */
+internal fun posterGifGuardLevel(
+    level: Int,
+    bytesWritten: Long,
+    frame: Long,
+    frames: Long,
+    budget: Long,
+): Int {
+    if (frame <= 0L || frames <= 0L) return level
+    val projected = bytesWritten.toDouble() * (frames + 2) / (frame + 2)
+    return when {
+        projected > budget * 1.45 -> maxOf(level, 3)
+        projected > budget * 1.18 -> maxOf(level, 2)
+        projected > budget * 1.02 -> maxOf(level, 1)
+        else -> level
+    }.coerceAtMost(4)
+}
+
+/** Bytes held back so the remaining stretch can always be held frames plus trailer. */
+internal fun posterGifHeldReserveBytes(remainingDelayCs: Long): Long =
+    ((remainingDelayCs + 999L) / 1000L).coerceAtLeast(1L) * 40L + 16L
+
+/**
+ * Whether one encoded frame may be written and still leave the
+ * reserve that guarantees the rest of the stretch fits. This check,
+ * run before every frame after the first, is what makes the budget
+ * hard rather than a target: a frame that would break it is held
+ * instead, and the displayed image simply stays where it was.
+ */
+internal fun posterGifFrameFits(
+    bytesWritten: Long,
+    frameBytes: Int,
+    reserveBytes: Long,
+    budget: Long,
+): Boolean = bytesWritten + frameBytes + reserveBytes <= budget
+
+/** What the probe measured and chose: the plan, its global palette, the motion cost. */
+private class GifProbe(
+    val plan: PosterGifPlan,
+    val palette: IntArray,
+    val measuredDiffBpp: Double,
+)
+
+/**
+ * Renders a handful of sample frames across the stretch, cuts the
+ * one global palette from them, and encodes three real diff frames
+ * at the reference settings to measure what this poster's motion
+ * actually costs a pixel. The plan is then chosen from that
+ * measurement, so a still poster earns the rich rung and a busy one
+ * steps down before a byte is written, instead of both being sized
+ * by a guess. Eight extra renders against a hundred or more for the
+ * export itself is a fair price for landing near the estimate.
+ */
+private fun probePosterGif(
+    snapshot: PosterRenderer,
+    ratio: PosterRatio,
+    durationSeconds: Int,
+): GifProbe {
+    val probeFps = 12
+    val (probeWidth, probeHeight) = ratio.size(480)
+    val bitmap = Bitmap.createBitmap(probeWidth, probeHeight, Bitmap.Config.ARGB_8888)
+    try {
+        val lastTime = (durationSeconds - 1.0 / probeFps).coerceAtLeast(0.0)
+        val fractions = listOf(0.0, 0.25, 0.5, 0.75, 1.0)
+        val samples = ArrayList<IntArray>(fractions.size)
+        for (fraction in fractions) {
+            val time = minOf(fraction * durationSeconds, lastTime)
+            snapshot.renderInto(bitmap, timeSeconds = time.toFloat())
+            val pixels = IntArray(probeWidth * probeHeight)
+            bitmap.getPixels(pixels, 0, probeWidth, 0, 0, probeWidth, probeHeight)
+            samples += pixels
+        }
+        val quantizer = GifQuantizer(probeWidth)
+        val palette255 = quantizer.palette(samples, maxColors = 255, stride = 3)
+        val lzw = GifLzw()
+        val scratch = ByteArray(probeWidth * probeHeight)
+        val changed = IntArray(probeWidth * probeHeight)
+        var diffBytes = 0L
+        var diffCount = 0
+        for (index in 1..3) {
+            val baseIndices = ByteArray(probeWidth * probeHeight)
+            quantizer.quantizeOrdered(
+                samples[index], probeHeight, palette255,
+                amplitude = 12, indices = baseIndices,
+            )
+            val time = minOf(
+                fractions[index] * durationSeconds + 1.0 / probeFps, lastTime,
+            )
+            snapshot.renderInto(bitmap, timeSeconds = time.toFloat())
+            val partner = IntArray(probeWidth * probeHeight)
+            bitmap.getPixels(partner, 0, probeWidth, 0, 0, probeWidth, probeHeight)
+            val partnerIndices = ByteArray(probeWidth * probeHeight)
+            quantizer.quantizeOrdered(
+                partner, probeHeight, palette255,
+                amplitude = 12, indices = partnerIndices,
+            )
+            val diff = gifEncodeDiffFrame(
+                current = partnerIndices,
+                displayed = baseIndices,
+                hasDisplayed = true,
+                source = partner,
+                palette = palette255,
+                frameWidth = probeWidth,
+                frameHeight = probeHeight,
+                transparentIndex = palette255.size,
+                tolerance = 7,
+                lzw = lzw,
+                minCodeSize = gifTableBits(255),
+                scratch = scratch,
+                changedPositions = changed,
+            )
+            diffBytes += (diff?.encoded?.size ?: 24) + 24
+            diffCount++
+        }
+        val measured = if (diffCount > 0) {
+            diffBytes.toDouble() / diffCount / (probeWidth * probeHeight)
+        } else {
+            GIF_TYPICAL_DIFF_BPP
+        }
+        val plan = posterGifChoosePlan(durationSeconds, ratio, measured)
+        val palette = if (plan.colors >= 255) {
+            palette255
+        } else {
+            quantizer.palette(samples, maxColors = plan.colors, stride = 3)
+        }
+        return GifProbe(plan, palette, measured)
+    } finally {
+        bitmap.recycle()
+    }
 }
 
 /**
  * The animated GIF of the poster's own animation. GIF is what every
- * gallery and chat app plays inline; its frame and rate follow
- * [posterGifPlan], sized so a long stretch stays a file a chat app
- * will actually send, and the export says so by its size rather than
- * pretending otherwise. The motion photo choice beside it carries
- * the full quality video.
+ * gallery and chat app plays inline; its frame, rate, colours and
+ * dithering follow the plan the probe chose inside the hard budget,
+ * and one global palette serves every frame, so colours cannot
+ * flicker between frames and the LZW stream spends its dictionary
+ * on the picture instead of on a new palette's noise every frame.
+ * The motion photo choice beside it carries the full quality video.
  *
  * Frames render into two reused bitmaps on a renderer snapshot, in a
- * pipeline: the next frame renders while the LZW writer compresses
- * the current one, instead of the two waiting on each other in
- * series. The pixel and index buffers are reused, and the LZW table
- * is a flat stamped array instead of a hash map rebuilt per frame:
- * the old path
- * allocated all three per frame and competed with the preview for the
- * same renderer caches, which read as a slow export that then failed.
+ * pipeline: the next frame renders while the writer compresses the
+ * current one. Each frame is diffed against what is already
+ * displayed and only its changed rectangle is written, unchanged
+ * pixels inside the rectangle going down as transparency under
+ * disposal one, so the held background of a poster costs almost
+ * nothing per frame. The guard watches the bytes against the budget
+ * and leans the remaining frames out if this poster's motion costs
+ * more than the probe saw; a frame that would break the budget is
+ * held, never written, so the finished file is inside the budget
+ * by construction.
  */
 internal suspend fun exportPosterGif(
     context: Context,
@@ -396,21 +694,36 @@ internal suspend fun exportPosterGif(
 ): PosterExportResult? = withContext(Dispatchers.Default) {
     clearPosterExportError()
     runCatching {
-        val (shortSide, fps) = posterGifPlan(durationSeconds)
-        val (w, h) = ratio.size(shortSide)
+        val budget = posterGifBudgetBytes(durationSeconds)
+        val snapshot = renderer.snapshot()
+        onProgress(2)
+        val probe = probePosterGif(snapshot, ratio, durationSeconds)
+        val plan = probe.plan
+        val (w, h) = ratio.size(plan.shortSide)
+        val fps = plan.fps
         // A custom duration can be long; count frames in Long so the loop
         // itself never overflows, however long the user asked for.
         val frames = durationSeconds.toLong() * fps
         require(frames > 0L) { "duration must be positive" }
+        val totalDelayCs = (frames * 100.0 / fps).roundToLong()
+        fun elapsedCs(frame: Long): Long = (frame * 100.0 / fps).roundToLong()
         val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
         val file = File(folder, "poster.gif")
-        val snapshot = renderer.snapshot()
         val bitmaps = List(2) {
             Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         }
+        var guardLevel = 0
         file.outputStream().buffered().use { out ->
-            val gif = GifWriter(out, w, h)
+            val gif = GifWriter(out, w, h, probe.palette)
             gif.writeHeader()
+            val quantizer = GifQuantizer(w)
+            val lzw = GifLzw()
+            val pixels = IntArray(w * h)
+            val indices = ByteArray(w * h)
+            val displayed = ByteArray(w * h)
+            var hasDisplayed = false
+            val scratch = ByteArray(w * h)
+            val changed = IntArray(w * h)
             coroutineScope {
                 fun renderAsync(frame: Long): Deferred<Bitmap> =
                     async(Dispatchers.Default) {
@@ -425,10 +738,82 @@ internal suspend fun exportPosterGif(
                 var lastProgress = -1
                 while (frame < frames) {
                     currentCoroutineContext().ensureActive()
+                    guardLevel = posterGifGuardLevel(
+                        guardLevel, gif.bytesWritten, frame, frames, budget,
+                    )
+                    val remainingDelay = totalDelayCs - elapsedCs(frame)
+                    if (hasDisplayed &&
+                        gif.bytesWritten +
+                        posterGifHeldReserveBytes(remainingDelay) >= budget
+                    ) {
+                        // The budget is spent: hold the displayed frame
+                        // for the rest of the stretch. The duration the
+                        // user chose is kept whole; only the motion
+                        // stops, and the file stays inside the budget.
+                        pending.await()
+                        gif.writeHeld(remainingDelay)
+                        onProgress(95)
+                        frame = frames
+                        break
+                    }
                     val bitmap = pending.await()
                     if (frame + 1L < frames) pending = renderAsync(frame + 1L)
-                    gif.writeFrame(bitmap, delayCentiseconds = (100 + fps / 2) / fps)
-                    val progress = (((frame + 1) * 100) / frames).toInt()
+                    val delay = gifFrameDelayCs(frame, fps)
+                    val skip = guardLevel >= 3 && hasDisplayed && frame % 2L == 1L
+                    if (skip) {
+                        gif.writeHeld(delay.toLong())
+                    } else {
+                        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                        val amplitude = when (guardLevel) {
+                            0 -> plan.ditherAmplitude
+                            1 -> plan.ditherAmplitude / 2
+                            else -> 0
+                        }
+                        val tolerance = plan.diffTolerance *
+                            (1 shl minOf(guardLevel, 2))
+                        quantizer.quantizeOrdered(
+                            pixels, h, probe.palette, amplitude, indices,
+                        )
+                        val diff = gifEncodeDiffFrame(
+                            current = indices,
+                            displayed = displayed,
+                            hasDisplayed = hasDisplayed,
+                            source = pixels,
+                            palette = probe.palette,
+                            frameWidth = w,
+                            frameHeight = h,
+                            transparentIndex = gif.transparentIndex,
+                            tolerance = tolerance,
+                            lzw = lzw,
+                            minCodeSize = gif.minCodeSize,
+                            scratch = scratch,
+                            changedPositions = changed,
+                        )
+                        if (diff == null) {
+                            gif.writeHeld(delay.toLong())
+                        } else {
+                            val reserve = posterGifHeldReserveBytes(
+                                totalDelayCs - elapsedCs(frame + 1L),
+                            )
+                            if (hasDisplayed && !posterGifFrameFits(
+                                    gif.bytesWritten,
+                                    diff.encoded.size + 24,
+                                    reserve,
+                                    budget,
+                                )
+                            ) {
+                                gif.writeHeld(delay.toLong())
+                                guardLevel = maxOf(guardLevel, 3)
+                            } else {
+                                gif.writeFrame(diff, delay)
+                                gifApplyDiffFrame(
+                                    indices, displayed, changed, diff.changedCount,
+                                )
+                                hasDisplayed = true
+                            }
+                        }
+                    }
+                    val progress = 5 + (((frame + 1) * 90) / frames).toInt()
                     if (progress != lastProgress) {
                         lastProgress = progress
                         onProgress(progress)
@@ -437,6 +822,12 @@ internal suspend fun exportPosterGif(
                 }
             }
             gif.writeTrailer()
+            Log.i(
+                EXPORT_TAG,
+                "gif plan=${plan.shortSide}x${plan.fps}fps colors=${plan.colors} " +
+                    "measuredBpp=${probe.measuredDiffBpp} guard=$guardLevel " +
+                    "bytes=${gif.bytesWritten} budget=$budget",
+            )
         }
         check(file.length() > 0L) { "GIF file is empty" }
         onProgress(100)
@@ -1414,122 +1805,276 @@ internal fun sharePosterToInstagramStory(
 // ---- Animated GIF -----------------------------------------------------------
 
 /**
- * A small GIF89a writer: an adaptive 256-colour palette cut from each
- * frame itself, Floyd-Steinberg dithering onto that palette, LZW,
- * looping forever. Written here rather than pulled in as a
- * dependency, since the moving photo is the only place the app
- * encodes a GIF.
+ * A small GIF89a writer around one global colour table: the palette
+ * is cut once from sample frames across the whole stretch and every
+ * frame shares it, with the slot after the palette reserved for
+ * transparency. Written here rather than pulled in as a dependency,
+ * since the poster is the only place the app encodes a GIF.
  *
- * The palette used to be a fixed 3-3-2 cube: eight reds, eight greens
- * and four blues for every poster ever exported, with no dithering,
- * so every gradient in the artwork, the glass and the aurora broke
- * into visible posterised bands and the file was still large,
- * because band edges are exactly what LZW cannot compress. A palette
- * cut from the frame spends its 256 colours where the frame's
- * colours actually are, and the dithering trades the remaining error
- * for a fine grain the eye reads as the smooth tone it came from.
+ * The palette used to be cut fresh from each frame with
+ * Floyd-Steinberg dithering onto it. That read well frame by frame
+ * and cost dearly as a file: a new palette every frame makes the
+ * same held background quantize to different indices every frame,
+ * the error diffusion fills gradients with high-frequency grain,
+ * and LZW, which compresses repetition, was handed noise to carry
+ * at full frame size every time, eighteen megabytes for ten
+ * seconds. One palette for the stretch, ordered dithering whose
+ * pattern stands still, and diff frames that only repaint what
+ * moved are what bring the same poster inside its budget without
+ * giving the colours back to a fixed cube.
  */
-private class GifWriter(
+internal class GifWriter(
     private val out: OutputStream,
     private val width: Int,
     private val height: Int,
+    private val palette: IntArray,
 ) {
-    // Held across frames: a fresh pixel array, index array, histogram
-    // and hash table per frame was most of the GIF export's
-    // allocation churn.
-    private val pixels = IntArray(width * height)
-    private val indices = ByteArray(width * height)
-    private val quantizer = GifQuantizer(width)
-    private val lzw = GifLzw()
+    /** Index of the transparent slot, directly after the palette. */
+    val transparentIndex: Int = palette.size
 
-    fun writeHeader() {
-        out.write("GIF89a".toByteArray(Charsets.US_ASCII))
-        writeShort(width)
-        writeShort(height)
-        // No global colour table: every frame carries its own local
-        // palette, cut from that frame. 8-bit colour resolution.
-        out.write(0x70)
-        out.write(0) // background colour index
-        out.write(0) // pixel aspect ratio
-        // NETSCAPE2.0 loop extension, forever.
-        out.write(0x21)
-        out.write(0xFF)
-        out.write(11)
-        out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
-        out.write(3)
-        out.write(1)
-        writeShort(0)
-        out.write(0)
+    /** LZW minimum code size: the colour table's bits, palette plus transparency. */
+    val minCodeSize: Int = gifTableBits(palette.size)
+
+    private val tableSize: Int = 1 shl minCodeSize
+
+    /** Bytes written so far; the export's budget guard reads this. */
+    var bytesWritten: Long = 0L
+        private set
+
+    /** One transparent pixel, encoded once; every held frame reuses it. */
+    private val heldEncoded: ByteArray = GifLzw().compress(
+        byteArrayOf(transparentIndex.toByte()), length = 1, minCodeSize = minCodeSize,
+    )
+
+    init {
+        require(palette.size in 1..255) { "palette must leave a transparent slot" }
     }
 
-    fun writeFrame(bitmap: Bitmap, delayCentiseconds: Int) {
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val palette = quantizer.palette(pixels)
-        quantizer.dither(pixels, height, palette, indices)
-        // Graphics control extension: disposal 1 (leave in place), the delay.
-        out.write(0x21)
-        out.write(0xF9)
-        out.write(4)
-        out.write(0x04)
-        writeShort(delayCentiseconds)
-        out.write(0)
-        out.write(0)
-        // Image descriptor with a local 256-entry colour table.
-        out.write(0x2C)
-        writeShort(0)
-        writeShort(0)
+    fun writeHeader() {
+        writeBytes("GIF89a".toByteArray(Charsets.US_ASCII))
         writeShort(width)
         writeShort(height)
-        out.write(0x87)
-        for (i in 0 until 256) {
-            val colour = palette[minOf(i, palette.size - 1)]
-            out.write((colour shr 16) and 0xFF)
-            out.write((colour shr 8) and 0xFF)
-            out.write(colour and 0xFF)
+        // Global colour table present, eight-bit colour resolution,
+        // table size in the low bits. No local tables follow: every
+        // frame draws from this one palette.
+        writeByte(0xF0 or (minCodeSize - 1))
+        writeByte(0) // background colour index
+        writeByte(0) // pixel aspect ratio
+        for (i in 0 until tableSize) {
+            val colour = if (i < palette.size) palette[i] else 0
+            writeByte((colour shr 16) and 0xFF)
+            writeByte((colour shr 8) and 0xFF)
+            writeByte(colour and 0xFF)
         }
-        out.write(8) // LZW minimum code size
-        val compressed = lzw.compress(indices)
-        var offset = 0
-        while (offset < compressed.size) {
-            val block = minOf(255, compressed.size - offset)
-            out.write(block)
-            out.write(compressed, offset, block)
-            offset += block
+        // NETSCAPE2.0 loop extension, forever.
+        writeByte(0x21)
+        writeByte(0xFF)
+        writeByte(11)
+        writeBytes("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
+        writeByte(3)
+        writeByte(1)
+        writeShort(0)
+        writeByte(0)
+    }
+
+    /** One diff frame: its changed rectangle, transparency elsewhere in it. */
+    fun writeFrame(frame: GifDiffFrame, delayCentiseconds: Int) {
+        writeGraphicsControl(delayCentiseconds)
+        writeDescriptor(frame.left, frame.top, frame.width, frame.height)
+        writeSubBlocks(frame.encoded)
+    }
+
+    /**
+     * Holds the displayed frame for [delayCentiseconds] with a single
+     * transparent pixel, split into chunks no decoder has to guess
+     * at. Unchanged frames, guard-skipped frames and the tail of a
+     * spent budget all go down this way, so the stretch keeps its
+     * full duration whatever the budget forced.
+     */
+    fun writeHeld(delayCentiseconds: Long) {
+        var remaining = delayCentiseconds
+        while (remaining > 0L) {
+            val chunk = minOf(remaining, 1000L).toInt()
+            writeGraphicsControl(chunk)
+            writeDescriptor(0, 0, 1, 1)
+            writeSubBlocks(heldEncoded)
+            remaining -= chunk
         }
-        out.write(0)
     }
 
     fun writeTrailer() {
-        out.write(0x3B)
+        writeByte(0x3B)
         out.flush()
     }
 
-    private fun writeShort(value: Int) {
+    private fun writeGraphicsControl(delayCentiseconds: Int) {
+        writeByte(0x21)
+        writeByte(0xF9)
+        writeByte(4)
+        // Disposal one, leave the frame in place, with transparency:
+        // the next diff paints over what this one left, and the
+        // transparent pixels inside a diff rectangle let the held
+        // background show through untouched.
+        writeByte(0x05)
+        writeShort(delayCentiseconds)
+        writeByte(transparentIndex)
+        writeByte(0)
+    }
+
+    private fun writeDescriptor(left: Int, top: Int, width: Int, height: Int) {
+        writeByte(0x2C)
+        writeShort(left)
+        writeShort(top)
+        writeShort(width)
+        writeShort(height)
+        writeByte(0) // no local colour table, not interlaced
+        writeByte(minCodeSize)
+    }
+
+    private fun writeSubBlocks(data: ByteArray) {
+        var offset = 0
+        while (offset < data.size) {
+            val block = minOf(255, data.size - offset)
+            writeByte(block)
+            writeBytes(data, offset, block)
+            offset += block
+        }
+        writeByte(0)
+    }
+
+    private fun writeByte(value: Int) {
         out.write(value and 0xFF)
-        out.write((value shr 8) and 0xFF)
+        bytesWritten++
+    }
+
+    private fun writeBytes(data: ByteArray, offset: Int = 0, length: Int = data.size) {
+        out.write(data, offset, length)
+        bytesWritten += length
+    }
+
+    private fun writeShort(value: Int) {
+        writeByte(value and 0xFF)
+        writeByte((value shr 8) and 0xFF)
+    }
+}
+
+/** One encoded diff frame: where its rectangle sits, its LZW bytes, its changed count. */
+internal class GifDiffFrame(
+    val left: Int,
+    val top: Int,
+    val width: Int,
+    val height: Int,
+    val encoded: ByteArray,
+    val changedCount: Int,
+)
+
+/**
+ * Encodes [current] as a diff against the [displayed] indices: a
+ * pixel is repainted only when its new index differs from the shown
+ * one and the shown colour is farther than [tolerance] from the
+ * source pixel, so a slow gradient holds its pixels until the drift
+ * is worth a repaint and then catches up in one step, with the
+ * displayed error bounded by the tolerance throughout. The written
+ * rectangle is the bounding box of the repainted pixels, unchanged
+ * pixels inside it encoded as [transparentIndex]; under disposal
+ * one they leave the held image exactly as it was. Returns null
+ * when nothing needs repainting. The displayed indices are not
+ * touched here: the caller applies the change with
+ * [gifApplyDiffFrame] only once the frame is actually written, so a
+ * frame the budget guard holds back leaves the diff state honest.
+ * [scratch] and [changedPositions] are caller-held buffers of frame
+ * size, reused across frames.
+ */
+internal fun gifEncodeDiffFrame(
+    current: ByteArray,
+    displayed: ByteArray,
+    hasDisplayed: Boolean,
+    source: IntArray,
+    palette: IntArray,
+    frameWidth: Int,
+    frameHeight: Int,
+    transparentIndex: Int,
+    tolerance: Int,
+    lzw: GifLzw,
+    minCodeSize: Int,
+    scratch: ByteArray,
+    changedPositions: IntArray,
+): GifDiffFrame? {
+    var left = frameWidth
+    var top = frameHeight
+    var right = -1
+    var bottom = -1
+    var changedCount = 0
+    for (y in 0 until frameHeight) {
+        val row = y * frameWidth
+        for (x in 0 until frameWidth) {
+            val position = row + x
+            val index = current[position].toInt() and 0xFF
+            val unchanged = hasDisplayed && run {
+                val shown = displayed[position].toInt() and 0xFF
+                if (index == shown) {
+                    true
+                } else {
+                    val shownColour = palette[shown]
+                    val pixel = source[position]
+                    maxOf(
+                        abs(((pixel shr 16) and 0xFF) - ((shownColour shr 16) and 0xFF)),
+                        abs(((pixel shr 8) and 0xFF) - ((shownColour shr 8) and 0xFF)),
+                        abs((pixel and 0xFF) - (shownColour and 0xFF)),
+                    ) <= tolerance
+                }
+            }
+            if (!unchanged) {
+                changedPositions[changedCount++] = position
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+        }
+    }
+    if (changedCount == 0) return null
+    val rectWidth = right - left + 1
+    val rectHeight = bottom - top + 1
+    scratch.fill(transparentIndex.toByte(), 0, rectWidth * rectHeight)
+    for (i in 0 until changedCount) {
+        val position = changedPositions[i]
+        val x = position % frameWidth
+        val y = position / frameWidth
+        scratch[(y - top) * rectWidth + (x - left)] = current[position]
+    }
+    val encoded = lzw.compress(scratch, rectWidth * rectHeight, minCodeSize)
+    return GifDiffFrame(left, top, rectWidth, rectHeight, encoded, changedCount)
+}
+
+/** Marks a written diff frame's changed pixels as displayed. */
+internal fun gifApplyDiffFrame(
+    current: ByteArray,
+    displayed: ByteArray,
+    changedPositions: IntArray,
+    changedCount: Int,
+) {
+    for (i in 0 until changedCount) {
+        val position = changedPositions[i]
+        displayed[position] = current[position]
     }
 }
 
 /**
- * The adaptive palette and dithering for one GIF frame size, with
- * every buffer held across frames. The palette is a median cut over
- * a 15-bit histogram of the frame: boxes of colour space split at
- * their population median along their widest channel until 256 boxes
- * stand, and each box contributes its population-weighted centroid,
- * so the colours a poster actually shows are the colours it gets.
- * Pixels then map to the palette through Floyd-Steinberg error
- * diffusion on a serpentine scan, with a 15-bit nearest-colour cache
- * so the mapping is a table lookup per pixel after the first visit
- * to each colour neighbourhood. Flat areas whose colour is in the
- * palette diffuse no error and stay flat, which is what keeps the
- * LZW stream, and the export's pace, where they were.
+ * The global palette and the ordered dithering for one GIF frame
+ * width, with every buffer held across frames. The palette is a
+ * median cut over a 15-bit histogram of the sample frames: boxes of
+ * colour space split at their population median along their widest
+ * channel until the colour budget stands, and each box contributes
+ * its population-weighted centroid, so the colours the poster
+ * actually shows across the whole stretch are the colours it gets,
+ * in one table every frame shares.
  */
 internal class GifQuantizer(private val width: Int) {
     private val counts = IntArray(1 shl 15)
     private val sums = IntArray((1 shl 15) * 3)
     private val cache = IntArray(1 shl 15)
-    private var errorCurrent = IntArray((width + 2) * 3)
-    private var errorNext = IntArray((width + 2) * 3)
+    private var cachePalette: IntArray? = null
 
     /** One median-cut box: histogram bins, their population, channel ranges. */
     private class Box(val bins: IntArray, val population: Int) {
@@ -1567,23 +2112,39 @@ internal class GifQuantizer(private val width: Int) {
      * [maxColors] entries. A frame with fewer distinct colours than
      * that keeps every one of them exactly.
      */
-    fun palette(pixels: IntArray, maxColors: Int = 256): IntArray {
-        val distinct = IntArray(minOf(pixels.size, 1 shl 15))
+    fun palette(pixels: IntArray, maxColors: Int = 256): IntArray =
+        palette(listOf(pixels), maxColors, stride = 1)
+
+    /**
+     * The adaptive palette cut from every sample in [samples]
+     * together, taking every [stride]th pixel of each: the global
+     * palette for a whole stretch, spent where the stretch's
+     * colours are rather than where its first frame's were.
+     */
+    fun palette(samples: List<IntArray>, maxColors: Int, stride: Int): IntArray {
+        val distinct = IntArray(1 shl 15)
         var distinctCount = 0
-        for (pixel in pixels) {
-            val r = (pixel shr 16) and 0xFF
-            val g = (pixel shr 8) and 0xFF
-            val b = pixel and 0xFF
-            val bin = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
-            if (counts[bin] == 0) distinct[distinctCount++] = bin
-            counts[bin]++
-            val base = bin * 3
-            sums[base] += r
-            sums[base + 1] += g
-            sums[base + 2] += b
+        var population = 0
+        for (pixels in samples) {
+            var i = 0
+            while (i < pixels.size) {
+                val pixel = pixels[i]
+                val r = (pixel shr 16) and 0xFF
+                val g = (pixel shr 8) and 0xFF
+                val b = pixel and 0xFF
+                val bin = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
+                if (counts[bin] == 0) distinct[distinctCount++] = bin
+                counts[bin]++
+                val base = bin * 3
+                sums[base] += r
+                sums[base + 1] += g
+                sums[base + 2] += b
+                population++
+                i += stride
+            }
         }
         val bins = distinct.copyOf(distinctCount)
-        val boxes = mutableListOf(Box(bins, pixels.size))
+        val boxes = mutableListOf(Box(bins, population))
         while (boxes.size < maxColors) {
             var bestIndex = -1
             var bestScore = 0L
@@ -1601,23 +2162,23 @@ internal class GifQuantizer(private val width: Int) {
         }
         val palette = IntArray(boxes.size)
         for (i in boxes.indices) {
-            var population = 0
+            var boxPopulation = 0
             var r = 0L
             var g = 0L
             var b = 0L
             for (bin in boxes[i].bins) {
-                population += counts[bin]
+                boxPopulation += counts[bin]
                 val base = bin * 3
                 r += sums[base]
                 g += sums[base + 1]
                 b += sums[base + 2]
             }
-            val count = maxOf(population, 1)
+            val count = maxOf(boxPopulation, 1)
             palette[i] = (((r / count).toInt()) shl 16) or
                 (((g / count).toInt()) shl 8) or (b / count).toInt()
         }
-        // The histogram is scratch for the next frame: only the bins
-        // this frame touched need clearing.
+        // The histogram is scratch for the next palette: only the
+        // bins these samples touched need clearing.
         for (bin in bins) {
             counts[bin] = 0
             val base = bin * 3
@@ -1666,68 +2227,68 @@ internal class GifQuantizer(private val width: Int) {
 
     /**
      * [pixels] of [height] rows mapped onto [palette] into [indices]
-     * with Floyd-Steinberg dithering. The error a pixel cannot show
-     * is handed to its unvisited neighbours, so a gradient the
-     * palette can only step through is rendered as a fine mixture of
-     * the two nearest palette colours in the right proportion.
+     * with ordered Bayer dithering of the given peak-to-peak
+     * [amplitude]. The pattern is fixed to the frame, so a held
+     * background quantizes to the same indices every frame and the
+     * diff leaves it alone, where error diffusion re-rolled its
+     * grain whenever the source breathed. A pixel already within a
+     * whisker of a palette colour takes it undithered, so flat
+     * areas stay flat and cheap; only tones the palette steps
+     * through get the pattern, at an amplitude small enough that
+     * LZW can learn the pattern instead of carrying noise. The
+     * nearest-colour cache survives across frames of the same
+     * palette, which is most of the mapping cost gone after the
+     * first frame.
      */
-    fun dither(pixels: IntArray, height: Int, palette: IntArray, indices: ByteArray) {
-        cache.fill(-1)
-        errorCurrent.fill(0)
-        errorNext.fill(0)
+    fun quantizeOrdered(
+        pixels: IntArray,
+        height: Int,
+        palette: IntArray,
+        amplitude: Int,
+        indices: ByteArray,
+    ) {
+        if (cachePalette !== palette) {
+            cache.fill(-1)
+            cachePalette = palette
+        }
         for (y in 0 until height) {
-            val leftToRight = y % 2 == 0
-            val step = if (leftToRight) 1 else -1
-            var x = if (leftToRight) 0 else width - 1
-            while (x in 0 until width) {
-                val pixel = pixels[y * width + x]
-                val errorBase = (x + 1) * 3
-                val r = (((pixel shr 16) and 0xFF) + errorCurrent[errorBase] / 16)
-                    .coerceIn(0, 255)
-                val g = (((pixel shr 8) and 0xFF) + errorCurrent[errorBase + 1] / 16)
-                    .coerceIn(0, 255)
-                val b = ((pixel and 0xFF) + errorCurrent[errorBase + 2] / 16)
-                    .coerceIn(0, 255)
-                val key = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
-                var index = cache[key]
-                if (index < 0) {
-                    index = nearest(palette, r, g, b)
-                    cache[key] = index
+            val row = y * width
+            val bayerRow = (y and 3) shl 2
+            for (x in 0 until width) {
+                val pixel = pixels[row + x]
+                val r = (pixel shr 16) and 0xFF
+                val g = (pixel shr 8) and 0xFF
+                val b = pixel and 0xFF
+                var index = lookup(palette, r, g, b)
+                if (amplitude > 0) {
+                    val chosen = palette[index]
+                    val dr = r - ((chosen shr 16) and 0xFF)
+                    val dg = g - ((chosen shr 8) and 0xFF)
+                    val db = b - (chosen and 0xFF)
+                    if (dr * dr * 3 + dg * dg * 4 + db * db * 2 > 48) {
+                        val offset = ((BAYER_4X4[bayerRow + (x and 3)] + 0.5f) /
+                            16f - 0.5f) * amplitude
+                        index = lookup(
+                            palette,
+                            (r + offset).roundToInt().coerceIn(0, 255),
+                            (g + offset).roundToInt().coerceIn(0, 255),
+                            (b + offset).roundToInt().coerceIn(0, 255),
+                        )
+                    }
                 }
-                indices[y * width + x] = index.toByte()
-                val chosen = palette[index]
-                val errorR = r - ((chosen shr 16) and 0xFF)
-                val errorG = g - ((chosen shr 8) and 0xFF)
-                val errorB = b - (chosen and 0xFF)
-                if (errorR != 0 || errorG != 0 || errorB != 0) {
-                    // Ahead on this row, then the three below, in
-                    // scan direction so the serpentine stays honest.
-                    spread(errorCurrent, x + 1 + step, errorR, errorG, errorB, 7)
-                    spread(errorNext, x + 1 - step, errorR, errorG, errorB, 3)
-                    spread(errorNext, x + 1, errorR, errorG, errorB, 5)
-                    spread(errorNext, x + 1 + step, errorR, errorG, errorB, 1)
-                }
-                x += step
+                indices[row + x] = index.toByte()
             }
-            val swap = errorCurrent
-            errorCurrent = errorNext
-            errorNext = swap
-            errorNext.fill(0)
         }
     }
 
-    private fun spread(
-        row: IntArray,
-        slot: Int,
-        errorR: Int,
-        errorG: Int,
-        errorB: Int,
-        weight: Int,
-    ) {
-        val base = slot * 3
-        row[base] += errorR * weight
-        row[base + 1] += errorG * weight
-        row[base + 2] += errorB * weight
+    private fun lookup(palette: IntArray, r: Int, g: Int, b: Int): Int {
+        val key = ((r shr 3) shl 10) or ((g shr 3) shl 5) or (b shr 3)
+        var index = cache[key]
+        if (index < 0) {
+            index = nearest(palette, r, g, b)
+            cache[key] = index
+        }
+        return index
     }
 
     /** The palette entry nearest [r], [g], [b], green weighted as the eye weights it. */
@@ -1748,21 +2309,32 @@ internal class GifQuantizer(private val width: Int) {
         }
         return best
     }
+
+    private companion object {
+        /** The classic 4 by 4 Bayer threshold matrix, values nought to fifteen. */
+        val BAYER_4X4 = intArrayOf(
+            0, 8, 2, 10,
+            12, 4, 14, 6,
+            3, 11, 1, 9,
+            15, 7, 13, 5,
+        )
+    }
 }
 
 /** The adaptive palette for [pixels]; see [GifQuantizer.palette]. */
 internal fun gifAdaptivePalette(pixels: IntArray, maxColors: Int = 256): IntArray =
     GifQuantizer(1).palette(pixels, maxColors)
 
-/** [pixels] dithered onto [palette]; see [GifQuantizer.dither]. */
+/** [pixels] mapped onto [palette] with ordered dithering; see [GifQuantizer.quantizeOrdered]. */
 internal fun gifDitherFrame(
     pixels: IntArray,
     width: Int,
     height: Int,
     palette: IntArray,
+    amplitude: Int = 12,
 ): ByteArray {
     val indices = ByteArray(width * height)
-    GifQuantizer(width).dither(pixels, height, palette, indices)
+    GifQuantizer(width).quantizeOrdered(pixels, height, palette, amplitude, indices)
     return indices
 }
 
@@ -1770,22 +2342,26 @@ internal fun gifDitherFrame(
  * GIF LZW over palette indices. The dictionary is a flat array indexed
  * by (prefix, next) with a generation stamp per entry, so clearing it
  * between frames is one increment instead of a hash map rebuilt from
- * empty: at 540 by 960 and twelve frames a second the map was the
- * export's main cost after rendering itself.
+ * empty. The minimum code size follows the colour table, so a lean
+ * plan's smaller palette also starts from shorter codes.
  */
 internal class GifLzw {
     private val table = IntArray(4096 * 256)
     private val stamps = IntArray(4096 * 256)
     private var generation = 0
 
-    fun compress(indices: ByteArray): ByteArray {
-        val clearCode = 256
-        val endCode = 257
-        val output = ByteArrayOutputStream(indices.size / 2 + 64)
+    fun compress(
+        indices: ByteArray,
+        length: Int = indices.size,
+        minCodeSize: Int = 8,
+    ): ByteArray {
+        val clearCode = 1 shl minCodeSize
+        val endCode = clearCode + 1
+        val output = ByteArrayOutputStream(length / 2 + 64)
         var bitBuffer = 0
         var bitCount = 0
-        var codeSize = 9
-        var nextCode = 258
+        var codeSize = minCodeSize + 1
+        var nextCode = endCode + 1
         generation++
         if (generation == Int.MAX_VALUE) {
             stamps.fill(0)
@@ -1801,11 +2377,11 @@ internal class GifLzw {
             }
         }
         emit(clearCode)
-        if (indices.isEmpty()) {
+        if (length == 0) {
             emit(endCode)
         } else {
             var prefix = indices[0].toInt() and 0xFF
-            for (i in 1 until indices.size) {
+            for (i in 1 until length) {
                 val next = indices[i].toInt() and 0xFF
                 val key = (prefix shl 8) or next
                 if (stamps[key] == generation) {
@@ -1819,8 +2395,8 @@ internal class GifLzw {
                     } else {
                         emit(clearCode)
                         generation++
-                        codeSize = 9
-                        nextCode = 258
+                        codeSize = minCodeSize + 1
+                        nextCode = endCode + 1
                     }
                     prefix = next
                 }
