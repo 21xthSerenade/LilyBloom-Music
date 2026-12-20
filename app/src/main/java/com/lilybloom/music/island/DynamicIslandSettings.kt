@@ -1,10 +1,15 @@
 package com.lilybloom.music.island
 
+import android.graphics.Color as AndroidColor
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,15 +17,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,14 +40,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,12 +78,21 @@ import kotlin.math.roundToInt
 /**
  * The Dynamic Island's corner of Settings, on the Appearance page.
  *
- * The accessibility service is asked for politely and only from here:
- * turning the island on explains what the service is for before opening the
- * system screen, and refusing it leaves the choice saved, a quiet
- * "permission needed" row in this section, and the rest of the app exactly
- * as usable as before. Nothing nags from anywhere else. Calibration of the
- * capsule around the camera cutout lives here too, in tenth-of-a-dp steps.
+ * The host is detected first: a phone with a built-in island system runs
+ * the island in the plain system overlay (draw-over-other-apps only, no
+ * accessibility service), everything else takes the accessibility overlay,
+ * and the listener can override either way from the host popup. Each
+ * permission is asked for politely and only from here; refusing leaves the
+ * choice saved, a quiet "permission needed" row, and the rest of the app
+ * exactly as usable as before. Nothing nags from anywhere else.
+ *
+ * The mini pill and the expanded card are styled separately and in full:
+ * each has its own group below with its own live preview, colour presets
+ * plus a custom picker, size, radius, position offsets, opacity, liquid
+ * glass, shape, artwork, waveform, one lyric line with its own font and
+ * size, title, artist, transport, progress, and spring. Automatic
+ * calibration from the cutout and status bar stays the base every size
+ * and offset adjusts.
  */
 @Composable
 internal fun DynamicIslandSettingsSection() {
@@ -78,18 +102,31 @@ internal fun DynamicIslandSettingsSection() {
     var accessibilityEnabled by remember {
         mutableStateOf(DynamicIslandController.isAccessibilityEnabled(context))
     }
+    var overlayGranted by remember {
+        mutableStateOf(DynamicIslandHost.canDrawSystemOverlay(context))
+    }
     var notificationsGranted by remember {
         mutableStateOf(DynamicIslandNotificationListener.isEnabled(context))
     }
     var showPermissionDialog by remember { mutableStateOf(false) }
+    var showHostPopup by remember { mutableStateOf(false) }
+    var gesturePopup by remember { mutableStateOf<String?>(null) }
 
-    // Returning from the system permission screen is the moment the answer
-    // changes, so that is when it is re-read and the service started.
+    val detection = remember(context) { DynamicIslandHost.detect(context) }
+    val resolvedHost = DynamicIslandHost.resolve(context, settings.hostMode)
+    val permissionMissing = settings.enabled && when (resolvedHost) {
+        DynamicIslandResolvedHost.SYSTEM_OVERLAY -> !overlayGranted
+        DynamicIslandResolvedHost.ACCESSIBILITY -> !accessibilityEnabled
+    }
+
+    // Returning from a system permission screen is the moment the answer
+    // changes, so that is when it is re-read and the island started.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 accessibilityEnabled = DynamicIslandController.isAccessibilityEnabled(context)
+                overlayGranted = DynamicIslandHost.canDrawSystemOverlay(context)
                 notificationsGranted = DynamicIslandNotificationListener.isEnabled(context)
                 DynamicIslandController.ensureStarted(context)
             }
@@ -101,7 +138,15 @@ internal fun DynamicIslandSettingsSection() {
     fun setEnabled(enabled: Boolean) {
         DynamicIslandPreferences.update(context) { it.copy(enabled = enabled) }
         if (enabled) {
-            if (DynamicIslandController.isAccessibilityEnabled(context)) {
+            val granted = when (
+                DynamicIslandHost.resolve(context, settings.hostMode)
+            ) {
+                DynamicIslandResolvedHost.SYSTEM_OVERLAY ->
+                    DynamicIslandHost.canDrawSystemOverlay(context)
+                DynamicIslandResolvedHost.ACCESSIBILITY ->
+                    DynamicIslandController.isAccessibilityEnabled(context)
+            }
+            if (granted) {
                 DynamicIslandController.ensureStarted(context)
             } else {
                 showPermissionDialog = true
@@ -114,6 +159,7 @@ internal fun DynamicIslandSettingsSection() {
     if (showPermissionDialog) {
         // The popup rule: the updater alert's card, never a stock
         // Android AlertDialog.
+        val systemHost = resolvedHost == DynamicIslandResolvedHost.SYSTEM_OVERLAY
         IosAlertPopup(onDismiss = { showPermissionDialog = false }) {
             Column(
                 modifier = Modifier
@@ -122,7 +168,13 @@ internal fun DynamicIslandSettingsSection() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = stringResource(R.string.dynamic_island_permission_title),
+                    text = stringResource(
+                        if (systemHost) {
+                            R.string.dynamic_island_overlay_permission_title
+                        } else {
+                            R.string.dynamic_island_permission_title
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.W600,
@@ -131,7 +183,13 @@ internal fun DynamicIslandSettingsSection() {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = stringResource(R.string.dynamic_island_permission_body),
+                    text = stringResource(
+                        if (systemHost) {
+                            R.string.dynamic_island_overlay_permission_body
+                        } else {
+                            R.string.dynamic_island_permission_body
+                        },
+                    ),
                     modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.sp,
@@ -143,13 +201,23 @@ internal fun DynamicIslandSettingsSection() {
             }
             AlertRule()
             AlertAction(
-                label = stringResource(R.string.dynamic_island_permission_grant),
+                label = stringResource(
+                    if (systemHost) {
+                        R.string.dynamic_island_overlay_permission_grant
+                    } else {
+                        R.string.dynamic_island_permission_grant
+                    },
+                ),
                 emphasised = true,
                 onClick = {
                     showPermissionDialog = false
                     runCatching {
                         context.startActivity(
-                            DynamicIslandController.accessibilitySettingsIntent(),
+                            if (systemHost) {
+                                DynamicIslandHost.systemOverlaySettingsIntent(context)
+                            } else {
+                                DynamicIslandController.accessibilitySettingsIntent()
+                            },
                         )
                     }
                 },
@@ -161,6 +229,72 @@ internal fun DynamicIslandSettingsSection() {
                 onClick = { showPermissionDialog = false },
             )
         }
+    }
+
+    if (showHostPopup) {
+        ChoicePopup(
+            title = stringResource(R.string.dynamic_island_host),
+            subtitle = stringResource(
+                if (detection.builtInIslandLikely) {
+                    R.string.dynamic_island_host_detected_system
+                } else {
+                    R.string.dynamic_island_host_detected_accessibility
+                },
+                detection.manufacturer.ifBlank { "Android" },
+            ),
+            options = DynamicIslandHostMode.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = DynamicIslandHostMode.entries.indexOf(settings.hostMode),
+            onSelect = { index ->
+                showHostPopup = false
+                DynamicIslandPreferences.update(context) {
+                    it.copy(hostMode = DynamicIslandHostMode.entries[index])
+                }
+                DynamicIslandController.ensureStarted(context)
+            },
+            onDismiss = { showHostPopup = false },
+        )
+    }
+
+    when (gesturePopup) {
+        "tap" -> ChoicePopup(
+            title = stringResource(R.string.dynamic_island_gesture_tap),
+            subtitle = null,
+            options = IslandTapAction.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = IslandTapAction.entries.indexOf(settings.tapAction),
+            onSelect = { index ->
+                gesturePopup = null
+                DynamicIslandPreferences.update(context) {
+                    it.copy(tapAction = IslandTapAction.entries[index])
+                }
+            },
+            onDismiss = { gesturePopup = null },
+        )
+        "drag" -> ChoicePopup(
+            title = stringResource(R.string.dynamic_island_gesture_drag),
+            subtitle = null,
+            options = IslandDragAction.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = IslandDragAction.entries.indexOf(settings.dragAction),
+            onSelect = { index ->
+                gesturePopup = null
+                DynamicIslandPreferences.update(context) {
+                    it.copy(dragAction = IslandDragAction.entries[index])
+                }
+            },
+            onDismiss = { gesturePopup = null },
+        )
+        "flick" -> ChoicePopup(
+            title = stringResource(R.string.dynamic_island_gesture_flick),
+            subtitle = null,
+            options = IslandFlickAction.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = IslandFlickAction.entries.indexOf(settings.flickAction),
+            onSelect = { index ->
+                gesturePopup = null
+                DynamicIslandPreferences.update(context) {
+                    it.copy(flickAction = IslandFlickAction.entries[index])
+                }
+            },
+            onDismiss = { gesturePopup = null },
+        )
     }
 
     SettingsGroup(
@@ -177,7 +311,7 @@ internal fun DynamicIslandSettingsSection() {
             },
             onClick = { setEnabled(!settings.enabled) },
         )
-        if (settings.enabled && !accessibilityEnabled) {
+        if (permissionMissing) {
             RowDivider()
             SettingsRow(
                 icon = SfIcons.VisibilityOff,
@@ -188,7 +322,20 @@ internal fun DynamicIslandSettingsSection() {
         }
         if (settings.enabled) {
             RowDivider()
-            IslandPreview(settings)
+            SettingsRow(
+                icon = SfIcons.Appearance,
+                title = stringResource(R.string.dynamic_island_host),
+                subtitle = stringResource(
+                    if (detection.builtInIslandLikely) {
+                        R.string.dynamic_island_host_detected_system
+                    } else {
+                        R.string.dynamic_island_host_detected_accessibility
+                    },
+                    detection.manufacturer.ifBlank { "Android" },
+                ),
+                value = stringResource(settings.hostMode.labelRes()),
+                onClick = { showHostPopup = true },
+            )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Appearance,
@@ -204,15 +351,6 @@ internal fun DynamicIslandSettingsSection() {
                 },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             )
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Gradient,
-                title = stringResource(R.string.dynamic_island_color),
-                value = stringResource(settings.color.labelRes()),
-            )
-            ColorSwatches(settings.color) { color ->
-                DynamicIslandPreferences.update(context) { it.copy(color = color) }
-            }
             RowDivider()
             SliderRow(
                 icon = SfIcons.Fullscreen,
@@ -253,49 +391,28 @@ internal fun DynamicIslandSettingsSection() {
                     }
                 },
             )
-            // No width or height rows: the capsule is sized and placed
-            // automatically from the camera cutout and the status bar.
-            // What is left here is only the offset correction above, for
-            // a phone that reports its cutout imprecisely.
-            SettingsSubRow(
-                title = stringResource(R.string.dynamic_island_cutout_shape),
-                subtitle = stringResource(R.string.dynamic_island_cutout_shape_subtitle),
-                checked = settings.cutoutShape,
-                onCheckedChange = { value ->
-                    DynamicIslandPreferences.update(context) { it.copy(cutoutShape = value) }
-                },
-            )
             RowDivider()
             SettingsRow(
-                icon = SfIcons.Appearance,
-                title = stringResource(R.string.dynamic_island_animation),
-            )
-            SliderRow(
                 icon = SfIcons.Tune,
-                title = stringResource(R.string.dynamic_island_animation_duration),
-                value = "${settings.animationDurationMs} ms",
-                sliderValue = settings.animationDurationMs.toFloat(),
-                onSliderValue = { value ->
-                    DynamicIslandPreferences.update(context) {
-                        it.copy(animationDurationMs = value.roundToInt())
-                    }
-                },
-                valueRange = DynamicIslandPreferences.MIN_ANIMATION_DURATION_MS.toFloat()..
-                    DynamicIslandPreferences.MAX_ANIMATION_DURATION_MS.toFloat(),
-                steps = 14,
+                title = stringResource(R.string.dynamic_island_gestures),
             )
-            SliderRow(
-                icon = SfIcons.Tune,
-                title = stringResource(R.string.dynamic_island_animation_elasticity),
-                value = "${(settings.animationElasticity * 100).roundToInt()}%",
-                sliderValue = settings.animationElasticity,
-                onSliderValue = { value ->
-                    DynamicIslandPreferences.update(context) {
-                        it.copy(animationElasticity = value)
-                    }
-                },
-                valueRange = 0f..1f,
-                steps = 19,
+            SettingsRow(
+                icon = SfIcons.MusicNote,
+                title = stringResource(R.string.dynamic_island_gesture_tap),
+                value = stringResource(settings.tapAction.labelRes()),
+                onClick = { gesturePopup = "tap" },
+            )
+            SettingsRow(
+                icon = SfIcons.MusicNote,
+                title = stringResource(R.string.dynamic_island_gesture_drag),
+                value = stringResource(settings.dragAction.labelRes()),
+                onClick = { gesturePopup = "drag" },
+            )
+            SettingsRow(
+                icon = SfIcons.MusicNote,
+                title = stringResource(R.string.dynamic_island_gesture_flick),
+                value = stringResource(settings.flickAction.labelRes()),
+                onClick = { gesturePopup = "flick" },
             )
             SettingsSubRow(
                 title = stringResource(R.string.dynamic_island_reduce_animation),
@@ -308,19 +425,9 @@ internal fun DynamicIslandSettingsSection() {
                 },
             )
             RowDivider()
-            SettingsSubRow(
-                title = stringResource(R.string.dynamic_island_show_lyrics),
-                subtitle = stringResource(R.string.dynamic_island_show_lyrics_subtitle),
-                checked = settings.showLyrics,
-                onCheckedChange = { value ->
-                    DynamicIslandPreferences.update(context) { it.copy(showLyrics = value) }
-                },
-            )
-            RowDivider()
             // Optional, and only ever asked for here: notification access
             // lets another app's notification fold the expanded island back
-            // into its pill. Refusing it changes nothing else, and nothing
-            // anywhere else in the app mentions it again.
+            // into its pill. Refusing it changes nothing else.
             SettingsRow(
                 icon = Icons.Rounded.Notifications,
                 title = stringResource(R.string.dynamic_island_notifications),
@@ -338,17 +445,311 @@ internal fun DynamicIslandSettingsSection() {
             )
         }
     }
+
+    if (settings.enabled) {
+        IslandStateStyleGroup(
+            title = stringResource(R.string.dynamic_island_mini),
+            subtitle = stringResource(R.string.dynamic_island_mini_subtitle),
+            style = settings.mini,
+            isMini = true,
+            onStyle = { style ->
+                DynamicIslandPreferences.update(context) { it.copy(mini = style) }
+            },
+            onReset = {
+                DynamicIslandPreferences.update(context) {
+                    it.copy(mini = IslandStateStyle.MINI)
+                }
+            },
+        )
+        IslandStateStyleGroup(
+            title = stringResource(R.string.dynamic_island_expanded),
+            subtitle = stringResource(R.string.dynamic_island_expanded_subtitle),
+            style = settings.expanded,
+            isMini = false,
+            onStyle = { style ->
+                DynamicIslandPreferences.update(context) { it.copy(expanded = style) }
+            },
+            onReset = {
+                DynamicIslandPreferences.update(context) {
+                    it.copy(expanded = IslandStateStyle.EXPANDED)
+                }
+            },
+        )
+    }
 }
 
-/** A still of the island as currently set up, since the real one steps aside in-app. */
+/**
+ * One island state's complete style group: the mini pill and the expanded
+ * card each get this, bound to their own persisted style, with a live
+ * preview of exactly that state at the top.
+ */
 @Composable
-private fun IslandPreview(settings: DynamicIslandSettings) {
-    // The pill itself is always AMOLED black with white content, in light
-    // and dark mode alike; the chosen colour dresses only the open card,
-    // so the preview of the pill never changes with the swatches below.
-    val background = Color.Black
-    val onBackground = Color.White
-    val accent = Color.White
+private fun IslandStateStyleGroup(
+    title: String,
+    subtitle: String,
+    style: IslandStateStyle,
+    isMini: Boolean,
+    onStyle: (IslandStateStyle) -> Unit,
+    onReset: () -> Unit,
+) {
+    var showCustomColor by remember { mutableStateOf(false) }
+    var showFontPopup by remember { mutableStateOf(false) }
+
+    if (showCustomColor) {
+        CustomColorPopup(
+            initialArgb = style.customColorArgb,
+            onPick = { argb ->
+                onStyle(
+                    style.copy(
+                        color = DynamicIslandColor.CUSTOM,
+                        customColorArgb = argb,
+                    ),
+                )
+            },
+            onDismiss = { showCustomColor = false },
+        )
+    }
+    if (showFontPopup) {
+        LyricFontPopup(
+            selected = style.lyricFont,
+            onSelect = { font ->
+                showFontPopup = false
+                onStyle(style.copy(lyricFont = font))
+            },
+            onDismiss = { showFontPopup = false },
+        )
+    }
+
+    SettingsGroup(header = title, footer = subtitle, headerTopSpacing = 26.dp) {
+        if (isMini) {
+            MiniPreview(style)
+        } else {
+            ExpandedPreview(style)
+        }
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Gradient,
+            title = stringResource(R.string.dynamic_island_color),
+            value = stringResource(style.color.labelRes()),
+        )
+        ColorSwatches(
+            selected = style.color,
+            customArgb = style.customColorArgb,
+            onSelect = { color ->
+                if (color == DynamicIslandColor.CUSTOM) {
+                    showCustomColor = true
+                } else {
+                    onStyle(style.copy(color = color))
+                }
+            },
+        )
+        RowDivider()
+        SliderRow(
+            icon = SfIcons.Fullscreen,
+            title = stringResource(R.string.dynamic_island_width_adjust),
+            value = signedDp(style.widthAdjustDp),
+            sliderValue = style.widthAdjustDp,
+            onSliderValue = { onStyle(style.copy(widthAdjustDp = it)) },
+            valueRange = DynamicIslandPreferences.MIN_WIDTH_ADJUST..
+                DynamicIslandPreferences.MAX_WIDTH_ADJUST,
+            steps = 47,
+        )
+        SliderRow(
+            icon = SfIcons.Fullscreen,
+            title = stringResource(R.string.dynamic_island_height_adjust),
+            value = signedDp(style.heightAdjustDp),
+            sliderValue = style.heightAdjustDp,
+            onSliderValue = { onStyle(style.copy(heightAdjustDp = it)) },
+            valueRange = DynamicIslandPreferences.MIN_HEIGHT_ADJUST..
+                DynamicIslandPreferences.MAX_HEIGHT_ADJUST,
+            steps = 37,
+        )
+        SliderRow(
+            icon = SfIcons.Appearance,
+            title = stringResource(R.string.dynamic_island_radius),
+            value = if (style.radiusDp < 0f) {
+                stringResource(R.string.dynamic_island_radius_auto)
+            } else {
+                "${style.radiusDp.roundToInt()} dp"
+            },
+            sliderValue = style.radiusDp,
+            onSliderValue = { onStyle(style.copy(radiusDp = it)) },
+            valueRange = -1f..DynamicIslandPreferences.MAX_RADIUS,
+            steps = 48,
+        )
+        SliderRow(
+            icon = SfIcons.Tune,
+            title = stringResource(R.string.dynamic_island_offset_x),
+            value = signedDp(style.offsetXDp),
+            sliderValue = style.offsetXDp,
+            onSliderValue = { onStyle(style.copy(offsetXDp = it)) },
+            valueRange = DynamicIslandPreferences.MIN_CAL_OFFSET_X..
+                DynamicIslandPreferences.MAX_CAL_OFFSET_X,
+            steps = 63,
+        )
+        SliderRow(
+            icon = SfIcons.Tune,
+            title = stringResource(R.string.dynamic_island_offset_y),
+            value = signedDp(style.offsetYDp),
+            sliderValue = style.offsetYDp,
+            onSliderValue = { onStyle(style.copy(offsetYDp = it)) },
+            valueRange = DynamicIslandPreferences.MIN_CAL_OFFSET_Y..
+                DynamicIslandPreferences.MAX_CAL_OFFSET_Y,
+            steps = 39,
+        )
+        SliderRow(
+            icon = SfIcons.Gradient,
+            title = stringResource(R.string.dynamic_island_opacity),
+            value = "${(style.opacity * 100).roundToInt()}%",
+            sliderValue = style.opacity,
+            onSliderValue = { onStyle(style.copy(opacity = it)) },
+            valueRange = DynamicIslandPreferences.MIN_OPACITY..1f,
+            steps = 12,
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.dynamic_island_liquid_glass),
+            subtitle = stringResource(R.string.dynamic_island_liquid_glass_subtitle),
+            checked = style.liquidGlass,
+            onCheckedChange = { onStyle(style.copy(liquidGlass = it)) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Appearance,
+            title = stringResource(R.string.dynamic_island_shape),
+        )
+        SegmentedControl(
+            options = IslandShape.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = IslandShape.entries.indexOf(style.shape),
+            onSelect = { onStyle(style.copy(shape = IslandShape.entries[it])) },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+        )
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.dynamic_island_show_artwork),
+            checked = style.showArtwork,
+            onCheckedChange = { onStyle(style.copy(showArtwork = it)) },
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.dynamic_island_show_waveform),
+            checked = style.showWaveform,
+            onCheckedChange = { onStyle(style.copy(showWaveform = it)) },
+        )
+        if (style.showWaveform) {
+            SegmentedControl(
+                options = IslandWaveformStyle.entries.map { stringResource(it.labelRes()) },
+                selectedIndex = IslandWaveformStyle.entries.indexOf(style.waveformStyle),
+                onSelect = {
+                    onStyle(style.copy(waveformStyle = IslandWaveformStyle.entries[it]))
+                },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            )
+        }
+        SettingsSubRow(
+            title = stringResource(R.string.dynamic_island_show_lyrics),
+            subtitle = stringResource(R.string.dynamic_island_show_lyrics_subtitle),
+            checked = style.showLyric,
+            onCheckedChange = { onStyle(style.copy(showLyric = it)) },
+        )
+        if (style.showLyric) {
+            SettingsRow(
+                icon = SfIcons.Appearance,
+                title = stringResource(R.string.dynamic_island_lyric_font),
+                value = stringResource(style.lyricFont.labelRes()),
+                onClick = { showFontPopup = true },
+            )
+            SliderRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.dynamic_island_lyric_font_size),
+                value = "${style.lyricFontSizeSp.roundToInt()} sp",
+                sliderValue = style.lyricFontSizeSp,
+                onSliderValue = { onStyle(style.copy(lyricFontSizeSp = it)) },
+                valueRange = DynamicIslandPreferences.MIN_LYRIC_FONT_SP..
+                    DynamicIslandPreferences.MAX_LYRIC_FONT_SP,
+                steps = 17,
+            )
+        }
+        SettingsSubRow(
+            title = stringResource(R.string.dynamic_island_show_title),
+            checked = style.showTitle,
+            onCheckedChange = { onStyle(style.copy(showTitle = it)) },
+        )
+        if (!isMini) {
+            SettingsSubRow(
+                title = stringResource(R.string.dynamic_island_show_artist),
+                checked = style.showArtist,
+                onCheckedChange = { onStyle(style.copy(showArtist = it)) },
+            )
+            SettingsSubRow(
+                title = stringResource(R.string.dynamic_island_show_progress),
+                checked = style.showProgress,
+                onCheckedChange = { onStyle(style.copy(showProgress = it)) },
+            )
+            if (style.showProgress) {
+                SegmentedControl(
+                    options = IslandProgressStyle.entries.map {
+                        stringResource(it.labelRes())
+                    },
+                    selectedIndex = IslandProgressStyle.entries.indexOf(style.progressStyle),
+                    onSelect = {
+                        onStyle(style.copy(progressStyle = IslandProgressStyle.entries[it]))
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
+            }
+            SettingsSubRow(
+                title = stringResource(R.string.dynamic_island_show_transport),
+                checked = style.showTransport,
+                onCheckedChange = { onStyle(style.copy(showTransport = it)) },
+            )
+        }
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Appearance,
+            title = stringResource(R.string.dynamic_island_animation),
+        )
+        SliderRow(
+            icon = SfIcons.Tune,
+            title = stringResource(R.string.dynamic_island_animation_duration),
+            value = "${style.animationDurationMs} ms",
+            sliderValue = style.animationDurationMs.toFloat(),
+            onSliderValue = {
+                onStyle(style.copy(animationDurationMs = it.roundToInt()))
+            },
+            valueRange = DynamicIslandPreferences.MIN_ANIMATION_DURATION_MS.toFloat()..
+                DynamicIslandPreferences.MAX_ANIMATION_DURATION_MS.toFloat(),
+            steps = 14,
+        )
+        SliderRow(
+            icon = SfIcons.Tune,
+            title = stringResource(R.string.dynamic_island_animation_elasticity),
+            value = "${(style.animationElasticity * 100).roundToInt()}%",
+            sliderValue = style.animationElasticity,
+            onSliderValue = { onStyle(style.copy(animationElasticity = it)) },
+            valueRange = 0f..1f,
+            steps = 19,
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Tune,
+            title = stringResource(R.string.dynamic_island_reset_style),
+            onClick = onReset,
+        )
+    }
+}
+
+private fun signedDp(value: Float): String =
+    (if (value > 0f) "+" else "") + "${value.roundToInt()} dp"
+
+/** Live preview of the mini pill as currently styled. */
+@Composable
+private fun MiniPreview(style: IslandStateStyle) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val (background, onBackground, accent) = previewColors(style, dark)
+    val radius = when {
+        style.radiusDp >= 0f -> style.radiusDp.dp
+        style.shape == IslandShape.ROUNDED -> 18.dp
+        else -> 999.dp
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -364,53 +765,188 @@ private fun IslandPreview(settings: DynamicIslandSettings) {
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
+                .alpha(style.opacity)
+                .clip(RoundedCornerShape(radius))
                 .background(background)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .then(
+                    if (style.liquidGlass) {
+                        Modifier.border(
+                            1.dp, Color.White.copy(alpha = 0.45f),
+                            RoundedCornerShape(radius),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .width((190 + style.widthAdjustDp).coerceIn(110f, 300f).dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size((34 * settings.sizeScale).dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    SfIcons.MusicNote,
-                    contentDescription = null,
-                    tint = background,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            if (settings.preset == DynamicIslandPreset.LYRICS) {
+            if (style.showArtwork) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        SfIcons.MusicNote,
+                        contentDescription = null,
+                        tint = background,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
                 Spacer(Modifier.width(10.dp))
+            }
+            if (style.showLyric || style.showTitle) {
                 Text(
-                    text = stringResource(R.string.dynamic_island_preview_lyric),
+                    text = stringResource(
+                        if (style.showLyric) {
+                            R.string.dynamic_island_preview_lyric
+                        } else {
+                            R.string.dynamic_island_preview_title
+                        },
+                    ),
                     color = onBackground,
-                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = previewFontFamily(style.lyricFont),
+                    fontSize = style.lyricFontSizeSp.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(150.dp),
+                    modifier = Modifier.weight(1f),
                 )
-            } else if (settings.preset == DynamicIslandPreset.PILL) {
-                // The camera's own black rests between the cover and the
-                // waveform; the preview leaves that space empty.
-                Spacer(Modifier.width(64.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.width(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf(10, 18, 13, 20, 11).forEach { barHeight ->
+            if (style.showWaveform) {
+                Spacer(Modifier.width(10.dp))
+                WaveformPreview(style.waveformStyle, accent)
+            }
+        }
+    }
+}
+
+/** Live preview of the expanded card as currently styled. */
+@Composable
+private fun ExpandedPreview(style: IslandStateStyle) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val (background, onBackground, accent) = previewColors(style, dark)
+    val radius = if (style.radiusDp >= 0f) style.radiusDp.dp else 30.dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.dynamic_island_preview),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(style.opacity)
+                .clip(RoundedCornerShape(radius))
+                .background(background)
+                .then(
+                    if (style.liquidGlass) {
+                        Modifier.border(
+                            1.dp, Color.White.copy(alpha = 0.45f),
+                            RoundedCornerShape(radius),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (style.showArtwork) {
                     Box(
                         modifier = Modifier
-                            .width(4.dp)
-                            .height(barHeight.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            SfIcons.MusicNote,
+                            contentDescription = null,
+                            tint = background,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    if (style.showTitle) {
+                        Text(
+                            text = stringResource(R.string.dynamic_island_preview_title),
+                            color = onBackground,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (style.showArtist) {
+                        Text(
+                            text = stringResource(R.string.dynamic_island_preview_artist),
+                            color = onBackground.copy(alpha = 0.7f),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (style.showWaveform) {
+                    WaveformPreview(style.waveformStyle, accent)
+                }
+            }
+            if (style.showLyric) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.dynamic_island_preview_lyric),
+                    color = onBackground,
+                    fontFamily = previewFontFamily(style.lyricFont),
+                    fontSize = style.lyricFontSizeSp.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (style.showProgress) {
+                Spacer(Modifier.height(12.dp))
+                ProgressPreview(style.progressStyle, accent, onBackground)
+            }
+            if (style.showTransport) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        SfIcons.PlayLast,
+                        contentDescription = null,
+                        tint = onBackground,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(28.dp))
+                    Icon(
+                        SfIcons.Play,
+                        contentDescription = null,
+                        tint = onBackground,
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Spacer(Modifier.width(28.dp))
+                    Icon(
+                        SfIcons.PlayNext,
+                        contentDescription = null,
+                        tint = onBackground,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -419,16 +955,129 @@ private fun IslandPreview(settings: DynamicIslandSettings) {
 }
 
 @Composable
-private fun ColorSwatches(selected: DynamicIslandColor, onSelect: (DynamicIslandColor) -> Unit) {
+private fun WaveformPreview(style: IslandWaveformStyle, color: Color) {
+    when (style) {
+        IslandWaveformStyle.BARS -> Row(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(10, 18, 13, 20, 11).forEach { barHeight ->
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(barHeight.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(color),
+                )
+            }
+        }
+        IslandWaveformStyle.DOTS -> Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(5, 9, 6, 10, 7).forEach { dot ->
+                Box(
+                    modifier = Modifier
+                        .size(dot.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                )
+            }
+        }
+        IslandWaveformStyle.WAVE -> Text(
+            text = "∿∿∿",
+            color = color,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        IslandWaveformStyle.LINE -> Box(
+            modifier = Modifier
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(color),
+        )
+    }
+}
+
+@Composable
+private fun ProgressPreview(style: IslandProgressStyle, accent: Color, onBackground: Color) {
+    when (style) {
+        IslandProgressStyle.THIN, IslandProgressStyle.THICK -> {
+            val trackHeight = if (style == IslandProgressStyle.THICK) 8.dp else 4.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .clip(RoundedCornerShape(trackHeight / 2))
+                    .background(onBackground.copy(alpha = 0.25f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.42f)
+                        .height(trackHeight)
+                        .clip(RoundedCornerShape(trackHeight / 2))
+                        .background(accent),
+                )
+            }
+        }
+        IslandProgressStyle.DOTS -> Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            repeat(24) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (index < 10) accent else onBackground.copy(alpha = 0.25f),
+                        ),
+                )
+            }
+        }
+        IslandProgressStyle.SEGMENTED -> Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            repeat(12) { index ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(
+                            if (index < 5) accent else onBackground.copy(alpha = 0.25f),
+                        ),
+                )
+            }
+        }
+    }
+}
+
+/** Many colour presets in one scrolling row, custom included. */
+@Composable
+private fun ColorSwatches(
+    selected: DynamicIslandColor,
+    customArgb: Int,
+    onSelect: (DynamicIslandColor) -> Unit,
+) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         DynamicIslandColor.entries.forEach { color ->
-            val (background, _, _) = previewColors(color, dark)
+            val background = if (color == DynamicIslandColor.CUSTOM) {
+                Color(customArgb)
+            } else {
+                previewColors(
+                    IslandStateStyle(color = color), dark,
+                ).first
+            }
             val label = stringResource(color.labelRes())
             Box(
                 modifier = Modifier
@@ -455,9 +1104,470 @@ private fun ColorSwatches(selected: DynamicIslandColor, onSelect: (DynamicIsland
                         tint = if (background.luminance() > 0.5f) Color.Black else Color.White,
                         modifier = Modifier.size(18.dp),
                     )
+                } else if (color == DynamicIslandColor.CUSTOM) {
+                    Text(
+                        text = "+",
+                        color = if (background.luminance() > 0.5f) Color.Black else Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
+    }
+}
+
+/** The custom colour picker: hue, saturation and brightness, live. */
+@Composable
+private fun CustomColorPopup(
+    initialArgb: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val hsv = remember(initialArgb) {
+        FloatArray(3).also { AndroidColor.colorToHSV(initialArgb, it) }
+    }
+    var hue by remember { mutableStateOf(hsv[0]) }
+    var saturation by remember { mutableStateOf(hsv[1]) }
+    var brightness by remember { mutableStateOf(hsv[2]) }
+    val argb = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))
+    IosAlertPopup(onDismiss = onDismiss, widthFraction = 0.88f) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 19.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.dynamic_island_custom_color),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.W600,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(argb)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.dynamic_island_preview_lyric),
+                    color = if (Color(argb).luminance() > 0.5f) Color.Black else Color.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            ColorSlider(
+                label = stringResource(R.string.dynamic_island_custom_hue),
+                value = hue,
+                range = 0f..360f,
+                onValue = { hue = it },
+            )
+            ColorSlider(
+                label = stringResource(R.string.dynamic_island_custom_saturation),
+                value = saturation,
+                range = 0f..1f,
+                onValue = { saturation = it },
+            )
+            ColorSlider(
+                label = stringResource(R.string.dynamic_island_custom_brightness),
+                value = brightness,
+                range = 0f..1f,
+                onValue = { brightness = it },
+            )
+        }
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.done),
+            emphasised = true,
+            onClick = {
+                onPick(argb)
+                onDismiss()
+            },
+        )
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.cancel),
+            emphasised = false,
+            onClick = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun ColorSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValue: (Float) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp),
+        )
+        Slider(
+            value = value,
+            onValueChange = onValue,
+            valueRange = range,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * The lyric font dropdown for one island state: searchable, with system
+ * fonts, the app's bundled fonts and the imported TTF/OTF in one elegant
+ * popup. Importing writes the shared imported-fonts store
+ * (filesDir/imported_fonts, "selected_font_path"), so the same font is
+ * the global fallback everywhere; deleting clears that selection. Every
+ * row previews the sample lyric in its own face.
+ */
+@Composable
+private fun LyricFontPopup(
+    selected: IslandLyricFont,
+    onSelect: (IslandLyricFont) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var importedFile by remember { mutableStateOf(IslandImportedFont.selectedFile(context)) }
+    var importFailed by remember { mutableStateOf(false) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val displayName = runCatching {
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        val imported = IslandImportedFont.importFrom(context, uri, displayName)
+        if (imported != null) {
+            importedFile = imported
+            importFailed = false
+            onSelect(IslandLyricFont.IMPORTED)
+        } else {
+            importFailed = true
+        }
+    }
+
+    val systemFonts = listOf(
+        IslandLyricFont.DEFAULT, IslandLyricFont.SERIF, IslandLyricFont.MONOSPACE,
+        IslandLyricFont.CONDENSED, IslandLyricFont.LIGHT, IslandLyricFont.MEDIUM,
+        IslandLyricFont.BOLD, IslandLyricFont.BLACK, IslandLyricFont.CASUAL,
+        IslandLyricFont.CURSIVE,
+    )
+    val appFonts = listOf(IslandLyricFont.SF_PRO, IslandLyricFont.CORMORANT)
+
+    IosAlertPopup(onDismiss = onDismiss, widthFraction = 0.9f) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 19.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.dynamic_island_lyric_font),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.W600,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.dynamic_island_font_search),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        inner()
+                    },
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                FontSection(
+                    title = stringResource(R.string.dynamic_island_font_system),
+                    fonts = systemFonts,
+                    query = query,
+                    selected = selected,
+                    onSelect = onSelect,
+                )
+                FontSection(
+                    title = stringResource(R.string.dynamic_island_font_app),
+                    fonts = appFonts,
+                    query = query,
+                    selected = selected,
+                    onSelect = onSelect,
+                )
+                Text(
+                    text = stringResource(R.string.dynamic_island_font_imported)
+                        .uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
+                )
+                val file = importedFile
+                if (file != null) {
+                    FontRow(
+                        label = file.name,
+                        font = IslandLyricFont.IMPORTED,
+                        selected = selected == IslandLyricFont.IMPORTED,
+                        onClick = { onSelect(IslandLyricFont.IMPORTED) },
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.dynamic_island_font_none_imported),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (importFailed) {
+                    Text(
+                        text = stringResource(R.string.dynamic_island_font_import_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.dynamic_island_font_import),
+            emphasised = true,
+            onClick = {
+                importLauncher.launch(
+                    arrayOf(
+                        "font/ttf", "font/otf", "application/x-font-ttf",
+                        "application/x-font-otf", "application/octet-stream",
+                    ),
+                )
+            },
+        )
+        if (importedFile != null) {
+            AlertRule()
+            AlertAction(
+                label = stringResource(R.string.delete),
+                emphasised = false,
+                destructive = true,
+                onClick = {
+                    IslandImportedFont.clear(context)
+                    importedFile = null
+                    if (selected == IslandLyricFont.IMPORTED) {
+                        onSelect(IslandLyricFont.DEFAULT)
+                    }
+                },
+            )
+        }
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.cancel),
+            emphasised = false,
+            onClick = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun FontSection(
+    title: String,
+    fonts: List<IslandLyricFont>,
+    query: String,
+    selected: IslandLyricFont,
+    onSelect: (IslandLyricFont) -> Unit,
+) {
+    val visible = fonts.filter { font ->
+        query.isBlank() ||
+            font.name.replace('_', ' ').contains(query, ignoreCase = true)
+    }
+    if (visible.isEmpty()) return
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
+    )
+    visible.forEach { font ->
+        FontRow(
+            label = stringResource(font.labelRes()),
+            font = font,
+            selected = font == selected,
+            onClick = { onSelect(font) },
+        )
+    }
+}
+
+/** One font choice, previewing the sample lyric in its own face. */
+@Composable
+private fun FontRow(
+    label: String,
+    font: IslandLyricFont,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(
+                if (selected) {
+                    Modifier.background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.dynamic_island_preview_lyric),
+                fontFamily = previewFontFamily(font),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(
+                SfIcons.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** The Compose face matching an island lyric font, for previews. */
+@Composable
+private fun previewFontFamily(font: IslandLyricFont): FontFamily {
+    val context = LocalContext.current
+    val importedFamily = remember(context, font) {
+        if (font == IslandLyricFont.IMPORTED) {
+            IslandImportedFont.selectedFile(context)?.let { file ->
+                runCatching { FontFamily(Font(file)) }.getOrNull()
+            }
+        } else {
+            null
+        }
+    }
+    return when (font) {
+        IslandLyricFont.SERIF -> FontFamily.Serif
+        IslandLyricFont.CORMORANT ->
+            FontFamily(Font(R.font.cormorant_garamond_bold, FontWeight.W700))
+        IslandLyricFont.MONOSPACE -> FontFamily.Monospace
+        IslandLyricFont.SF_PRO ->
+            FontFamily(Font(R.font.sf_pro_display_bold, FontWeight.W700))
+        IslandLyricFont.IMPORTED -> importedFamily ?: FontFamily.Default
+        else -> FontFamily.Default
+    }
+}
+
+/** An elegant in-app choice popup: title, optional note, options, cancel. */
+@Composable
+private fun ChoicePopup(
+    title: String,
+    subtitle: String?,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    IosAlertPopup(onDismiss = onDismiss, widthFraction = 0.88f) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 19.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.W600,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        options.forEachIndexed { index, option ->
+            AlertRule()
+            AlertAction(
+                label = option,
+                emphasised = index == selectedIndex,
+                onClick = { onSelect(index) },
+            )
+        }
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.cancel),
+            emphasised = false,
+            onClick = onDismiss,
+        )
     }
 }
 
@@ -510,7 +1620,7 @@ private fun CalibrationRow(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "\u2212",
+                text = "−",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -537,8 +1647,12 @@ private fun CalibrationRow(
     }
 }
 
-private fun previewColors(color: DynamicIslandColor, dark: Boolean): Triple<Color, Color, Color> =
-    when (color) {
+/** Background, on-background and accent for one state's preview. */
+private fun previewColors(
+    style: IslandStateStyle,
+    dark: Boolean,
+): Triple<Color, Color, Color> {
+    val base = when (style.color) {
         DynamicIslandColor.THEME -> if (dark) {
             Triple(Color(0xFF1C1E24), Color.White, Color(0xFF7FE3C3))
         } else {
@@ -548,13 +1662,101 @@ private fun previewColors(color: DynamicIslandColor, dark: Boolean): Triple<Colo
         DynamicIslandColor.VIOLET -> Triple(Color(0xFF2A1B4D), Color.White, Color(0xFFC4B5FD))
         DynamicIslandColor.ROSE -> Triple(Color(0xFF4A1028), Color.White, Color(0xFFFDA4AF))
         DynamicIslandColor.AMBER -> Triple(Color(0xFF3D2A08), Color.White, Color(0xFFFCD34D))
+        DynamicIslandColor.MIDNIGHT -> Triple(Color(0xFF0A1128), Color.White, Color(0xFF93C5FD))
+        DynamicIslandColor.OCEAN -> Triple(Color(0xFF063B4D), Color.White, Color(0xFF67E8F9))
+        DynamicIslandColor.FOREST -> Triple(Color(0xFF142E1B), Color.White, Color(0xFF86EFAC))
+        DynamicIslandColor.SUNSET -> Triple(Color(0xFF4A1E0B), Color.White, Color(0xFFFDBA74))
+        DynamicIslandColor.GRAPE -> Triple(Color(0xFF350B4D), Color.White, Color(0xFFE9D5FF))
+        DynamicIslandColor.CANDY -> Triple(Color(0xFFFCE7F3), Color(0xFF500724), Color(0xFFDB2777))
+        DynamicIslandColor.SAND -> Triple(Color(0xFFF5EFE0), Color(0xFF3E2F16), Color(0xFFB45309))
+        DynamicIslandColor.SLATE -> Triple(Color(0xFF334155), Color.White, Color(0xFFCBD5E1))
+        DynamicIslandColor.CRIMSON -> Triple(Color(0xFF4C0519), Color.White, Color(0xFFFDA4AF))
+        DynamicIslandColor.TEAL -> Triple(Color(0xFF042F2E), Color.White, Color(0xFF5EEAD4))
+        DynamicIslandColor.CUSTOM -> {
+            val background = Color(style.customColorArgb)
+            if (background.luminance() > 0.45f) {
+                Triple(background, Color(0xFF14181D), Color(0xFF14181D))
+            } else {
+                Triple(background, Color.White, Color.White)
+            }
+        }
         DynamicIslandColor.MONO -> Triple(Color.Black, Color.White, Color.White)
     }
+    return if (style.liquidGlass) {
+        Triple(base.first.copy(alpha = 0.72f), base.second, base.third)
+    } else {
+        base
+    }
+}
 
 private fun DynamicIslandPreset.labelRes(): Int = when (this) {
     DynamicIslandPreset.PILL -> R.string.dynamic_island_preset_pill
     DynamicIslandPreset.LYRICS -> R.string.dynamic_island_preset_lyrics
     DynamicIslandPreset.COMPACT -> R.string.dynamic_island_preset_compact
+}
+
+private fun DynamicIslandHostMode.labelRes(): Int = when (this) {
+    DynamicIslandHostMode.AUTO -> R.string.dynamic_island_host_auto
+    DynamicIslandHostMode.SYSTEM -> R.string.dynamic_island_host_system
+    DynamicIslandHostMode.ACCESSIBILITY -> R.string.dynamic_island_host_accessibility
+}
+
+private fun IslandTapAction.labelRes(): Int = when (this) {
+    IslandTapAction.EXPAND_COLLAPSE -> R.string.dynamic_island_action_expand_collapse
+    IslandTapAction.PLAY_PAUSE -> R.string.dynamic_island_action_play_pause
+    IslandTapAction.NEXT -> R.string.dynamic_island_action_next
+    IslandTapAction.PREVIOUS -> R.string.dynamic_island_action_previous
+    IslandTapAction.OPEN_APP -> R.string.dynamic_island_action_open_app
+    IslandTapAction.NONE -> R.string.dynamic_island_action_none
+}
+
+private fun IslandDragAction.labelRes(): Int = when (this) {
+    IslandDragAction.EXPAND_COLLAPSE -> R.string.dynamic_island_action_expand_collapse
+    IslandDragAction.OPEN_SHADE -> R.string.dynamic_island_action_open_shade
+    IslandDragAction.NONE -> R.string.dynamic_island_action_none
+}
+
+private fun IslandFlickAction.labelRes(): Int = when (this) {
+    IslandFlickAction.CHANGE_TRACK -> R.string.dynamic_island_action_change_track
+    IslandFlickAction.EXPAND_COLLAPSE -> R.string.dynamic_island_action_expand_collapse
+    IslandFlickAction.PLAY_PAUSE -> R.string.dynamic_island_action_play_pause
+    IslandFlickAction.NONE -> R.string.dynamic_island_action_none
+}
+
+private fun IslandShape.labelRes(): Int = when (this) {
+    IslandShape.PILL -> R.string.dynamic_island_shape_pill
+    IslandShape.CUTOUT -> R.string.dynamic_island_shape_cutout
+    IslandShape.ROUNDED -> R.string.dynamic_island_shape_rounded
+}
+
+private fun IslandWaveformStyle.labelRes(): Int = when (this) {
+    IslandWaveformStyle.BARS -> R.string.dynamic_island_waveform_bars
+    IslandWaveformStyle.DOTS -> R.string.dynamic_island_waveform_dots
+    IslandWaveformStyle.WAVE -> R.string.dynamic_island_waveform_wave
+    IslandWaveformStyle.LINE -> R.string.dynamic_island_waveform_line
+}
+
+private fun IslandProgressStyle.labelRes(): Int = when (this) {
+    IslandProgressStyle.THIN -> R.string.dynamic_island_progress_thin
+    IslandProgressStyle.THICK -> R.string.dynamic_island_progress_thick
+    IslandProgressStyle.DOTS -> R.string.dynamic_island_progress_dots
+    IslandProgressStyle.SEGMENTED -> R.string.dynamic_island_progress_segmented
+}
+
+private fun IslandLyricFont.labelRes(): Int = when (this) {
+    IslandLyricFont.DEFAULT -> R.string.dynamic_island_font_default
+    IslandLyricFont.SERIF -> R.string.dynamic_island_font_serif
+    IslandLyricFont.MONOSPACE -> R.string.dynamic_island_font_monospace
+    IslandLyricFont.CONDENSED -> R.string.dynamic_island_font_condensed
+    IslandLyricFont.LIGHT -> R.string.dynamic_island_font_light
+    IslandLyricFont.MEDIUM -> R.string.dynamic_island_font_medium
+    IslandLyricFont.BOLD -> R.string.dynamic_island_font_bold
+    IslandLyricFont.BLACK -> R.string.dynamic_island_font_black
+    IslandLyricFont.CASUAL -> R.string.dynamic_island_font_casual
+    IslandLyricFont.CURSIVE -> R.string.dynamic_island_font_cursive
+    IslandLyricFont.SF_PRO -> R.string.dynamic_island_font_sf_pro
+    IslandLyricFont.CORMORANT -> R.string.dynamic_island_font_cormorant
+    IslandLyricFont.IMPORTED -> R.string.dynamic_island_font_imported
 }
 
 private fun DynamicIslandColor.labelRes(): Int = when (this) {
@@ -563,5 +1765,16 @@ private fun DynamicIslandColor.labelRes(): Int = when (this) {
     DynamicIslandColor.VIOLET -> R.string.dynamic_island_color_violet
     DynamicIslandColor.ROSE -> R.string.dynamic_island_color_rose
     DynamicIslandColor.AMBER -> R.string.dynamic_island_color_amber
+    DynamicIslandColor.MIDNIGHT -> R.string.dynamic_island_color_midnight
+    DynamicIslandColor.OCEAN -> R.string.dynamic_island_color_ocean
+    DynamicIslandColor.FOREST -> R.string.dynamic_island_color_forest
+    DynamicIslandColor.SUNSET -> R.string.dynamic_island_color_sunset
+    DynamicIslandColor.GRAPE -> R.string.dynamic_island_color_grape
+    DynamicIslandColor.CANDY -> R.string.dynamic_island_color_candy
+    DynamicIslandColor.SAND -> R.string.dynamic_island_color_sand
+    DynamicIslandColor.SLATE -> R.string.dynamic_island_color_slate
+    DynamicIslandColor.CRIMSON -> R.string.dynamic_island_color_crimson
+    DynamicIslandColor.TEAL -> R.string.dynamic_island_color_teal
+    DynamicIslandColor.CUSTOM -> R.string.dynamic_island_color_custom
     DynamicIslandColor.MONO -> R.string.dynamic_island_color_mono
 }

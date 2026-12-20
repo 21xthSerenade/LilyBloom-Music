@@ -49,11 +49,10 @@ private const val APP_SLOGAN = "Your sound in bloom"
 
 /**
  * The mark's box, and so its drawn width: the original lily file is wider
- * than it is tall and fits inside this square. The system splash icon
- * (res/drawable/splash_lily.xml, on the platform's 288dp no-background
- * canvas) and the starting window background draw the same file at this
- * same 148dp, centred, which is what makes the phases below one splash
- * instead of two.
+ * than it is tall and fits inside this square. This animated stage is the
+ * only splash there is: the system window before it is the plain splash
+ * colour with a transparent icon (see res/values-v31/themes.xml), so no
+ * static lily ever shows first.
  */
 private val MARK_SIZE = 148.dp
 
@@ -68,6 +67,7 @@ private const val NAME_LETTER_STAGGER_MS = 34L
 private const val NAME_LETTER_MS = 320L
 private const val SLOGAN_START_MS = 780L
 private const val SLOGAN_MS = 380L
+private const val REVEAL_START_MS = 1_050L
 private const val FADE_START_MS = 1_500L
 private const val FADE_MS = 400L
 
@@ -112,45 +112,38 @@ private fun progress(elapsedMs: Long, startMs: Long, endMs: Long): Float {
 }
 
 /**
- * The launch splash: one stage, animated from the frame the system left.
+ * The launch splash: one stage, animated, and the only mark at launch.
  *
- * The Android 12+ system splash (and, before it, the starting window) shows
- * the original line lily centred on plain white by day or AMOLED black by
- * night. [darkTheme] here is therefore the *system* appearance, never the
- * in-app theme choice: the app defaults to dark while the phone may be in
- * light mode, and keying this overlay to the app theme made the system
- * phase a white splash with a black lily for as long as the first frame
- * took, then a black splash with a white lily after it, two splashes in a
- * row. The colours below are likewise the splash's own plain black and
- * white, not the theme's, so they match the system phase exactly whatever
- * the app theme is set to; the fade at the end carries the eye from the
- * splash's appearance to Home's.
+ * The Android 12+ system splash and the starting window before this are
+ * the plain splash colour with no lily at all (white by day, AMOLED black
+ * by night, keyed to the *system* appearance, never the in-app theme
+ * choice, so a light-mode phone never sees a white splash followed by a
+ * black one). [darkTheme] is therefore the system appearance, and the
+ * colours below are the splash's own plain black and white.
  *
- * This overlay's first frame is that same frame: the same original file, at
- * full opacity, at the same size, in the same centre, on the same
- * background, with the name and slogan already laid out under the mark at
- * zero opacity so nothing reflows as they arrive. The animation is a
- * continuation of the system phase, never a second splash starting over:
- * the mark blooms a touch and settles back to exactly the size and centre
- * the system left it at, the name fades in letter by letter in bold, the
- * slogan follows in regular, and the whole overlay fades onto the app. A
- * tap skips it at any point. With reduce animation on the complete splash
- * is simply there from the first frame, rests briefly and fades. The host
- * keeps the shown state saveable, the activity handles rotation itself, and
- * the accumulated timeline below is saveable, so turning the phone neither
- * replays nor restarts it. The window background behind all of this is the
- * plain splash colour with no mark of its own (see
- * res/drawable/splash_window_background.xml), so there is no static stage
- * left to show through before, between or after the animated one. The name
- * and slogan are the brand itself, so they need no translation.
+ * The original lily blooms in from nothing at the screen's centre, the
+ * name arrives letter by letter in bold, the slogan follows, and the
+ * whole overlay fades onto whatever the app opens with (Home, or the
+ * welcome flow on a first run). A tap skips it at any point. With reduce
+ * animation on the complete splash is simply there from the first frame,
+ * rests briefly and fades. The host keeps the shown state saveable, the
+ * activity handles rotation itself, and the accumulated timeline below is
+ * saveable, so turning the phone neither replays nor restarts it.
+ * [onRevealStart] fires once when the bloom has landed, which is when the
+ * host starts composing the app underneath: composing the whole app on
+ * the second frame froze this animation mid-bloom for the length of that
+ * composition, which read as the old static splash stuck on screen. The
+ * name and slogan are the brand itself, so they need no translation.
  */
 @Composable
 fun SplashAnimation(
     darkTheme: Boolean,
     reduceAnimation: Boolean,
+    onRevealStart: () -> Unit = {},
     onFinish: () -> Unit,
 ) {
     var finished by remember { mutableStateOf(false) }
+    var revealStarted by rememberSaveable { mutableStateOf(false) }
     // The accumulated timeline itself is saveable, so a recreation mid
     // splash (a day/night flip, a font-scale change) resumes where it
     // stood instead of replaying or, as a saved frame-clock start did,
@@ -173,7 +166,15 @@ fun SplashAnimation(
     }
     val reduceMotion = reduceAnimation || systemAnimationsOff
 
+    fun startReveal() {
+        if (!revealStarted) {
+            revealStarted = true
+            onRevealStart()
+        }
+    }
+
     fun finish() {
+        startReveal()
         if (!finished) {
             finished = true
             onFinish()
@@ -191,6 +192,7 @@ fun SplashAnimation(
                 }
                 lastFrameNanos = frameNanos
             }
+            if (reduceMotion || elapsedMs >= REVEAL_START_MS) startReveal()
             if (elapsedMs >= totalMs) break
         }
         finish()
@@ -204,15 +206,26 @@ fun SplashAnimation(
     } else {
         1f - progress(elapsedMs, FADE_START_MS, TOTAL_MS)
     }
-    // A gentle swell that returns to exactly 1: the mark opens like a bloom
-    // and settles where the system phase left it, so neither end of the
-    // splash shows a jump in its size.
+    // The bloom: the mark opens from a small, transparent bud, swells a
+    // touch past its resting size and settles at exactly 1. There is no
+    // system-phase mark to match, so the first frame is the plain splash
+    // colour and the lily's arrival is the animation itself.
+    val bloomProgress = progress(elapsedMs, BLOOM_START_MS, BLOOM_END_MS)
     val bloom = if (reduceMotion) {
         0f
     } else {
-        sin(PI * progress(elapsedMs, BLOOM_START_MS, BLOOM_END_MS)).toFloat()
+        sin(PI * bloomProgress).toFloat()
     }
-    val markScale = 1f + 0.09f * bloom
+    val markScale = if (reduceMotion) {
+        1f
+    } else {
+        0.72f + 0.28f * bloomProgress + 0.07f * bloom
+    }
+    val markAlpha = if (reduceMotion) {
+        1f
+    } else {
+        progress(elapsedMs, BLOOM_START_MS, 420L)
+    }
     val sloganAlpha = if (reduceMotion) {
         1f
     } else {
@@ -250,13 +263,11 @@ fun SplashAnimation(
                 .clearAndSetSemantics {
                     contentDescription = "$APP_NAME. $APP_SLOGAN"
                 }
-                // Placed, not offset after the fact, so the very first frame
-                // is already right: the column sits low enough that the
-                // mark's centre is the screen's centre, exactly where the
-                // system splash left it, and it stays there for the whole
-                // splash. Measured from the column itself, so a larger font
-                // scale, which makes the words taller, still starts from
-                // the same centre.
+                // Placed, not offset after the fact: the column sits low
+                // enough that the mark's centre is the screen's centre for
+                // the whole splash. Measured from the column itself, so a
+                // larger font scale, which makes the words taller, still
+                // starts from the same centre.
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     val drop = (placeable.height - MARK_SIZE.roundToPx()) / 2f
@@ -275,6 +286,7 @@ fun SplashAnimation(
                     .graphicsLayer {
                         scaleX = markScale
                         scaleY = markScale
+                        alpha = markAlpha
                     },
             )
             Spacer(Modifier.height(28.dp))

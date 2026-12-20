@@ -482,13 +482,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The system splash and the Compose splash are one splash: the system
-        // phase already shows the lily exactly where the Compose overlay's
-        // first frame draws it, so the platform's own exit animation (the
-        // icon swelling and fading over that frame) would only make the mark
-        // blink and jump at the hand-off. Removing the splash view the
-        // moment the first frame is ready leaves the identical Compose frame
-        // standing in its place, and the bloom carries on from there.
+        // The launch splash is a single animated stage owned by Compose.
+        // The system phase before it is the plain splash colour with a
+        // transparent icon (res/values-v31/themes.xml), so no static lily
+        // ever sits on screen first; removing the splash view the moment
+        // the first frame is ready hands straight over to the bloom.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
@@ -499,10 +497,11 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
-        // The Dynamic Island, when the listener has it on: started here, in
-        // the foreground, because a plain service cannot be launched from
-        // the background later. No-op when off or not permitted.
-        DynamicIslandController.ensureStarted(this)
+        // The Dynamic Island, when the listener has it on: started in the
+        // foreground, because a plain service cannot be launched from the
+        // background later, but posted after the first frame so it never
+        // delays the splash. No-op when off or not permitted.
+        window.decorView.post { DynamicIslandController.ensureStarted(this) }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -567,38 +566,31 @@ class MainActivity : AppCompatActivity() {
                 // longer exists and a page squeezed to a sliver to pay for it.
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
-                // The theme background, painted opaque over the whole window:
-                // the window's own background drawable carries the centred
-                // splash lily for the starting window, and this is what
-                // covers it from the first Compose frame on, so the mark
-                // never shows through a transparent page after the splash.
+                // The theme background, painted opaque over the whole
+                // window from the first Compose frame on. The window's own
+                // background drawable is the plain splash colour with no
+                // mark, so nothing static can show through a transparent
+                // page after the splash either.
                 BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
                         .background(windowBackground),
                 ) {
-                    // One splash, one stage. The splash alone composes for
-                    // the first frame, so the system phase hands over to a
-                    // first Compose frame identical to it (the same lily,
-                    // centred where the system left it, on the same plain
-                    // background) as soon as the window can draw, and the
-                    // bloom, the letter-by-letter name and the slogan carry
-                    // on from there instead of a second splash starting
-                    // over the system one. The app then composes underneath
-                    // the animating splash, ready for the fade onto Home
-                    // or the welcome flow; a tap that skips early lands on
-                    // the window background's same centred lily until that
-                    // frame is
-                    // ready, never on a blank screen. Neither state replays
-                    // on rotation.
+                    // One splash, one animated stage. The splash alone
+                    // composes first and the original lily blooms in with
+                    // the name and slogan; the app starts composing
+                    // underneath only when the bloom has landed
+                    // (onRevealStart), because composing the whole app on
+                    // the second frame froze the animation mid-bloom for
+                    // the length of that composition, which read as the
+                    // old static splash stuck on screen. The fade then
+                    // lands on Home or the welcome flow, ready underneath.
+                    // A tap that skips early starts the app at once and
+                    // lands on the plain window background until its first
+                    // frame is ready, never on a blank or static mark.
+                    // Neither state replays on rotation.
                     var splashShown by rememberSaveable { mutableStateOf(true) }
                     var appStarted by rememberSaveable { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        if (!appStarted) {
-                            withFrameNanos { }
-                            appStarted = true
-                        }
-                    }
                     if (appStarted || !splashShown) {
                         LilyBloomApp(
                             darkTheme = darkTheme,
@@ -619,7 +611,11 @@ class MainActivity : AppCompatActivity() {
                             // and then a black one on a light-mode phone.
                             darkTheme = isSystemInDarkTheme(),
                             reduceAnimation = reduceAnimation,
-                            onFinish = { splashShown = false },
+                            onRevealStart = { appStarted = true },
+                            onFinish = {
+                                appStarted = true
+                                splashShown = false
+                            },
                         )
                     }
                 }

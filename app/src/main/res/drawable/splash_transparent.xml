@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Android 12+ system splash icon, deliberately invisible. The launch
+  splash is a single animated stage owned by Compose
+  (ui/splash/SplashAnimation.kt): the original lily blooms in with the
+  name and slogan, once. A mark here was a first, static stage that sat
+  on screen for the whole cold start and then handed over to the animated
+  one, which read as the old splash stuck before the new one. Leaving
+  windowSplashScreenAnimatedIcon unset would fall back to the launcher
+  icon, so it is set to this transparent drawable instead: the system
+  phase is the plain splash colour and nothing else, and the first mark
+  anyone sees is the animated one.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <size
+        android:width="1dp"
+        android:height="1dp" />
+</shape>
