@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-theme-mode="system" data-language-mode="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="LilyBloom Music Wiki — every feature explained from zero, plus troubleshooting." />
+  <meta name="theme-color" content="#f7f7f5" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" href="/assets/lily-black.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="/assets/lily-white.png" media="(prefers-color-scheme: dark)" />
+  <title>Wiki — LilyBloom Music</title>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      let themeMode = 'system';
+      let languageMode = 'auto';
+      try {
+        themeMode = localStorage.getItem('lilybloom-theme') || 'system';
+        languageMode = localStorage.getItem('lilybloom-language') || 'auto';
+      } catch {}
+      if (!['system','light','dark'].includes(themeMode)) themeMode = 'system';
+      if (!['auto','id','en','ja'].includes(languageMode)) languageMode = 'auto';
+      const systemDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+      const preferred = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
+      let language = languageMode;
+      if (languageMode === 'auto') {
+        language = 'en';
+        for (const item of preferred) {
+          const code = String(item).toLowerCase().split('-')[0];
+          if (['id','en','ja'].includes(code)) { language = code; break; }
+        }
+      }
+      root.dataset.themeMode = themeMode;
+      root.dataset.theme = theme;
+      root.dataset.languageMode = languageMode;
+      root.dataset.language = language;
+      root.lang = language;
+      root.style.colorScheme = theme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#000000' : '#f7f7f5');
+    })();
+  </script>
+</head>
+<body>
+  <header class="wiki-header">
+    <nav class="wiki-nav" aria-label="Wiki">
+      <a class="brand" href="/" aria-label="LilyBloom Music home">
+        <span class="lily-mark" aria-hidden="true"><img class="lily-logo lily-logo-light" src="/assets/lily-black.png" alt="" /><img class="lily-logo lily-logo-dark" src="/assets/lily-white.png" alt="" /></span>
+        <span class="brand-name">LilyBloom</span>
+        <span class="wiki-tag">Wiki</span>
+      </a>
+      <div class="wiki-actions">
+        <label class="select-control">
+          <span class="sr-only" data-ui="language">Language</span>
+          <select data-language-select aria-label="Language">
+            <option value="auto">Auto</option>
+            <option value="id">ID</option>
+            <option value="en">EN</option>
+            <option value="ja">日本語</option>
+          </select>
+        </label>
+        <div class="segmented theme-control" role="group" aria-label="Theme">
+          <button type="button" data-theme-option="system" data-ui="system">System</button>
+          <button type="button" data-theme-option="light" data-ui="light">Light</button>
+          <button type="button" data-theme-option="dark" data-ui="dark">Dark</button>
+        </div>
+        <a class="button button-secondary button-small" href="/" data-ui="home">Home</a>
+        <a class="button button-primary button-small" href="/#download" data-ui="download">Download</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wiki-shell">
+    <section class="wiki-hero">
+      <p class="eyebrow"><span class="status-dot"></span><span data-ui="eyebrow">LILYBLOOM MUSIC · WIKI</span></p>
+      <h1 data-ui="title">Everything, from zero.</h1>
+      <p class="wiki-lede" data-ui="lede">Every LilyBloom feature explained step by step, plus fixes for the problems people actually hit.</p>
+      <div class="release-note" role="note">
+        <strong data-ui="releaseTitle">Up to date with the current release.</strong>
+        <p data-ui="releaseBody">This wiki describes LilyBloom as it is now, including the newest features. Where an older build behaved differently, the troubleshooting chapter says so.</p>
+        <div class="legend">
+          <span class="badge badge-public" data-ui="badgePublic">Current release</span>
+          <span class="badge badge-next" data-ui="badgeNext">Android only</span>
+        </div>
+      </div>
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="search" data-search data-ui-placeholder="search" placeholder="Search the wiki…" aria-label="Search the wiki" />
+      </label>
+      <p class="search-status" data-search-status aria-live="polite"></p>
+    </section>
+
+    <details class="mobile-toc">
+      <summary data-ui="contents">Contents</summary>
+      <nav data-toc-mobile aria-label="Contents"></nav>
+    </details>
+
+    <div class="wiki-layout">
+      <aside class="wiki-sidebar">
+        <p class="mono" data-ui="contents">Contents</p>
+        <nav data-toc aria-label="Contents"></nav>
+      </aside>
+      <article class="wiki-content" data-content></article>
+    </div>
+
+    <footer class="wiki-footer">
+      <span>LilyBloom Music — Your sound in bloom.</span>
+      <div>
+        <a href="/">Home</a>
+        <a href="/#download" data-ui="download">Download</a>
+        <a href="https://github.com/21xthSerenade/LilyBloom-Music" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/21xthSerenade/LilyBloom-Music/issues" target="_blank" rel="noreferrer" data-ui="report">Report a bug</a>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="/src/wiki.js"></script>
+</body>
+</html>
