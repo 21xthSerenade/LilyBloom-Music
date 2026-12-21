@@ -2078,7 +2078,7 @@
     <string name="poster_current">Saat ini</string>
     <string name="poster_cutout">Hapus latar otomatis</string>
     <string name="poster_split_layers">Pisah layer</string>
-    <string name="poster_split_layers_note">Foto tetap utuh, kartu berada di antara latar dan subjeknya. Kartu yang diatur ke depan tetap berada di atas subjek.</string>
+    <string name="poster_split_layers_note">Foto tetap utuh di atas latar dari tab Latar. Seret atau cubit foto untuk memindah dan mengubah ukurannya; kartu berada di antara latar foto dan subjeknya, dan kartu yang diatur ke depan tetap berada di atas subjek.</string>
     <string name="poster_cutout_failed">Latar tidak dapat dihapus. Foto asli digunakan sebagai gantinya.</string>
     <string name="poster_cutting_out">Menghapus latar…</string>
     <string name="poster_drag_hint">Seret kartu atau orangnya untuk memindahkannya. Cubit untuk mengubah ukuran dan memutarnya.</string>
@@ -2362,6 +2362,7 @@
     <string name="floating_lyrics_subtitle">Sebuah gelembung dengan ikon aplikasi Anda mengambang di atas aplikasi lain. Ketuk untuk pemutar dan lirik karaoke, seret ke mana saja, atau seret ke tanda silang di bagian bawah untuk mematikannya.</string>
     <string name="floating_menu">Mengambang</string>
     <string name="floating_turn_off">Matikan lirik mengambang</string>
+    <string name="floating_close_popup">Tutup popup lirik mengambang</string>
     <string name="floating_previous">Lagu sebelumnya</string>
     <string name="floating_next">Lagu berikutnya</string>
     <string name="floating_seek">Geser posisi lagu</string>

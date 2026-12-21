@@ -2078,7 +2078,7 @@
     <string name="poster_current">当前</string>
     <string name="poster_cutout">自动移除背景</string>
     <string name="poster_split_layers">分离图层</string>
-    <string name="poster_split_layers_note">照片保持完整，卡片位于背景与主体之间。设为靠前的卡片仍在主体上方。</string>
+    <string name="poster_split_layers_note">照片会完整显示在“背景”选项卡的背景之上。拖动或双指缩放可移动和调整大小；卡片位于照片背景与主体之间，设为前置的卡片仍在主体之上。</string>
     <string name="poster_cutout_failed">无法移除背景，将改用原始照片。</string>
     <string name="poster_cutting_out">正在移除背景…</string>
     <string name="poster_drag_hint">拖动卡片或人物即可移动。双指捏合可调整大小和旋转。</string>
@@ -2362,6 +2362,7 @@
     <string name="floating_lyrics_subtitle">一个带有应用图标的气泡悬浮在其他应用上方。点按它可打开播放器和卡拉OK歌词，将它拖到任意位置，或拖到底部的叉号处将其关闭。</string>
     <string name="floating_menu">悬浮</string>
     <string name="floating_turn_off">关闭悬浮歌词</string>
+    <string name="floating_close_popup">关闭悬浮歌词弹窗</string>
     <string name="floating_previous">上一首</string>
     <string name="floating_next">下一首</string>
     <string name="floating_seek">拖动进度</string>

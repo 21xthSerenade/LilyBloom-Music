@@ -2096,7 +2096,7 @@
     <string name="poster_current">再生中</string>
     <string name="poster_cutout">背景を自動で削除</string>
     <string name="poster_split_layers">レイヤーを分ける</string>
-    <string name="poster_split_layers_note">写真はそのままに、カードが背景と被写体の間に入ります。前面に設定したカードは被写体の上に残ります。</string>
+    <string name="poster_split_layers_note">写真は背景タブの背景の上でそのまま表示されます。ドラッグまたはピンチで移動とサイズ変更ができます。カードは写真の背景と被写体の間に入り、前面に設定したカードは被写体の上に表示されます。</string>
     <string name="poster_cutout_failed">背景を削除できませんでした。代わりに元の写真を使用します。</string>
     <string name="poster_cutting_out">背景を削除中…</string>
     <string name="poster_drag_hint">カードや人物をドラッグして移動できます。ピンチでサイズ変更と回転ができます。</string>
@@ -2380,6 +2380,7 @@
     <string name="floating_lyrics_subtitle">アプリアイコンのバブルが他のアプリの上に浮かびます。タップするとプレーヤーとカラオケ歌詞が開き、好きな場所へドラッグしたり、下部のバツ印までドラッグしてオフにしたりできます。</string>
     <string name="floating_menu">フローティング</string>
     <string name="floating_turn_off">フローティング歌詞をオフにする</string>
+    <string name="floating_close_popup">フローティング歌詞ポップアップを閉じる</string>
     <string name="floating_previous">前の曲</string>
     <string name="floating_next">次の曲</string>
     <string name="floating_seek">シーク</string>

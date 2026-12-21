@@ -347,12 +347,62 @@ internal fun posterCoverFrame(
     )
 }
 
+/** How small the split photo may shrink against its cover framing. */
+internal const val SPLIT_PHOTO_MIN_SCALE = 0.25f
+
+/** How far the split photo may grow against its cover framing. */
+internal const val SPLIT_PHOTO_MAX_SCALE = 2.5f
+
+/** How far the split photo may travel, as a share of the frame. */
+internal const val SPLIT_PHOTO_MAX_OFFSET = 0.65f
+
 /**
- * The subject's rectangle inside the photo's cover [coverFrame] (left,
- * top, right, bottom, from [posterCoverFrame]): the bounds shares laid
- * over that frame, so the subject lands pixel for pixel where it stands
- * in the photo however the photo is framed. Returns left, top, right,
- * bottom.
+ * The split photo's own rectangle in a [frameWidth] by [frameHeight]
+ * frame, under the free transform the photo tab's drag, pinch and
+ * sliders set: the cover rectangle the photo fills the frame with at
+ * rest, scaled about the frame's centre by [scale] and carried by
+ * [offsetX] and [offsetY], shares of the frame's width and height.
+ * Unlike the cover framing the restored photo keeps, the scale may
+ * fall below 1: the whole photo, in its own shape and aspect, then
+ * stands inside the frame with the background the background tab
+ * chose showing around it, and a drag carries it across that ground
+ * in either direction. The background layer of the split photo is
+ * drawn into this rectangle whole and the subject layer maps into
+ * the same rectangle through [posterSubjectFrame], so the two layers
+ * keep their places against each other at every size and position.
+ * Returns left, top, right, bottom.
+ */
+internal fun posterSplitPhotoFrame(
+    frameWidth: Float,
+    frameHeight: Float,
+    bitmapWidth: Int,
+    bitmapHeight: Int,
+    scale: Float = 1f,
+    offsetX: Float = 0f,
+    offsetY: Float = 0f,
+): FloatArray {
+    val cover = posterCoverFrame(frameWidth, frameHeight, bitmapWidth, bitmapHeight)
+    val heldScale = scale.coerceIn(SPLIT_PHOTO_MIN_SCALE, SPLIT_PHOTO_MAX_SCALE)
+    val halfWidth = (cover[2] - cover[0]) / 2f * heldScale
+    val halfHeight = (cover[3] - cover[1]) / 2f * heldScale
+    val centerX = frameWidth / 2f +
+        offsetX.coerceIn(-SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET) * frameWidth
+    val centerY = frameHeight / 2f +
+        offsetY.coerceIn(-SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET) * frameHeight
+    return floatArrayOf(
+        centerX - halfWidth,
+        centerY - halfHeight,
+        centerX + halfWidth,
+        centerY + halfHeight,
+    )
+}
+
+/**
+ * The subject's rectangle inside the photo's frame [coverFrame] (left,
+ * top, right, bottom, from [posterCoverFrame] or
+ * [posterSplitPhotoFrame]): the bounds shares laid over that frame,
+ * so the subject lands pixel for pixel where it stands in the photo
+ * however the photo is framed. Returns left, top, right, bottom.
  */
 internal fun posterSubjectFrame(
     coverFrame: FloatArray,
@@ -390,18 +440,35 @@ internal data class PosterScene(
     val cutout: Boolean = true,
     /**
      * True while the photo is split into its two layers: the original
-     * photo whole as the background layer and the cut-out subject as a
-     * layer of its own locked to the place it occupies in that photo,
-     * with the song cards drawn between the two. A card the user put in
-     * front still stands over the subject; a card behind, or one that
-     * never chose, slips behind the subject while the photo around it
-     * stays whole, because nothing was removed. Split stands apart from
-     * [cutout] rather than replacing it: switching split off returns to
-     * whichever resting state, removed or restored, was chosen before.
+     * photo whole, sharp and in its own shape, standing over the
+     * background the background tab chose, and the cut-out subject as
+     * a layer of its own locked to the place it occupies in that
+     * photo, with the song cards drawn between the two photo layers.
+     * A card the user put in front still stands over the subject; a
+     * card behind, or one that never chose, slips behind the subject
+     * while the photo around it stays whole, because nothing was
+     * removed. The background tab's choices, its blur and brightness
+     * included, belong to the ground behind the photo alone and never
+     * touch the photo itself. Split stands apart from [cutout] rather
+     * than replacing it: switching split off returns to whichever
+     * resting state, removed or restored, was chosen before, with
+     * that state's own size and shift exactly as they were left.
      */
     val splitLayers: Boolean = false,
     /** Where the subject stands in the photo; null without a cut-out. */
     val subjectBounds: PosterSubjectBounds? = null,
+    /**
+     * The split photo's free size against its cover framing, 0.25 to
+     * 2.5: below 1 the whole photo stands inside the frame over the
+     * chosen background. Held apart from [personSize] so resizing the
+     * split photo never resizes the standing cut-out, and the other
+     * way round.
+     */
+    val splitPhotoScale: Float = 1f,
+    /** The split photo's horizontal travel, a share of the frame width. */
+    val splitPhotoOffsetX: Float = 0f,
+    /** The split photo's vertical travel, a share of the frame height. */
+    val splitPhotoOffsetY: Float = 0f,
     /** Person scale, 0.6 to 1.4. */
     val personSize: Float = 1f,
     /** Person horizontal shift as a share of the width, -0.3 to 0.3. */
@@ -461,15 +528,19 @@ internal data class PosterScene(
      * the original photo fills the frame whole. The frame is never left
      * with its background vanished while a photo is held.
      *
-     * Split layers stand over both resting states: the original photo
-     * itself is the background layer, ahead of any design background or
-     * separate background photo, and the subject layer is drawn back
-     * into it over the cards. The chosen background returns untouched
-     * the moment split is switched off.
+     * Split layers stand over both resting states, but the photo is
+     * not the backdrop there: it is a layer of its own over the ground
+     * the background tab chose, so the backdrop while split is only
+     * that tab's own picture, on its photo background, and nothing on
+     * any other. The design background, its blur and its brightness
+     * then govern the ground behind the photo alone, and the photo
+     * itself stands whole and sharp over it at whatever size and
+     * place its own transform gives it.
      */
     val backdrop: android.graphics.Bitmap?
         get() = when {
-            splitActive -> photo
+            splitActive ->
+                backgroundPhoto?.takeIf { design.background == PosterBackground.PHOTO }
             !cutout -> photo ?: backgroundPhoto
             person == null -> photo
                 ?: backgroundPhoto?.takeIf { design.background == PosterBackground.PHOTO }
@@ -477,8 +548,13 @@ internal data class PosterScene(
             else -> null
         }
 
-    /** True while the backdrop is the original main photo itself. */
-    val backdropIsOriginalPhoto: Boolean get() = backdrop != null && backdrop === photo
+    /**
+     * True while the backdrop is the original main photo itself, which
+     * is the restored state alone: while split, the photo is a layer
+     * over the backdrop, never the backdrop.
+     */
+    val backdropIsOriginalPhoto: Boolean
+        get() = !splitActive && backdrop != null && backdrop === photo
 }
 
 /** The most songs one poster carries. */

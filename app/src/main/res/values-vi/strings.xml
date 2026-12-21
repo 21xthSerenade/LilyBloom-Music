@@ -2018,7 +2018,7 @@
     <string name="poster_current">Hiện tại</string>
     <string name="poster_cutout">Tự động xóa nền</string>
     <string name="poster_split_layers">Tách lớp</string>
-    <string name="poster_split_layers_note">Ảnh vẫn nguyên vẹn, các thẻ nằm giữa nền và chủ thể. Thẻ đặt ở phía trước vẫn nằm trên chủ thể.</string>
+    <string name="poster_split_layers_note">Ảnh vẫn nguyên vẹn trên nền từ tab Nền. Kéo hoặc chụm để di chuyển và đổi kích thước; thẻ nằm giữa nền ảnh và chủ thể, thẻ đặt phía trước vẫn nằm trên chủ thể.</string>
     <string name="poster_cutout_failed">Không thể xóa nền. Ảnh gốc sẽ được sử dụng thay thế.</string>
     <string name="poster_cutting_out">Đang xóa nền…</string>
     <string name="poster_drag_hint">Kéo thẻ hoặc người để di chuyển. Chụm để thay đổi kích thước và xoay.</string>
@@ -2302,6 +2302,7 @@
     <string name="floating_lyrics_subtitle">Một bong bóng mang biểu tượng ứng dụng của bạn nổi trên các ứng dụng khác. Chạm vào nó để mở trình phát và lời karaoke, kéo nó đến bất cứ đâu, hoặc kéo nó đến dấu x ở phía dưới để tắt.</string>
     <string name="floating_menu">Nổi</string>
     <string name="floating_turn_off">Tắt lời bài hát nổi</string>
+    <string name="floating_close_popup">Đóng cửa sổ lời bài hát nổi</string>
     <string name="floating_previous">Bài trước</string>
     <string name="floating_next">Bài tiếp theo</string>
     <string name="floating_seek">Tua bài hát</string>

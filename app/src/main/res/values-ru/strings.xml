@@ -2151,7 +2151,7 @@
     <string name="poster_current">Текущая</string>
     <string name="poster_cutout">Автоматически удалить фон</string>
     <string name="poster_split_layers">Разделить слои</string>
-    <string name="poster_split_layers_note">Фото остаётся целым, а карточки находятся между фоном и объектом. Карточки спереди по-прежнему поверх объекта.</string>
+    <string name="poster_split_layers_note">Фото остаётся целым поверх фона со вкладки «Фон». Перетаскивайте или масштабируйте щипком, чтобы перемещать и менять размер; карточки находятся между фоном фото и объектом, а карточки спереди остаются поверх объекта.</string>
     <string name="poster_cutout_failed">Не удалось удалить фон. Вместо этого используется исходное фото.</string>
     <string name="poster_cutting_out">Удаление фона…</string>
     <string name="poster_drag_hint">Перетащите карточку или человека, чтобы переместить. Сведите пальцы, чтобы изменить размер и повернуть.</string>
@@ -2435,6 +2435,7 @@
     <string name="floating_lyrics_subtitle">Пузырь со значком приложения плавает поверх других приложений. Нажмите на него, чтобы открыть плеер и караоке-текст, перетащите его куда угодно или перетащите на крестик внизу, чтобы выключить.</string>
     <string name="floating_menu">Плавающий</string>
     <string name="floating_turn_off">Выключить плавающий текст песни</string>
+    <string name="floating_close_popup">Закрыть всплывающее окно плавающего текста</string>
     <string name="floating_previous">Предыдущий трек</string>
     <string name="floating_next">Следующий трек</string>
     <string name="floating_seek">Перемотка трека</string>

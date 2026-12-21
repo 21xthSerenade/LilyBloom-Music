@@ -269,6 +269,26 @@ internal fun PosterScreen(
     var personSize by personSizeState
     val personShiftState = remember { mutableFloatStateOf(0f) }
     var personShift by personShiftState
+    // The split photo's own free transform, apart from the person's
+    // size and shift above: shrinking or carrying the split photo
+    // never resizes the standing cut-out, switching the split off
+    // returns to that cut-out exactly as it was left, and switching
+    // it back on finds the photo where it was carried to. The first
+    // split of a photo seeds it from the framing the photo already
+    // stands in, so enabling the split never jumps the picture.
+    val splitPhotoScaleState = remember { mutableFloatStateOf(1f) }
+    var splitPhotoScale by splitPhotoScaleState
+    val splitPhotoOffsetXState = remember { mutableFloatStateOf(0f) }
+    var splitPhotoOffsetX by splitPhotoOffsetXState
+    val splitPhotoOffsetYState = remember { mutableFloatStateOf(0f) }
+    var splitPhotoOffsetY by splitPhotoOffsetYState
+    var splitTransformSeeded by remember { mutableStateOf(false) }
+    fun resetSplitPhotoTransform() {
+        splitPhotoScale = 1f
+        splitPhotoOffsetX = 0f
+        splitPhotoOffsetY = 0f
+        splitTransformSeeded = false
+    }
     // The watermark is part of the poster, not an option: there is no
     // switch for it anywhere in the studio, and the scene always carries it.
     // A picture for the background alone, kept apart from the main photo so
@@ -467,6 +487,7 @@ internal fun PosterScreen(
         person = null
         personSize = 1f
         personShift = 0f
+        resetSplitPhotoTransform()
         cutoutFailed = false
         cutting = true
         scope.launch {
@@ -498,6 +519,7 @@ internal fun PosterScreen(
         subjectBounds = null
         splitLayers = false
         cutoutOn = false
+        resetSplitPhotoTransform()
         cutting = false
         cutoutFailed = false
         videoUri = uri
@@ -553,6 +575,9 @@ internal fun PosterScreen(
             cutout = cutoutOn && videoUri == null,
             splitLayers = splitLayers && videoUri == null,
             subjectBounds = if (videoUri == null) subjectBounds else null,
+            splitPhotoScale = splitPhotoScale,
+            splitPhotoOffsetX = splitPhotoOffsetX,
+            splitPhotoOffsetY = splitPhotoOffsetY,
             personSize = personSize,
             personShift = personShift,
             backgroundPhoto = backgroundPhoto,
@@ -883,6 +908,16 @@ internal fun PosterScreen(
                     personSize = size
                 }
             },
+            splitPhotoScale = splitPhotoScaleState,
+            splitPhotoOffsetX = splitPhotoOffsetXState,
+            splitPhotoOffsetY = splitPhotoOffsetYState,
+            onSplitPhotoChange = remember {
+                { offsetX: Float, offsetY: Float, scale: Float ->
+                    splitPhotoOffsetX = offsetX
+                    splitPhotoOffsetY = offsetY
+                    splitPhotoScale = scale
+                }
+            },
             activeCardId = activeCardIdState,
             onActiveCardChange = remember {
                 { videoId: String? ->
@@ -980,6 +1015,9 @@ internal fun PosterScreen(
                 enhance = enhance,
                 personSize = personSizeState,
                 personShift = personShiftState,
+                splitPhotoScale = splitPhotoScaleState,
+                splitPhotoOffsetX = splitPhotoOffsetXState,
+                splitPhotoOffsetY = splitPhotoOffsetYState,
                 onChangePhoto = {
                     photoPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -1001,6 +1039,7 @@ internal fun PosterScreen(
                     cutting = false
                     personSize = 1f
                     personShift = 0f
+                    resetSplitPhotoTransform()
                     videoUri = null
                     videoInfo = null
                     cutoutFailed = false
@@ -1018,6 +1057,36 @@ internal fun PosterScreen(
                 onSplitLayersChange = { wanted ->
                     splitLayers = wanted && person != null && subjectBounds != null
                     cutoutOn = !splitLayers && person != null
+                    // The first split of this photo stands where the
+                    // photo already stands: the cover framing the size
+                    // and shift gave it, with the size held at the
+                    // cover fit it was drawn at and the shift held to
+                    // the overflow it could actually travel, so
+                    // enabling the split never jumps the picture.
+                    // After that the split photo keeps its own place
+                    // across every toggle, and the person's size and
+                    // shift are never written here.
+                    if (splitLayers && !splitTransformSeeded) {
+                        val seededScale = personSize.coerceIn(1f, SPLIT_PHOTO_MAX_SCALE)
+                        splitPhotoScale = seededScale
+                        splitPhotoOffsetX = photo?.let { held ->
+                            val frameWidth = ratio.widthRatio.toFloat()
+                            val frameHeight = ratio.heightRatio.toFloat()
+                            val resting = posterCoverFrame(
+                                frameWidth, frameHeight,
+                                held.width, held.height, seededScale,
+                            )
+                            val shifted = posterCoverFrame(
+                                frameWidth, frameHeight,
+                                held.width, held.height, seededScale, personShift,
+                            )
+                            ((shifted[0] - resting[0]) / frameWidth).coerceIn(
+                                -SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET,
+                            )
+                        } ?: 0f
+                        splitPhotoOffsetY = 0f
+                        splitTransformSeeded = true
+                    }
                 },
                 onRestoreBackground = { cutoutOn = false },
                 design = designState,
@@ -1025,6 +1094,11 @@ internal fun PosterScreen(
                 onEnhanceChange = { enhance = it },
                 onPersonSizeChange = { personSize = it },
                 onPersonShiftChange = { personShift = it },
+                onSplitPhotoChange = { offsetX, offsetY, scale ->
+                    splitPhotoOffsetX = offsetX
+                    splitPhotoOffsetY = offsetY
+                    splitPhotoScale = scale
+                },
             )
             PosterTab.CARDS -> CardsTab(
                 seed = seed,
@@ -1377,6 +1451,10 @@ private fun StickyPosterPreview(
     personShift: State<Float>,
     personSize: State<Float>,
     onPersonChange: (Float, Float) -> Unit,
+    splitPhotoScale: State<Float>,
+    splitPhotoOffsetX: State<Float>,
+    splitPhotoOffsetY: State<Float>,
+    onSplitPhotoChange: (Float, Float, Float) -> Unit,
     activeCardId: State<String?>,
     onActiveCardChange: (String?) -> Unit,
     onPreviewScroll: (Float) -> Unit,
@@ -1429,6 +1507,10 @@ private fun StickyPosterPreview(
             personShift = personShift,
             personSize = personSize,
             onPersonChange = onPersonChange,
+            splitPhotoScale = splitPhotoScale,
+            splitPhotoOffsetX = splitPhotoOffsetX,
+            splitPhotoOffsetY = splitPhotoOffsetY,
+            onSplitPhotoChange = onSplitPhotoChange,
             activeCardId = activeCardId,
             onActiveCardChange = onActiveCardChange,
             previewWidthDp = previewWidth,
@@ -1462,6 +1544,10 @@ private fun PosterPreview(
     personShift: State<Float>,
     personSize: State<Float>,
     onPersonChange: (Float, Float) -> Unit,
+    splitPhotoScale: State<Float>,
+    splitPhotoOffsetX: State<Float>,
+    splitPhotoOffsetY: State<Float>,
+    onSplitPhotoChange: (Float, Float, Float) -> Unit,
     activeCardId: State<String?>,
     onActiveCardChange: (String?) -> Unit,
     previewWidthDp: Float,
@@ -1535,6 +1621,7 @@ private fun PosterPreview(
     val currentRenderer by rememberUpdatedState(renderer)
     val currentOnCardTransform by rememberUpdatedState(onCardTransform)
     val currentOnPersonChange by rememberUpdatedState(onPersonChange)
+    val currentOnSplitPhotoChange by rememberUpdatedState(onSplitPhotoChange)
     val currentOnActiveCardChange by rememberUpdatedState(onActiveCardChange)
     val currentOnPreviewScroll by rememberUpdatedState(onPreviewScroll)
     val currentLockPerson by rememberUpdatedState(lockPerson)
@@ -1576,6 +1663,11 @@ private fun PosterPreview(
                     // A locked side is passed straight through: with the
                     // photo locked a card behind it still takes the drag,
                     // and with the cards locked the photo takes it instead.
+                    // Read once, with the hit frames below: while the
+                    // layers are split the photo rectangle is the drag
+                    // target and the gesture writes the split photo's
+                    // own transform, never the person's.
+                    val splitActive = currentRenderer.scene.splitActive
                     val transformsNow = cardTransforms.value
                     val hitCard = if (currentLockCards) {
                         null
@@ -1636,6 +1728,9 @@ private fun PosterPreview(
                     } ?: PosterCardTransform()
                     var shift = personShift.value
                     var personScale = personSize.value
+                    var splitOffsetX = splitPhotoOffsetX.value
+                    var splitOffsetY = splitPhotoOffsetY.value
+                    var splitScale = splitPhotoScale.value
                     var primaryId = down.id
                     var secondaryId: androidx.compose.ui.input.pointer.PointerId? = null
                     var previousPrimary = start
@@ -1717,6 +1812,25 @@ private fun PosterPreview(
                             )
                             currentOnCardTransform(hitCard.videoId, transform)
                             }
+                        } else if (splitActive) {
+                            // The whole split photo, freely: carried in
+                            // either direction over the chosen ground
+                            // and pinched below its cover size as well
+                            // as past it, subject locked inside it.
+                            // The turn a card would take is not the
+                            // photo's, exactly as the person's never was.
+                            splitOffsetX = (splitOffsetX + moveX).coerceIn(
+                                -SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET,
+                            )
+                            splitOffsetY = (splitOffsetY + moveY).coerceIn(
+                                -SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET,
+                            )
+                            splitScale = (splitScale * zoom).coerceIn(
+                                SPLIT_PHOTO_MIN_SCALE, SPLIT_PHOTO_MAX_SCALE,
+                            )
+                            currentOnSplitPhotoChange(
+                                splitOffsetX, splitOffsetY, splitScale,
+                            )
                         } else {
                             shift = (shift + moveX).coerceIn(-0.45f, 0.45f)
                             personScale = (personScale * zoom).coerceIn(0.6f, 1.4f)
@@ -1878,6 +1992,10 @@ private fun PhotoTab(
     onEnhanceChange: (PosterEnhance) -> Unit,
     onPersonSizeChange: (Float) -> Unit,
     onPersonShiftChange: (Float) -> Unit,
+    splitPhotoScale: State<Float>,
+    splitPhotoOffsetX: State<Float>,
+    splitPhotoOffsetY: State<Float>,
+    onSplitPhotoChange: (Float, Float, Float) -> Unit,
 ) {
     // Read inside the tab: the subject-blend slider then recomposes this
     // tab alone, never the studio around the preview.
@@ -1925,7 +2043,9 @@ private fun PhotoTab(
                 onCheckedChange = onCutoutChange,
             )
             // The photo split into its background and subject layers,
-            // cards between them, the picture itself left whole. The
+            // cards between them, the picture itself left whole and
+            // sharp over the background tab's ground, at whatever size
+            // and place the drag, pinch and sliders below give it. The
             // same iOS switch row as the cut-out above it, glass and
             // all, and only ever offered once a subject exists to
             // separate. While it stands, the cut-out switch above
@@ -2011,7 +2131,41 @@ private fun PhotoTab(
                 ) { onEnhanceChange(PosterEnhance.HD) }
             }
         }
-        if (hasPhoto) {
+        if (hasPhoto && splitLayers) {
+            // The split photo's own size and place, the same transform
+            // the preview drag and pinch write: below the cover size
+            // the whole photo stands over the background tab's ground,
+            // and it travels in either direction. The person's sliders
+            // rest untouched underneath, for the moment the split is
+            // switched off.
+            SliderRow(
+                label = stringResource(R.string.poster_size),
+                value = splitPhotoScale.value,
+                valueRange = SPLIT_PHOTO_MIN_SCALE..SPLIT_PHOTO_MAX_SCALE,
+                neutralValue = 1f,
+                onValueChange = {
+                    onSplitPhotoChange(
+                        splitPhotoOffsetX.value, splitPhotoOffsetY.value, it,
+                    )
+                },
+            )
+            SliderRow(
+                label = stringResource(R.string.poster_card_offset_x),
+                value = splitPhotoOffsetX.value,
+                valueRange = -SPLIT_PHOTO_MAX_OFFSET..SPLIT_PHOTO_MAX_OFFSET,
+                onValueChange = {
+                    onSplitPhotoChange(it, splitPhotoOffsetY.value, splitPhotoScale.value)
+                },
+            )
+            SliderRow(
+                label = stringResource(R.string.poster_card_offset_y),
+                value = splitPhotoOffsetY.value,
+                valueRange = -SPLIT_PHOTO_MAX_OFFSET..SPLIT_PHOTO_MAX_OFFSET,
+                onValueChange = {
+                    onSplitPhotoChange(splitPhotoOffsetX.value, it, splitPhotoScale.value)
+                },
+            )
+        } else if (hasPhoto) {
             SliderRow(
                 label = stringResource(R.string.poster_size),
                 value = personSize.value,

@@ -2117,7 +2117,7 @@
     <string name="poster_current">נוכחי</string>
     <string name="poster_cutout">הסרת רקע אוטומטית</string>
     <string name="poster_split_layers">הפרדת שכבות</string>
-    <string name="poster_split_layers_note">התמונה נשארת שלמה, והכרטיסים בין הרקע לנושא. כרטיסים שהוגדרו לחזית נשארים מעל הנושא.</string>
+    <string name="poster_split_layers_note">התמונה נשארת שלמה מעל הרקע מלשונית הרקע. גררו או צבטו אותה כדי להזיז ולשנות גודל; הכרטיסים נמצאים בין רקע התמונה לנושא, וכרטיסים בחזית נשארים מעל הנושא.</string>
     <string name="poster_cutout_failed">לא ניתן היה להסיר את הרקע. התמונה המקורית משמשת במקום זאת.</string>
     <string name="poster_cutting_out">מסירים את הרקע…</string>
     <string name="poster_drag_hint">גררו כרטיס או את האדם כדי להזיזם. צבטו כדי לשנות גודל ולסובב.</string>
@@ -2401,6 +2401,7 @@
     <string name="floating_lyrics_subtitle">בועה עם סמל האפליקציה מרחפת מעל אפליקציות אחרות. הקישו עליה לנגן ולמילות הקריוקי, גררו אותה לכל מקום, או גררו אותה אל האיקס בתחתית כדי לכבות אותה.</string>
     <string name="floating_menu">צף</string>
     <string name="floating_turn_off">כיבוי המילים הצפות</string>
+    <string name="floating_close_popup">סגירת חלון המילים הצף</string>
     <string name="floating_previous">הרצועה הקודמת</string>
     <string name="floating_next">הרצועה הבאה</string>
     <string name="floating_seek">חיפוש ברצועה</string>

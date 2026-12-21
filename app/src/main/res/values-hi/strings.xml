@@ -2107,7 +2107,7 @@
     <string name="poster_current">वर्तमान</string>
     <string name="poster_cutout">पृष्ठभूमि स्वचालित रूप से हटाएँ</string>
     <string name="poster_split_layers">परतें अलग करें</string>
-    <string name="poster_split_layers_note">फ़ोटो पूरी रहती है, कार्ड उसकी पृष्ठभूमि और विषय के बीच रहते हैं। आगे रखे कार्ड विषय के ऊपर ही रहते हैं।</string>
+    <string name="poster_split_layers_note">फ़ोटो पृष्ठभूमि टैब की पृष्ठभूमि के ऊपर पूरी रहती है। उसे हिलाने और आकार बदलने के लिए खींचें या पिंच करें; कार्ड फ़ोटो की पृष्ठभूमि और विषय के बीच रहते हैं, और सामने रखे कार्ड विषय के ऊपर रहते हैं।</string>
     <string name="poster_cutout_failed">पृष्ठभूमि हटाई नहीं जा सकी। इसके बजाय मूल फ़ोटो का उपयोग किया गया है।</string>
     <string name="poster_cutting_out">पृष्ठभूमि हटाई जा रही है…</string>
     <string name="poster_drag_hint">कार्ड या व्यक्ति को खींचकर ले जाएँ। आकार बदलने और घुमाने के लिए पिंच करें।</string>
@@ -2391,6 +2391,7 @@
     <string name="floating_lyrics_subtitle">आपके ऐप आइकन वाला एक बबल अन्य ऐप्स के ऊपर तैरता है। प्लेयर और कराओके बोलों के लिए उसे छुएँ, उसे कहीं भी खींचें, या बंद करने के लिए नीचे बने क्रॉस तक खींचें।</string>
     <string name="floating_menu">तैरता</string>
     <string name="floating_turn_off">तैरते गीत बोल बंद करें</string>
+    <string name="floating_close_popup">फ़्लोटिंग लिरिक्स पॉपअप बंद करें</string>
     <string name="floating_previous">पिछला ट्रैक</string>
     <string name="floating_next">अगला ट्रैक</string>
     <string name="floating_seek">ट्रैक में आगे-पीछे करें</string>

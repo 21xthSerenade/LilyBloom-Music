@@ -2084,7 +2084,7 @@
     <string name="poster_current">Actual</string>
     <string name="poster_cutout">Eliminar fondo automáticamente</string>
     <string name="poster_split_layers">Separar capas</string>
-    <string name="poster_split_layers_note">La foto se mantiene completa, con las tarjetas entre el fondo y el sujeto. Las tarjetas al frente siguen sobre el sujeto.</string>
+    <string name="poster_split_layers_note">La foto se mantiene completa sobre el fondo de la pestaña Fondo. Arrástrala o pellizca para moverla y cambiar su tamaño; las tarjetas quedan entre el fondo de la foto y el sujeto, y las tarjetas al frente siguen sobre el sujeto.</string>
     <string name="poster_cutout_failed">No se pudo eliminar el fondo. Se usa la foto original en su lugar.</string>
     <string name="poster_cutting_out">Eliminando el fondo…</string>
     <string name="poster_drag_hint">Arrastra una tarjeta o a la persona para moverla. Pellizca para cambiar su tamaño y girarla.</string>
@@ -2368,6 +2368,7 @@
     <string name="floating_lyrics_subtitle">Una burbuja con el icono de la aplicación flota sobre otras aplicaciones. Tóquela para abrir el reproductor y la letra de karaoke, arrástrela a cualquier lugar o arrástrela hasta la cruz de la parte inferior para desactivarla.</string>
     <string name="floating_menu">Flotante</string>
     <string name="floating_turn_off">Desactivar las letras flotantes</string>
+    <string name="floating_close_popup">Cerrar la ventana de letras flotantes</string>
     <string name="floating_previous">Pista anterior</string>
     <string name="floating_next">Pista siguiente</string>
     <string name="floating_seek">Buscar en la pista</string>

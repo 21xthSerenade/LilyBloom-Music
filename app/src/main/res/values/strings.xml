@@ -2013,7 +2013,7 @@
     <string name="poster_current">Current</string>
     <string name="poster_cutout">Remove background automatically</string>
     <string name="poster_split_layers">Split layers</string>
-    <string name="poster_split_layers_note">The photo stays whole, with the cards between its background and the subject. Cards set to the front still stand over the subject.</string>
+    <string name="poster_split_layers_note">The photo stays whole over the background from the Background tab. Drag or pinch it to move and resize it; cards sit between its background and the subject, and cards set to the front still stand over the subject.</string>
     <string name="poster_cutout_failed">The background could not be removed. The original photo is used instead.</string>
     <string name="poster_cutting_out">Removing the background…</string>
     <string name="poster_drag_hint">Drag a card or the person to move it. Pinch to resize and turn it.</string>
@@ -2269,6 +2269,7 @@
     <string name="floating_lyrics_subtitle">A bubble with your app icon floats over other apps. Tap it for the player and karaoke lyrics, drag it anywhere, or drag it to the cross at the bottom to turn it off.</string>
     <string name="floating_menu">Floating</string>
     <string name="floating_turn_off">Turn off floating lyrics</string>
+    <string name="floating_close_popup">Close floating lyrics popup</string>
     <string name="floating_previous">Previous track</string>
     <string name="floating_next">Next track</string>
     <string name="floating_seek">Seek</string>

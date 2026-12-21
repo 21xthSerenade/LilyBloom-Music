@@ -2107,7 +2107,7 @@
     <string name="poster_current">Aktuell</string>
     <string name="poster_cutout">Hintergrund automatisch entfernen</string>
     <string name="poster_split_layers">Ebenen trennen</string>
-    <string name="poster_split_layers_note">Das Foto bleibt ganz, die Karten liegen zwischen Hintergrund und Motiv. Karten im Vordergrund bleiben über dem Motiv.</string>
+    <string name="poster_split_layers_note">Das Foto bleibt ganz über dem Hintergrund aus dem Tab Hintergrund. Ziehen oder zoomen, um es zu verschieben und zu skalieren; Karten liegen zwischen Fotohintergrund und Motiv, Karten im Vordergrund bleiben über dem Motiv.</string>
     <string name="poster_cutout_failed">Der Hintergrund konnte nicht entfernt werden. Stattdessen wird das Originalfoto verwendet.</string>
     <string name="poster_cutting_out">Hintergrund wird entfernt…</string>
     <string name="poster_drag_hint">Ziehen Sie eine Karte oder die Person, um sie zu verschieben. Zum Skalieren und Drehen kneifen.</string>
@@ -2391,6 +2391,7 @@
     <string name="floating_lyrics_subtitle">Eine Blase mit dem App-Symbol schwebt über anderen Apps. Tippen Sie darauf für Player und Karaoke-Liedtext, ziehen Sie sie an eine beliebige Stelle oder ziehen Sie sie auf das Kreuz unten, um sie auszuschalten.</string>
     <string name="floating_menu">Schwebend</string>
     <string name="floating_turn_off">Schwebende Liedtexte ausschalten</string>
+    <string name="floating_close_popup">Floating-Lyrics-Popup schließen</string>
     <string name="floating_previous">Vorheriger Titel</string>
     <string name="floating_next">Nächster Titel</string>
     <string name="floating_seek">Spulen</string>

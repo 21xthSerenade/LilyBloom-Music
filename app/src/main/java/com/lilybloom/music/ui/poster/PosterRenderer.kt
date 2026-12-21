@@ -235,6 +235,13 @@ internal class PosterRenderer(
     private var backdropDrawFor: Bitmap? = null
     private var backdropDrawCap: Int = -1
     private var backdropDraw: Bitmap? = null
+    // The split photo's capped copy in a slot of its own: while the
+    // layers are split it is drawn in the same background pass as the
+    // chosen ground, whose photograph holds the slot above, and one
+    // shared slot would re-shrink both pictures at every drag step.
+    private var splitPhotoDrawFor: Bitmap? = null
+    private var splitPhotoDrawCap: Int = -1
+    private var splitPhotoDraw: Bitmap? = null
     // The blur pipeline's capped starting copy, held per source so a
     // blur slider drag does not re-shrink the original photo at every
     // fortieth step before the blur itself even starts.
@@ -279,10 +286,18 @@ internal class PosterRenderer(
         val lead: Bitmap?,
         val personSizeStep: Int,
         val personShiftStep: Int,
-        // Split layers draw the photo without the foot gradient the
-        // restored photo wears, so the same photo at the same framing
-        // is still two different backgrounds.
+        // Split layers stand the whole photo over the chosen ground at
+        // its own free size and place, with the ground's brightness
+        // washed under it rather than over it, so the photo, its
+        // transform and that brightness all name this background too.
+        // Outside split they rest at their defaults and the brightness
+        // rides outside the cache exactly as it always has.
         val splitActive: Boolean,
+        val splitPhoto: Bitmap?,
+        val splitScaleStep: Int,
+        val splitOffsetXStep: Int,
+        val splitOffsetYStep: Int,
+        val splitBrightnessStep: Int,
     )
 
     private data class PersonLayerKey(
@@ -363,8 +378,11 @@ internal class PosterRenderer(
 
         /**
          * Only the background, as the still base under a video overlay.
-         * Split layers leave the whole photo here as the background
-         * layer, ready for the overlay's cards and subject over it.
+         * Split layers leave both static layers here, the chosen ground
+         * and the whole photo over it at its free size and place, ready
+         * for the overlay's cards and subject over them, so a video
+         * decomposed into this still plus the overlay stacks in the
+         * same order as the full frame.
          */
         BACKGROUND,
 
@@ -415,15 +433,18 @@ internal class PosterRenderer(
         val frames = cardFrames(w, h)
         // Only an explicit in-front layer choice puts a card over the
         // subject; behind and never-chosen both draw under them. That
-        // one order serves every state: split layers put the whole
-        // photo behind these cards and the subject, locked into the
-        // photo, over them; the cut-out puts the chosen background
-        // behind and the standing subject over; restored, the photo
-        // itself is the ground and both card passes stand over it.
-        // The background-only mode above returned with just the ground,
+        // one order serves every state: split layers put the chosen
+        // ground and the whole photo over it behind these cards, with
+        // the subject, locked into the photo, over them; the cut-out
+        // puts the chosen background behind and the standing subject
+        // over; restored, the photo itself is the ground and both card
+        // passes stand over it. The background-only mode above returned
+        // with just the static layers, ground and split photo included,
         // and the overlay mode reaches here with no ground at all, so
         // a video export decomposed into backdrop still plus overlay
-        // stacks the same layers in the same order as the full frame.
+        // stacks the same layers in the same order as the full frame:
+        // ground, split photo, cards behind, subject, cards in front,
+        // effect, watermark.
         drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = false)
         if (scene.splitActive) {
             scene.person?.let { drawSplitSubject(canvas, it, w, h) }
@@ -457,6 +478,15 @@ internal class PosterRenderer(
                 0
             },
             scene.splitActive,
+            if (scene.splitActive) scene.photo else null,
+            if (scene.splitActive) splitScaleStep() else 200,
+            if (scene.splitActive) splitOffsetXStep() else 0,
+            if (scene.splitActive) splitOffsetYStep() else 0,
+            if (scene.splitActive) {
+                (scene.design.backgroundBrightness.coerceIn(-1f, 1f) * 100f).roundToInt()
+            } else {
+                0
+            },
         )
         var cached = backgroundCache
         if (cached == null || backgroundCacheKey != key ||
@@ -471,8 +501,35 @@ internal class PosterRenderer(
         // Brightness rides outside the cached background: it is one wash
         // of colour, and keeping it in the key redrew the whole ground,
         // photo cover and blur included, on every tick of its slider.
-        drawBrightness(canvas, width.toFloat(), height.toFloat())
+        // Split layers are the one exception: there the wash belongs to
+        // the chosen ground alone, under the whole photo, so it is
+        // drawn inside the cached background before the photo layer
+        // and named in the key above; washing here would tint the
+        // photo's background layer while its subject stood untinted
+        // over it, and the picture would stop reading as one whole.
+        if (!scene.splitActive) {
+            drawBrightness(canvas, width.toFloat(), height.toFloat())
+        }
     }
+
+    /**
+     * The split photo's transform in the quantised steps the background
+     * cache key names, so the photo layer drawn into the cache and the
+     * subject layer drawn over the cards land in the very same
+     * rectangle: a drag step too small to redraw the ground is also
+     * too small to move the subject off its photo.
+     */
+    private fun splitScaleStep(): Int =
+        (scene.splitPhotoScale.coerceIn(SPLIT_PHOTO_MIN_SCALE, SPLIT_PHOTO_MAX_SCALE) * 200f)
+            .roundToInt()
+
+    private fun splitOffsetXStep(): Int =
+        (scene.splitPhotoOffsetX.coerceIn(-SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET) *
+            400f).roundToInt()
+
+    private fun splitOffsetYStep(): Int =
+        (scene.splitPhotoOffsetY.coerceIn(-SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET) *
+            400f).roundToInt()
 
     /**
      * The blur slider in fortieths. A drag fires far more values than the
@@ -484,6 +541,35 @@ internal class PosterRenderer(
         (amount.coerceIn(0f, 1f) * 40f).roundToInt() / 40f
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
+        if (scene.splitActive) {
+            // The ground the background tab chose, governed by that tab
+            // alone: its preset, its photograph or artwork, its blur
+            // and its brightness all land here, behind the photo, and
+            // none of them touches the photo itself. Enabling the split
+            // can therefore never blur or tint the picture, whatever
+            // the background choices were left at.
+            drawDesignBackground(canvas, w, h)
+            drawBrightness(canvas, w, h)
+            // The split photo's background layer: the original photo
+            // whole, sharp and in its own shape, at the free size and
+            // place its transform gives it. At rest that is the cover
+            // framing it has always filled the frame with; shrunk, the
+            // whole rectangle stands inside the frame over the chosen
+            // ground. No blur, no brightness wash and no foot gradient
+            // over it: any of those would treat this layer apart from
+            // the subject standing in it, and the photo would stop
+            // reading as one whole picture. The subject layer maps
+            // into this same rectangle over the cards, so the two
+            // layers travel and resize locked together. The capped
+            // copy grows a bucket once the photo is zoomed well past
+            // the frame, so a deep pinch does not soften this layer
+            // under a subject still drawn from the held cut-out.
+            val photo = scene.photo ?: return
+            val frame = splitPhotoFrame(w, h) ?: return
+            val capMultiplier = if (splitScaleStep() > 300) 3f else 1.5f
+            drawCoverInto(canvas, splitPhotoDrawSource(photo, w, h, capMultiplier), frame)
+            return
+        }
         val backdrop = scene.backdrop
         if (backdrop != null) {
             // The real photo, as picked: only the user's own blur and
@@ -499,25 +585,6 @@ internal class PosterRenderer(
             } else {
                 backdropDrawSource(backdrop, w, h)
             }
-            if (scene.splitActive) {
-                // The background layer of the split photo, drawn into
-                // the cover frame the photo's own size names rather
-                // than the ground copy's: the ground may be a capped
-                // or blurred copy a rounding step off the photo's
-                // aspect, and the subject layer maps into this same
-                // frame, so the two layers stand locked to each other
-                // exactly, whatever copy the ground was drawn from.
-                // Blur and brightness still belong to this layer alone,
-                // as the background choices they are; at their defaults
-                // the layer is the photo untouched. No foot gradient:
-                // it would darken the ground under the subject while
-                // the subject stood un-darkened over it, and the photo
-                // would stop reading as one whole picture at its foot.
-                photoCoverFrame(w, h)?.let { frame ->
-                    drawCoverInto(canvas, ground, frame)
-                }
-                return
-            }
             if (scene.backdropIsOriginalPhoto) {
                 // The same quantised framing the cache key names, so
                 // what is drawn is what the key promises.
@@ -529,6 +596,45 @@ internal class PosterRenderer(
             } else {
                 drawCover(canvas, ground, w, h)
             }
+            val paint = Paint().apply {
+                shader = LinearGradient(
+                    0f, h * 0.62f, 0f, h,
+                    intArrayOf(0x00000000, 0x59000000),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, h * 0.62f, w, h, paint)
+            return
+        }
+        drawDesignBackground(canvas, w, h)
+    }
+
+    /**
+     * The ground the background tab chose, drawn whole across the
+     * frame: every preset exactly as that tab has always drawn it,
+     * the photograph picked for the background alone on its photo
+     * preset, and the blur slider over the photographic and artwork
+     * grounds. This is the whole background while the cut-out stands,
+     * and the ground behind the whole photo while the layers are
+     * split, so one set of choices governs both and the split photo
+     * is never the thing those choices land on. The restored photo
+     * never reaches here: [drawBackground] frames it itself, ahead of
+     * any design ground, exactly as it always has.
+     */
+    private fun drawDesignBackground(canvas: Canvas, w: Float, h: Float) {
+        // The background tab's own photograph, held only while split
+        // or while no main photo stands in front of it; the scene's
+        // backdrop names it in exactly those states. Its blur is the
+        // background tab's, over this ground alone.
+        val backdrop = scene.backdrop
+        if (backdrop != null) {
+            val ground = if (quantisedBlur(scene.design.backgroundBlur) > 0.01f) {
+                blurred(backdrop, scene.design.backgroundBlur)
+            } else {
+                backdropDrawSource(backdrop, w, h)
+            }
+            drawCover(canvas, ground, w, h)
             val paint = Paint().apply {
                 shader = LinearGradient(
                     0f, h * 0.62f, 0f, h,
@@ -716,6 +822,38 @@ internal class PosterRenderer(
         backdropDrawFor = backdrop
         backdropDrawCap = cap
         backdropDraw = scaled
+        return scaled
+    }
+
+    /**
+     * The split photo at a size the frame can actually show, held in
+     * its own slot per source and cap exactly as [backdropDrawSource]
+     * holds the ground's photograph, so a drag redraws the cached
+     * background from two held copies instead of re-shrinking either
+     * original at every step.
+     */
+    private fun splitPhotoDrawSource(
+        photo: Bitmap,
+        w: Float,
+        h: Float,
+        capMultiplier: Float,
+    ): Bitmap {
+        val cap = (maxOf(w, h) * capMultiplier).roundToInt().coerceAtLeast(1)
+        if (maxOf(photo.width, photo.height) <= cap) return photo
+        val cached = splitPhotoDraw
+        if (cached != null && splitPhotoDrawFor === photo && splitPhotoDrawCap == cap) {
+            return cached
+        }
+        val scale = cap.toFloat() / maxOf(photo.width, photo.height)
+        val scaled = Bitmap.createScaledBitmap(
+            photo,
+            (photo.width * scale).roundToInt().coerceAtLeast(1),
+            (photo.height * scale).roundToInt().coerceAtLeast(1),
+            true,
+        )
+        splitPhotoDrawFor = photo
+        splitPhotoDrawCap = cap
+        splitPhotoDraw = scaled
         return scaled
     }
 
@@ -965,19 +1103,23 @@ internal class PosterRenderer(
     }
 
     /**
-     * The cover frame the main photo stands in at [w] by [h], under the
-     * photo tab's size and shift at the same quantised steps the
-     * background cache key names. The split photo's two layers both map
-     * through this one frame, the background drawn into it whole and
-     * the subject laid into its bounds inside it, so reframing the
-     * photo moves both layers together and they can never separate.
+     * The rectangle the split photo stands in at [w] by [h], under its
+     * own free size and travel at the same quantised steps the
+     * background cache key names. The split photo's two layers both
+     * map through this one rectangle, the photo drawn into it whole
+     * and the subject laid into its bounds inside it, so resizing or
+     * carrying the photo moves both layers together and they can
+     * never separate. Below the cover size the whole photo stands
+     * inside the frame over the chosen ground; the restored photo
+     * keeps its own cover framing and never reads this transform.
      */
-    private fun photoCoverFrame(w: Float, h: Float): FloatArray? {
+    private fun splitPhotoFrame(w: Float, h: Float): FloatArray? {
         val photo = scene.photo ?: return null
-        return posterCoverFrame(
+        return posterSplitPhotoFrame(
             w, h, photo.width, photo.height,
-            scale = (scene.personSize * 100f).roundToInt() / 100f,
-            shiftX = (scene.personShift * 200f).roundToInt() / 200f,
+            scale = splitScaleStep() / 200f,
+            offsetX = splitOffsetXStep() / 400f,
+            offsetY = splitOffsetYStep() / 400f,
         )
     }
 
@@ -1025,7 +1167,10 @@ internal class PosterRenderer(
         val anchorX = if (wide && scene.personInFront) w * 0.40f else w * 0.50f
         val anchorY = when {
             wide -> h * 0.50f
-            scene.personInFront || scene.backdrop != null -> h * 0.40f
+            // The split photo stands where the restored photo stood, so
+            // the deck keeps its anchor while the layers are split even
+            // though the photo is no longer the backdrop itself.
+            scene.personInFront || scene.splitActive || scene.backdrop != null -> h * 0.40f
             else -> h * 0.47f
         }
         // The seeded shares behind the jitter, rolled once per seed,
@@ -2074,13 +2219,20 @@ internal class PosterRenderer(
     /** Where the person stands in a frame, for the editor's drag and pinch. */
     internal fun personFrame(w: Float, h: Float): RectF? {
         val scene = this.scene
-        // In the restored state the original photo fills the frame and is
-        // itself the thing the photo tab drags, so its frame is the whole
-        // poster. Split layers stand the same way: the subject is locked
-        // into the photo, so the drag reframes the whole photo and both
-        // layers travel together, never the subject alone. The tab
-        // locking in the editor decides whether a finger may take it;
-        // the renderer only says where it stands.
+        // While the layers are split the thing the photo tab drags is
+        // the whole photo at its free size and place, subject locked
+        // inside it, so its frame is that rectangle itself: a finger
+        // on the shrunk photo takes it, and a finger on the chosen
+        // ground around it misses and scrolls the setup instead. In
+        // the restored state the original photo fills the frame and is
+        // itself the thing the photo tab drags, so its frame is the
+        // whole poster. The tab locking in the editor decides whether
+        // a finger may take either; the renderer only says where it
+        // stands.
+        if (scene.splitActive) {
+            val frame = splitPhotoFrame(w, h) ?: return null
+            return RectF(frame[0], frame[1], frame[2], frame[3])
+        }
         if (!scene.personInFront) {
             return if (scene.backdropIsOriginalPhoto) RectF(0f, 0f, w, h) else null
         }
@@ -2111,8 +2263,11 @@ internal class PosterRenderer(
      */
     private fun drawSplitSubject(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
         val bounds = scene.subjectBounds ?: return
-        val cover = photoCoverFrame(w, h) ?: return
-        val frame = posterSubjectFrame(cover, bounds)
+        // The same rectangle the photo layer was drawn into, at the
+        // same quantised transform, so the subject stands in its photo
+        // at every free size and place the photo was carried to.
+        val photoFrame = splitPhotoFrame(w, h) ?: return
+        val frame = posterSubjectFrame(photoFrame, bounds)
         val targetWidth = (frame[2] - frame[0]).roundToInt().coerceAtLeast(1)
         val targetHeight = (frame[3] - frame[1]).roundToInt().coerceAtLeast(1)
         val shown = if (targetWidth >= person.width && targetHeight >= person.height) {

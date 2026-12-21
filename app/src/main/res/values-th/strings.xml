@@ -2084,7 +2084,7 @@
     <string name="poster_current">ปัจจุบัน</string>
     <string name="poster_cutout">ลบพื้นหลังอัตโนมัติ</string>
     <string name="poster_split_layers">แยกเลเยอร์</string>
-    <string name="poster_split_layers_note">ภาพยังคงสมบูรณ์ โดยการ์ดอยู่ระหว่างพื้นหลังกับตัวแบบ การ์ดที่ตั้งไว้ด้านหน้ายังคงอยู่เหนือตัวแบบ</string>
+    <string name="poster_split_layers_note">ภาพจะคงอยู่ครบถ้วนเหนือพื้นหลังจากแท็บพื้นหลัง ลากหรือบีบเพื่อย้ายและปรับขนาด การ์ดจะอยู่ระหว่างพื้นหลังของภาพกับตัวแบบ และการ์ดที่ตั้งไว้ด้านหน้าจะยังอยู่เหนือตัวแบบ</string>
     <string name="poster_cutout_failed">ไม่สามารถลบพื้นหลังได้ จะใช้รูปภาพต้นฉบับแทน</string>
     <string name="poster_cutting_out">กำลังลบพื้นหลัง…</string>
     <string name="poster_drag_hint">ลากการ์ดหรือบุคคลเพื่อย้าย บีบนิ้วเพื่อปรับขนาดและหมุน</string>
@@ -2368,6 +2368,7 @@
     <string name="floating_lyrics_subtitle">ฟองที่มีไอคอนแอปของคุณจะลอยอยู่เหนือแอปอื่น แตะเพื่อเปิดเครื่องเล่นและเนื้อเพลงคาราโอเกะ ลากไปไว้ที่ใดก็ได้ หรือลากไปที่กากบาทด้านล่างเพื่อปิด</string>
     <string name="floating_menu">ลอย</string>
     <string name="floating_turn_off">ปิดเนื้อเพลงลอย</string>
+    <string name="floating_close_popup">ปิดป๊อปอัปเนื้อเพลงลอย</string>
     <string name="floating_previous">เพลงก่อนหน้า</string>
     <string name="floating_next">เพลงถัดไป</string>
     <string name="floating_seek">เลื่อนตำแหน่งเพลง</string>

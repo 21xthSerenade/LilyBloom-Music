@@ -1972,7 +1972,7 @@
     <string name="poster_current">Aktuell</string>
     <string name="poster_cutout">Ta bort bakgrund automatiskt</string>
     <string name="poster_split_layers">Dela upp lager</string>
-    <string name="poster_split_layers_note">Fotot förblir helt, med korten mellan bakgrunden och motivet. Kort längst fram ligger kvar över motivet.</string>
+    <string name="poster_split_layers_note">Fotot förblir helt över bakgrunden från fliken Bakgrund. Dra eller nyp för att flytta och ändra storlek; korten ligger mellan fotots bakgrund och motivet, och kort längst fram ligger kvar över motivet.</string>
     <string name="poster_cutout_failed">Bakgrunden kunde inte tas bort. Originalfotot används i stället.</string>
     <string name="poster_cutting_out">Tar bort bakgrunden…</string>
     <string name="poster_drag_hint">Dra ett kort eller personen för att flytta. Nyp för att ändra storlek och vrida.</string>
@@ -2256,6 +2256,7 @@
     <string name="floating_lyrics_subtitle">En bubbla med appikonen svävar över andra appar. Tryck på den för spelaren och karaoketexten, dra den vart som helst eller dra den till krysset längst ned för att stänga av den.</string>
     <string name="floating_menu">Flytande</string>
     <string name="floating_turn_off">Stäng av flytande låttext</string>
+    <string name="floating_close_popup">Stäng popupfönstret för flytande text</string>
     <string name="floating_previous">Föregående spår</string>
     <string name="floating_next">Nästa spår</string>
     <string name="floating_seek">Spola i spåret</string>

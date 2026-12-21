@@ -2051,7 +2051,7 @@
     <string name="poster_current">Corrente</string>
     <string name="poster_cutout">Rimuovi sfondo automaticamente</string>
     <string name="poster_split_layers">Separa i livelli</string>
-    <string name="poster_split_layers_note">La foto resta intera, con le carte tra sfondo e soggetto. Le carte in primo piano restano sopra il soggetto.</string>
+    <string name="poster_split_layers_note">La foto resta intera sullo sfondo della scheda Sfondo. Trascinala o pizzicala per spostarla e ridimensionarla; le schede stanno tra lo sfondo della foto e il soggetto, e le schede in primo piano restano sopra il soggetto.</string>
     <string name="poster_cutout_failed">Non è stato possibile rimuovere lo sfondo. Viene usata la foto originale.</string>
     <string name="poster_cutting_out">Rimozione dello sfondo…</string>
     <string name="poster_drag_hint">Trascina una scheda o la persona per spostarla. Pizzica per ridimensionarla e ruotarla.</string>
@@ -2335,6 +2335,7 @@
     <string name="floating_lyrics_subtitle">Una bolla con l\'icona dell\'app galleggia sopra le altre app. Toccala per il lettore e il testo karaoke, trascinala ovunque oppure trascinala sulla croce in basso per disattivarla.</string>
     <string name="floating_menu">Fluttuante</string>
     <string name="floating_turn_off">Disattiva i testi fluttuanti</string>
+    <string name="floating_close_popup">Chiudi il popup dei testi flottanti</string>
     <string name="floating_previous">Brano precedente</string>
     <string name="floating_next">Brano successivo</string>
     <string name="floating_seek">Scorrimento del brano</string>

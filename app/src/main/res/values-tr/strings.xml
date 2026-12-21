@@ -2064,7 +2064,7 @@
     <string name="poster_current">Geçerli</string>
     <string name="poster_cutout">Arka planı otomatik kaldır</string>
     <string name="poster_split_layers">Katmanları ayır</string>
-    <string name="poster_split_layers_note">Fotoğraf bütün kalır, kartlar arka plan ile özne arasında durur. Öne alınan kartlar öznenin üzerinde kalmaya devam eder.</string>
+    <string name="poster_split_layers_note">Fotoğraf, Arka Plan sekmesindeki arka planın üzerinde bütün olarak kalır. Taşımak ve boyutlandırmak için sürükleyin veya kıstırın; kartlar fotoğrafın arka planı ile özne arasında yer alır, öne ayarlanan kartlar öznenin üzerinde kalır.</string>
     <string name="poster_cutout_failed">Arka plan kaldırılamadı. Bunun yerine orijinal fotoğraf kullanılıyor.</string>
     <string name="poster_cutting_out">Arka plan kaldırılıyor…</string>
     <string name="poster_drag_hint">Taşımak için bir kartı veya kişiyi sürükleyin. Boyutlandırmak ve döndürmek için kıstırın.</string>
@@ -2348,6 +2348,7 @@
     <string name="floating_lyrics_subtitle">Uygulama simgenizi taşıyan bir baloncuk diğer uygulamaların üzerinde yüzer. Oynatıcı ve karaoke sözleri için ona dokunun, istediğiniz yere sürükleyin ya da kapatmak için alttaki çarpıya sürükleyin.</string>
     <string name="floating_menu">Yüzen</string>
     <string name="floating_turn_off">Yüzen şarkı sözlerini kapat</string>
+    <string name="floating_close_popup">Yüzen şarkı sözü penceresini kapat</string>
     <string name="floating_previous">Önceki parça</string>
     <string name="floating_next">Sonraki parça</string>
     <string name="floating_seek">Parçada ilerle</string>

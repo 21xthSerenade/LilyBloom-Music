@@ -2117,7 +2117,7 @@
     <string name="poster_current">Atual</string>
     <string name="poster_cutout">Remover fundo automaticamente</string>
     <string name="poster_split_layers">Separar camadas</string>
-    <string name="poster_split_layers_note">A foto fica inteira, com os cartões entre o fundo e o sujeito. Os cartões na frente continuam sobre o sujeito.</string>
+    <string name="poster_split_layers_note">A foto permanece inteira sobre o fundo do separador Fundo. Arraste ou faça pinça para a mover e redimensionar; os cartões ficam entre o fundo da foto e o sujeito, e os cartões à frente continuam sobre o sujeito.</string>
     <string name="poster_cutout_failed">Não foi possível remover o fundo. A foto original é usada em vez disso.</string>
     <string name="poster_cutting_out">A remover o fundo…</string>
     <string name="poster_drag_hint">Arraste um cartão ou a pessoa para mover. Faça o gesto de pinça para redimensionar e girar.</string>
@@ -2401,6 +2401,7 @@
     <string name="floating_lyrics_subtitle">Uma bolha com o ícone da aplicação flutua sobre outras aplicações. Toque-lhe para o reprodutor e a letra de karaoke, arraste-a para qualquer lugar ou arraste-a até à cruz na parte inferior para a desligar.</string>
     <string name="floating_menu">Flutuante</string>
     <string name="floating_turn_off">Desligar as letras flutuantes</string>
+    <string name="floating_close_popup">Fechar a janela de letras flutuantes</string>
     <string name="floating_previous">Faixa anterior</string>
     <string name="floating_next">Faixa seguinte</string>
     <string name="floating_seek">Procurar na faixa</string>

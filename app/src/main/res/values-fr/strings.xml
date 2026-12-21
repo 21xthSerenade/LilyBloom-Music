@@ -2113,7 +2113,7 @@
     <string name="poster_current">En cours</string>
     <string name="poster_cutout">Supprimer l’arrière-plan automatiquement</string>
     <string name="poster_split_layers">Séparer les calques</string>
-    <string name="poster_split_layers_note">La photo reste entière, les cartes entre l’arrière-plan et le sujet. Les cartes au premier plan restent devant le sujet.</string>
+    <string name="poster_split_layers_note">La photo reste entière sur le fond de l’onglet Fond. Faites-la glisser ou pincez-la pour la déplacer et la redimensionner ; les cartes se placent entre le fond de la photo et le sujet, et les cartes au premier plan restent sur le sujet.</string>
     <string name="poster_cutout_failed">L’arrière-plan n’a pas pu être supprimé. La photo d’origine est utilisée à la place.</string>
     <string name="poster_cutting_out">Suppression de l’arrière-plan…</string>
     <string name="poster_drag_hint">Faites glisser une carte ou la personne pour la déplacer. Pincez pour la redimensionner et la tourner.</string>
@@ -2397,6 +2397,7 @@
     <string name="floating_lyrics_subtitle">Une bulle portant l\'icône de l\'application flotte au-dessus des autres applications. Touchez-la pour le lecteur et les paroles karaoké, déplacez-la où vous voulez, ou faites-la glisser jusqu\'à la croix en bas pour la désactiver.</string>
     <string name="floating_menu">Flottant</string>
     <string name="floating_turn_off">Désactiver les paroles flottantes</string>
+    <string name="floating_close_popup">Fermer la fenêtre des paroles flottantes</string>
     <string name="floating_previous">Titre précédent</string>
     <string name="floating_next">Titre suivant</string>
     <string name="floating_seek">Recherche dans le titre</string>

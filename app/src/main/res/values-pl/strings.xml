@@ -2159,7 +2159,7 @@
     <string name="poster_current">Bieżący</string>
     <string name="poster_cutout">Usuń tło automatycznie</string>
     <string name="poster_split_layers">Rozdziel warstwy</string>
-    <string name="poster_split_layers_note">Zdjęcie pozostaje w całości, a karty znajdują się między tłem a motywem. Karty ustawione z przodu nadal są nad motywem.</string>
+    <string name="poster_split_layers_note">Zdjęcie pozostaje w całości na tle z karty Tło. Przeciągnij je lub uszczypnij, aby je przesunąć i zmienić rozmiar; karty znajdują się między tłem zdjęcia a motywem, a karty ustawione na wierzchu pozostają nad motywem.</string>
     <string name="poster_cutout_failed">Nie udało się usunąć tła. Zamiast tego użyto oryginalnego zdjęcia.</string>
     <string name="poster_cutting_out">Usuwanie tła…</string>
     <string name="poster_drag_hint">Przeciągnij kartę lub osobę, aby ją przenieść. Uszczypnij, aby zmienić rozmiar i obrócić.</string>
@@ -2443,6 +2443,7 @@
     <string name="floating_lyrics_subtitle">Bąbelek z ikoną aplikacji unosi się nad innymi aplikacjami. Dotknij go, aby otworzyć odtwarzacz i tekst karaoke, przeciągnij go w dowolne miejsce albo przeciągnij na krzyżyk u dołu, aby go wyłączyć.</string>
     <string name="floating_menu">Pływający</string>
     <string name="floating_turn_off">Wyłącz pływający tekst</string>
+    <string name="floating_close_popup">Zamknij okno pływających tekstów</string>
     <string name="floating_previous">Poprzedni utwór</string>
     <string name="floating_next">Następny utwór</string>
     <string name="floating_seek">Przewijanie utworu</string>
