@@ -97,6 +97,19 @@ class LyricVideoOptionsTest {
         }
     }
 
+    @Test fun exportBitrateIsSixMegabitsAt1080p60() {
+        // Text over a mostly still ground: 6 Mbps keeps it crisp and a
+        // 30 second export near 23 MB, half the old 12 Mbps size.
+        // Resolution and frame rate scale proportionally from there.
+        fun bitrate(quality: LyricVideoQuality, fps: LyricVideoFrameRate) =
+            LyricVideoOptions(quality = quality, frameRate = fps).bitrate
+        assertEquals(6_000_000, bitrate(LyricVideoQuality.P1080, LyricVideoFrameRate.FPS60))
+        assertEquals(3_000_000, bitrate(LyricVideoQuality.P1080, LyricVideoFrameRate.FPS30))
+        assertEquals(12_000_000, bitrate(LyricVideoQuality.P1080, LyricVideoFrameRate.FPS120))
+        assertEquals(3_000_000, bitrate(LyricVideoQuality.P720, LyricVideoFrameRate.FPS60))
+        assertEquals(2_000_000, bitrate(LyricVideoQuality.P720, LyricVideoFrameRate.FPS24))
+    }
+
     @Test fun activeLineIsTheLastOneStarted() {
         val lines = listOf(0L, 4_000L, 9_000L).mapIndexed { index, start ->
             LyricsShareLine(text = "line $index", subText = null, startMs = start, endMs = start + 3_000L)

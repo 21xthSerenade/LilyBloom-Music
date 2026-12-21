@@ -90,8 +90,25 @@ internal class LyricVideoPainter(
     private val preview: Boolean = false,
 ) : ShareFramePainter {
 
-    override val width: Int = options.width
-    override val height: Int = options.height
+    /**
+     * The code preview renders at four fifths of its 720p frame: the
+     * editor staging redraws a warped neighbours layer and the typed
+     * line in software every frame, and on a weak phone those pixels
+     * were the remaining preview lag. Every geometry in here derives
+     * from [width] and [height], so the smaller frame is the same
+     * staging with fewer pixels, and the studio upscales it into the
+     * preview box. The export painter is never a preview and always
+     * renders the full frame.
+     */
+    private val renderScale: Float =
+        if (preview && options.style == LyricVideoStyle.CODE_EDITOR) {
+            CODE_PREVIEW_RENDER_SCALE
+        } else {
+            1f
+        }
+
+    override val width: Int = (options.width * renderScale).roundToInt()
+    override val height: Int = (options.height * renderScale).roundToInt()
 
     /**
      * The effect slider's strength, live: the studio moves this on the
@@ -817,6 +834,51 @@ internal class LyricVideoPainter(
     private var codeNeighboursActive = Int.MIN_VALUE
     private var codeNeighboursStill = false
 
+    /**
+     * The code editor's ground: the picked background — artwork
+     * blurred, sharp or mono, a preset, a custom colour — settled
+     * under the editor's translucent dark wash, rendered once. The
+     * wash is what the code reads against; because it is translucent
+     * and covers the whole frame with no edge of its own, the picked
+     * background shows through everywhere and no panel boundary can
+     * ever appear, however the camera swings. It used to be an
+     * opaque editor surface redrawn far past every frame edge on
+     * every flexible-camera frame, which both hid the picked
+     * background entirely and cost a gradient fill several times
+     * the frame's area per preview frame.
+     */
+    private val codeGroundLayer: Bitmap by lazy {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { ground ->
+            val groundCanvas = Canvas(ground)
+            groundCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
+            shapePaint.style = Paint.Style.FILL
+            shapePaint.shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                0xAD0E131B.toInt(), 0xBD090D12.toInt(),
+                Shader.TileMode.CLAMP,
+            )
+            groundCanvas.drawRect(
+                0f, 0f, width.toFloat(), height.toFloat(), shapePaint,
+            )
+            shapePaint.shader = null
+        }
+    }
+
+    /**
+     * The code header pill's still part — glass, sleeve, title,
+     * artist — cached cropped to the pill. It never moves, but it
+     * was redrawn every frame, sleeve downscale from the full cover
+     * included; only the progress over it is per-frame work. The
+     * bitmap keeps its alpha, so the glass stays translucent over
+     * the code running behind it.
+     */
+    private var codeHeaderLayer: Bitmap? = null
+
+    /** The watermark pill, cached cropped; it never moves either. */
+    private var footerLayer: Bitmap? = null
+    private var footerLayerLeft = 0f
+    private var footerLayerTop = 0f
+
     override fun render(positionMs: Long?, into: Bitmap?): Bitmap =
         renderPrecise(positionMs?.toFloat(), into)
 
@@ -832,39 +894,29 @@ internal class LyricVideoPainter(
         val canvas = Canvas(bitmap)
         val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs)
         val still = positionMs == null
-        // The flexible code camera swings the panel, so its chrome
-        // cannot stand cached while the sung line moves under a
-        // different lean: rebuild the panel each frame, neighbours
-        // still cached transform-free on their own bitmap.
-        if (!still && options.style == LyricVideoStyle.CODE_EDITOR &&
-            options.codeCamera == LyricCodeCamera.FLEXIBLE
-        ) {
-            chromeStill = null
+        if (options.style == LyricVideoStyle.CODE_EDITOR) {
+            // The editor's ground — the picked background under its
+            // translucent wash — is cached whole, the neighbours on
+            // their own transform-free bitmap, and the frame is the
+            // ground plus the dynamic line. Nothing here rebuilds
+            // per frame: the flexible camera used to force a chrome
+            // rebuild whose opaque surface fill covered several
+            // times the frame's area, which was both the preview
+            // lag and the picked background never showing.
+            canvas.drawBitmap(codeGroundLayer, 0f, 0f, bitmapPaint)
+            drawStaging(canvas, active, positionMs, Layer.NEIGHBOURS)
+            drawStaging(canvas, active, positionMs, Layer.DYNAMIC)
+            return bitmap
         }
         if (chromeLayer == null || chromeStill != still) {
             val chrome = chromeLayer
                 ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     .also { chromeLayer = it }
             val chromeCanvas = Canvas(chrome)
-            // The code screen is unbounded and covers the whole
-            // frame, so the ground under it is never seen; blitting
-            // it every flexible-camera frame was pure preview cost.
-            if (options.style != LyricVideoStyle.CODE_EDITOR) {
-                chromeCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
-            }
+            chromeCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
             drawStaging(chromeCanvas, active, positionMs, Layer.CHROME)
             chromeStill = still
             staticActive = Int.MIN_VALUE
-        }
-        if (options.style == LyricVideoStyle.CODE_EDITOR) {
-            // The neighbours live on their own transform-free bitmap
-            // and nothing is drawn into the static layer, so the
-            // frame is the chrome plus the dynamic line: two fewer
-            // full-frame copies than the static-layer path.
-            canvas.drawBitmap(chromeLayer!!, 0f, 0f, bitmapPaint)
-            drawStaging(canvas, active, positionMs, Layer.NEIGHBOURS)
-            drawStaging(canvas, active, positionMs, Layer.DYNAMIC)
-            return bitmap
         }
         if (staticLayer == null || staticActive != active || staticStill != still) {
             val layer = staticLayer
@@ -907,13 +959,16 @@ internal class LyricVideoPainter(
      * it is sung. The file is built progressively inside its nested
      * functions: lines already sung stand above, dimmer and blurred
      * with distance, the sung line types at the frame's upper third,
-     * and below it the screen is empty dark — a line that has not
+     * and below it the screen is empty — a line that has not
      * been sung has not been written yet. A gentle camera scales and
-     * pans with the typing so the caret stays in shot.
+     * pans with the typing so the caret stays in shot. The screen
+     * itself is a translucent wash over the picked background
+     * (artwork blurred, sharp or mono, a preset, a custom colour),
+     * so the background shows through the whole editor with no
+     * panel edge anywhere; there is no title bar and no file tab.
      *
-     * The layers divide by what moves. CHROME is the panel itself
-     * and its status bar, staged but still; there is no title bar
-     * and no file tab.
+     * The layers divide by what moves. The ground is cached whole
+     * in [codeGroundLayer]; CHROME draws nothing for this staging.
      * NEIGHBOURS rebuilds the transform-free neighbours bitmap only
      * when the sung line changes. DYNAMIC blits that bitmap and
      * draws the sung line through the identical staging transform
@@ -980,76 +1035,11 @@ internal class LyricVideoPainter(
 
         when (layer) {
             Layer.CHROME -> {
-                withCodeStaging(canvas, panel, active, positionMs) {
-                    // The editor surface itself, unbounded: drawn
-                    // far past every frame edge in staging space, so
-                    // no lean, depth or camera swing can ever pull
-                    // a panel boundary into the frame and let the
-                    // ground leak in at the left or the right. There
-                    // is no shadow and no outline; the code screen
-                    // simply is the frame.
-                    shapePaint.style = Paint.Style.FILL
-                    shapePaint.shader = LinearGradient(
-                        0f, panel.top, 0f, panel.bottom,
-                        0xFF0E131B.toInt(), 0xFF090D12.toInt(),
-                        Shader.TileMode.CLAMP,
-                    )
-                    canvas.drawRect(
-                        -width * 2f, -height * 2f,
-                        width * 3f, height * 3f, shapePaint,
-                    )
-                    shapePaint.shader = null
-                    // The status bar and the rule above it. No title
-                    // bar, no file tab, no window dots: the code is
-                    // the full screen under the glass header pill.
-                    shapePaint.color = 0x8C11161D.toInt()
-                    canvas.drawRect(
-                        -width * 2f, height - codeStatusH,
-                        width * 3f, height.toFloat(), shapePaint,
-                    )
-                    shapePaint.color = 0xFF21262D.toInt()
-                    val ruleH = (unit * 0.0018f).coerceAtLeast(1.5f)
-                    canvas.drawRect(
-                        -width * 2f, height - codeStatusH - ruleH,
-                        width * 3f, height - codeStatusH, shapePaint,
-                    )
-                    plainPaint.typeface = Typeface.MONOSPACE
-                    plainPaint.isFakeBoldText = false
-                    plainPaint.textAlign = Paint.Align.LEFT
-                    // The status bar: the language's accent segment,
-                    // the language and branch at the left, the
-                    // encoding at the right. The caret's Ln/Col is
-                    // drawn per frame over the middle of it.
-                    shapePaint.color = ColorUtils.setAlphaComponent(
-                        codeTokenColor(language, CodeTokenKind.FUNCTION), 210,
-                    )
-                    canvas.drawRect(
-                        0f, height - codeStatusH,
-                        (unit * 0.010f).coerceAtLeast(3f),
-                        height.toFloat(), shapePaint,
-                    )
-                    plainPaint.textSize = unit * 0.023f
-                    plainPaint.color = 0xFF8B949E.toInt()
-                    val statusBaseline =
-                        height - codeStatusH / 2f + unit * 0.008f
-                    canvas.drawText(
-                        language.label,
-                        codePad, statusBaseline, plainPaint,
-                    )
-                    val branchX = codePad +
-                        plainPaint.measureText(language.label) + unit * 0.034f
-                    plainPaint.color = 0xFF697098.toInt()
-                    canvas.drawText("main*", branchX, statusBaseline, plainPaint)
-                    plainPaint.textAlign = Paint.Align.RIGHT
-                    plainPaint.color = 0xFF8B949E.toInt()
-                    canvas.drawText(
-                        "UTF-8",
-                        width - codePad, statusBaseline, plainPaint,
-                    )
-                    plainPaint.textAlign = Paint.Align.LEFT
-                    plainPaint.typeface = face
-                    shapePaint.style = Paint.Style.FILL
-                }
+                // Nothing: the editor's ground is the cached
+                // codeGroundLayer — the picked background under a
+                // translucent wash, no panel surface and no edge —
+                // and the status bar rides the dynamic layer with
+                // the panel staging it belongs to.
             }
             Layer.NEIGHBOURS -> {
                 // Nothing is drawn into the static layer: the file
@@ -1102,7 +1092,10 @@ internal class LyricVideoPainter(
                     // The sung line's band, the editor's current-line
                     // highlight, with the language's accent at its edge.
                     shapePaint.style = Paint.Style.FILL
-                    shapePaint.color = 0xFF161B22.toInt()
+                    // Translucent, so the picked background glows
+                    // through the current-line band as it does
+                    // through the rest of the editor screen.
+                    shapePaint.color = 0xCC161B22.toInt()
                     target.drawRect(
                         panel.left + 2f, lyricRowTop - codeSize * 0.16f,
                         width * 2f, lyricRowTop + lyricRowH - codeSize * 0.10f,
@@ -1320,9 +1313,11 @@ internal class LyricVideoPainter(
                     drawCodeAutocomplete(canvas, active, positionMs)
                     canvas.restore()
                 }
-                // The caret's place in the file, staged with the panel
-                // but not carried by the camera, as a status bar is.
+                // The status bar and the caret's place in the file,
+                // staged with the panel but not carried by the
+                // camera, as a status bar is.
                 withCodeStaging(canvas, panel, active, positionMs) {
+                    drawCodeStatusBar(canvas)
                     drawCodeStatusPosition(canvas, active, positionMs)
                 }
                 // Upright, always, over wherever the staged screen
@@ -1589,6 +1584,30 @@ internal class LyricVideoPainter(
      */
     private fun drawCodeHeaderPill(canvas: Canvas, positionMs: Float?) {
         val pill = codePillRect
+        val layer = codeHeaderLayer ?: Bitmap.createBitmap(
+            pill.width().roundToInt().coerceAtLeast(1),
+            (pill.height() + unit * 0.012f).roundToInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888,
+        ).also { bitmap ->
+            val layerCanvas = Canvas(bitmap)
+            layerCanvas.translate(-pill.left, -pill.top)
+            drawCodeHeaderPillStill(layerCanvas)
+            codeHeaderLayer = bitmap
+        }
+        canvas.drawBitmap(layer, pill.left, pill.top, bitmapPaint)
+        drawCardProgress(
+            canvas, codeProgressX, codeProgressY, codeProgressWidth,
+            positionMs, 1f, Layer.CHROME, ink = Color.WHITE,
+        )
+        drawCardProgress(
+            canvas, codeProgressX, codeProgressY, codeProgressWidth,
+            positionMs, 1f, Layer.DYNAMIC, ink = Color.WHITE,
+        )
+    }
+
+    /** The header pill without its progress: glass, sleeve, words. */
+    private fun drawCodeHeaderPillStill(canvas: Canvas) {
+        val pill = codePillRect
         val radius = pill.height() * 0.32f
         shapePaint.style = Paint.Style.FILL
         shapePaint.color = 0x59000000
@@ -1646,14 +1665,56 @@ internal class LyricVideoPainter(
                 codePillArtistSize * 1.35f,
             plainPaint,
         )
-        drawCardProgress(
-            canvas, codeProgressX, codeProgressY, codeProgressWidth,
-            positionMs, 1f, Layer.CHROME, ink = Color.WHITE,
+    }
+
+    /**
+     * The editor's status bar at the frame's foot, translucent over
+     * the picked background like the rest of the screen: the
+     * language's accent segment, the language and branch at the
+     * left, the encoding at the right. The caret's Ln/Col is drawn
+     * over the middle of it per frame. No title bar, no file tab,
+     * no window dots: the code is the full screen under the glass
+     * header pill.
+     */
+    private fun drawCodeStatusBar(canvas: Canvas) {
+        val language = options.codeLanguage
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = 0x8C11161D.toInt()
+        canvas.drawRect(
+            -width * 2f, height - codeStatusH,
+            width * 3f, height.toFloat(), shapePaint,
         )
-        drawCardProgress(
-            canvas, codeProgressX, codeProgressY, codeProgressWidth,
-            positionMs, 1f, Layer.DYNAMIC, ink = Color.WHITE,
+        shapePaint.color = 0xFF21262D.toInt()
+        val ruleH = (unit * 0.0018f).coerceAtLeast(1.5f)
+        canvas.drawRect(
+            -width * 2f, height - codeStatusH - ruleH,
+            width * 3f, height - codeStatusH, shapePaint,
         )
+        plainPaint.typeface = Typeface.MONOSPACE
+        plainPaint.isFakeBoldText = false
+        plainPaint.textAlign = Paint.Align.LEFT
+        shapePaint.color = ColorUtils.setAlphaComponent(
+            codeTokenColor(language, CodeTokenKind.FUNCTION), 210,
+        )
+        canvas.drawRect(
+            0f, height - codeStatusH,
+            (unit * 0.010f).coerceAtLeast(3f),
+            height.toFloat(), shapePaint,
+        )
+        plainPaint.textSize = unit * 0.023f
+        plainPaint.color = 0xFF8B949E.toInt()
+        val statusBaseline = height - codeStatusH / 2f + unit * 0.008f
+        canvas.drawText(language.label, codePad, statusBaseline, plainPaint)
+        val branchX = codePad +
+            plainPaint.measureText(language.label) + unit * 0.034f
+        plainPaint.color = 0xFF697098.toInt()
+        canvas.drawText("main*", branchX, statusBaseline, plainPaint)
+        plainPaint.textAlign = Paint.Align.RIGHT
+        plainPaint.color = 0xFF8B949E.toInt()
+        canvas.drawText("UTF-8", width - codePad, statusBaseline, plainPaint)
+        plainPaint.textAlign = Paint.Align.LEFT
+        plainPaint.typeface = face
+        shapePaint.style = Paint.Style.FILL
     }
 
     /** The caret's line and column in the status bar, as editors report it. */
@@ -3194,11 +3255,12 @@ internal class LyricVideoPainter(
      * full card when [baselineOverride] names that card's foot.
      */
     private fun drawFooter(
-        canvas: Canvas,
+        target: Canvas,
         forcePill: Boolean = false,
         inkOverride: Int? = null,
         baselineOverride: Float? = null,
     ) {
+        var canvas = target
         // The pill is dark on every ground, so the mark on it is white.
         val footerInk = Color.WHITE
         val textSize = footerTextSize
@@ -3243,6 +3305,31 @@ internal class LyricVideoPainter(
         val left = pillLeft + padX
         val pillBottom = pillTop + pillH
         val centreY = (pillTop + pillBottom) / 2f
+        // The standard pill never moves: cache it cropped and blit
+        // it, rather than redrawing pill, mark and words over the
+        // code staging every preview frame. Calls with their own
+        // ink or baseline draw straight through.
+        val cacheable = !forcePill && inkOverride == null &&
+            baselineOverride == null
+        var caching: Bitmap? = null
+        if (cacheable) {
+            footerLayer?.let { layer ->
+                target.drawBitmap(
+                    layer, footerLayerLeft, footerLayerTop, bitmapPaint,
+                )
+                return
+            }
+            caching = Bitmap.createBitmap(
+                pillW.roundToInt().coerceAtLeast(1),
+                pillH.roundToInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888,
+            )
+            canvas = Canvas(caching).apply {
+                translate(-pillLeft, -pillTop)
+            }
+            footerLayerLeft = pillLeft
+            footerLayerTop = pillTop
+        }
         shapePaint.style = Paint.Style.FILL
         shapePaint.color = 0x8C0B0B12.toInt()
         scratchRect2.set(
@@ -3274,6 +3361,12 @@ internal class LyricVideoPainter(
         val baseline = centreY - (metrics.ascent + metrics.descent) / 2f
         canvas.drawText(label, left + logoW + gap, baseline, plainPaint)
         plainPaint.isFakeBoldText = false
+        caching?.let { layer ->
+            footerLayer = layer
+            target.drawBitmap(
+                layer, footerLayerLeft, footerLayerTop, bitmapPaint,
+            )
+        }
     }
 
     private fun drawCentredText(
@@ -3711,6 +3804,9 @@ internal class LyricVideoPainter(
          * downscale itself is its blur. The export renders it full.
          */
         const val CODE_PREVIEW_NEIGHBOUR_SCALE = 0.35f
+
+        /** The code preview's frame scale; the export renders full. */
+        const val CODE_PREVIEW_RENDER_SCALE = 0.8f
 
         /** The lily mark's own aspect: ic_lily_white is 512x440. */
         const val FOOTER_LOGO_ASPECT = 512f / 440f

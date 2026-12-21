@@ -1182,10 +1182,17 @@ internal enum class LyricVideoWeight(val cssWeight: Int) {
     HEAVY(800),
 }
 
-/** Output size, named by its short side the way story tools name it. */
+/**
+ * Output size, named by its short side the way story tools name it.
+ * The bitrate is the 60 fps rate; other frame rates scale from it
+ * (see [LyricVideoOptions.bitrate]). A lyric video is text over a
+ * mostly still ground, so 6 Mbps at 1080p60 keeps the code crisp
+ * with headroom while a 30 second export lands near 23 MB instead
+ * of the 46 MB the old 12 Mbps produced; 720p carries half of it.
+ */
 internal enum class LyricVideoQuality(val shortSide: Int, val label: String, val bitrate: Int) {
-    P720(720, "720p", 6_000_000),
-    P1080(1080, "1080p", 12_000_000),
+    P720(720, "720p", 3_000_000),
+    P1080(1080, "1080p", 6_000_000),
 }
 
 internal data class LyricVideoOptions(
