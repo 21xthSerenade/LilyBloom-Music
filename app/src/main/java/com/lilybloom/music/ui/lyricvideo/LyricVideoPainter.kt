@@ -32,8 +32,10 @@ import com.lilybloom.music.ui.player.ShareFramePainter
 import com.lilybloom.music.ui.replay.ellipsised
 import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.replay.paletteOf
+import com.lilybloom.music.ui.watermark.watermarkPillOrigin
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -87,6 +89,8 @@ internal class LyricVideoPainter(
             field = value
             segmentsTotalMs = value.sumOf { it.second - it.first }
             staticActive = Int.MIN_VALUE
+            // The player card's total time stands in the chrome layer.
+            chromeStill = null
         }
 
     private val unit = min(width, height).toFloat()
@@ -349,33 +353,60 @@ internal class LyricVideoPainter(
     }
 
     /**
-     * Which half of a frame is being drawn. Everything that only changes
-     * when the sung line changes (ground, panel, sleeve, header, footer,
-     * neighbouring lines) is rendered once into [staticLayer]; each
-     * frame then blits that and draws only the sung line and the
-     * progress, which is what actually moves. Before this split the
-     * whole 720p frame — artwork scaling, glass sheen, shadowed type,
-     * a freshly inflated footer mark — was redrawn in software on the
-     * interface thread sixty times a second.
+     * Which part of a frame is being drawn. [Layer.CHROME] is everything
+     * the sung line cannot change — ground, panel or card, sleeve,
+     * header, title, progress track, transport — rendered once into
+     * [chromeLayer]. [Layer.NEIGHBOURS] is what a line change alone
+     * moves — the neighbouring lines and the watermark over them —
+     * rendered into [staticLayer] over a blit of the chrome, so the
+     * frame the vocal crosses into a new line no longer pays for the
+     * panel's gradients, the sleeve's resample and the header's
+     * shadowed type in software on the interface thread; that rebuild
+     * was the hitch at every line change. Each frame then blits the
+     * static layer and draws only [Layer.DYNAMIC], the sung line and
+     * the progress, which is what actually moves.
      */
-    private enum class Layer { STATIC, DYNAMIC }
+    private enum class Layer { CHROME, NEIGHBOURS, DYNAMIC }
 
+    private var chromeLayer: Bitmap? = null
+    /** The still/playing state [chromeLayer] was built for; null is stale. */
+    private var chromeStill: Boolean? = null
     private var staticLayer: Bitmap? = null
     private var staticActive = Int.MIN_VALUE
     private var staticStill = false
 
-    override fun render(positionMs: Long?, into: Bitmap?): Bitmap {
+    override fun render(positionMs: Long?, into: Bitmap?): Bitmap =
+        renderPrecise(positionMs?.toFloat(), into)
+
+    /**
+     * The frame at [positionMs] with its sub-millisecond part kept, so
+     * a karaoke sweep, a word's fade and the progress fill move at the
+     * frame's own pace — the preview's vsync and the export's frame
+     * timestamps alike — instead of stepping whole milliseconds, which
+     * at 60 fps alternated 16 and 17 ms steps and read as jitter.
+     */
+    override fun renderPrecise(positionMs: Float?, into: Bitmap?): Bitmap {
         val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs)
         val still = positionMs == null
+        if (chromeLayer == null || chromeStill != still) {
+            val chrome = chromeLayer
+                ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    .also { chromeLayer = it }
+            val chromeCanvas = Canvas(chrome)
+            chromeCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
+            drawStaging(chromeCanvas, active, positionMs, Layer.CHROME)
+            chromeStill = still
+            staticActive = Int.MIN_VALUE
+        }
         if (staticLayer == null || staticActive != active || staticStill != still) {
             val layer = staticLayer
                 ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     .also { staticLayer = it }
             val layerCanvas = Canvas(layer)
-            layerCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
-            drawStaging(layerCanvas, active, positionMs, Layer.STATIC)
+            layerCanvas.drawBitmap(chromeLayer!!, 0f, 0f, bitmapPaint)
+            drawStaging(layerCanvas, active, positionMs, Layer.NEIGHBOURS)
             staticActive = active
             staticStill = still
         }
@@ -387,7 +418,7 @@ internal class LyricVideoPainter(
     private fun drawStaging(
         canvas: Canvas,
         active: Int,
-        positionMs: Long?,
+        positionMs: Float?,
         layer: Layer,
     ) {
         when (options.style) {
@@ -403,7 +434,7 @@ internal class LyricVideoPainter(
     private fun drawFocus(
         canvas: Canvas,
         active: Int,
-        positionMs: Long?,
+        positionMs: Float?,
         layer: Layer,
     ) {
         val centreY = height * 0.52f
@@ -414,11 +445,17 @@ internal class LyricVideoPainter(
                 colourOverride = cardInk())
             return
         }
-        drawHeader(canvas)
+        if (layer == Layer.CHROME) {
+            drawHeader(canvas)
+            val panel = scratchRect.apply {
+                set(margin * 0.55f, height * 0.16f, width - margin * 0.55f, height * 0.88f)
+            }
+            drawCardPanel(canvas, panel)
+            return
+        }
         val panel = scratchRect.apply {
             set(margin * 0.55f, height * 0.16f, width - margin * 0.55f, height * 0.88f)
         }
-        drawCardPanel(canvas, panel)
         // The line before, small above; the line after, small below. Both dim,
         // so the eye stays on the line being sung.
         lines.getOrNull(active - 1)?.let {
@@ -457,7 +494,7 @@ internal class LyricVideoPainter(
     private fun drawLyrics(
         canvas: Canvas,
         active: Int,
-        positionMs: Long?,
+        positionMs: Float?,
         layer: Layer,
     ) {
         val panel = scratchRect.apply {
@@ -475,9 +512,12 @@ internal class LyricVideoPainter(
             total += lyricsRows[index].size * lyricsSize * LINE_HEIGHT
         }
         var y = panel.centerY() - total / 2f
-        if (layer == Layer.STATIC) {
+        if (layer == Layer.CHROME) {
             drawHeader(canvas)
+            // The header's sleeve stands in scratchRect2, so the panel
+            // rectangle above survives it whole.
             drawCardPanel(canvas, panel)
+            return
         }
         canvas.save()
         canvas.clipRect(
@@ -501,8 +541,8 @@ internal class LyricVideoPainter(
                 // the sung line follows the clock, in the dynamic layer.
                 val at = when {
                     isActive || positionMs == null -> positionMs
-                    index < active -> Long.MAX_VALUE
-                    else -> Long.MIN_VALUE
+                    index < active -> Float.POSITIVE_INFINITY
+                    else -> Float.NEGATIVE_INFINITY
                 }
                 drawLineRows(canvas, index, lyricsRows[index], lyricsSize,
                     centreX = width / 2f, bottomY = y, positionMs = at,
@@ -511,13 +551,13 @@ internal class LyricVideoPainter(
             y += blockHeight + gap
         }
         canvas.restore()
-        if (layer == Layer.STATIC) drawFooter(canvas)
+        if (layer == Layer.NEIGHBOURS) drawFooter(canvas)
     }
 
     private fun drawPlayerCard(
         canvas: Canvas,
         active: Int,
-        positionMs: Long?,
+        positionMs: Float?,
         layer: Layer,
     ) {
         val cardWidth = min(contentWidth, unit * 0.92f)
@@ -548,7 +588,7 @@ internal class LyricVideoPainter(
             // move; the rest is already in the static layer under this.
             val elapsed = progressElapsedMs(positionMs)
             val through = if (segmentsTotalMs > 0) {
-                (elapsed.toFloat() / segmentsTotalMs).coerceIn(0f, 1f)
+                (elapsed / segmentsTotalMs).coerceIn(0f, 1f)
             } else {
                 0f
             }
@@ -569,38 +609,41 @@ internal class LyricVideoPainter(
             plainPaint.color = ColorUtils.setAlphaComponent(cardInk, 150)
             plainPaint.textAlign = Paint.Align.LEFT
             canvas.drawText(
-                formatTime(elapsed), barLeft, progressY + timeSize * 1.5f, plainPaint,
+                formatTime(elapsed.roundToLong()), barLeft, progressY + timeSize * 1.5f, plainPaint,
             )
             drawLineRows(canvas, active, cardRows.getOrElse(active) { emptyList() }, cardSize,
                 centreX = width / 2f, bottomY = lyricsTop, positionMs = positionMs,
                 alphaScale = 1f, anchorBottom = false, colourOverride = cardInk)
             return
         }
-        val card = scratchRect.apply {
-            set(left, top, left + cardWidth, top + cardHeight)
+        if (layer == Layer.CHROME) {
+            val card = scratchRect.apply {
+                set(left, top, left + cardWidth, top + cardHeight)
+            }
+            drawCardPanel(canvas, card, radius = unit * 0.055f)
+            val artX = left + (cardWidth - art) / 2f
+            drawCoverArtwork(canvas, artX, top + pad, art)
+            var y = top + pad + art + titleSize * 1.35f
+            drawCentredText(canvas, request.song.title, titleSize, y, alpha = 1f,
+                colour = cardInk, maxWidth = cardWidth - pad * 2, bold = true)
+            y += artistSize * 1.45f
+            drawCentredText(canvas, request.song.artist, artistSize, y, alpha = 0.65f,
+                colour = cardInk, maxWidth = cardWidth - pad * 2)
+            // Progress over the picked stretch: the track and the total time
+            // are settled; the fill and elapsed time ride the dynamic layer.
+            y += unit * 0.045f
+            shapePaint.style = Paint.Style.FILL
+            shapePaint.color = ColorUtils.setAlphaComponent(cardInk, 46)
+            scratchRect.set(barLeft, y, barRight, y + unit * 0.008f)
+            canvas.drawRoundRect(scratchRect, unit * 0.004f, unit * 0.004f, shapePaint)
+            val timeSize = unit * 0.026f
+            plainPaint.textSize = timeSize
+            plainPaint.color = ColorUtils.setAlphaComponent(cardInk, 150)
+            plainPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(formatTime(segmentsTotalMs), barRight, y + timeSize * 1.5f, plainPaint)
+            plainPaint.textAlign = Paint.Align.LEFT
+            return
         }
-        drawCardPanel(canvas, card, radius = unit * 0.055f)
-        val artX = left + (cardWidth - art) / 2f
-        drawCoverArtwork(canvas, artX, top + pad, art)
-        var y = top + pad + art + titleSize * 1.35f
-        drawCentredText(canvas, request.song.title, titleSize, y, alpha = 1f,
-            colour = cardInk, maxWidth = cardWidth - pad * 2, bold = true)
-        y += artistSize * 1.45f
-        drawCentredText(canvas, request.song.artist, artistSize, y, alpha = 0.65f,
-            colour = cardInk, maxWidth = cardWidth - pad * 2)
-        // Progress over the picked stretch: the track and the total time
-        // are settled; the fill and elapsed time ride the dynamic layer.
-        y += unit * 0.045f
-        shapePaint.style = Paint.Style.FILL
-        shapePaint.color = ColorUtils.setAlphaComponent(cardInk, 46)
-        scratchRect.set(barLeft, y, barRight, y + unit * 0.008f)
-        canvas.drawRoundRect(scratchRect, unit * 0.004f, unit * 0.004f, shapePaint)
-        val timeSize = unit * 0.026f
-        plainPaint.textSize = timeSize
-        plainPaint.color = ColorUtils.setAlphaComponent(cardInk, 150)
-        plainPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(formatTime(segmentsTotalMs), barRight, y + timeSize * 1.5f, plainPaint)
-        plainPaint.textAlign = Paint.Align.LEFT
         // The next line waiting underneath the sung one.
         lines.getOrNull(active + 1)?.let {
             val nextTop = lyricsTop + cardRows[active].size * cardSize * LINE_HEIGHT + cardSize * 0.55f
@@ -622,15 +665,27 @@ internal class LyricVideoPainter(
      * ratio: the sleeve large, title and artist, the words scrolling through
      * the middle lit word by word, the picked stretch's progress with its
      * times, and the transport glyphs. The watermark pill sits bottom
-     * centre inside the card. Preview and export run this same painter, so
-     * the studio shows exactly the frame the MP4 gets.
+     * centre inside the card by default; another template position
+     * places it against the frame instead. Preview and export run this
+     * same painter, so the studio shows exactly the frame the MP4 gets.
      */
-    private fun drawFullCard(canvas: Canvas, active: Int, positionMs: Long?, layer: Layer) {
-        if (layer == Layer.DYNAMIC) {
+    private fun drawFullCard(canvas: Canvas, active: Int, positionMs: Float?, layer: Layer) {
+        if (layer != Layer.CHROME) {
+            // The neighbours and the sung line over the chrome card;
+            // the watermark rides with the neighbours so it stays over
+            // everything, exactly where the old static layer put it.
             if (cardStacked) {
                 drawFullCardStacked(canvas, active, positionMs, layer)
             } else {
                 drawFullCardColumns(canvas, active, positionMs, layer)
+            }
+            if (layer == Layer.NEIGHBOURS) {
+                drawFooter(
+                    canvas,
+                    forcePill = true,
+                    inkOverride = fullCardInk,
+                    baselineOverride = cardRect.bottom - unit * 0.03f,
+                )
             }
             return
         }
@@ -703,16 +758,10 @@ internal class LyricVideoPainter(
         } else {
             drawFullCardColumns(canvas, active, positionMs, layer)
         }
-        drawFooter(
-            canvas,
-            forcePill = true,
-            inkOverride = fullCardInk,
-            baselineOverride = cardRect.bottom - unit * 0.03f,
-        )
     }
 
     /** Tall frames: sleeve, title, scrolling words, progress, transport. */
-    private fun drawFullCardStacked(canvas: Canvas, active: Int, positionMs: Long?, layer: Layer) {
+    private fun drawFullCardStacked(canvas: Canvas, active: Int, positionMs: Float?, layer: Layer) {
         val cardH = cardRect.height()
         // Type and transport shrink a little on the shorter tall ratio, so
         // 4:5 keeps every block the 9:16 frame has room for.
@@ -722,13 +771,13 @@ internal class LyricVideoPainter(
             cardH * if (height >= width * 1.5f) 0.42f else 0.40f,
         )
         val artTop = cardRect.top + cardH * 0.045f
-        if (layer == Layer.STATIC) drawCardArtwork(canvas, (width - art) / 2f, artTop, art)
+        if (layer == Layer.CHROME) drawCardArtwork(canvas, (width - art) / 2f, artTop, art)
         val left = cardRect.left + cardPad
         val innerW = cardRect.width() - cardPad * 2
         val titleBottom = drawCardTitle(
             canvas, left, artTop + art + cardH * 0.028f, innerW,
             titleSize = unit * 0.046f * scale, artistSize = unit * 0.036f * scale,
-            draw = layer == Layer.STATIC,
+            draw = layer == Layer.CHROME,
         )
         val lyricsTop = titleBottom + cardH * 0.018f
         val lyricsH = cardH * if (height >= width * 1.5f) 0.215f else 0.225f
@@ -736,7 +785,7 @@ internal class LyricVideoPainter(
         drawCardLyrics(canvas, scratchRect, active, positionMs, layer)
         val progressY = lyricsTop + lyricsH + cardH * 0.022f
         drawCardProgress(canvas, left, progressY, innerW, positionMs, scale, layer)
-        if (layer == Layer.STATIC) {
+        if (layer == Layer.CHROME) {
             drawCardControls(
                 canvas, width / 2f, progressY + unit * 0.085f * scale + cardH * 0.03f,
                 scale, playing = positionMs != null,
@@ -745,18 +794,18 @@ internal class LyricVideoPainter(
     }
 
     /** Square and wide frames: the sleeve beside the words and transport. */
-    private fun drawFullCardColumns(canvas: Canvas, active: Int, positionMs: Long?, layer: Layer) {
+    private fun drawFullCardColumns(canvas: Canvas, active: Int, positionMs: Float?, layer: Layer) {
         val areaTop = cardRect.top + cardRect.height() * 0.055f
         val areaBottom = cardRect.bottom - unit * 0.085f
         val artY = areaTop + (areaBottom - areaTop - cardArtSize) / 2f
-        if (layer == Layer.STATIC) {
+        if (layer == Layer.CHROME) {
             drawCardArtwork(canvas, cardRect.left + cardPad, artY, cardArtSize)
         }
         val rightX = cardRect.left + cardPad + cardArtSize + unit * 0.05f
         val titleBottom = drawCardTitle(
             canvas, rightX, areaTop, cardLyricsWidth,
             titleSize = unit * 0.044f, artistSize = unit * 0.035f,
-            draw = layer == Layer.STATIC,
+            draw = layer == Layer.CHROME,
         )
         val progressY = areaBottom - unit * 0.155f
         val lyricsTop = titleBottom + unit * 0.04f
@@ -765,7 +814,7 @@ internal class LyricVideoPainter(
         )
         drawCardLyrics(canvas, scratchRect, active, positionMs, layer)
         drawCardProgress(canvas, rightX, progressY, cardLyricsWidth, positionMs, 1f, layer)
-        if (layer == Layer.STATIC) {
+        if (layer == Layer.CHROME) {
             drawCardControls(
                 canvas, rightX + cardLyricsWidth / 2f, areaBottom - unit * 0.055f,
                 1f, playing = positionMs != null,
@@ -823,7 +872,7 @@ internal class LyricVideoPainter(
         canvas: Canvas,
         area: RectF,
         active: Int,
-        positionMs: Long?,
+        positionMs: Float?,
         layer: Layer,
     ) {
         if (area.height() <= 0f || lines.isEmpty()) return
@@ -832,7 +881,7 @@ internal class LyricVideoPainter(
         val activeTop = area.centerY() - activeH / 2f
         canvas.save()
         canvas.clipRect(area)
-        if (layer == Layer.STATIC) lines.getOrNull(active - 1)?.let {
+        if (layer == Layer.NEIGHBOURS) lines.getOrNull(active - 1)?.let {
             val neighbourH = fullCardNeighbourRows[active - 1].size *
                 fullCardNeighbourSize * LINE_HEIGHT
             drawLineRows(
@@ -851,7 +900,7 @@ internal class LyricVideoPainter(
             colourOverride = fullCardInk,
             leftX = area.left,
         )
-        if (layer == Layer.STATIC) lines.getOrNull(active + 1)?.let {
+        if (layer == Layer.NEIGHBOURS) lines.getOrNull(active + 1)?.let {
             drawLineRows(
                 canvas, active + 1, fullCardNeighbourRows[active + 1],
                 fullCardNeighbourSize, centreX = area.centerX(),
@@ -870,12 +919,13 @@ internal class LyricVideoPainter(
         x: Float,
         y: Float,
         barWidth: Float,
-        positionMs: Long?,
+        positionMs: Float?,
         scale: Float,
         layer: Layer,
     ) {
         val barH = (unit * 0.009f * scale).coerceAtLeast(3f)
-        if (layer == Layer.STATIC) {
+        if (layer == Layer.NEIGHBOURS) return
+        if (layer == Layer.CHROME) {
             shapePaint.style = Paint.Style.FILL
             shapePaint.color = ColorUtils.setAlphaComponent(fullCardInk, 77)
             scratchRect.set(x, y, x + barWidth, y + barH)
@@ -884,7 +934,7 @@ internal class LyricVideoPainter(
         }
         val elapsed = progressElapsedMs(positionMs)
         val through = if (segmentsTotalMs > 0) {
-            (elapsed.toFloat() / segmentsTotalMs).coerceIn(0f, 1f)
+            (elapsed / segmentsTotalMs).coerceIn(0f, 1f)
         } else {
             0f
         }
@@ -900,10 +950,10 @@ internal class LyricVideoPainter(
         plainPaint.isFakeBoldText = false
         plainPaint.color = ColorUtils.setAlphaComponent(fullCardInk, 178)
         plainPaint.textAlign = Paint.Align.LEFT
-        canvas.drawText(formatTime(elapsed), x, y + barH + timeSize * 1.45f, plainPaint)
+        canvas.drawText(formatTime(elapsed.roundToLong()), x, y + barH + timeSize * 1.45f, plainPaint)
         plainPaint.textAlign = Paint.Align.RIGHT
         canvas.drawText(
-            "-" + formatTime((segmentsTotalMs - elapsed).coerceAtLeast(0L)),
+            "-" + formatTime((segmentsTotalMs - elapsed).roundToLong().coerceAtLeast(0L)),
             x + barWidth, y + barH + timeSize * 1.45f, plainPaint,
         )
         plainPaint.textAlign = Paint.Align.LEFT
@@ -1078,7 +1128,7 @@ internal class LyricVideoPainter(
         size: Float,
         centreX: Float,
         bottomY: Float,
-        positionMs: Long?,
+        positionMs: Float?,
         alphaScale: Float,
         anchorBottom: Boolean,
         centreBlock: Boolean = false,
@@ -1117,7 +1167,7 @@ internal class LyricVideoPainter(
         val lineStart = words.firstOrNull()?.startMs ?: 0L
         val lineEnd = words.lastOrNull()?.endMs ?: 0L
         val lineSung = positionMs != null && lineEnd > lineStart &&
-            positionMs in lineStart until lineEnd
+            positionMs >= lineStart && positionMs < lineEnd
         // Which shadow the paint currently carries, so it is only reset
         // when it changes: 0 the resting edge, 1 glow, 2 shimmer (whose
         // radius moves, so it is set whenever it is the sung word).
@@ -1169,7 +1219,7 @@ internal class LyricVideoPainter(
                             if (options.effect == LyricVideoEffect.SPOTLIGHT) 0.62f else 1f
                         else -> {
                             val span = (word.endMs - word.startMs).coerceAtLeast(1L)
-                            val through = ((positionMs - word.startMs).toFloat() / span)
+                            val through = ((positionMs - word.startMs) / span)
                                 .coerceIn(0f, 1f)
                             val eased = through * through * (3f - 2f * through)
                             alpha = dim + (1f - dim) * eased
@@ -1193,9 +1243,9 @@ internal class LyricVideoPainter(
                         size * 0.055f * strength
                 }
                 val singing = positionMs != null && word.endMs > word.startMs &&
-                    positionMs in word.startMs until word.endMs
+                    positionMs >= word.startMs && positionMs < word.endMs
                 val through = if (singing) {
-                    ((positionMs!! - word.startMs).toFloat() /
+                    ((positionMs!! - word.startMs) /
                         (word.endMs - word.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 } else {
                     0f
@@ -1338,9 +1388,12 @@ internal class LyricVideoPainter(
     }
 
     /**
-     * The LilyBloom mark at the foot, centred and large enough to read after
-     * a social app recompresses the video. Over artwork it sits on a dark
-     * pill, so it reads the same on a bright sleeve as on a dark one.
+     * The LilyBloom mark, mandatory on every lyric video and large
+     * enough to read after a social app recompresses it. It sits on a
+     * dark pill, so it reads the same on a bright sleeve as on a dark
+     * one. Its template position comes from the options; bottom centre
+     * is the default and lands exactly where it always has, inside the
+     * full card when [baselineOverride] names that card's foot.
      */
     private fun drawFooter(
         canvas: Canvas,
@@ -1363,7 +1416,8 @@ internal class LyricVideoPainter(
         val gap = textSize * 0.42f
         val padX = textSize * 0.78f
         val padY = textSize * 0.48f
-        val left = (width - logoW - gap - textW) / 2f
+        val pillW = padX * 2f + logoW + gap + textW
+        val pillH = logoH + padY * 2f
         // Everything hangs off the pill's own centre. The old geometry
         // hung off the text baseline instead: the mark's box ended
         // 0.36 text sizes below the baseline, but the pill's bottom
@@ -1373,11 +1427,23 @@ internal class LyricVideoPainter(
         // foot, its lower petals riding the pill's curve. Here the
         // pill is logoH + 2*padY tall and the mark and the words are
         // both centred in it, so the padding matches top and bottom.
-        // The pill's bottom edge stays where it always sat (padY
-        // below the caller's baseline); the pill grows upward by the
-        // missing 0.36, never down out of the card or frame.
-        val pillBottom = (baselineOverride ?: (height - height * 0.032f)) + padY
-        val pillTop = pillBottom - (logoH + padY * 2f)
+        // The shared placement moves only the pill's origin: bottom
+        // centre keeps the pill's bottom edge where it always sat
+        // (padY below the caller's baseline, inside the full card
+        // there), and every other template hugs the frame with the
+        // same safe margin in every ratio. Preview and export run
+        // this painter, so they place the pill identically.
+        val (pillLeft, pillTop) = watermarkPillOrigin(
+            frameWidth = width.toFloat(),
+            frameHeight = height.toFloat(),
+            pillWidth = pillW,
+            pillHeight = pillH,
+            position = options.watermarkPosition,
+            bottomCenterBottom =
+                (baselineOverride ?: (height - height * 0.032f)) + padY,
+        )
+        val left = pillLeft + padX
+        val pillBottom = pillTop + pillH
         val centreY = (pillTop + pillBottom) / 2f
         shapePaint.style = Paint.Style.FILL
         shapePaint.color = 0x8C0B0B12.toInt()
@@ -1551,13 +1617,17 @@ internal class LyricVideoPainter(
         shapePaint.style = Paint.Style.FILL
     }
 
-    /** Elapsed output milliseconds at [positionMs] on the track clock. */
-    private fun progressElapsedMs(positionMs: Long?): Long {
-        if (positionMs == null) return 0L
-        var elapsed = 0L
+    /**
+     * Elapsed output milliseconds at [positionMs] on the track clock,
+     * sub-millisecond and all, so the progress fill and knob travel at
+     * the frame's own pace instead of stepping whole milliseconds.
+     */
+    private fun progressElapsedMs(positionMs: Float?): Float {
+        if (positionMs == null) return 0f
+        var elapsed = 0f
         for ((start, end) in segments) {
             when {
-                positionMs >= end -> elapsed += end - start
+                positionMs >= end -> elapsed += (end - start).toFloat()
                 positionMs > start -> return elapsed + positionMs - start
                 else -> return elapsed
             }

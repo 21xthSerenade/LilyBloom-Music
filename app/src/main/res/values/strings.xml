@@ -2311,4 +2311,11 @@
     <string name="floating_color_blue">Blue</string>
     <string name="floating_style_group">Floating style</string>
     <string name="floating_behaviour_group">Floating behaviour</string>
+    <string name="watermark_position">Watermark position</string>
+    <string name="watermark_position_bottom_center">Bottom center</string>
+    <string name="watermark_position_top_center">Top center</string>
+    <string name="watermark_position_bottom_left">Bottom left corner</string>
+    <string name="watermark_position_bottom_right">Bottom right corner</string>
+    <string name="watermark_position_top_left">Top left corner</string>
+    <string name="watermark_position_top_right">Top right corner</string>
 </resources>

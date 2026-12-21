@@ -2404,4 +2404,11 @@
     <string name="floating_color_blue">藍色</string>
     <string name="floating_style_group">懸浮樣式</string>
     <string name="floating_behaviour_group">懸浮行為</string>
+    <string name="watermark_position">水印位置</string>
+    <string name="watermark_position_bottom_center">底部置中</string>
+    <string name="watermark_position_top_center">頂部置中</string>
+    <string name="watermark_position_bottom_left">左下角</string>
+    <string name="watermark_position_bottom_right">右下角</string>
+    <string name="watermark_position_top_left">左上角</string>
+    <string name="watermark_position_top_right">右上角</string>
 </resources>

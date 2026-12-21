@@ -2377,4 +2377,11 @@
     <string name="floating_color_blue">Blu</string>
     <string name="floating_style_group">Stile fluttuante</string>
     <string name="floating_behaviour_group">Comportamento fluttuante</string>
+    <string name="watermark_position">Posizione della filigrana</string>
+    <string name="watermark_position_bottom_center">Centro in basso</string>
+    <string name="watermark_position_top_center">Centro in alto</string>
+    <string name="watermark_position_bottom_left">Angolo inferiore sinistro</string>
+    <string name="watermark_position_bottom_right">Angolo inferiore destro</string>
+    <string name="watermark_position_top_left">Angolo superiore sinistro</string>
+    <string name="watermark_position_top_right">Angolo superiore destro</string>
 </resources>

@@ -125,6 +125,15 @@ internal class LyricVideoAudio(private val context: Context) {
     /** Whether a segment is loaded and playable. */
     val isReady: Boolean get() = ready && playerDelegate.isInitialized()
 
+    /**
+     * Whether the segment is actually sounding right now, as opposed to
+     * loading or buffering with play requested. The preview clock holds
+     * its extrapolated position while this is false, so a stall freezes
+     * the words with the audio instead of running ahead of it.
+     */
+    val isPlaying: Boolean
+        get() = playerDelegate.isInitialized() && player.isPlaying
+
     fun play() {
         if (isReady) player.play()
     }

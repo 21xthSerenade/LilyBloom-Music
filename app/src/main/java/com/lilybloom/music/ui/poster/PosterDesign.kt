@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.poster
 
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.ui.watermark.WatermarkPosition
 import kotlin.random.Random
 
 /**
@@ -480,8 +481,16 @@ internal data class PosterScene(
      * the brightness choice tints the overlay instead of a drawn background.
      */
     val overlayBrightness: Boolean = false,
-    // No watermark choice lives here: the LilyBloom Music mark is part of
-    // every finished poster and the renderer always draws it.
+    /**
+     * Where the mandatory LilyBloom Music watermark pill stands. The
+     * mark itself is not a choice and the renderer always draws it;
+     * only its template position can move, shared with the lyric video
+     * studio through one persisted preference. It rides on the scene,
+     * so the preview, the image, the GIF, the motion photo and the
+     * video overlay (which copies this scene) all draw it in the same
+     * place.
+     */
+    val watermarkPosition: WatermarkPosition = WatermarkPosition.BOTTOM_CENTER,
     /**
      * The imported font file for [PosterFont.IMPORTED], by absolute path
      * inside filesDir/imported_fonts, or null when none is selected. The

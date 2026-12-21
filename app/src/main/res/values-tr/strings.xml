@@ -2390,4 +2390,11 @@
     <string name="floating_color_blue">Mavi</string>
     <string name="floating_style_group">Yüzen stil</string>
     <string name="floating_behaviour_group">Yüzen davranış</string>
+    <string name="watermark_position">Filigran konumu</string>
+    <string name="watermark_position_bottom_center">Alt orta</string>
+    <string name="watermark_position_top_center">Üst orta</string>
+    <string name="watermark_position_bottom_left">Sol alt köşe</string>
+    <string name="watermark_position_bottom_right">Sağ alt köşe</string>
+    <string name="watermark_position_top_left">Sol üst köşe</string>
+    <string name="watermark_position_top_right">Sağ üst köşe</string>
 </resources>

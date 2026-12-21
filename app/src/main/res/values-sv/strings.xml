@@ -2298,4 +2298,11 @@
     <string name="floating_color_blue">Blå</string>
     <string name="floating_style_group">Flytande stil</string>
     <string name="floating_behaviour_group">Flytande beteende</string>
+    <string name="watermark_position">Vattenmärkets position</string>
+    <string name="watermark_position_bottom_center">Nederst i mitten</string>
+    <string name="watermark_position_top_center">Överst i mitten</string>
+    <string name="watermark_position_bottom_left">Nedre vänstra hörnet</string>
+    <string name="watermark_position_bottom_right">Nedre högra hörnet</string>
+    <string name="watermark_position_top_left">Övre vänstra hörnet</string>
+    <string name="watermark_position_top_right">Övre högra hörnet</string>
 </resources>

@@ -2422,4 +2422,11 @@
     <string name="floating_color_blue">青</string>
     <string name="floating_style_group">フローティングスタイル</string>
     <string name="floating_behaviour_group">フローティングの動作</string>
+    <string name="watermark_position">ウォーターマークの位置</string>
+    <string name="watermark_position_bottom_center">下部中央</string>
+    <string name="watermark_position_top_center">上部中央</string>
+    <string name="watermark_position_bottom_left">左下隅</string>
+    <string name="watermark_position_bottom_right">右下隅</string>
+    <string name="watermark_position_top_left">左上隅</string>
+    <string name="watermark_position_top_right">右上隅</string>
 </resources>

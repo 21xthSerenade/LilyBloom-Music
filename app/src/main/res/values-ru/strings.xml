@@ -2477,4 +2477,11 @@
     <string name="floating_color_blue">Синий</string>
     <string name="floating_style_group">Плавающий стиль</string>
     <string name="floating_behaviour_group">Плавающее поведение</string>
+    <string name="watermark_position">Положение водяного знака</string>
+    <string name="watermark_position_bottom_center">Внизу по центру</string>
+    <string name="watermark_position_top_center">Вверху по центру</string>
+    <string name="watermark_position_bottom_left">Левый нижний угол</string>
+    <string name="watermark_position_bottom_right">Правый нижний угол</string>
+    <string name="watermark_position_top_left">Левый верхний угол</string>
+    <string name="watermark_position_top_right">Правый верхний угол</string>
 </resources>

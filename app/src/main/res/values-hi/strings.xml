@@ -2433,4 +2433,11 @@
     <string name="floating_color_blue">नीला</string>
     <string name="floating_style_group">तैरती शैली</string>
     <string name="floating_behaviour_group">तैरता व्यवहार</string>
+    <string name="watermark_position">वॉटरमार्क की स्थिति</string>
+    <string name="watermark_position_bottom_center">नीचे मध्य में</string>
+    <string name="watermark_position_top_center">ऊपर मध्य में</string>
+    <string name="watermark_position_bottom_left">नीचे बायाँ कोना</string>
+    <string name="watermark_position_bottom_right">नीचे दायाँ कोना</string>
+    <string name="watermark_position_top_left">ऊपर बायाँ कोना</string>
+    <string name="watermark_position_top_right">ऊपर दायाँ कोना</string>
 </resources>

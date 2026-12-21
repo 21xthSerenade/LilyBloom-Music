@@ -2443,4 +2443,11 @@
     <string name="floating_color_blue">כחול</string>
     <string name="floating_style_group">סגנון צף</string>
     <string name="floating_behaviour_group">התנהגות צפה</string>
+    <string name="watermark_position">מיקום סימן המים</string>
+    <string name="watermark_position_bottom_center">מרכז תחתון</string>
+    <string name="watermark_position_top_center">מרכז עליון</string>
+    <string name="watermark_position_bottom_left">פינה תחתונה שמאלית</string>
+    <string name="watermark_position_bottom_right">פינה תחתונה ימנית</string>
+    <string name="watermark_position_top_left">פינה עליונה שמאלית</string>
+    <string name="watermark_position_top_right">פינה עליונה ימנית</string>
 </resources>

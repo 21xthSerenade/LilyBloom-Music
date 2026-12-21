@@ -60,6 +60,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,8 +111,12 @@ import com.lilybloom.music.ui.player.saveVideoToGallery
 import com.lilybloom.music.ui.player.shareVideoIntent
 import com.lilybloom.music.ui.replay.ShareAction
 import com.lilybloom.music.ui.screens.SegmentedControl
+import com.lilybloom.music.ui.watermark.WatermarkPosition
+import com.lilybloom.music.ui.watermark.WatermarkPreference
+import com.lilybloom.music.ui.watermark.labelRes
 import java.io.File
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -205,11 +210,15 @@ internal fun LyricVideoStudio(
     }
     // The studio opens in the global lyric font; its own dropdown can
     // then override it for this video without rewriting the global one.
+    // The watermark position opens at the one preference the poster
+    // studio shares, bottom centre until picked otherwise; the mark
+    // itself is mandatory and has no switch anywhere.
     var options by remember(request) {
         mutableStateOf(
             LyricVideoOptions(
                 font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
                 importedFontPath = ImportedFonts.refreshSelected(context),
+                watermarkPosition = WatermarkPreference.read(context),
             ),
         )
     }
@@ -746,6 +755,21 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
+                    SectionLabel(stringResource(R.string.watermark_position))
+                    val watermarkChoices = watermarkChoices()
+                    StylePickerRow(
+                        title = stringResource(R.string.watermark_position),
+                        choices = watermarkChoices,
+                        selectedIndex = watermarkChoices
+                            .indexOfFirst { it.first == options.watermarkPosition },
+                        onSelect = { index ->
+                            haptics.play(Haptic.Tap)
+                            val picked = watermarkChoices[index].first
+                            options = options.copy(watermarkPosition = picked)
+                            WatermarkPreference.write(context, picked)
+                            saved = false
+                        },
+                    )
                 }
                 // Never the selected tab: the Export pill opens the
                 // bottom sheet and leaves the editing tab in place.
@@ -1158,6 +1182,10 @@ private fun LyricVideoPreview(
     val audio = remember(song.videoId) { LyricVideoAudio(context) }
     val playingState = remember(song.videoId) { mutableStateOf(autoPlayAudio) }
     val positionState = remember(timeline) { mutableLongStateOf(0L) }
+    // The frame clock's own position, sub-millisecond, read only in the
+    // canvas's draw phase. The transport keeps the whole-millisecond
+    // holder above; the words follow this one.
+    val displayedState = remember(timeline) { mutableFloatStateOf(0f) }
     val dragState = remember(timeline) { mutableStateOf<Long?>(null) }
     val audioUnavailableState = remember(timeline) { mutableStateOf(false) }
     var audioReady by remember(timeline) { mutableStateOf(false) }
@@ -1172,6 +1200,7 @@ private fun LyricVideoPreview(
     // match the picked lines. The old segment never sounds past this.
     LaunchedEffect(timeline) {
         positionState.longValue = 0L
+        displayedState.floatValue = 0f
         dragState.value = null
         resting = false
         audioReady = false
@@ -1185,39 +1214,80 @@ private fun LyricVideoPreview(
         audioReady = loaded
         audioUnavailableState.value = !loaded
     }
-    // The clock: the audio's position while it plays, a silent frame
-    // clock only where the audio could not be had. The rest at the end
-    // holds the finished verse at the total, then loops to the start.
-    // Paused, it sleeps instead of asking for frames nobody needs.
+    // The clock. The audio's reported position is the authority, but
+    // it arrives in whole milliseconds and, on many devices, in steps:
+    // the same value for several frames, then a jump. Painting the
+    // words straight off it made the karaoke sweep stutter and lag
+    // behind the vocal. So the displayed position is extrapolated at
+    // the frame's own pace between samples and pulled gently toward
+    // each sample — never backwards, and snapped only on a real jump
+    // (a seek, a segment change, a stall the sample has left behind).
+    // While the audio buffers, the words hold with it instead of
+    // running ahead. Where the audio could not be had, the same
+    // extrapolation runs on a silent clock and says so under the
+    // timer. The rest at the end holds the finished verse at the
+    // total, then loops to the start. Paused, it sleeps instead of
+    // asking for frames nobody needs.
     LaunchedEffect(timeline) {
-        var silentAnchorMs = 0L
-        var silentAnchorFrame = 0L
+        var displayedMs = 0f
+        var lastFrame = 0L
+        var lastWrittenMs = 0L
         var anchorStale = true
+        var seeking = false
+        var seekWaitMs = 0f
         var restStartFrame: Long? = null
+        fun publish() {
+            displayedMs = displayedMs.coerceIn(0f, lengthMs.toFloat())
+            if (displayedState.floatValue != displayedMs) {
+                displayedState.floatValue = displayedMs
+            }
+            val rounded = displayedMs.roundToLong()
+            if (positionState.longValue != rounded) {
+                positionState.longValue = rounded
+            }
+            lastWrittenMs = rounded
+        }
         while (true) {
             if (!playingNow && !resting) {
+                // A seek while paused lands at once, not on resume.
+                if (positionState.longValue != lastWrittenMs) {
+                    displayedMs = positionState.longValue.toFloat()
+                    publish()
+                }
                 anchorStale = true
+                lastFrame = 0L
                 delay(120L)
                 continue
             }
             withFrameNanos { frame ->
-                if (anchorStale) {
-                    silentAnchorMs = positionState.longValue
-                    silentAnchorFrame = frame
+                val dtMs = if (lastFrame == 0L) {
+                    0f
+                } else {
+                    ((frame - lastFrame) / 1_000_000f).coerceIn(0f, 50f)
+                }
+                lastFrame = frame
+                // A seek or restart written from outside the clock:
+                // show the target now and let the audio catch up,
+                // rather than flashing the old position until the
+                // player's seek lands.
+                if (positionState.longValue != lastWrittenMs) {
+                    displayedMs = positionState.longValue.toFloat()
+                    seeking = true
+                    seekWaitMs = 0f
                     anchorStale = false
                 }
                 when {
                     resting -> {
-                        if (positionState.longValue != lengthMs) {
-                            positionState.longValue = lengthMs
-                        }
+                        displayedMs = lengthMs.toFloat()
+                        publish()
                         val since = restStartFrame ?: frame.also { restStartFrame = it }
                         if ((frame - since) / 1_000_000L >= PREVIEW_REST_MS) {
                             restStartFrame = null
                             resting = false
-                            positionState.longValue = 0L
-                            silentAnchorMs = 0L
-                            silentAnchorFrame = frame
+                            displayedMs = 0f
+                            publish()
+                            seeking = true
+                            seekWaitMs = 0f
                             if (audioReady) {
                                 audio.seekToOutput(0L)
                                 if (playingNow) audio.play()
@@ -1228,26 +1298,78 @@ private fun LyricVideoPreview(
                         // The segment is still loading: hold the frame
                         // where it is rather than running a silent clock
                         // the audio would then jump back.
-                        silentAnchorMs = positionState.longValue
-                        silentAnchorFrame = frame
+                        publish()
                     }
                     audioReady -> {
-                        val at = audio.outputPositionMs()
-                        val clamped = at.coerceIn(0L, lengthMs)
-                        if (positionState.longValue != clamped) {
-                            positionState.longValue = clamped
+                        val sample = audio.outputPositionMs()
+                            .coerceIn(0L, lengthMs)
+                        when {
+                            seeking -> {
+                                if (playingNow) displayedMs += dtMs
+                                seekWaitMs += dtMs
+                                val error = sample - displayedMs
+                                if (error in -240f..240f) {
+                                    seeking = false
+                                } else if (seekWaitMs > 600f) {
+                                    // The seek never landed where it was
+                                    // sent; the audio is the authority.
+                                    seeking = false
+                                    displayedMs = sample.toFloat()
+                                }
+                            }
+                            anchorStale -> {
+                                // Resuming: never step the words back
+                                // to a sample the extrapolation had
+                                // already passed; hold and let the
+                                // audio catch up. A sample far away
+                                // is a seek the clock did not write.
+                                val error = sample - displayedMs
+                                displayedMs = if (error in -240f..240f) {
+                                    maxOf(displayedMs, sample.toFloat())
+                                } else {
+                                    sample.toFloat()
+                                }
+                                anchorStale = false
+                            }
+                            audio.isPlaying -> {
+                                val previous = displayedMs
+                                val candidate = previous + dtMs
+                                val error = sample - candidate
+                                displayedMs = when {
+                                    error > 240f || error < -240f ->
+                                        sample.toFloat()
+                                    // Advance at the frame's pace, eased
+                                    // toward the sample, never backwards:
+                                    // ahead of the audio, the words slow
+                                    // until it catches up instead of
+                                    // jumping back.
+                                    else -> maxOf(
+                                        previous,
+                                        candidate + error * 0.06f,
+                                    )
+                                }
+                            }
+                            else -> {
+                                // Buffering: hold with the audio.
+                            }
                         }
-                        silentAnchorMs = clamped
-                        silentAnchorFrame = frame
-                        if (at >= lengthMs) resting = true
+                        publish()
+                        if (sample >= lengthMs && !seeking) resting = true
                     }
                     else -> {
-                        val elapsed = silentAnchorMs + (frame - silentAnchorFrame) / 1_000_000L
-                        if (elapsed >= lengthMs) {
-                            positionState.longValue = lengthMs
+                        // The silent clock: the same frame-paced
+                        // extrapolation, with no sample to answer to.
+                        if (anchorStale) {
+                            anchorStale = false
+                        } else {
+                            displayedMs += dtMs
+                        }
+                        if (displayedMs >= lengthMs) {
+                            displayedMs = lengthMs.toFloat()
+                            publish()
                             resting = true
-                        } else if (positionState.longValue != elapsed) {
-                            positionState.longValue = elapsed
+                        } else {
+                            publish()
                         }
                     }
                 }
@@ -1267,6 +1389,7 @@ private fun LyricVideoPreview(
                 if (resting || positionState.longValue >= lengthMs) {
                     resting = false
                     positionState.longValue = 0L
+                    displayedState.floatValue = 0f
                     if (audioReady) audio.seekToOutput(0L)
                 }
                 playingState.value = true
@@ -1279,6 +1402,7 @@ private fun LyricVideoPreview(
         { target: Long ->
             resting = false
             positionState.longValue = target.coerceIn(0L, lengthMs)
+            displayedState.floatValue = positionState.longValue.toFloat()
             if (audioReady) {
                 audio.seekToOutput(positionState.longValue)
                 if (playingState.value) audio.play() else audio.pause()
@@ -1291,9 +1415,12 @@ private fun LyricVideoPreview(
             // Read in the draw phase only: a new position or an effect
             // tick redraws this canvas, recomposing nothing.
             previewTick.value
-            val shownMs = (dragState.value ?: positionState.longValue)
-                .coerceIn(0L, lengthMs)
-            painter.render(timeline.trackMsAt(shownMs * 1000L), previewBitmap)
+            val shownMs = (dragState.value?.toFloat() ?: displayedState.floatValue)
+                .coerceIn(0f, lengthMs.toFloat())
+            painter.renderPrecise(
+                timeline.trackMsAtFloat((shownMs * 1000f).roundToLong()),
+                previewBitmap,
+            )
             drawImage(
                 image = previewImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
@@ -1375,7 +1502,9 @@ private fun PreviewTransport(
             LiquidBubbleSlider(
                 value = shownMs.toFloat(),
                 onValueChange = { raw ->
-                    dragState.value = (raw / 100f).roundToInt() * 100L
+                    // The frame follows the finger to the millisecond;
+                    // only the timer row below quantizes its reading.
+                    dragState.value = raw.roundToInt().toLong()
                 },
                 onValueChangeFinished = {
                     dragState.value?.let(onSeekFinished)
@@ -1651,6 +1780,15 @@ private fun effectChoices(): List<Pair<LyricVideoEffect, String>> = listOf(
     LyricVideoEffect.WAVE to stringResource(R.string.lyric_video_effect_wave),
     LyricVideoEffect.PULSE to stringResource(R.string.lyric_video_effect_pulse),
 )
+
+/**
+ * The watermark template positions on offer, in the shared order both
+ * studios list them: bottom centre first, the default. Every option
+ * still draws the mandatory mark; there is no off choice.
+ */
+@Composable
+private fun watermarkChoices(): List<Pair<WatermarkPosition, String>> =
+    WatermarkPosition.entries.map { it to stringResource(it.labelRes) }
 
 /**
  * One style choice as a row that opens the app's elegant popup — the

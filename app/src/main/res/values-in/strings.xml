@@ -2404,4 +2404,11 @@
     <string name="floating_color_blue">Biru</string>
     <string name="floating_style_group">Gaya mengambang</string>
     <string name="floating_behaviour_group">Perilaku mengambang</string>
+    <string name="watermark_position">Posisi watermark</string>
+    <string name="watermark_position_bottom_center">Tengah bawah</string>
+    <string name="watermark_position_top_center">Tengah atas</string>
+    <string name="watermark_position_bottom_left">Pojok kiri bawah</string>
+    <string name="watermark_position_bottom_right">Pojok kanan bawah</string>
+    <string name="watermark_position_top_left">Pojok kiri atas</string>
+    <string name="watermark_position_top_right">Pojok kanan atas</string>
 </resources>

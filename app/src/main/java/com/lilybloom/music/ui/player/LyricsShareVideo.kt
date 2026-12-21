@@ -56,6 +56,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.ceil
+import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -73,14 +74,23 @@ internal class ShareTimeline(
     val durationMs: Long,
 ) {
     /** Where in the track the video is at [outputUs]: the stretches laid end to end. */
-    fun trackMsAt(outputUs: Long): Long {
-        var left = (outputUs / 1000).coerceAtLeast(0L)
+    fun trackMsAt(outputUs: Long): Long = trackMsAtFloat(outputUs).roundToLong()
+
+    /**
+     * The same, keeping the sub-millisecond part of [outputUs]. Frame
+     * timestamps rarely land on whole milliseconds — at 60 fps they
+     * step 16.667 ms — so truncating to whole milliseconds made the
+     * karaoke sweep advance in alternating 16 and 17 ms steps, a
+     * pacing jitter baked into every exported frame.
+     */
+    fun trackMsAtFloat(outputUs: Long): Float {
+        var leftUs = outputUs.coerceAtLeast(0L)
         for ((start, end) in segments) {
-            val length = end - start
-            if (left < length) return start + left
-            left -= length
+            val lengthUs = (end - start) * 1000L
+            if (leftUs < lengthUs) return start + leftUs / 1000f
+            leftUs -= lengthUs
         }
-        return segments.lastOrNull()?.second ?: 0L
+        return (segments.lastOrNull()?.second ?: 0L).toFloat()
     }
 }
 
@@ -136,6 +146,15 @@ internal interface ShareFramePainter {
 
     /** The frame at [positionMs] (track time; null for the still frame). */
     fun render(positionMs: Long?, into: Bitmap? = null): Bitmap
+
+    /**
+     * The frame at [positionMs] with its sub-millisecond part kept, for
+     * painters whose karaoke timing can use it. The default rounds to
+     * the nearest millisecond — never truncates, which biased every
+     * frame early by up to a millisecond.
+     */
+    fun renderPrecise(positionMs: Float?, into: Bitmap? = null): Bitmap =
+        render(positionMs?.roundToLong(), into)
 }
 
 /**
@@ -296,13 +315,18 @@ private class SyncedOverlay(
     height: Int,
 ) : BitmapOverlay() {
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    private var drawnAt: Long? = Long.MIN_VALUE
+    private var drawnAtUs: Long? = Long.MIN_VALUE
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        val at = timeline?.trackMsAt(presentationTimeUs)
-        if (at != drawnAt) {
-            painter.render(at, bitmap)
-            drawnAt = at
+        // Redrawn for every distinct frame timestamp, at that
+        // timestamp's exact track moment: the encoded frame's karaoke
+        // state is the state at its own PTS, on the chosen frame
+        // rate's grid, never a whole-millisecond neighbour of it. A
+        // repeated call at the same PTS reuses the drawing.
+        val key = if (timeline == null) null else presentationTimeUs
+        if (key != drawnAtUs) {
+            painter.renderPrecise(timeline?.trackMsAtFloat(presentationTimeUs), bitmap)
+            drawnAtUs = key
         }
         return bitmap
     }

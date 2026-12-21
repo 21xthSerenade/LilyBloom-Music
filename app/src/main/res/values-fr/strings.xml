@@ -2439,4 +2439,11 @@
     <string name="floating_color_blue">Bleu</string>
     <string name="floating_style_group">Style flottant</string>
     <string name="floating_behaviour_group">Comportement flottant</string>
+    <string name="watermark_position">Position du filigrane</string>
+    <string name="watermark_position_bottom_center">Centre inférieur</string>
+    <string name="watermark_position_top_center">Centre supérieur</string>
+    <string name="watermark_position_bottom_left">Coin inférieur gauche</string>
+    <string name="watermark_position_bottom_right">Coin inférieur droit</string>
+    <string name="watermark_position_top_left">Coin supérieur gauche</string>
+    <string name="watermark_position_top_right">Coin supérieur droit</string>
 </resources>

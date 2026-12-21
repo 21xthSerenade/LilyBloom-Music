@@ -2433,4 +2433,11 @@
     <string name="floating_color_blue">Blau</string>
     <string name="floating_style_group">Schwebender Stil</string>
     <string name="floating_behaviour_group">Schwebendes Verhalten</string>
+    <string name="watermark_position">Wasserzeichenposition</string>
+    <string name="watermark_position_bottom_center">Unten mittig</string>
+    <string name="watermark_position_top_center">Oben mittig</string>
+    <string name="watermark_position_bottom_left">Untere linke Ecke</string>
+    <string name="watermark_position_bottom_right">Untere rechte Ecke</string>
+    <string name="watermark_position_top_left">Obere linke Ecke</string>
+    <string name="watermark_position_top_right">Obere rechte Ecke</string>
 </resources>

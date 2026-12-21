@@ -2443,4 +2443,11 @@
     <string name="floating_color_blue">Azul</string>
     <string name="floating_style_group">Estilo flutuante</string>
     <string name="floating_behaviour_group">Comportamento flutuante</string>
+    <string name="watermark_position">Posição da marca de água</string>
+    <string name="watermark_position_bottom_center">Centro inferior</string>
+    <string name="watermark_position_top_center">Centro superior</string>
+    <string name="watermark_position_bottom_left">Canto inferior esquerdo</string>
+    <string name="watermark_position_bottom_right">Canto inferior direito</string>
+    <string name="watermark_position_top_left">Canto superior esquerdo</string>
+    <string name="watermark_position_top_right">Canto superior direito</string>
 </resources>

@@ -2344,4 +2344,11 @@
     <string name="floating_color_blue">Xanh dương</string>
     <string name="floating_style_group">Kiểu nổi</string>
     <string name="floating_behaviour_group">Hành vi nổi</string>
+    <string name="watermark_position">Vị trí hình mờ</string>
+    <string name="watermark_position_bottom_center">Giữa phía dưới</string>
+    <string name="watermark_position_top_center">Giữa phía trên</string>
+    <string name="watermark_position_bottom_left">Góc dưới bên trái</string>
+    <string name="watermark_position_bottom_right">Góc dưới bên phải</string>
+    <string name="watermark_position_top_left">Góc trên bên trái</string>
+    <string name="watermark_position_top_right">Góc trên bên phải</string>
 </resources>

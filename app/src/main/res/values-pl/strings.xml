@@ -2485,4 +2485,11 @@
     <string name="floating_color_blue">Niebieski</string>
     <string name="floating_style_group">Styl pływający</string>
     <string name="floating_behaviour_group">Zachowanie pływające</string>
+    <string name="watermark_position">Pozycja znaku wodnego</string>
+    <string name="watermark_position_bottom_center">Dół pośrodku</string>
+    <string name="watermark_position_top_center">Góra pośrodku</string>
+    <string name="watermark_position_bottom_left">Lewy dolny róg</string>
+    <string name="watermark_position_bottom_right">Prawy dolny róg</string>
+    <string name="watermark_position_top_left">Lewy górny róg</string>
+    <string name="watermark_position_top_right">Prawy górny róg</string>
 </resources>

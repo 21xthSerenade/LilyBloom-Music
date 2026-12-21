@@ -2410,4 +2410,11 @@
     <string name="floating_color_blue">สีน้ำเงิน</string>
     <string name="floating_style_group">รูปแบบลอย</string>
     <string name="floating_behaviour_group">พฤติกรรมลอย</string>
+    <string name="watermark_position">ตำแหน่งลายน้ำ</string>
+    <string name="watermark_position_bottom_center">กึ่งกลางด้านล่าง</string>
+    <string name="watermark_position_top_center">กึ่งกลางด้านบน</string>
+    <string name="watermark_position_bottom_left">มุมล่างซ้าย</string>
+    <string name="watermark_position_bottom_right">มุมล่างขวา</string>
+    <string name="watermark_position_top_left">มุมบนซ้าย</string>
+    <string name="watermark_position_top_right">มุมบนขวา</string>
 </resources>

@@ -154,6 +154,9 @@ import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
 import com.lilybloom.music.ui.components.floatingBarInsets
 import com.lilybloom.music.ui.replay.year.BestParts
+import com.lilybloom.music.ui.watermark.WatermarkPosition
+import com.lilybloom.music.ui.watermark.WatermarkPreference
+import com.lilybloom.music.ui.watermark.labelRes
 import com.lilybloom.music.data.model.POSTER_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
@@ -290,7 +293,12 @@ internal fun PosterScreen(
         splitTransformSeeded = false
     }
     // The watermark is part of the poster, not an option: there is no
-    // switch for it anywhere in the studio, and the scene always carries it.
+    // switch for it anywhere in the studio, and the scene always carries
+    // it. Only its template position can move, from the one preference
+    // the lyric video studio shares, bottom centre until picked otherwise.
+    var watermarkPosition by remember {
+        mutableStateOf(WatermarkPreference.read(context))
+    }
     // A picture for the background alone, kept apart from the main photo so
     // the person is never drawn twice.
     var backgroundPhoto by remember { mutableStateOf<Bitmap?>(null) }
@@ -583,6 +591,7 @@ internal fun PosterScreen(
             backgroundPhoto = backgroundPhoto,
             cardTransforms = cardTransforms,
             overlayBrightness = videoUri != null,
+            watermarkPosition = watermarkPosition,
             importedFontPath = importedFontPath,
         )
     }
@@ -1206,6 +1215,11 @@ internal fun PosterScreen(
             PosterTab.EFFECTS -> EffectsTab(
                 design = designState,
                 onDesignChange = remember { { design = it } },
+                watermarkPosition = watermarkPosition,
+                onWatermarkPositionChange = { picked ->
+                    watermarkPosition = picked
+                    WatermarkPreference.write(context, picked)
+                },
             )
         }
 
@@ -2186,12 +2200,16 @@ private fun PhotoTab(
 /**
  * The finishing effect. Design arrives as state and is read here, so
  * the intensity slider recomposes this tab alone. The watermark is
- * mandatory and has no switch here or anywhere else.
+ * mandatory and has no switch here or anywhere else; its template
+ * position is the one watermark choice, shared with the lyric video
+ * studio, and every option still draws the mark.
  */
 @Composable
 private fun EffectsTab(
     design: State<PosterDesign>,
     onDesignChange: (PosterDesign) -> Unit,
+    watermarkPosition: WatermarkPosition,
+    onWatermarkPositionChange: (WatermarkPosition) -> Unit,
 ) {
     val current = design.value
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2219,6 +2237,13 @@ private fun EffectsTab(
                 neutralValue = 0.7f,
             ) { value -> onDesignChange(current.copy(effectIntensity = value)) }
         }
+        ChoicePopupRow(
+            title = stringResource(R.string.watermark_position),
+            options = remember {
+                WatermarkPosition.entries.map { it to it.labelRes }
+            },
+            selected = watermarkPosition,
+        ) { onWatermarkPositionChange(it) }
     }
 }
 

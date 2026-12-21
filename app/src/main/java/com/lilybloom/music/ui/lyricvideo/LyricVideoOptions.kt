@@ -4,6 +4,7 @@ import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.ShareTimeline
 import com.lilybloom.music.ui.player.shareTimeline
+import com.lilybloom.music.ui.watermark.WatermarkPosition
 
 /**
  * The choices a lyric video is made from, gathered in one value so the sheet,
@@ -297,6 +298,15 @@ internal data class LyricVideoOptions(
     val frameRate: LyricVideoFrameRate = LyricVideoFrameRate.FPS60,
     /** The picked ground colour, when [background] is CUSTOM. ARGB. */
     val customColor: Int = LYRIC_VIDEO_CUSTOM_COLORS.first(),
+    /**
+     * Where the mandatory LilyBloom Music watermark pill stands. The
+     * mark itself is not a choice and the painter always draws it;
+     * only its template position can move, shared with the poster
+     * studio through one persisted preference. It rides on the
+     * options, so the 720p preview painter and the export painter,
+     * both built from these options, draw it in the same place.
+     */
+    val watermarkPosition: WatermarkPosition = WatermarkPosition.BOTTOM_CENTER,
 ) {
     /** The length asked for, or null when the passage sets it. */
     val targetDurationMs: Long?
@@ -387,7 +397,15 @@ internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
  * started, or the first when the vocal has not reached any of them yet.
  * Gap markers are not in [lines] here; the studio works on sung lines only.
  */
-internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Long): Int {
+internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Long): Int =
+    activeLineIndex(lines, positionMs.toFloat())
+
+/**
+ * The same, at sub-millisecond precision: a line becomes active on the
+ * first frame whose timestamp reaches its start, not up to a whole
+ * millisecond of frame time later.
+ */
+internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Float): Int {
     if (lines.isEmpty()) return -1
     var active = 0
     lines.forEachIndexed { index, line ->

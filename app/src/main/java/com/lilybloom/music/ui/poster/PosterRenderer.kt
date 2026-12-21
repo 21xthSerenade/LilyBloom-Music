@@ -21,6 +21,8 @@ import com.lilybloom.music.R
 import com.lilybloom.music.ui.replay.Fonts
 import com.lilybloom.music.ui.replay.ellipsised
 import com.lilybloom.music.ui.replay.loadBitmap
+import com.lilybloom.music.ui.watermark.WatermarkPosition
+import com.lilybloom.music.ui.watermark.watermarkPillOrigin
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -143,6 +145,9 @@ internal class PosterRenderer(
     private var watermarkCache: Bitmap? = null
     private var watermarkCacheW: Int = -1
     private var watermarkCacheH: Int = -1
+    // The position the cached pill was placed for: a position change at
+    // the same frame size must move the pill, not blit it where it was.
+    private var watermarkCachePosition: WatermarkPosition? = null
     private var watermarkCacheLeft: Float = 0f
     private var watermarkCacheTop: Float = 0f
     // The person with halo and foot shadow, as one display-size layer:
@@ -2765,18 +2770,24 @@ internal class PosterRenderer(
     }
 
     /**
-     * The LilyBloom mark as a small dark pill at the foot, centred: large
-     * enough to read after a social app recompresses the poster, and the
-     * same on a bright background as on a dark one.
+     * The LilyBloom mark as a small dark pill, mandatory on every
+     * poster: large enough to read after a social app recompresses the
+     * poster, and the same on a bright background as on a dark one.
+     * Its template position comes from the scene; bottom centre is the
+     * default and lands exactly where it always has.
      */
     private fun drawWatermark(canvas: Canvas, w: Float, h: Float) {
         // The pill alone, cached at pill size and blitted at its place:
-        // it never moves, and the old full-frame transparent cache cost
-        // a whole frame of overdraw on every preview frame.
+        // within one position it never moves, and the old full-frame
+        // transparent cache cost a whole frame of overdraw on every
+        // preview frame.
+        val position = scene.watermarkPosition
         val cacheW = w.roundToInt().coerceAtLeast(1)
         val cacheH = h.roundToInt().coerceAtLeast(1)
         val cached = watermarkCache
-        if (cached != null && watermarkCacheW == cacheW && watermarkCacheH == cacheH) {
+        if (cached != null && watermarkCacheW == cacheW && watermarkCacheH == cacheH &&
+            watermarkCachePosition == position
+        ) {
             // Filtered, not a null paint: the pill lands on a
             // fractional offset, and nearest sampling there shimmers.
             canvas.drawBitmap(cached, watermarkCacheLeft, watermarkCacheTop, blitPaint)
@@ -2796,9 +2807,18 @@ internal class PosterRenderer(
         val padY = textSize * 0.48f
         val pillW = padX * 2f + logoW + gap + textW
         val pillH = logoH + padY * 2f
-        val left = (w - pillW) / 2f
-        val bottom = h - h * 0.026f
-        val top = bottom - pillH
+        // The shared placement: bottom centre keeps this poster's own
+        // settled bottom, every other template hugs the frame with the
+        // same safe margin in every ratio. Preview and every export
+        // run this renderer, so they place the pill identically.
+        val (left, top) = watermarkPillOrigin(
+            frameWidth = w,
+            frameHeight = h,
+            pillWidth = pillW,
+            pillHeight = pillH,
+            position = position,
+            bottomCenterBottom = h - h * 0.026f,
+        )
         val margin = textSize * 0.16f
         val pill = Bitmap.createBitmap(
             (pillW + margin * 2f).roundToInt().coerceAtLeast(1),
@@ -2812,6 +2832,7 @@ internal class PosterRenderer(
         watermarkCache = pill
         watermarkCacheW = cacheW
         watermarkCacheH = cacheH
+        watermarkCachePosition = position
         watermarkCacheLeft = left - margin
         watermarkCacheTop = top - margin
         canvas.drawBitmap(pill, watermarkCacheLeft, watermarkCacheTop, blitPaint)

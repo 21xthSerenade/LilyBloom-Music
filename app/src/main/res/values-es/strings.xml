@@ -2410,4 +2410,11 @@
     <string name="floating_color_blue">Azul</string>
     <string name="floating_style_group">Estilo flotante</string>
     <string name="floating_behaviour_group">Comportamiento flotante</string>
+    <string name="watermark_position">Posición de la marca de agua</string>
+    <string name="watermark_position_bottom_center">Centro inferior</string>
+    <string name="watermark_position_top_center">Centro superior</string>
+    <string name="watermark_position_bottom_left">Esquina inferior izquierda</string>
+    <string name="watermark_position_bottom_right">Esquina inferior derecha</string>
+    <string name="watermark_position_top_left">Esquina superior izquierda</string>
+    <string name="watermark_position_top_right">Esquina superior derecha</string>
 </resources>
