@@ -255,8 +255,14 @@ internal class LyricVideoPainter(
     private val codeX = codePanelRect.left + codePad + codeGutter
     private val codeTextWidth = codePanelRect.right - codePad - codeX
     // No title bar and no file tab: the code runs full screen under
-    // the glass header pill, which is the only chrome above it.
+    // the transparent header, which is the only chrome above it.
+    // The sung line anchors below the header, but the code surface
+    // itself starts at the panel's bled top edge, above the frame:
+    // lines already sung scroll up behind the header's artwork,
+    // title, artist, progress and timer, visible through it, never
+    // clipped at the header's foot as if a card still stood there.
     private val codeAreaTop = codePillBottom + unit * 0.020f
+    private val codeSurfaceTop = codePanelRect.top
     private val codeAreaBottom = height - codeStatusH
 
     private val palette = paletteOf(cover)
@@ -1184,7 +1190,7 @@ internal class LyricVideoPainter(
                         )
                     }
                     target.clipRect(
-                        panel.left + 2f, codeAreaTop,
+                        panel.left + 2f, codeSurfaceTop,
                         width * 2f, codeAreaBottom,
                     )
                     // The sung line's band, the editor's current-line
@@ -1221,28 +1227,28 @@ internal class LyricVideoPainter(
                     val guideW = (unit * 0.0016f).coerceAtLeast(1f)
                     shapePaint.color = 0xFF21262D.toInt()
                     target.drawRect(
-                        codeX - unit * 0.008f, codeAreaTop,
+                        codeX - unit * 0.008f, codeSurfaceTop,
                         codeX - unit * 0.008f + guideW, codeAreaBottom, shapePaint,
                     )
                     shapePaint.color = ColorUtils.setAlphaComponent(
                         0xFF8B949E.toInt(), 30,
                     )
                     target.drawRect(
-                        codeX + indentW * 0.5f, codeAreaTop,
+                        codeX + indentW * 0.5f, codeSurfaceTop,
                         codeX + indentW * 0.5f + guideW, codeAreaBottom, shapePaint,
                     )
                     shapePaint.color = ColorUtils.setAlphaComponent(
                         0xFF8B949E.toInt(), 16,
                     )
                     target.drawRect(
-                        codeX + indentW * 1.5f, codeAreaTop,
+                        codeX + indentW * 1.5f, codeSurfaceTop,
                         codeX + indentW * 1.5f + guideW, codeAreaBottom, shapePaint,
                     )
                     shapePaint.color = ColorUtils.setAlphaComponent(
                         0xFF8B949E.toInt(), 10,
                     )
                     target.drawRect(
-                        codeX + indentW * 2.5f, codeAreaTop,
+                        codeX + indentW * 2.5f, codeSurfaceTop,
                         codeX + indentW * 2.5f + guideW, codeAreaBottom, shapePaint,
                     )
                     if (bandVisible && codeIndentLevel(language, active) > 0) {
@@ -1316,12 +1322,14 @@ internal class LyricVideoPainter(
             Layer.DYNAMIC -> {
                 withCodeStaging(canvas, panel, active, positionMs) {
                     canvas.save()
-                    // Clipped to the panel's code area in staging
+                    // Clipped to the panel's code surface in staging
                     // space, before the camera moves the content
-                    // inside it: the camera can never push code over
-                    // the status bar.
+                    // inside it: the surface reaches the frame's top
+                    // edge, so sung lines run behind the transparent
+                    // header, while the foot still stops at the
+                    // status bar.
                     canvas.clipRect(
-                        -width * 2f, codeAreaTop,
+                        -width * 2f, codeSurfaceTop,
                         width * 3f, codeAreaBottom,
                     )
                     canvas.concat(
