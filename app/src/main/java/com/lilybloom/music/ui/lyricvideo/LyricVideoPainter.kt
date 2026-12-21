@@ -846,10 +846,25 @@ internal class LyricVideoPainter(
                 ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     .also { chromeLayer = it }
             val chromeCanvas = Canvas(chrome)
-            chromeCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
+            // The code screen is unbounded and covers the whole
+            // frame, so the ground under it is never seen; blitting
+            // it every flexible-camera frame was pure preview cost.
+            if (options.style != LyricVideoStyle.CODE_EDITOR) {
+                chromeCanvas.drawBitmap(base, 0f, 0f, bitmapPaint)
+            }
             drawStaging(chromeCanvas, active, positionMs, Layer.CHROME)
             chromeStill = still
             staticActive = Int.MIN_VALUE
+        }
+        if (options.style == LyricVideoStyle.CODE_EDITOR) {
+            // The neighbours live on their own transform-free bitmap
+            // and nothing is drawn into the static layer, so the
+            // frame is the chrome plus the dynamic line: two fewer
+            // full-frame copies than the static-layer path.
+            canvas.drawBitmap(chromeLayer!!, 0f, 0f, bitmapPaint)
+            drawStaging(canvas, active, positionMs, Layer.NEIGHBOURS)
+            drawStaging(canvas, active, positionMs, Layer.DYNAMIC)
+            return bitmap
         }
         if (staticLayer == null || staticActive != active || staticStill != still) {
             val layer = staticLayer
@@ -917,13 +932,10 @@ internal class LyricVideoPainter(
         if (lines.isEmpty()) return
         val panel = codePanelRect
         val language = options.codeLanguage
-        // The sung line typed by default; a picked motion style stages
-        // its words over the syntax instead.
-        val activeMotion = if (options.motionStyle == LyricMotionStyle.KaraokeSweep) {
-            LyricMotionStyle.CodeEditor
-        } else {
-            options.motionStyle
-        }
+        // The sung line is always typed: the Code staging takes no
+        // lyric motion choice, so a style picked for another staging
+        // (or in the player) never stages its words over the syntax.
+        val activeMotion = LyricMotionStyle.CodeEditor
         // The window is the file as written so far: up to six sung
         // lines above the active one, and nothing below it. The
         // lyric row stands at the code area's upper third whatever
@@ -969,37 +981,37 @@ internal class LyricVideoPainter(
         when (layer) {
             Layer.CHROME -> {
                 withCodeStaging(canvas, panel, active, positionMs) {
-                    // The staged screen's shadow on the ground its
-                    // perspective pulls it away from, then the editor
-                    // itself: a dark window in both themes, square
-                    // corners, full bleed to the frame's edges.
+                    // The editor surface itself, unbounded: drawn
+                    // far past every frame edge in staging space, so
+                    // no lean, depth or camera swing can ever pull
+                    // a panel boundary into the frame and let the
+                    // ground leak in at the left or the right. There
+                    // is no shadow and no outline; the code screen
+                    // simply is the frame.
                     shapePaint.style = Paint.Style.FILL
-                    shapePaint.color = 0x66000000
-                    scratchRect.set(
-                        panel.left + unit * 0.010f, panel.top + unit * 0.020f,
-                        panel.right + unit * 0.010f, panel.bottom + unit * 0.020f,
-                    )
-                    canvas.drawRect(scratchRect, shapePaint)
                     shapePaint.shader = LinearGradient(
                         0f, panel.top, 0f, panel.bottom,
                         0xFF0E131B.toInt(), 0xFF090D12.toInt(),
                         Shader.TileMode.CLAMP,
                     )
-                    canvas.drawRect(panel, shapePaint)
+                    canvas.drawRect(
+                        -width * 2f, -height * 2f,
+                        width * 3f, height * 3f, shapePaint,
+                    )
                     shapePaint.shader = null
                     // The status bar and the rule above it. No title
                     // bar, no file tab, no window dots: the code is
                     // the full screen under the glass header pill.
                     shapePaint.color = 0x8C11161D.toInt()
                     canvas.drawRect(
-                        panel.left, height - codeStatusH,
-                        panel.right, height.toFloat(), shapePaint,
+                        -width * 2f, height - codeStatusH,
+                        width * 3f, height.toFloat(), shapePaint,
                     )
                     shapePaint.color = 0xFF21262D.toInt()
                     val ruleH = (unit * 0.0018f).coerceAtLeast(1.5f)
                     canvas.drawRect(
-                        panel.left, height - codeStatusH - ruleH,
-                        panel.right, height - codeStatusH, shapePaint,
+                        -width * 2f, height - codeStatusH - ruleH,
+                        width * 3f, height - codeStatusH, shapePaint,
                     )
                     plainPaint.typeface = Typeface.MONOSPACE
                     plainPaint.isFakeBoldText = false
@@ -1036,10 +1048,6 @@ internal class LyricVideoPainter(
                     )
                     plainPaint.textAlign = Paint.Align.LEFT
                     plainPaint.typeface = face
-                    shapePaint.style = Paint.Style.STROKE
-                    shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
-                    shapePaint.color = 0xFF30363D.toInt()
-                    canvas.drawRect(panel, shapePaint)
                     shapePaint.style = Paint.Style.FILL
                 }
             }
@@ -1064,14 +1072,29 @@ internal class LyricVideoPainter(
                     // export keeps the full layer.
                     val bitmap = codeNeighboursLayer
                         ?: Bitmap.createBitmap(
-                            if (preview) width else width * 2,
-                            if (preview) (height + 1) / 2 else height,
+                            if (preview) {
+                                (width * 2 * CODE_PREVIEW_NEIGHBOUR_SCALE)
+                                    .roundToInt().coerceAtLeast(1)
+                            } else {
+                                width * 2
+                            },
+                            if (preview) {
+                                (height * CODE_PREVIEW_NEIGHBOUR_SCALE)
+                                    .roundToInt().coerceAtLeast(1)
+                            } else {
+                                height
+                            },
                             Bitmap.Config.ARGB_8888,
                         ).also { codeNeighboursLayer = it }
                     val target = Canvas(bitmap)
                     target.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                     target.save()
-                    if (preview) target.scale(0.5f, 0.5f)
+                    if (preview) {
+                        target.scale(
+                            CODE_PREVIEW_NEIGHBOUR_SCALE,
+                            CODE_PREVIEW_NEIGHBOUR_SCALE,
+                        )
+                    }
                     target.clipRect(
                         panel.left + 2f, codeAreaTop,
                         width * 2f, codeAreaBottom,
@@ -1201,8 +1224,8 @@ internal class LyricVideoPainter(
                     // inside it: the camera can never push code over
                     // the status bar.
                     canvas.clipRect(
-                        panel.left + 2f, codeAreaTop,
-                        panel.right - 2f, codeAreaBottom,
+                        -width * 2f, codeAreaTop,
+                        width * 3f, codeAreaBottom,
                     )
                     canvas.concat(
                         codeCameraMatrix(active, activeTop, activeH, positionMs),
@@ -1212,7 +1235,8 @@ internal class LyricVideoPainter(
                     codeNeighboursLayer?.let {
                         if (preview) {
                             canvas.save()
-                            canvas.scale(2f, 2f)
+                            val inverse = 1f / CODE_PREVIEW_NEIGHBOUR_SCALE
+                            canvas.scale(inverse, inverse)
                             canvas.drawBitmap(it, 0f, 0f, bitmapPaint)
                             canvas.restore()
                         } else {
@@ -1223,11 +1247,15 @@ internal class LyricVideoPainter(
                     // flipped and softened, fading into the panel.
                     val flipY = lyricRowTop + lyricRowH + codeSize * 0.16f
                     val reflectBottom = min(codeAreaBottom, flipY + lyricRowH * 0.5f)
-                    if (reflectBottom > flipY + codeSize * 0.2f) {
+                    // The reflection is a faint alpha-0.13 echo; in
+                    // the preview it cost a second full active-line
+                    // draw every frame, so the preview skips it and
+                    // the export keeps it.
+                    if (!preview && reflectBottom > flipY + codeSize * 0.2f) {
                         canvas.save()
                         canvas.clipRect(
-                            panel.left + 2f, flipY,
-                            panel.right - 2f, reflectBottom,
+                            -width * 2f, flipY,
+                            width * 3f, reflectBottom,
                         )
                         canvas.translate(0f, 2f * flipY)
                         canvas.scale(1f, -1f)
@@ -1257,8 +1285,8 @@ internal class LyricVideoPainter(
                                 0xFF0B0F16.toInt(), 60 + strip * 65,
                             )
                             canvas.drawRect(
-                                panel.left + 2f, stripTop,
-                                panel.right - 2f, stripBottom, shapePaint,
+                                -width * 2f, stripTop,
+                                width * 3f, stripBottom, shapePaint,
                             )
                         }
                     }
@@ -1468,7 +1496,6 @@ internal class LyricVideoPainter(
         val flexDriftFreq = 2.6f + flexHash(5) * 3.4f
         val flexPhase = flexHash(6) * 6.2831855f
         val scale = when (camera) {
-            LyricCodeCamera.STILL -> 1f
             LyricCodeCamera.HORIZONTAL -> 1f + 0.48f * progress
             LyricCodeCamera.ZOOM_CARET -> 1f + 0.78f * eased
             LyricCodeCamera.CINEMATIC -> 1f + 0.22f * eased
@@ -1530,16 +1557,11 @@ internal class LyricVideoPainter(
         } else {
             0.62f
         }
-        val panX = if (camera == LyricCodeCamera.STILL) {
-            0f
-        } else {
-            minOf(0f, width * caretHold - caretX * scale) + driftX
-        }
+        val panX = minOf(0f, width * caretHold - caretX * scale) + driftX
         // The sung line drifts gently up the frame as it is typed,
         // the file scrolling under the camera, with the diagonal's
         // vertical half breathing against the horizontal.
         val panY = when (camera) {
-            LyricCodeCamera.STILL -> 0f
             LyricCodeCamera.HORIZONTAL -> -progress * codeSize * 0.55f
             LyricCodeCamera.ZOOM_CARET -> -eased * codeSize * 0.45f
             LyricCodeCamera.CINEMATIC -> -eased * codeSize * 0.40f +
@@ -2443,7 +2465,13 @@ internal class LyricVideoPainter(
         // out in the picked face would spill past the editor's edge.
         if (mono) wordPaint.typeface = Typeface.MONOSPACE
         wordPaint.textSize = size
-        val space = wordPaint.measureText(" ") * spaceScale
+        // One natural space, measured between letters: a bare " "
+        // measure in a display face can carry side bearings that
+        // stack with the words' own and read as a double space
+        // between every word of the motion styles.
+        val space = (wordPaint.measureText("x x") -
+            wordPaint.measureText("xx")).coerceAtLeast(size * 0.18f) *
+            spaceScale
         val rows = mutableListOf<Row>()
         var current = mutableListOf<Int>()
         var offsets = mutableListOf<Float>()
@@ -3675,6 +3703,14 @@ internal class LyricVideoPainter(
         /** The breath between code statements, in code sizes. */
         const val CODE_LINE_GAP = 0.42f
         const val CODE_SPACE_SCALE = 1.55f
+
+        /**
+         * The preview neighbours layer's render scale: dim depth of
+         * field behind the sung line, warped in software every
+         * frame, so it renders well under half resolution and the
+         * downscale itself is its blur. The export renders it full.
+         */
+        const val CODE_PREVIEW_NEIGHBOUR_SCALE = 0.35f
 
         /** The lily mark's own aspect: ic_lily_white is 512x440. */
         const val FOOTER_LOGO_ASPECT = 512f / 440f

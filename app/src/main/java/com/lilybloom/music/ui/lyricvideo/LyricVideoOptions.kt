@@ -78,9 +78,6 @@ enum class LyricCodeCamera {
     /** The final34 shot: horizontal follow, straight push-in. */
     HORIZONTAL,
 
-    /** No camera at all: the full screen stands still. */
-    STILL,
-
     /** A deeper push-in holding the caret near the centre. */
     ZOOM_CARET,
 
@@ -1435,10 +1432,10 @@ internal fun lyricVideoTimeline(
 }
 
 /** The code screen's opening lean, before the slider is touched. */
-internal const val DEFAULT_CODE_TILT_PERCENT = 55
+internal const val DEFAULT_CODE_TILT_PERCENT = 0
 
 /** The code screen's opening depth, before the slider is touched. */
-internal const val DEFAULT_CODE_DEPTH_PERCENT = 55
+internal const val DEFAULT_CODE_DEPTH_PERCENT = 0
 
 /**
  * The lean a percent means, in degrees of screen rotation. The ends of

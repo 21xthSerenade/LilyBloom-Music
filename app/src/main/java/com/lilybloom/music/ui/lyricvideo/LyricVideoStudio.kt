@@ -221,12 +221,15 @@ internal fun LyricVideoStudio(
                 font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
                 importedFontPath = ImportedFonts.refreshSelected(context),
                 watermarkPosition = WatermarkPreference.read(context),
-                // The shared motion choice and the code screen's lean
-                // and depth, as the player and the last studio visit
-                // left them.
-                motionStyle = AppSettings.lyricMotionStyle.value,
-                codeTiltPercent = AppSettings.lyricCodeTiltPercent.value,
-                codeDepthPercent = AppSettings.lyricCodeDepthPercent.value,
+                // Every visit starts clean: the Default lyric style
+                // and every studio slider at 0%, never carried over
+                // from the player, the floating lyrics or the last
+                // visit. The choices made here stay in this studio
+                // and are not written back to the shared settings.
+                motionStyle = LyricMotionStyle.KaraokeSweep,
+                codeTiltPercent = 0,
+                codeDepthPercent = 0,
+                effectIntensity = 1f,
                 codeCamera = AppSettings.lyricCodeCamera.value,
             ),
         )
@@ -648,7 +651,6 @@ internal fun LyricVideoStudio(
                             },
                             onCommit = {
                                 options = options.copy(codeTiltPercent = it)
-                                AppSettings.setLyricCodeTiltPercent(it)
                                 saved = false
                             },
                         )
@@ -661,7 +663,6 @@ internal fun LyricVideoStudio(
                             },
                             onCommit = {
                                 options = options.copy(codeDepthPercent = it)
-                                AppSettings.setLyricCodeDepthPercent(it)
                                 saved = false
                             },
                         )
@@ -704,9 +705,6 @@ internal fun LyricVideoStudio(
                             LyricCodeCamera.HORIZONTAL to stringResource(
                                 R.string.lyric_video_code_camera_horizontal,
                             ),
-                            LyricCodeCamera.STILL to stringResource(
-                                R.string.lyric_video_code_camera_still,
-                            ),
                             LyricCodeCamera.ZOOM_CARET to stringResource(
                                 R.string.lyric_video_code_camera_zoom,
                             ),
@@ -746,23 +744,24 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
-                    // The shared motion style, under that dropdown and
-                    // for every staging: how the sung line travels,
-                    // the same choice the player stages. Picking one
-                    // here writes the shared setting, so the player,
-                    // the floating lyrics and this video agree. The
-                    // Efek tab keeps its own copy of this dropdown;
-                    // both write the one setting.
-                    SectionLabel(stringResource(R.string.lyric_motion_style))
-                    MotionStyleDropdown(
-                        selected = options.motionStyle,
-                        onSelect = { picked ->
-                            haptics.play(Haptic.Tap)
-                            options = options.copy(motionStyle = picked)
-                            AppSettings.setLyricMotionStyle(picked)
-                            saved = false
-                        },
-                    )
+                    // The lyric motion style, under that dropdown:
+                    // how the sung line travels in this video. The
+                    // Code staging has no such choice — its typed
+                    // syntax is the staging — so the dropdown stands
+                    // only for the other stagings, and picking one
+                    // here never rewrites the player's or the
+                    // floating lyrics' shared setting.
+                    if (options.style != LyricVideoStyle.CODE_EDITOR) {
+                        SectionLabel(stringResource(R.string.lyric_motion_style))
+                        MotionStyleDropdown(
+                            selected = options.motionStyle,
+                            onSelect = { picked ->
+                                haptics.play(Haptic.Tap)
+                                options = options.copy(motionStyle = picked)
+                                saved = false
+                            },
+                        )
+                    }
                     SectionLabel(stringResource(R.string.lyric_video_font))
                     FontPickerRow(
                         options = options,
@@ -857,20 +856,6 @@ internal fun LyricVideoStudio(
                 }
 
                 LyricVideoTab.EFFECTS -> {
-                    // The shared motion style first: how the sung line
-                    // travels, the same choice the player stages. Picking
-                    // one here writes the shared setting, so the player
-                    // and the floating lyrics follow the video.
-                    SectionLabel(stringResource(R.string.lyric_motion_style))
-                    MotionStyleDropdown(
-                        selected = options.motionStyle,
-                        onSelect = { picked ->
-                            haptics.play(Haptic.Tap)
-                            options = options.copy(motionStyle = picked)
-                            AppSettings.setLyricMotionStyle(picked)
-                            saved = false
-                        },
-                    )
                     SectionLabel(stringResource(R.string.lyric_video_effect))
                     val fxChoices = effectChoices()
                     StylePickerRow(
