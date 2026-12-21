@@ -1548,8 +1548,12 @@ internal class DynamicIslandEngine(
         } else {
             ((screenWidthPx() - widthPx) / 2).coerceAtLeast(0)
         }
-        val capsuleTop = auto.topPx + dp(settings.calibrationOffsetYDp) +
-            dp(settings.mini.offsetYDp)
+        val topFloor = islandTopFloorPx(settings)
+        val capsuleTop = maxOf(
+            auto.topPx + dp(settings.calibrationOffsetYDp) +
+                dp(settings.mini.offsetYDp),
+            topFloor,
+        )
         val top = if (bottom) {
             // The draw window is anchored to the bottom for this legacy
             // position, so the island rests at its lower edge.
@@ -1557,9 +1561,14 @@ internal class DynamicIslandEngine(
         } else {
             // The card grows down from the capsule's own line, settling a
             // touch below the screen's top edge as it reaches full width.
+            // The floor holds at both ends of the morph, so no frame of
+            // it slides back under the status bar on the plain overlay.
             lerp(
                 capsuleTop,
-                maxOf(capsuleTop, dp(6f)) + dp(settings.expanded.offsetYDp),
+                maxOf(
+                    maxOf(capsuleTop, dp(6f)) + dp(settings.expanded.offsetYDp),
+                    topFloor,
+                ),
                 p,
             )
         }.coerceAtLeast(0)
@@ -1801,11 +1810,32 @@ internal class DynamicIslandEngine(
     // ---- Windows ----------------------------------------------------------
 
     /**
+     * The highest top the island may rest at, in screen px. The
+     * accessibility overlay may rest exactly on the status bar's line,
+     * wrapping the camera, and takes its touches there. The plain
+     * application overlay sits below the status bar window, so a pill
+     * drawn on that line shows through the transparent bar but every
+     * touch on it lands on the shade instead of the touch window: the
+     * island looks alive and cannot be touched at all. On that path the
+     * whole island therefore seats just below the status bar, draw and
+     * touch windows together, where its gestures reach it. The legacy
+     * bottom position never meets the status bar and keeps its place.
+     */
+    private fun islandTopFloorPx(settings: DynamicIslandSettings): Int =
+        if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
+            settings.position != DynamicIslandPosition.BOTTOM_CENTER
+        ) {
+            autoGeometry().statusBarHeightPx + dp(4f)
+        } else {
+            0
+        }
+
+    /**
      * Fixed height of the draw window: tall enough for the open card at its
      * calibrated resting place, and never changed while the island morphs.
      */
     private fun drawWindowHeightPx(settings: DynamicIslandSettings): Int =
-        autoGeometry().topPx +
+        maxOf(autoGeometry().topPx, islandTopFloorPx(settings)) +
             dp(settings.calibrationOffsetYDp.coerceAtLeast(0f)) +
             dp(settings.mini.offsetYDp.coerceAtLeast(0f)) +
             dp(settings.expanded.offsetYDp.coerceAtLeast(0f)) +
