@@ -2460,4 +2460,5 @@
     <string name="lyric_motion_code_editor">ตัวแก้ไขโค้ด</string>
     <string name="lyric_video_style_code">โค้ด</string>
     <string name="lyric_video_code_tilt">ความเอียงของหน้าจอโค้ด</string>
+    <string name="lyric_video_code_depth">โค้ด 3D</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -10,6 +12,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.ui.player.EDGE_FADE_IN_MS
+import com.lilybloom.music.ui.player.EDGE_FADE_OUT_MS
 import com.lilybloom.music.ui.player.ShareTimeline
 import com.lilybloom.music.ui.player.lyricSongAudioFor
 import kotlinx.coroutines.currentCoroutineContext
@@ -42,7 +46,29 @@ internal class LyricVideoAudio(private val context: Context) {
 
     /** Output milliseconds before each segment, for the frame clock. */
     private var segmentStartsMs = LongArray(0)
+
+    /** The whole segment's length in output milliseconds, fades included. */
+    private var totalMs = 0L
     private var ready = false
+
+    /**
+     * The edge fades, as a volume ramp read off the player's own
+     * position — the same ramps the exporter bakes in, so the preview
+     * sounds like the file. Polled while playing rather than timed,
+     * so buffering holds the ramp with the audio instead of spending
+     * it in silence, and every stop, pause and seek settles the volume
+     * for where the segment actually stands.
+     */
+    private val fadeHandler = Handler(Looper.getMainLooper())
+    private val fadeTick = object : Runnable {
+        override fun run() {
+            if (!isReady) return
+            applyFadeGain()
+            if (player.isPlaying || player.playWhenReady) {
+                fadeHandler.postDelayed(this, FADE_POLL_MS)
+            }
+        }
+    }
 
     private val playerDelegate = lazy {
         ExoPlayer.Builder(context.applicationContext).build().apply {
@@ -56,11 +82,17 @@ internal class LyricVideoAudio(private val context: Context) {
             repeatMode = Player.REPEAT_MODE_OFF
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_ENDED) onEnded?.invoke()
+                    if (playbackState == Player.STATE_ENDED) {
+                        fadeHandler.removeCallbacks(fadeTick)
+                        volume = 1f
+                        onEnded?.invoke()
+                    }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     ready = false
+                    fadeHandler.removeCallbacks(fadeTick)
+                    volume = 1f
                     onUnavailable?.invoke()
                 }
             })
@@ -84,6 +116,7 @@ internal class LyricVideoAudio(private val context: Context) {
         val source = lyricSongAudioFor(song)
         if (source == null || timeline.segments.isEmpty()) {
             ready = false
+            fadeHandler.removeCallbacks(fadeTick)
             return false
         }
         // A newer timeline may have replaced this load while the source
@@ -114,11 +147,20 @@ internal class LyricVideoAudio(private val context: Context) {
             segmentStartsMs[index] = before
             before += (end - start).coerceAtLeast(0L)
         }
+        totalMs = before
         player.setMediaSources(sources)
         seekToOutput(fromOutputMs)
         player.prepare()
         ready = true
-        if (play) player.play() else player.pause()
+        // Off the requested start, not the not-yet-landed seek.
+        player.volume = fadeGainAt(fromOutputMs)
+        if (play) {
+            player.play()
+            startFadePoll()
+        } else {
+            player.pause()
+            fadeHandler.removeCallbacks(fadeTick)
+        }
         return true
     }
 
@@ -135,27 +177,72 @@ internal class LyricVideoAudio(private val context: Context) {
         get() = playerDelegate.isInitialized() && player.isPlaying
 
     fun play() {
-        if (isReady) player.play()
+        if (isReady) {
+            applyFadeGain()
+            player.play()
+            startFadePoll()
+        }
     }
 
     fun pause() {
-        if (playerDelegate.isInitialized()) runCatching { player.pause() }
+        fadeHandler.removeCallbacks(fadeTick)
+        if (playerDelegate.isInitialized()) runCatching {
+            player.pause()
+            // Settled for the paused position, so resuming mid-segment
+            // is full level and resuming at an edge still ramps.
+            if (isReady) applyFadeGain() else player.volume = 1f
+        }
+    }
+
+    private fun startFadePoll() {
+        fadeHandler.removeCallbacks(fadeTick)
+        fadeHandler.post(fadeTick)
+    }
+
+    /** The volume the segment's current position calls for. */
+    private fun applyFadeGain() {
+        if (!playerDelegate.isInitialized() || totalMs <= 0L) return
+        player.volume = fadeGainAt(outputPositionMs())
+    }
+
+    /** Edge-fade gain at [positionMs] into the segment. */
+    private fun fadeGainAt(positionMs: Long): Float {
+        if (totalMs <= 0L) return 1f
+        val position = positionMs.coerceIn(0L, totalMs)
+        // A very short segment fades over a share of itself rather
+        // than never reaching full level.
+        val fadeIn = minOf(EDGE_FADE_IN_MS, totalMs / 4).coerceAtLeast(1L)
+        val fadeOut = minOf(EDGE_FADE_OUT_MS, totalMs / 2).coerceAtLeast(1L)
+        var gain = 1f
+        if (position < fadeIn) gain = minOf(gain, position.toFloat() / fadeIn)
+        val remaining = totalMs - position
+        if (remaining < fadeOut) gain = minOf(gain, remaining.toFloat() / fadeOut)
+        return gain.coerceIn(0f, 1f)
     }
 
     /** Seek to [outputMs] into the video, across segment boundaries. */
     fun seekToOutput(outputMs: Long) {
         if (!playerDelegate.isInitialized() || segments.isEmpty()) return
         var left = outputMs.coerceAtLeast(0L)
+        var landed = false
         segments.forEachIndexed { index, (start, end) ->
             val length = (end - start).coerceAtLeast(1L)
-            if (left < length) {
+            if (!landed && left < length) {
                 player.seekTo(index, left)
-                return
+                landed = true
             }
             left -= length
         }
-        player.seekTo(segments.lastIndex, (segments.last().second - segments.last().first - 1L)
-            .coerceAtLeast(0L))
+        if (!landed) {
+            player.seekTo(segments.lastIndex, (segments.last().second - segments.last().first - 1L)
+                .coerceAtLeast(0L))
+        }
+        // The volume for where the seek lands, settled now rather than
+        // at the next poll: a seek back to the start ramps in again,
+        // a seek to the middle is full level at once. The player's
+        // reported position still names the old spot until the seek
+        // lands, so the gain is read off the target.
+        if (totalMs > 0L) player.volume = fadeGainAt(outputMs)
     }
 
     /** Where the segment has reached, in output milliseconds. */
@@ -164,26 +251,36 @@ internal class LyricVideoAudio(private val context: Context) {
         // Asked every frame by the preview clock: a table lookup, not
         // a walk over the segments building a sublist each time.
         val index = player.currentMediaItemIndex.coerceIn(0, segments.lastIndex)
-        return segmentStartsMs[index] + player.currentPosition.coerceAtLeast(0L)
+        val segmentLength = (segments[index].second - segments[index].first)
+            .coerceAtLeast(0L)
+        return segmentStartsMs[index] +
+            player.currentPosition.coerceIn(0L, segmentLength)
     }
 
     fun stop() {
         ready = false
         segments = emptyList()
         segmentStartsMs = LongArray(0)
+        totalMs = 0L
+        fadeHandler.removeCallbacks(fadeTick)
         if (playerDelegate.isInitialized()) {
             runCatching {
                 player.pause()
                 player.stop()
                 player.clearMediaItems()
+                player.volume = 1f
             }
         }
     }
 
     fun release() {
         ready = false
+        fadeHandler.removeCallbacks(fadeTick)
         if (playerDelegate.isInitialized()) {
             runCatching { player.release() }
         }
     }
 }
+
+/** How often the edge-fade ramp re-reads the player's position. */
+private const val FADE_POLL_MS = 40L

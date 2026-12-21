@@ -2394,4 +2394,5 @@
     <string name="lyric_motion_code_editor">Trình chỉnh sửa mã</string>
     <string name="lyric_video_style_code">Mã</string>
     <string name="lyric_video_code_tilt">Độ nghiêng màn hình mã</string>
+    <string name="lyric_video_code_depth">Mã 3D</string>
 </resources>

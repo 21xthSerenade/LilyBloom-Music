@@ -37,12 +37,15 @@ internal enum class LyricVideoStyle {
     CARD,
 
     /**
-     * A code editor filling the frame below the header: each lyric line
-     * written as real syntax in [LyricVideoOptions.codeLanguage], typed
-     * in monospace with syntax colours and a caret, line numbers down
-     * the side, the whole editor screen leaning at
-     * [LyricVideoOptions.codeTiltPercent]. The sleeve, title, artist,
-     * progress and watermark stay upright; only the code screen leans.
+     * A code editor filling the whole frame below an upright glass
+     * header pill: each lyric line written as real syntax in
+     * [LyricVideoOptions.codeLanguage], typed in monospace with syntax
+     * colours and a caret, line numbers down the side, the editor
+     * screen staged in depth at [LyricVideoOptions.codeDepthPercent]
+     * and leaning at [LyricVideoOptions.codeTiltPercent] while a
+     * gentle camera follows the caret. The sleeve, title, artist,
+     * timer, progress and watermark stay upright in the pill and over
+     * the panel; only the code screen is staged.
      */
     CODE_EDITOR,
 }
@@ -93,29 +96,52 @@ private fun seg(
 ): CodeSegment = CodeSegment(text, kind, spaceBefore)
 
 /**
- * Which statement shape line [lineIndex] takes. Four shapes cycle, so
- * the file reads as written code (a declaration, a call, a typed
- * declaration, a function) rather than one template stamped down the
- * screen. Prefix and suffix read the same index, so they always agree.
+ * Which statement shape line [lineIndex] takes. Six shapes cycle, so
+ * the file reads as written code (a declaration, an awaited call, a
+ * typed declaration, a function, a condition, an export or match)
+ * rather than one template stamped down the screen. Prefix, suffix
+ * and indent read the same index, so they always agree.
  */
-private fun codeTemplate(lineIndex: Int): Int = ((lineIndex % 4) + 4) % 4
+private fun codeTemplate(lineIndex: Int): Int = ((lineIndex % 6) + 6) % 6
 
 /** The numbered name line [lineIndex] declares: line01, lyric02, verse03. */
 private fun codeName(prefix: String, lineIndex: Int): String =
     prefix + (lineIndex + 1).toString().padStart(2, '0')
 
 /**
+ * How many indent levels line [lineIndex] stands in: the call inside
+ * a block, the keyframe's inner rule and the match arm sit one level
+ * in, the rest stand at the file's edge, the way written code does.
+ */
+internal fun codeIndentLevel(
+    language: LyricCodeLanguage,
+    lineIndex: Int,
+): Int = when (language) {
+    LyricCodeLanguage.JAVASCRIPT -> if (codeTemplate(lineIndex) == 1) 1 else 0
+    LyricCodeLanguage.PYTHON -> if (codeTemplate(lineIndex) == 1) 1 else 0
+    LyricCodeLanguage.CSS -> if (codeTemplate(lineIndex) == 3) 1 else 0
+    LyricCodeLanguage.RUST ->
+        if (codeTemplate(lineIndex) == 1 || codeTemplate(lineIndex) == 4) 1 else 0
+}
+
+/**
  * The syntax standing before the lyric words of line [lineIndex] in
  * [language], ending where the opening quote of the lyric string
- * begins. Examples, lyric aside:
- * JavaScript `const line01 = "`, `sing("`, `let lyric03 = "`,
- * `function verse04() { return "`;
+ * begins. Operators and assignments breathe (`const line01 = "..."`,
+ * `if (line05 === "...")`); calls close up (`sing("...")`). Examples,
+ * lyric aside:
+ * JavaScript `const line01 = "`, `await emit("`, `let lyric03 = "`,
+ * `function verse04() { return "`, `if (line05 === "`,
+ * `export const verse06 = () => "`;
  * Python `line01 = "`, `sing("`, `lyric_03: str = "`,
- * `def verse04(): return "`;
+ * `async def verse04(): return "`, `print(f"`, `if line06 == "`;
  * CSS `.line-01 { content: "`, `.lyric-02::after { content: "`,
- * `#verse-03 { --lyric: "`, `.line-04 { content: "`;
- * Rust `let line01 = "`, `sing!("`, `let lyric03: &str = "`,
- * `fn verse04() -> &'static str { "`.
+ * `#verse-03 { --lyric: "`, `@keyframes verse04 { 50% { content: "`,
+ * `.line-05 { content: var(--lyric, "`,
+ * `.lyric-06::before { content: "`;
+ * Rust `let line01 = "`, `emit!("`, `let mut lyric03: &str = "`,
+ * `fn verse04() -> &'static str { "`, `match verse05 { _ => "`,
+ * `const VERSE06: &str = "`.
  */
 internal fun codePrefix(
     language: LyricCodeLanguage,
@@ -125,6 +151,8 @@ internal fun codePrefix(
     val variable = CodeTokenKind.VARIABLE
     val function = CodeTokenKind.FUNCTION
     val punct = CodeTokenKind.PUNCTUATION
+    val property = CodeTokenKind.PROPERTY
+    val selector = CodeTokenKind.SELECTOR
     return when (language) {
         LyricCodeLanguage.JAVASCRIPT -> when (codeTemplate(lineIndex)) {
             0 -> listOf(
@@ -133,7 +161,8 @@ internal fun codePrefix(
                 seg("=", punct),
             )
             1 -> listOf(
-                seg("sing", function, spaceBefore = false),
+                seg("await", kw, spaceBefore = false),
+                seg("emit", function),
                 seg("(", punct, spaceBefore = false),
             )
             2 -> listOf(
@@ -141,12 +170,26 @@ internal fun codePrefix(
                 seg(codeName("lyric", lineIndex), variable),
                 seg("=", punct),
             )
-            else -> listOf(
+            3 -> listOf(
                 seg("function", kw, spaceBefore = false),
                 seg(codeName("verse", lineIndex), function),
                 seg("()", punct, spaceBefore = false),
                 seg("{", punct),
                 seg("return", kw),
+            )
+            4 -> listOf(
+                seg("if", kw, spaceBefore = false),
+                seg("(", punct),
+                seg(codeName("line", lineIndex), variable, spaceBefore = false),
+                seg("===", punct),
+            )
+            else -> listOf(
+                seg("export", kw, spaceBefore = false),
+                seg("const", kw),
+                seg(codeName("verse", lineIndex), variable),
+                seg("=", punct),
+                seg("()", punct),
+                seg("=>", punct),
             )
         }
         LyricCodeLanguage.PYTHON -> when (codeTemplate(lineIndex)) {
@@ -164,40 +207,76 @@ internal fun codePrefix(
                 seg("str", CodeTokenKind.TYPE),
                 seg("=", punct),
             )
-            else -> listOf(
-                seg("def", kw, spaceBefore = false),
+            3 -> listOf(
+                seg("async", kw, spaceBefore = false),
+                seg("def", kw),
                 seg(codeName("verse", lineIndex), function),
                 seg("():", punct, spaceBefore = false),
                 seg("return", kw),
             )
+            4 -> listOf(
+                seg("print", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+                // The f of the f-string; the lyric's own opening
+                // quote lands straight after it.
+                seg("f", kw, spaceBefore = false),
+            )
+            else -> listOf(
+                seg("if", kw, spaceBefore = false),
+                seg(codeName("line", lineIndex), variable),
+                seg("==", punct),
+            )
         }
         LyricCodeLanguage.CSS -> when (codeTemplate(lineIndex)) {
             0 -> listOf(
-                seg(codeName(".line-", lineIndex), CodeTokenKind.SELECTOR, spaceBefore = false),
+                seg(codeName(".line-", lineIndex), selector, spaceBefore = false),
                 seg("{", punct),
-                seg("content", CodeTokenKind.PROPERTY),
+                seg("content", property),
                 seg(":", punct, spaceBefore = false),
             )
             1 -> listOf(
                 seg(
                     codeName(".lyric-", lineIndex) + "::after",
-                    CodeTokenKind.SELECTOR,
+                    selector,
                     spaceBefore = false,
                 ),
                 seg("{", punct),
-                seg("content", CodeTokenKind.PROPERTY),
+                seg("content", property),
                 seg(":", punct, spaceBefore = false),
             )
             2 -> listOf(
-                seg(codeName("#verse-", lineIndex), CodeTokenKind.SELECTOR, spaceBefore = false),
+                seg(codeName("#verse-", lineIndex), selector, spaceBefore = false),
                 seg("{", punct),
-                seg("--lyric", CodeTokenKind.PROPERTY),
+                seg("--lyric", property),
                 seg(":", punct, spaceBefore = false),
             )
-            else -> listOf(
-                seg(codeName(".line-", lineIndex), CodeTokenKind.SELECTOR, spaceBefore = false),
+            3 -> listOf(
+                seg("@keyframes", kw, spaceBefore = false),
+                seg(codeName("verse", lineIndex), function),
                 seg("{", punct),
-                seg("content", CodeTokenKind.PROPERTY),
+                seg("50%", CodeTokenKind.NUMBER),
+                seg("{", punct),
+                seg("content", property),
+                seg(":", punct, spaceBefore = false),
+            )
+            4 -> listOf(
+                seg(codeName(".line-", lineIndex), selector, spaceBefore = false),
+                seg("{", punct),
+                seg("content", property),
+                seg(":", punct, spaceBefore = false),
+                seg("var", function),
+                seg("(", punct, spaceBefore = false),
+                seg("--lyric", property, spaceBefore = false),
+                seg(",", punct, spaceBefore = false),
+            )
+            else -> listOf(
+                seg(
+                    codeName(".lyric-", lineIndex) + "::before",
+                    selector,
+                    spaceBefore = false,
+                ),
+                seg("{", punct),
+                seg("content", property),
                 seg(":", punct, spaceBefore = false),
             )
         }
@@ -208,17 +287,18 @@ internal fun codePrefix(
                 seg("=", punct),
             )
             1 -> listOf(
-                seg("sing", CodeTokenKind.MACRO, spaceBefore = false),
+                seg("emit", CodeTokenKind.MACRO, spaceBefore = false),
                 seg("!(", punct, spaceBefore = false),
             )
             2 -> listOf(
                 seg("let", kw, spaceBefore = false),
+                seg("mut", kw),
                 seg(codeName("lyric", lineIndex), variable),
                 seg(":", punct, spaceBefore = false),
                 seg("&str", CodeTokenKind.TYPE),
                 seg("=", punct),
             )
-            else -> listOf(
+            3 -> listOf(
                 seg("fn", kw, spaceBefore = false),
                 seg(codeName("verse", lineIndex), function),
                 seg("()", punct, spaceBefore = false),
@@ -227,14 +307,29 @@ internal fun codePrefix(
                 seg("str", CodeTokenKind.TYPE),
                 seg("{", punct),
             )
+            4 -> listOf(
+                seg("match", kw, spaceBefore = false),
+                seg(codeName("verse", lineIndex), variable),
+                seg("{", punct),
+                seg("_", variable),
+                seg("=>", punct),
+            )
+            else -> listOf(
+                seg("const", kw, spaceBefore = false),
+                seg(codeName("VERSE", lineIndex), variable),
+                seg(":", punct, spaceBefore = false),
+                seg("&str", CodeTokenKind.TYPE),
+                seg("=", punct),
+            )
         }
     }
 }
 
 /**
  * The syntax closing line [lineIndex] after its lyric string's closing
- * quote: `";`, `");`, `"; }`, a bare `"` in Python, `"; }` in CSS,
- * `" }` for a Rust function body, and so on per [codePrefix]'s shape.
+ * quote, per [codePrefix]'s shape: `";`, `");`, `"; }`, `") { play(); }`
+ * for the JavaScript condition, a bare `"` in Python, `": sing()` for
+ * its condition, `"; } }` closing a keyframe, `",` closing a match arm.
  */
 internal fun codeSuffix(
     language: LyricCodeLanguage,
@@ -245,14 +340,36 @@ internal fun codeSuffix(
         LyricCodeLanguage.JAVASCRIPT -> when (codeTemplate(lineIndex)) {
             1 -> listOf(seg(");", punct, spaceBefore = false))
             3 -> listOf(seg(";", punct, spaceBefore = false), seg("}", punct))
+            4 -> listOf(
+                seg(")", punct, spaceBefore = false),
+                seg("{", punct),
+                seg("play", CodeTokenKind.FUNCTION),
+                seg("();", punct, spaceBefore = false),
+                seg("}", punct),
+            )
             else -> listOf(seg(";", punct, spaceBefore = false))
         }
         LyricCodeLanguage.PYTHON -> when (codeTemplate(lineIndex)) {
-            1 -> listOf(seg(")", punct, spaceBefore = false))
+            1, 4 -> listOf(seg(")", punct, spaceBefore = false))
+            5 -> listOf(
+                seg(":", punct, spaceBefore = false),
+                seg("sing", CodeTokenKind.FUNCTION),
+                seg("()", punct, spaceBefore = false),
+            )
             else -> emptyList()
         }
         LyricCodeLanguage.CSS -> when (codeTemplate(lineIndex)) {
             3 -> listOf(
+                seg(";", punct, spaceBefore = false),
+                seg("}", punct),
+                seg("}", punct),
+            )
+            4 -> listOf(
+                seg(")", punct, spaceBefore = false),
+                seg(";", punct, spaceBefore = false),
+                seg("}", punct),
+            )
+            5 -> listOf(
                 seg(";", punct, spaceBefore = false),
                 seg("opacity", CodeTokenKind.PROPERTY),
                 seg(":", punct, spaceBefore = false),
@@ -265,6 +382,7 @@ internal fun codeSuffix(
         LyricCodeLanguage.RUST -> when (codeTemplate(lineIndex)) {
             1 -> listOf(seg(");", punct, spaceBefore = false))
             3 -> listOf(seg("}", punct))
+            4 -> listOf(seg(",", punct, spaceBefore = false), seg("}", punct))
             else -> listOf(seg(";", punct, spaceBefore = false))
         }
     }
@@ -607,6 +725,16 @@ internal data class LyricVideoOptions(
     val codeTiltPercent: Int = DEFAULT_CODE_TILT_PERCENT,
 
     /**
+     * How strongly the code editor screen is staged in depth, as a
+     * signed percent: 0 flat, the ends at full perspective either way
+     * (negative mirrors it), opening at the persisted depth. It
+     * composes with [codeTiltPercent]'s lean; both at 0 stand the
+     * full-frame editor exactly upright and flat. Only the code
+     * screen is staged; the header pill and watermark never move.
+     */
+    val codeDepthPercent: Int = DEFAULT_CODE_DEPTH_PERCENT,
+
+    /**
      * The language the code editor staging writes its syntax in. It
      * rides the options like every other look choice, so picking
      * another language rebuilds the preview painter (its wrapped code
@@ -811,6 +939,9 @@ internal fun lyricVideoTimeline(
 
 /** The code screen's opening lean, before the slider is touched. */
 internal const val DEFAULT_CODE_TILT_PERCENT = 55
+
+/** The code screen's opening depth, before the slider is touched. */
+internal const val DEFAULT_CODE_DEPTH_PERCENT = 55
 
 /**
  * The lean a percent means, in degrees of screen rotation. The ends of

@@ -2460,4 +2460,5 @@
     <string name="lyric_motion_code_editor">Editor de código</string>
     <string name="lyric_video_style_code">Código</string>
     <string name="lyric_video_code_tilt">Inclinación de la pantalla de código</string>
+    <string name="lyric_video_code_depth">Código 3D</string>
 </resources>

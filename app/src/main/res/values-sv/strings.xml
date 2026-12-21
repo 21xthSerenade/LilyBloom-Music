@@ -2348,4 +2348,5 @@
     <string name="lyric_motion_code_editor">Kodredigerare</string>
     <string name="lyric_video_style_code">Kod</string>
     <string name="lyric_video_code_tilt">Kodskärmens lutning</string>
+    <string name="lyric_video_code_depth">Kod 3D</string>
 </resources>

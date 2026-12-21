@@ -95,10 +95,9 @@ internal suspend fun loadLyricVideo(
     if (found.isEmpty()) return LyricVideoLoad.NoLyrics
 
     val synced = found.any { it.timeMs > 0L }
+    val bounds = lyricVideoLineBounds(found)
     val lines = found.mapIndexed { index, line ->
-        val start = line.timeMs.coerceAtLeast(0L)
-        val nextStart = found.getOrNull(index + 1)?.timeMs?.takeIf { it > start }
-        val end = minOf(nextStart ?: (start + FALLBACK_LINE_MS), start + MAX_LINE_MS)
+        val (start, end) = bounds[index]
         LyricsShareLine(
             text = line.text,
             subText = null,
@@ -235,3 +234,52 @@ internal suspend fun fetchLyricVideoLyrics(
 private const val PRESELECTED_LINES = 4
 private const val FALLBACK_LINE_MS = 5_000L
 private const val MAX_LINE_MS = 9_000L
+
+/**
+ * The longest a line's own stated end may hold it for. A held final
+ * note is real; a provider stamp minutes past the line is a glitch,
+ * and the video must not play silence chasing it.
+ */
+private const val MAX_SUNG_LINE_MS = 30_000L
+
+/**
+ * Each line's stretch of the track, start to end, for the timeline
+ * the preview and the export both cut from.
+ *
+ * The end used to be simply the next line's stamp, capped at
+ * [MAX_LINE_MS] — which cut the song whenever the vocal outlived
+ * that arithmetic: a background vocal answering past the next line's
+ * stamp, a last word whose own end stamp runs past it, a held note
+ * longer than the cap. Those are the cuts that came and went with
+ * the song ("kadang kepotong"). The line's own sung end — its stated
+ * end, its last word's end, its background vocal's end, whichever
+ * runs latest — now holds the stretch open past the next stamp and
+ * past the cap, and the timeline merges the overlap into one take.
+ * Where nothing states an end, the old rule stands: play through to
+ * the next line so a verse is continuous, but no more than
+ * [MAX_LINE_MS] of interlude rides along with a line picked alone.
+ * The start likewise takes the earliest stamp the line carries, so
+ * a first word timed before the line stamp is not beheaded.
+ */
+internal fun lyricVideoLineBounds(lines: List<LyricLine>): List<Pair<Long, Long>> =
+    lines.mapIndexed { index, line ->
+        val start = line.earliestMs().coerceAtLeast(0L)
+        val nextStart = lines.getOrNull(index + 1)?.earliestMs()?.takeIf { it > start }
+        val continuous = minOf(nextStart ?: (start + FALLBACK_LINE_MS), start + MAX_LINE_MS)
+        val sung = line.sungEndMs()?.coerceAtMost(start + MAX_SUNG_LINE_MS)
+        start to maxOf(continuous, sung ?: continuous).coerceAtLeast(start + 1L)
+    }
+
+/** The first moment anything on this line is sung, background included. */
+private fun LyricLine.earliestMs(): Long = minOf(
+    timeMs,
+    words.minOfOrNull { it.startMs } ?: timeMs,
+    background?.earliestMs() ?: timeMs,
+)
+
+/** The last moment anything on this line is sung, background included. */
+private fun LyricLine.sungEndMs(): Long? = listOfNotNull(
+    sungUntilMs,
+    words.maxOfOrNull { it.endMs },
+    background?.sungEndMs(),
+).maxOrNull()?.takeIf { it > timeMs }

@@ -2361,4 +2361,5 @@
     <string name="lyric_motion_code_editor">Code editor</string>
     <string name="lyric_video_style_code">Code</string>
     <string name="lyric_video_code_tilt">Code screen tilt</string>
+    <string name="lyric_video_code_depth">Code 3D</string>
 </resources>

@@ -2330,4 +2330,5 @@
     <string name="lyric_motion_code_editor">코드 편집기</string>
     <string name="lyric_video_style_code">코드</string>
     <string name="lyric_video_code_tilt">코드 화면 기울기</string>
+    <string name="lyric_video_code_depth">코드 3D</string>
 </resources>

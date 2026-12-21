@@ -2535,4 +2535,5 @@
     <string name="lyric_motion_code_editor">Edytor kodu</string>
     <string name="lyric_video_style_code">Kod</string>
     <string name="lyric_video_code_tilt">Nachylenie ekranu kodu</string>
+    <string name="lyric_video_code_depth">Kod 3D</string>
 </resources>

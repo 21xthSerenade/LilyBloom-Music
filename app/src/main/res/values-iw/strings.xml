@@ -2493,4 +2493,5 @@
     <string name="lyric_motion_code_editor">עורך קוד</string>
     <string name="lyric_video_style_code">קוד</string>
     <string name="lyric_video_code_tilt">הטיית מסך הקוד</string>
+    <string name="lyric_video_code_depth">קוד 3D</string>
 </resources>

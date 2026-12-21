@@ -221,47 +221,57 @@ internal object LyricVideoLyricsCache {
 
     private fun encodeLines(lines: List<LyricLine>): JSONObject {
         val array = JSONArray()
-        lines.forEach { line ->
-            val words = JSONArray()
-            line.words.forEach { word ->
-                words.put(
-                    JSONArray()
-                        .put(word.startMs)
-                        .put(word.endMs)
-                        .put(word.text),
-                )
-            }
-            array.put(
-                JSONObject()
-                    .put("t", line.timeMs)
-                    .put("x", line.text)
-                    .put("u", line.sungUntilMs ?: JSONObject.NULL)
-                    .put("w", words),
+        lines.forEach { line -> array.put(encodeLine(line)) }
+        return JSONObject().put("v", 2).put("lines", array)
+    }
+
+    private fun encodeLine(line: LyricLine): JSONObject {
+        val words = JSONArray()
+        line.words.forEach { word ->
+            words.put(
+                JSONArray()
+                    .put(word.startMs)
+                    .put(word.endMs)
+                    .put(word.text),
             )
         }
-        return JSONObject().put("v", 1).put("lines", array)
+        val encoded = JSONObject()
+            .put("t", line.timeMs)
+            .put("x", line.text)
+            .put("u", line.sungUntilMs ?: JSONObject.NULL)
+            .put("w", words)
+        // The background vocal rides along: it routinely sings past
+        // the next line's stamp, and dropping it here meant a
+        // reopened studio cut the song where the first visit had
+        // played it whole.
+        line.background?.let { encoded.put("b", encodeLine(it)) }
+        return encoded
     }
 
     private fun decodeLines(root: JSONObject): List<LyricLine> {
         val array = root.optJSONArray("lines") ?: return emptyList()
         return List(array.length()) { index ->
-            val line = array.getJSONObject(index)
-            val wordsArray = line.optJSONArray("w") ?: JSONArray()
-            val words = List(wordsArray.length()) { wordIndex ->
-                val word = wordsArray.getJSONArray(wordIndex)
-                LyricWord(
-                    startMs = word.optLong(0),
-                    endMs = word.optLong(1),
-                    text = word.optString(2),
-                )
-            }
-            LyricLine(
-                timeMs = line.optLong("t"),
-                text = line.optString("x"),
-                words = words,
-                sungUntilMs = if (line.isNull("u")) null else line.optLong("u"),
-            )
+            decodeLine(array.getJSONObject(index))
         }.filter { it.text.isNotBlank() }
+    }
+
+    private fun decodeLine(line: JSONObject): LyricLine {
+        val wordsArray = line.optJSONArray("w") ?: JSONArray()
+        val words = List(wordsArray.length()) { wordIndex ->
+            val word = wordsArray.getJSONArray(wordIndex)
+            LyricWord(
+                startMs = word.optLong(0),
+                endMs = word.optLong(1),
+                text = word.optString(2),
+            )
+        }
+        return LyricLine(
+            timeMs = line.optLong("t"),
+            text = line.optString("x"),
+            words = words,
+            sungUntilMs = if (line.isNull("u")) null else line.optLong("u"),
+            background = line.optJSONObject("b")?.let { decodeLine(it) },
+        )
     }
 
     private const val MEMORY_SONGS = 12

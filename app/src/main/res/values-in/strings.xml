@@ -2454,4 +2454,5 @@
     <string name="lyric_motion_code_editor">Editor kode</string>
     <string name="lyric_video_style_code">Kode</string>
     <string name="lyric_video_code_tilt">Kemiringan layar kode</string>
+    <string name="lyric_video_code_depth">Kode 3D</string>
 </resources>

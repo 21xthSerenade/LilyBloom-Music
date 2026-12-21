@@ -221,10 +221,12 @@ internal fun LyricVideoStudio(
                 font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
                 importedFontPath = ImportedFonts.refreshSelected(context),
                 watermarkPosition = WatermarkPreference.read(context),
-                // The shared motion choice and the code screen's lean,
-                // as the player and the last studio visit left them.
+                // The shared motion choice and the code screen's lean
+                // and depth, as the player and the last studio visit
+                // left them.
                 motionStyle = AppSettings.lyricMotionStyle.value,
                 codeTiltPercent = AppSettings.lyricCodeTiltPercent.value,
+                codeDepthPercent = AppSettings.lyricCodeDepthPercent.value,
             ),
         )
     }
@@ -270,9 +272,10 @@ internal fun LyricVideoStudio(
         options.copy(
             quality = LyricVideoQuality.P720,
             effectIntensity = 1f,
-            // The tilt slider rides the live painter like the effect
-            // slider, so dragging it never rebuilds the painter.
+            // The tilt and depth sliders ride the live painter like
+            // the effect slider, so dragging them never rebuilds it.
             codeTiltPercent = DEFAULT_CODE_TILT_PERCENT,
+            codeDepthPercent = DEFAULT_CODE_DEPTH_PERCENT,
             duration = LyricVideoDuration.AUTO,
             customDurationSeconds = 20,
             frameRate = LyricVideoFrameRate.FPS60,
@@ -281,6 +284,7 @@ internal fun LyricVideoStudio(
     val previewTick = remember(request) { mutableIntStateOf(0) }
     val effectIntensityNow by rememberUpdatedState(options.effectIntensity)
     val codeTiltNow by rememberUpdatedState(options.codeTiltPercent)
+    val codeDepthNow by rememberUpdatedState(options.codeDepthPercent)
     var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
@@ -307,6 +311,7 @@ internal fun LyricVideoStudio(
             ).also {
                 it.effectIntensity = effectIntensityNow
                 it.codeTiltPercent = codeTiltNow
+                it.codeDepthPercent = codeDepthNow
             }
             painterFailed = false
         } catch (cancelled: CancellationException) {
@@ -632,7 +637,8 @@ internal fun LyricVideoStudio(
                         },
                     )
                     if (options.style == LyricVideoStyle.CODE_EDITOR) {
-                        CodeTiltSliderRow(
+                        CodePercentSliderRow(
+                            label = stringResource(R.string.lyric_video_code_tilt),
                             value = options.codeTiltPercent,
                             onPreview = {
                                 painter?.codeTiltPercent = it
@@ -641,6 +647,19 @@ internal fun LyricVideoStudio(
                             onCommit = {
                                 options = options.copy(codeTiltPercent = it)
                                 AppSettings.setLyricCodeTiltPercent(it)
+                                saved = false
+                            },
+                        )
+                        CodePercentSliderRow(
+                            label = stringResource(R.string.lyric_video_code_depth),
+                            value = options.codeDepthPercent,
+                            onPreview = {
+                                painter?.codeDepthPercent = it
+                                previewTick.intValue++
+                            },
+                            onCommit = {
+                                options = options.copy(codeDepthPercent = it)
+                                AppSettings.setLyricCodeDepthPercent(it)
                                 saved = false
                             },
                         )
@@ -815,7 +834,8 @@ internal fun LyricVideoStudio(
                     if (options.motionStyle == LyricMotionStyle.CodeEditor ||
                         options.style == LyricVideoStyle.CODE_EDITOR
                     ) {
-                        CodeTiltSliderRow(
+                        CodePercentSliderRow(
+                            label = stringResource(R.string.lyric_video_code_tilt),
                             value = options.codeTiltPercent,
                             onPreview = {
                                 painter?.codeTiltPercent = it
@@ -824,6 +844,19 @@ internal fun LyricVideoStudio(
                             onCommit = {
                                 options = options.copy(codeTiltPercent = it)
                                 AppSettings.setLyricCodeTiltPercent(it)
+                                saved = false
+                            },
+                        )
+                        CodePercentSliderRow(
+                            label = stringResource(R.string.lyric_video_code_depth),
+                            value = options.codeDepthPercent,
+                            onPreview = {
+                                painter?.codeDepthPercent = it
+                                previewTick.intValue++
+                            },
+                            onCommit = {
+                                options = options.copy(codeDepthPercent = it)
+                                AppSettings.setLyricCodeDepthPercent(it)
                                 saved = false
                             },
                         )
@@ -1444,14 +1477,18 @@ private fun LyricVideoPreview(
                                 displayedMs = when {
                                     error > 240f || error < -240f ->
                                         sample.toFloat()
-                                    // Advance at the frame's pace, eased
-                                    // toward the sample, never backwards:
-                                    // ahead of the audio, the words slow
-                                    // until it catches up instead of
-                                    // jumping back.
+                                    // Advance at the frame's pace, pulled
+                                    // toward the sample, never backwards.
+                                    // Behind the audio the pull is strong,
+                                    // so a word's onset is never shown
+                                    // trailing the vocal while a gentle
+                                    // ease converges; ahead of it, the
+                                    // words slow until it catches up
+                                    // instead of jumping back.
                                     else -> maxOf(
                                         previous,
-                                        candidate + error * 0.06f,
+                                        candidate + error *
+                                            if (error > 0f) 0.35f else 0.06f,
                                     )
                                 }
                             }
@@ -1931,21 +1968,23 @@ private fun MotionStyleDropdown(
 }
 
 /**
- * The code screen's lean as a signed percent: the middle of the track
- * stands the screen upright, the ends lean it fully either way. It
- * opens leaning, as persisted, and only the code screen turns; the
- * artwork, title and artist stay upright. Dragging previews on the
- * live painter; releasing commits to the options, the export and the
- * persisted lean, so preview and export lean by the same percent.
+ * One staging axis of the code screen as a signed percent: the
+ * middle of the track is 0 (upright for the lean, flat for the
+ * depth), the ends stage it fully either way. Both open as
+ * persisted, and only the code screen moves; the header pill and
+ * watermark stay upright. Dragging previews on the live painter;
+ * releasing commits to the options, the export and the persisted
+ * value, so preview and export stage by the same percent.
  */
 @Composable
-private fun CodeTiltSliderRow(
+private fun CodePercentSliderRow(
+    label: String,
     value: Int,
     onPreview: (Int) -> Unit,
     onCommit: (Int) -> Unit,
 ) {
     SignedPercentSliderRow(
-        label = stringResource(R.string.lyric_video_code_tilt),
+        label = label,
         value = value.toFloat(),
         valueRange = -100f..100f,
         onValueChange = { onPreview(it.roundToInt().coerceIn(-100, 100)) },

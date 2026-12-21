@@ -2454,4 +2454,5 @@
     <string name="lyric_motion_code_editor">代码编辑器</string>
     <string name="lyric_video_style_code">代码</string>
     <string name="lyric_video_code_tilt">代码屏幕倾斜</string>
+    <string name="lyric_video_code_depth">代码 3D</string>
 </resources>

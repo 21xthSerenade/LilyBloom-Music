@@ -12,6 +12,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
@@ -44,7 +45,6 @@ import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.replay.paletteOf
 import com.lilybloom.music.ui.watermark.watermarkPillOrigin
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -105,8 +105,27 @@ internal class LyricVideoPainter(
             val kept = value.coerceIn(-100, 100)
             if (field == kept) return
             field = kept
+            // Only the chrome carries the staging transform baked
+            // in; the neighbours bitmap is transform-free and is
+            // warped by the new staging when it is blitted, so a
+            // slider drag never rebuilds the file around the caret.
             chromeStill = null
-            staticActive = Int.MIN_VALUE
+        }
+
+    /**
+     * The code screen's depth, live like [codeTiltPercent]: the
+     * studio's slider moves this on the preview painter while it
+     * drags, and the exporter builds its painter from the committed
+     * options, so preview and MP4 stage by the same percent. Depth
+     * and tilt both at 0 stand the full-frame editor exactly upright
+     * and flat; negative depth mirrors the perspective.
+     */
+    var codeDepthPercent: Int = options.codeDepthPercent
+        set(value) {
+            val kept = value.coerceIn(-100, 100)
+            if (field == kept) return
+            field = kept
+            chromeStill = null
         }
 
     // The blur style's mask filter, kept for the radius it was built
@@ -166,19 +185,35 @@ internal class LyricVideoPainter(
     }
 
     // The code editor's geometry, settled once so its wrapped rows and
-    // its drawing agree. The panel takes the full width and every bit
-    // of height the upright chrome leaves it: the header (sleeve,
-    // title, artist) and the progress row stand above it, the
-    // watermark's strip below it, and the panel fills between. Only
-    // the panel leans at the tilt percent; everything around it is
-    // drawn outside the lean and stays upright.
-    private val codeHeaderBottom = height * 0.045f + unit * 0.105f
-    private val codeProgressY = codeHeaderBottom + unit * 0.032f
+    // its drawing agree. The editor is the frame: the panel takes the
+    // full width and every bit of height below the upright glass
+    // header pill to the very bottom edge, square corners, no side or
+    // bottom margin and no watermark strip reserved under it (the
+    // watermark pill overlays the panel's foot instead). Only the
+    // panel and its code are staged in depth and lean; the header
+    // pill, its timer and progress, and the watermark are drawn
+    // upright over it in every ratio.
+    private val codePillPad = unit * 0.026f
+    private val codePillArt = unit * 0.092f
+    private val codePillTitleSize = unit * 0.033f
+    private val codePillArtistSize = unit * 0.028f
+    private val codePillTextX =
+        unit * 0.045f + codePillPad + codePillArt + unit * 0.026f
+    private val codeProgressY = height * 0.028f + codePillPad +
+        codePillTitleSize + codePillArtistSize * 1.35f + unit * 0.014f
+    private val codePillBottom = maxOf(
+        height * 0.028f + codePillPad + codePillArt,
+        // The progress row and the timer labels under it.
+        codeProgressY + unit * 0.009f + unit * 0.026f * 1.45f,
+    ) + codePillPad
+    private val codePillRect = RectF(
+        unit * 0.045f, height * 0.028f, width - unit * 0.045f, codePillBottom,
+    )
+    private val codeProgressX = codePillTextX
+    private val codeProgressWidth =
+        codePillRect.right - codePillPad - codePillTextX
     private val codePanelRect = RectF(
-        maxOf(width * 0.018f, unit * 0.014f),
-        codeProgressY + unit * 0.075f,
-        width - maxOf(width * 0.018f, unit * 0.014f),
-        height - minOf(unit * 0.14f, height * 0.15f),
+        0f, codePillBottom + unit * 0.020f, width.toFloat(), height.toFloat(),
     )
     private val codeTitleBarH = unit * 0.064f
     private val codeStatusH = unit * 0.046f
@@ -230,6 +265,23 @@ internal class LyricVideoPainter(
     private val scratchRect2 = RectF()
     private val scratchSrc = Rect()
     private val scratchPath = Path()
+
+    // The code staging's transforms, reused every frame: the staging
+    // matrix (depth perspective and lean) and the camera matrix (the
+    // caret-following scale and pan inside it), with the corner
+    // arrays the perspective is built from.
+    private val codeStagingMatrix = Matrix()
+    private val codeCameraMatrix = Matrix()
+    private val codeSrcCorners = FloatArray(8)
+    private val codeDstCorners = FloatArray(8)
+
+    // Where the active code line's caret stands, in panel space, as
+    // the last active-line draw left it: the wavy underline stops at
+    // it and the autocomplete popup hangs from it. NaN when no caret
+    // is showing (the still frame, or between lines).
+    private var codeCaretX = Float.NaN
+    private var codeCaretY = 0f
+    private var codeCaretRowIndex = -1
 
     // The watermark's type and mark sizes, settled once: the mark is
     // pre-rendered for exactly this painter's frame (the 720p preview
@@ -444,15 +496,15 @@ internal class LyricVideoPainter(
             val atoms = mutableListOf<CodeAtom>()
             // The opening syntax types in quickly as the line lands,
             // staggered piece by piece inside the first word's span.
-            codePrefix(options.codeLanguage, lineIndex)
-                .forEachIndexed { index, segment ->
-                    val start = if (timedLine) lineStart + index * 35L else 0L
-                    atoms += CodeAtom(
-                        segment,
-                        TimedWord(segment.text, start, if (timedLine) start + 140L else 0L),
-                        lyricWordIndex = -1,
-                    )
-                }
+            val prefix = codePrefix(options.codeLanguage, lineIndex)
+            prefix.forEachIndexed { index, segment ->
+                val start = if (timedLine) lineStart + index * 35L else 0L
+                atoms += CodeAtom(
+                    segment,
+                    TimedWord(segment.text, start, if (timedLine) start + 140L else 0L),
+                    lyricWordIndex = -1,
+                )
+            }
             lyricWords.forEachIndexed { index, word ->
                 val text = codeLyricWordText(
                     word.text,
@@ -460,7 +512,17 @@ internal class LyricVideoPainter(
                     last = index == lyricWords.lastIndex,
                 )
                 atoms += CodeAtom(
-                    CodeSegment(text, CodeTokenKind.STRING, spaceBefore = index > 0),
+                    CodeSegment(
+                        text, CodeTokenKind.STRING,
+                        // The string breathes after an operator or a
+                        // colon (`= "..."`, `content: "..."`) and
+                        // closes up inside a call (`sing("..."`,
+                        // `print(f"..."`).
+                        spaceBefore = index > 0 ||
+                            (prefix.lastOrNull()?.let {
+                                !it.text.endsWith("(") && it.text != "f"
+                            } ?: false),
+                    ),
                     TimedWord(text, word.startMs, word.endMs),
                     lyricWordIndex = index,
                 )
@@ -500,9 +562,20 @@ internal class LyricVideoPainter(
         lines.indices.map { wrapCode(it, codeSize) }
     }
 
+    /** One indent level's width at [size]: four monospace spaces. */
+    private fun codeIndentWidth(size: Float): Float = size * 2.4f
+
+    /** Where line [lineIndex]'s code starts, indent and all. */
+    private fun codeLineLeftX(lineIndex: Int): Float = codeX +
+        codeIndentLevel(options.codeLanguage, lineIndex) *
+        codeIndentWidth(codeSize)
+
     /** Line [lineIndex]'s generated syntax wrapped at [size]. */
     private fun wrapCode(lineIndex: Int, size: Float): List<Row> = wrap(
-        lineIndex, size, codeTextWidth, mono = true,
+        lineIndex, size,
+        codeTextWidth - codeIndentLevel(options.codeLanguage, lineIndex) *
+            codeIndentWidth(size),
+        mono = true,
         wordsOverride = codeWords.getOrElse(lineIndex) { emptyList() },
         spaceBefore = codeSpaceBefore.getOrElse(lineIndex) { emptyList() },
         // A wrapped string continues indented, as an editor's would.
@@ -510,7 +583,7 @@ internal class LyricVideoPainter(
     )
 
     private fun fittedCodeSize(): Float {
-        var size = unit * 0.042f
+        var size = unit * 0.056f
         val floor = unit * 0.021f
         val windowLines = min(lines.size, CODE_WINDOW_LINES).coerceAtLeast(1)
         val areaHeight = codeAreaBottom - codeAreaTop - unit * 0.02f
@@ -531,7 +604,7 @@ internal class LyricVideoPainter(
                         (window.size - 1).coerceAtLeast(0) * size * CODE_LINE_GAP
                 }
             if (fits && tallest <= areaHeight) return size
-            size *= 0.94f
+            size *= 0.92f
         }
         return floor
     }
@@ -575,6 +648,22 @@ internal class LyricVideoPainter(
     private var staticLayer: Bitmap? = null
     private var staticActive = Int.MIN_VALUE
     private var staticStill = false
+
+    /**
+     * The code editor's neighbouring lines, their line numbers, the
+     * current-line band and the indent guides, cached on their own
+     * transparent bitmap in panel space with no transform baked in.
+     * The camera moves every frame, so the neighbours cannot live in
+     * the static layer the way other stagings' do; instead each frame
+     * blits this bitmap through the staging and camera transforms
+     * while the panel chrome under it stays put, and the bitmap is
+     * rebuilt only when the sung line changes. The slight resampling
+     * the warp gives the neighbours reads as depth of field beside
+     * the vector-crisp sung line, which is drawn over it.
+     */
+    private var codeNeighboursLayer: Bitmap? = null
+    private var codeNeighboursActive = Int.MIN_VALUE
+    private var codeNeighboursStill = false
 
     override fun render(positionMs: Long?, into: Bitmap?): Bitmap =
         renderPrecise(positionMs?.toFloat(), into)
@@ -634,16 +723,26 @@ internal class LyricVideoPainter(
     // ── Stagings ─────────────────────────────────────────────────────────────
 
     /**
-     * The code editor staging: a full-width editor screen filling the
-     * frame below the upright header and progress row, leaning at the
-     * slider's percent, each lyric line written as real syntax in the
-     * picked language and typed with a caret as it is sung. A window
-     * of up to ten lyric lines stands in the panel, the sung one at
-     * its centre and its neighbours filling the file around it, the
-     * window scrolling line by line with the vocal. Only the editor
-     * screen leans: the artwork, title, artist, timer, progress and
-     * watermark are drawn outside the lean and stay upright, in the
-     * preview and the export alike, which run this same painter.
+     * The code editor staging: the editor is the frame. The panel
+     * fills the full width from below the upright glass header pill
+     * to the bottom edge, staged in depth at [codeDepthPercent] and
+     * leaning at [codeTiltPercent], each lyric line written as real
+     * syntax in the picked language and typed with a block caret as
+     * it is sung. A window of up to ten lyric lines stands in the
+     * panel, the sung one at its centre, its neighbours dimmer and
+     * blurred with distance around it, and a gentle camera scales
+     * and pans with the typing so the sung line stays centred.
+     *
+     * The layers divide by what moves. CHROME is the panel itself
+     * (title bar with its file tab, status bar), staged but still.
+     * NEIGHBOURS rebuilds the transform-free neighbours bitmap only
+     * when the sung line changes. DYNAMIC blits that bitmap and
+     * draws the sung line through the identical staging transform
+     * plus the camera, so panel, neighbours and sung line can never
+     * disagree about where the screen stands, then lays the upright
+     * header pill (sleeve, title, artist, timer, progress) and the
+     * mandatory watermark over the top, untransformed, in the
+     * preview and the export alike.
      */
     private fun drawCodeEditor(
         canvas: Canvas,
@@ -691,13 +790,13 @@ internal class LyricVideoPainter(
         }
         val activeTop = windowTop + activeOffset
 
-        fun lineNumber(index: Int, top: Float, alpha: Int) {
+        fun lineNumber(target: Canvas, index: Int, top: Float, alpha: Int) {
             plainPaint.typeface = Typeface.MONOSPACE
             plainPaint.textSize = codeSize * 0.82f
             plainPaint.isFakeBoldText = false
             plainPaint.textAlign = Paint.Align.RIGHT
             plainPaint.color = ColorUtils.setAlphaComponent(0xFF697098.toInt(), alpha)
-            canvas.drawText(
+            target.drawText(
                 (index + 1).toString(),
                 panel.left + codePad + codeGutter - unit * 0.016f,
                 top + codeSize * 0.82f,
@@ -709,28 +808,27 @@ internal class LyricVideoPainter(
 
         when (layer) {
             Layer.CHROME -> {
-                withCodeTilt(canvas, panel) {
-                    val radius = unit * 0.028f
-                    // The screen's shadow, then the editor itself: a dark
-                    // window in both themes, as editors are.
+                withCodeStaging(canvas, panel) {
+                    // The staged screen's shadow on the ground its
+                    // perspective pulls it away from, then the editor
+                    // itself: a dark window in both themes, square
+                    // corners, full bleed to the frame's edges.
                     shapePaint.style = Paint.Style.FILL
-                    shapePaint.color = 0x59000000
+                    shapePaint.color = 0x66000000
                     scratchRect.set(
-                        panel.left, panel.top + unit * 0.014f,
-                        panel.right, panel.bottom + unit * 0.014f,
+                        panel.left + unit * 0.010f, panel.top + unit * 0.020f,
+                        panel.right + unit * 0.010f, panel.bottom + unit * 0.020f,
                     )
-                    canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
-                    shapePaint.color = 0xF20D1117.toInt()
-                    canvas.drawRoundRect(panel, radius, radius, shapePaint)
-                    // The title bar and status bar, clipped to the
-                    // panel's corners, and the gutter rule between the
-                    // line numbers and the code.
-                    canvas.save()
-                    scratchPath.reset()
-                    scratchPath.addRoundRect(
-                        panel, radius, radius, android.graphics.Path.Direction.CW,
+                    canvas.drawRect(scratchRect, shapePaint)
+                    shapePaint.shader = LinearGradient(
+                        0f, panel.top, 0f, panel.bottom,
+                        0xFF0E131B.toInt(), 0xFF090D12.toInt(),
+                        Shader.TileMode.CLAMP,
                     )
-                    canvas.clipPath(scratchPath)
+                    canvas.drawRect(panel, shapePaint)
+                    shapePaint.shader = null
+                    // The title bar and status bar, and the rules
+                    // between them and the code.
                     shapePaint.color = 0xFF161B22.toInt()
                     canvas.drawRect(
                         panel.left, panel.top, panel.right,
@@ -742,12 +840,15 @@ internal class LyricVideoPainter(
                         panel.right, panel.bottom, shapePaint,
                     )
                     shapePaint.color = 0xFF21262D.toInt()
+                    val ruleH = (unit * 0.0018f).coerceAtLeast(1.5f)
                     canvas.drawRect(
-                        panel.left + codePad + codeGutter - unit * 0.008f, codeAreaTop,
-                        panel.left + codePad + codeGutter - unit * 0.008f + 2f,
-                        codeAreaBottom, shapePaint,
+                        panel.left, panel.top + codeTitleBarH,
+                        panel.right, panel.top + codeTitleBarH + ruleH, shapePaint,
                     )
-                    canvas.restore()
+                    canvas.drawRect(
+                        panel.left, panel.bottom - codeStatusH - ruleH,
+                        panel.right, panel.bottom - codeStatusH, shapePaint,
+                    )
                     val dotY = panel.top + codeTitleBarH / 2f
                     val dotR = unit * 0.010f
                     listOf(0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840)
@@ -759,55 +860,133 @@ internal class LyricVideoPainter(
                                 dotY, dotR, shapePaint,
                             )
                         }
-                    // The file being written, named for the language.
+                    // The open file as a tab in the title bar, named
+                    // for the language, with its close cross and the
+                    // language's accent along its top; a dim README
+                    // tab stands beside it where the frame is wide
+                    // enough to hold both.
                     plainPaint.typeface = Typeface.MONOSPACE
                     plainPaint.textSize = unit * 0.028f
                     plainPaint.isFakeBoldText = false
                     plainPaint.textAlign = Paint.Align.LEFT
+                    val tabX = panel.left + codePad + unit * 0.098f
+                    val tabW = plainPaint.measureText(language.fileName) +
+                        unit * 0.082f
+                    val tabRadius = unit * 0.013f
+                    shapePaint.style = Paint.Style.FILL
+                    shapePaint.color = 0xFF0E131B.toInt()
+                    scratchRect.set(
+                        tabX, panel.top + unit * 0.011f,
+                        tabX + tabW, panel.top + codeTitleBarH,
+                    )
+                    canvas.drawRoundRect(
+                        scratchRect, tabRadius, tabRadius, shapePaint,
+                    )
+                    shapePaint.color = codeTokenColor(
+                        language, CodeTokenKind.FUNCTION,
+                    )
+                    canvas.drawRect(
+                        tabX + tabRadius, panel.top + unit * 0.011f,
+                        tabX + tabW - tabRadius,
+                        panel.top + unit * 0.011f + (unit * 0.003f).coerceAtLeast(2f),
+                        shapePaint,
+                    )
                     plainPaint.color = 0xFFD6DEEB.toInt()
                     canvas.drawText(
                         language.fileName,
-                        panel.left + codePad + unit * 0.105f,
+                        tabX + unit * 0.020f,
                         dotY + unit * 0.010f, plainPaint,
                     )
-                    // The status bar: language and encoding, as editors
-                    // report them, inside the leaning screen.
+                    val closeX = tabX + tabW - unit * 0.026f
+                    val closeHalf = unit * 0.0075f
+                    shapePaint.style = Paint.Style.STROKE
+                    shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1.5f)
+                    shapePaint.color = 0xFF8B949E.toInt()
+                    canvas.drawLine(
+                        closeX - closeHalf, dotY - closeHalf,
+                        closeX + closeHalf, dotY + closeHalf, shapePaint,
+                    )
+                    canvas.drawLine(
+                        closeX - closeHalf, dotY + closeHalf,
+                        closeX + closeHalf, dotY - closeHalf, shapePaint,
+                    )
+                    shapePaint.style = Paint.Style.FILL
+                    val readme = "README.md"
+                    val readmeW = plainPaint.measureText(readme) + unit * 0.056f
+                    val readmeX = tabX + tabW + unit * 0.012f
+                    if (readmeX + readmeW < panel.right - codePad) {
+                        shapePaint.color = 0xFF12161D.toInt()
+                        scratchRect.set(
+                            readmeX, panel.top + unit * 0.011f,
+                            readmeX + readmeW, panel.top + codeTitleBarH,
+                        )
+                        canvas.drawRoundRect(
+                            scratchRect, tabRadius, tabRadius, shapePaint,
+                        )
+                        plainPaint.color = 0xFF697098.toInt()
+                        canvas.drawText(
+                            readme,
+                            readmeX + unit * 0.020f,
+                            dotY + unit * 0.010f, plainPaint,
+                        )
+                    }
+                    // The status bar: the language's accent segment,
+                    // the language and branch at the left, the
+                    // encoding at the right. The caret's Ln/Col is
+                    // drawn per frame over the middle of it.
+                    shapePaint.color = ColorUtils.setAlphaComponent(
+                        codeTokenColor(language, CodeTokenKind.FUNCTION), 210,
+                    )
+                    canvas.drawRect(
+                        panel.left, panel.bottom - codeStatusH,
+                        panel.left + (unit * 0.010f).coerceAtLeast(3f),
+                        panel.bottom, shapePaint,
+                    )
                     plainPaint.textSize = unit * 0.023f
                     plainPaint.color = 0xFF8B949E.toInt()
+                    val statusBaseline =
+                        panel.bottom - codeStatusH / 2f + unit * 0.008f
                     canvas.drawText(
                         language.label,
-                        panel.left + codePad,
-                        panel.bottom - codeStatusH / 2f + unit * 0.008f,
-                        plainPaint,
+                        panel.left + codePad, statusBaseline, plainPaint,
                     )
+                    val branchX = panel.left + codePad +
+                        plainPaint.measureText(language.label) + unit * 0.034f
+                    plainPaint.color = 0xFF697098.toInt()
+                    canvas.drawText("main*", branchX, statusBaseline, plainPaint)
                     plainPaint.textAlign = Paint.Align.RIGHT
+                    plainPaint.color = 0xFF8B949E.toInt()
                     canvas.drawText(
                         "UTF-8",
-                        panel.right - codePad,
-                        panel.bottom - codeStatusH / 2f + unit * 0.008f,
-                        plainPaint,
+                        panel.right - codePad, statusBaseline, plainPaint,
                     )
                     plainPaint.textAlign = Paint.Align.LEFT
                     plainPaint.typeface = face
                     shapePaint.style = Paint.Style.STROKE
                     shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
                     shapePaint.color = 0xFF30363D.toInt()
-                    canvas.drawRoundRect(panel, radius, radius, shapePaint)
+                    canvas.drawRect(panel, shapePaint)
                     shapePaint.style = Paint.Style.FILL
                 }
-                // Upright, always, over wherever the leaning screen
-                // reaches: the sleeve, the title, the artist and the
-                // progress track.
-                drawHeader(canvas)
-                drawCardProgress(
-                    canvas, margin, codeProgressY, contentWidth,
-                    positionMs, 1f, layer, ink = wordInk,
-                )
             }
             Layer.NEIGHBOURS -> {
-                withCodeTilt(canvas, panel) {
-                    canvas.save()
-                    canvas.clipRect(
+                // Nothing is drawn into the static layer: the file
+                // around the caret is cached transform-free and
+                // blitted per frame under the camera (see
+                // [codeNeighboursLayer]), rebuilt only when the sung
+                // line or the still/playing state changes.
+                val still = positionMs == null
+                if (codeNeighboursLayer == null ||
+                    codeNeighboursActive != active ||
+                    codeNeighboursStill != still
+                ) {
+                    val bitmap = codeNeighboursLayer
+                        ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            .also { codeNeighboursLayer = it }
+                    val target = Canvas(bitmap)
+                    target.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                    target.save()
+                    target.clipRect(
                         panel.left + 2f, codeAreaTop,
                         panel.right - 2f, codeAreaBottom,
                     )
@@ -815,7 +994,7 @@ internal class LyricVideoPainter(
                     // highlight, with the language's accent at its edge.
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = 0xFF161B22.toInt()
-                    canvas.drawRect(
+                    target.drawRect(
                         panel.left + 2f, activeTop - codeSize * 0.16f,
                         panel.right - 2f, activeTop + activeH - codeSize * 0.10f,
                         shapePaint,
@@ -823,58 +1002,172 @@ internal class LyricVideoPainter(
                     shapePaint.color = codeTokenColor(
                         language, CodeTokenKind.FUNCTION,
                     )
-                    canvas.drawRect(
+                    target.drawRect(
                         panel.left + 2f, activeTop - codeSize * 0.16f,
                         panel.left + 2f + (unit * 0.004f).coerceAtLeast(2f),
                         activeTop + activeH - codeSize * 0.10f,
                         shapePaint,
                     )
-                    // The file around the caret, already written and
-                    // dimmer the farther it stands from the sung line.
+                    // The indent guides and the gutter rule, in the
+                    // content's own space so the camera carries them
+                    // with the code they guide. The sung line's own
+                    // guide burns brighter across its band.
+                    val indentW = codeIndentWidth(codeSize)
+                    val guideW = (unit * 0.0016f).coerceAtLeast(1f)
+                    shapePaint.color = 0xFF21262D.toInt()
+                    target.drawRect(
+                        codeX - unit * 0.008f, codeAreaTop,
+                        codeX - unit * 0.008f + guideW, codeAreaBottom, shapePaint,
+                    )
+                    shapePaint.color = ColorUtils.setAlphaComponent(
+                        0xFF8B949E.toInt(), 30,
+                    )
+                    target.drawRect(
+                        codeX + indentW * 0.5f, codeAreaTop,
+                        codeX + indentW * 0.5f + guideW, codeAreaBottom, shapePaint,
+                    )
+                    shapePaint.color = ColorUtils.setAlphaComponent(
+                        0xFF8B949E.toInt(), 16,
+                    )
+                    target.drawRect(
+                        codeX + indentW * 1.5f, codeAreaTop,
+                        codeX + indentW * 1.5f + guideW, codeAreaBottom, shapePaint,
+                    )
+                    if (codeIndentLevel(language, active) > 0) {
+                        shapePaint.color = ColorUtils.setAlphaComponent(
+                            codeTokenColor(language, CodeTokenKind.FUNCTION), 110,
+                        )
+                        target.drawRect(
+                            codeX + indentW * 0.5f, activeTop - codeSize * 0.16f,
+                            codeX + indentW * 0.5f + guideW,
+                            activeTop + activeH - codeSize * 0.10f, shapePaint,
+                        )
+                    }
+                    // The file around the caret, already written,
+                    // dimmer and softer the farther it stands from
+                    // the sung line. The blur is baked into this
+                    // cached bitmap, so it costs once per line
+                    // change, never per frame.
                     var top = windowTop
                     for (index in windowStart until windowEnd) {
                         if (index != active) {
                             val distance = abs(index - active)
                             val alphaScale = when (distance) {
-                                1 -> 0.78f
-                                2 -> 0.62f
-                                3 -> 0.50f
-                                4 -> 0.42f
-                                else -> 0.36f
+                                1 -> 0.80f
+                                2 -> 0.64f
+                                3 -> 0.52f
+                                4 -> 0.44f
+                                else -> 0.38f
+                            }
+                            val blurRadius = codeSize * when (distance) {
+                                1 -> 0.030f
+                                2 -> 0.055f
+                                3 -> 0.080f
+                                else -> 0.105f
                             }
                             lineNumber(
-                                index, top,
+                                target, index, top,
                                 (alphaScale * 255).roundToInt(),
                             )
                             drawLineRows(
-                                canvas, index,
+                                target, index,
                                 codeRows.getOrElse(index) { emptyList() },
                                 codeSize,
                                 centreX = width / 2f, bottomY = top,
                                 positionMs = null, alphaScale = alphaScale,
                                 anchorBottom = false,
                                 colourOverride = Color.WHITE,
-                                leftX = codeX,
+                                leftX = codeLineLeftX(index),
                                 motionOverride = LyricMotionStyle.CodeEditor,
                                 mono = true, forceReveal = true,
                                 codeAtoms = codeAtoms.getOrElse(index) { emptyList() },
+                                codeBlurRadius = blurRadius,
+                                codeCaretOverlay = false,
                             )
                         }
                         top += codeLineHeight(index) + gap
                     }
-                    canvas.restore()
+                    target.restore()
+                    codeNeighboursActive = active
+                    codeNeighboursStill = still
                 }
-                // Upright, always: the watermark never leans.
-                drawFooter(canvas)
             }
             Layer.DYNAMIC -> {
-                withCodeTilt(canvas, panel) {
+                withCodeStaging(canvas, panel) {
                     canvas.save()
+                    // Clipped to the panel's code area in staging
+                    // space, before the camera moves the content
+                    // inside it: the camera can never push code over
+                    // the title or status bar.
                     canvas.clipRect(
                         panel.left + 2f, codeAreaTop,
                         panel.right - 2f, codeAreaBottom,
                     )
-                    lineNumber(active, activeTop, 255)
+                    canvas.concat(
+                        codeCameraMatrix(active, activeTop, activeH, positionMs),
+                    )
+                    // The file around the caret, warped by the same
+                    // staging and camera the sung line is drawn with.
+                    codeNeighboursLayer?.let {
+                        canvas.drawBitmap(it, 0f, 0f, bitmapPaint)
+                    }
+                    // The sung line's faint reflection below its band,
+                    // flipped and softened, fading into the panel.
+                    val flipY = activeTop + activeH + codeSize * 0.16f
+                    val reflectBottom = min(codeAreaBottom, flipY + activeH * 0.5f)
+                    if (reflectBottom > flipY + codeSize * 0.2f) {
+                        canvas.save()
+                        canvas.clipRect(
+                            panel.left + 2f, flipY,
+                            panel.right - 2f, reflectBottom,
+                        )
+                        canvas.translate(0f, 2f * flipY)
+                        canvas.scale(1f, -1f)
+                        drawLineRows(
+                            canvas, active,
+                            codeRows.getOrElse(active) { emptyList() },
+                            codeSize,
+                            centreX = width / 2f, bottomY = activeTop,
+                            positionMs = positionMs, alphaScale = 0.13f,
+                            anchorBottom = false, colourOverride = Color.WHITE,
+                            leftX = codeLineLeftX(active),
+                            motionOverride = activeMotion,
+                            mono = true,
+                            codeAtoms = codeAtoms.getOrElse(active) { emptyList() },
+                            codeBlurRadius = codeSize * 0.055f,
+                            codeCaretOverlay = false,
+                        )
+                        canvas.restore()
+                        shapePaint.style = Paint.Style.FILL
+                        val strips = 3
+                        for (strip in 0 until strips) {
+                            val stripTop = flipY +
+                                (reflectBottom - flipY) * strip / strips
+                            val stripBottom = flipY +
+                                (reflectBottom - flipY) * (strip + 1) / strips
+                            shapePaint.color = ColorUtils.setAlphaComponent(
+                                0xFF0B0F16.toInt(), 60 + strip * 65,
+                            )
+                            canvas.drawRect(
+                                panel.left + 2f, stripTop,
+                                panel.right - 2f, stripBottom, shapePaint,
+                            )
+                        }
+                    }
+                    lineNumber(canvas, active, activeTop, 255)
+                    // The fold marker in the gutter beside the sung
+                    // line, pointing down its block.
+                    shapePaint.style = Paint.Style.FILL
+                    shapePaint.color = 0xFF697098.toInt()
+                    val foldX = panel.left + codePad * 0.55f
+                    val foldY = activeTop + codeSize * 0.42f
+                    val foldHalf = codeSize * 0.14f
+                    scratchPath.reset()
+                    scratchPath.moveTo(foldX - foldHalf, foldY - foldHalf * 0.7f)
+                    scratchPath.lineTo(foldX + foldHalf, foldY - foldHalf * 0.7f)
+                    scratchPath.lineTo(foldX, foldY + foldHalf * 0.8f)
+                    scratchPath.close()
+                    canvas.drawPath(scratchPath, shapePaint)
                     drawLineRows(
                         canvas, active,
                         codeRows.getOrElse(active) { emptyList() },
@@ -882,65 +1175,378 @@ internal class LyricVideoPainter(
                         centreX = width / 2f, bottomY = activeTop,
                         positionMs = positionMs, alphaScale = 1f,
                         anchorBottom = false, colourOverride = Color.WHITE,
-                        leftX = codeX,
+                        leftX = codeLineLeftX(active),
                         motionOverride = activeMotion,
                         mono = true,
                         codeAtoms = codeAtoms.getOrElse(active) { emptyList() },
                     )
+                    drawCodeWavyUnderline(canvas, active, activeTop)
+                    drawCodeAutocomplete(canvas, active, positionMs)
                     canvas.restore()
                 }
-                // Upright, always: the timer and progress fill.
-                drawCardProgress(
-                    canvas, margin, codeProgressY, contentWidth,
-                    positionMs, 1f, layer, ink = wordInk,
-                )
+                // The caret's place in the file, staged with the panel
+                // but not carried by the camera, as a status bar is.
+                withCodeStaging(canvas, panel) {
+                    drawCodeStatusPosition(canvas, active, positionMs)
+                }
+                // Upright, always, over wherever the staged screen
+                // reaches: the glass header pill and the watermark.
+                drawCodeHeaderPill(canvas, positionMs)
+                drawFooter(canvas)
             }
         }
     }
 
     /**
-     * Runs [draw] with the code screen leaning at [codeTiltPercent]:
-     * rotated about its centre and given a whisper of perspective, the
-     * far edge drawn in, the way a staged screen stands in the
-     * reference video. Zero percent is exactly upright. Everything
-     * outside this block — artwork, title, artist, watermark — is
-     * drawn without it and never leans.
+     * Runs [draw] with the code screen staged: the depth perspective
+     * at [codeDepthPercent] (the far edge drawn in by up to 15% of
+     * the panel's width at full depth, mirrored when the percent is
+     * negative) composed with the lean at [codeTiltPercent], both
+     * about the panel's centre so the full-frame screen stays where
+     * the layout put it. Both percents at 0 is exactly upright and
+     * flat. Every layer runs through this one matrix, so chrome,
+     * neighbours and sung line always agree; the header pill and
+     * watermark are drawn outside it and never move.
      */
-    private fun withCodeTilt(canvas: Canvas, panel: RectF, draw: () -> Unit) {
-        val percent = codeTiltPercent.coerceIn(-100, 100)
-        if (percent == 0) {
+    private fun withCodeStaging(canvas: Canvas, panel: RectF, draw: () -> Unit) {
+        val tilt = codeTiltPercent.coerceIn(-100, 100)
+        val depth = codeDepthPercent.coerceIn(-100, 100)
+        if (tilt == 0 && depth == 0) {
             draw()
             return
         }
-        canvas.save()
-        val centreX = panel.centerX()
-        val centreY = panel.centerY()
-        // Perspective first, then the lean, both about the screen's
-        // centre so the panel stays where the layout put it.
-        val inset = panel.width() * 0.040f * (abs(percent) / 100f)
-        val direction = if (percent > 0) 1f else -1f
-        val src = floatArrayOf(
-            panel.left, panel.top,
-            panel.right, panel.top,
-            panel.right, panel.bottom,
-            panel.left, panel.bottom,
-        )
-        val dst = floatArrayOf(
-            panel.left + inset * direction, panel.top + inset * 0.55f,
-            panel.right - inset * direction, panel.top - inset * 0.20f,
-            panel.right - inset * 0.35f * direction, panel.bottom - inset * 0.30f,
-            panel.left + inset * 0.35f * direction, panel.bottom + inset * 0.35f,
-        )
-        val matrix = Matrix()
-        if (matrix.setPolyToPoly(src, 0, dst, 0, 4)) {
-            canvas.concat(matrix)
+        val amount = abs(depth) / 100f
+        val farX = panel.width() * 0.15f * amount
+        val nearX = panel.width() * 0.030f * amount
+        val farY = panel.height() * 0.085f * amount
+        val nearY = panel.height() * 0.045f * amount
+        codeSrcCorners[0] = panel.left; codeSrcCorners[1] = panel.top
+        codeSrcCorners[2] = panel.right; codeSrcCorners[3] = panel.top
+        codeSrcCorners[4] = panel.right; codeSrcCorners[5] = panel.bottom
+        codeSrcCorners[6] = panel.left; codeSrcCorners[7] = panel.bottom
+        if (depth >= 0) {
+            // The right edge recedes: drawn in and shortened, while
+            // the left edge stands near and tall, past the frame.
+            codeDstCorners[0] = panel.left - nearX
+            codeDstCorners[1] = panel.top - nearY
+            codeDstCorners[2] = panel.right - farX
+            codeDstCorners[3] = panel.top + farY
+            codeDstCorners[4] = panel.right - farX
+            codeDstCorners[5] = panel.bottom - farY
+            codeDstCorners[6] = panel.left - nearX
+            codeDstCorners[7] = panel.bottom + nearY
+        } else {
+            // Mirrored: the left edge recedes, the right stands near.
+            codeDstCorners[0] = panel.left + farX
+            codeDstCorners[1] = panel.top + farY
+            codeDstCorners[2] = panel.right + nearX
+            codeDstCorners[3] = panel.top - nearY
+            codeDstCorners[4] = panel.right + nearX
+            codeDstCorners[5] = panel.bottom + nearY
+            codeDstCorners[6] = panel.left + farX
+            codeDstCorners[7] = panel.bottom - farY
         }
-        canvas.rotate(codeTiltDegrees(percent), centreX, centreY)
+        codeStagingMatrix.reset()
+        if (depth != 0) {
+            codeStagingMatrix.setPolyToPoly(
+                codeSrcCorners, 0, codeDstCorners, 0, 4,
+            )
+        }
+        if (tilt != 0) {
+            codeStagingMatrix.preRotate(
+                codeTiltDegrees(tilt), panel.centerX(), panel.centerY(),
+            )
+        }
+        canvas.save()
+        canvas.concat(codeStagingMatrix)
         try {
             draw()
         } finally {
             canvas.restore()
         }
+    }
+
+    /**
+     * The camera inside the staged screen, deterministic from
+     * [positionMs] within the sung line: a gentle push-in (1.0 to
+     * about 1.06) and a pan that eases the sung line to the code
+     * area's centre and drifts a little with the caret, so typing
+     * feels followed rather than fixed. It moves only the code
+     * content (the neighbours bitmap and the sung line, through this
+     * one matrix); the panel chrome, header pill and watermark stay
+     * put. The still frame rests partway in.
+     */
+    private fun codeCameraMatrix(
+        active: Int,
+        activeTop: Float,
+        activeH: Float,
+        positionMs: Float?,
+    ): Matrix {
+        val words = timed.getOrElse(active) { emptyList() }
+        val lineStart = words.firstOrNull()?.startMs ?: 0L
+        val lineEnd = words.lastOrNull()?.endMs ?: 0L
+        val progress = if (positionMs == null || lineEnd <= lineStart) {
+            0.35f
+        } else {
+            ((positionMs - lineStart) / (lineEnd - lineStart))
+                .coerceIn(0f, 1f)
+        }
+        // Linear in the line's progress, never eased: a smoothstep
+        // has no slope at the onset, so the push-in and the centring
+        // pan trailed the first part of every line and only caught
+        // up mid-line. The camera moves from the onset frame at the
+        // same rate it moves through the rest of the line.
+        val scale = 1f + 0.06f * progress
+        val activeCentreY = activeTop + activeH / 2f
+        val areaCentreY = (codeAreaTop + codeAreaBottom) / 2f
+        val panY = (areaCentreY - activeCentreY) * 0.5f * progress -
+            (progress - 0.5f) * codeSize * 0.5f
+        val activeWidth = codeRows.getOrElse(active) { emptyList() }
+            .maxOfOrNull { it.width } ?: 0f
+        val caretEstimateX = codeLineLeftX(active) +
+            progress * min(activeWidth, codeTextWidth)
+        val panX = (-(caretEstimateX - width / 2f) * 0.04f * progress)
+            .coerceIn(-unit * 0.018f, unit * 0.018f)
+        codeCameraMatrix.reset()
+        codeCameraMatrix.postScale(scale, scale, width / 2f, activeCentreY)
+        codeCameraMatrix.postTranslate(panX, panY)
+        return codeCameraMatrix
+    }
+
+    /**
+     * The upright glass pill over the staged screen: sleeve, title,
+     * artist, and the timer and progress under them, in white on dark
+     * glass whatever the ground or theme, so it reads over the editor
+     * and over wherever the screen's staging reaches. Drawn per frame
+     * over the code, never transformed.
+     */
+    private fun drawCodeHeaderPill(canvas: Canvas, positionMs: Float?) {
+        val pill = codePillRect
+        val radius = pill.height() * 0.32f
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = 0x59000000
+        scratchRect.set(
+            pill.left, pill.top + unit * 0.012f,
+            pill.right, pill.bottom + unit * 0.012f,
+        )
+        canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
+        shapePaint.color = 0xB30B0F14.toInt()
+        canvas.drawRoundRect(pill, radius, radius, shapePaint)
+        // The lit top edge liquid glass catches.
+        shapePaint.color = 0x40FFFFFF
+        canvas.drawRect(
+            pill.left + radius * 0.7f, pill.top,
+            pill.right - radius * 0.7f,
+            pill.top + (unit * 0.0028f).coerceAtLeast(1.5f), shapePaint,
+        )
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
+        shapePaint.color = 0x33FFFFFF
+        canvas.drawRoundRect(pill, radius, radius, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        drawCoverArtwork(
+            canvas,
+            pill.left + codePillPad,
+            pill.top + (pill.height() - codePillArt) / 2f,
+            codePillArt,
+        )
+        plainPaint.typeface = face
+        plainPaint.textAlign = Paint.Align.LEFT
+        plainPaint.isFakeBoldText = true
+        plainPaint.textSize = codePillTitleSize
+        plainPaint.color = Color.WHITE
+        canvas.drawText(
+            ellipsisedCached(request.song.title, plainPaint, codeProgressWidth),
+            codePillTextX, pill.top + codePillPad + codePillTitleSize,
+            plainPaint,
+        )
+        plainPaint.isFakeBoldText = false
+        plainPaint.textSize = codePillArtistSize
+        plainPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, 205)
+        canvas.drawText(
+            ellipsisedCached(request.song.artist, plainPaint, codeProgressWidth),
+            codePillTextX,
+            pill.top + codePillPad + codePillTitleSize +
+                codePillArtistSize * 1.35f,
+            plainPaint,
+        )
+        drawCardProgress(
+            canvas, codeProgressX, codeProgressY, codeProgressWidth,
+            positionMs, 1f, Layer.CHROME, ink = Color.WHITE,
+        )
+        drawCardProgress(
+            canvas, codeProgressX, codeProgressY, codeProgressWidth,
+            positionMs, 1f, Layer.DYNAMIC, ink = Color.WHITE,
+        )
+    }
+
+    /** The caret's line and column in the status bar, as editors report it. */
+    private fun drawCodeStatusPosition(
+        canvas: Canvas,
+        active: Int,
+        positionMs: Float?,
+    ) {
+        var column = 1 + codeIndentLevel(options.codeLanguage, active) * 4
+        for (atom in codeAtoms.getOrElse(active) { emptyList() }) {
+            val word = atom.word
+            val typed = when {
+                positionMs == null || positionMs >= word.endMs -> 1f
+                positionMs <= word.startMs -> 0f
+                else -> ((positionMs - word.startMs) /
+                    (word.endMs - word.startMs).coerceAtLeast(1L))
+                    .coerceIn(0f, 1f)
+            }
+            if (typed <= 0f) break
+            if (atom.segment.spaceBefore && column > 1) column += 1
+            // The character in progress counts from its onset, as
+            // the caret and the reveal already credit it.
+            column += maxOf(
+                1,
+                (atom.segment.text.length * typed).roundToInt(),
+            ).coerceAtMost(atom.segment.text.length)
+            if (typed < 1f) break
+        }
+        plainPaint.typeface = Typeface.MONOSPACE
+        plainPaint.textSize = unit * 0.023f
+        plainPaint.isFakeBoldText = false
+        plainPaint.textAlign = Paint.Align.RIGHT
+        plainPaint.color = 0xFF8B949E.toInt()
+        canvas.drawText(
+            "Ln ${active + 1}, Col $column",
+            codePanelRect.right - codePad - unit * 0.088f,
+            codePanelRect.bottom - codeStatusH / 2f + unit * 0.008f,
+            plainPaint,
+        )
+        plainPaint.textAlign = Paint.Align.LEFT
+        plainPaint.typeface = face
+    }
+
+    /**
+     * The editor's red wavy underline under the sung line's lyric
+     * string, as far as it has been typed: the spellchecker has
+     * opinions about every lyric ever written.
+     */
+    private fun drawCodeWavyUnderline(canvas: Canvas, active: Int, activeTop: Float) {
+        val rows = codeRows.getOrElse(active) { emptyList() }
+        val atoms = codeAtoms.getOrElse(active) { emptyList() }
+        if (rows.isEmpty() || atoms.isEmpty()) return
+        val leftX = codeLineLeftX(active)
+        val lineHeight = codeSize * LINE_HEIGHT
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (codeSize * 0.05f).coerceAtLeast(1.5f)
+        shapePaint.strokeCap = Paint.Cap.ROUND
+        shapePaint.color = ColorUtils.setAlphaComponent(0xFFE5534B.toInt(), 225)
+        rows.forEachIndexed { rowIndex, row ->
+            if (codeCaretRowIndex >= 0 && rowIndex > codeCaretRowIndex) {
+                return@forEachIndexed
+            }
+            var startX = Float.NaN
+            var endX = Float.NaN
+            row.words.forEachIndexed { position, wordIndex ->
+                val atom = atoms.getOrNull(wordIndex) ?: return@forEachIndexed
+                if (atom.lyricWordIndex < 0) return@forEachIndexed
+                val x = leftX + row.offsets[position]
+                if (startX.isNaN()) startX = x
+                endX = x + row.widths[position]
+            }
+            if (startX.isNaN()) return@forEachIndexed
+            if (rowIndex == codeCaretRowIndex && !codeCaretX.isNaN()) {
+                endX = min(endX, codeCaretX)
+            }
+            if (endX - startX < codeSize * 0.3f) return@forEachIndexed
+            val baseline = activeTop + codeSize + rowIndex * lineHeight
+            val waveY = baseline + codeSize * 0.20f
+            val amplitude = codeSize * 0.045f
+            val halfWave = codeSize * 0.17f
+            scratchPath.reset()
+            scratchPath.moveTo(startX, waveY)
+            var x = startX
+            var up = true
+            while (x < endX) {
+                val nextX = min(endX, x + halfWave)
+                scratchPath.lineTo(nextX, waveY + if (up) -amplitude else amplitude)
+                x = nextX
+                up = !up
+            }
+            canvas.drawPath(scratchPath, shapePaint)
+        }
+        shapePaint.strokeCap = Paint.Cap.BUTT
+        shapePaint.style = Paint.Style.FILL
+    }
+
+    /**
+     * The autocomplete popup hanging from the caret, suggesting the
+     * next lyric word before it is sung, the way an editor would.
+     */
+    private fun drawCodeAutocomplete(
+        canvas: Canvas,
+        active: Int,
+        positionMs: Float?,
+    ) {
+        if (positionMs == null || codeCaretX.isNaN()) return
+        val next = codeAtoms.getOrElse(active) { emptyList() }
+            .firstOrNull { it.lyricWordIndex >= 0 && it.word.startMs > positionMs }
+            ?: return
+        val suggestion = next.segment.text.trim('"')
+        if (suggestion.isBlank()) return
+        val panel = codePanelRect
+        plainPaint.typeface = Typeface.MONOSPACE
+        plainPaint.isFakeBoldText = false
+        plainPaint.textAlign = Paint.Align.LEFT
+        val kind = "lyric"
+        plainPaint.textSize = codeSize * 0.68f
+        val kindW = plainPaint.measureText(kind)
+        plainPaint.textSize = codeSize * 0.80f
+        val maxSuggestionW = (panel.width() - codePad * 2 - kindW -
+            codeSize * 1.7f).coerceAtLeast(codeSize)
+        val shown = ellipsisedCached(suggestion, plainPaint, maxSuggestionW)
+        val popupW = plainPaint.measureText(shown) + kindW + codeSize * 1.7f
+        val popupH = codeSize * 1.6f
+        val x = (codeCaretX + codeSize * 0.35f).coerceIn(
+            panel.left + codePad,
+            maxOf(panel.left + codePad, panel.right - codePad - popupW),
+        )
+        var y = codeCaretY + codeSize * 0.5f
+        if (y + popupH > codeAreaBottom) y = codeCaretY - codeSize * 2.3f
+        y = y.coerceAtLeast(codeAreaTop + codeSize * 0.1f)
+        val radius = codeSize * 0.18f
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = 0x66000000
+        scratchRect.set(x, y + codeSize * 0.08f, x + popupW, y + popupH + codeSize * 0.08f)
+        canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
+        shapePaint.color = 0xF21C2128.toInt()
+        scratchRect.set(x, y, x + popupW, y + popupH)
+        canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (unit * 0.002f).coerceAtLeast(1f)
+        shapePaint.color = 0xFF30363D.toInt()
+        canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = codeTokenColor(
+            options.codeLanguage, CodeTokenKind.STRING,
+        )
+        canvas.drawRect(
+            x, y + radius * 0.6f,
+            x + (codeSize * 0.09f).coerceAtLeast(2f), y + popupH - radius * 0.6f,
+            shapePaint,
+        )
+        plainPaint.textSize = codeSize * 0.80f
+        plainPaint.color = codeTokenColor(
+            options.codeLanguage, CodeTokenKind.STRING,
+        )
+        canvas.drawText(
+            shown, x + codeSize * 0.45f,
+            y + popupH / 2f + codeSize * 0.28f, plainPaint,
+        )
+        plainPaint.textSize = codeSize * 0.68f
+        plainPaint.textAlign = Paint.Align.RIGHT
+        plainPaint.color = 0xFF697098.toInt()
+        canvas.drawText(
+            kind, x + popupW - codeSize * 0.35f,
+            y + popupH / 2f + codeSize * 0.24f, plainPaint,
+        )
+        plainPaint.textAlign = Paint.Align.LEFT
+        plainPaint.typeface = face
     }
 
     private fun drawFocus(
@@ -1696,7 +2302,24 @@ internal class LyricVideoPainter(
          * it. Null everywhere else.
          */
         codeAtoms: List<CodeAtom>? = null,
+        /**
+         * A soft blur over the whole line, the code editor's depth of
+         * field for its neighbouring lines and the sung line's
+         * reflection. Baked into cached bitmaps or one reflected
+         * line, never a per-frame cost over the whole file.
+         */
+        codeBlurRadius: Float = 0f,
+        /**
+         * Whether this draw owns the caret: the sung code line does,
+         * its reflection and the neighbours do not, so they never
+         * move the caret the autocomplete popup hangs from.
+         */
+        codeCaretOverlay: Boolean = true,
     ) {
+        if (codeAtoms != null && codeCaretOverlay) {
+            codeCaretX = Float.NaN
+            codeCaretRowIndex = -1
+        }
         if (rows.isEmpty()) return
         val motion = motionOverride ?: options.motionStyle
         val syntax = mono || motion == LyricMotionStyle.CodeEditor
@@ -1837,7 +2460,7 @@ internal class LyricVideoPainter(
         // stands over the word it is writing.
         var caretX = Float.NaN
         var caretY = 0f
-        rows.forEach { row ->
+        rows.forEachIndexed { rowIndex, row ->
             val startX = leftX ?: (centreX - row.width / 2f)
             row.words.forEachIndexed { position, wordIndex ->
                 val word = words[wordIndex]
@@ -1878,6 +2501,11 @@ internal class LyricVideoPainter(
                         }
                     }
                 }
+                // A typed glyph lands at full ink on its onset. The
+                // dim-to-full ease above is karaoke staging; over a
+                // typewriter reveal it made every character read as
+                // arriving late, brightening across its whole word.
+                if (codeAtoms != null && motion.isReveal) alpha = 1f
                 val x = startX + row.offsets[position]
                 val wordWidth = row.widths[position]
                 var y = baseline - rise * size * 0.05f * strength
@@ -1934,13 +2562,25 @@ internal class LyricVideoPainter(
                 if (motion.isReveal && reveal <= 0f) {
                     return@forEachIndexed
                 }
-                if (motion.isReveal && !forceReveal && positionMs != null) {
+                // The caret tracks the typing in the code staging
+                // whatever motion stages the words over it; other
+                // stagings show it only for typed reveals.
+                if ((motion.isReveal || codeAtoms != null) &&
+                    codeCaretOverlay && !forceReveal && positionMs != null
+                ) {
                     when {
                         singing -> {
-                            val chars = ceil(through * word.text.length)
+                            // The character in progress is already
+                            // revealed from its onset, so the caret
+                            // stands past it from the onset too: a
+                            // plain ceil left the caret one glyph
+                            // behind the typing at every word start.
+                            val chars = (floor(through * word.text.length).toInt() + 1)
+                                .coerceAtMost(word.text.length)
                             caretX = x + wordWidth *
                                 (chars / word.text.length.coerceAtLeast(1))
                             caretY = y
+                            codeCaretRowIndex = rowIndex
                         }
                         // Between words the caret rests where the last
                         // keystroke landed, blinking, until the next
@@ -1951,6 +2591,7 @@ internal class LyricVideoPainter(
                             positionMs < lineEnd + 600L -> {
                             caretX = x + wordWidth
                             caretY = y
+                            codeCaretRowIndex = rowIndex
                         }
                     }
                 }
@@ -1990,12 +2631,14 @@ internal class LyricVideoPainter(
                 // itself; the radius is capped, because a mask filter
                 // over a whole line at export size is the one motion
                 // cost that is not a handful of multiplies.
-                wordPaint.maskFilter = if (sample.blurEm > 0.001f) {
-                    blurFilterFor(
+                wordPaint.maskFilter = when {
+                    sample.blurEm > 0.001f -> blurFilterFor(
                         (drawSize * sample.blurEm).coerceIn(1f, drawSize * 0.12f),
                     )
-                } else {
-                    null
+                    codeBlurRadius > 0.001f -> blurFilterFor(
+                        codeBlurRadius.coerceIn(1f, drawSize * 0.16f),
+                    )
+                    else -> null
                 }
                 canvas.save()
                 // The word's travel, tilt and swell about its own centre,
@@ -2179,6 +2822,11 @@ internal class LyricVideoPainter(
             }
             baseline += lineHeight
         }
+        if (codeAtoms != null && codeCaretOverlay) {
+            codeCaretX = caretX
+            codeCaretY = caretY
+            if (caretX.isNaN()) codeCaretRowIndex = -1
+        }
         if (!caretX.isNaN() && positionMs != null) {
             val blink = (positionMs / 530f).toLong() % 2L == 0L
             shapePaint.style = Paint.Style.FILL
@@ -2190,11 +2838,25 @@ internal class LyricVideoPainter(
                     syntax -> 0xFF6EE7B7.toInt()
                     else -> colour
                 },
-                if (blink) 242 else 64,
+                // The code editor's block caret blinks softer than a
+                // bar: it covers a whole character cell, so a hard
+                // blink would strobe the word it is writing.
+                if (codeAtoms != null) {
+                    if (blink) 205 else 46
+                } else {
+                    if (blink) 242 else 64
+                },
             )
+            // A block over the next character cell in the code
+            // editor, a thin bar everywhere else.
+            val caretWidth = if (codeAtoms != null) {
+                drawSize * 0.58f
+            } else {
+                (drawSize * 0.065f).coerceAtLeast(2f)
+            }
             scratchRect2.set(
                 caretX + drawSize * 0.03f, caretY - drawSize * 0.92f,
-                caretX + drawSize * 0.03f + (drawSize * 0.065f).coerceAtLeast(2f),
+                caretX + drawSize * 0.03f + caretWidth,
                 caretY + drawSize * 0.12f,
             )
             canvas.drawRect(scratchRect2, shapePaint)

@@ -143,8 +143,8 @@ class LyricVideoOptionsTest {
             )
         }
         // Four minutes of picked lines: past the share card's safety stop,
-        // and the lyric video keeps all of it.
-        assertEquals(240_000L, lyricVideoTimeline(long, targetDurationMs = null)?.durationMs)
+        // and the lyric video keeps all of it, plus the tail pad.
+        assertEquals(240_300L, lyricVideoTimeline(long, targetDurationMs = null)?.durationMs)
     }
 
     @Test fun durationAndFrameRateChoicesAreUngated() {

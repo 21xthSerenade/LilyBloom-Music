@@ -2472,4 +2472,5 @@
     <string name="lyric_motion_code_editor">コードエディター</string>
     <string name="lyric_video_style_code">コード</string>
     <string name="lyric_video_code_tilt">コード画面の傾き</string>
+    <string name="lyric_video_code_depth">コード 3D</string>
 </resources>

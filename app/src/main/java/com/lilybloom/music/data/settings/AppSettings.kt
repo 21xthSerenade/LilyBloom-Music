@@ -688,6 +688,15 @@ object AppSettings {
     val lyricCodeTiltPercent = MutableStateFlow(DEFAULT_LYRIC_CODE_TILT_PERCENT)
 
     /**
+     * How strongly the lyric video's code editor screen is staged in
+     * depth, as a signed percent: 0 flat, the ends at full perspective
+     * either way, negative mirroring it. It opens staged, the way the
+     * reference video stands the screen, and the studio's slider
+     * moves it from there.
+     */
+    val lyricCodeDepthPercent = MutableStateFlow(DEFAULT_LYRIC_CODE_DEPTH_PERCENT)
+
+    /**
      * Which language the lyrics translate button translates *into*.
      *
      * Blank — the default — means "whatever the app is set to", and is stored
@@ -1389,6 +1398,9 @@ object AppSettings {
         lyricCodeTiltPercent.value = prefs.getInt(
             KEY_LYRIC_CODE_TILT_PERCENT, DEFAULT_LYRIC_CODE_TILT_PERCENT,
         ).coerceIn(-100, 100)
+        lyricCodeDepthPercent.value = prefs.getInt(
+            KEY_LYRIC_CODE_DEPTH_PERCENT, DEFAULT_LYRIC_CODE_DEPTH_PERCENT,
+        ).coerceIn(-100, 100)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -2067,6 +2079,14 @@ object AppSettings {
         if (lyricCodeTiltPercent.value == normalized) return
         lyricCodeTiltPercent.value = normalized
         prefs.edit().putInt(KEY_LYRIC_CODE_TILT_PERCENT, normalized).apply()
+    }
+
+    /** The code screen's depth, -100..100; 0 is flat, negative mirrors. */
+    fun setLyricCodeDepthPercent(value: Int) {
+        val normalized = value.coerceIn(-100, 100)
+        if (lyricCodeDepthPercent.value == normalized) return
+        lyricCodeDepthPercent.value = normalized
+        prefs.edit().putInt(KEY_LYRIC_CODE_DEPTH_PERCENT, normalized).apply()
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -2934,9 +2954,13 @@ object AppSettings {
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_LYRIC_MOTION_STYLE = "lyric_motion_style"
     private const val KEY_LYRIC_CODE_TILT_PERCENT = "lyric_code_tilt_percent"
+    private const val KEY_LYRIC_CODE_DEPTH_PERCENT = "lyric_code_depth_percent"
 
     /** The code screen opens leaning this far, before any slider move. */
     const val DEFAULT_LYRIC_CODE_TILT_PERCENT = 55
+
+    /** The code screen opens staged this deep, before any slider move. */
+    const val DEFAULT_LYRIC_CODE_DEPTH_PERCENT = 55
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"

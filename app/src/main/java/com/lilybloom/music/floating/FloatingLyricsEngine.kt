@@ -192,6 +192,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
     // apart or ease on different curves and read as a jitter.
     private var popupAnimator: ValueAnimator? = null
     private var settingsOpen = false
+    // Whether the in-popup lyric motion dropdown stands open. The
+    // settings body is rebuilt wholesale on every edit, so the
+    // open state lives here rather than in the views and survives
+    // a rebuild; closing the panel folds it away with the panel.
+    private var motionStyleDropdownExpanded = false
 
     private var dismissRoot: FrameLayout? = null
     private var dismissParams: WindowManager.LayoutParams? = null
@@ -2101,6 +2106,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             // here too, while nothing of it can be seen.
             cancelLyricLineTransition()
             settingsOpen = false
+            motionStyleDropdownExpanded = false
             playerPanel?.visibility = View.VISIBLE
             settingsPanel?.visibility = View.GONE
             applyPopupSize(style)
@@ -2177,6 +2183,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     private fun showSettingsPanel(show: Boolean) {
         settingsOpen = show
+        if (!show) motionStyleDropdownExpanded = false
         playerPanel?.visibility = if (show) View.GONE else View.VISIBLE
         settingsPanel?.visibility = if (show) View.VISIBLE else View.GONE
         if (show) rebuildSettingsPanel()
@@ -2358,6 +2365,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
             )
         }
 
+        // Lyric motion: the shared style, picked from a dropdown
+        // that opens its list inline in this scroll. The choice is
+        // the one every lyric surface reads, so it restyles the
+        // popup behind this panel the moment it lands.
+        body.addView(settingsLabel(palette, R.string.lyric_motion_style))
+        body.addView(settingsNote(palette, R.string.lyric_motion_style_subtitle))
+        body.addView(motionStyleDropdown(palette))
+        if (motionStyleDropdownExpanded) {
+            body.addView(motionStyleDropdownList(palette))
+        }
+
         body.addView(
             settingsToggle(
                 palette = palette,
@@ -2506,6 +2524,214 @@ internal class FloatingLyricsEngine(appContext: Context) {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(44f),
         ).apply { bottomMargin = dp(6f) }
         setOnClickListener { onClick() }
+    }
+
+    /**
+     * The lyric motion dropdown's head: a rounded row naming the
+     * standing style, chevron at its right, opening the inline
+     * list under it. It wears the panel's own choice fill with a
+     * rim, brighter while open and under liquid glass, the way
+     * the card itself takes its rim.
+     */
+    private fun motionStyleDropdown(palette: FloatingPalette): LinearLayout {
+        val current = AppSettings.lyricMotionStyle.value
+        val expanded = motionStyleDropdownExpanded
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            tag = MOTION_DROPDOWN_TAG
+            setPadding(dp(12f), 0, dp(12f), 0)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14f).toFloat()
+                setColor(
+                    ColorUtils.setAlphaComponent(palette.onBackground, 28),
+                )
+                setStroke(
+                    dp(1f),
+                    ColorUtils.setAlphaComponent(
+                        palette.onBackground,
+                        if (expanded || AppSettings.liquidGlass.value) 90 else 36,
+                    ),
+                )
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48f),
+            ).apply { bottomMargin = dp(6f) }
+            contentDescription = context.getString(R.string.lyric_motion_style) +
+                ": " + context.getString(current.motionStyleLabelRes())
+            setOnClickListener {
+                motionStyleDropdownExpanded = !motionStyleDropdownExpanded
+                rebuildSettingsPanel()
+                if (motionStyleDropdownExpanded) {
+                    scrollMotionDropdownIntoView()
+                }
+            }
+        }
+        row.addView(
+            TextView(context).apply {
+                text = context.getString(current.motionStyleLabelRes())
+                setTextColor(palette.onBackground)
+                textSize = 15f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+                )
+            },
+        )
+        row.addView(
+            TextView(context).apply {
+                text = if (expanded) "▴" else "▾"
+                setTextColor(palette.muted)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(24f), ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            },
+        )
+        return row
+    }
+
+    /**
+     * Every motion style, opened inline under the dropdown head
+     * inside the settings scroll: one rounded sheet in the
+     * panel's quieter choice fill, the standing style held in
+     * the stronger fill with its check. A tap writes the shared
+     * setting, whose collector restyles the popup at once, then
+     * folds the list and rebuilds so the head names the pick.
+     */
+    private fun motionStyleDropdownList(palette: FloatingPalette): LinearLayout {
+        val current = AppSettings.lyricMotionStyle.value
+        val list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14f).toFloat()
+                setColor(
+                    ColorUtils.setAlphaComponent(palette.onBackground, 14),
+                )
+                if (AppSettings.liquidGlass.value) {
+                    setStroke(
+                        dp(1f),
+                        ColorUtils.setAlphaComponent(palette.onBackground, 90),
+                    )
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6f) }
+        }
+        for (style in LyricMotionStyle.entries) {
+            list.addView(
+                motionStyleDropdownRow(palette, style, style == current),
+            )
+        }
+        return list
+    }
+
+    private fun motionStyleDropdownRow(
+        palette: FloatingPalette,
+        style: LyricMotionStyle,
+        selected: Boolean,
+    ): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10f), 0, dp(10f), 0)
+            if (selected) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(10f).toFloat()
+                    setColor(
+                        ColorUtils.setAlphaComponent(palette.onBackground, 36),
+                    )
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40f),
+            )
+            contentDescription = context.getString(style.motionStyleLabelRes())
+            setOnClickListener {
+                AppSettings.setLyricMotionStyle(style)
+                motionStyleDropdownExpanded = false
+                rebuildSettingsPanel()
+                scrollMotionDropdownIntoView()
+            }
+        }
+        row.addView(
+            TextView(context).apply {
+                text = context.getString(style.motionStyleLabelRes())
+                setTextColor(palette.onBackground)
+                textSize = 15f
+                typeface = Typeface.create(
+                    Typeface.DEFAULT,
+                    if (selected) Typeface.BOLD else Typeface.NORMAL,
+                )
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+                )
+            },
+        )
+        // The check's seat is kept on every row, filled only on
+        // the standing style, so the names hold one left edge.
+        row.addView(
+            TextView(context).apply {
+                text = if (selected) "✓" else ""
+                setTextColor(palette.onBackground)
+                textSize = 15f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(24f), ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            },
+        )
+        return row
+    }
+
+    /**
+     * Brings the dropdown head to the top of the settings scroll
+     * after a rebuild, so the opened list, or the folded row
+     * naming the new style, is what the eye lands on instead of
+     * wherever the taller or shorter body clamped the scroll.
+     */
+    private fun scrollMotionDropdownIntoView() {
+        val scroll = settingsScroll ?: return
+        scroll.post {
+            val head = settingsBody()
+                ?.findViewWithTag<View>(MOTION_DROPDOWN_TAG)
+                ?: return@post
+            scroll.smoothScrollTo(0, (head.top - dp(8f)).coerceAtLeast(0))
+        }
+    }
+
+    /** The style's name, the same words the Settings page picker uses. */
+    private fun LyricMotionStyle.motionStyleLabelRes(): Int = when (this) {
+        LyricMotionStyle.KaraokeSweep -> R.string.lyric_motion_karaoke_sweep
+        LyricMotionStyle.WordRise -> R.string.lyric_motion_word_rise
+        LyricMotionStyle.Wave -> R.string.lyric_motion_wave
+        LyricMotionStyle.Zoom -> R.string.lyric_motion_zoom
+        LyricMotionStyle.Blur -> R.string.lyric_motion_blur
+        LyricMotionStyle.Glitch -> R.string.lyric_motion_glitch
+        LyricMotionStyle.Bounce -> R.string.lyric_motion_bounce
+        LyricMotionStyle.Typewriter -> R.string.lyric_motion_typewriter
+        LyricMotionStyle.Flip -> R.string.lyric_motion_flip
+        LyricMotionStyle.Rotate -> R.string.lyric_motion_rotate
+        LyricMotionStyle.WordScale -> R.string.lyric_motion_word_scale
+        LyricMotionStyle.WordColor -> R.string.lyric_motion_word_color
+        LyricMotionStyle.Underline -> R.string.lyric_motion_underline
+        LyricMotionStyle.Float -> R.string.lyric_motion_float
+        LyricMotionStyle.Particles -> R.string.lyric_motion_particles
+        LyricMotionStyle.BeatShake -> R.string.lyric_motion_beat_shake
+        LyricMotionStyle.SplitLetters -> R.string.lyric_motion_split_letters
+        LyricMotionStyle.CodeEditor -> R.string.lyric_motion_code_editor
     }
 
     private fun presetSwatches(
@@ -5011,6 +5237,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val POPUP_POLL_MS = 250L
         private const val IDLE_POLL_MS = 600L
         private const val SETTINGS_BODY_TAG = "floating-settings-body"
+        private const val MOTION_DROPDOWN_TAG = "floating-motion-dropdown"
         private const val WRAP = WindowManager.LayoutParams.WRAP_CONTENT
         private const val SpannedFlag = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
     }
