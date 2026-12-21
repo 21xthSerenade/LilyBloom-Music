@@ -23,7 +23,7 @@ An elegant, unofficial YouTube Music client for Android.
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-6e7781?style=flat-square&labelColor=24292f&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Material You](https://img.shields.io/badge/Material%20You-6e7781?style=flat-square&labelColor=24292f&logo=materialdesign&logoColor=white)](https://m3.material.io)
 
-[Download the latest release](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest) · [Documentation](https://github.com/21xthSerenade/LilyBloom-Music/wiki) · [Report an issue](https://github.com/21xthSerenade/LilyBloom-Music/issues)
+[Website](https://lilybloom-music.vercel.app) · [Download the latest release](https://github.com/21xthSerenade/LilyBloom-Music/releases/latest) · [Documentation](https://github.com/21xthSerenade/LilyBloom-Music/wiki) · [Report an issue](https://github.com/21xthSerenade/LilyBloom-Music/issues)
 
 </div>
 
@@ -48,6 +48,17 @@ LilyBloom Music is a free and open-source Android client for YouTube Music, buil
 - **Built-in updater** — the app checks for new releases and helps you update without hunting for downloads yourself.
 - **Self-hosted models** — optional model-powered features can be pointed at a self-hosted model endpoint that you control.
 - **More essentials** — Android Auto support, synced lyrics, SponsorBlock, Return YouTube Dislike, Last.fm scrobbling, sleep timer, audio normalization, playback speed and pitch control, and Material You theming.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/player.png" alt="Player" width="24%" />
+  <img src="docs/screenshots/floating-lyrics.png" alt="Floating Lyrics" width="24%" />
+  <img src="docs/screenshots/dynamic-island.png" alt="Dynamic Island" width="24%" />
+  <img src="docs/screenshots/poster-studio.png" alt="Poster Studio" width="24%" />
+</p>
+
+See more on the [website](https://lilybloom-music.vercel.app), and read the full guide in the [Wiki](https://lilybloom-music.vercel.app/wiki). If LilyBloom keeps your songs close, you can support development on [Trakteer](https://trakteer.id/21xthserenade).
 
 ## Platforms
 
