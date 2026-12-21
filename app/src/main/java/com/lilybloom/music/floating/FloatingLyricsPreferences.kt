@@ -87,7 +87,14 @@ data class FloatingStyle(
         const val MIN_WIDTH_DP = 260
         const val MAX_WIDTH_DP = 440
         const val DEFAULT_WIDTH_DP = 340
-        const val MIN_HEIGHT_DP = 264
+        // The smallest explicit card that holds the resting
+        // three lines whole at the shipped type sizes, sung line
+        // 24sp in its 64dp row and context 18sp in 26dp rows,
+        // conversion row included: chrome about 197, the sung
+        // row 64, two context rows 52 and the conversion pair 36
+        // come to 349, rounded up. Below this the rows the card
+        // promises would be clipped by its own foot.
+        const val MIN_HEIGHT_DP = 356
         const val MAX_HEIGHT_DP = 760
         const val MIN_OPACITY_PERCENT = 35
 

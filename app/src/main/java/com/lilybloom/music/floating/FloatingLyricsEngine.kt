@@ -30,8 +30,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -53,6 +53,7 @@ import coil3.toBitmap
 import com.lilybloom.music.AppIcon
 import com.lilybloom.music.AppLocale
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -69,7 +70,9 @@ import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.globalTypeface
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -99,9 +102,11 @@ import kotlinx.coroutines.withContext
  * under the header, and the karaoke window with the translated or
  * romanized line swept underneath the original. A small card shows
  * three lines; a taller card shows as many more as its height
- * holds, with no fixed cap, the sung line always in the middle of
- * the window and the lines before and after it blurred. The cross
- * at the bottom-left closes the popup only and leaves the bubble
+ * holds, with no fixed cap, the sung line resting above the
+ * middle of the window (about two rows up on a tall card, so
+ * more of what is coming than of what has passed) and the lines
+ * before and after it blurred. The cross at the bottom-left
+ * closes the popup only and leaves the bubble
  * resting on the corner to reopen it; switching floating lyrics
  * off completely stays with the drag-to-dismiss target and the
  * settings and entry points. Translate, Romanization, Settings
@@ -110,9 +115,13 @@ import kotlinx.coroutines.withContext
  * top-left.
  *
  * Everything musical is the app's own machinery, shared rather than
- * copied: the media session for transport and position,
- * [LyricsRepository] for the synced lines, [LyricsTranslation] for
- * the conversion, the ambient player's persisted lyric mode so the
+ * copied: the media session for transport and position, and for
+ * the words the player's own lookup exactly, embedded file first
+ * and then [LyricsRepository] asked with the same track, album,
+ * duration, sources, order and syllable preference, so the shared
+ * repository cache hands both surfaces the one answer instead of
+ * each racing its own, and [LyricsTranslation] for the
+ * conversion, the ambient player's persisted lyric mode so the
  * buttons agree everywhere, the global lyric font, the theme and
  * liquid glass appearance settings, and the chosen app language.
  * Nothing here touches the island, ambient, the widgets, the poster
@@ -219,17 +228,37 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lastLyricLineCount = 3
     // Manual lyric browsing: how many lines the window is shifted
     // from the sung line while a finger scrolls it. Zero at rest,
-    // so the sung line stands in the centre; a drag moves it, and
-    // a short idle after the finger lifts animates it back to zero
+    // so the sung line stands in its resting row above centre; a
+    // drag moves it, and a short idle after the finger lifts
+    // animates it back to zero
     // and the window follows the sung line again.
     private var lyricScrollOffsetLines = 0f
     private var lyricScrollAnimator: ValueAnimator? = null
     private val lyricScrollReturn = Runnable { animateLyricScrollHome() }
 
-    private val linesByTrack = boundedCache<List<LyricLine>?>()
-    private val translatedByTrack = boundedCache<List<LyricLine>>()
-    private val romanizedByTrack = boundedCache<List<LyricLine>>()
+    // Lyrics are kept by the whole ask, never by track alone: the
+    // track and the settings that chose its answer, exactly the
+    // player's lookup key. Keyed by track alone, a fetch made
+    // under yesterday's source order (or with a stale duration,
+    // below) stood for ever while the player, re-asking under the
+    // new settings, showed different words for the same song,
+    // which is how a Chinese track could be right in the player
+    // and wrong here. Conversions key off the same ask plus the
+    // target language, so a conversion of superseded words can
+    // never be served under the words that replaced them.
+    private val linesByAsk = boundedCache<List<LyricLine>>()
+    private val translatedByAsk = boundedCache<List<LyricLine>>()
+    private val romanizedByAsk = boundedCache<List<LyricLine>>()
     private val lyricsInFlight = mutableSetOf<String>()
+    // Asks that came back with nothing timed, and the duration
+    // they were asked under. A miss is not an answer worth
+    // keeping the way a hit is: the repository does not cache
+    // misses, so re-asking is how this surface lands on the hit
+    // the player found after it (its duration landing late, say).
+    // The duration is kept so the re-ask waits for something to
+    // have changed, a new duration or the popup reopening, rather
+    // than racing the sources again on every poll.
+    private val lyricsMissedUnder = mutableMapOf<String, Long>()
     private val modeAttempted = mutableSetOf<String>()
     private var lyricsJob: Job? = null
     private var modeJob: Job? = null
@@ -272,9 +301,28 @@ internal class FloatingLyricsEngine(appContext: Context) {
         scope.launch {
             AppSettings.translationLanguage.collect {
                 // A new target language is a new conversion.
-                translatedByTrack.clear()
+                translatedByAsk.clear()
                 modeAttempted.removeAll { it.startsWith("TRANSLATED|") }
                 ensureModeLines()
+            }
+        }
+        // The lyric settings are part of the ask, so changing any
+        // of them re-asks for the track already playing, the way
+        // the player's effect is keyed on the same four values.
+        // Without this the popup kept the answer the old settings
+        // chose until the next track, while the player moved on.
+        scope.launch {
+            AppSettings.syncedLyrics.collect { onLyricsSettingsChanged() }
+        }
+        scope.launch {
+            AppSettings.lyricsSources.collect { onLyricsSettingsChanged() }
+        }
+        scope.launch {
+            AppSettings.lyricsSourceOrder.collect { onLyricsSettingsChanged() }
+        }
+        scope.launch {
+            AppSettings.prioritizeSyllableSync.collect {
+                onLyricsSettingsChanged()
             }
         }
         handler.post(poll)
@@ -292,9 +340,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
         modeJob?.cancel()
         artworkJob?.cancel()
         scope.cancel()
-        removeWindow(bubbleRoot, bubbleAdded)
-        removeWindow(popupRoot, popupAdded)
-        removeWindow(dismissRoot, dismissAdded)
+        removeWindow(bubbleRoot, bubbleAdded, immediate = true)
+        removeWindow(popupRoot, popupAdded, immediate = true)
+        removeWindow(dismissRoot, dismissAdded, immediate = true)
         bubbleAdded = false
         popupAdded = false
         dismissAdded = false
@@ -327,8 +375,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
             width,
             height,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            // Hardware acceleration is asked for on the window
+            // itself: an overlay added straight through the
+            // window manager does not inherit the activity's, and
+            // without it the fade redraws the whole card in
+            // software on every frame, blurred rows and all,
+            // which is frame judder no animator curve can hide.
+            // With it the card's alpha is a render-node property
+            // the compositor applies to the standing picture.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.TOP or Gravity.START }
 
@@ -737,6 +794,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
             // shadow was clipped away at rest and only showed up as
             // an edge that did not fade or shrink with the card
             // while it collapsed.
+            // A hardware layer from birth, never toggled: the
+            // card rasterises into it once and the open and close
+            // fades composite that standing picture at a changing
+            // alpha, so no frame of a fold redraws the blurred
+            // rows, the blurred cover or the words. Toggling the
+            // layer at the start of a fold would pay the raster
+            // in the fold's first frame instead, which is the
+            // hitch this exists to remove.
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             clipToOutline = true
             outlineProvider = roundedOutline(dp(26f).toFloat())
             addView(art)
@@ -757,7 +823,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * The player half of the popup, in the order the listener laid
      * out: header with artwork left, title and artist beside it and
      * the transport at the far right; the seek bar centred under it;
-     * the karaoke window, sung line centred, context blurred; the
+     * the karaoke window, sung line above centre, context blurred; the
      * cross alone at the bottom-left, closing the popup only; and
      * Translate, Romanization, Settings and the resize handle in
      * that order, one aligned row, at the bottom-right corner.
@@ -865,9 +931,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // The karaoke window is its own column so an explicitly
         // tall card can give it every spare pixel (weight in
         // applyPopupLayoutMode) and centre the whole block of
-        // lines in that area, sung line in the middle. While the
-        // card wraps it wraps too, and the resting card is the
-        // shipped three lines.
+        // lines in that area; the split of rows around the sung
+        // line, fewer before than after, is what rests it above
+        // the middle. While the card wraps it wraps too, and the
+        // resting card is the shipped three lines.
         val lyrics = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -884,8 +951,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
         lyricContainer = lyrics
         // The sung line's row is fixed at two lines tall whether the
         // line wraps or not, and the conversion row at one, so the
-        // sung line's centre never moves as lines come and go.
-        lyricView = lyricText(palette, 19f, muted = false).apply {
+        // sung line's place never moves as lines come and go. The
+        // sung line is 24sp against the context rows' 18sp, with a
+        // touch of extra leading when it wraps to two lines; the
+        // fixed row heights are budgeted for both in
+        // activeRowHeightDp and lyricRowHeightDp.
+        lyricView = lyricText(palette, 24f, muted = false).apply {
+            setLineSpacing(0f, 1.08f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(activeRowHeightDp()),
@@ -903,7 +975,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         panel.addView(lyrics)
         // The resting three: one blurred line before, the sung
         // line, one blurred line after. Taller cards grow both
-        // pools from here, half the extra rows on each side.
+        // pools from here, the extra rows landing mostly after
+        // the sung line so it rests above the middle.
         previousLyricViews.clear()
         nextLyricViews.clear()
         layoutLyricRows(3)
@@ -971,7 +1044,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * the window line by line away from the sung line so other
      * lines can be read, and once the finger has been off it for a
      * short idle the window animates home and follows the sung
-     * line in the centre again. The drag lives on the lyric column
+     * line in its resting row again. The drag lives on the lyric column
      * alone; the header still moves the card and the corner handle
      * still resizes it.
      */
@@ -1077,20 +1150,21 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /**
-     * One blurred context row, before or after the sung line. A
-     * single line always, so every row is exactly the row height
-     * the line count divides the card by and the sung line stays
-     * centred. On API 31 and up the blur is a real
-     * [RenderEffect] on the row itself, set once here and never
-     * rebuilt per repaint; below that, where RenderEffect does
-     * not exist, the row falls back to a low alpha over the muted
-     * colour. The sung line and its conversion stay sharp.
+     * One blurred context row, before or after the sung line, at
+     * 18sp against the sung line's 24sp. A single line always, so
+     * every row is exactly the row height the line count divides
+     * the card by and the sung line keeps its resting row. On API
+     * 31 and up the blur is a real [RenderEffect] on the row
+     * itself, set once here and never rebuilt per repaint; below
+     * that, where RenderEffect does not exist, the row falls back
+     * to a low alpha over the muted colour. The sung line and its
+     * conversion stay sharp.
      */
     private fun contextLyricText(palette: FloatingPalette): TextView =
-        lyricText(palette, 14f, muted = true, maxLines = 1).apply {
+        lyricText(palette, 18f, muted = true, maxLines = 1).apply {
             // Exactly the row height the line count divides by, so
             // the block of lines can never overflow the lyric area
-            // and shove the sung line below its centre.
+            // and shove the sung line out of its resting row.
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(lyricRowHeightDp()),
@@ -1138,20 +1212,33 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /**
-     * Splits [totalLines] around the sung line, half the context
-     * before it and half after, so the sung line sits in the
-     * middle of the lyric area at every size (three lines rest at
-     * one, sung, one). Rows keep their height even past the ends
-     * of the song, empty, so the centre never shifts. Returns the
+     * Splits [totalLines] around the sung line with four more
+     * rows after it than before it once the card is tall enough
+     * to hold them, so the sung line rests about two rows above
+     * the middle of the lyric area and the eye is given what is
+     * coming rather than what has passed: eleven lines rest at
+     * three before, sung, seven after, seven at one, sung, five.
+     * A small card cannot pay for the shift and does not pretend
+     * to: three lines rest at one, sung, one, and a card too
+     * short for even that shows the sung line with what fits
+     * under it rather than rows clipped by the foot. Rows keep
+     * their height even past the ends of the song, empty, so the
+     * sung line's row never shifts at the first or last line and
+     * nothing jumps as lines arrive or run out. Returns the
      * before and after counts for the caller to fill.
      */
     private fun layoutLyricRows(totalLines: Int): Pair<Int, Int> {
-        // Equal context on both sides, always: an even total used
-        // to hand the spare row to the after side and sit the sung
-        // line half a row off centre.
-        val context = ((totalLines - 1) / 2).coerceAtLeast(1)
-        val before = context
-        val after = context
+        val context = (totalLines - 1).coerceAtLeast(0)
+        val before = when {
+            // One or two context rows: split what there is, the
+            // spare row under the sung line.
+            context <= 2 -> context / 2
+            // Half the context, less the two rows the sung line
+            // rises by, and never less than the one line directly
+            // before it once the card holds three or more.
+            else -> (context / 2 - 2).coerceAtLeast(1)
+        }
+        val after = context - before
         ensureLyricPools(before, after)
         val firstShown = previousLyricViews.size - before
         for ((index, view) in previousLyricViews.withIndex()) {
@@ -1556,42 +1643,40 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /**
      * The one smooth motion, opening or folding: the card's alpha
-     * alone and the bubble's travel to the popup corner are
-     * all driven by this single animator, one clock, one
-     * ease-in-out curve, starting from exactly the alpha, scale
-     * and bubble place the card is in now. That is the whole
-     * jitter fix. Before, the bubble rode its own ValueAnimator
-     * while the card rode a ViewPropertyAnimator, two clocks that
-     * could start a frame apart; both eased with a decelerate
-     * curve whose velocity is highest on the first frame, so the
-     * fold lurched before it settled; a finger landing on the
-     * bubble cancelled its travel and froze it until the fold
-     * restarted it; and reversing mid-flight restarted the full
-     * duration from a part-folded card. Now a reversal simply
-     * runs this animator back from the current values over a
-     * duration proportional to the distance left, and the bubble
-     * is placed each frame at the corner plus its starting offset
-     * from that corner decayed by the same fraction, so a bubble
-     * already resting on the corner never moves at all, even if
-     * the card is dragged while it folds.
+     * and the bubble's travel to the popup corner ride this
+     * single animator, one clock, starting from exactly the alpha
+     * and bubble place the card is in now, so a reversal simply
+     * runs it back from the current values over a duration
+     * proportional to the distance left. The bubble is placed
+     * each frame at the corner plus its starting offset from that
+     * corner decayed by an ease-in-out of the same fraction, so a
+     * bubble already resting on the corner, which is every fold
+     * from rest, never moves at all and its window is never
+     * touched. The alpha itself runs linear on the fraction: an
+     * ease-in-out alpha spends its middle frames stepping half
+     * again as far as its ends, and on a twelve-frame fade that
+     * unevenness is itself a judder. The bubble keeps the ease,
+     * where unevenness is motion rather than brightness.
      *
-     * While the card folds nothing else touches it: no window
-     * layout update for the popup, no panel swap, no layer-type
-     * toggle, no elevation change (the card has none), and no
-     * lyric or style repaint, since refresh stops at popupOpen
-     * and the style, font, artwork and lyric-button paths defer
-     * to the next open. The fade carries no scale: shrinking a
-     * tall card full of blurred rows re-rasterised every row on
-     * every frame and the edges juddered, which is the jitter
-     * that survived the single-animator fix. Alpha alone is a
-     * render-node property, so the compositor fades the card as
-     * it stands, geometry untouched, with no child redraw. The
-     * window is
-     * removed only in the end listener, after the final frame
-     * has set alpha to exactly zero, and nothing is reset around
-     * the removal: resetting alpha and scale in that same frame
-     * can present one last full-opacity frame before the surface
-     * goes. The next open resets everything before re-adding the
+     * While the card folds nothing else touches it. Refresh
+     * returns at once while closing, so the poll and the player
+     * listener cannot repaint, relayout or re-ask anything under
+     * the fade; the style, font, artwork and lyric-button paths
+     * defer to the next open; no window layout update is issued
+     * for the popup, so its geometry, wrapped height included,
+     * is frozen; and the card carries a hardware layer from
+     * birth inside a hardware-accelerated window, so each frame
+     * composites the standing picture at a new alpha instead of
+     * redrawing blurred rows and cover in software. The fade
+     * carries no scale, no elevation change (the card has none)
+     * and no layer toggle. The window is removed immediately in
+     * the end listener, after the final frame has set alpha to
+     * exactly zero, and nothing is reset around the removal:
+     * resetting alpha in that same frame can present one last
+     * full-opacity frame before the surface goes, and an
+     * asynchronous removal can land after a fast reopen has
+     * re-added the window and take the reopened card with it.
+     * The next open resets everything before re-adding the
      * window, unseen.
      */
     private fun animatePopupTransition(opening: Boolean, generation: Int) {
@@ -1618,13 +1703,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         val offsetX = if (bubble != null) bubble.x - cornerX else 0
         val offsetY = if (bubble != null) bubble.y - cornerY else 0
-        val baseDurationMs = if (opening) 220L else 200L
+        val baseDurationMs = 240L
         val distance = abs(targetAlpha - startAlpha).coerceIn(0f, 1f)
         cancelPopupAnimator()
         popupAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = (baseDurationMs * distance).roundToInt()
-                .toLong().coerceIn(90L, baseDurationMs)
-            interpolator = AccelerateDecelerateInterpolator()
+                .toLong().coerceIn(100L, baseDurationMs)
+            // Linear on purpose; the bubble's ease is applied to
+            // its offset below, not to the alpha. See above.
+            interpolator = LinearInterpolator()
             addUpdateListener { animator ->
                 if (generation != popupTransition) return@addUpdateListener
                 val fraction = animator.animatedValue as Float
@@ -1636,15 +1723,16 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     // the card itself is dragged mid-transition
                     // the bubble tracks it with only its starting
                     // offset decaying, never fighting the drag.
+                    val eased = (cos((fraction + 1f) * PI.toFloat()) / 2f + 0.5f)
                     val nowCornerX = (popup.x - bubble.width / 2).coerceIn(
                         0, (screenWidthPx() - bubble.width).coerceAtLeast(0),
                     )
                     val nowCornerY = (popup.y - bubble.height / 2).coerceIn(
                         0, (screenHeightPx() - bubble.height).coerceAtLeast(0),
                     )
-                    val x = (nowCornerX + offsetX * (1f - fraction))
+                    val x = (nowCornerX + offsetX * (1f - eased))
                         .roundToInt()
-                    val y = (nowCornerY + offsetY * (1f - fraction))
+                    val y = (nowCornerY + offsetY * (1f - eased))
                         .roundToInt()
                     if (x != bubble.x || y != bubble.y) {
                         bubble.x = x
@@ -1658,11 +1746,22 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     if (generation != popupTransition) return
                     popupAnimator = null
                     root.alpha = targetAlpha
-                    if (bubbleAdded) placeBubbleAtPopupCorner()
                     if (!opening) {
-                        removeWindow(popupRoot, popupAdded)
+                        // The surface goes first, in this frame,
+                        // at alpha zero. Only then is the bubble
+                        // settled on the corner, which after a
+                        // fold from rest is where it already sits
+                        // and issues no window update at all, and
+                        // anything deferred during the fold lands
+                        // on the unseen card.
+                        removeWindow(popupRoot, popupAdded, immediate = true)
                         popupAdded = false
                         popupClosing = false
+                        placeBubbleAtPopupCorner()
+                        if (popupStyleDirty) {
+                            popupStyleDirty = false
+                            applyStyle()
+                        }
                     }
                 }
             })
@@ -1743,8 +1842,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         popupOpen = popupAdded
         if (!popupOpen) return
+        // The bubble follows the icon picker if the choice changed
+        // while the card was folding, when applyStyle defers it.
+        bubbleIcon?.setImageResource(AppIcon.current(context).iconRes)
         animatePopupTransition(opening = true, generation = generation)
         if (!reopening) lyricRenderKey = ""
+        // Opening is a fresh ask for a track whose last lookup
+        // missed: the player may have found the words since, in
+        // which case the shared repository cache answers at once
+        // with the player's own lines. A hit already in hand is
+        // not re-asked.
+        fetchLyricsIfNeeded(song, forceRetry = true)
         refresh()
     }
 
@@ -1759,6 +1867,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         popupOpen = false
         popupClosing = true
         resetLyricScroll()
+        scrubbing = false
         popupResizing = false
         resizeHandle?.dragging = false
         // Closing the popup only, whoever asked: the cross, or a
@@ -1778,8 +1887,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         cancelPopupAnimator()
         // No transform or panel reset around the removal, for the
         // same reason as the fold's end: the next open resets
-        // everything before the window is added again.
-        removeWindow(popupRoot, popupAdded)
+        // everything before the window is added again. Immediate,
+        // so a reopen in the next frame cannot add a window whose
+        // asynchronous removal is still queued behind it.
+        removeWindow(popupRoot, popupAdded, immediate = true)
         popupAdded = false
     }
 
@@ -2245,17 +2356,20 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private fun applyStyle() {
         if (destroyed) return
         val style = FloatingLyricsPreferences.style.value
-        // The bubble follows the icon picker if the choice changed
-        // while the engine was running.
-        bubbleIcon?.setImageResource(AppIcon.current(context).iconRes)
-        // A collapse in flight keeps its geometry, background and
-        // fonts frozen; openPopup applies whatever changed before
-        // the card is seen again. Relayouting here is what made the
-        // fold blink.
+        // A collapse in flight keeps everything frozen, the bubble
+        // included: re-setting its icon here, even to the same
+        // resource, invalidates the bubble window for a redraw in
+        // the middle of the fade. The fold's end applies whatever
+        // changed, on the unseen card, and openPopup refreshes
+        // the bubble icon. Relayouting here is what made the fold
+        // blink.
         if (popupClosing) {
             popupStyleDirty = true
             return
         }
+        // The bubble follows the icon picker if the choice changed
+        // while the engine was running.
+        bubbleIcon?.setImageResource(AppIcon.current(context).iconRes)
         val params = popupParams
         // While the handle is being dragged the window already
         // follows the finger; the saved size lands on release.
@@ -2428,11 +2542,32 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     private fun refresh() {
         if (destroyed) return
+        // A fold in flight is left entirely alone: the poll and
+        // the player listener both land here, and anything they
+        // repaint, relayout, remove or re-ask under the fade is a
+        // frame the fade did not plan. A track change or a pause
+        // during the fold is picked up by the first refresh after
+        // it, a quarter of a second later at most.
+        if (popupClosing) return
         val player = controller
         val item = player?.currentMediaItem
         val currentSong = item?.toSong()
         val mediaId = item?.mediaId
-        if (mediaId != song?.videoId) {
+        playing = player?.playWhenReady == true &&
+            player.playbackState != Player.STATE_ENDED &&
+            player.playbackState != Player.STATE_IDLE
+        // The duration is settled before anything asks for lyrics
+        // under it. Asked the other way round, a new track was
+        // looked up under the previous track's length, which the
+        // duration-matching sources rightly refused or matched to
+        // a different recording, while the player asked under the
+        // right one. The player's own length first and the
+        // catalogue's where it has none yet, as the player asks.
+        durationMs = player?.duration?.takeIf { it > 0L }
+            ?: currentSong?.durationMillis()?.takeIf { it > 0L }
+            ?: 0L
+        val trackChanged = mediaId != song?.videoId
+        if (trackChanged) {
             song = currentSong
             lyricRenderKey = ""
             if (mediaId != artworkForMediaId) {
@@ -2440,15 +2575,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 // than the popup blanking on every skip.
                 loadArtworkIfNeeded(currentSong)
             }
-            fetchLyricsIfNeeded(currentSong)
-            ensureModeLines()
         }
-        playing = player?.playWhenReady == true &&
-            player.playbackState != Player.STATE_ENDED &&
-            player.playbackState != Player.STATE_IDLE
-        durationMs = player?.duration?.takeIf { it > 0L }
-            ?: currentSong?.durationMillis()?.takeIf { it > 0L }
-            ?: 0L
+        // Asked on every refresh, guarded inside: a hit or a
+        // lookup already running costs a key check, and a track
+        // whose duration lands a beat after it, or whose last
+        // lookup missed under a shorter length, is asked again
+        // under the length now known instead of waiting for the
+        // next track to be looked up at all.
+        fetchLyricsIfNeeded(currentSong)
+        if (trackChanged) ensureModeLines()
 
         val style = FloatingLyricsPreferences.style.value
         val hideForPause = style.hideWhenPaused && !playing
@@ -2578,15 +2713,164 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     // ---- Lyrics -----------------------------------------------------------
 
-    private fun fetchLyricsIfNeeded(forSong: Song?) {
+    /**
+     * What one lyrics lookup for [videoId] is made under: the
+     * track and the settings that chose its answer, the player's
+     * own lookup key in string form. The order and the syllable
+     * preference pick a different answer from the same providers,
+     * so a change in either is a new ask, as switching a source
+     * on or off is, and switching synced lyrics off empties the
+     * source set the way the player's lookup does.
+     */
+    private fun lyricsAskKey(videoId: String): String {
+        val sources = if (AppSettings.syncedLyrics.value) {
+            AppSettings.lyricsSources.value
+        } else {
+            emptySet()
+        }
+        return listOf(
+            videoId,
+            sources.map { it.name }.sorted().joinToString(","),
+            AppSettings.lyricsSourceOrder.value.joinToString(",") { it.name },
+            AppSettings.prioritizeSyllableSync.value.toString(),
+        ).joinToString("|")
+    }
+
+    /** The ask the playing track's words are currently made under. */
+    private fun currentAskKey(): String? = song?.videoId?.let(::lyricsAskKey)
+
+    /** The playing track's words under the current ask, if landed. */
+    private fun currentLines(): List<LyricLine>? =
+        currentAskKey()?.let { linesByAsk[it] }
+
+    /** Where a conversion is going, the player's target rule. */
+    private fun conversionTarget(): String =
+        AppSettings.translationLanguage.value
+            .ifBlank { Locale.getDefault().toLanguageTag() }
+
+    /**
+     * A conversion's cache key: the ask its original was made
+     * under, plus the target. The same original the player holds
+     * converts through the same [LyricsTranslation] caches to the
+     * same lines, timing included; a superseded original's
+     * conversion is keyed away from its replacement.
+     */
+    private fun conversionKey(askKey: String): String =
+        "$askKey|${conversionTarget()}"
+
+    /** A lyric setting changed: the playing track is re-asked. */
+    private fun onLyricsSettingsChanged() {
+        if (destroyed) return
+        lyricRenderKey = ""
+        fetchLyricsIfNeeded(song)
+        ensureModeLines()
+        refresh()
+    }
+
+    /**
+     * The player's lookup, asked from here only when the player
+     * has not already answered it into the shared caches. The ask
+     * is the player's exactly, field for field: the file's own
+     * embedded words first, synced ones standing outright and
+     * plain ones standing in until a source answers with timing;
+     * then [LyricsRepository] with the same video id, title,
+     * artist, album, duration, sources, order and syllable
+     * preference. Same ask, same shared repository cache, same
+     * lines, word timing and backing vocals included, whichever
+     * surface asked first. Asking with anything less, no album, a
+     * stale duration, no embedded pass, is a different question
+     * and can earn a different recording's words, which is how
+     * this popup once disagreed with the player on a Chinese
+     * track the player had right.
+     *
+     * A hit is kept under its ask. A miss is not: it is retried
+     * when the duration it was asked under changes or the popup
+     * reopens ([forceRetry]), landing on the repository cache if
+     * the player has since found the words, and otherwise racing
+     * the same sources in the same order the player would.
+     */
+    private fun fetchLyricsIfNeeded(forSong: Song?, forceRetry: Boolean = false) {
         val id = forSong?.videoId ?: return
-        if (!AppSettings.syncedLyrics.value) return
-        if (linesByTrack.containsKey(id) || id in lyricsInFlight) return
-        val duration = durationMs.takeIf { it > 0L }
-            ?: forSong.durationMillis().takeIf { it > 0L }
-            ?: return
-        lyricsInFlight += id
+        val sources = if (AppSettings.syncedLyrics.value) {
+            AppSettings.lyricsSources.value
+        } else {
+            emptySet()
+        }
+        // Switched off, or every source unticked: nothing to look
+        // up, embedded words included, exactly as the player
+        // drops its lyric strip rather than reporting no lyrics.
+        // The ask key carries the empty set, so words landed
+        // under the old settings stop showing at once.
+        if (sources.isEmpty()) return
+        val askKey = lyricsAskKey(id)
+        if (askKey in lyricsInFlight) return
+        // The player's duration rule: the player's own length for
+        // the track it is playing, the catalogue's where it has
+        // none yet. Never a length left over from another track.
+        val duration = (if (song?.videoId == id) {
+            controller?.duration?.takeIf { it > 0L }
+        } else {
+            null
+        }) ?: forSong.durationMillis().takeIf { it > 0L } ?: 0L
+        val missedUnder = lyricsMissedUnder[askKey]
+        if (missedUnder == null && linesByAsk.containsKey(askKey)) return
+        if (!forceRetry && missedUnder != null &&
+            (duration <= 0L || duration == missedUnder)
+        ) {
+            return
+        }
+        // The duration lands a beat after the track, and a
+        // database match needs it. With no file to read either,
+        // wait for it rather than claiming the lookup: refresh
+        // asks again on every poll, so the ask goes out under the
+        // real length the moment it lands, as the player's does.
+        if (duration <= 0L && forSong.localUri == null) return
+        lyricsInFlight += askKey
+        val localUri = forSong.localUri
         lyricsJob = scope.launch {
+            var embeddedPlain: List<LyricLine>? = null
+            if (localUri != null) {
+                EmbeddedLyrics.forUri(context, localUri)
+                    ?.let { embedded ->
+                        // Shown at once, as the player shows them.
+                        // Synced words from the file are the
+                        // answer outright; plain words stand in
+                        // until a source answers with timing,
+                        // because ending the lookup on them would
+                        // cost the file the synced lyrics it had.
+                        linesByAsk[askKey] = embedded
+                        if (EmbeddedLyrics.isSynced(embedded)) {
+                            lyricsInFlight -= askKey
+                            lyricsMissedUnder.remove(askKey)
+                            if (song?.videoId == id) {
+                                lyricRenderKey = ""
+                                ensureModeLines()
+                                refresh()
+                            }
+                            return@launch
+                        }
+                        embeddedPlain = embedded
+                    }
+                // The plain words stand in from this frame, not
+                // from whenever the network half answers.
+                if (embeddedPlain != null && song?.videoId == id) {
+                    lyricRenderKey = ""
+                    refresh()
+                }
+            }
+            if (duration <= 0L) {
+                // The file's plain words are showing; the network
+                // half waits for a length to match under, and the
+                // miss record is what lets refresh re-ask then.
+                lyricsInFlight -= askKey
+                lyricsMissedUnder[askKey] = duration
+                if (song?.videoId == id) {
+                    lyricRenderKey = ""
+                    ensureModeLines()
+                    refresh()
+                }
+                return@launch
+            }
             val found = withContext(Dispatchers.IO) {
                 runCatching {
                     LyricsRepository.lyrics(
@@ -2594,16 +2878,37 @@ internal class FloatingLyricsEngine(appContext: Context) {
                         title = forSong.title,
                         artist = forSong.artist,
                         durationMs = duration,
-                        sources = AppSettings.lyricsSources.value,
+                        album = forSong.albumName,
+                        sources = sources,
                         order = AppSettings.lyricsSourceOrder.value,
                         prioritizeSyllableSync =
                             AppSettings.prioritizeSyllableSync.value,
                     )?.lines
                 }.getOrNull()
             }
-            lyricsInFlight -= id
-            linesByTrack[id] = found?.takeIf { lines ->
-                lines.any { it.text.isNotBlank() && it.timeMs > 0L }
+            lyricsInFlight -= askKey
+            // The file's own words beat a stranger's untimed copy;
+            // only timing displaces them. The player's rule.
+            val selected = found?.takeIf {
+                embeddedPlain == null || EmbeddedLyrics.isSynced(it)
+            } ?: embeddedPlain
+            when {
+                selected == null -> {
+                    linesByAsk.remove(askKey)
+                    lyricsMissedUnder[askKey] = duration
+                }
+                // Plain words alone, from the file or a source,
+                // are shown but not settled: a timed answer may
+                // still land in the shared cache from the player,
+                // and reopening or a new duration re-asks for it.
+                !EmbeddedLyrics.isSynced(selected) -> {
+                    linesByAsk[askKey] = selected
+                    lyricsMissedUnder[askKey] = duration
+                }
+                else -> {
+                    linesByAsk[askKey] = selected
+                    lyricsMissedUnder.remove(askKey)
+                }
             }
             if (song?.videoId == id) {
                 lyricRenderKey = ""
@@ -2618,13 +2923,16 @@ internal class FloatingLyricsEngine(appContext: Context) {
         AmbientPreferences.setLyricMode(context, lyricMode)
         // A fresh tap is a fresh ask: a conversion that failed before
         // may succeed now.
-        modeAttempted.removeAll { it.endsWith("|${song?.videoId}") }
+        val askKey = currentAskKey()
+        if (askKey != null) {
+            modeAttempted.removeAll { it.contains("|$askKey|") }
+        }
         lyricRenderKey = ""
         // The converted line's room is reserved in the line
         // count's chrome while a conversion mode is on, so the
         // card keeps the height the listener set and simply
-        // shows one context row fewer if it must, sung line
-        // still centred, foot never clipped.
+        // shows one context row fewer if it must, the sung line
+        // keeping its row and the foot never clipped.
         updateLyricButtons()
         ensureModeLines()
         refresh()
@@ -2632,8 +2940,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /**
      * Translated or romanized lines for the playing track, from the
-     * same engine and caches the player and ambient use. The original
-     * always stands; the conversion hangs underneath it, swept in
+     * same engine and caches the player and ambient use, over the
+     * same original lines the player holds. The original always
+     * stands; the conversion hangs underneath it, swept in
      * proportion. A lyric already in Latin script, one already in the
      * target language, or a failed fetch leaves the original alone
      * and puts the button out rather than leaving it lit over a line
@@ -2646,25 +2955,38 @@ internal class FloatingLyricsEngine(appContext: Context) {
             return
         }
         val id = song?.videoId ?: return
+        val askKey = lyricsAskKey(id)
+        val key = conversionKey(askKey)
         val cache = if (lyricMode == AmbientLyricMode.ROMANIZED) {
-            romanizedByTrack
+            romanizedByAsk
         } else {
-            translatedByTrack
+            translatedByAsk
         }
-        if (cache.containsKey(id)) {
+        if (cache.containsKey(key)) {
             modeLoading = false
             lyricRenderKey = ""
             updateLyricButtons()
             return
         }
-        val original = linesByTrack[id]
+        val original = linesByAsk[askKey]
         if (original.isNullOrEmpty()) {
             modeLoading = false
             fetchLyricsIfNeeded(song)
             updateLyricButtons()
             return
         }
-        val attemptKey = "$lyricMode|$id"
+        // Plain words standing in for a timed answer still to
+        // land are not converted: the conversion is keyed by the
+        // ask, and one made over the plain copy would be served
+        // under the timed lines that replace it, indexed against
+        // words it was never made from. The fetch's completion
+        // asks again once timing lands.
+        if (!EmbeddedLyrics.isSynced(original)) {
+            modeLoading = false
+            updateLyricButtons()
+            return
+        }
+        val attemptKey = "$lyricMode|$key"
         if (attemptKey in modeAttempted) {
             modeLoading = false
             updateLyricButtons()
@@ -2674,8 +2996,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         modeLoading = true
         updateLyricButtons()
         val mode = lyricMode
-        val target = AppSettings.translationLanguage.value
-            .ifBlank { Locale.getDefault().toLanguageTag() }
+        val target = conversionTarget()
         modeJob?.cancel()
         modeJob = scope.launch {
             val converted: List<LyricLine>? = withContext(Dispatchers.IO) {
@@ -2698,8 +3019,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     }
                 }.getOrNull()
             }
-            if (converted != null) cache[id] = converted
-            if (song?.videoId != id || lyricMode != mode) return@launch
+            if (converted != null) cache[key] = converted
+            // A settings change mid-conversion keys the result
+            // away from the words now showing; it is kept under
+            // its own ask and never repainted over them.
+            if (song?.videoId != id || lyricMode != mode ||
+                currentAskKey() != askKey
+            ) {
+                return@launch
+            }
             modeLoading = false
             if (converted == null) {
                 lyricMode = AmbientLyricMode.ORIGINAL
@@ -2786,12 +3114,23 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
     }
 
-    /** Height of one context row, scaled by the system font size. */
-    private fun lyricRowHeightDp(): Float =
-        (19f * lyricFontScale()).coerceAtLeast(16f)
+    /**
+     * Height of one context row, scaled by the system font size:
+     * 26dp for the 18sp words, a pitch of about one and a half
+     * times the type size, roomy without drifting apart. The
+     * glyphs centre in the row, so the pitch is the row height
+     * itself and the line count divides by exactly this.
+     */
+    private fun lyricRowHeightDp(): Float = 26f * lyricFontScale()
 
-    /** The sung line's fixed row: two lines of 19sp, font-scaled. */
-    private fun activeRowHeightDp(): Float = 44f * lyricFontScale()
+    /**
+     * The sung line's fixed row: two lines of 24sp at the 1.08
+     * leading the view is set with need about 63dp font-scaled,
+     * so 64 holds a wrapped line whole with the same breathing
+     * room the context rows get, and a single line centres in it
+     * without the row shrinking around it.
+     */
+    private fun activeRowHeightDp(): Float = 64f * lyricFontScale()
 
     /** The conversion line's fixed row under the sung line. */
     private fun subRowHeightDp(): Float = 18f * lyricFontScale()
@@ -2801,15 +3140,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * measured from the layout itself: content padding 14 + 12,
      * header 52, seek bar 28 with its 8 top margin, the times row
      * about 15, the lyric column's 10 top margin, the bottom row
-     * 40 with its 8 top margin, then the sung line's fixed row and,
-     * while a conversion mode is on, the conversion row and the
-     * matching top padding that keeps the sung line centred with
-     * the conversion hanging under it. The context rows are
-     * fixed-height at exactly [lyricRowHeightDp], so this division
-     * is the layout's own arithmetic, not an estimate: the block
-     * of lines always fits the lyric area, and with equal rows
-     * before and after, the sung line sits in the middle of it at
-     * the start, middle and end of the song.
+     * 40 with its 8 top margin, then the sung line's fixed row
+     * and, while a conversion mode is on, the conversion row and
+     * the matching top padding that keeps the pair from pushing
+     * the sung line down its resting row. The fixed part is
+     * rounded up a little past the layout's own sum, so the
+     * division below always leaves slack rather than borrowing
+     * it: the context rows are fixed-height at exactly
+     * [lyricRowHeightDp], the block of lines always fits the
+     * lyric area whole, and the sung line keeps the row
+     * [layoutLyricRows] split for it at the start, middle and
+     * end of the song.
      */
     private fun lyricChromeHeightDp(): Float {
         val conversion = if (lyricMode == AmbientLyricMode.ORIGINAL) {
@@ -2824,14 +3165,19 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * How many original lines the card shows at its current
      * height: the height available to context rows, which is the
      * popup's height less the chrome around them, divided by one
-     * fixed row's height, rounded down to an even count so the
-     * sung line keeps equal context above and below. There is no
-     * cap; the rows keep coming for as tall as the card is
-     * dragged, and the pools grow to hold them. A small or
-     * wrapping card, one that has never been resized taller,
-     * rests at three. Width earns nothing: dragging wider alone
-     * does not add lines or force the card taller behind the
-     * listener's back.
+     * fixed row's height and rounded down, so every row shown
+     * fits whole and none is clipped by the foot or the header.
+     * Rows are earned one at a time as the card grows; the split
+     * around the sung line is [layoutLyricRows]'s, not this
+     * count's. There is no cap; the rows keep coming for as tall
+     * as the card is dragged, and the pools grow to hold them. A
+     * wrapping card, one that has never been resized, rests at
+     * three and wraps to fit them. An explicit height too short
+     * for three, a large system font on a card sized under a
+     * smaller one, shows the sung line and what fits rather than
+     * three rows overflowing. Width earns nothing: dragging
+     * wider alone does not add lines or force the card taller
+     * behind the listener's back.
      */
     private fun lyricLineCount(): Int {
         val params = popupParams
@@ -2843,8 +3189,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         if (heightDp <= 0) return 3
         val availableDp = heightDp - lyricChromeHeightDp()
         val contextRows = floor(availableDp / lyricRowHeightDp()).toInt()
-        val evenContext = (contextRows / 2) * 2
-        return (evenContext + 1).coerceAtLeast(3)
+        return (contextRows + 1).coerceAtLeast(1)
     }
 
     /** Repaints the lyric window for the size the drag just set. */
@@ -2867,9 +3212,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
     /**
      * While a conversion hangs under the sung line, the lyric
      * column takes the same height as top padding, so the sung
-     * line itself, not the pair, sits in the middle of the area.
+     * line itself, not the pair, keeps its resting row.
      */
-    private fun applyLyricCentrePadding() {
+    private fun applyLyricConversionPadding() {
         val top = if (lyricMode == AmbientLyricMode.ORIGINAL) {
             0
         } else {
@@ -2883,20 +3228,20 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /**
-     * The karaoke window: as many blurred lines before the sung
-     * line as half the card's rows, the sung line lit word by
-     * word where the provider timed the words and centred in the
-     * lyric area, the converted line swept underneath it in
-     * proportion, and the remaining blurred lines after it.
-     * Without synced lines the session's own current line stands
-     * in the same centred place, and without that the popup says
-     * so plainly.
+     * The karaoke window: the card's rows split around the sung
+     * line by [layoutLyricRows], fewer blurred lines before it
+     * than after it so it rests above the middle, lit word by
+     * word where the provider timed the words, the converted
+     * line swept underneath it in proportion. Without synced
+     * lines the session's own current line stands in the same
+     * resting row, and without that the popup says so plainly.
      */
     private fun updateLyricWindow(positionMs: Long, palette: FloatingPalette) {
         // Frozen while folding; the next open repaints.
         if (popupClosing) return
         val id = song?.videoId
-        val lines = id?.let { linesByTrack[it] }
+        val askKey = currentAskKey()
+        val lines = currentLines()
             ?.withIndex()
             ?.filter { it.value.text.isNotBlank() }
             .orEmpty()
@@ -2907,7 +3252,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 .orEmpty()
             val text = snapshotLine.ifBlank {
                 context.getString(
-                    if (id != null && id in lyricsInFlight) {
+                    if (askKey != null && askKey in lyricsInFlight) {
                         R.string.floating_lyrics_loading
                     } else {
                         R.string.floating_no_lyrics
@@ -2916,7 +3261,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             }
             val totalLines = lyricLineCount()
             lastLyricLineCount = totalLines
-            val key = "single|$id|$text|$totalLines"
+            val key = "single|$askKey|$text|$totalLines"
             if (key == lyricRenderKey) return
             lyricRenderKey = key
             layoutLyricRows(totalLines)
@@ -2935,7 +3280,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             if (lyricMode != AmbientLyricMode.ORIGINAL) {
                 subLyricView?.text = ""
             }
-            applyLyricCentrePadding()
+            applyLyricConversionPadding()
             for (view in nextLyricViews) view.setContextText("")
             return
         }
@@ -2945,8 +3290,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val sung = lines[current].value
         val subLines = when (lyricMode) {
             AmbientLyricMode.ORIGINAL -> null
-            AmbientLyricMode.ROMANIZED -> id?.let { romanizedByTrack[it] }
-            AmbientLyricMode.TRANSLATED -> id?.let { translatedByTrack[it] }
+            AmbientLyricMode.ROMANIZED ->
+                askKey?.let { romanizedByAsk[conversionKey(it)] }
+            AmbientLyricMode.TRANSLATED ->
+                askKey?.let { translatedByAsk[conversionKey(it)] }
         }
         val sub = subLines
             ?.getOrNull(lines[current].index)
@@ -2966,21 +3313,22 @@ internal class FloatingLyricsEngine(appContext: Context) {
         lastLyricLineCount = totalLines
         // The browsed centre: the sung line shifted by the manual
         // scroll, clamped to the song. At rest the offset is zero
-        // and the sung line itself stands in the middle.
+        // and the sung line itself stands in the resting row.
         val centre = (current + lyricScrollOffsetLines.roundToInt())
             .coerceIn(0, lines.lastIndex)
         val centreLine = lines[centre].value
-        val key = "window|$id|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
+        val key = "window|$askKey|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
             "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
             "${sub?.text}|${subRevealed.toInt()}|" +
             "${((subRevealed % 1f) * 4f).toInt()}"
         if (key == lyricRenderKey) return
         lyricRenderKey = key
         val (beforeCount, afterCount) = layoutLyricRows(totalLines)
-        // Above the centre line, oldest first, ending with the line
-        // directly before it. Rows past the song's start stay
-        // empty and keep their height, so the centre holds from
-        // the first line on.
+        // Above the resting row, oldest first, ending with the
+        // line directly before it. Rows past the song's start
+        // stay empty and keep their height, so the resting row
+        // holds from the first line on and the window does not
+        // jump as the song gets under way.
         val firstShown = previousLyricViews.size - beforeCount
         for (index in 0 until beforeCount) {
             previousLyricViews[firstShown + index].setContextText(
@@ -2988,7 +3336,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     ?.value?.text.orEmpty(),
             )
         }
-        // The centre row carries the karaoke sweep only while it
+        // The resting row carries the karaoke sweep only while it
         // is the sung line; browsed away, it shows the line the
         // finger brought there, plain, until the window comes home.
         lyricView?.text = when {
@@ -2997,7 +3345,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             else -> sung.text
         }
         lyricView?.setTextColor(palette.onBackground)
-        applyLyricCentrePadding()
+        applyLyricConversionPadding()
         subLyricView?.apply {
             // Reserved while a conversion mode is on, empty or not,
             // so the sung line never shifts as conversions land.
@@ -3015,7 +3363,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         // Below the sung line and its conversion, in order. Rows
         // past the song's end stay empty and keep their height,
-        // so the centre never shifts as lines come and go.
+        // so the resting row never shifts as lines run out at
+        // the end of the song either.
         for (index in 0 until afterCount) {
             nextLyricViews[index].setContextText(
                 lines.getOrNull(centre + 1 + index)?.value?.text.orEmpty(),
