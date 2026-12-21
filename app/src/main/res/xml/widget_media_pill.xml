@@ -6,20 +6,20 @@
   widget's measuring or blur applies.
 
   One row by the launcher's 70n − 30 arithmetic is 40dp, which is the minimum
-  asked for; the capsule is wrap_content and centred in whatever the row really
-  is. Resizable both ways, not below three cells wide: at narrow widths
-  Like and Shuffle yield to the transport, and a short row shrinks
-  the capsule to fit instead of clipping its buttons.
+  asked for; the capsule is centred in whatever span it is given. Resize is
+  free from one cell to the launcher's widest span: at narrow widths the
+  cover, title, Like and Shuffle yield to the transport, and a short row
+  shrinks the capsule to fit instead of clipping its buttons.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="com.lilybloom.music.widget.MediaWidgetConfigActivity"
     android:description="@string/widget_pill_description"
     android:initialLayout="@layout/widget_media_pill"
-    android:maxResizeHeight="110dp"
-    android:maxResizeWidth="288dp"
+    android:maxResizeHeight="1000dp"
+    android:maxResizeWidth="1000dp"
     android:minHeight="40dp"
     android:minResizeHeight="40dp"
-    android:minResizeWidth="180dp"
+    android:minResizeWidth="40dp"
     android:minWidth="250dp"
     android:previewImage="@drawable/widget_preview_pill"
     android:previewLayout="@layout/widget_media_pill_preview"

@@ -5,22 +5,22 @@
   widget_media_square for the grid arithmetic, the resize range, and why
   maxResizeWidth is 288dp rather than four cells' nominal 250dp.
 
-  minResizeWidth lets this one be dragged back down to two cells, where it takes
-  the compact layout — the two providers differ in the size they arrive at, not
-  in what they can become.
+  Resize is free from one cell to the launcher's widest span; dragged
+  narrow or short it takes the compact layout — the providers differ in
+  the size they arrive at, not in what they can become.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="com.lilybloom.music.widget.MediaWidgetConfigActivity"
     android:description="@string/widget_wide_description"
     android:initialLayout="@layout/widget_media_wide"
-    android:maxResizeWidth="288dp"
+    android:maxResizeWidth="1000dp"
     android:minHeight="110dp"
-    android:minResizeWidth="110dp"
+    android:minResizeWidth="40dp"
     android:minWidth="250dp"
     android:previewImage="@drawable/widget_preview_wide"
     android:previewLayout="@layout/widget_media_wide_preview"
-    android:maxResizeHeight="288dp"
-    android:minResizeHeight="110dp"
+    android:maxResizeHeight="1000dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"

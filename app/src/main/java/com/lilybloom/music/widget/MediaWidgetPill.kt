@@ -269,6 +269,8 @@ class MediaWidgetPill : AppWidgetProvider() {
             val showLikeButton: Boolean,
             val showShuffleButton: Boolean,
             val showAmbientButton: Boolean,
+            val showArt: Boolean,
+            val showPrevNext: Boolean,
         ) {
             val sizeKey: String = "${widthPx}|capsule$capsuleDp|btn$buttonDp"
         }
@@ -307,9 +309,15 @@ class MediaWidgetPill : AppWidgetProvider() {
                     AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
                 },
             )?.takeIf { it > 0 } ?: CAPSULE_DP
-            val capsuleDp = minOf(CAPSULE_DP, heightDp).coerceAtLeast(CAPSULE_MIN_DP)
+            // Free resize: a tall span grows the capsule a step, a
+            // short one shrinks it to the row; never past either.
+            val capsuleDp = heightDp.coerceIn(CAPSULE_MIN_DP, CAPSULE_HUGE_DP)
+                .let { if (heightDp > CAPSULE_DP) it else minOf(CAPSULE_DP, it) }
             val artDp = (capsuleDp - ART_INSET_DP).coerceAtLeast(ART_MIN_DP)
             val buttonDp = when {
+                widthDp < PREV_NEXT_MIN_WIDTH_DP -> BUTTON_TINY_DP
+                widthDp < ART_MIN_WIDTH_DP -> BUTTON_NARROW_DP
+                capsuleDp >= CAPSULE_HUGE_DP -> BUTTON_HUGE_DP
                 capsuleDp < 64 || widthDp < 230 -> BUTTON_SMALL_DP
                 else -> BUTTON_DP
             }
@@ -319,7 +327,10 @@ class MediaWidgetPill : AppWidgetProvider() {
                 capsuleDp = capsuleDp,
                 artDp = artDp,
                 buttonDp = buttonDp,
-                showTitle = capsuleDp >= TITLE_MIN_CAPSULE_DP,
+                showTitle = capsuleDp >= TITLE_MIN_CAPSULE_DP &&
+                    widthDp >= TITLE_MIN_WIDTH_DP,
+                showArt = widthDp >= ART_MIN_WIDTH_DP,
+                showPrevNext = widthDp >= PREV_NEXT_MIN_WIDTH_DP,
                 showLikeButton = widthDp >= LIKE_MIN_WIDTH_DP,
                 showShuffleButton = widthDp >= SHUFFLE_MIN_WIDTH_DP,
                 showAmbientButton = widthDp >= AMBIENT_MIN_WIDTH_DP,
@@ -378,6 +389,14 @@ class MediaWidgetPill : AppWidgetProvider() {
                 R.id.widget_title,
                 if (size.showTitle) View.VISIBLE else View.GONE,
             )
+            views.setViewVisibility(
+                R.id.widget_art,
+                if (size.showArt) View.VISIBLE else View.GONE,
+            )
+            val prevNextVisibility =
+                if (size.showPrevNext) View.VISIBLE else View.GONE
+            views.setViewVisibility(R.id.widget_previous, prevNextVisibility)
+            views.setViewVisibility(R.id.widget_next, prevNextVisibility)
             if (!partial) disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             // The disc rests upright and still, vinyl or round cover
             // alike — see MediaWidget.views. Set outright so a disc
@@ -590,7 +609,7 @@ class MediaWidgetPill : AppWidgetProvider() {
         // Size buckets; see measure. The shipped capsule is 78dp
         // with a 64dp cover and 38dp buttons (@dimen/widget_pill_*).
         private const val CAPSULE_DP = 78
-        private const val CAPSULE_MIN_DP = 48
+        private const val CAPSULE_MIN_DP = 40
         private const val ART_INSET_DP = 14
         private const val ART_MIN_DP = 36
         private const val BUTTON_DP = 38
@@ -599,6 +618,13 @@ class MediaWidgetPill : AppWidgetProvider() {
         private const val LIKE_MIN_WIDTH_DP = 215
         private const val SHUFFLE_MIN_WIDTH_DP = 235
         private const val AMBIENT_MIN_WIDTH_DP = 270
+        private const val CAPSULE_HUGE_DP = 110
+        private const val BUTTON_HUGE_DP = 44
+        private const val BUTTON_NARROW_DP = 28
+        private const val BUTTON_TINY_DP = 32
+        private const val ART_MIN_WIDTH_DP = 150
+        private const val TITLE_MIN_WIDTH_DP = 170
+        private const val PREV_NEXT_MIN_WIDTH_DP = 110
 
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90

@@ -3,17 +3,15 @@
   The 2×2 entry in the widget picker. Sizes follow the launcher grid's own
   arithmetic — a span of n cells is 70n − 30 dp — so 2 cells is 110dp.
 
-  Resizable both ways between two and four cells. The layout is chosen from
+  Resizable both ways from one cell to as many as the launcher offers
+  (40dp floor, 1000dp cap the grid itself never reaches). The layout is chosen from
   the measured size, not the provider: narrow takes the compact band, wide
   and short the wide band, wide and tall the large vinyl layout — so this
   2×2 dragged out to 4×4 becomes the large widget rather than a small band
   adrift under a lot of artwork.
 
-  maxResizeWidth is 288dp rather than 4 cells' nominal 250dp on purpose: cells
-  are not really 70dp on every launcher, and a cap set at the nominal figure
-  stops a launcher with slightly wider cells one column short of the four the
-  widget is supposed to reach. 288dp clears four cells anywhere while staying
-  well under five (320dp nominal), so the range on offer is the intended one.
+  The measured-size buckets in MediaWidget keep the transport inside the
+  cell at every span, from a one-cell sliver to a tablet-sized block.
 
   previewLayout points at a copy of the real layout carrying stand-in text, for
   the same reason the 4×2's does: widget_art holds no bitmap until a provider
@@ -25,14 +23,14 @@
     android:configure="com.lilybloom.music.widget.MediaWidgetConfigActivity"
     android:description="@string/widget_square_description"
     android:initialLayout="@layout/widget_media_compact"
-    android:maxResizeWidth="288dp"
+    android:maxResizeWidth="1000dp"
     android:minHeight="110dp"
-    android:minResizeWidth="110dp"
+    android:minResizeWidth="40dp"
     android:minWidth="110dp"
     android:previewImage="@drawable/widget_preview_square"
     android:previewLayout="@layout/widget_media_compact_preview"
-    android:maxResizeHeight="288dp"
-    android:minResizeHeight="110dp"
+    android:maxResizeHeight="1000dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="2"

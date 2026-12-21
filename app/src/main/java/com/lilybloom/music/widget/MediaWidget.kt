@@ -541,6 +541,14 @@ abstract class MediaWidget : AppWidgetProvider() {
                 },
             )
             views.setTextColor(R.id.widget_title, primary)
+            views.setViewVisibility(
+                R.id.widget_title,
+                if (size.showTitle) View.VISIBLE else View.GONE,
+            )
+            val prevNextVisibility =
+                if (size.showPrevNext) View.VISIBLE else View.GONE
+            views.setViewVisibility(R.id.widget_previous, prevNextVisibility)
+            views.setViewVisibility(R.id.widget_next, prevNextVisibility)
 
             if (size.layout != R.layout.widget_media_compact) {
                 views.setTextViewText(R.id.widget_artist, snapshot.artist)
@@ -914,6 +922,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             val showLikeButton: Boolean,
             val showAmbientButton: Boolean,
             val showShuffleButton: Boolean,
+            val showTitle: Boolean,
+            val showPrevNext: Boolean,
             val cornerRadiusPx: Float,
             val darkMode: Boolean,
         ) {
@@ -965,7 +975,13 @@ abstract class MediaWidget : AppWidgetProvider() {
             // the measured size — clamped to what the cell can carry, so
             // a large variant squeezed into two rows falls back to a
             // layout that fits rather than clipping its band away.
-            val layout = when (config.variant) {
+            // One-cell spans in either direction: only the compact
+            // band can shed enough to fit, whatever variant was picked.
+            val tinyHeight = heightDp < TINY_HEIGHT_DP
+            val tinyWidth = widthDp < TINY_WIDTH_DP
+            val layout = if (tinyHeight || tinyWidth) {
+                R.layout.widget_media_compact
+            } else when (config.variant) {
                 WidgetVariant.COMPACT -> R.layout.widget_media_compact
                 WidgetVariant.WIDE ->
                     if (widthDp >= 180) R.layout.widget_media_wide else R.layout.widget_media_compact
@@ -1009,13 +1025,23 @@ abstract class MediaWidget : AppWidgetProvider() {
             } else {
                 0
             }
-            val bandDp = when (layout) {
-                R.layout.widget_media_large ->
+            val bandDp = (when {
+                tinyHeight -> heightDp.coerceIn(TINY_BAND_MIN_DP, BAND_SHORT_DP)
+                layout == R.layout.widget_media_large && heightDp >= HUGE_HEIGHT_DP ->
+                    BAND_HUGE_DP
+                layout == R.layout.widget_media_large ->
                     if (heightDp >= LARGE_FULL_HEIGHT_DP) BAND_LARGE_DP else BAND_LARGE_SHORT_DP
-                else -> if (short) BAND_SHORT_DP else BAND_DP
-            } + fontExtraDp
+                heightDp >= HUGE_HEIGHT_DP -> BAND_TALL_DP
+                short -> BAND_SHORT_DP
+                else -> BAND_DP
+            } + if (tinyHeight) 0 else fontExtraDp)
+                .coerceAtMost(heightDp.coerceAtLeast(TINY_BAND_MIN_DP))
             val band = (bandDp * density).roundToInt()
             val buttonDp = when {
+                tinyHeight -> (heightDp - TINY_BUTTON_INSET_DP)
+                    .coerceIn(BUTTON_TINY_DP, BUTTON_SHORT_DP)
+                widthDp >= HUGE_WIDTH_DP || heightDp >= HUGE_HEIGHT_DP -> BUTTON_HUGE_DP
+                widthDp >= TALL_WIDTH_DP || heightDp >= TALL_HEIGHT_DP -> BUTTON_TALL_DP
                 short -> BUTTON_SHORT_DP
                 layout == R.layout.widget_media_compact -> BUTTON_COMPACT_DP
                 widthDp >= BUTTON_FULL_MIN_WIDTH_DP -> BUTTON_WIDE_DP
@@ -1025,12 +1051,28 @@ abstract class MediaWidget : AppWidgetProvider() {
             // The disc fits the room above the band, capped: past
             // this the parcel grows faster than the eye can tell,
             // and below it the disc would slide under the band.
+            val vinylRoomDp = minOf(
+                heightDp - bandDp - VINYL_MARGIN_DP,
+                widthDp - VINYL_SIDE_MARGIN_DP,
+            )
+            // The shipped disc sizes are the floor, never shrunk:
+            // only spans past the old cap grow the disc into the
+            // room they actually have. Still and upright as before.
             val vinylDp = when (layout) {
-                R.layout.widget_media_large ->
-                    (heightDp - bandDp - VINYL_MARGIN_DP).coerceIn(VINYL_MIN_DP, VINYL_LARGE_DP)
-                R.layout.widget_media_wide ->
-                    (heightDp - bandDp - VINYL_MARGIN_DP).coerceIn(VINYL_MIN_DP, VINYL_WIDE_DP)
-                else -> if (short) VINYL_COMPACT_SHORT_DP else VINYL_COMPACT_DP
+                R.layout.widget_media_large -> maxOf(
+                    VINYL_LARGE_DP, vinylRoomDp.coerceAtMost(VINYL_HUGE_DP),
+                )
+                R.layout.widget_media_wide -> maxOf(
+                    VINYL_WIDE_DP, vinylRoomDp.coerceAtMost(VINYL_WIDE_HUGE_DP),
+                )
+                else -> if (short) {
+                    VINYL_COMPACT_SHORT_DP
+                } else {
+                    maxOf(
+                        VINYL_COMPACT_DP,
+                        vinylRoomDp.coerceAtMost(VINYL_COMPACT_HUGE_DP),
+                    )
+                }
             }
             val vinylPx = (vinylDp * density).roundToInt().coerceAtMost(MAX_VINYL_PX)
             val systemDark = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -1043,6 +1085,8 @@ abstract class MediaWidget : AppWidgetProvider() {
                 else -> systemDark
             }
             val titleSp = when {
+                widthDp >= HUGE_WIDTH_DP && heightDp >= HUGE_HEIGHT_DP -> 20f
+                widthDp >= TALL_WIDTH_DP && heightDp >= TALL_HEIGHT_DP -> 18f
                 short -> 14f
                 config.style == WidgetStyle.POSTER -> 21f
                 config.style == WidgetStyle.AMBIENT || config.style == WidgetStyle.MINIMAL -> 15f
@@ -1064,6 +1108,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 buttonDp = buttonDp,
                 titleSp = titleSp,
                 lyricSp = when {
+                    widthDp >= HUGE_WIDTH_DP && heightDp >= HUGE_HEIGHT_DP -> 14f
                     short -> 11f
                     config.style == WidgetStyle.AMBIENT -> 14f
                     else -> 12f
@@ -1073,8 +1118,8 @@ abstract class MediaWidget : AppWidgetProvider() {
                     R.layout.widget_media_wide -> heightDp >= ARTIST_MIN_HEIGHT_DP
                     else -> false
                 },
-                showLyric = layout == R.layout.widget_media_large ||
-                    (!short && fontScale <= FONT_LYRIC_MAX_SCALE),
+                showLyric = !tinyHeight && (layout == R.layout.widget_media_large ||
+                    (!short && fontScale <= FONT_LYRIC_MAX_SCALE)),
                 showTimes = layout == R.layout.widget_media_large &&
                     heightDp >= LARGE_FULL_HEIGHT_DP,
                 // Secondary buttons yield to the transport as width
@@ -1088,6 +1133,11 @@ abstract class MediaWidget : AppWidgetProvider() {
                     R.layout.widget_media_compact -> widthDp >= SHUFFLE_COMPACT_MIN_WIDTH_DP
                     else -> widthDp >= SHUFFLE_MIN_WIDTH_DP
                 },
+                // A one-row sliver carries the transport alone; a
+                // one-column sliver carries play alone. Nothing is
+                // clipped or sunk: what cannot fit is not drawn.
+                showTitle = !tinyHeight,
+                showPrevNext = !tinyWidth,
                 // The launcher's own radius, less a hair: the
                 // bitmap is stretched to the cell the host actually
                 // gave, which can differ from the measured size by
@@ -1175,7 +1225,7 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         private fun nextGeneration(): Long = renderGeneration.incrementAndGet()
 
-        private const val MAX_BITMAP_PX = 768f
+        private const val MAX_BITMAP_PX = 1024f
 
         /** How far inside the launcher's corner mask the artwork arc is baked. */
         private const val CORNER_INSET_PX = 1f
@@ -1184,7 +1234,7 @@ abstract class MediaWidget : AppWidgetProvider() {
         private const val PROGRESS_FINGERPRINT_STEP = 5
 
         /** The disc's bitmap cap, whatever the density asks for. */
-        private const val MAX_VINYL_PX = 256
+        private const val MAX_VINYL_PX = 512
 
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90
@@ -1233,6 +1283,25 @@ abstract class MediaWidget : AppWidgetProvider() {
         private const val VINYL_MIN_DP = 56
         private const val VINYL_MARGIN_DP = 18
         private const val FONT_EXTRA_BASE_DP = 30f
+        // Free-resize extremes: one-cell slivers at the floor, and
+        // spans past the old four-cell cap at the ceiling.
+        private const val TINY_HEIGHT_DP = 72
+        private const val TINY_WIDTH_DP = 96
+        private const val TINY_BAND_MIN_DP = 36
+        private const val TINY_BUTTON_INSET_DP = 14
+        private const val BUTTON_TINY_DP = 24
+        private const val TALL_WIDTH_DP = 340
+        private const val TALL_HEIGHT_DP = 340
+        private const val HUGE_WIDTH_DP = 440
+        private const val HUGE_HEIGHT_DP = 440
+        private const val BAND_TALL_DP = 104
+        private const val BAND_HUGE_DP = 168
+        private const val BUTTON_TALL_DP = 48
+        private const val BUTTON_HUGE_DP = 52
+        private const val VINYL_HUGE_DP = 240
+        private const val VINYL_WIDE_HUGE_DP = 140
+        private const val VINYL_COMPACT_HUGE_DP = 160
+        private const val VINYL_SIDE_MARGIN_DP = 24
         private const val FONT_LYRIC_MAX_SCALE = 1.3f
         private const val MAX_RENDER_RETRIES = 2
         private const val RETRY_DELAY_MS = 1_500L
