@@ -1,7 +1,5 @@
 package com.lilybloom.music.island
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
@@ -35,6 +33,7 @@ import android.text.SpannableString
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -43,9 +42,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -445,17 +442,83 @@ internal class DynamicIslandEngine(
     private var expandedBox: LinearLayout? = null
     private val islandBackground = IslandBackgroundDrawable()
 
-    /** 0 is the capsule, 1 is the open card; a spring may overshoot briefly. */
+    /**
+     * 0 is the capsule, 1 is the open card. One spring drives this single
+     * value and every drawn property (bounds, corner radii, surface and
+     * content alpha, content scale) is a continuous function of it, so
+     * the morph can never move in mismatched pieces. The spring may
+     * overshoot a little past either end; the geometry extrapolates
+     * with it instead of clamping, which is what used to pin the island
+     * at full size for most of the old overshoot curve's duration.
+     */
     private var progress = 0f
+
+    /** Spring velocity in progress per second; carried across reversals. */
+    private var progressVelocity = 0f
     private var expanded = false
-    private var animator: ValueAnimator? = null
+    private var morphRunning = false
+    private var morphTarget = 0f
+    private var morphOmega = 0f
+    private var morphZeta = 1f
+    private var lastMorphFrameNanos = 0L
+
+    /** Cached morph endpoints; see [morphGeometry]. */
+    private var morphGeometryCache: MorphGeometry? = null
+
+    /** Reused every frame so the morph allocates no radii array. */
+    private val morphCornerRadii = FloatArray(8)
+
+    /** Corner radius the island outline (clip and shadow) currently uses. */
+    private var morphOutlineRadiusPx = 0f
+    private val islandOutlineProvider = object : android.view.ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: android.graphics.Outline) {
+            outline.setRoundRect(0, 0, view.width, view.height, morphOutlineRadiusPx)
+        }
+    }
+
+    // Last state applyProgress actually drew, so redundant calls from
+    // the poll or a cover landing cost nothing mid-morph.
+    private var lastAppliedProgress = Float.NaN
+    private var lastAppliedGeometry: MorphGeometry? = null
+    private var lastAppliedIsland: FrameLayout? = null
+    private var lastAppliedExpanded: Boolean? = null
+    private var lastAppliedWindowAdded: Boolean? = null
+    private var lastAppliedShadeHidden: Boolean? = null
+    private var lastAppliedIdleHidden: Boolean? = null
+    private var lastAppliedForeground: Boolean? = null
+    private var lastAppliedWidthPx = -1
+    private var lastAppliedHeightPx = -1
+    private var lastAppliedOutlineRadiusPx = -1f
+
+    /** Coalesces drag moves onto the frame clock; see [attachTouch]. */
+    private var dragApplyPending = false
+    private val dragApplyCallback = Choreographer.FrameCallback {
+        dragApplyPending = false
+        if (!destroyed) applyProgress()
+    }
+
+    /** One spring step per display frame; see [animateTo]. */
+    private val morphFrameCallback = Choreographer.FrameCallback { frameTimeNanos ->
+        onMorphFrame(frameTimeNanos)
+    }
+
+    // Paint guards: the karaoke poll repaints at frame rate while the
+    // card is open, and re-setting the same bitmap or time text each
+    // tick invalidated and re-laid-out views in the middle of the morph.
+    private var lastPaintedCoverBitmap: Bitmap? = null
+    private var lastElapsedText: String? = null
+    private var lastRemainingText: String? = null
+
+    /** System animator scale, re-read at most twice a second. */
+    private var cachedAnimatorScale = 1f
+    private var cachedAnimatorScaleAtMs = 0L
 
     /** The expanded card's aurora drift; null while it must not run. */
     private var auroraAnimator: ValueAnimator? = null
 
     /**
      * Bumped whenever an animation is superseded or grabbed, so a stale
-     * animator's end callback can never snap the island to a target the
+     * spring's watchdog can never snap the island to a target the
      * listener has already moved away from.
      */
     private var animationGeneration = 0
@@ -773,21 +836,41 @@ internal class DynamicIslandEngine(
 
     fun collapse() {
         // Keyed on the drawn progress, not only the target flag: a fold
-        // whose animator was interrupted leaves expanded=false with the
+        // whose spring was interrupted leaves expanded=false with the
         // island still drawn wide, and that state must still fold.
         if (expanded || progress > 0.001f) animateTo(0f)
     }
 
     /**
      * Cancels any running morph without snapping: the generation bump
-     * makes the cancelled animator's end callback a no-op. Used when the
-     * listener grabs the island mid-morph and on teardown.
+     * makes the cancelled spring's watchdog a no-op and the frame
+     * callback is unposted. When the listener grabs the island
+     * mid-morph the spring velocity is kept, so a quick tap that
+     * reverses the morph continues from the speed it already had
+     * instead of restarting from rest; teardown zeroes it.
      */
-    private fun cancelAnimation() {
+    private fun cancelAnimation(zeroVelocity: Boolean = true) {
         animationGeneration++
         handler.removeCallbacksAndMessages(settleToken)
-        animator?.cancel()
-        animator = null
+        Choreographer.getInstance().removeFrameCallback(morphFrameCallback)
+        morphRunning = false
+        if (zeroVelocity) progressVelocity = 0f
+    }
+
+    /** The system animator duration scale, cached briefly. */
+    private fun animatorScale(force: Boolean = false): Float {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (force || now - cachedAnimatorScaleAtMs >= 500L) {
+            cachedAnimatorScaleAtMs = now
+            cachedAnimatorScale = runCatching {
+                Settings.Global.getFloat(
+                    context.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f,
+                )
+            }.getOrDefault(1f)
+        }
+        return cachedAnimatorScale
     }
 
     private fun connectController() {
@@ -1167,25 +1250,37 @@ internal class DynamicIslandEngine(
         if (wasAdded) removeWindows()
 
         cachedExpandedHeightPx = null
+        morphGeometryCache = null
         capsuleBox = buildCapsule(settings)
         expandedBox = buildExpanded(settings, palette)
+        // Both content boxes carry their exact resting size for the
+        // whole morph. They used to stretch with the window (the
+        // capsule matched the island, so its cover and waveform slid
+        // apart as it opened) and every window resize re-measured
+        // them; fixed sizes keep their layout identical on every
+        // frame, and applyProgress anchors each box to its resting
+        // screen position while the island bounds morph around it.
+        val geometry = morphGeometry(settings)
         val island = FrameLayout(context).apply {
             background = islandBackground
             clipChildren = true
             clipToPadding = true
+            clipToOutline = true
+            outlineProvider = islandOutlineProvider
             elevation = dp(10f).toFloat()
             addView(
                 capsuleBox,
                 FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    geometry.capsuleWidthPx,
+                    geometry.capsuleHeightPx,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                 ),
             )
             addView(
                 expandedBox,
                 FrameLayout.LayoutParams(
-                    dp(expandedWidthDp(settings)),
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    geometry.expandedWidthPx,
+                    geometry.expandedContentHeightPx,
                     Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                 ),
             )
@@ -1231,6 +1326,11 @@ internal class DynamicIslandEngine(
         lastLyricKey = ""
         lastNextLyric = ""
         lastPlaying = null
+        lastPaintedCoverBitmap = null
+        lastElapsedText = null
+        lastRemainingText = null
+        lastAppliedIsland = null
+        lastAppliedExpanded = null
         if (coverBitmap != null && coverForMediaId != lastMediaId) {
             setCoverTransitionBlur(true)
         }
@@ -1541,194 +1641,455 @@ internal class DynamicIslandEngine(
     // ---- Morph geometry ---------------------------------------------------
 
     /**
-     * Places the island for the current [progress] and moves the touch
-     * window to stay exactly over it. The draw window itself is never
-     * resized, so no frame is ever shown at the wrong size: the centre of
-     * the island stays anchored over the camera while its bounds grow.
+     * The morph's two resting states, computed once and reused on every
+     * frame: bounds, corner radii, palettes, gradient and opacities for
+     * the capsule and for the card. Recomputing these per frame (size
+     * dp conversions, palette resolution, gradient colour list, card
+     * measure) competed with the window resize on the main thread and
+     * was part of the morph's stutter. The cache is keyed by identity:
+     * a new settings snapshot, a new automatic calibration from the
+     * probe, a new artwork palette, a rebuilt card, a dropped cached
+     * card height, or a display change each recompute it exactly once.
+     * Resting bounds are the same values the old per-frame formulas
+     * produced at progress 0 and 1, touch strip, calibration offsets
+     * and camera anchoring included; only the path between them is new.
      */
-    private fun applyProgress() {
-        val settings = DynamicIslandPreferences.settings.value
-        val island = islandBox ?: return
-        val p = progress.coerceIn(0f, 1f)
-        val (capsuleWidthDp, capsuleHeightDp) = capsuleSizeDp(settings)
-        val widthPx = lerp(dp(capsuleWidthDp), dp(expandedWidthDp(settings)), p)
-        val heightPx = lerp(dp(capsuleHeightDp), expandedHeightPx(settings), p)
+    private class MorphGeometry(
+        val settings: DynamicIslandSettings,
+        val auto: AutoGeometry,
+        val artworkPalette: List<Int>,
+        val expandedBox: LinearLayout?,
+        val cachedHeightPx: Int?,
+        val screenWidthPx: Int,
+        val screenHeightPx: Int,
+        val density: Float,
+        val capsuleWidthPx: Int,
+        val capsuleHeightPx: Int,
+        val expandedWidthPx: Int,
+        val expandedHeightPx: Int,
+        val expandedContentHeightPx: Int,
+        val capsuleLeft: Int,
+        val capsuleTop: Int,
+        val expandedLeft: Int,
+        val expandedTop: Int,
+        val bottom: Boolean,
+        val miniPalette: IslandPalette,
+        val expandedPalette: IslandPalette,
+        val gradientColors: IntArray,
+        val miniGlass: Float,
+        val expandedGlass: Float,
+        val miniOpacity: Float,
+        val expandedOpacity: Float,
+        val miniCornerRadii: FloatArray,
+        val expandedCornerRadii: FloatArray,
+    )
 
-        val bottom = settings.position == DynamicIslandPosition.BOTTOM_CENTER
+    private fun morphGeometry(settings: DynamicIslandSettings): MorphGeometry {
         val auto = autoGeometry()
+        val metrics = context.resources.displayMetrics
+        morphGeometryCache?.let { cached ->
+            if (cached.settings === settings &&
+                cached.auto === auto &&
+                cached.artworkPalette === artworkPalette &&
+                cached.expandedBox === expandedBox &&
+                cached.cachedHeightPx == cachedExpandedHeightPx &&
+                cached.screenWidthPx == metrics.widthPixels &&
+                cached.screenHeightPx == metrics.heightPixels &&
+                cached.density == metrics.density
+            ) {
+                return cached
+            }
+        }
+        val (capsuleWidthDp, capsuleHeightDp) = capsuleSizeDp(settings)
+        val capsuleWidthPx = dp(capsuleWidthDp)
+        val capsuleHeightPx = dp(capsuleHeightDp)
+        val expandedWidthPx = dp(expandedWidthDp(settings))
+        val expandedHeightPx = expandedHeightPx(settings)
+        val expandedContentHeightPx =
+            (expandedHeightPx - dp(settings.expanded.heightAdjustDp)).coerceAtLeast(1)
+        val screenWidthPx = metrics.widthPixels
+        val bottom = settings.position == DynamicIslandPosition.BOTTOM_CENTER
+
         // The capsule anchors on the camera, corrected by the manual
         // offset; the full-width card anchors on the screen itself, so
         // opening never leaves it clipped against one edge by a cutout
-        // that sits off centre.
+        // that sits off centre. The side reserve that keeps the clock
+        // and status icons clear applies to the resting capsule only;
+        // interpolating the clamp itself used to kink the centre path
+        // whenever the clamp bound early and released late.
+        fun restingLeft(anchorX: Int, widthPx: Int, minLeft: Int): Int {
+            val maxLeft = screenWidthPx - widthPx - minLeft
+            return if (maxLeft >= minLeft) {
+                (anchorX - widthPx / 2).coerceIn(minLeft, maxLeft)
+            } else {
+                ((screenWidthPx - widthPx) / 2).coerceAtLeast(0)
+            }
+        }
         val capsuleAnchorX = when (settings.position) {
-            DynamicIslandPosition.TOP_LEFT -> dp(12f) + widthPx / 2
-            DynamicIslandPosition.TOP_RIGHT -> screenWidthPx() - dp(12f) - widthPx / 2
+            DynamicIslandPosition.TOP_LEFT -> dp(12f) + capsuleWidthPx / 2
+            DynamicIslandPosition.TOP_RIGHT ->
+                screenWidthPx - dp(12f) - capsuleWidthPx / 2
             DynamicIslandPosition.BOTTOM_CENTER ->
-                screenWidthPx() / 2 + dp(settings.calibrationOffsetXDp)
+                screenWidthPx / 2 + dp(settings.calibrationOffsetXDp)
             DynamicIslandPosition.TOP_CENTER ->
                 auto.centerXPx + dp(settings.calibrationOffsetXDp) +
                     dp(settings.mini.offsetXDp)
         }
-        val anchorX = lerp(
+        val capsuleLeft = restingLeft(
             capsuleAnchorX,
-            screenWidthPx() / 2 + dp(settings.expanded.offsetXDp),
-            p,
+            capsuleWidthPx,
+            if (settings.position == DynamicIslandPosition.TOP_CENTER) {
+                dp(SIDE_RESERVE_DP)
+            } else {
+                dp(8f)
+            },
         )
-        // At rest the capsule keeps the clock's and the status icons'
-        // corners clear even if the camera sits off centre; as it opens
-        // into the full-width card that reserve relaxes to the card's own
-        // slim margin.
-        val minLeft = if (settings.position == DynamicIslandPosition.TOP_CENTER) {
-            lerp(dp(SIDE_RESERVE_DP), dp(8f), p)
-        } else {
-            dp(8f)
-        }
-        val maxLeft = screenWidthPx() - widthPx - minLeft
-        val left = if (maxLeft >= minLeft) {
-            (anchorX - widthPx / 2).coerceIn(minLeft, maxLeft)
-        } else {
-            ((screenWidthPx() - widthPx) / 2).coerceAtLeast(0)
-        }
-        // Centred on the camera by the automatic calibration. On the
-        // plain overlay the shade owns touches on the status bar line,
-        // so the capsule's lower edge keeps a small strip below that
-        // line: enough to tap, drag and flick, without seating the
-        // whole capsule under the bar or making it fat.
-        val alignedTop = auto.topPx +
-            (dp(auto.capsuleHeightDp) - dp(capsuleHeightDp)) / 2
-        val restingTop = if (
-            windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
-            !bottom
-        ) {
-            val touchStripTop = auto.shadeTouchBottomPx +
-                dp(TOUCH_STRIP_DP) - dp(capsuleHeightDp)
-            maxOf(alignedTop, touchStripTop)
-        } else {
-            alignedTop
-        }
-        // The manual vertical offsets ride on top of that resting
-        // place, touch floor included, never inside it: added before
-        // the floor they were silently swallowed whenever the floor
-        // bound, which is exactly the seated-for-touch case, so the
-        // calibration slider moved nothing. Applied after it, every
-        // step moves the capsule the same amount up or down from
-        // where it rests at zero, and zero is that resting place
-        // untouched. An upward correction first spends the touch
-        // strip and then lifts the capsule toward (or past) the
-        // camera line the floor had pushed it off; that trade is the
-        // listener's explicit calibration, reversible in Settings.
-        val capsuleTop = restingTop +
-            dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
-        val top = if (bottom) {
+        val expandedLeft = restingLeft(
+            screenWidthPx / 2 + dp(settings.expanded.offsetXDp),
+            expandedWidthPx,
+            dp(8f),
+        )
+
+        val capsuleTop: Int
+        val expandedTop: Int
+        if (bottom) {
             // The legacy bottom position rests at the screen's foot.
-            context.resources.displayMetrics.heightPixels - heightPx -
+            capsuleTop = metrics.heightPixels - capsuleHeightPx -
+                dp(settings.calibrationOffsetYDp)
+            expandedTop = metrics.heightPixels - expandedHeightPx -
                 dp(settings.calibrationOffsetYDp)
         } else {
+            // Centred on the camera by the automatic calibration. On
+            // the plain overlay the shade owns touches on the status
+            // bar line, so the capsule's lower edge keeps a small
+            // strip below that line: enough to tap, drag and flick,
+            // without seating the whole capsule under the bar or
+            // making it fat. The manual vertical offsets ride on top
+            // of that resting place, touch floor included, never
+            // inside it: added before the floor they were silently
+            // swallowed whenever the floor bound, which is exactly
+            // the seated-for-touch case, so the calibration slider
+            // moved nothing. Applied after it, every step moves the
+            // capsule the same amount up or down from where it rests
+            // at zero, and zero is that resting place untouched. An
+            // upward correction first spends the touch strip and then
+            // lifts the capsule toward (or past) the camera line the
+            // floor had pushed it off; that trade is the listener's
+            // explicit calibration, reversible in Settings.
+            val alignedTop = auto.topPx +
+                (dp(auto.capsuleHeightDp) - capsuleHeightPx) / 2
+            val restingTop = if (
+                windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            ) {
+                val touchStripTop = auto.shadeTouchBottomPx +
+                    dp(TOUCH_STRIP_DP) - capsuleHeightPx
+                maxOf(alignedTop, touchStripTop)
+            } else {
+                alignedTop
+            }
+            capsuleTop = restingTop +
+                dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
             // The card grows down from the capsule's own camera line,
             // settling a touch below the screen's top edge as it
             // reaches full width.
-            lerp(
-                capsuleTop,
-                maxOf(capsuleTop, dp(6f)) + dp(settings.expanded.offsetYDp),
+            expandedTop = maxOf(capsuleTop, dp(6f)) + dp(settings.expanded.offsetYDp)
+        }
+
+        fun stateCornerRadii(
+            style: IslandStateStyle,
+            autoRadiusPx: Float,
+            cutoutTeardrop: Boolean,
+        ): FloatArray {
+            val radius = if (style.radiusDp >= 0f) {
+                dp(style.radiusDp).toFloat()
+            } else {
+                autoRadiusPx
+            }
+            return when {
+                style.shape == IslandShape.CUTOUT && cutoutTeardrop -> {
+                    // Teardrop: nearly square top corners hugging the
+                    // cutout, fully round below.
+                    val topRadius = minOf(dp(6f).toFloat(), radius)
+                    floatArrayOf(
+                        topRadius, topRadius, topRadius, topRadius,
+                        radius, radius, radius, radius,
+                    )
+                }
+                style.shape == IslandShape.ROUNDED -> {
+                    val rounded = minOf(radius, dp(18f).toFloat())
+                    FloatArray(8) { rounded }
+                }
+                else -> FloatArray(8) { radius }
+            }
+        }
+
+        return MorphGeometry(
+            settings = settings,
+            auto = auto,
+            artworkPalette = artworkPalette,
+            expandedBox = expandedBox,
+            cachedHeightPx = cachedExpandedHeightPx,
+            screenWidthPx = metrics.widthPixels,
+            screenHeightPx = metrics.heightPixels,
+            density = metrics.density,
+            capsuleWidthPx = capsuleWidthPx,
+            capsuleHeightPx = capsuleHeightPx,
+            expandedWidthPx = expandedWidthPx,
+            expandedHeightPx = expandedHeightPx,
+            expandedContentHeightPx = expandedContentHeightPx,
+            capsuleLeft = capsuleLeft,
+            capsuleTop = capsuleTop.coerceAtLeast(0),
+            expandedLeft = expandedLeft,
+            expandedTop = expandedTop.coerceAtLeast(0),
+            bottom = bottom,
+            miniPalette = palette(settings.mini),
+            expandedPalette = palette(settings.expanded),
+            gradientColors =
+                settings.expanded.gradientColors(artworkPalette).toIntArray(),
+            miniGlass = if (settings.mini.liquidGlass) 1f else 0f,
+            expandedGlass = if (settings.expanded.liquidGlass) 1f else 0f,
+            miniOpacity = settings.mini.opacity,
+            expandedOpacity = settings.expanded.opacity,
+            // The capsule radius comes from the capsule's own resting
+            // height. It used to come from the island's current
+            // interpolated height, so the radius ballooned to roughly
+            // half the card height mid-morph and then shrank back:
+            // the corners visibly swelled and collapsed on every open
+            // and fold. Each corner now lerps between the two resting
+            // radii on the same curve as everything else, with no
+            // shape switch at the halfway point.
+            miniCornerRadii = stateCornerRadii(
+                settings.mini, capsuleHeightPx / 2f, cutoutTeardrop = true,
+            ),
+            expandedCornerRadii = stateCornerRadii(
+                settings.expanded,
+                dp(30f * settings.sizeScale).toFloat(),
+                cutoutTeardrop = false,
+            ),
+        ).also { morphGeometryCache = it }
+    }
+
+    /** Smoothstep: zero velocity at both ends, one continuous curve. */
+    private fun smoothstep(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    /**
+     * Places the island for the current [progress] and moves the one
+     * window to stay exactly over it. Bounds, corner radii, surface
+     * colour and opacity, and both content boxes' alpha and scale are
+     * all functions of the same spring value, so opening, folding, a
+     * tap outside and the close mark all travel one continuous curve
+     * in either direction.
+     *
+     * The window itself is resized per frame, because a fixed
+     * full-card window would swallow touches meant for the status bar
+     * and break the outside-touch fold. What makes the resize smooth
+     * instead of jumpy: the bounds are float interpolations between
+     * the two resting states (the spring's small overshoot
+     * extrapolates past them rather than clamping into a plateau),
+     * the drawn centre is derived from the continuous centre and the
+     * rounded width so rounding never shifts it sideways, the content
+     * boxes keep their exact resting size and stay anchored to their
+     * resting screen position while the island's clip reveals them,
+     * and nothing is measured, allocated or re-read from settings on
+     * this path.
+     */
+    private fun applyProgress() {
+        val settings = DynamicIslandPreferences.settings.value
+        val island = islandBox ?: return
+        val geometry = morphGeometry(settings)
+        val foreground = DynamicIslandController.appForeground.value
+        if (progress == lastAppliedProgress &&
+            geometry === lastAppliedGeometry &&
+            island === lastAppliedIsland &&
+            expanded == lastAppliedExpanded &&
+            windowAdded == lastAppliedWindowAdded &&
+            shadeHidden == lastAppliedShadeHidden &&
+            idleHidden == lastAppliedIdleHidden &&
+            foreground == lastAppliedForeground
+        ) {
+            return
+        }
+
+        // Content boxes keep their exact resting size; only a changed
+        // geometry (a probe re-seat, say) ever rewrites these.
+        capsuleBox?.let { box ->
+            val params = box.layoutParams as? FrameLayout.LayoutParams
+            if (params != null &&
+                (params.width != geometry.capsuleWidthPx ||
+                    params.height != geometry.capsuleHeightPx)
+            ) {
+                params.width = geometry.capsuleWidthPx
+                params.height = geometry.capsuleHeightPx
+                box.layoutParams = params
+            }
+        }
+        expandedBox?.let { box ->
+            val params = box.layoutParams as? FrameLayout.LayoutParams
+            if (params != null &&
+                (params.width != geometry.expandedWidthPx ||
+                    params.height != geometry.expandedContentHeightPx)
+            ) {
+                params.width = geometry.expandedWidthPx
+                params.height = geometry.expandedContentHeightPx
+                box.layoutParams = params
+            }
+        }
+
+        // Geometry follows the spring past either end; alpha, colour
+        // and radii saturate at the resting states.
+        val p = progress.coerceIn(-0.08f, 1.08f)
+        val q = progress.coerceIn(0f, 1f)
+        val widthPx = lerp(
+            geometry.capsuleWidthPx.toFloat(), geometry.expandedWidthPx.toFloat(), p,
+        ).roundToInt().coerceAtLeast(1)
+        val heightPx = lerp(
+            geometry.capsuleHeightPx.toFloat(), geometry.expandedHeightPx.toFloat(), p,
+        ).roundToInt().coerceAtLeast(1)
+        val centreX = lerp(
+            geometry.capsuleLeft + geometry.capsuleWidthPx / 2f,
+            geometry.expandedLeft + geometry.expandedWidthPx / 2f,
+            p,
+        )
+        val left = (centreX - widthPx / 2f).roundToInt()
+        val top = if (geometry.bottom) {
+            val bottomEdge = lerp(
+                (geometry.capsuleTop + geometry.capsuleHeightPx).toFloat(),
+                (geometry.expandedTop + geometry.expandedHeightPx).toFloat(),
                 p,
             )
+            (bottomEdge - heightPx).roundToInt()
+        } else {
+            lerp(geometry.capsuleTop.toFloat(), geometry.expandedTop.toFloat(), p)
+                .roundToInt()
         }.coerceAtLeast(0)
 
         islandLeft = left
         islandTop = top
         islandWidthPx = widthPx
         islandHeightPx = heightPx
-        syncIslandWindow()
 
-        // Jelly: a spring overshoot stretches the island a little past its
-        // resting form, then settles. Layout stays clamped; only the
-        // drawing scales.
-        val overshoot = progress - p
-        island.scaleX = 1f + overshoot * 0.05f
-        island.scaleY = 1f + overshoot * 0.08f
-        island.pivotX = widthPx / 2f
-        island.pivotY = 0f
+        // The bounds themselves carry the spring, overshoot included,
+        // so the island view is never scaled: a scaled root only
+        // clipped its own edges against the window surface.
+        island.scaleX = 1f
+        island.scaleY = 1f
 
-        val miniPalette = palette(settings.mini)
-        val expandedPalette = palette(settings.expanded)
-        islandBackground.fillColor =
-            ColorUtils.blendARGB(miniPalette.background, expandedPalette.background, p)
+        islandBackground.fillColor = ColorUtils.blendARGB(
+            geometry.miniPalette.background, geometry.expandedPalette.background, q,
+        )
         // Glass fades in with the state that carries it; the solid
         // AMOLED default is untouched when neither state uses glass.
-        val glassFraction = lerp(
-            if (settings.mini.liquidGlass) 1f else 0f,
-            if (settings.expanded.liquidGlass) 1f else 0f,
-            p,
-        )
+        val glassFraction = lerp(geometry.miniGlass, geometry.expandedGlass, q)
         islandBackground.glassFraction = glassFraction
-        // Aurora gradient on the expanded card only, fading in with the
-        // morph; the mini pill stays solid AMOLED black (its default
-        // preset) with no gradient weight at all.
-        islandBackground.gradientColors =
-            settings.expanded.gradientColors(artworkPalette).toIntArray()
+        // Aurora gradient on the expanded card only, fading in with
+        // the morph; the mini pill stays solid AMOLED black (its
+        // default preset) with no gradient weight at all. The shaders
+        // are built once at the card's resting size and mapped onto
+        // the current bounds, never rebuilt per frame.
+        islandBackground.gradientColors = geometry.gradientColors
         islandBackground.gradientIntensity = settings.expanded.gradientIntensity
         islandBackground.gradientDirection = settings.expanded.gradientDirection
-        islandBackground.gradientWeight = p
+        islandBackground.gradientWeight = q
+        islandBackground.auroraReferenceWidthPx = geometry.expandedWidthPx.toFloat()
+        islandBackground.auroraReferenceHeightPx = geometry.expandedHeightPx.toFloat()
         // Opacity floor under glass, so the opacity slider can soften
         // the pill but never make the glass broken-transparent.
         island.alpha = maxOf(
-            lerp(settings.mini.opacity, settings.expanded.opacity, p),
+            lerp(geometry.miniOpacity, geometry.expandedOpacity, q),
             GLASS_ALPHA_FLOOR * glassFraction,
         )
-        fun stateRadius(style: IslandStateStyle, autoRadius: Float): Float =
-            if (style.radiusDp >= 0f) dp(style.radiusDp).toFloat() else autoRadius
-        val capsuleRadius = stateRadius(settings.mini, heightPx / 2f)
-        val expandedRadius = stateRadius(
-            settings.expanded, dp(30f * settings.sizeScale).toFloat(),
-        )
-        val radius = lerp(capsuleRadius, expandedRadius, p)
-        val shape = if (p < 0.5f) settings.mini.shape else settings.expanded.shape
-        islandBackground.cornerRadii = when {
-            shape == IslandShape.CUTOUT && p < 0.5f -> {
-                // Teardrop: nearly square top corners hugging the cutout,
-                // fully round below. It relaxes into the card's radius as
-                // the island opens.
-                val topRadius = lerp(dp(6f).toFloat(), radius, p * 2f)
-                floatArrayOf(
-                    topRadius, topRadius, topRadius, topRadius,
-                    radius, radius, radius, radius,
-                )
-            }
-            shape == IslandShape.ROUNDED -> {
-                val rounded = minOf(radius, dp(18f).toFloat())
-                FloatArray(8) { rounded }
-            }
-            else -> FloatArray(8) { radius }
+        var outlineRadius = 0f
+        for (index in 0 until 8) {
+            val radius = lerp(
+                geometry.miniCornerRadii[index], geometry.expandedCornerRadii[index], q,
+            )
+            morphCornerRadii[index] = radius
+            if (radius > outlineRadius) outlineRadius = radius
         }
-        islandBackground.density = context.resources.displayMetrics.density
+        islandBackground.cornerRadii = morphCornerRadii
+        islandBackground.density = geometry.density
         // The plain rim the solid card always had; glass draws its own
         // brighter rim inside the drawable.
         islandBackground.rimAlpha = if (glassFraction > 0.02f) {
             0
         } else {
-            (38 * p).roundToInt()
+            (38 * q).roundToInt()
         }
-        island.clipToOutline = true
-        island.outlineProvider = roundedOutline(radius)
-        island.invalidateOutline()
+        morphOutlineRadiusPx = outlineRadius
 
+        // Content crossfade on the same curve, sequential rather than
+        // overlapping so the capsule's cover and waveform never ghost
+        // over the card's header: the capsule fades as the surface
+        // starts to grow, the card fades in as the growing bounds
+        // reveal it, and folding runs the identical path backwards.
+        // Each box is anchored to its resting screen position, so
+        // neither slides sideways while it fades; scale rides the
+        // same eased fraction as its alpha.
+        val capsuleFade = smoothstep(q / 0.22f)
         capsuleBox?.apply {
-            alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
-            visibility = if (p > 0.98f) View.GONE else View.VISIBLE
+            alpha = 1f - capsuleFade
+            visibility = if (alpha > 0.001f) View.VISIBLE else View.GONE
+            val scale = 1f - 0.04f * capsuleFade
+            scaleX = scale
+            scaleY = scale
+            pivotX = geometry.capsuleWidthPx / 2f
+            pivotY = geometry.capsuleHeightPx / 2f
+            translationX =
+                (geometry.capsuleLeft - left -
+                    (widthPx - geometry.capsuleWidthPx) / 2).toFloat()
+            translationY = (geometry.capsuleTop - top).toFloat()
         }
+        val expandedFade = smoothstep((q - 0.18f) / 0.44f)
         expandedBox?.apply {
-            // At rest as the capsule the card is exactly gone: no stale
-            // expanded height, alpha or scale can linger under the pill.
-            alpha = if (p <= 0f) 0f else ((p - 0.25f) / 0.6f).coerceIn(0f, 1f)
-            visibility = if (p <= 0f || p < 0.02f) View.GONE else View.VISIBLE
-            scaleX = if (p <= 0f) 1f else 0.94f + 0.06f * p
-            scaleY = if (p <= 0f) 1f else 0.94f + 0.06f * p
-            pivotX = widthPx / 2f
+            alpha = expandedFade
+            visibility = if (alpha > 0.001f) View.VISIBLE else View.GONE
+            val scale = 0.96f + 0.04f * expandedFade
+            scaleX = scale
+            scaleY = scale
+            pivotX = geometry.expandedWidthPx / 2f
             pivotY = 0f
+            translationX =
+                (geometry.expandedLeft - left -
+                    (widthPx - geometry.expandedWidthPx) / 2).toFloat()
+            translationY = (geometry.expandedTop - top).toFloat()
         }
-        windowRoot?.contentDescription = context.getString(
-            if (expanded) R.string.dynamic_island_collapse else R.string.dynamic_island_expand,
-        )
+        if (expanded != lastAppliedExpanded) {
+            island.contentDescription = context.getString(
+                if (expanded) {
+                    R.string.dynamic_island_collapse
+                } else {
+                    R.string.dynamic_island_expand
+                },
+            )
+        }
+
+        val boundsChanged = widthPx != lastAppliedWidthPx ||
+            heightPx != lastAppliedHeightPx
+        syncIslandWindow()
+        // A size change already invalidates the outline, and the
+        // provider reads the radius set above; only a radius change
+        // at unchanged bounds needs the explicit invalidation the old
+        // code paid for on every frame.
+        if (!boundsChanged &&
+            abs(outlineRadius - lastAppliedOutlineRadiusPx) > 0.5f
+        ) {
+            island.invalidateOutline()
+        }
+
+        lastAppliedProgress = progress
+        lastAppliedGeometry = geometry
+        lastAppliedIsland = island
+        lastAppliedExpanded = expanded
+        lastAppliedWindowAdded = windowAdded
+        lastAppliedShadeHidden = shadeHidden
+        lastAppliedIdleHidden = idleHidden
+        lastAppliedForeground = foreground
+        lastAppliedWidthPx = widthPx
+        lastAppliedHeightPx = heightPx
+        lastAppliedOutlineRadiusPx = outlineRadius
         syncAurora(settings)
     }
 
@@ -1743,13 +2104,9 @@ internal class DynamicIslandEngine(
      * the karaoke poll already redraw the card around it.
      */
     private fun syncAurora(settings: DynamicIslandSettings) {
-        val systemScale = runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            )
-        }.getOrDefault(1f)
+        // Cached: this runs on every morph frame, and reading the
+        // system setting each time was main-thread work for nothing.
+        val systemScale = animatorScale()
         val shouldRun = windowAdded &&
             progress > 0.02f &&
             !shadeHidden &&
@@ -1785,80 +2142,175 @@ internal class DynamicIslandEngine(
         islandBackground.gradientPhase = 0f
     }
 
-    private fun lerp(from: Int, to: Int, fraction: Float): Int =
-        (from + (to - from) * fraction).roundToInt()
-
     private fun lerp(from: Float, to: Float, fraction: Float): Float =
         from + (to - from) * fraction
 
     /**
-     * Springs the island open or shut, honouring the animation settings.
+     * Springs the island open or shut, honouring the animation
+     * settings. Opening, folding, a tap outside, the close mark, a
+     * notification fold and a drag release all come through here, so
+     * every path travels the same curve.
      *
-     * The settle is deterministic: the end callback snaps [progress] to
-     * the exact target (never a stale mid-morph width or height), and a
-     * watchdog does the same if the animator's callbacks are lost. Both
-     * are generation-guarded, so a superseded or grabbed animation can
-     * never snap the island back. Folding also drops the cached expanded
-     * height, so the next opening measures the card as it then is.
+     * This is a real damped spring integrated on the frame clock, not
+     * an interpolator over a fixed duration. The old overshoot
+     * interpolator at the default elasticity reached the target at
+     * about 41 percent of its duration with a first frame that jumped
+     * roughly a sixth of the whole morph, and because the geometry
+     * clamped progress to the resting states, the island then sat
+     * pinned at full size (or pinned as the pill, folding) for the
+     * remaining 59 percent: a lurch, then a dead plateau, then a
+     * settle snap. The spring starts from rest with finite
+     * acceleration, overshoots by under one percent of the travel at
+     * the default elasticity, and the geometry extrapolates with that
+     * overshoot instead of clamping, so bounds, radii and alphas move
+     * continuously from the first frame to the settle.
+     *
+     * Velocity is state, not a by-product of the curve: reversing
+     * mid-morph (a tap outside while it is still opening, the close
+     * mark, grabbing and tapping again) keeps the speed the island
+     * already had, and a drag release hands the spring the finger's
+     * velocity, so no reversal ever restarts from rest or jumps.
+     *
+     * The settle is deterministic: once the spring is within a
+     * sub-pixel of the target and nearly still it snaps to the exact
+     * target, and a watchdog does the same if frame callbacks are
+     * lost. Both are generation-guarded, so a superseded or grabbed
+     * morph can never snap the island back. Folding also drops the
+     * cached expanded height, so the next opening measures the card
+     * as it then is.
      */
-    private fun animateTo(target: Float) {
+    private fun animateTo(target: Float, initialVelocity: Float? = null) {
         val generation = ++animationGeneration
         handler.removeCallbacksAndMessages(settleToken)
-        animator?.cancel()
-        animator = null
+        Choreographer.getInstance().removeFrameCallback(morphFrameCallback)
+        Choreographer.getInstance().removeFrameCallback(dragApplyCallback)
+        dragApplyPending = false
         expanded = target > 0.5f
         val settings = DynamicIslandPreferences.settings.value
-        val systemScale = runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            )
-        }.getOrDefault(1f)
+        val systemScale = animatorScale(force = true)
         if (settings.reduceAnimation || systemScale == 0f) {
+            morphRunning = false
             progress = target
+            progressVelocity = 0f
             if (target <= 0f) cachedExpandedHeightPx = null
             applyProgress()
             refresh()
             return
         }
-        // The spring belongs to the state being entered: opening uses the
-        // expanded card's duration and elasticity, folding the pill's.
+        // The spring belongs to the state being entered: opening uses
+        // the expanded card's duration and elasticity, folding the
+        // pill's. Duration sets the spring's natural frequency (the
+        // main travel takes roughly three quarters of it, the small
+        // overshoot peaks near it, the settle tail follows);
+        // elasticity sets the damping ratio, from critically damped
+        // at zero to a gentle overshoot at full.
         val targetStyle = if (target > 0.5f) settings.expanded else settings.mini
-        val distance = abs(target - progress).coerceIn(0.15f, 1f)
-        val durationMs = (targetStyle.animationDurationMs * distance * systemScale)
-            .roundToInt().coerceAtLeast(60).toLong()
-        fun settle() {
-            if (generation != animationGeneration) return
-            animator = null
+        if (initialVelocity != null) {
+            progressVelocity = initialVelocity.coerceIn(
+                -MORPH_MAX_VELOCITY, MORPH_MAX_VELOCITY,
+            )
+        }
+        val durationSec = (targetStyle.animationDurationMs * systemScale / 1000f)
+            .coerceAtLeast(0.05f)
+        morphOmega = (MORPH_OMEGA_FACTOR / durationSec).coerceAtMost(160f)
+        morphZeta = 1f - 0.30f * targetStyle.animationElasticity.coerceIn(0f, 1f)
+        morphTarget = target
+        if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
+            abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
+        ) {
+            morphRunning = false
             progress = target
+            progressVelocity = 0f
             if (target <= 0f) cachedExpandedHeightPx = null
             applyProgress()
+            refresh()
+            return
         }
-        animator = ValueAnimator.ofFloat(progress, target).apply {
-            duration = durationMs
-            interpolator = if (targetStyle.animationElasticity > 0.03f) {
-                OvershootInterpolator(targetStyle.animationElasticity * 2.6f)
-            } else {
-                DecelerateInterpolator(1.6f)
-            }
-            addUpdateListener { animation ->
-                if (generation == animationGeneration) {
-                    progress = animation.animatedValue as Float
-                    applyProgress()
-                }
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) = settle()
-            })
-            start()
-        }
+        morphRunning = true
+        lastMorphFrameNanos = 0L
+        Choreographer.getInstance().postFrameCallback(morphFrameCallback)
         handler.postAtTime(
-            { if (progress != target) settle() },
+            { if (morphRunning) settleMorph(generation) },
             settleToken,
-            android.os.SystemClock.uptimeMillis() + durationMs + SETTLE_WATCHDOG_MS,
+            android.os.SystemClock.uptimeMillis() +
+                (durationSec * 2200f).toLong().coerceAtLeast(400L) +
+                SETTLE_WATCHDOG_MS,
         )
         refresh()
+    }
+
+    /** Snaps a finished spring to its exact target, once. */
+    private fun settleMorph(generation: Int) {
+        if (generation != animationGeneration) return
+        morphRunning = false
+        Choreographer.getInstance().removeFrameCallback(morphFrameCallback)
+        handler.removeCallbacksAndMessages(settleToken)
+        progress = morphTarget
+        progressVelocity = 0f
+        if (morphTarget <= 0f) cachedExpandedHeightPx = null
+        applyProgress()
+    }
+
+    /**
+     * One spring step per display frame, integrated with RK4 in
+     * substeps so the curve is the same at 60 and 120 hertz and a
+     * long frame cannot destabilise it. The frame gap is capped, so
+     * a hitch elsewhere on the main thread slows the morph briefly
+     * instead of teleporting it to where wall-clock time says it
+     * should be.
+     */
+    private fun onMorphFrame(frameTimeNanos: Long) {
+        if (!morphRunning || destroyed) return
+        val generation = animationGeneration
+        val dtSec = if (lastMorphFrameNanos == 0L) {
+            1f / displayRefreshHz()
+        } else {
+            ((frameTimeNanos - lastMorphFrameNanos) / 1_000_000_000f)
+                .coerceIn(0.001f, 0.034f)
+        }
+        lastMorphFrameNanos = frameTimeNanos
+        val omega = morphOmega
+        val zeta = morphZeta
+        val target = morphTarget
+        fun acceleration(x: Float, v: Float): Float =
+            omega * omega * (target - x) - 2f * zeta * omega * v
+        var x = progress
+        var v = progressVelocity
+        val steps = (dtSec / 0.008f).toInt().coerceIn(1, 8) + 1
+        val h = dtSec / steps
+        repeat(steps) {
+            val k1x = v
+            val k1v = acceleration(x, v)
+            val k2x = v + h / 2f * k1v
+            val k2v = acceleration(x + h / 2f * k1x, v + h / 2f * k1v)
+            val k3x = v + h / 2f * k2v
+            val k3v = acceleration(x + h / 2f * k2x, v + h / 2f * k2v)
+            val k4x = v + h * k3v
+            val k4v = acceleration(x + h * k3x, v + h * k3v)
+            x += h / 6f * (k1x + 2f * k2x + 2f * k3x + k4x)
+            v += h / 6f * (k1v + 2f * k2v + 2f * k3v + k4v)
+        }
+        progress = x
+        progressVelocity = v.coerceIn(-12f, 12f)
+        if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
+            abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
+        ) {
+            settleMorph(generation)
+            return
+        }
+        applyProgress()
+        if (morphRunning && generation == animationGeneration && !destroyed) {
+            Choreographer.getInstance().postFrameCallback(morphFrameCallback)
+        }
+    }
+
+    /** Display refresh rate for the morph's first frame step. */
+    private fun displayRefreshHz(): Float {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val rate = runCatching { context.display?.refreshRate }.getOrNull()
+            if (rate != null && rate in 30f..240f) return rate
+        }
+        return 60f
     }
 
     // ---- Windows ----------------------------------------------------------
@@ -1970,11 +2422,17 @@ internal class DynamicIslandEngine(
         runCatching { stopAurora() }
         // Windows leaving mid-morph settle to the target state, so the
         // island never returns drawn at a stale mid-collapse size.
-        if (animator != null) {
+        if (morphRunning) {
             runCatching { cancelAnimation() }
             progress = if (expanded) 1f else 0f
+            progressVelocity = 0f
             if (!expanded) cachedExpandedHeightPx = null
         }
+        Choreographer.getInstance().removeFrameCallback(dragApplyCallback)
+        dragApplyPending = false
+        // The next add must re-apply in full (aurora restart included),
+        // even when progress and geometry are unchanged.
+        lastAppliedWindowAdded = null
         windowRoot?.let { if (windowAdded) runCatching { windowManager.removeView(it) } }
         windowAdded = false
         probeView?.let { if (probeAdded) runCatching { windowManager.removeView(it) } }
@@ -2117,6 +2575,10 @@ internal class DynamicIslandEngine(
         var flicked = false
         var shadePulled = false
         var velocityTracker: VelocityTracker? = null
+        var lastDragProgress = 0f
+        var lastDragTimeMs = 0L
+        var dragStartDy = 0f
+        var dragStartProgress = 0f
 
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -2135,13 +2597,17 @@ internal class DynamicIslandEngine(
                         idleSinceMs = android.os.SystemClock.elapsedRealtime()
                     }
                     // Grabbing the island supersedes the morph; the
-                    // generation guard keeps its end callback from
-                    // snapping the island under the finger.
-                    cancelAnimation()
+                    // generation guard keeps its watchdog from
+                    // snapping the island under the finger. The spring
+                    // velocity is kept, so a quick tap that reverses
+                    // the morph continues at the speed it already had.
+                    cancelAnimation(zeroVelocity = false)
                     downRawX = event.rawX
                     downRawY = event.rawY
                     downTime = event.eventTime
                     startProgress = progress
+                    lastDragProgress = progress
+                    lastDragTimeMs = event.eventTime
                     dragging = false
                     flicked = false
                     shadePulled = false
@@ -2189,8 +2655,19 @@ internal class DynamicIslandEngine(
                                 }
                                 prepareIfIdle()
                             }
-                            IslandFlickAction.EXPAND_COLLAPSE ->
-                                animateTo(if (expanded) 0f else 1f)
+                            IslandFlickAction.EXPAND_COLLAPSE -> {
+                                val target = if (expanded) 0f else 1f
+                                velocityTracker?.computeCurrentVelocity(1000)
+                                val flickSpeed = abs(
+                                    velocityTracker?.xVelocity ?: 0f,
+                                ) / dp(140f)
+                                animateTo(
+                                    target,
+                                    initialVelocity =
+                                        if (target > progress) flickSpeed
+                                        else -flickSpeed,
+                                )
+                            }
                             IslandFlickAction.PLAY_PAUSE -> togglePlayPause()
                             IslandFlickAction.NONE -> Unit
                         }
@@ -2228,13 +2705,41 @@ internal class DynamicIslandEngine(
                         IslandDragAction.EXPAND_COLLAPSE
                     ) {
                         dragging = true
+                        // Anchor at the threshold crossing, so the
+                        // touch slop is not added to the morph in one
+                        // step: the island follows finger movement
+                        // from here, one to one, with no initial jump.
+                        dragStartDy = dy
+                        dragStartProgress = progress
+                        lastDragProgress = progress
+                        lastDragTimeMs = event.eventTime
                     }
                     if (dragging) {
                         // The island follows the finger: a full drag of
                         // about 140dp carries it from capsule to card.
-                        progress = (startProgress + dy / dp(140f)).coerceIn(0f, 1f)
+                        // Draws are coalesced onto the frame clock:
+                        // move events can arrive faster than the
+                        // display, and a window resize per event only
+                        // queued stale bounds ahead of the vsync.
+                        val next = (dragStartProgress +
+                            (dy - dragStartDy) / dp(140f)).coerceIn(0f, 1f)
+                        val dtMs = event.eventTime - lastDragTimeMs
+                        if (dtMs > 0L) {
+                            val fingerVelocity =
+                                (next - lastDragProgress) / dtMs * 1000f
+                            progressVelocity = (progressVelocity * 0.5f +
+                                fingerVelocity * 0.5f)
+                                .coerceIn(-MORPH_MAX_VELOCITY, MORPH_MAX_VELOCITY)
+                        }
+                        lastDragProgress = next
+                        lastDragTimeMs = event.eventTime
+                        progress = next
                         expanded = progress > 0.5f
-                        applyProgress()
+                        if (!dragApplyPending) {
+                            dragApplyPending = true
+                            Choreographer.getInstance()
+                                .postFrameCallback(dragApplyCallback)
+                        }
                     }
                     true
                 }
@@ -2250,6 +2755,19 @@ internal class DynamicIslandEngine(
                     val dy = event.rawY - downRawY
                     val isTap = abs(dx) <= touchSlop && abs(dy) <= touchSlop &&
                         event.eventTime - downTime < 500L
+                    // Draw the finger's final position before deciding,
+                    // so the spring starts from what is on screen.
+                    if (dragApplyPending) {
+                        Choreographer.getInstance()
+                            .removeFrameCallback(dragApplyCallback)
+                        dragApplyPending = false
+                        applyProgress()
+                    }
+                    // A held grab bleeds the spring velocity away; a
+                    // quick tap keeps it for the reversal.
+                    if (!dragging && event.eventTime - downTime > 180L) {
+                        progressVelocity = 0f
+                    }
                     when {
                         shadePulled -> Unit
                         scrubbing -> {
@@ -2259,7 +2777,9 @@ internal class DynamicIslandEngine(
                                     (scrubFraction * lastDurationMs).toLong(),
                                 )
                             }
-                            refresh()
+                            // Settle fully open: the grab may have
+                            // caught the card mid-morph.
+                            animateTo(1f, initialVelocity = 0f)
                         }
                         flicked -> {
                             if (DynamicIslandPreferences.settings.value.flickAction !=
@@ -2275,7 +2795,12 @@ internal class DynamicIslandEngine(
                                 progress > 0.45f -> 1f
                                 else -> 0f
                             }
-                            animateTo(target)
+                            // The spring inherits the finger's speed,
+                            // so the release has no velocity step.
+                            animateTo(
+                                target,
+                                initialVelocity = velocityY / dp(140f),
+                            )
                         }
                         isTap && !expanded && progress <= 0.5f -> performTapAction()
                         isTap -> handleCardTap(event.x, event.y)
@@ -2287,7 +2812,10 @@ internal class DynamicIslandEngine(
                     velocityTracker?.recycle()
                     velocityTracker = null
                     scrubbing = false
-                    animateTo(if (startProgress > 0.5f) 1f else 0f)
+                    animateTo(
+                        if (startProgress > 0.5f) 1f else 0f,
+                        initialVelocity = 0f,
+                    )
                     true
                 }
                 else -> true
@@ -2676,9 +3204,15 @@ internal class DynamicIslandEngine(
         }
         waveformView?.barColor = artworkColor
         expandedWaveformView?.barColor = artworkColor
+        // Only a new bitmap touches the image views: re-setting the
+        // same one at karaoke poll rate invalidated and re-laid-out
+        // both covers on every tick, morph frames included.
         coverBitmap?.let { bitmap ->
-            coverView?.setImageBitmap(bitmap)
-            headerCover?.setImageBitmap(bitmap)
+            if (bitmap !== lastPaintedCoverBitmap) {
+                lastPaintedCoverBitmap = bitmap
+                coverView?.setImageBitmap(bitmap)
+                headerCover?.setImageBitmap(bitmap)
+            }
         }
         if (!scrubbing && seekView != null) {
             val fraction = if (durationMs > 0L) {
@@ -2688,11 +3222,19 @@ internal class DynamicIslandEngine(
             }
             seekView?.playing = playing
             seekView?.fraction = fraction
-            elapsedView?.text = formatTime(positionMs)
-            remainingView?.text = if (durationMs > 0L) {
+            val elapsedText = formatTime(positionMs)
+            if (elapsedText != lastElapsedText) {
+                lastElapsedText = elapsedText
+                elapsedView?.text = elapsedText
+            }
+            val remainingText = if (durationMs > 0L) {
                 "-" + formatTime((durationMs - positionMs).coerceAtLeast(0L))
             } else {
                 ""
+            }
+            if (remainingText != lastRemainingText) {
+                lastRemainingText = remainingText
+                remainingView?.text = remainingText
             }
         }
     }
@@ -2700,8 +3242,16 @@ internal class DynamicIslandEngine(
     private fun paintTimes(fraction: Float) {
         if (lastDurationMs <= 0L) return
         val positionMs = (fraction * lastDurationMs).toLong()
-        elapsedView?.text = formatTime(positionMs)
-        remainingView?.text = "-" + formatTime(lastDurationMs - positionMs)
+        val elapsedText = formatTime(positionMs)
+        if (elapsedText != lastElapsedText) {
+            lastElapsedText = elapsedText
+            elapsedView?.text = elapsedText
+        }
+        val remainingText = "-" + formatTime(lastDurationMs - positionMs)
+        if (remainingText != lastRemainingText) {
+            lastRemainingText = remainingText
+            remainingView?.text = remainingText
+        }
     }
 
     private fun formatTime(ms: Long): String {
@@ -2726,6 +3276,7 @@ internal class DynamicIslandEngine(
                 artworkColor = cached.color
                 artworkPalette = cached.palette
                 coverForMediaId = song.videoId
+                lastPaintedCoverBitmap = cached.bitmap
                 coverView?.setImageBitmap(cached.bitmap)
                 headerCover?.setImageBitmap(cached.bitmap)
                 setCoverTransitionBlur(false)
@@ -2767,6 +3318,7 @@ internal class DynamicIslandEngine(
                         artworkColor = colour
                         artworkPalette = palette
                         coverForMediaId = song.videoId
+                        lastPaintedCoverBitmap = bitmap
                         coverView?.setImageBitmap(bitmap)
                         headerCover?.setImageBitmap(bitmap)
                         setCoverTransitionBlur(false)
@@ -3052,6 +3604,23 @@ internal class DynamicIslandEngine(
         const val GLASS_ALPHA_FLOOR = 0.92f
         /** Grace past the morph duration before the settle watchdog fires. */
         const val SETTLE_WATCHDOG_MS = 180L
+
+        /**
+         * Spring natural frequency per second of configured duration:
+         * at the 420ms default the main travel finishes in about
+         * 250ms, the small overshoot peaks near the duration, and
+         * the settle tail follows without a plateau.
+         */
+        const val MORPH_OMEGA_FACTOR = 5.7f
+
+        /** Fastest velocity a drag release may hand the spring. */
+        const val MORPH_MAX_VELOCITY = 7f
+
+        /** Settle when this close to the target (sub-pixel) ... */
+        const val MORPH_SETTLE_EPSILON = 0.0015f
+
+        /** ... and this still, in progress per second. */
+        const val MORPH_SETTLE_VELOCITY = 0.08f
         /** Minimum gap between cover fetch attempts for one track. */
         const val COVER_RETRY_MS = 8_000L
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
@@ -3384,11 +3953,19 @@ private class IslandBackgroundDrawable : Drawable() {
      */
     var gradientColors: IntArray = IntArray(0)
         set(value) {
+            if (field === value) return
             if (!field.contentEquals(value)) {
                 field = value
                 invalidateSelf()
             }
         }
+
+    /**
+     * The card's resting size, which the aurora shaders are built at
+     * once and mapped from onto the morph's current bounds.
+     */
+    var auroraReferenceWidthPx: Float = 0f
+    var auroraReferenceHeightPx: Float = 0f
 
     var gradientIntensity: Float = 0f
         set(value) {
@@ -3444,13 +4021,61 @@ private class IslandBackgroundDrawable : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
+    private val drawRect = RectF()
+    private val insetRect = RectF()
+    private val insetRadiiArray = FloatArray(8)
     private var drawableAlpha = 255
     private var colorFilterValue: android.graphics.ColorFilter? = null
+
+    // Liquid-glass shaders in unit space, built once and mapped onto
+    // the current bounds with a local matrix; the glass fraction
+    // rides the paint alpha. They used to be allocated fresh on
+    // every draw, which during the morph meant several gradient
+    // shaders per frame.
+    private val glassMatrix = Matrix()
+    private val glassSheen = LinearGradient(
+        0f, 0f, 1f, 1f,
+        intArrayOf(
+            Color.argb(72, 255, 255, 255),
+            Color.argb(26, 255, 255, 255),
+            Color.TRANSPARENT,
+            Color.argb(30, 0, 0, 0),
+        ),
+        floatArrayOf(0f, 0.35f, 0.62f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val glassBand = LinearGradient(
+        0f, 0f, 0f, 0.45f,
+        Color.argb(56, 255, 255, 255),
+        Color.TRANSPARENT,
+        Shader.TileMode.CLAMP,
+    )
+    private val glassRim = LinearGradient(
+        0f, 0f, 0f, 1f,
+        intArrayOf(
+            Color.argb(216, 255, 255, 255),
+            Color.argb(84, 255, 255, 255),
+            Color.argb(140, 255, 255, 255),
+        ),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val glassInner = LinearGradient(
+        0f, 0f, 0f, 1f,
+        intArrayOf(
+            Color.argb(64, 255, 255, 255),
+            Color.TRANSPARENT,
+            Color.argb(48, 255, 255, 255),
+        ),
+        floatArrayOf(0f, 0.5f, 1f),
+        Shader.TileMode.CLAMP,
+    )
 
     override fun draw(canvas: Canvas) {
         val bounds = bounds
         if (bounds.isEmpty) return
-        val rect = RectF(bounds)
+        drawRect.set(bounds)
+        val rect = drawRect
         val glass = glassFraction
 
         // Tint, with the glass floor: the fill alpha never drops below
@@ -3472,30 +4097,24 @@ private class IslandBackgroundDrawable : Drawable() {
         drawAurora(canvas, rect, path)
 
         if (glass > 0.01f) {
+            // The cached unit-space shaders carry full-glass alphas;
+            // the glass fraction (and the fill alpha it used to be
+            // multiplied by) rides the paint alpha, so the resting
+            // look is unchanged and the morph only moves a matrix.
+            paint.alpha = (fillAlpha * glass * drawableAlpha / 255f).roundToInt()
+            glassMatrix.setScale(rect.width(), rect.height())
+            glassMatrix.postTranslate(rect.left, rect.top)
             // Specular sheen: light falling diagonally, gathering as a
             // soft shade at the lower edge the way refracted light does.
-            paint.shader = LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
-                intArrayOf(
-                    Color.argb((72 * glass).roundToInt(), 255, 255, 255),
-                    Color.argb((26 * glass).roundToInt(), 255, 255, 255),
-                    Color.TRANSPARENT,
-                    Color.argb((30 * glass).roundToInt(), 0, 0, 0),
-                ),
-                floatArrayOf(0f, 0.35f, 0.62f, 1f),
-                Shader.TileMode.CLAMP,
-            )
+            glassSheen.setLocalMatrix(glassMatrix)
+            paint.shader = glassSheen
             canvas.drawPath(path, paint)
             paint.shader = null
 
             // Top specular band, brightest at the rim and falling away.
             val bandHeight = rect.height() * 0.45f
-            paint.shader = LinearGradient(
-                rect.left, rect.top, rect.left, rect.top + bandHeight,
-                Color.argb((56 * glass).roundToInt(), 255, 255, 255),
-                Color.TRANSPARENT,
-                Shader.TileMode.CLAMP,
-            )
+            glassBand.setLocalMatrix(glassMatrix)
+            paint.shader = glassBand
             canvas.save()
             canvas.clipPath(path)
             canvas.drawRect(rect.left, rect.top, rect.right, rect.top + bandHeight, paint)
@@ -3506,50 +4125,28 @@ private class IslandBackgroundDrawable : Drawable() {
             // sides, gathering again at the bottom refraction edge.
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.2f * density
-            paint.shader = LinearGradient(
-                rect.left, rect.top, rect.left, rect.bottom,
-                intArrayOf(
-                    Color.argb((216 * glass).roundToInt(), 255, 255, 255),
-                    Color.argb((84 * glass).roundToInt(), 255, 255, 255),
-                    Color.argb((140 * glass).roundToInt(), 255, 255, 255),
-                ),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP,
-            )
+            glassRim.setLocalMatrix(glassMatrix)
+            paint.shader = glassRim
             val rimInset = paint.strokeWidth / 2f
-            path.reset()
-            path.addRoundRect(
-                RectF(
-                    rect.left + rimInset, rect.top + rimInset,
-                    rect.right - rimInset, rect.bottom - rimInset,
-                ),
-                insetRadii(rimInset),
-                Path.Direction.CW,
+            insetRect.set(
+                rect.left + rimInset, rect.top + rimInset,
+                rect.right - rimInset, rect.bottom - rimInset,
             )
+            path.reset()
+            path.addRoundRect(insetRect, insetRadii(rimInset), Path.Direction.CW)
             canvas.drawPath(path, paint)
 
             // Inner refraction edge, one step inside the rim.
             paint.strokeWidth = 1f * density
-            paint.shader = LinearGradient(
-                rect.left, rect.top, rect.left, rect.bottom,
-                intArrayOf(
-                    Color.argb((64 * glass).roundToInt(), 255, 255, 255),
-                    Color.TRANSPARENT,
-                    Color.argb((48 * glass).roundToInt(), 255, 255, 255),
-                ),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP,
-            )
+            glassInner.setLocalMatrix(glassMatrix)
+            paint.shader = glassInner
             val innerInset = 2.2f * density
-            path.reset()
-            path.addRoundRect(
-                RectF(
-                    rect.left + innerInset, rect.top + innerInset,
-                    rect.right - innerInset, rect.bottom - innerInset,
-                ),
-                insetRadii(innerInset),
-                Path.Direction.CW,
+            insetRect.set(
+                rect.left + innerInset, rect.top + innerInset,
+                rect.right - innerInset, rect.bottom - innerInset,
             )
+            path.reset()
+            path.addRoundRect(insetRect, insetRadii(innerInset), Path.Direction.CW)
             canvas.drawPath(path, paint)
             paint.shader = null
         } else if (rimAlpha > 0) {
@@ -3557,26 +4154,25 @@ private class IslandBackgroundDrawable : Drawable() {
             paint.strokeWidth = 1f * density
             paint.color = Color.argb(rimAlpha, 255, 255, 255)
             val rimInset = paint.strokeWidth / 2f
-            path.reset()
-            path.addRoundRect(
-                RectF(
-                    rect.left + rimInset, rect.top + rimInset,
-                    rect.right - rimInset, rect.bottom - rimInset,
-                ),
-                insetRadii(rimInset),
-                Path.Direction.CW,
+            insetRect.set(
+                rect.left + rimInset, rect.top + rimInset,
+                rect.right - rimInset, rect.bottom - rimInset,
             )
+            path.reset()
+            path.addRoundRect(insetRect, insetRadii(rimInset), Path.Direction.CW)
             canvas.drawPath(path, paint)
         }
         paint.reset()
     }
 
-    // Cached aurora shaders. A frame of drift used to allocate a wash
-    // shader and five radial shaders; now they are built once per
-    // bounds, colours, direction and strength bucket, and each frame
-    // only moves them with a local matrix and a paint alpha. The morph
-    // changes the strength bucket as it opens, which rebuilds a handful
-    // of times, never per frame at rest.
+    // Cached aurora shaders, built once at the card's resting size
+    // per colours and direction. The cache key used to include the
+    // current bounds and a strength bucket, so every morph frame
+    // (bounds changing, strength rising) rebuilt the wash and all
+    // five radial shaders on the main thread. Now strength rides
+    // the paint alpha and the morph's bounds ride a local matrix
+    // mapping the resting size onto the current one, so a frame
+    // only moves matrices.
     private val auroraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -3600,20 +4196,31 @@ private class IslandBackgroundDrawable : Drawable() {
     private fun drawAurora(canvas: Canvas, rect: RectF, clip: Path) {
         val strength = gradientIntensity * gradientWeight
         if (strength <= 0.01f || gradientColors.isEmpty()) return
-        ensureAuroraShaders(rect, strength)
+        val referenceWidth = auroraReferenceWidthPx.takeIf { it > 0f }
+            ?: rect.width()
+        val referenceHeight = auroraReferenceHeightPx.takeIf { it > 0f }
+            ?: rect.height()
+        ensureAuroraShaders(referenceWidth, referenceHeight)
         val wash = auroraWash ?: return
+        val scaleX = rect.width() / referenceWidth
+        val scaleY = rect.height() / referenceHeight
         canvas.save()
         canvas.clipPath(clip)
         val turn = gradientPhase * 2f * PI.toFloat()
         // Wash drift: a sixth of the card each way, enough to see the
-        // colour boundary travel without washing the text.
+        // colour boundary travel without washing the text. Drift is
+        // in resting-card coordinates, then mapped onto the current
+        // bounds with the rest of the shader.
         auroraMatrix.setTranslate(
-            sin(turn) * 0.16f * rect.width(),
-            cos(turn) * 0.10f * rect.height(),
+            sin(turn) * 0.16f * referenceWidth,
+            cos(turn) * 0.10f * referenceHeight,
         )
+        auroraMatrix.postScale(scaleX, scaleY)
+        auroraMatrix.postTranslate(rect.left, rect.top)
         wash.setLocalMatrix(auroraMatrix)
         auroraPaint.shader = wash
-        auroraPaint.alpha = 255
+        auroraPaint.alpha = (strength * drawableAlpha).roundToInt()
+            .coerceIn(0, 255)
         canvas.drawRect(rect, auroraPaint)
         var index = 0
         var blob = 0
@@ -3621,20 +4228,26 @@ private class IslandBackgroundDrawable : Drawable() {
             val shader = auroraBlobs[blob]
             if (shader != null) {
                 val phase = turn + blob * 1.7f
-                val dx = sin(phase) * 0.14f * rect.width()
-                val dy = cos(phase) * 0.11f * rect.height()
+                val dx = sin(phase) * 0.14f * referenceWidth
+                val dy = cos(phase) * 0.11f * referenceHeight
                 auroraMatrix.setTranslate(dx, dy)
+                auroraMatrix.postScale(scaleX, scaleY)
+                auroraMatrix.postTranslate(rect.left, rect.top)
                 shader.setLocalMatrix(auroraMatrix)
                 auroraPaint.shader = shader
                 // Breathing: each blob swells and settles out of step,
-                // through paint alpha so the cached shader is untouched.
-                auroraPaint.alpha =
-                    (205f + 50f * sin(phase + 0.9f)).roundToInt().coerceIn(0, 255)
+                // through paint alpha so the cached shader is
+                // untouched. Strength rides the same alpha, which is
+                // what keeps the morph from rebuilding shaders.
+                auroraPaint.alpha = ((205f + 50f * sin(phase + 0.9f)) *
+                    strength * drawableAlpha / 255f)
+                    .roundToInt().coerceIn(0, 255)
                 val radius = AURORA_BLOBS[index + 2] *
-                    minOf(rect.width(), rect.height())
+                    minOf(referenceWidth, referenceHeight) *
+                    maxOf(scaleX, scaleY)
                 canvas.drawCircle(
-                    auroraBlobCentres[index] + dx,
-                    auroraBlobCentres[index + 1] + dy,
+                    rect.left + (auroraBlobCentres[index] + dx) * scaleX,
+                    rect.top + (auroraBlobCentres[index + 1] + dy) * scaleY,
                     radius,
                     auroraPaint,
                 )
@@ -3647,41 +4260,39 @@ private class IslandBackgroundDrawable : Drawable() {
         canvas.restore()
     }
 
-    /** Builds the cached shaders when anything they bake in changes. */
-    private fun ensureAuroraShaders(rect: RectF, strength: Float) {
-        var key = rect.width().roundToInt().toLong() * 1_000_003L +
-            rect.height().roundToInt()
+    /**
+     * Builds the cached shaders at the card's resting size when the
+     * colours, direction or resting size change. Strength and the
+     * morph's current bounds are deliberately not baked in.
+     */
+    private fun ensureAuroraShaders(referenceWidth: Float, referenceHeight: Float) {
+        var key = referenceWidth.roundToInt().toLong() * 1_000_003L +
+            referenceHeight.roundToInt()
         key = key * 31 + gradientDirection.ordinal
-        key = key * 31 + (strength * 20f).roundToInt()
         for (color in gradientColors) key = key * 31 + color
         if (key == auroraKey && auroraWash != null) return
         auroraKey = key
         val (startX, startY, endX, endY) = when (gradientDirection) {
             IslandGradientDirection.DIAGONAL_DOWN ->
-                floatArrayOf(rect.left, rect.top, rect.right, rect.bottom)
+                floatArrayOf(0f, 0f, referenceWidth, referenceHeight)
             IslandGradientDirection.DIAGONAL_UP ->
-                floatArrayOf(rect.left, rect.bottom, rect.right, rect.top)
+                floatArrayOf(0f, referenceHeight, referenceWidth, 0f)
             IslandGradientDirection.HORIZONTAL ->
-                floatArrayOf(rect.left, rect.centerY(), rect.right, rect.centerY())
+                floatArrayOf(0f, referenceHeight / 2f, referenceWidth, referenceHeight / 2f)
             IslandGradientDirection.VERTICAL ->
-                floatArrayOf(rect.centerX(), rect.top, rect.centerX(), rect.bottom)
+                floatArrayOf(referenceWidth / 2f, 0f, referenceWidth / 2f, referenceHeight)
         }
         auroraWash = LinearGradient(
             startX, startY, endX, endY,
             intArrayOf(
-                ColorUtils.setAlphaComponent(
-                    gradientColors.first(), (96 * strength).roundToInt(),
-                ),
+                ColorUtils.setAlphaComponent(gradientColors.first(), 96),
                 Color.TRANSPARENT,
-                ColorUtils.setAlphaComponent(
-                    gradientColors.last(), (96 * strength).roundToInt(),
-                ),
+                ColorUtils.setAlphaComponent(gradientColors.last(), 96),
             ),
             floatArrayOf(0f, 0.55f, 1f),
             Shader.TileMode.CLAMP,
         )
-        val blobAlpha = (176 * strength).roundToInt().coerceIn(0, 255)
-        val minDimension = minOf(rect.width(), rect.height())
+        val minDimension = minOf(referenceWidth, referenceHeight)
         var index = 0
         var blob = 0
         while (index < AURORA_BLOBS.size) {
@@ -3696,8 +4307,8 @@ private class IslandBackgroundDrawable : Drawable() {
                     fy = 1f - fy
                 }
             }
-            val centerX = rect.left + fx * rect.width()
-            val centerY = rect.top + fy * rect.height()
+            val centerX = fx * referenceWidth
+            val centerY = fy * referenceHeight
             auroraBlobCentres[index] = centerX
             auroraBlobCentres[index + 1] = centerY
             auroraBlobCentres[index + 2] = AURORA_BLOBS[index + 2]
@@ -3705,7 +4316,7 @@ private class IslandBackgroundDrawable : Drawable() {
             val color = gradientColors[blob % gradientColors.size]
             auroraBlobs[blob] = RadialGradient(
                 centerX, centerY, radius,
-                ColorUtils.setAlphaComponent(color, blobAlpha),
+                ColorUtils.setAlphaComponent(color, 176),
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP,
             )
@@ -3714,8 +4325,13 @@ private class IslandBackgroundDrawable : Drawable() {
         }
     }
 
-    private fun insetRadii(inset: Float): FloatArray =
-        FloatArray(8) { index -> (cornerRadii.getOrElse(index) { 0f } - inset).coerceAtLeast(0f) }
+    private fun insetRadii(inset: Float): FloatArray {
+        for (index in 0 until 8) {
+            insetRadiiArray[index] =
+                (cornerRadii.getOrElse(index) { 0f } - inset).coerceAtLeast(0f)
+        }
+        return insetRadiiArray
+    }
 
     override fun setAlpha(alpha: Int) {
         drawableAlpha = alpha.coerceIn(0, 255)
