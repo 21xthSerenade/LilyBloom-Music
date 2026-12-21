@@ -2,16 +2,60 @@ package com.lilybloom.music
 
 import com.lilybloom.music.ui.lyricvideo.LyricCodeLanguage
 import com.lilybloom.music.ui.lyricvideo.codeIdentifier
+import com.lilybloom.music.ui.lyricvideo.codeIndentLevel
 import com.lilybloom.music.ui.lyricvideo.codePrefix
+import com.lilybloom.music.ui.lyricvideo.codeScaffoldAfter
+import com.lilybloom.music.ui.lyricvideo.codeScaffoldBefore
 import com.lilybloom.music.ui.lyricvideo.codeSuffix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The code staging writes twelve constructions per language. */
+/**
+ * The code staging writes a nested file in every language: a wrapping
+ * function, an inner block, closers dedented level with their openers
+ * and a blank row between functions.
+ */
 class CodeSyntaxVarietyTest {
 
-    @Test fun twelveDistinctConstructionsPerLanguage() {
+    @Test fun everyLanguageNestsAndDedents() {
+        for (language in LyricCodeLanguage.entries) {
+            // Indent walks right into the inner block and back left.
+            val indents = (0 until 6).map { codeIndentLevel(language, it) }
+            assertEquals("$language indent", listOf(1, 1, 2, 2, 2, 1), indents)
+            // Openers stand before the first and third lines only.
+            assertEquals(1, codeScaffoldBefore(language, 0, "cause").size)
+            assertEquals(0, codeScaffoldBefore(language, 1, "cause").size)
+            assertEquals(1, codeScaffoldBefore(language, 2, "cause").size)
+            assertEquals(0, codeScaffoldBefore(language, 3, "cause").size)
+            assertEquals(
+                "$language function opener indent",
+                0, codeScaffoldBefore(language, 0, "cause").single().indent,
+            )
+            assertEquals(
+                "$language inner opener indent",
+                1, codeScaffoldBefore(language, 2, "cause").single().indent,
+            )
+            // Closers dedent level with their openers; a blank row
+            // breathes between functions. Python closes by dedent.
+            val innerClose = codeScaffoldAfter(language, 4, totalLines = 12)
+            val functionClose = codeScaffoldAfter(language, 5, totalLines = 12)
+            if (language == LyricCodeLanguage.PYTHON) {
+                assertTrue(innerClose.isEmpty())
+                assertTrue(functionClose.last().segments.isEmpty())
+            } else {
+                assertEquals(1, innerClose.single().indent)
+                assertEquals("}", innerClose.single().segments.single().text)
+                assertEquals(0, functionClose[functionClose.size - 2].indent)
+                assertTrue(functionClose.last().segments.isEmpty())
+            }
+            // A song ending mid-function still closes what it opened.
+            val tail = codeScaffoldAfter(language, 2, totalLines = 3)
+            assertTrue("$language tail closes", tail.isNotEmpty())
+        }
+    }
+
+    @Test fun statementShapesVaryInsideTheFunction() {
         for (language in LyricCodeLanguage.entries) {
             val shapes = (0 until 12).map { line ->
                 codePrefix(language, line, "cause")
@@ -19,9 +63,9 @@ class CodeSyntaxVarietyTest {
                     "|" + codeSuffix(language, line)
                     .joinToString(" ") { it.text }
             }
-            assertEquals(
-                "$language repeats a construction",
-                12, shapes.toSet().size,
+            assertTrue(
+                "$language repeats one shape",
+                shapes.toSet().size >= 6,
             )
         }
     }
@@ -30,7 +74,7 @@ class CodeSyntaxVarietyTest {
         assertEquals("cause", codeIdentifier("Cause,", "verse01"))
         assertEquals("verse01", codeIdentifier("...", "verse01"))
         assertEquals("if_line", codeIdentifier("if", "verse01"))
-        val rust = codePrefix(LyricCodeLanguage.RUST, 6, "cause")
+        val rust = codePrefix(LyricCodeLanguage.RUST, 0, "cause")
             .joinToString(" ") { it.text }
         assertTrue(rust.contains("cause"))
     }

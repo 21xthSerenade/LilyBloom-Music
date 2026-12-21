@@ -308,6 +308,7 @@ internal fun LyricVideoStudio(
                 segments = timeline?.segments.orEmpty(),
                 cover = cover,
                 coverLoaded = true,
+                preview = true,
             ).also {
                 it.effectIntensity = effectIntensityNow
                 it.codeTiltPercent = codeTiltNow
@@ -831,36 +832,6 @@ internal fun LyricVideoStudio(
                             saved = false
                         },
                     )
-                    if (options.motionStyle == LyricMotionStyle.CodeEditor ||
-                        options.style == LyricVideoStyle.CODE_EDITOR
-                    ) {
-                        CodePercentSliderRow(
-                            label = stringResource(R.string.lyric_video_code_tilt),
-                            value = options.codeTiltPercent,
-                            onPreview = {
-                                painter?.codeTiltPercent = it
-                                previewTick.intValue++
-                            },
-                            onCommit = {
-                                options = options.copy(codeTiltPercent = it)
-                                AppSettings.setLyricCodeTiltPercent(it)
-                                saved = false
-                            },
-                        )
-                        CodePercentSliderRow(
-                            label = stringResource(R.string.lyric_video_code_depth),
-                            value = options.codeDepthPercent,
-                            onPreview = {
-                                painter?.codeDepthPercent = it
-                                previewTick.intValue++
-                            },
-                            onCommit = {
-                                options = options.copy(codeDepthPercent = it)
-                                AppSettings.setLyricCodeDepthPercent(it)
-                                saved = false
-                            },
-                        )
-                    }
                     SectionLabel(stringResource(R.string.lyric_video_effect))
                     val fxChoices = effectChoices()
                     StylePickerRow(

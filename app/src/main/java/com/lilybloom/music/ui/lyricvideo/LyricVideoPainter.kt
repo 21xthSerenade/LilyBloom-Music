@@ -77,6 +77,17 @@ internal class LyricVideoPainter(
     cover: Bitmap?,
     /** The stretches of the track that play, for the player card's progress. */
     initialSegments: List<Pair<Long, Long>>,
+    /**
+     * The studio preview rather than the export: the same painter and
+     * the same timing, but the soft layers (the neighbouring code
+     * lines, the sung line's reflection) are rendered at half
+     * resolution without mask-filter blur. On a weak phone the
+     * full-resolution perspective warp of the neighbours bitmap plus
+     * a blurred reflection, redrawn in software every frame on the
+     * interface thread, was the preview lag; the export, rendered
+     * offline, never felt it and keeps the full treatment.
+     */
+    private val preview: Boolean = false,
 ) : ShareFramePainter {
 
     override val width: Int = options.width
@@ -221,14 +232,14 @@ internal class LyricVideoPainter(
         -width * 0.07f, -height * 0.05f,
         width * 1.07f, height * 1.05f,
     )
-    private val codeTitleBarH = unit * 0.064f
     private val codeStatusH = unit * 0.046f
     private val codePad = unit * 0.034f
     private val codeGutter = unit * 0.068f
     private val codeX = codePanelRect.left + codePad + codeGutter
     private val codeTextWidth = codePanelRect.right - codePad - codeX
-    private val codeTitleTop = codePillBottom + unit * 0.020f
-    private val codeAreaTop = codeTitleTop + codeTitleBarH
+    // No title bar and no file tab: the code runs full screen under
+    // the glass header pill, which is the only chrome above it.
+    private val codeAreaTop = codePillBottom + unit * 0.020f
     private val codeAreaBottom = height - codeStatusH
 
     private val palette = paletteOf(cover)
@@ -493,14 +504,92 @@ internal class LyricVideoPainter(
      * new options, so these atoms, the wrapped rows measured from them
      * and the cached layers are all rebuilt together and can never
      * show the previous language's file.
+     *
+     * Each lyric line carries its scaffold rows with it: the wrapping
+     * function's opener before its first line, the inner block's
+     * opener before the third, the closers and the blank row after
+     * the lines that close them (see codeScaffoldBefore/After). The
+     * atoms stay one flat list per line for timing and colouring;
+     * [codeRowGroups] says which atoms stand on which file row and
+     * [codeRowIndents] how deep each row stands, so the file reads
+     * nested, widening right as blocks open and dedenting back level
+     * with their openers as they close.
      */
-    private val codeAtoms: List<List<CodeAtom>> by lazy {
+    private val codeAtoms: List<List<CodeAtom>> by lazy { buildCodeAtoms().first }
+    private val codeRowGroups: List<List<List<Int>>> by lazy {
+        buildCodeAtoms().second
+    }
+    private val codeRowIndents: List<List<Int>> by lazy {
+        buildCodeAtoms().third
+    }
+
+    /** Which file row of each line the lyric itself stands on. */
+    private val codeLyricRowIndex: List<Int> by lazy {
         lines.indices.map { lineIndex ->
+            codeScaffoldBefore(
+                options.codeLanguage, lineIndex,
+                timed.getOrElse(lineIndex) { emptyList() }
+                    .firstOrNull()?.text ?: "",
+            ).size
+        }
+    }
+
+    /** The file row number each row of each line carries, 0 for blank. */
+    private val codeRowNumbers: List<List<Int>> by lazy {
+        var next = 1
+        codeRowGroups.map { groups ->
+            groups.map { group ->
+                if (group.isEmpty()) 0 else next++
+            }
+        }
+    }
+
+    private var codeAtomsBuilt:
+        Triple<List<List<CodeAtom>>, List<List<List<Int>>>, List<List<Int>>>? = null
+
+    private fun buildCodeAtoms():
+        Triple<List<List<CodeAtom>>, List<List<List<Int>>>, List<List<Int>>> {
+        codeAtomsBuilt?.let { return it }
+        val allAtoms = mutableListOf<List<CodeAtom>>()
+        val allGroups = mutableListOf<List<List<Int>>>()
+        val allIndents = mutableListOf<List<Int>>()
+        lines.indices.forEach { lineIndex ->
             val lyricWords = timed.getOrElse(lineIndex) { emptyList() }
             val lineStart = lyricWords.firstOrNull()?.startMs ?: 0L
             val lineEnd = lyricWords.lastOrNull()?.endMs ?: 0L
             val timedLine = lineEnd > lineStart
             val atoms = mutableListOf<CodeAtom>()
+            val groups = mutableListOf<List<Int>>()
+            val indents = mutableListOf<Int>()
+            fun addRow(indent: Int, rowAtoms: List<CodeAtom>) {
+                val start = atoms.size
+                atoms += rowAtoms
+                groups += (start until atoms.size).toList()
+                indents += indent
+            }
+            // The openers stand written as the line lands: they were
+            // typed in the breath before it, and the file is built
+            // progressively, so nothing of this line shows before it.
+            codeScaffoldBefore(
+                options.codeLanguage, lineIndex,
+                lyricWords.firstOrNull()?.text ?: "",
+            ).forEach { row ->
+                addRow(
+                    row.indent,
+                    row.segments.map { segment ->
+                        CodeAtom(
+                            segment,
+                            TimedWord(
+                                segment.text,
+                                if (timedLine) lineStart else 0L,
+                                if (timedLine) lineStart + 1L else 0L,
+                            ),
+                            lyricWordIndex = -1,
+                        )
+                    },
+                )
+            }
+            val lyricAtoms = mutableListOf<CodeAtom>()
             // The opening syntax types in quickly as the line lands,
             // staggered piece by piece inside the first word's span.
             val prefix = codePrefix(
@@ -509,7 +598,7 @@ internal class LyricVideoPainter(
                 )
             prefix.forEachIndexed { index, segment ->
                 val start = if (timedLine) lineStart + index * 35L else 0L
-                atoms += CodeAtom(
+                lyricAtoms += CodeAtom(
                     segment,
                     TimedWord(segment.text, start, if (timedLine) start + 140L else 0L),
                     lyricWordIndex = -1,
@@ -521,7 +610,7 @@ internal class LyricVideoPainter(
                     first = index == 0,
                     last = index == lyricWords.lastIndex,
                 )
-                atoms += CodeAtom(
+                lyricAtoms += CodeAtom(
                     CodeSegment(
                         text, CodeTokenKind.STRING,
                         // The string breathes after an operator or a
@@ -543,31 +632,54 @@ internal class LyricVideoPainter(
             codeSuffix(options.codeLanguage, lineIndex)
                 .forEachIndexed { index, segment ->
                     val start = if (timedLine) lineEnd + index * 45L else 0L
-                    atoms += CodeAtom(
+                    lyricAtoms += CodeAtom(
                         segment,
                         TimedWord(segment.text, start, if (timedLine) start + 160L else 0L),
                         lyricWordIndex = -1,
                     )
                 }
-            atoms
+            addRow(
+                codeIndentLevel(options.codeLanguage, lineIndex),
+                lyricAtoms,
+            )
+            // The closers dedent back level with their openers and
+            // type in the breath after the line; the blank row after
+            // a function is the file breathing between functions.
+            codeScaffoldAfter(options.codeLanguage, lineIndex, lines.size)
+                .forEachIndexed { rowIndex, row ->
+                    addRow(
+                        row.indent,
+                        row.segments.mapIndexed { index, segment ->
+                            val start = if (timedLine) {
+                                lineEnd + 60L + (rowIndex * 3 + index) * 45L
+                            } else {
+                                0L
+                            }
+                            CodeAtom(
+                                segment,
+                                TimedWord(
+                                    segment.text, start,
+                                    if (timedLine) start + 160L else 0L,
+                                ),
+                                lyricWordIndex = -1,
+                            )
+                        },
+                    )
+                }
+            allAtoms += atoms
+            allGroups += groups
+            allIndents += indents
+        }
+        return Triple(allAtoms, allGroups, allIndents).also {
+            codeAtomsBuilt = it
         }
     }
     private val codeWords: List<List<TimedWord>> by lazy {
         codeAtoms.map { atoms -> atoms.map { it.word } }
     }
-    private val codeSpaceBefore: List<List<Boolean>> by lazy {
-        codeAtoms.map { atoms -> atoms.map { it.segment.spaceBefore } }
-    }
 
-    // The code editor's type: monospace whatever face was picked,
-    // wrapped inside the editor's gutter from the generated syntax
-    // (prefix, quoted words and suffix all measured), laid out once
-    // like every other staging's rows. The size is fitted so a window
-    // of ten lyric lines stands in the panel where the frame allows,
-    // shrinking down a ladder for long lines or short frames rather
-    // than spilling; the floor keeps it readable and the window then
-    // simply shows as many lines as fit.
-    // One row per lyric line, never wrapped: a long statement runs
+    // The code editor's type: monospace whatever face was picked.
+    // One row per file row, never wrapped: a long statement runs
     // off the right edge exactly as it does in the reference editor,
     // and the camera pans after the caret instead of the type
     // shrinking to fit. The size is fixed against the frame, so a
@@ -580,24 +692,48 @@ internal class LyricVideoPainter(
     /** One indent level's width at [size]: four monospace spaces. */
     private fun codeIndentWidth(size: Float): Float = size * 2.4f
 
-    /** Where line [lineIndex]'s code starts, indent and all. */
+    /** Where line [lineIndex]'s lyric row starts, indent and all. */
     private fun codeLineLeftX(lineIndex: Int): Float = codeX +
         codeIndentLevel(options.codeLanguage, lineIndex) *
         codeIndentWidth(codeSize)
 
     /**
-     * Line [lineIndex]'s generated syntax as one unwrapped row.
-     * Token spacing is widened past a bare monospace space so the
-     * statement breathes the way written code does.
+     * Line [lineIndex]'s file rows as unwrapped rows, scaffold and
+     * lyric alike, each row's indent baked into its offsets against
+     * the lyric row's left edge. Token spacing is widened past a bare
+     * monospace space so the statement breathes the way written code
+     * does. A blank row measures nothing and simply stands tall.
      */
-    private fun wrapCode(lineIndex: Int, size: Float): List<Row> = wrap(
-        lineIndex, size,
-        Float.MAX_VALUE / 4f,
-        mono = true,
-        wordsOverride = codeWords.getOrElse(lineIndex) { emptyList() },
-        spaceBefore = codeSpaceBefore.getOrElse(lineIndex) { emptyList() },
-        spaceScale = CODE_SPACE_SCALE,
-    )
+    private fun wrapCode(lineIndex: Int, size: Float): List<Row> {
+        val atoms = codeAtoms.getOrElse(lineIndex) { emptyList() }
+        val groups = codeRowGroups.getOrElse(lineIndex) { emptyList() }
+        val indents = codeRowIndents.getOrElse(lineIndex) { emptyList() }
+        val lyricIndent = codeIndentLevel(options.codeLanguage, lineIndex)
+        wordPaint.typeface = Typeface.MONOSPACE
+        wordPaint.textSize = size
+        val space = wordPaint.measureText(" ") * CODE_SPACE_SCALE
+        val rows = groups.mapIndexed { rowIndex, group ->
+            val offsets = mutableListOf<Float>()
+            val widths = mutableListOf<Float>()
+            var x = ((indents.getOrElse(rowIndex) { lyricIndent }) -
+                lyricIndent) * codeIndentWidth(size)
+            group.forEachIndexed { position, atomIndex ->
+                val atom = atoms[atomIndex]
+                val w = wordPaint.measureText(atom.segment.text)
+                val gap = if (position == 0 || !atom.segment.spaceBefore) {
+                    0f
+                } else {
+                    space
+                }
+                offsets += x + gap
+                widths += w
+                x += gap + w
+            }
+            Row(group, offsets, widths, x)
+        }
+        wordPaint.typeface = face
+        return rows
+    }
 
     /** One code line's drawn height at the fitted size, rows and all. */
     private fun codeLineHeight(lineIndex: Int): Float =
@@ -718,13 +854,16 @@ internal class LyricVideoPainter(
      * to the bottom edge, staged in depth at [codeDepthPercent] and
      * leaning at [codeTiltPercent], each lyric line written as real
      * syntax in the picked language and typed with a block caret as
-     * it is sung. A window of up to ten lyric lines stands in the
-     * panel, the sung one at its centre, its neighbours dimmer and
-     * blurred with distance around it, and a gentle camera scales
-     * and pans with the typing so the sung line stays centred.
+     * it is sung. The file is built progressively inside its nested
+     * functions: lines already sung stand above, dimmer and blurred
+     * with distance, the sung line types at the frame's upper third,
+     * and below it the screen is empty dark — a line that has not
+     * been sung has not been written yet. A gentle camera scales and
+     * pans with the typing so the caret stays in shot.
      *
      * The layers divide by what moves. CHROME is the panel itself
-     * (title bar with its file tab, status bar), staged but still.
+     * and its status bar, staged but still; there is no title bar
+     * and no file tab.
      * NEIGHBOURS rebuilds the transform-free neighbours bitmap only
      * when the sung line changes. DYNAMIC blits that bitmap and
      * draws the sung line through the identical staging transform
@@ -750,49 +889,44 @@ internal class LyricVideoPainter(
         } else {
             options.motionStyle
         }
-        // The window: ten lyric lines where the song has them, four
-        // before the sung one and five after, filled from whichever
-        // side has lines at the song's edges. Its top places the sung
-        // line at the code area's centre, clamped so the whole window
-        // stands inside the panel where it fits.
-        val windowCount = min(lines.size, CODE_WINDOW_LINES)
-        var windowStart = (active - 4).coerceIn(0, (lines.size - windowCount).coerceAtLeast(0))
-        val windowEnd = min(lines.size, windowStart + windowCount)
-        windowStart = maxOf(0, windowEnd - windowCount)
+        // The window is the file as written so far: up to six sung
+        // lines above the active one, and nothing below it. The
+        // lyric row stands at the code area's upper third whatever
+        // stands above it, the way the reference camera holds it;
+        // earlier lines scroll up behind the header pill.
+        val windowStart = maxOf(0, active - CODE_WINDOW_LINES)
+        val windowEnd = active + 1
         val gap = codeSize * CODE_LINE_GAP
-        var windowHeight = 0f
         var activeOffset = 0f
-        for (index in windowStart until windowEnd) {
-            if (index == active) activeOffset = windowHeight
-            windowHeight += codeLineHeight(index)
-            if (index < windowEnd - 1) windowHeight += gap
+        for (index in windowStart until active) {
+            activeOffset += codeLineHeight(index) + gap
         }
         val activeH = codeLineHeight(active)
-        val areaPad = unit * 0.012f
-        val idealTop = codeAreaTop + (codeAreaBottom - codeAreaTop) * 0.34f -
-            activeH / 2f - activeOffset
-        val windowTop = if (windowHeight <= codeAreaBottom - codeAreaTop - areaPad * 2f) {
-            idealTop.coerceIn(
-                codeAreaTop + areaPad,
-                codeAreaBottom - areaPad - windowHeight,
-            )
-        } else {
-            idealTop
-        }
-        val activeTop = windowTop + activeOffset
+        val lyricRowH = codeSize * LINE_HEIGHT
+        val lyricRowTop = codeAreaTop +
+            (codeAreaBottom - codeAreaTop) * 0.34f - lyricRowH / 2f
+        val activeTop = lyricRowTop -
+            codeLyricRowIndex.getOrElse(active) { 0 } * lyricRowH
+        val windowTop = activeTop - activeOffset
 
-        fun lineNumber(target: Canvas, index: Int, top: Float, alpha: Int) {
+        // The gutter numbers are file rows, scaffold and lyric alike;
+        // the blank row between functions carries none.
+        fun lineNumbers(target: Canvas, index: Int, top: Float, alpha: Int) {
             plainPaint.typeface = Typeface.MONOSPACE
             plainPaint.textSize = codeSize * 0.82f
             plainPaint.isFakeBoldText = false
             plainPaint.textAlign = Paint.Align.RIGHT
             plainPaint.color = ColorUtils.setAlphaComponent(0xFF697098.toInt(), alpha)
-            target.drawText(
-                (index + 1).toString(),
-                codeX - unit * 0.016f,
-                top + codeSize * 0.82f,
-                plainPaint,
-            )
+            codeRowNumbers.getOrElse(index) { emptyList() }
+                .forEachIndexed { rowIndex, number ->
+                    if (number <= 0) return@forEachIndexed
+                    target.drawText(
+                        number.toString(),
+                        codeX - unit * 0.016f,
+                        top + rowIndex * lyricRowH + codeSize * 0.82f,
+                        plainPaint,
+                    )
+                }
             plainPaint.textAlign = Paint.Align.LEFT
             plainPaint.typeface = face
         }
@@ -818,13 +952,9 @@ internal class LyricVideoPainter(
                     )
                     canvas.drawRect(panel, shapePaint)
                     shapePaint.shader = null
-                    // The title bar and status bar, and the rules
-                    // between them and the code.
-                    shapePaint.color = 0x8C161B22.toInt()
-                    canvas.drawRect(
-                        panel.left, codeTitleTop, panel.right,
-                        codeAreaTop, shapePaint,
-                    )
+                    // The status bar and the rule above it. No title
+                    // bar, no file tab, no window dots: the code is
+                    // the full screen under the glass header pill.
                     shapePaint.color = 0x8C11161D.toInt()
                     canvas.drawRect(
                         panel.left, height - codeStatusH,
@@ -833,94 +963,12 @@ internal class LyricVideoPainter(
                     shapePaint.color = 0xFF21262D.toInt()
                     val ruleH = (unit * 0.0018f).coerceAtLeast(1.5f)
                     canvas.drawRect(
-                        panel.left, codeAreaTop,
-                        panel.right, codeAreaTop + ruleH, shapePaint,
-                    )
-                    canvas.drawRect(
                         panel.left, height - codeStatusH - ruleH,
                         panel.right, height - codeStatusH, shapePaint,
                     )
-                    val dotY = codeTitleTop + codeTitleBarH / 2f
-                    val dotR = unit * 0.010f
-                    listOf(0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840)
-                        .forEachIndexed { index, dot ->
-                            shapePaint.style = Paint.Style.FILL
-                            shapePaint.color = dot.toInt()
-                            canvas.drawCircle(
-                                codePad + index * unit * 0.030f,
-                                dotY, dotR, shapePaint,
-                            )
-                        }
-                    // The open file as a tab in the title bar, named
-                    // for the language, with its close cross and the
-                    // language's accent along its top; a dim README
-                    // tab stands beside it where the frame is wide
-                    // enough to hold both.
                     plainPaint.typeface = Typeface.MONOSPACE
-                    plainPaint.textSize = unit * 0.028f
                     plainPaint.isFakeBoldText = false
                     plainPaint.textAlign = Paint.Align.LEFT
-                    val tabX = codePad + unit * 0.098f
-                    val tabW = plainPaint.measureText(language.fileName) +
-                        unit * 0.082f
-                    val tabRadius = unit * 0.013f
-                    shapePaint.style = Paint.Style.FILL
-                    shapePaint.color = 0xFF0E131B.toInt()
-                    scratchRect.set(
-                        tabX, codeTitleTop + unit * 0.011f,
-                        tabX + tabW, codeAreaTop,
-                    )
-                    canvas.drawRoundRect(
-                        scratchRect, tabRadius, tabRadius, shapePaint,
-                    )
-                    shapePaint.color = codeTokenColor(
-                        language, CodeTokenKind.FUNCTION,
-                    )
-                    canvas.drawRect(
-                        tabX + tabRadius, codeTitleTop + unit * 0.011f,
-                        tabX + tabW - tabRadius,
-                        codeTitleTop + unit * 0.011f + (unit * 0.003f).coerceAtLeast(2f),
-                        shapePaint,
-                    )
-                    plainPaint.color = 0xFFD6DEEB.toInt()
-                    canvas.drawText(
-                        language.fileName,
-                        tabX + unit * 0.020f,
-                        dotY + unit * 0.010f, plainPaint,
-                    )
-                    val closeX = tabX + tabW - unit * 0.026f
-                    val closeHalf = unit * 0.0075f
-                    shapePaint.style = Paint.Style.STROKE
-                    shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1.5f)
-                    shapePaint.color = 0xFF8B949E.toInt()
-                    canvas.drawLine(
-                        closeX - closeHalf, dotY - closeHalf,
-                        closeX + closeHalf, dotY + closeHalf, shapePaint,
-                    )
-                    canvas.drawLine(
-                        closeX - closeHalf, dotY + closeHalf,
-                        closeX + closeHalf, dotY - closeHalf, shapePaint,
-                    )
-                    shapePaint.style = Paint.Style.FILL
-                    val readme = "README.md"
-                    val readmeW = plainPaint.measureText(readme) + unit * 0.056f
-                    val readmeX = tabX + tabW + unit * 0.012f
-                    if (readmeX + readmeW < width - codePad) {
-                        shapePaint.color = 0xFF12161D.toInt()
-                        scratchRect.set(
-                            readmeX, codeTitleTop + unit * 0.011f,
-                            readmeX + readmeW, codeAreaTop,
-                        )
-                        canvas.drawRoundRect(
-                            scratchRect, tabRadius, tabRadius, shapePaint,
-                        )
-                        plainPaint.color = 0xFF697098.toInt()
-                        canvas.drawText(
-                            readme,
-                            readmeX + unit * 0.020f,
-                            dotY + unit * 0.010f, plainPaint,
-                        )
-                    }
                     // The status bar: the language's accent segment,
                     // the language and branch at the left, the
                     // encoding at the right. The caret's Ln/Col is
@@ -971,12 +1019,24 @@ internal class LyricVideoPainter(
                     codeNeighboursActive != active ||
                     codeNeighboursStill != still
                 ) {
+                    // The preview caches this layer at half
+                    // resolution: it is dim, blurred depth of field
+                    // behind the sung line, and warping the
+                    // full-resolution bitmap in software every frame
+                    // was the preview lag on a weak phone. The
+                    // downscale itself softens it, so the preview
+                    // also skips the mask-filter blur below. The
+                    // export keeps the full layer.
                     val bitmap = codeNeighboursLayer
-                        ?: Bitmap.createBitmap(width * 2, height, Bitmap.Config.ARGB_8888)
-                            .also { codeNeighboursLayer = it }
+                        ?: Bitmap.createBitmap(
+                            if (preview) width else width * 2,
+                            if (preview) (height + 1) / 2 else height,
+                            Bitmap.Config.ARGB_8888,
+                        ).also { codeNeighboursLayer = it }
                     val target = Canvas(bitmap)
                     target.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                     target.save()
+                    if (preview) target.scale(0.5f, 0.5f)
                     target.clipRect(
                         panel.left + 2f, codeAreaTop,
                         width * 2f, codeAreaBottom,
@@ -986,17 +1046,17 @@ internal class LyricVideoPainter(
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = 0xFF161B22.toInt()
                     target.drawRect(
-                        panel.left + 2f, activeTop - codeSize * 0.16f,
-                        width * 2f, activeTop + activeH - codeSize * 0.10f,
+                        panel.left + 2f, lyricRowTop - codeSize * 0.16f,
+                        width * 2f, lyricRowTop + lyricRowH - codeSize * 0.10f,
                         shapePaint,
                     )
                     shapePaint.color = codeTokenColor(
                         language, CodeTokenKind.FUNCTION,
                     )
                     target.drawRect(
-                        panel.left + 2f, activeTop - codeSize * 0.16f,
+                        panel.left + 2f, lyricRowTop - codeSize * 0.16f,
                         panel.left + 2f + (unit * 0.004f).coerceAtLeast(2f),
-                        activeTop + activeH - codeSize * 0.10f,
+                        lyricRowTop + lyricRowH - codeSize * 0.10f,
                         shapePaint,
                     )
                     // The indent guides and the gutter rule, in the
@@ -1024,39 +1084,54 @@ internal class LyricVideoPainter(
                         codeX + indentW * 1.5f, codeAreaTop,
                         codeX + indentW * 1.5f + guideW, codeAreaBottom, shapePaint,
                     )
+                    shapePaint.color = ColorUtils.setAlphaComponent(
+                        0xFF8B949E.toInt(), 10,
+                    )
+                    target.drawRect(
+                        codeX + indentW * 2.5f, codeAreaTop,
+                        codeX + indentW * 2.5f + guideW, codeAreaBottom, shapePaint,
+                    )
                     if (codeIndentLevel(language, active) > 0) {
                         shapePaint.color = ColorUtils.setAlphaComponent(
                             codeTokenColor(language, CodeTokenKind.FUNCTION), 110,
                         )
+                        val guideX = codeX + indentW *
+                            (codeIndentLevel(language, active) - 0.5f)
                         target.drawRect(
-                            codeX + indentW * 0.5f, activeTop - codeSize * 0.16f,
-                            codeX + indentW * 0.5f + guideW,
-                            activeTop + activeH - codeSize * 0.10f, shapePaint,
+                            guideX, lyricRowTop - codeSize * 0.16f,
+                            guideX + guideW,
+                            lyricRowTop + lyricRowH - codeSize * 0.10f, shapePaint,
                         )
                     }
-                    // The file around the caret, already written,
-                    // dimmer and softer the farther it stands from
-                    // the sung line. The blur is baked into this
-                    // cached bitmap, so it costs once per line
-                    // change, never per frame.
+                    // The file as written so far: sung lines only,
+                    // dimmer and softer the farther they stand above
+                    // the sung line. Lines not yet sung are not
+                    // written and never drawn. The blur is baked
+                    // into this cached bitmap, so it costs once per
+                    // line change, never per frame; the preview's
+                    // half-resolution layer is soft without it.
                     var top = windowTop
                     for (index in windowStart until windowEnd) {
                         if (index != active) {
                             val distance = abs(index - active)
                             val alphaScale = when (distance) {
-                                1 -> 0.80f
-                                2 -> 0.64f
-                                3 -> 0.52f
-                                4 -> 0.44f
-                                else -> 0.38f
+                                1 -> 0.58f
+                                2 -> 0.44f
+                                3 -> 0.34f
+                                4 -> 0.26f
+                                else -> 0.20f
                             }
-                            val blurRadius = codeSize * when (distance) {
-                                1 -> 0.030f
-                                2 -> 0.055f
-                                3 -> 0.080f
-                                else -> 0.105f
+                            val blurRadius = if (preview) {
+                                0f
+                            } else {
+                                codeSize * when (distance) {
+                                    1 -> 0.030f
+                                    2 -> 0.055f
+                                    3 -> 0.080f
+                                    else -> 0.105f
+                                }
                             }
-                            lineNumber(
+                            lineNumbers(
                                 target, index, top,
                                 (alphaScale * 255).roundToInt(),
                             )
@@ -1089,7 +1164,7 @@ internal class LyricVideoPainter(
                     // Clipped to the panel's code area in staging
                     // space, before the camera moves the content
                     // inside it: the camera can never push code over
-                    // the title or status bar.
+                    // the status bar.
                     canvas.clipRect(
                         panel.left + 2f, codeAreaTop,
                         panel.right - 2f, codeAreaBottom,
@@ -1100,12 +1175,19 @@ internal class LyricVideoPainter(
                     // The file around the caret, warped by the same
                     // staging and camera the sung line is drawn with.
                     codeNeighboursLayer?.let {
-                        canvas.drawBitmap(it, 0f, 0f, bitmapPaint)
+                        if (preview) {
+                            canvas.save()
+                            canvas.scale(2f, 2f)
+                            canvas.drawBitmap(it, 0f, 0f, bitmapPaint)
+                            canvas.restore()
+                        } else {
+                            canvas.drawBitmap(it, 0f, 0f, bitmapPaint)
+                        }
                     }
                     // The sung line's faint reflection below its band,
                     // flipped and softened, fading into the panel.
-                    val flipY = activeTop + activeH + codeSize * 0.16f
-                    val reflectBottom = min(codeAreaBottom, flipY + activeH * 0.5f)
+                    val flipY = lyricRowTop + lyricRowH + codeSize * 0.16f
+                    val reflectBottom = min(codeAreaBottom, flipY + lyricRowH * 0.5f)
                     if (reflectBottom > flipY + codeSize * 0.2f) {
                         canvas.save()
                         canvas.clipRect(
@@ -1125,7 +1207,7 @@ internal class LyricVideoPainter(
                             motionOverride = activeMotion,
                             mono = true,
                             codeAtoms = codeAtoms.getOrElse(active) { emptyList() },
-                            codeBlurRadius = codeSize * 0.055f,
+                            codeBlurRadius = if (preview) 0f else codeSize * 0.055f,
                             codeCaretOverlay = false,
                         )
                         canvas.restore()
@@ -1145,13 +1227,13 @@ internal class LyricVideoPainter(
                             )
                         }
                     }
-                    lineNumber(canvas, active, activeTop, 255)
+                    lineNumbers(canvas, active, activeTop, 255)
                     // The fold marker in the gutter beside the sung
                     // line, pointing down its block.
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = 0xFF697098.toInt()
                     val foldX = panel.left + codePad * 0.55f
-                    val foldY = activeTop + codeSize * 0.42f
+                    val foldY = lyricRowTop + codeSize * 0.42f
                     val foldHalf = codeSize * 0.14f
                     scratchPath.reset()
                     scratchPath.moveTo(foldX - foldHalf, foldY - foldHalf * 0.7f)
@@ -1287,10 +1369,13 @@ internal class LyricVideoPainter(
         // A real push-in, not a nudge: the sung line ends about half
         // again as large as it starts.
         val scale = 1f + 0.48f * progress
-        val activeCentreY = activeTop + activeH / 2f
+        val activeCentreY = activeTop +
+            (codeLyricRowIndex.getOrElse(active) { 0 } + 0.5f) *
+            codeSize * LINE_HEIGHT
         // Where the caret stands in content space right now, read
         // from the atoms' own timing and the row's measured offsets.
-        val row = codeRows.getOrElse(active) { emptyList() }.firstOrNull()
+        val row = codeRows.getOrElse(active) { emptyList() }
+            .getOrNull(codeLyricRowIndex.getOrElse(active) { 0 })
         val atoms = codeAtoms.getOrElse(active) { emptyList() }
         var caretX = codeLineLeftX(active)
         if (row != null && positionMs != null) {
@@ -1434,7 +1519,9 @@ internal class LyricVideoPainter(
         plainPaint.textAlign = Paint.Align.RIGHT
         plainPaint.color = 0xFF8B949E.toInt()
         canvas.drawText(
-            "Ln ${active + 1}, Col $column",
+            ("Ln " + (codeRowNumbers.getOrElse(active) { emptyList() }
+                .getOrElse(codeLyricRowIndex.getOrElse(active) { 0 }) { active + 1 }) +
+                ", Col $column"),
             width - codePad - unit * 0.088f,
             height - codeStatusH / 2f + unit * 0.008f,
             plainPaint,
@@ -3436,7 +3523,7 @@ internal class LyricVideoPainter(
         const val LYRICS_WINDOW_LINES = 7
 
         /** Lyric lines the code editor window holds around the sung one. */
-        const val CODE_WINDOW_LINES = 10
+        const val CODE_WINDOW_LINES = 6
 
         /** The breath between code statements, in code sizes. */
         const val CODE_LINE_GAP = 0.42f
@@ -3485,11 +3572,12 @@ internal suspend fun lyricVideoPainter(
     segments: List<Pair<Long, Long>>,
     cover: Bitmap? = null,
     coverLoaded: Boolean = false,
+    preview: Boolean = false,
 ): LyricVideoPainter = withContext(Dispatchers.Default) {
     val sleeve = if (coverLoaded) cover else request.artworkUrl?.let {
         loadLyricVideoCover(context, it)
     }
-    LyricVideoPainter(context, request, lines, options, darkTheme, sleeve, segments)
+    LyricVideoPainter(context, request, lines, options, darkTheme, sleeve, segments, preview)
 }
 
 /**
