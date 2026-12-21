@@ -1089,6 +1089,8 @@ internal class DynamicIslandEngine(
         val statusBarHeightPx: Int,
         /** Bottom of the shade's touchable status bar region, in px. */
         val shadeTouchBottomPx: Int,
+        /** Bottom of the camera cutout rect, in px; 0 with no cutout. */
+        val cutoutBottomPx: Int,
     )
 
     /** A framework dimen in px, or [fallbackPx] when the OEM has none. */
@@ -1177,6 +1179,7 @@ internal class DynamicIslandEngine(
                 statusBarPx,
                 androidDimenPx("status_bar_height"),
             ),
+            cutoutBottomPx = camera?.bottom ?: 0,
         )
     }
 
@@ -1796,8 +1799,21 @@ internal class DynamicIslandEngine(
             // card. The morph still travels down from the capsule;
             // only where the card settles moved. The manual offset
             // rides on that resting place as before.
-            expandedTop = auto.statusBarHeightPx + dp(8f) +
-                dp(settings.expanded.offsetYDp)
+            // Floored under every measure of the status bar's bottom
+            // (inset, framework dimen, cutout bottom): the inset alone
+            // can read near zero on an overlay window, and a negative
+            // manual offset calibrated against the old flush resting
+            // place could pull the card back over the clock. Neither
+            // may lift the settled card into the status bar; the
+            // offset only moves it within the space below.
+            expandedTop = expandedCardTopPx(
+                statusBarPx = auto.statusBarHeightPx,
+                shadeTouchBottomPx = auto.shadeTouchBottomPx,
+                cutoutBottomPx = auto.cutoutBottomPx,
+                gapPx = dp(8f),
+                minGapPx = dp(4f),
+                offsetPx = dp(settings.expanded.offsetYDp),
+            )
         }
 
         fun stateCornerRadii(
@@ -4364,4 +4380,23 @@ private class IslandBackgroundDrawable : Drawable() {
             0.52f, -0.14f, 0.48f,
         )
     }
+}
+
+/**
+ * Where the open card settles, in window px from the screen's top: below
+ * the deepest measure of the status bar's bottom (the reported inset, the
+ * shade's touchable region, the camera cutout's bottom), plus a small gap.
+ * The manual offset rides on that place but is floored at the minimum gap,
+ * so no calibration can pull the card back over the clock and status icons.
+ */
+internal fun expandedCardTopPx(
+    statusBarPx: Int,
+    shadeTouchBottomPx: Int,
+    cutoutBottomPx: Int,
+    gapPx: Int,
+    minGapPx: Int,
+    offsetPx: Int,
+): Int {
+    val statusBarBottomPx = maxOf(statusBarPx, shadeTouchBottomPx, cutoutBottomPx)
+    return maxOf(statusBarBottomPx + gapPx + offsetPx, statusBarBottomPx + minGapPx)
 }
