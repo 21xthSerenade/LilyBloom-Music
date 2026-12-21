@@ -329,7 +329,7 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .profile-card .button{margin-top:auto}
 .social-area{display:grid;gap:1rem}
 .primary-socials{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
-.primary-socials a{min-height:210px;padding:1.3rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);display:flex;flex-direction:column;transition:border-color .3s,box-shadow .3s;will-change:transform}
+.primary-socials a,.primary-social-card{min-height:210px;padding:1.3rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);display:flex;flex-direction:column;transition:border-color .3s,box-shadow .3s;will-change:transform}
 .primary-socials a:hover{border-color:var(--border-strong);box-shadow:var(--shadow)}
 .primary-socials span{color:var(--muted)}
 .primary-socials strong{font-size:1.25rem;letter-spacing:-.03em;margin-top:auto;overflow-wrap:anywhere}
@@ -425,7 +425,7 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
   .other-panel article{align-items:flex-start;flex-direction:column}
   .other-panel .button{width:100%}
   .primary-socials{grid-template-columns:1fr}
-  .primary-socials a{min-height:150px}
+  .primary-socials a,.primary-social-card{min-height:150px}
   .profile-card{min-height:430px}
   .footer-inner{align-items:flex-start;flex-direction:column}
 }
@@ -477,7 +477,7 @@ html[data-theme="dark"] .iconic-normal-dark{display:block}
   .poster-card{flex:0 0 76vw;scroll-snap-align:start}
   .poster-wide{flex-basis:88vw}
   .primary-socials{grid-template-columns:1fr}
-  .primary-socials a{min-height:150px}
+  .primary-socials a,.primary-social-card{min-height:150px}
   .closing-layout{text-align:left}
   .closing-phone{width:min(330px,88vw)}
 }
