@@ -754,7 +754,7 @@ internal fun TransportRow(
     }
 }
 
-/** The transport dock's height: one floating capsule, play disc included. */
+/** The split transport dock's height: bubbles and centre pill, play disc included. */
 private val DOCK_HEIGHT = 64.dp
 
 /** The play/pause disc inside the dock, brighter than the dock itself. */
@@ -764,7 +764,7 @@ private val DOCK_PLAY_DISC_SIZE = 52.dp
 private val DOCK_SKIP_GLYPH_SIZE = 36.dp
 private val DOCK_SKIP_TOUCH_SIZE = 54.dp
 
-/** Shuffle and repeat inside the dock, drawn smaller than the skips. */
+/** Shuffle and repeat in their dock bubbles, drawn smaller than the skips. */
 private val DOCK_MODE_GLYPH_SIZE = 25.dp
 
 /** The lit disc behind an active shuffle or repeat glyph. */
@@ -774,26 +774,112 @@ private val DOCK_MODE_HIGHLIGHT_SIZE = 40.dp
 private val DOCK_PRESS_CIRCLE_DIAMETER = 52.dp
 
 /**
- * The portrait player's transport as one floating dock: shuffle, previous,
- * play/pause, next and repeat in a single wide capsule under the progress
- * bar, the play/pause on its own brighter disc at the centre. The title row
- * and the progress bar carry no transport of their own any more; this is
- * the whole of it, and the same callbacks and state the queue's playback
- * pills drive, so the two never disagree.
+ * The player's liquid-glass material, shared by the split transport dock's
+ * three surfaces and the top-right [PlayerActionPill] so all four read as
+ * one material.
  *
- * Its material follows the Appearance liquid-glass switch, the same
- * lightweight form [PlayerActionPill] wears at the top of the player: on, a
- * translucent theme tint the artwork shows through, a bright rim catching
- * the light along the top edge, and the play disc a step brighter again;
- * off — or while dynamic blur is reduced, which promises flat surfaces
- * everywhere — a plain flat theme surface with a hairline edge and no rim
- * or shadow, so the dock is a clean capsule rather than permanent glass.
- * No backdrop is sampled either way: the dock floats over the player's own
- * blurred artwork, and the tint and rim already read as glass over it
- * without paying for a second live blur above a playing Canvas.
+ * This is the lightweight form the app's other glass wears
+ * (`Modifier.lightweightLiquidGlass` in the Android app module, which this
+ * shared player cannot import): while the Appearance liquid-glass switch is
+ * on, a translucent theme tint (0xFFFAFAFA light / 0xFF121212 dark, firmer
+ * than a settings card's because artwork plays unblurred beneath these
+ * surfaces and the glyphs need their ground), a top sheen, a bright rim
+ * catching the light along the top edge and settling to a hairline at the
+ * foot, and a soft shadow lifting the surface off the artwork. Off — or
+ * while dynamic blur is reduced, which promises flat surfaces everywhere —
+ * a plain flat theme surface with a 0.5dp hairline edge and no rim, sheen
+ * or shadow. No backdrop is sampled either way: these surfaces float over
+ * the player's own blurred artwork, and the tint and rim already read as
+ * glass over it without paying for a second live blur above a Canvas.
+ */
+@Composable
+private fun Modifier.playerLiquidGlass(glass: Boolean, light: Boolean): Modifier {
+    // Animated so flipping the Appearance switch while the player is open
+    // settles the material instead of snapping it.
+    val fill by animateColorAsState(
+        targetValue = if (glass) {
+            if (light) Color(0xFFFAFAFA).copy(alpha = 0.72f) else Color(0xFF121212).copy(alpha = 0.58f)
+        } else {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+        },
+        label = "playerGlassFill",
+    )
+    return this
+        .then(
+            if (glass) {
+                Modifier.shadow(elevation = 8.dp, shape = CircleShape, clip = false)
+            } else {
+                Modifier
+            },
+        )
+        .clip(CircleShape)
+        .background(fill, CircleShape)
+        .then(
+            if (glass) {
+                // The sheen: light pooling along the top of the glass,
+                // gone by the middle, over the translucent tint.
+                Modifier.background(
+                    brush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = if (light) 0.35f else 0.16f),
+                        0.55f to Color.Transparent,
+                    ),
+                    shape = CircleShape,
+                )
+            } else {
+                Modifier
+            },
+        )
+        .then(
+            if (glass) {
+                // The glass rim: brighter along the top where the light
+                // would catch it, settling to the hairline at the foot.
+                Modifier.border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        0f to if (light) {
+                            Color.White.copy(alpha = 0.65f)
+                        } else {
+                            Color.White.copy(alpha = 0.42f)
+                        },
+                        1f to if (light) {
+                            Color.Black.copy(alpha = 0.08f)
+                        } else {
+                            Color.White.copy(alpha = 0.14f)
+                        },
+                    ),
+                    shape = CircleShape,
+                )
+            } else {
+                Modifier.border(
+                    width = 0.5.dp,
+                    color = if (light) {
+                        Color.Black.copy(alpha = 0.10f)
+                    } else {
+                        Color.White.copy(alpha = 0.10f)
+                    },
+                    shape = CircleShape,
+                )
+            },
+        )
+}
+
+/** The gap between the split dock's shuffle bubble, centre pill and repeat bubble. */
+private val DOCK_SPLIT_GAP = 10.dp
+
+/**
+ * The portrait player's transport as a split floating dock under the
+ * progress bar: shuffle in its own bubble, previous / play-pause / next in
+ * one centre pill (the play/pause on its own brighter disc), and repeat in
+ * its own bubble. The title row and the progress bar carry no transport of
+ * their own; this is the whole of it, and the same callbacks and state the
+ * queue's playback pills drive, so the two never disagree. The row keeps
+ * the old single capsule's height and width, so the sleeve, the vinyl and
+ * the three-line lyrics preview above it keep their places.
  *
- * Light and dark follow the theme the way the app's other glass does: a
- * light surface with black glyphs, a dark one with white.
+ * All three surfaces wear [playerLiquidGlass]: real liquid glass while the
+ * Appearance switch is on, flat with a hairline while it is off. Light and
+ * dark follow the theme the way the app's other glass does: a light
+ * surface with black glyphs, a dark one with white.
  */
 @Composable
 internal fun TransportDock(
@@ -822,19 +908,6 @@ internal fun TransportDock(
     val glass = liquidGlass && !reduceDynamicBlur
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val ink = if (light) Color.Black else Color.White
-    // Animated so flipping the Appearance switch while the player is open
-    // settles the material instead of snapping it.
-    val fill by animateColorAsState(
-        targetValue = if (glass) {
-            // The lightweight glass tint, firmer than a settings card's: the
-            // artwork plays beneath this dock unblurred, and the glyphs need
-            // their ground in both themes.
-            if (light) Color(0xFFFAFAFA).copy(alpha = 0.72f) else Color(0xFF121212).copy(alpha = 0.58f)
-        } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        },
-        label = "dockFill",
-    )
     val playDiscFill by animateColorAsState(
         targetValue = when {
             glass && light -> Color.White.copy(alpha = 0.62f)
@@ -857,181 +930,165 @@ internal fun TransportDock(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(DOCK_HEIGHT)
-            .then(
-                if (glass) {
-                    Modifier.shadow(elevation = 8.dp, shape = CircleShape, clip = false)
-                } else {
-                    Modifier
-                },
-            )
-            .clip(CircleShape)
-            .background(fill, CircleShape)
-            .then(
-                if (glass) {
-                    // The glass rim: brighter along the top where the light
-                    // would catch it, settling to the hairline at the foot.
-                    Modifier.border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            0f to if (light) {
-                                Color.White.copy(alpha = 0.65f)
-                            } else {
-                                Color.White.copy(alpha = 0.42f)
-                            },
-                            1f to if (light) {
-                                Color.Black.copy(alpha = 0.08f)
-                            } else {
-                                Color.White.copy(alpha = 0.14f)
-                            },
-                        ),
-                        shape = CircleShape,
-                    )
-                } else {
-                    Modifier.border(
-                        width = 0.5.dp,
-                        color = if (light) {
-                            Color.Black.copy(alpha = 0.10f)
-                        } else {
-                            Color.White.copy(alpha = 0.10f)
-                        },
-                        shape = CircleShape,
-                    )
-                },
-            )
-            .padding(horizontal = 6.dp),
+            .height(DOCK_HEIGHT),
+        horizontalArrangement = Arrangement.spacedBy(DOCK_SPLIT_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Five equal shares, so the play disc sits at the dock's exact
-        // centre whatever the player's width, and every control keeps a
-        // full-height share of the capsule to be tapped in.
-        DockModeGlyph(
-            icon = LilyBloomIcons.Shuffle,
-            contentDescription = stringResource(Res.string.queue_shuffle),
-            stateDescription = stringResource(
-                if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
-            ),
-            active = shuffleEnabled,
-            ink = ink,
-            glass = glass,
-            haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
-            // The same gate the queue's shuffle pill keeps: toggling
-            // replaces the upcoming queue, and a second tap mid-crossing
-            // could ask to undo work that has not landed yet.
-            tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
-            onClick = onToggleShuffle,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
-        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            TransportGlyph(
-                icon = Res.drawable.ic_player_previous,
-                contentDescription = stringResource(Res.string.widget_previous),
-                size = DOCK_SKIP_GLYPH_SIZE,
-                touchSize = DOCK_SKIP_TOUCH_SIZE,
-                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-                onClick = onPrevious,
-                enabled = previousEnabled,
-                haptic = Haptic.SkipPrevious,
-                skipMotion = previousMotion,
-                skipPrevious = true,
-                tint = ink,
-                pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
+        // Shuffle's own bubble: a full-height circle of the same material.
+        Box(
+            modifier = Modifier
+                .size(DOCK_HEIGHT)
+                .playerLiquidGlass(glass, light),
+            contentAlignment = Alignment.Center,
+        ) {
+            DockModeGlyph(
+                icon = LilyBloomIcons.Shuffle,
+                contentDescription = stringResource(Res.string.queue_shuffle),
+                stateDescription = stringResource(
+                    if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
+                ),
+                active = shuffleEnabled,
+                ink = ink,
+                glass = glass,
+                haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
+                // The same gate the queue's shuffle pill keeps: toggling
+                // replaces the upcoming queue, and a second tap mid-crossing
+                // could ask to undo work that has not landed yet.
+                tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
+                onClick = onToggleShuffle,
+                modifier = Modifier.size(DOCK_HEIGHT),
             )
         }
-        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            // The play disc: brighter glass inside the glass dock, a plain
-            // tonal lift inside the flat one. The glyph and its press
-            // circle ride on it; the disc itself takes no taps of its own.
-            Box(
-                modifier = Modifier
-                    .size(DOCK_PLAY_DISC_SIZE)
-                    .clip(CircleShape)
-                    .background(playDiscFill, CircleShape)
-                    .then(
-                        if (glass) {
-                            Modifier.border(
-                                width = 1.dp,
-                                brush = Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = if (light) 0.80f else 0.55f),
-                                    1f to if (light) {
-                                        Color.Black.copy(alpha = 0.08f)
-                                    } else {
-                                        Color.White.copy(alpha = 0.18f)
-                                    },
-                                ),
-                                shape = CircleShape,
-                            )
-                        } else {
-                            Modifier.border(
-                                width = 0.5.dp,
-                                color = ink.copy(alpha = 0.12f),
-                                shape = CircleShape,
-                            )
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isLoading) {
-                    // Same footprint as the play/pause target — a smaller
-                    // box here would shunt the dock's centre on every load.
-                    CircularProgressIndicator(
-                        color = ink,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(28.dp),
-                    )
-                } else {
-                    TransportGlyph(
-                        icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                        contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                        size = 32.dp,
-                        touchSize = DOCK_PLAY_DISC_SIZE,
-                        onClick = onPlayPause,
-                        haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                        playPauseMotion = playPauseMotion,
-                        tint = ink,
-                        pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
-                    )
+        // The centre pill: previous, play/pause and next in equal shares,
+        // so the play disc sits at the pill's exact centre.
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .playerLiquidGlass(glass, light)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                TransportGlyph(
+                    icon = Res.drawable.ic_player_previous,
+                    contentDescription = stringResource(Res.string.widget_previous),
+                    size = DOCK_SKIP_GLYPH_SIZE,
+                    touchSize = DOCK_SKIP_TOUCH_SIZE,
+                    heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                    onClick = onPrevious,
+                    enabled = previousEnabled,
+                    haptic = Haptic.SkipPrevious,
+                    skipMotion = previousMotion,
+                    skipPrevious = true,
+                    tint = ink,
+                    pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
+                )
+            }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                // The play disc: brighter glass inside the glass pill, a
+                // plain tonal lift inside the flat one. The glyph and its
+                // press circle ride on it; the disc itself takes no taps.
+                Box(
+                    modifier = Modifier
+                        .size(DOCK_PLAY_DISC_SIZE)
+                        .clip(CircleShape)
+                        .background(playDiscFill, CircleShape)
+                        .then(
+                            if (glass) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.White.copy(alpha = if (light) 0.80f else 0.55f),
+                                        1f to if (light) {
+                                            Color.Black.copy(alpha = 0.08f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.18f)
+                                        },
+                                    ),
+                                    shape = CircleShape,
+                                )
+                            } else {
+                                Modifier.border(
+                                    width = 0.5.dp,
+                                    color = ink.copy(alpha = 0.12f),
+                                    shape = CircleShape,
+                                )
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isLoading) {
+                        // Same footprint as the play/pause target — a
+                        // smaller box here would shunt the pill's centre
+                        // on every load.
+                        CircularProgressIndicator(
+                            color = ink,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    } else {
+                        TransportGlyph(
+                            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+                            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                            size = 32.dp,
+                            touchSize = DOCK_PLAY_DISC_SIZE,
+                            onClick = onPlayPause,
+                            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+                            playPauseMotion = playPauseMotion,
+                            tint = ink,
+                            pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
+                        )
+                    }
                 }
             }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                TransportGlyph(
+                    icon = Res.drawable.ic_player_next,
+                    contentDescription = stringResource(Res.string.widget_next),
+                    size = DOCK_SKIP_GLYPH_SIZE,
+                    touchSize = DOCK_SKIP_TOUCH_SIZE,
+                    heightScale = PLAYER_SKIP_HEIGHT_SCALE,
+                    onClick = onNext,
+                    enabled = nextEnabled,
+                    haptic = Haptic.SkipNext,
+                    skipMotion = nextMotion,
+                    tint = ink,
+                    pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
+                )
+            }
         }
-        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            TransportGlyph(
-                icon = Res.drawable.ic_player_next,
-                contentDescription = stringResource(Res.string.widget_next),
-                size = DOCK_SKIP_GLYPH_SIZE,
-                touchSize = DOCK_SKIP_TOUCH_SIZE,
-                heightScale = PLAYER_SKIP_HEIGHT_SCALE,
-                onClick = onNext,
-                enabled = nextEnabled,
-                haptic = Haptic.SkipNext,
-                skipMotion = nextMotion,
-                tint = ink,
-                pressCircleDiameter = DOCK_PRESS_CIRCLE_DIAMETER,
+        // Repeat's own bubble, mirroring shuffle's.
+        Box(
+            modifier = Modifier
+                .size(DOCK_HEIGHT)
+                .playerLiquidGlass(glass, light),
+            contentAlignment = Alignment.Center,
+        ) {
+            DockModeGlyph(
+                icon = if (repeatMode == RepeatModes.ONE) {
+                    LilyBloomIcons.QueueRepeatOne
+                } else {
+                    LilyBloomIcons.QueueRepeat
+                },
+                contentDescription = stringResource(Res.string.queue_repeat),
+                stateDescription = when (repeatMode) {
+                    RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                    RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                    else -> stringResource(Res.string.repeat_off)
+                },
+                active = repeatMode != RepeatModes.OFF,
+                ink = ink,
+                glass = glass,
+                haptic = when (repeatMode) {
+                    RepeatModes.OFF -> Haptic.ToggleOn
+                    RepeatModes.ONE -> Haptic.ToggleOff
+                    else -> Haptic.Select
+                },
+                onClick = onCycleRepeat,
+                modifier = Modifier.size(DOCK_HEIGHT),
             )
         }
-        DockModeGlyph(
-            icon = if (repeatMode == RepeatModes.ONE) {
-                LilyBloomIcons.QueueRepeatOne
-            } else {
-                LilyBloomIcons.QueueRepeat
-            },
-            contentDescription = stringResource(Res.string.queue_repeat),
-            stateDescription = when (repeatMode) {
-                RepeatModes.ONE -> stringResource(Res.string.repeat_one)
-                RepeatModes.ALL -> stringResource(Res.string.repeat_all)
-                else -> stringResource(Res.string.repeat_off)
-            },
-            active = repeatMode != RepeatModes.OFF,
-            ink = ink,
-            glass = glass,
-            haptic = when (repeatMode) {
-                RepeatModes.OFF -> Haptic.ToggleOn
-                RepeatModes.ONE -> Haptic.ToggleOff
-                else -> Haptic.Select
-            },
-            onClick = onCycleRepeat,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        )
     }
 }
 
@@ -1586,11 +1643,10 @@ private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
  * and the ⋯ menu — as one capsule on the "Playing from" caption's line,
  * where the two used to sit as separate discs.
  *
- * Its material follows the Appearance liquid-glass switch, in the
- * lightweight form the studios' pill bars wear: on, a translucent theme
- * tint with the glass rim catching the light along its top edge; off — or
- * while dynamic blur is reduced, which promises flat surfaces everywhere —
- * the plain theme surface with the same hairline edge. No backdrop is
+ * Its material is [playerLiquidGlass], the split transport dock's own:
+ * on, a translucent theme tint with sheen, bright rim and shadow; off —
+ * or while dynamic blur is reduced, which promises flat surfaces
+ * everywhere — the plain theme surface with a hairline edge and no shadow. No backdrop is
  * sampled either way: the pill floats over the player's own artwork, and
  * the tint and rim already read as glass over it without paying for a
  * second live blur above a playing Canvas.
@@ -1611,52 +1667,12 @@ internal fun PlayerActionPill(
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glass = liquidGlass && !reduceDynamicBlur
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val shape = CircleShape
-    val fill = if (glass) {
-        // The lightweight glass tint, firmer than a settings card's: the
-        // artwork scrolls and plays beneath this pill unblurred, and the
-        // glyphs need their ground in both themes.
-        if (light) Color(0xFFFAFAFA).copy(alpha = 0.72f) else Color(0xFF121212).copy(alpha = 0.58f)
-    } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-    }
     Box(
         modifier = modifier
-            .shadow(elevation = 6.dp, shape = shape, clip = false)
-            .clip(shape)
-            .background(fill, shape)
-            .then(
-                if (glass) {
-                    // The glass rim: brighter along the top where the light
-                    // would catch it, settling to the hairline at the foot.
-                    Modifier.border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            0f to if (light) {
-                                Color.White.copy(alpha = 0.65f)
-                            } else {
-                                Color.White.copy(alpha = 0.42f)
-                            },
-                            1f to if (light) {
-                                Color.Black.copy(alpha = 0.08f)
-                            } else {
-                                Color.White.copy(alpha = 0.14f)
-                            },
-                        ),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier.border(
-                        width = 0.5.dp,
-                        color = if (light) {
-                            Color.Black.copy(alpha = 0.10f)
-                        } else {
-                            Color.White.copy(alpha = 0.10f)
-                        },
-                        shape = shape,
-                    )
-                },
-            )
+            // The dock's own material, so the pill and the split dock read
+            // as one glass while the switch is on, and both go flat with a
+            // hairline — no shadow, no rim — while it is off.
+            .playerLiquidGlass(glass, light)
             .padding(horizontal = 4.dp, vertical = 3.dp),
     ) {
         content(if (light) Color.Black else Color.White)
