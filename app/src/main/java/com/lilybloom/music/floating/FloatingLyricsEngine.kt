@@ -2449,6 +2449,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         this.max = 100
         progress = ((value - min) / (max - min) * 100f).roundToInt().coerceIn(0, 100)
         progressTintList = android.content.res.ColorStateList.valueOf(palette.onBackground)
+        // The unfilled track too: left unset it wore the platform accent,
+        // green in light theme, unlike every other slider in the app.
+        progressBackgroundTintList =
+            android.content.res.ColorStateList.valueOf(palette.muted)
         thumbTintList = android.content.res.ColorStateList.valueOf(palette.onBackground)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(36f),

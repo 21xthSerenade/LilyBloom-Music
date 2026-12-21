@@ -613,7 +613,7 @@ private fun BandSliders(
                     color = if (abs(value) < 0.05f) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onBackground
                     },
                     maxLines = 1,
                 )
@@ -646,8 +646,8 @@ private fun BandFader(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
     val range = EqLayout.MANUAL_RANGE_DB
     // See [TonePad]: the gesture block outlives the composition that made it.
     // [onChange] too, and that one matters most: the caller's lambda closes
@@ -730,6 +730,7 @@ private fun BandFader(
             center = Offset(centreX, knobY + 1.5f),
         )
         drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+        drawCircle(color = trackColor, radius = inset, center = Offset(centreX, knobY), style = Stroke(width = 1.dp.toPx()))
     }
 }
 
@@ -794,8 +795,8 @@ private fun PercentSliderRow(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
     val range = EqLayout.TONE_PERCENT_RANGE
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(percent)
@@ -815,7 +816,7 @@ private fun PercentSliderRow(
                 color = if (percent == 0) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onBackground
                 },
             )
         }
@@ -893,6 +894,7 @@ private fun PercentSliderRow(
                 center = Offset(knobX, centreY + 1.5f),
             )
             drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }
@@ -915,8 +917,8 @@ private fun KnobControl(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
     val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(fraction)
@@ -1043,8 +1045,8 @@ private fun BalanceControl(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
@@ -1135,6 +1137,7 @@ private fun BalanceControl(
                 center = Offset(knobX, centreY + 1.5f),
             )
             drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }

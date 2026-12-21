@@ -37,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -80,6 +79,7 @@ import com.lilybloom.music.ui.components.AlertAction
 import com.lilybloom.music.ui.components.AlertRule
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.screens.RowDivider
 import com.lilybloom.music.ui.screens.SegmentedControl
@@ -1663,7 +1663,9 @@ private fun ColorSlider(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(96.dp),
         )
-        Slider(
+        // Same neutral liquid slider as everywhere else; the Material
+        // default was green in light theme and white in dark.
+        LiquidBubbleSlider(
             value = value,
             onValueChange = onValue,
             valueRange = range,

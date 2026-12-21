@@ -63,9 +63,14 @@ fun LiquidBubbleSlider(
     centreMark: Boolean = false,
     bubbleLabel: String? = null,
     enabled: Boolean = true,
+    steps: Int = 0,
 ) {
+    // Neutral in both themes: the travelled part is the foreground colour
+    // (white on dark, black on light) and the rest is that same colour at
+    // low alpha, so light mode is the dark design inverted, never the
+    // Material primary green the default slider wore in light theme.
     val active = MaterialTheme.colorScheme.onSurface
-    val inactive = MaterialTheme.colorScheme.surfaceVariant
+    val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -102,6 +107,7 @@ fun LiquidBubbleSlider(
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
         valueRange = valueRange,
+        steps = steps,
         enabled = enabled,
         interactionSource = interactionSource,
         modifier = modifier,
@@ -109,6 +115,9 @@ fun LiquidBubbleSlider(
             thumbColor = Color.White,
             activeTrackColor = active,
             inactiveTrackColor = inactive,
+            disabledThumbColor = Color.White,
+            disabledActiveTrackColor = active.copy(alpha = 0.35f),
+            disabledInactiveTrackColor = inactive,
         ),
         thumb = {
             Box(contentAlignment = Alignment.Center) {
