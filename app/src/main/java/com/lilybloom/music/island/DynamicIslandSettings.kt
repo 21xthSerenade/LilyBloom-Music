@@ -953,7 +953,7 @@ private fun MiniPreview(style: IslandStateStyle) {
             }
             if (style.showWaveform) {
                 Spacer(Modifier.width(10.dp))
-                WaveformPreview(style.waveformStyle, accent)
+                WaveformPreview(style.waveformStyle, onBackground)
             }
         }
     }
@@ -1022,7 +1022,7 @@ private fun ExpandedPreview(style: IslandStateStyle) {
                     }
                 }
                 if (style.showWaveform) {
-                    WaveformPreview(style.waveformStyle, accent)
+                    WaveformPreview(style.waveformStyle, onBackground)
                 }
             }
             if (style.showLyric) {

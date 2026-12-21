@@ -1085,7 +1085,7 @@ internal class DynamicIslandEngine(
         if (style.showWaveform) {
             waveformView = WaveformView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(36f * scale), dp(20f * scale))
-                barColor = artworkColor
+                barColor = palette.onBackground
                 this.style = style.waveformStyle
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -1171,7 +1171,7 @@ internal class DynamicIslandEngine(
             expandedWaveformView = WaveformView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(40f * scale), dp(22f * scale))
                     .apply { marginStart = dp(6f * scale) }
-                barColor = artworkColor
+                barColor = palette.onBackground
                 this.style = style.waveformStyle
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -2430,8 +2430,6 @@ internal class DynamicIslandEngine(
             waveformView?.playing = playing
             expandedWaveformView?.playing = playing
         }
-        waveformView?.barColor = artworkColor
-        expandedWaveformView?.barColor = artworkColor
         coverBitmap?.let { bitmap ->
             coverView?.setImageBitmap(bitmap)
             headerCover?.setImageBitmap(bitmap)
@@ -2486,8 +2484,6 @@ internal class DynamicIslandEngine(
                 headerCover?.setImageBitmap(cached.bitmap)
                 setCoverTransitionBlur(false)
                 applyProgress()
-                waveformView?.barColor = artworkColor
-                expandedWaveformView?.barColor = artworkColor
             }
             return
         }
@@ -2527,8 +2523,6 @@ internal class DynamicIslandEngine(
                         headerCover?.setImageBitmap(bitmap)
                         setCoverTransitionBlur(false)
                         applyProgress()
-                        waveformView?.barColor = colour
-                        expandedWaveformView?.barColor = colour
                     }
                 }
             } finally {
@@ -2689,7 +2683,7 @@ internal class DynamicIslandEngine(
         )
         if (sung > 0) {
             spannable.setSpan(
-                ForegroundColorSpan(palette.accent),
+                ForegroundColorSpan(palette.onBackground),
                 0, sung, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
@@ -2701,7 +2695,7 @@ internal class DynamicIslandEngine(
         if (sung < text.length && fraction > 0f) {
             spannable.setSpan(
                 ForegroundColorSpan(
-                    ColorUtils.blendARGB(palette.muted, palette.accent, fraction),
+                    ColorUtils.blendARGB(palette.muted, palette.onBackground, fraction),
                 ),
                 sung, sung + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
             )

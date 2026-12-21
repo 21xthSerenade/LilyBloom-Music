@@ -975,7 +975,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // fixed row heights are budgeted for both in
         // activeRowHeightDp and lyricRowHeightDp.
         lyricView = lyricText(palette, 24f, muted = false).apply {
-            setLineSpacing(0f, 1.08f)
+            setLineSpacing(0f, 1.18f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(activeRowHeightDp()),
@@ -3136,24 +3136,24 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /**
      * Height of one context row, scaled by the system font size:
-     * 26dp for the 18sp words, a pitch of about one and a half
-     * times the type size, roomy without drifting apart. The
+     * 31dp for the 18sp words, a pitch of about one and three
+     * quarter times the type size, roomy without drifting apart. The
      * glyphs centre in the row, so the pitch is the row height
      * itself and the line count divides by exactly this.
      */
-    private fun lyricRowHeightDp(): Float = 26f * lyricFontScale()
+    private fun lyricRowHeightDp(): Float = 31f * lyricFontScale()
 
     /**
-     * The sung line's fixed row: two lines of 24sp at the 1.08
-     * leading the view is set with need about 63dp font-scaled,
-     * so 64 holds a wrapped line whole with the same breathing
+     * The sung line's fixed row: two lines of 24sp at the 1.18
+     * leading the view is set with need about 57dp font-scaled,
+     * so 72 holds a wrapped line whole with the same breathing
      * room the context rows get, and a single line centres in it
      * without the row shrinking around it.
      */
-    private fun activeRowHeightDp(): Float = 64f * lyricFontScale()
+    private fun activeRowHeightDp(): Float = 72f * lyricFontScale()
 
     /** The conversion line's fixed row under the sung line. */
-    private fun subRowHeightDp(): Float = 18f * lyricFontScale()
+    private fun subRowHeightDp(): Float = 20f * lyricFontScale()
 
     /**
      * Everything in the card that is not a context row, in dp,

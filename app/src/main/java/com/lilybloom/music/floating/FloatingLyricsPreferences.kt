@@ -94,7 +94,7 @@ data class FloatingStyle(
         // row 64, two context rows 52 and the conversion pair 36
         // come to 349, rounded up. Below this the rows the card
         // promises would be clipped by its own foot.
-        const val MIN_HEIGHT_DP = 356
+        const val MIN_HEIGHT_DP = 372
         const val MAX_HEIGHT_DP = 760
         const val MIN_OPACITY_PERCENT = 35
 
