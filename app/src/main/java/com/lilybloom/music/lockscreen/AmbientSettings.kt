@@ -182,8 +182,7 @@ internal fun AmbientSettingsSection() {
                 blocked != AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
                     AmbientFullScreen.canUse(context)
             notificationsGranted = AmbientNotifications.isAccessEnabled(context)
-            showGuide = !accessibilityGranted || !alertsNow ||
-                !fullScreenNow || !notificationsGranted
+            showGuide = !alertsNow || !fullScreenNow
         } else {
             AmbientFullScreen.cancel(context)
         }
@@ -205,32 +204,6 @@ internal fun AmbientSettingsSection() {
             onClick = { setAmbient(!enabled) },
         )
         if (enabled) {
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Lock,
-                title = stringResource(R.string.ambient_accessibility_title),
-                subtitle = stringResource(
-                    if (accessibilityGranted) {
-                        R.string.ambient_accessibility_subtitle
-                    } else {
-                        R.string.ambient_accessibility_missing
-                    },
-                ),
-                value = stringResource(
-                    if (accessibilityGranted) R.string.enabled else R.string.off,
-                ),
-                onClick = {
-                    if (accessibilityGranted) {
-                        runCatching {
-                            context.startActivity(
-                                AmbientLockWatcher.accessibilitySettingsIntent(),
-                            )
-                        }
-                    } else {
-                        showGuide = true
-                    }
-                },
-            )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Fullscreen,
@@ -293,26 +266,6 @@ internal fun AmbientSettingsSection() {
                 },
             )
         }
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Rounded.Notifications,
-            title = stringResource(R.string.ambient_notifications),
-            subtitle = stringResource(R.string.ambient_notifications_subtitle),
-            value = stringResource(
-                if (notificationsGranted) R.string.enabled else R.string.off,
-            ),
-            onClick = {
-                if (notificationsGranted) {
-                    runCatching {
-                        context.startActivity(
-                            DynamicIslandNotificationListener.settingsIntent(context),
-                        )
-                    }
-                } else {
-                    showGuide = true
-                }
-            },
-        )
     }
 
     AmbientCustomization()
@@ -321,8 +274,6 @@ internal fun AmbientSettingsSection() {
         AmbientPermissionPopup(
             blocked = blocked,
             fullScreenGranted = fullScreenGranted,
-            accessibilityGranted = accessibilityGranted,
-            notificationsGranted = notificationsGranted,
             onOpenSettings = {
                 // The first unfinished step's own system screen, in
                 // the popup's order: accessibility, then the
@@ -333,15 +284,11 @@ internal fun AmbientSettingsSection() {
                 // the whole authorization is one walk, not four
                 // separate hunts through Settings.
                 val intent = when {
-                    !accessibilityGranted ->
-                        AmbientLockWatcher.accessibilitySettingsIntent()
                     !alertsGranted ->
                         AmbientFullScreen.channelSettingsIntent(context)
                     !fullScreenGranted ->
                         AmbientFullScreen.settingsIntent(context)
                             ?: AmbientFullScreen.channelSettingsIntent(context)
-                    !notificationsGranted ->
-                        DynamicIslandNotificationListener.settingsIntent(context)
                     else -> null
                 }
                 if (intent == null) {
@@ -384,18 +331,14 @@ internal fun AmbientSettingsSection() {
 internal fun AmbientPermissionPopup(
     blocked: AmbientFullScreen.Blocked,
     fullScreenGranted: Boolean,
-    accessibilityGranted: Boolean,
-    notificationsGranted: Boolean,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val alertsGranted = blocked == AmbientFullScreen.Blocked.NONE ||
         blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
     val stepsDone = listOf(
-        accessibilityGranted,
         alertsGranted,
         fullScreenGranted,
-        notificationsGranted,
     )
     val currentStep = stepsDone.indexOfFirst { !it }
     val allDone = currentStep < 0
@@ -478,17 +421,6 @@ internal fun AmbientPermissionPopup(
             // then the optional notification access, and the maker's
             // own switch below.
             AmbientGuideStep(
-                text = if (accessibilityGranted) {
-                    stringResource(R.string.ambient_accessibility_title) +
-                        ": " + stringResource(R.string.ambient_step_ready)
-                } else {
-                    stringResource(R.string.ambient_step_accessibility)
-                },
-                done = accessibilityGranted,
-                colors = colors,
-            )
-            Spacer(Modifier.height(10.dp))
-            AmbientGuideStep(
                 text = if (
                     blocked == AmbientFullScreen.Blocked.NONE ||
                     blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
@@ -523,17 +455,6 @@ internal fun AmbientPermissionPopup(
                     stringResource(R.string.ambient_step_fullscreen)
                 },
                 done = fullScreenGranted,
-                colors = colors,
-            )
-            Spacer(Modifier.height(10.dp))
-            AmbientGuideStep(
-                text = if (notificationsGranted) {
-                    stringResource(R.string.ambient_notifications) +
-                        ": " + stringResource(R.string.ambient_step_ready)
-                } else {
-                    stringResource(R.string.ambient_step_notification_icons)
-                },
-                done = notificationsGranted,
                 colors = colors,
             )
             Spacer(Modifier.height(10.dp))

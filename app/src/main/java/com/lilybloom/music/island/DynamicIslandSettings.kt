@@ -245,30 +245,6 @@ internal fun DynamicIslandSettingsSection() {
         }
     }
 
-    if (showHostPopup) {
-        ChoicePopup(
-            title = stringResource(R.string.dynamic_island_host),
-            subtitle = stringResource(
-                if (detection.builtInIslandLikely) {
-                    R.string.dynamic_island_host_detected_system
-                } else {
-                    R.string.dynamic_island_host_detected_accessibility
-                },
-                detection.manufacturer.ifBlank { "Android" },
-            ),
-            options = DynamicIslandHostMode.entries.map { stringResource(it.labelRes()) },
-            selectedIndex = DynamicIslandHostMode.entries.indexOf(settings.hostMode),
-            onSelect = { index ->
-                showHostPopup = false
-                DynamicIslandPreferences.update(context) {
-                    it.copy(hostMode = DynamicIslandHostMode.entries[index])
-                }
-                DynamicIslandController.ensureStarted(context)
-            },
-            onDismiss = { showHostPopup = false },
-        )
-    }
-
     if (showIdlePopup) {
         ChoicePopup(
             title = stringResource(R.string.island_idle_hide),
@@ -351,21 +327,6 @@ internal fun DynamicIslandSettingsSection() {
             )
         }
         if (settings.enabled) {
-            RowDivider()
-            SettingsRow(
-                icon = SfIcons.Appearance,
-                title = stringResource(R.string.dynamic_island_host),
-                subtitle = stringResource(
-                    if (detection.builtInIslandLikely) {
-                        R.string.dynamic_island_host_detected_system
-                    } else {
-                        R.string.dynamic_island_host_detected_accessibility
-                    },
-                    detection.manufacturer.ifBlank { "Android" },
-                ),
-                value = stringResource(settings.hostMode.labelRes()),
-                onClick = { showHostPopup = true },
-            )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Appearance,
@@ -460,25 +421,6 @@ internal fun DynamicIslandSettingsSection() {
                 subtitle = stringResource(R.string.island_idle_hide_subtitle),
                 value = stringResource(settings.idleTimeout.labelRes()),
                 onClick = { showIdlePopup = true },
-            )
-            RowDivider()
-            // Optional, and only ever asked for here: notification access
-            // lets another app's notification fold the expanded island back
-            // into its pill. Refusing it changes nothing else.
-            SettingsRow(
-                icon = Icons.Rounded.Notifications,
-                title = stringResource(R.string.dynamic_island_notifications),
-                subtitle = stringResource(R.string.dynamic_island_notifications_subtitle),
-                value = stringResource(
-                    if (notificationsGranted) R.string.enabled else R.string.off,
-                ),
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            DynamicIslandNotificationListener.settingsIntent(context),
-                        )
-                    }
-                },
             )
         }
     }

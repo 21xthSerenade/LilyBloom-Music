@@ -4418,21 +4418,14 @@ private fun LilyBloomApp(
                 AmbientPermissionPopup(
                     blocked = ambientBlocked,
                     fullScreenGranted = ambientFullScreen,
-                    accessibilityGranted = ambientAccessibility,
-                    notificationsGranted = ambientNotifications,
                     onOpenSettings = {
                         val intent = when {
-                            !ambientAccessibility ->
-                                AmbientLockWatcher.accessibilitySettingsIntent()
                             !ambientAlerts ->
                                 AmbientFullScreen.channelSettingsIntent(context)
                             !ambientFullScreen ->
                                 AmbientFullScreen.settingsIntent(context)
                                     ?: AmbientFullScreen
                                         .channelSettingsIntent(context)
-                            !ambientNotifications ->
-                                DynamicIslandNotificationListener
-                                    .settingsIntent(context)
                             else -> null
                         }
                         if (intent == null) {
@@ -4757,10 +4750,7 @@ private fun LilyBloomApp(
                                 AmbientFullScreen.Blocked
                                     .FULL_SCREEN_NOT_ALLOWED &&
                                 AmbientFullScreen.canUse(context)
-                            if (!AmbientLockWatcher.isServiceEnabled(context) ||
-                                !alertsNow || !fullScreenNow ||
-                                !AmbientNotifications.isAccessEnabled(context)
-                            ) {
+                            if (!alertsNow || !fullScreenNow) {
                                 ambientGuideTick++
                                 showAmbientGuide = true
                             }
