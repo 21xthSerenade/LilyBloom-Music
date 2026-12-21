@@ -1352,7 +1352,7 @@ internal class LyricVideoPainter(
         )
         canvas.drawRoundRect(pill, radius, radius, shapePaint)
         shapePaint.shader = null
-        shapePaint.color = 0x2E0B0F14
+        shapePaint.color = 0x2E0B0F14.toInt()
         canvas.drawRoundRect(pill, radius, radius, shapePaint)
         // The lit top edge liquid glass catches.
         shapePaint.color = 0x8CFFFFFF
