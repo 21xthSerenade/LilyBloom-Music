@@ -478,3 +478,19 @@ html[data-theme="dark"] .iconic-normal-dark{display:block}
   .closing-layout{text-align:left}
   .closing-phone{width:min(330px,88vw)}
 }
+
+
+/* Showcase must never leave a blank pin spacer on portrait/touch screens */
+@media (min-width:1101px) and (hover:hover) and (pointer:fine) and (orientation:landscape){
+  .showcase{min-height:100svh;display:grid;align-items:center}
+}
+@media (max-width:1100px){
+  .showcase-shell{grid-template-columns:1fr;min-height:0;gap:2rem}
+  .showcase-stage{order:-1;min-height:620px}
+  .scene-panels{min-height:250px}
+  .showcase-copy{max-width:760px}
+}
+@media (max-width:760px){
+  .showcase-stage{min-height:590px}
+  .phone-showcase{width:min(330px,88vw)}
+}

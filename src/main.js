@@ -256,7 +256,7 @@ setScene(0);
 document.querySelectorAll('[data-scene-button]').forEach((button) => {
   button.addEventListener('click', () => {
     const index = Number(button.dataset.sceneButton);
-    if (showcaseTrigger && innerWidth >= 901 && !reduceMotion.matches) {
+    if (showcaseTrigger && innerWidth >= 1101 && !reduceMotion.matches) {
       const y = showcaseTrigger.start + (showcaseTrigger.end - showcaseTrigger.start) * (index / 3);
       window.__lenis?.scrollTo(y, { duration: 1.1 }) || scrollTo({ top: y, behavior: 'smooth' });
     } else {
@@ -338,7 +338,7 @@ if (!reduceMotion.matches) {
   });
 
   const mm = gsap.matchMedia();
-  mm.add('(min-width: 901px)', () => {
+  mm.add('(min-width: 1101px) and (hover: hover) and (pointer: fine) and (orientation: landscape)', () => {
     showcaseTrigger = ScrollTrigger.create({
       trigger: '[data-showcase-section]',
       start: 'top top',
