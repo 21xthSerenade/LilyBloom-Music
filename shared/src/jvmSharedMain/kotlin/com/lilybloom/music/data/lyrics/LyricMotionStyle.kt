@@ -82,13 +82,13 @@ enum class LyricMotionStyle {
     /**
      * Styles that keep moving between word onsets, so a surface that
      * repaints on buckets (the floating popup's poll) must bucket time
-     * itself rather than only the revealed character count.
+     * itself rather than only the revealed character count. Every
+     * staged style moves through the sung word now that its envelope
+     * attacks at the onset and releases across the word, so all of
+     * them are continuous; only the sweep is carried by the revealed
+     * character count alone.
      */
-    val isContinuous: Boolean
-        get() = when (this) {
-            Wave, Glitch, Float, Particles, Rotate -> true
-            else -> false
-        }
+    val isContinuous: Boolean get() = this != KaraokeSweep
 
     companion object {
         /** The persisted name back to a style; unknown names rest at the sweep. */
@@ -146,9 +146,58 @@ fun lyricMotionWordColor(index: Int): Int =
     LYRIC_MOTION_PALETTE[((index % LYRIC_MOTION_PALETTE.size) +
         LYRIC_MOTION_PALETTE.size) % LYRIC_MOTION_PALETTE.size]
 
-private fun smooth(t: Float): Float {
-    val x = t.coerceIn(0f, 1f)
-    return x * x * (3f - 2f * x)
+/**
+ * How much of an effect is already present in the first frame at a
+ * word's onset. The envelopes used to be sine arches over the whole
+ * word: zero at the onset, peak at mid-word, zero at the end, so the
+ * staging only became visible well after the word was sung and every
+ * style read as late however exact the clock underneath it was. The
+ * fix is in the envelope's shape, not in the timing: nothing here
+ * moves a word earlier or touches the sweep, the effect simply lands
+ * with the word. A floor at the onset, a fast attack to the peak
+ * within the first fraction of the word, then a release across the
+ * rest of it, so the peak sits near the onset where the ear puts the
+ * word and the tail still ends with it.
+ */
+private const val ONSET_FLOOR = 0.55f
+
+/** The attack's length: quick in absolute terms, quicker on a short word. */
+private fun attackMs(spanMs: Float, capMs: Float): Float =
+    minOf(capMs, spanMs * 0.35f).coerceAtLeast(1f)
+
+/**
+ * An onset-anchored arrival, [ONSET_FLOOR] at the onset rising to one
+ * by the end of the attack and holding there: for the styles that
+ * arrive and stay, a rise that lands or a blur that sharpens, rather
+ * than peaking and falling back.
+ */
+private fun onsetAttack(ageMs: Float, spanMs: Float, capMs: Float = 110f): Float {
+    if (ageMs < 0f) return 0f
+    val t = (ageMs / attackMs(spanMs, capMs)).coerceIn(0f, 1f)
+    val eased = 1f - (1f - t) * (1f - t)
+    return ONSET_FLOOR + (1f - ONSET_FLOOR) * eased
+}
+
+/**
+ * An onset-anchored pulse: [ONSET_FLOOR] at the onset, peak at the end
+ * of the attack, then a release that stays visible through most of
+ * the word and reaches zero at its end, or [releaseMs] past it for a
+ * style whose tail outlives the word. Zero before the onset, so no
+ * staging ever anticipates the singing.
+ */
+private fun onsetEnvelope(
+    ageMs: Float,
+    spanMs: Float,
+    releaseMs: Float = 0f,
+): Float {
+    if (ageMs < 0f) return 0f
+    val total = spanMs + releaseMs
+    if (ageMs >= total) return 0f
+    val attack = attackMs(spanMs, 90f)
+    if (ageMs <= attack) return onsetAttack(ageMs, spanMs, 90f)
+    val remaining = ((total - ageMs) / (total - attack).coerceAtLeast(1f))
+        .coerceIn(0f, 1f)
+    return remaining * (1.5f - 0.5f * remaining)
 }
 
 /** Deterministic jitter in -1..1 from a seed and a time bucket. */
@@ -167,7 +216,15 @@ fun lyricMotionHash(seed: Int, bucket: Long): Float {
  * allocation beyond the sample, so a frame costs a handful of multiplies
  * per word however weak the phone. [strength] scales the travel, never
  * the timing; the video studio's effect slider drives it, the player
- * leaves it at one.
+ * leaves it at one. [wordCharCount], where a caller knows it, lets the
+ * typed styles reveal the character being sung from its own onset
+ * rather than from the end of its slot; see the reveal branch.
+ *
+ * Every envelope is onset-anchored (see [ONSET_FLOOR]): the staging is
+ * already visible in the frame the word lands and peaks near its
+ * onset, instead of arching to a mid-word peak the way a sine over
+ * the word's span does. The word's stamps themselves never move, so
+ * the karaoke sweep that shares them stays exactly where it was.
  */
 @Suppress("LongParameterList")
 fun sampleLyricMotion(
@@ -179,6 +236,7 @@ fun sampleLyricMotion(
     lineEndMs: Long,
     positionMs: Float,
     strength: Float = 1f,
+    wordCharCount: Int = 0,
 ): LyricMotionSample {
     if (style == LyricMotionStyle.KaraokeSweep) return LyricMotionSample()
     val s = strength.coerceIn(0f, 2f)
@@ -187,15 +245,18 @@ fun sampleLyricMotion(
     val active = positionMs >= wordStartMs && positionMs < wordEndMs
     val sung = positionMs >= wordEndMs
     val lineActive = positionMs >= lineStartMs && positionMs < lineEndMs
-    val envelope = if (active) sin(PI.toFloat() * through) else 0f
     val ageMs = positionMs - wordStartMs
+    val envelope = onsetEnvelope(ageMs, span)
     return when (style) {
         LyricMotionStyle.KaraokeSweep -> LyricMotionSample()
         LyricMotionStyle.WordRise -> {
-            // Up as it lands, then a long settle that keeps a trace of
-            // the rise so a sung line does not sit dead flat.
+            // Up as it lands: most of the lift is there at the onset
+            // and the rest arrives inside the attack, where a
+            // smoothstep over the whole word only reached half its
+            // lift at mid-word. Then a long settle that keeps a trace
+            // of the rise so a sung line does not sit dead flat.
             val lift = when {
-                active -> smooth(through)
+                active -> onsetAttack(ageMs, span, 120f)
                 sung -> 0.35f + 0.65f *
                     (1f - ((positionMs - wordEndMs) / 700f).coerceIn(0f, 1f))
                 else -> 0f
@@ -205,10 +266,16 @@ fun sampleLyricMotion(
         LyricMotionStyle.Wave -> {
             if (!lineActive) LyricMotionSample()
             else {
+                // The travelling wave is the line's weather, but on
+                // its own it says nothing about which word is being
+                // sung: the sung word also takes an onset accent, a
+                // lift and tilt that land with it and release across
+                // it, so the wave answers the singing as well as
+                // rolling under it.
                 val phase = positionMs / 230f + wordIndex * 0.85f
                 LyricMotionSample(
-                    dyEm = sin(phase) * 0.085f * s,
-                    rotationDeg = cos(phase) * 2.2f * s,
+                    dyEm = (sin(phase) * 0.085f - 0.07f * envelope) * s,
+                    rotationDeg = (cos(phase) * 2.2f + 1.6f * envelope) * s,
                 )
             }
         }
@@ -219,17 +286,32 @@ fun sampleLyricMotion(
         )
         LyricMotionStyle.Blur -> when {
             sung -> LyricMotionSample()
-            active -> LyricMotionSample(
-                blurEm = 0.10f * s * (1f - smooth(through)),
-                alpha = 0.72f + 0.28f * through,
-            )
+            active -> {
+                // Sharpening is an arrival, not a journey across the
+                // word: most of the blur clears at the onset and the
+                // rest inside the attack, so the word is readable
+                // while it is sung instead of only once it is over.
+                val sharp = onsetAttack(ageMs, span, 100f)
+                LyricMotionSample(
+                    blurEm = 0.10f * s * (1f - sharp),
+                    alpha = 0.72f + 0.28f * sharp,
+                )
+            }
             else -> LyricMotionSample(blurEm = 0.10f * s, alpha = 0.72f)
         }
         LyricMotionStyle.Glitch -> {
             if (!active) LyricMotionSample()
             else {
                 val bucket = (positionMs / 70f).toLong()
-                val burst = if (abs(lyricMotionHash(wordIndex, bucket / 3)) > 0.35f) 1f else 0.35f
+                // The hash alone could leave the onset in a quiet
+                // bucket, a glitch that starts a beat after the word.
+                // The onset envelope floors the burst, so the word
+                // always lands glitching and the hash only varies
+                // how hard it keeps doing so.
+                val burst = maxOf(
+                    if (abs(lyricMotionHash(wordIndex, bucket / 3)) > 0.35f) 1f else 0.35f,
+                    envelope,
+                )
                 LyricMotionSample(
                     dxEm = lyricMotionHash(wordIndex * 3 + 1, bucket) * 0.055f * s * burst,
                     dyEm = lyricMotionHash(wordIndex * 5 + 2, bucket) * 0.030f * s * burst,
@@ -240,21 +322,31 @@ fun sampleLyricMotion(
             }
         }
         LyricMotionStyle.Bounce -> {
-            // One hop on the word, a smaller echo just after it ends.
-            val hop = when {
-                active -> sin(PI.toFloat() * through)
-                sung && positionMs - wordEndMs < 320f ->
-                    0.35f * sin(PI.toFloat() * (positionMs - wordEndMs) / 320f)
-                else -> 0f
-            }
+            // One hop that lands with the word: up at the onset,
+            // peaking inside the attack, and releasing through a
+            // short tail past the word's end instead of arching to
+            // a mid-word peak with a second, later echo behind it.
+            val hop = onsetEnvelope(ageMs, span, releaseMs = 180f)
             LyricMotionSample(
                 dyEm = -0.26f * s * hop,
                 scaleY = 1f + 0.06f * s * hop,
             )
         }
         LyricMotionStyle.Typewriter, LyricMotionStyle.CodeEditor -> {
+            // A typed character appears when its slot begins, not
+            // when it ends. Reveal is read through a floor by the
+            // painters, so plain progress through the word showed
+            // each glyph a whole character slot after it was sung:
+            // the first letter of a word arrived that late every
+            // time. Crediting the character in progress, one slot
+            // of the word where the caller knows its length, puts
+            // every glyph on its own onset and still completes the
+            // word exactly at its end. Nothing shows before the
+            // word starts.
             val reveal = when {
                 sung -> 1f
+                active && wordCharCount > 0 ->
+                    (through + 1f / wordCharCount).coerceAtMost(1f)
                 active -> through
                 else -> 0f
             }
@@ -263,10 +355,16 @@ fun sampleLyricMotion(
         LyricMotionStyle.Flip -> {
             if (!active) LyricMotionSample()
             else {
-                // A full turn around the horizontal axis over the first
-                // three fifths of the word, never quite edge-on.
-                val t = (through / 0.6f).coerceIn(0f, 1f)
-                val scaleY = cos(PI.toFloat() * t)
+                // A full turn around the horizontal axis, landed
+                // upright again well inside the word. The turn is
+                // timed in milliseconds from the onset, not as a
+                // share of the word, and starts already turning, so
+                // a held word flips as it lands instead of spending
+                // its first three fifths getting there. Never quite
+                // edge-on, so the glyph never vanishes.
+                val turnMs = minOf(320f, span * 0.6f).coerceAtLeast(1f)
+                val t = (0.12f + 0.88f * (ageMs / turnMs)).coerceIn(0f, 1f)
+                val scaleY = cos(2f * PI.toFloat() * t)
                 LyricMotionSample(
                     dyEm = -0.04f * s * sin(PI.toFloat() * t),
                     scaleY = if (abs(scaleY) < 0.10f) {
@@ -279,12 +377,12 @@ fun sampleLyricMotion(
             }
         }
         LyricMotionStyle.Rotate -> {
-            val tilt = when {
-                active -> sin(PI.toFloat() * through) *
-                    (if (wordIndex % 2 == 0) 1f else -1f)
-                lineActive && !sung -> 0.25f
-                else -> 0f
-            }
+            // Unsung words rest level: pre-tilting them meant the
+            // sung word first untilted at its onset and only reached
+            // its tilt at mid-word. Now the tilt lands with the word
+            // and settles back across it.
+            val tilt = envelope *
+                (if (wordIndex % 2 == 0) 1f else -1f)
             LyricMotionSample(
                 dyEm = -0.03f * s * abs(tilt),
                 rotationDeg = 7f * s * tilt,
@@ -303,15 +401,25 @@ fun sampleLyricMotion(
         )
         LyricMotionStyle.Underline -> LyricMotionSample(
             dyEm = -0.02f * s * envelope,
-            underline = if (active) through else 0f,
+            // A visible stub of rule at the onset, then drawn out
+            // evenly to complete exactly as the word ends: plain
+            // progress started from nothing, so the rule only
+            // became noticeable partway through the word it marks.
+            underline = if (active) 0.16f + 0.84f * through else 0f,
         )
         LyricMotionStyle.Float -> {
             if (!lineActive) LyricMotionSample()
             else {
+                // The drift is the line's, the accent is the word's:
+                // as with the wave, the sung word lifts and swells a
+                // little on its onset so the float answers the
+                // singing instead of merely happening near it.
                 val phase = positionMs / 880f + wordIndex * 0.35f
                 LyricMotionSample(
                     dxEm = cos(phase * 0.7f) * 0.018f * s,
-                    dyEm = sin(phase) * 0.070f * s,
+                    dyEm = (sin(phase) * 0.070f - 0.05f * envelope) * s,
+                    scaleX = 1f + 0.04f * s * envelope,
+                    scaleY = 1f + 0.04f * s * envelope,
                     rotationDeg = sin(phase * 0.8f) * 1.3f * s,
                 )
             }
@@ -322,14 +430,25 @@ fun sampleLyricMotion(
             scaleY = 1f + 0.06f * s * envelope,
         )
         LyricMotionStyle.BeatShake -> {
-            val decay = (1f - ageMs / 280f).coerceIn(0f, 1f)
+            // The shake already starts at full strength; what could
+            // hide its onset was the hash landing near zero in the
+            // first bucket, a beat that barely moved. Each axis now
+            // keeps a floor under its magnitude, sign preserved, so
+            // the first frame always lands and the hash only chooses
+            // the direction and the excess. The decay is capped so a
+            // short word's shake does not run on under the next one.
+            val decayMs = minOf(280f, span + 80f)
+            val decay = (1f - ageMs / decayMs).coerceIn(0f, 1f)
             if (ageMs < 0f || decay <= 0f) LyricMotionSample()
             else {
                 val bucket = (positionMs / 45f).toLong()
+                val hx = flooredShake(lyricMotionHash(wordIndex * 11 + 4, bucket))
+                val hy = flooredShake(lyricMotionHash(wordIndex * 13 + 6, bucket))
+                val hr = flooredShake(lyricMotionHash(wordIndex * 17 + 8, bucket))
                 LyricMotionSample(
-                    dxEm = lyricMotionHash(wordIndex * 11 + 4, bucket) * 0.060f * s * decay,
-                    dyEm = lyricMotionHash(wordIndex * 13 + 6, bucket) * 0.045f * s * decay,
-                    rotationDeg = lyricMotionHash(wordIndex * 17 + 8, bucket) * 2.4f * s * decay,
+                    dxEm = hx * 0.060f * s * decay,
+                    dyEm = hy * 0.045f * s * decay,
+                    rotationDeg = hr * 2.4f * s * decay,
                 )
             }
         }
@@ -340,10 +459,20 @@ fun sampleLyricMotion(
 }
 
 /**
+ * A shake axis with a floor under its magnitude, sign preserved, so a
+ * hash that lands near zero cannot swallow a word's onset.
+ */
+private fun flooredShake(hash: Float): Float = when {
+    hash >= 0.45f || hash <= -0.45f -> hash
+    hash < 0f -> -0.45f
+    else -> 0.45f
+}
+
+/**
  * One letter's staging inside its word, for the styles that move letters
- * rather than words. [charIndex] counts into the word; the stagger is a
- * share of the word's own span, so a quick word's letters still arrive
- * in order and a held word's wave has room to travel.
+ * rather than words. [charIndex] counts into the word; the stagger is
+ * timed in milliseconds from the word's onset, compressed on a quick
+ * word so its letters still arrive in order inside it.
  */
 @Suppress("LongParameterList")
 fun sampleLyricMotionChar(
@@ -358,36 +487,46 @@ fun sampleLyricMotionChar(
 ): LyricMotionSample {
     val s = strength.coerceIn(0f, 2f)
     val span = (wordEndMs - wordStartMs).coerceAtLeast(1L).toFloat()
-    val stagger = if (charCount > 1) {
-        charIndex.toFloat() / charCount * 0.55f
-    } else {
-        0f
-    }
-    val local = ((positionMs - wordStartMs) / span - stagger) /
-        (1f - stagger).coerceAtLeast(0.2f)
-    val through = local.coerceIn(0f, 1f)
     return when (style) {
         LyricMotionStyle.SplitLetters -> {
-            val rise = when {
-                positionMs < wordStartMs -> 0f
-                local >= 1f -> 0.30f
-                else -> smooth(through)
+            // Letters land in a quick cascade from the word's onset,
+            // each already lifted in its first frame and settling to
+            // a resting trace. The stagger used to be a share of the
+            // word's span, so on a held word the last letters only
+            // started past mid-word and rose on a smoothstep from
+            // there: the word was sung long before it finished
+            // arriving. Timed in milliseconds, the whole cascade is
+            // over inside the attack of an ordinary word, and only a
+            // very quick word compresses it to fit.
+            val staggerMs = if (charCount > 1) {
+                charIndex * minOf(30f, span * 0.35f / charCount)
+            } else {
+                0f
             }
-            val swell = if (local in 0f..1f) sin(PI.toFloat() * through) else 0f
-            LyricMotionSample(
-                dyEm = (-0.22f * rise - 0.05f * swell) * s,
-                scaleX = 1f + 0.16f * s * swell,
-                scaleY = 1f + 0.16f * s * swell,
-                alpha = if (positionMs < wordStartMs) 0.55f else 1f,
-            )
+            val ageMs = positionMs - wordStartMs - staggerMs
+            if (ageMs < 0f) {
+                LyricMotionSample()
+            } else {
+                val swell = onsetEnvelope(ageMs, (span - staggerMs).coerceAtLeast(1f))
+                val lift = 0.30f + 0.70f * swell
+                LyricMotionSample(
+                    dyEm = (-0.22f * lift - 0.05f * swell) * s,
+                    scaleX = 1f + 0.16f * s * swell,
+                    scaleY = 1f + 0.16f * s * swell,
+                )
+            }
         }
         LyricMotionStyle.Wave -> {
             val phase = positionMs / 230f + wordIndex * 0.85f + charIndex * 0.45f
-            LyricMotionSample(dyEm = sin(phase) * 0.085f * s)
+            val accent = onsetEnvelope(positionMs - wordStartMs, span)
+            LyricMotionSample(
+                dyEm = (sin(phase) * 0.085f - 0.07f * accent) * s,
+            )
         }
         else -> sampleLyricMotion(
             style, wordIndex, wordStartMs, wordEndMs,
             wordStartMs, wordEndMs, positionMs, strength,
+            wordCharCount = charCount,
         )
     }
 }
@@ -426,7 +565,11 @@ fun lyricMotionParticles(
             dxEm = spread * 0.55f + drift * 0.22f * phase,
             dyEm = -0.15f - phase * 0.85f,
             radiusEm = 0.020f + 0.022f * abs(drift),
-            alpha = sin(PI.toFloat() * phase).coerceIn(0f, 1f) * 0.85f,
+            // A fast attack and a long fade rather than a sine arch:
+            // a spark is bright soon after it leaves the word, not
+            // halfway through its rise.
+            alpha = (minOf(1f, phase * 5f) * (1f - phase) *
+                (1.5f - 0.5f * (1f - phase)) * 0.85f).coerceIn(0f, 1f),
             colorArgb = lyricMotionWordColor(seed + index),
         )
     }

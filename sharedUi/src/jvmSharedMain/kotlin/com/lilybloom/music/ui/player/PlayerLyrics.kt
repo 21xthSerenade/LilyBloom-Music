@@ -158,7 +158,7 @@ import com.lilybloom.music.ui.rememberIsForeground
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.floor
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -1029,9 +1029,16 @@ internal fun SweptLyricLine(
         if (motionStyle == LyricMotionStyle.KaraokeSweep || line.words.isNotEmpty()) {
             line
         } else {
+            // A stated line end is the span the words were sung
+            // over. Where nothing stated one, the guess scales with
+            // the line's length rather than standing at a flat four
+            // seconds: a short line shared over four seconds put
+            // every word after the first behind the singing, which
+            // read as the staging lagging the song.
             val end = line.sungUntilMs?.takeIf { it > line.timeMs }
                 ?: line.endMs.takeIf { it > line.timeMs }
-                ?: (line.timeMs + 4_000L)
+                ?: (line.timeMs +
+                    (line.text.length * 220L).coerceIn(1_800L, 6_000L))
             line.copy(words = syntheticLyricWords(line.text, line.timeMs, end))
         }
     }
@@ -1195,11 +1202,18 @@ internal fun SweptLyricLine(
             position <= effectiveLine.timeMs -> Unit
             else -> layout?.let {
                 // Typed styles reveal whole characters: a half-typed
-                // glyph is a sweep, not a keystroke.
+                // glyph is a sweep, not a keystroke. The count is
+                // rounded up, not down: a character is typed when
+                // its slot begins, so the glyph in progress is
+                // already on the page, where flooring showed every
+                // character a full slot after it was sung and the
+                // line typed behind the voice. The sweep itself
+                // keeps the fractional count untouched, so the
+                // karaoke timing does not move.
                 val revealed = effectiveLine.revealedChars(position)
                 sweepTo(
                     it,
-                    if (motionStyle.isReveal) floor(revealed) else revealed,
+                    if (motionStyle.isReveal) ceil(revealed) else revealed,
                     effectiveLine.sweepSpans,
                     feather && !motionStyle.isReveal,
                 )
@@ -1219,7 +1233,7 @@ internal fun SweptLyricLine(
                 else -> layout?.let {
                     sweepTo(
                         it,
-                        floor(effectiveLine.revealedChars(position)),
+                        ceil(effectiveLine.revealedChars(position)),
                         effectiveLine.sweepSpans,
                         feather = false,
                     )
@@ -1609,6 +1623,7 @@ private fun ContentDrawScope.motionWith(
             val sample = sampleLyricMotion(
                 style, index, word.startMs, word.endMs,
                 lineStart, lineEnd, position,
+                wordCharCount = (span.last + 1 - span.first).coerceAtLeast(1),
             )
             val alpha = if (style == LyricMotionStyle.Blur || style.isReveal) {
                 1f
@@ -1616,7 +1631,7 @@ private fun ContentDrawScope.motionWith(
                 sample.alpha
             }
             val splitActive = style == LyricMotionStyle.SplitLetters &&
-                positionMs >= word.startMs - 100L &&
+                positionMs >= word.startMs &&
                 positionMs <= word.endMs + 700L
             val resting = !splitActive &&
                 abs(sample.dxEm) < 0.001f && abs(sample.dyEm) < 0.001f &&
@@ -1763,6 +1778,7 @@ private fun ContentDrawScope.motionOverlay(
         val sample = sampleLyricMotion(
             style, activeIndex, word.startMs, word.endMs,
             line.words.first().startMs, line.words.last().endMs, position,
+            wordCharCount = word.text.length,
         )
         val split = em * 0.055f * sample.glitch
         drawRect(
@@ -1788,6 +1804,7 @@ private fun ContentDrawScope.motionOverlay(
                 val sample = sampleLyricMotion(
                     style, activeIndex, word.startMs, word.endMs,
                     line.words.first().startMs, line.words.last().endMs, position,
+                    wordCharCount = word.text.length,
                 )
                 if (sample.underline > 0.001f) {
                     val ruleH = (em * 0.055f).coerceAtLeast(2f)
@@ -1809,7 +1826,12 @@ private fun ContentDrawScope.motionOverlay(
                     activeBounds.top + em * 0.30f,
                 )
                 val seed = (line.timeMs / 1000L).toInt() + activeIndex * 131
-                for (particle in lyricMotionParticles(seed, position)) {
+                // The sparks are timed from the word's onset, not
+                // from the song's clock: on absolute time a word
+                // could land in a quiet stretch of every spark's
+                // loop and burst only partway through itself.
+                val ageMs = position - word.startMs
+                for (particle in lyricMotionParticles(seed, ageMs)) {
                     drawCircle(
                         color = Color(particle.colorArgb)
                             .copy(alpha = particle.alpha),
@@ -1825,7 +1847,10 @@ private fun ContentDrawScope.motionOverlay(
         }
     }
     if (style.isReveal && line.text.isNotEmpty()) {
-        val revealed = floor(line.revealedChars(positionMs))
+        // The caret stands after the last typed character, on the
+        // same rounded-up count the reveal draws, so it never lags
+        // a character behind the glyphs it is typing.
+        val revealed = ceil(line.revealedChars(positionMs))
             .coerceIn(0f, line.text.length.toFloat())
         val offset = revealed.toInt()
             .coerceIn(0, (line.text.length - 1).coerceAtLeast(0))

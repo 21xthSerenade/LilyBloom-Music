@@ -24,6 +24,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.LyricMotionSample
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
 import com.lilybloom.music.data.lyrics.lyricMotionWordColor
@@ -43,6 +44,7 @@ import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.replay.paletteOf
 import com.lilybloom.music.ui.watermark.watermarkPillOrigin
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -162,6 +164,30 @@ internal class LyricVideoPainter(
     } else {
         cardRect.width() - cardPad * 2 - cardArtSize - unit * 0.05f
     }
+
+    // The code editor's geometry, settled once so its wrapped rows and
+    // its drawing agree. The panel takes the full width and every bit
+    // of height the upright chrome leaves it: the header (sleeve,
+    // title, artist) and the progress row stand above it, the
+    // watermark's strip below it, and the panel fills between. Only
+    // the panel leans at the tilt percent; everything around it is
+    // drawn outside the lean and stays upright.
+    private val codeHeaderBottom = height * 0.045f + unit * 0.105f
+    private val codeProgressY = codeHeaderBottom + unit * 0.032f
+    private val codePanelRect = RectF(
+        maxOf(width * 0.018f, unit * 0.014f),
+        codeProgressY + unit * 0.075f,
+        width - maxOf(width * 0.018f, unit * 0.014f),
+        height - minOf(unit * 0.14f, height * 0.15f),
+    )
+    private val codeTitleBarH = unit * 0.064f
+    private val codeStatusH = unit * 0.046f
+    private val codePad = unit * 0.034f
+    private val codeGutter = unit * 0.068f
+    private val codeX = codePanelRect.left + codePad + codeGutter
+    private val codeTextWidth = codePanelRect.right - codePad - codeX
+    private val codeAreaTop = codePanelRect.top + codeTitleBarH
+    private val codeAreaBottom = codePanelRect.bottom - codeStatusH
 
     private val palette = paletteOf(cover)
     private val accent: Int = run {
@@ -387,18 +413,133 @@ internal class LyricVideoPainter(
         lines.indices.map { wrap(it, fullCardNeighbourSize, cardLyricsWidth) }
     }
 
-    // The code editor's type: monospace whatever face was picked, sized
-    // and wrapped inside the editor's gutter, laid out once like every
-    // other staging's rows.
-    private val codeSize by lazy {
-        fittedSize(
-            unit * 0.044f, maxRows = 4, width = contentWidth * 0.76f,
-            maxBlockHeight = height * 0.30f, mono = true,
-        )
+    /**
+     * One piece of a generated code line as the painter stages it: its
+     * segment (text, token kind, spacing), the timing it reveals on,
+     * and which lyric word it is, or -1 for the syntax around the
+     * words. The scaffold reveals on its own short clock at the line's
+     * edges; the lyric words keep the vocal's stamps, so the typed
+     * reveal follows the singing and a picked motion style stages the
+     * words over a scaffold that stands still.
+     */
+    private class CodeAtom(
+        val segment: CodeSegment,
+        val word: TimedWord,
+        val lyricWordIndex: Int,
+    )
+
+    /**
+     * Every line written as syntax in the picked language, built once
+     * per painter: changing the language rebuilds the painter from the
+     * new options, so these atoms, the wrapped rows measured from them
+     * and the cached layers are all rebuilt together and can never
+     * show the previous language's file.
+     */
+    private val codeAtoms: List<List<CodeAtom>> by lazy {
+        lines.indices.map { lineIndex ->
+            val lyricWords = timed.getOrElse(lineIndex) { emptyList() }
+            val lineStart = lyricWords.firstOrNull()?.startMs ?: 0L
+            val lineEnd = lyricWords.lastOrNull()?.endMs ?: 0L
+            val timedLine = lineEnd > lineStart
+            val atoms = mutableListOf<CodeAtom>()
+            // The opening syntax types in quickly as the line lands,
+            // staggered piece by piece inside the first word's span.
+            codePrefix(options.codeLanguage, lineIndex)
+                .forEachIndexed { index, segment ->
+                    val start = if (timedLine) lineStart + index * 35L else 0L
+                    atoms += CodeAtom(
+                        segment,
+                        TimedWord(segment.text, start, if (timedLine) start + 140L else 0L),
+                        lyricWordIndex = -1,
+                    )
+                }
+            lyricWords.forEachIndexed { index, word ->
+                val text = codeLyricWordText(
+                    word.text,
+                    first = index == 0,
+                    last = index == lyricWords.lastIndex,
+                )
+                atoms += CodeAtom(
+                    CodeSegment(text, CodeTokenKind.STRING, spaceBefore = index > 0),
+                    TimedWord(text, word.startMs, word.endMs),
+                    lyricWordIndex = index,
+                )
+            }
+            // The closing syntax types after the last word, in the
+            // breath before the next line; a line that runs straight
+            // into its neighbour shows it whole as a neighbour instead.
+            codeSuffix(options.codeLanguage, lineIndex)
+                .forEachIndexed { index, segment ->
+                    val start = if (timedLine) lineEnd + index * 45L else 0L
+                    atoms += CodeAtom(
+                        segment,
+                        TimedWord(segment.text, start, if (timedLine) start + 160L else 0L),
+                        lyricWordIndex = -1,
+                    )
+                }
+            atoms
+        }
     }
+    private val codeWords: List<List<TimedWord>> by lazy {
+        codeAtoms.map { atoms -> atoms.map { it.word } }
+    }
+    private val codeSpaceBefore: List<List<Boolean>> by lazy {
+        codeAtoms.map { atoms -> atoms.map { it.segment.spaceBefore } }
+    }
+
+    // The code editor's type: monospace whatever face was picked,
+    // wrapped inside the editor's gutter from the generated syntax
+    // (prefix, quoted words and suffix all measured), laid out once
+    // like every other staging's rows. The size is fitted so a window
+    // of ten lyric lines stands in the panel where the frame allows,
+    // shrinking down a ladder for long lines or short frames rather
+    // than spilling; the floor keeps it readable and the window then
+    // simply shows as many lines as fit.
+    private val codeSize by lazy { fittedCodeSize() }
     private val codeRows by lazy {
-        lines.indices.map { wrap(it, codeSize, contentWidth * 0.76f, mono = true) }
+        lines.indices.map { wrapCode(it, codeSize) }
     }
+
+    /** Line [lineIndex]'s generated syntax wrapped at [size]. */
+    private fun wrapCode(lineIndex: Int, size: Float): List<Row> = wrap(
+        lineIndex, size, codeTextWidth, mono = true,
+        wordsOverride = codeWords.getOrElse(lineIndex) { emptyList() },
+        spaceBefore = codeSpaceBefore.getOrElse(lineIndex) { emptyList() },
+        // A wrapped string continues indented, as an editor's would.
+        continuationIndent = size * 2.4f,
+    )
+
+    private fun fittedCodeSize(): Float {
+        var size = unit * 0.042f
+        val floor = unit * 0.021f
+        val windowLines = min(lines.size, CODE_WINDOW_LINES).coerceAtLeast(1)
+        val areaHeight = codeAreaBottom - codeAreaTop - unit * 0.02f
+        while (size > floor) {
+            val rowsPerLine = lines.indices.map { wrapCode(it, size) }
+            val fits = rowsPerLine.all { rows ->
+                rows.size <= 3 && rows.all { it.width <= codeTextWidth * 0.96f + size }
+            }
+            // The tallest window of ten consecutive lyric lines, rows
+            // and the gaps between statements together, must stand
+            // inside the panel's code area.
+            val tallest = (0..(rowsPerLine.size - windowLines).coerceAtLeast(0))
+                .maxOf { from ->
+                    val window = rowsPerLine.subList(
+                        from, min(rowsPerLine.size, from + windowLines),
+                    )
+                    window.sumOf { it.size.coerceAtLeast(1) } * size * LINE_HEIGHT +
+                        (window.size - 1).coerceAtLeast(0) * size * CODE_LINE_GAP
+                }
+            if (fits && tallest <= areaHeight) return size
+            size *= 0.94f
+        }
+        return floor
+    }
+
+    /** One code line's drawn height at the fitted size, rows and all. */
+    private fun codeLineHeight(lineIndex: Int): Float =
+        codeRows.getOrElse(lineIndex) { emptyList() }.size.coerceAtLeast(1) *
+            codeSize * LINE_HEIGHT
 
     init {
         // Warm the chosen staging's layout here, on the building thread,
@@ -493,13 +634,16 @@ internal class LyricVideoPainter(
     // ── Stagings ─────────────────────────────────────────────────────────────
 
     /**
-     * The code editor staging: a Rust editor screen leaning at the
-     * slider's percent, the words typed in syntax colours with a caret
-     * and line numbers, the lines around the sung one standing as the
-     * file already written. Only the editor screen leans — the header
-     * artwork, title and artist above it and the watermark below it are
-     * drawn outside the lean and stay upright, in the preview and the
-     * export alike, which run this same painter at the same percent.
+     * The code editor staging: a full-width editor screen filling the
+     * frame below the upright header and progress row, leaning at the
+     * slider's percent, each lyric line written as real syntax in the
+     * picked language and typed with a caret as it is sung. A window
+     * of up to ten lyric lines stands in the panel, the sung one at
+     * its centre and its neighbours filling the file around it, the
+     * window scrolling line by line with the vocal. Only the editor
+     * screen leans: the artwork, title, artist, timer, progress and
+     * watermark are drawn outside the lean and stay upright, in the
+     * preview and the export alike, which run this same painter.
      */
     private fun drawCodeEditor(
         canvas: Canvas,
@@ -507,20 +651,9 @@ internal class LyricVideoPainter(
         positionMs: Float?,
         layer: Layer,
     ) {
-        val panel = RectF(
-            margin * 0.42f, height * 0.165f,
-            width - margin * 0.42f, height * 0.905f,
-        )
-        val titleBarH = unit * 0.078f
-        val statusH = unit * 0.056f
-        val pad = unit * 0.045f
-        val gutter = unit * 0.088f
-        val codeX = panel.left + pad + gutter
-        val codeAreaTop = panel.top + titleBarH
-        val codeAreaBottom = panel.bottom - statusH
-        val activeRows = codeRows.getOrElse(active) { emptyList() }
-        val activeH = activeRows.size.coerceAtLeast(1) * codeSize * LINE_HEIGHT
-        val activeTop = (codeAreaTop + codeAreaBottom) / 2f - activeH / 2f
+        if (lines.isEmpty()) return
+        val panel = codePanelRect
+        val language = options.codeLanguage
         // The sung line typed by default; a picked motion style stages
         // its words over the syntax instead.
         val activeMotion = if (options.motionStyle == LyricMotionStyle.KaraokeSweep) {
@@ -528,6 +661,35 @@ internal class LyricVideoPainter(
         } else {
             options.motionStyle
         }
+        // The window: ten lyric lines where the song has them, four
+        // before the sung one and five after, filled from whichever
+        // side has lines at the song's edges. Its top places the sung
+        // line at the code area's centre, clamped so the whole window
+        // stands inside the panel where it fits.
+        val windowCount = min(lines.size, CODE_WINDOW_LINES)
+        var windowStart = (active - 4).coerceIn(0, (lines.size - windowCount).coerceAtLeast(0))
+        val windowEnd = min(lines.size, windowStart + windowCount)
+        windowStart = maxOf(0, windowEnd - windowCount)
+        val gap = codeSize * CODE_LINE_GAP
+        var windowHeight = 0f
+        var activeOffset = 0f
+        for (index in windowStart until windowEnd) {
+            if (index == active) activeOffset = windowHeight
+            windowHeight += codeLineHeight(index)
+            if (index < windowEnd - 1) windowHeight += gap
+        }
+        val activeH = codeLineHeight(active)
+        val areaPad = unit * 0.012f
+        val idealTop = (codeAreaTop + codeAreaBottom) / 2f - activeH / 2f - activeOffset
+        val windowTop = if (windowHeight <= codeAreaBottom - codeAreaTop - areaPad * 2f) {
+            idealTop.coerceIn(
+                codeAreaTop + areaPad,
+                codeAreaBottom - areaPad - windowHeight,
+            )
+        } else {
+            idealTop
+        }
+        val activeTop = windowTop + activeOffset
 
         fun lineNumber(index: Int, top: Float, alpha: Int) {
             plainPaint.typeface = Typeface.MONOSPACE
@@ -537,7 +699,7 @@ internal class LyricVideoPainter(
             plainPaint.color = ColorUtils.setAlphaComponent(0xFF697098.toInt(), alpha)
             canvas.drawText(
                 (index + 1).toString(),
-                panel.left + pad + gutter - unit * 0.022f,
+                panel.left + codePad + codeGutter - unit * 0.016f,
                 top + codeSize * 0.82f,
                 plainPaint,
             )
@@ -545,26 +707,10 @@ internal class LyricVideoPainter(
             plainPaint.typeface = face
         }
 
-        fun neighbour(index: Int, top: Float, alphaScale: Float) {
-            val rows = codeRows.getOrNull(index) ?: return
-            lineNumber(index, top, (alphaScale * 255).roundToInt())
-            drawLineRows(
-                canvas, index, rows, codeSize,
-                centreX = width / 2f, bottomY = top,
-                positionMs = null, alphaScale = alphaScale,
-                anchorBottom = false, colourOverride = Color.WHITE,
-                leftX = codeX,
-                motionOverride = LyricMotionStyle.CodeEditor,
-                mono = true, forceReveal = true,
-            )
-        }
-
         when (layer) {
             Layer.CHROME -> {
-                // Upright, always: the sleeve, the title, the artist.
-                drawHeader(canvas)
                 withCodeTilt(canvas, panel) {
-                    val radius = unit * 0.035f
+                    val radius = unit * 0.028f
                     // The screen's shadow, then the editor itself: a dark
                     // window in both themes, as editors are.
                     shapePaint.style = Paint.Style.FILL
@@ -576,7 +722,9 @@ internal class LyricVideoPainter(
                     canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
                     shapePaint.color = 0xF20D1117.toInt()
                     canvas.drawRoundRect(panel, radius, radius, shapePaint)
-                    // The title bar: window dots and the file being written.
+                    // The title bar and status bar, clipped to the
+                    // panel's corners, and the gutter rule between the
+                    // line numbers and the code.
                     canvas.save()
                     scratchPath.reset()
                     scratchPath.addRoundRect(
@@ -586,57 +734,57 @@ internal class LyricVideoPainter(
                     shapePaint.color = 0xFF161B22.toInt()
                     canvas.drawRect(
                         panel.left, panel.top, panel.right,
-                        panel.top + titleBarH, shapePaint,
+                        panel.top + codeTitleBarH, shapePaint,
                     )
                     shapePaint.color = 0xFF11161D.toInt()
                     canvas.drawRect(
-                        panel.left, panel.bottom - statusH,
+                        panel.left, panel.bottom - codeStatusH,
                         panel.right, panel.bottom, shapePaint,
                     )
-                    // The gutter rule between numbers and code.
                     shapePaint.color = 0xFF21262D.toInt()
                     canvas.drawRect(
-                        panel.left + pad + gutter - unit * 0.012f, codeAreaTop,
-                        panel.left + pad + gutter - unit * 0.012f + 2f,
+                        panel.left + codePad + codeGutter - unit * 0.008f, codeAreaTop,
+                        panel.left + codePad + codeGutter - unit * 0.008f + 2f,
                         codeAreaBottom, shapePaint,
                     )
                     canvas.restore()
-                    val dotY = panel.top + titleBarH / 2f
-                    val dotR = unit * 0.011f
+                    val dotY = panel.top + codeTitleBarH / 2f
+                    val dotR = unit * 0.010f
                     listOf(0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840)
                         .forEachIndexed { index, dot ->
                             shapePaint.style = Paint.Style.FILL
                             shapePaint.color = dot.toInt()
                             canvas.drawCircle(
-                                panel.left + pad + index * unit * 0.034f,
+                                panel.left + codePad + index * unit * 0.030f,
                                 dotY, dotR, shapePaint,
                             )
                         }
+                    // The file being written, named for the language.
                     plainPaint.typeface = Typeface.MONOSPACE
-                    plainPaint.textSize = unit * 0.030f
+                    plainPaint.textSize = unit * 0.028f
                     plainPaint.isFakeBoldText = false
                     plainPaint.textAlign = Paint.Align.LEFT
                     plainPaint.color = 0xFFD6DEEB.toInt()
                     canvas.drawText(
-                        "lyrics.rs",
-                        panel.left + pad + unit * 0.115f,
-                        dotY + unit * 0.011f, plainPaint,
+                        language.fileName,
+                        panel.left + codePad + unit * 0.105f,
+                        dotY + unit * 0.010f, plainPaint,
                     )
                     // The status bar: language and encoding, as editors
                     // report them, inside the leaning screen.
-                    plainPaint.textSize = unit * 0.024f
+                    plainPaint.textSize = unit * 0.023f
                     plainPaint.color = 0xFF8B949E.toInt()
                     canvas.drawText(
-                        "Rust",
-                        panel.left + pad,
-                        panel.bottom - statusH / 2f + unit * 0.009f,
+                        language.label,
+                        panel.left + codePad,
+                        panel.bottom - codeStatusH / 2f + unit * 0.008f,
                         plainPaint,
                     )
                     plainPaint.textAlign = Paint.Align.RIGHT
                     canvas.drawText(
                         "UTF-8",
-                        panel.right - pad,
-                        panel.bottom - statusH / 2f + unit * 0.009f,
+                        panel.right - codePad,
+                        panel.bottom - codeStatusH / 2f + unit * 0.008f,
                         plainPaint,
                     )
                     plainPaint.textAlign = Paint.Align.LEFT
@@ -647,6 +795,14 @@ internal class LyricVideoPainter(
                     canvas.drawRoundRect(panel, radius, radius, shapePaint)
                     shapePaint.style = Paint.Style.FILL
                 }
+                // Upright, always, over wherever the leaning screen
+                // reaches: the sleeve, the title, the artist and the
+                // progress track.
+                drawHeader(canvas)
+                drawCardProgress(
+                    canvas, margin, codeProgressY, contentWidth,
+                    positionMs, 1f, layer, ink = wordInk,
+                )
             }
             Layer.NEIGHBOURS -> {
                 withCodeTilt(canvas, panel) {
@@ -655,27 +811,56 @@ internal class LyricVideoPainter(
                         panel.left + 2f, codeAreaTop,
                         panel.right - 2f, codeAreaBottom,
                     )
-                    // Two lines either side where the screen has room,
-                    // dimmer the farther they stand from the caret.
-                    var top = activeTop
-                    for (back in 1..2) {
-                        val index = active - back
-                        if (index < 0) break
-                        val rowsH = codeRows[index].size.coerceAtLeast(1) *
-                            codeSize * LINE_HEIGHT
-                        top -= rowsH + codeSize * 0.55f
-                        if (top + rowsH < codeAreaTop) break
-                        neighbour(index, top, if (back == 1) 0.62f else 0.40f)
-                    }
-                    var nextTop = activeTop + activeH + codeSize * 0.55f
-                    for (forward in 1..2) {
-                        val index = active + forward
-                        if (index > lines.lastIndex) break
-                        val rowsH = codeRows[index].size.coerceAtLeast(1) *
-                            codeSize * LINE_HEIGHT
-                        if (nextTop > codeAreaBottom) break
-                        neighbour(index, nextTop, if (forward == 1) 0.62f else 0.40f)
-                        nextTop += rowsH + codeSize * 0.55f
+                    // The sung line's band, the editor's current-line
+                    // highlight, with the language's accent at its edge.
+                    shapePaint.style = Paint.Style.FILL
+                    shapePaint.color = 0xFF161B22.toInt()
+                    canvas.drawRect(
+                        panel.left + 2f, activeTop - codeSize * 0.16f,
+                        panel.right - 2f, activeTop + activeH - codeSize * 0.10f,
+                        shapePaint,
+                    )
+                    shapePaint.color = codeTokenColor(
+                        language, CodeTokenKind.FUNCTION,
+                    )
+                    canvas.drawRect(
+                        panel.left + 2f, activeTop - codeSize * 0.16f,
+                        panel.left + 2f + (unit * 0.004f).coerceAtLeast(2f),
+                        activeTop + activeH - codeSize * 0.10f,
+                        shapePaint,
+                    )
+                    // The file around the caret, already written and
+                    // dimmer the farther it stands from the sung line.
+                    var top = windowTop
+                    for (index in windowStart until windowEnd) {
+                        if (index != active) {
+                            val distance = abs(index - active)
+                            val alphaScale = when (distance) {
+                                1 -> 0.78f
+                                2 -> 0.62f
+                                3 -> 0.50f
+                                4 -> 0.42f
+                                else -> 0.36f
+                            }
+                            lineNumber(
+                                index, top,
+                                (alphaScale * 255).roundToInt(),
+                            )
+                            drawLineRows(
+                                canvas, index,
+                                codeRows.getOrElse(index) { emptyList() },
+                                codeSize,
+                                centreX = width / 2f, bottomY = top,
+                                positionMs = null, alphaScale = alphaScale,
+                                anchorBottom = false,
+                                colourOverride = Color.WHITE,
+                                leftX = codeX,
+                                motionOverride = LyricMotionStyle.CodeEditor,
+                                mono = true, forceReveal = true,
+                                codeAtoms = codeAtoms.getOrElse(index) { emptyList() },
+                            )
+                        }
+                        top += codeLineHeight(index) + gap
                     }
                     canvas.restore()
                 }
@@ -691,16 +876,24 @@ internal class LyricVideoPainter(
                     )
                     lineNumber(active, activeTop, 255)
                     drawLineRows(
-                        canvas, active, activeRows, codeSize,
+                        canvas, active,
+                        codeRows.getOrElse(active) { emptyList() },
+                        codeSize,
                         centreX = width / 2f, bottomY = activeTop,
                         positionMs = positionMs, alphaScale = 1f,
                         anchorBottom = false, colourOverride = Color.WHITE,
                         leftX = codeX,
                         motionOverride = activeMotion,
                         mono = true,
+                        codeAtoms = codeAtoms.getOrElse(active) { emptyList() },
                     )
                     canvas.restore()
                 }
+                // Upright, always: the timer and progress fill.
+                drawCardProgress(
+                    canvas, margin, codeProgressY, contentWidth,
+                    positionMs, 1f, layer, ink = wordInk,
+                )
             }
         }
     }
@@ -1172,7 +1365,7 @@ internal class LyricVideoPainter(
         )
         plainPaint.isFakeBoldText = false
         plainPaint.textSize = artistSize
-        plainPaint.color = ColorUtils.setAlphaComponent(fullCardInk, 178)
+        plainPaint.color = ColorUtils.setAlphaComponent(ink, 178)
         canvas.drawText(
             ellipsisedCached(request.song.artist, plainPaint, maxWidth),
             x, artistBaseline, plainPaint,
@@ -1241,12 +1434,14 @@ internal class LyricVideoPainter(
         positionMs: Float?,
         scale: Float,
         layer: Layer,
+        /** The bar's ink; the code staging's bar stands on the ground. */
+        ink: Int = fullCardInk,
     ) {
         val barH = (unit * 0.009f * scale).coerceAtLeast(3f)
         if (layer == Layer.NEIGHBOURS) return
         if (layer == Layer.CHROME) {
             shapePaint.style = Paint.Style.FILL
-            shapePaint.color = ColorUtils.setAlphaComponent(fullCardInk, 77)
+            shapePaint.color = ColorUtils.setAlphaComponent(ink, 77)
             scratchRect.set(x, y, x + barWidth, y + barH)
             canvas.drawRoundRect(scratchRect, barH / 2f, barH / 2f, shapePaint)
             return
@@ -1258,7 +1453,7 @@ internal class LyricVideoPainter(
             0f
         }
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = fullCardInk
+        shapePaint.color = ink
         if (through > 0f) {
             scratchRect.set(x, y, x + barWidth * through, y + barH)
             canvas.drawRoundRect(scratchRect, barH / 2f, barH / 2f, shapePaint)
@@ -1267,7 +1462,7 @@ internal class LyricVideoPainter(
         val timeSize = unit * 0.026f * scale
         plainPaint.textSize = timeSize
         plainPaint.isFakeBoldText = false
-        plainPaint.color = ColorUtils.setAlphaComponent(fullCardInk, 178)
+        plainPaint.color = ColorUtils.setAlphaComponent(ink, 178)
         plainPaint.textAlign = Paint.Align.LEFT
         canvas.drawText(formatTime(elapsed.roundToLong()), x, y + barH + timeSize * 1.45f, plainPaint)
         plainPaint.textAlign = Paint.Align.RIGHT
@@ -1363,12 +1558,22 @@ internal class LyricVideoPainter(
         size: Float,
         maxWidth: Float,
         mono: Boolean = false,
+        /** Words other than the lyric's own: the generated code line. */
+        wordsOverride: List<TimedWord>? = null,
+        /**
+         * Whether a space stands before each word, for generated code
+         * whose brackets close against their neighbours. Null spaces
+         * every word, as lyric lines are set.
+         */
+        spaceBefore: List<Boolean>? = null,
+        /** The indent wrapped continuation rows start at, code only. */
+        continuationIndent: Float = 0f,
     ): List<Row> {
         // Broken a little inside the true width: the sung word is set
         // bold, wider than the measure taken here, and a row packed to
         // the edge would spill past the card when it lands.
         val maxWidth = maxWidth * 0.96f
-        val words = timed.getOrElse(lineIndex) { emptyList() }
+        val words = wordsOverride ?: timed.getOrElse(lineIndex) { emptyList() }
         if (words.isEmpty()) return emptyList()
         // Measured in the face it will be drawn in: monospace rows laid
         // out in the picked face would spill past the editor's edge.
@@ -1382,19 +1587,25 @@ internal class LyricVideoPainter(
         var x = 0f
         words.forEachIndexed { index, word ->
             val w = wordPaint.measureText(word.text)
-            if (current.isNotEmpty() && x + w > maxWidth) {
-                rows += Row(current, offsets, widths, x - space)
+            val spaced = spaceBefore?.getOrNull(index) ?: true
+            var gapBefore = if (current.isEmpty() || !spaced) 0f else space
+            // Never break before a piece that closes against the one
+            // before it (`);`, `}`): it rides the row it closes, a
+            // few pixels past the measure if it must.
+            if (current.isNotEmpty() && spaced && x + gapBefore + w > maxWidth) {
+                rows += Row(current, offsets, widths, x)
                 current = mutableListOf()
                 offsets = mutableListOf()
                 widths = mutableListOf()
-                x = 0f
+                x = continuationIndent
+                gapBefore = 0f
             }
             current += index
-            offsets += x
+            offsets += x + gapBefore
             widths += w
-            x += w + space
+            x += gapBefore + w
         }
-        if (current.isNotEmpty()) rows += Row(current, offsets, widths, x - space)
+        if (current.isNotEmpty()) rows += Row(current, offsets, widths, x)
         if (mono) wordPaint.typeface = face
         return rows
     }
@@ -1477,6 +1688,14 @@ internal class LyricVideoPainter(
          * caret, already written.
          */
         forceReveal: Boolean = false,
+        /**
+         * The generated code line's atoms, parallel to its rows'
+         * indices, when this is the code editor staging: the syntax
+         * scaffold around the lyric words, coloured per language and
+         * standing still while a motion style stages the words over
+         * it. Null everywhere else.
+         */
+        codeAtoms: List<CodeAtom>? = null,
     ) {
         if (rows.isEmpty()) return
         val motion = motionOverride ?: options.motionStyle
@@ -1488,7 +1707,11 @@ internal class LyricVideoPainter(
             centreBlock -> bottomY - blockHeight / 2f + size
             else -> bottomY + size
         }
-        val words = timed.getOrElse(lineIndex) { emptyList() }
+        val words = if (codeAtoms != null) {
+            codeWords.getOrElse(lineIndex) { emptyList() }
+        } else {
+            timed.getOrElse(lineIndex) { emptyList() }
+        }
         // Code motion in another staging sets the words in monospace a
         // shade smaller, inside rows measured for the picked face, so a
         // line that fit its card still fits it as code. The code staging
@@ -1516,8 +1739,18 @@ internal class LyricVideoPainter(
             DIM_ALPHA
         }
         // The wave rides only the line being sung, never the whole block.
-        val lineStart = words.firstOrNull()?.startMs ?: 0L
-        val lineEnd = words.lastOrNull()?.endMs ?: 0L
+        // A code line's clock is its lyric words' clock: the scaffold
+        // types at the edges and must not stretch the sung span.
+        var lyricStart: Long? = null
+        var lyricEnd: Long? = null
+        codeAtoms?.forEach { atom ->
+            if (atom.lyricWordIndex >= 0) {
+                if (lyricStart == null) lyricStart = atom.word.startMs
+                lyricEnd = atom.word.endMs
+            }
+        }
+        val lineStart = lyricStart ?: words.firstOrNull()?.startMs ?: 0L
+        val lineEnd = lyricEnd ?: words.lastOrNull()?.endMs ?: 0L
         val lineSung = positionMs != null && lineEnd > lineStart &&
             positionMs >= lineStart && positionMs < lineEnd
         // Where the motion arithmetic reads the clock: the still frame
@@ -1548,8 +1781,13 @@ internal class LyricVideoPainter(
                 if (colourIsLight) 0x73000000 else 0x59FFFFFF,
             )
         }
-        // One word in a given ink. Syntax words are drawn token by token
-        // in their Rust colours; the rest carry a hairline outline in
+        // The code atom being drawn and its syntax colour, set per
+        // word below: a generated line colours each piece by its token
+        // kind in the picked language, while code motion in another
+        // staging still tokenises the lyric words themselves.
+        var currentSyntaxColour: Int? = null
+        // One word in a given ink. Syntax words are drawn in their
+        // token colours; the rest carry a hairline outline in
         // the opposite tone where the ground is a picture or a mid tone.
         fun drawWord(
             text: String,
@@ -1559,6 +1797,12 @@ internal class LyricVideoPainter(
             inkColour: Int = colour,
         ) {
             if (syntax) {
+                currentSyntaxColour?.let { syntaxColour ->
+                    wordPaint.color = syntaxColour
+                    wordPaint.alpha = wordAlpha
+                    canvas.drawText(text, x, y, wordPaint)
+                    return
+                }
                 val tokens = rustTokens(text)
                 if (tokens.isEmpty()) {
                     wordPaint.color = inkColour
@@ -1597,6 +1841,11 @@ internal class LyricVideoPainter(
             val startX = leftX ?: (centreX - row.width / 2f)
             row.words.forEachIndexed { position, wordIndex ->
                 val word = words[wordIndex]
+                val atom = codeAtoms?.getOrNull(wordIndex)
+                // The syntax around the words: it stands whole while
+                // the words are staged over it, and only a typed
+                // reveal writes it in piece by piece.
+                val scaffold = atom != null && atom.lyricWordIndex < 0
                 // A word's alpha and lift at this moment: dim ink before
                 // it is sung, bold full ink while it is, full ink once
                 // it has landed. The alpha eases across the word's own
@@ -1604,7 +1853,9 @@ internal class LyricVideoPainter(
                 // switching on whole.
                 var alpha = 1f
                 var rise = 0f
-                if (positionMs != null && !(word.startMs == 0L && word.endMs == 0L)) {
+                if (!scaffold && positionMs != null &&
+                    !(word.startMs == 0L && word.endMs == 0L)
+                ) {
                     when {
                         positionMs < word.startMs -> alpha = dim
                         positionMs >= word.endMs -> alpha =
@@ -1630,7 +1881,7 @@ internal class LyricVideoPainter(
                 val x = startX + row.offsets[position]
                 val wordWidth = row.widths[position]
                 var y = baseline - rise * size * 0.05f * strength
-                if (options.effect == LyricVideoEffect.WAVE && lineSung) {
+                if (!scaffold && options.effect == LyricVideoEffect.WAVE && lineSung) {
                     y += sin(positionMs!! / 170f + wordIndex * 0.85f) *
                         size * 0.055f * strength
                 }
@@ -1644,10 +1895,37 @@ internal class LyricVideoPainter(
                 }
                 // The motion staging for this word, from the shared
                 // arithmetic the player reads, at the slider's strength.
-                val sample = sampleLyricMotion(
-                    motion, wordIndex, word.startMs, word.endMs,
-                    lineStart, lineEnd, motionPosition, strength,
-                )
+                // Lyric words stage by their own index in the line, so
+                // the scaffold before them does not shift their phase;
+                // the scaffold itself only ever reveals, never travels.
+                val motionWordIndex = atom?.lyricWordIndex?.takeIf { it >= 0 }
+                    ?: wordIndex
+                // Neighbours and the still frame rest whole: the
+                // scaffold's closing pieces type after the lyric ends,
+                // so sampling them at the line's end would rest them
+                // invisible instead of written.
+                val sample = if (scaffold &&
+                    (!motion.isReveal || forceReveal || positionMs == null)
+                ) {
+                    LyricMotionSample()
+                } else {
+                    sampleLyricMotion(
+                        motion, motionWordIndex, word.startMs, word.endMs,
+                        lineStart, lineEnd, motionPosition, strength,
+                        wordCharCount = word.text.length,
+                    )
+                }
+                currentSyntaxColour = atom?.let {
+                    // A word-colour motion inks the lyric words its own
+                    // way over the code; the scaffold keeps its syntax
+                    // colours, and every other motion leaves the string
+                    // its language's colour.
+                    if (!scaffold && sample.colorArgb != null) {
+                        sample.colorArgb
+                    } else {
+                        codeTokenColor(options.codeLanguage, it.segment.kind)
+                    }
+                }
                 val reveal = if (forceReveal || positionMs == null) {
                     1f
                 } else {
@@ -1659,7 +1937,7 @@ internal class LyricVideoPainter(
                 if (motion.isReveal && !forceReveal && positionMs != null) {
                     when {
                         singing -> {
-                            val chars = floor(through * word.text.length)
+                            val chars = ceil(through * word.text.length)
                             caretX = x + wordWidth *
                                 (chars / word.text.length.coerceAtLeast(1))
                             caretY = y
@@ -1678,7 +1956,7 @@ internal class LyricVideoPainter(
                 }
                 wordPaint.isFakeBoldText = fakeBold || singing
                 when {
-                    singing && options.effect == LyricVideoEffect.GLOW -> {
+                    !scaffold && singing && options.effect == LyricVideoEffect.GLOW -> {
                         shadowMode = 1
                         wordPaint.setShadowLayer(size * 0.16f * strength, 0f, 0f,
                             ColorUtils.setAlphaComponent(
@@ -1686,7 +1964,7 @@ internal class LyricVideoPainter(
                                 (175f * strength).roundToInt().coerceIn(0, 255),
                             ))
                     }
-                    singing && options.effect == LyricVideoEffect.SHIMMER -> {
+                    !scaffold && singing && options.effect == LyricVideoEffect.SHIMMER -> {
                         shadowMode = 2
                         val sheen = 0.5f + 0.5f * sin(positionMs!! / 90f + wordIndex)
                         wordPaint.setShadowLayer(
@@ -1741,7 +2019,7 @@ internal class LyricVideoPainter(
                         x + wordWidth * shown, y + drawSize * 0.35f,
                     )
                 }
-                if (sample.glitch > 0.001f && singing) {
+                if (!scaffold && sample.glitch > 0.001f && singing) {
                     // The chromatic split: the word in red and cyan,
                     // offset either way under its own ink.
                     val split = drawSize * 0.055f * sample.glitch
@@ -1754,7 +2032,7 @@ internal class LyricVideoPainter(
                     canvas.drawText(word.text, x + split, y, wordPaint)
                 }
                 when {
-                    motion == LyricMotionStyle.SplitLetters && singing -> {
+                    !scaffold && motion == LyricMotionStyle.SplitLetters && singing -> {
                         // Letter by letter, staggered, only on the word
                         // being sung; the rest of the line rests whole.
                         var charX = x
@@ -1786,7 +2064,7 @@ internal class LyricVideoPainter(
                             charX += charWidth
                         }
                     }
-                    options.effect == LyricVideoEffect.KARAOKE && singing -> {
+                    !scaffold && options.effect == LyricVideoEffect.KARAOKE && singing -> {
                         // The word fills with bold ink as it is sung: the
                         // dim word first, then the ink clipped to how
                         // far through the word the vocal has reached.
@@ -1814,7 +2092,7 @@ internal class LyricVideoPainter(
                         )
                         canvas.restore()
                     }
-                    options.effect == LyricVideoEffect.PULSE && singing -> {
+                    !scaffold && options.effect == LyricVideoEffect.PULSE && singing -> {
                         val swell = 1f + 0.16f * strength *
                             sin(through * Math.PI.toFloat())
                         canvas.save()
@@ -1822,7 +2100,7 @@ internal class LyricVideoPainter(
                         drawWord(word.text, x, y, wordAlpha, inkColour)
                         canvas.restore()
                     }
-                    options.effect == LyricVideoEffect.HIGHLIGHT && singing -> {
+                    !scaffold && options.effect == LyricVideoEffect.HIGHLIGHT && singing -> {
                         // The marker pill behind the word, in the accent
                         // laid translucent so the ink on it stays ink.
                         val padX = size * 0.10f * strength.coerceAtLeast(0.4f)
@@ -1840,7 +2118,7 @@ internal class LyricVideoPainter(
                         )
                         drawWord(word.text, x, y, wordAlpha, inkColour)
                     }
-                    options.effect == LyricVideoEffect.UNDERLINE && singing -> {
+                    !scaffold && options.effect == LyricVideoEffect.UNDERLINE && singing -> {
                         drawWord(word.text, x, y, wordAlpha, inkColour)
                         // The rule draws itself across the word as it is
                         // sung, thicker with the slider's strength.
@@ -1860,7 +2138,7 @@ internal class LyricVideoPainter(
                     }
                     else -> drawWord(word.text, x, y, wordAlpha, inkColour)
                 }
-                if (sample.underline > 0.001f && singing) {
+                if (!scaffold && sample.underline > 0.001f && singing) {
                     val ruleH = (drawSize * 0.055f * strength).coerceAtLeast(2f)
                     shapePaint.style = Paint.Style.FILL
                     shapePaint.color = ColorUtils.setAlphaComponent(
@@ -1876,13 +2154,13 @@ internal class LyricVideoPainter(
                         scratchRect2, ruleH / 2f, ruleH / 2f, shapePaint,
                     )
                 }
-                if (motion == LyricMotionStyle.Particles && singing) {
+                if (!scaffold && motion == LyricMotionStyle.Particles && singing) {
                     // Capped, deterministic sparks off the sung word:
                     // the same field in the preview, the export and a
                     // seek back to this moment.
                     val seed = (lineStart / 1000L).toInt() + wordIndex * 131
                     shapePaint.style = Paint.Style.FILL
-                    for (particle in lyricMotionParticles(seed, motionPosition)) {
+                    for (particle in lyricMotionParticles(seed, motionPosition - word.startMs)) {
                         shapePaint.color = ColorUtils.setAlphaComponent(
                             particle.colorArgb,
                             (particle.alpha * alphaScale * 255).roundToInt()
@@ -1905,7 +2183,13 @@ internal class LyricVideoPainter(
             val blink = (positionMs / 530f).toLong() % 2L == 0L
             shapePaint.style = Paint.Style.FILL
             shapePaint.color = ColorUtils.setAlphaComponent(
-                if (syntax) 0xFF6EE7B7.toInt() else colour,
+                when {
+                    codeAtoms != null -> codeTokenColor(
+                        options.codeLanguage, CodeTokenKind.FUNCTION,
+                    )
+                    syntax -> 0xFF6EE7B7.toInt()
+                    else -> colour
+                },
                 if (blink) 242 else 64,
             )
             scratchRect2.set(
@@ -2464,6 +2748,12 @@ internal class LyricVideoPainter(
         const val DIM_ALPHA = 0.62f
         const val SPOTLIGHT_DIM_ALPHA = 0.30f
         const val LYRICS_WINDOW_LINES = 7
+
+        /** Lyric lines the code editor window holds around the sung one. */
+        const val CODE_WINDOW_LINES = 10
+
+        /** The breath between code statements, in code sizes. */
+        const val CODE_LINE_GAP = 0.30f
 
         /** The lily mark's own aspect: ic_lily_white is 512x440. */
         const val FOOTER_LOGO_ASPECT = 512f / 440f

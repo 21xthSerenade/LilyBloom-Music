@@ -612,10 +612,11 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.CARD_STYLE -> {
                     SectionLabel(stringResource(R.string.lyric_video_style))
-                    // The stagings in their order, code editor last: five
-                    // names a segmented row would crush, so they wrap as
-                    // chips the way the weights below do.
-                    ChipRow(
+                    // The stagings in their order, code editor last, on
+                    // one row that never wraps: Code stands beside Card,
+                    // not dropped below Focus. The row shares its width
+                    // by label, Player card taking the wider share.
+                    StyleChipRow(
                         labels = listOf(
                             stringResource(R.string.lyric_video_style_focus),
                             stringResource(R.string.lyric_video_style_lyrics),
@@ -644,18 +645,62 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
-                    SectionLabel(stringResource(R.string.lyric_video_card_style))
-                    val cardChoices = cardStyleChoices()
-                    StylePickerRow(
-                        title = stringResource(R.string.lyric_video_card_style),
-                        choices = cardChoices,
-                        selectedIndex = cardChoices
-                            .indexOfFirst { it.first == options.cardStyle },
-                        onSelect = { index ->
+                    // The dropdown under the stagings: the card style
+                    // for every staging but Code, whose panel is an
+                    // editor and takes a language instead. Only Code
+                    // changes this dropdown; the other stagings keep
+                    // the card-style picker exactly as it was, and the
+                    // picked card style waits untouched underneath.
+                    if (options.style == LyricVideoStyle.CODE_EDITOR) {
+                        val languageTitle = stringResource(
+                            R.string.lyric_video_style_code,
+                        ) + " \u00b7 " + stringResource(R.string.language)
+                        SectionLabel(languageTitle)
+                        val languageChoices = LyricCodeLanguage.entries
+                            .map { it to it.label }
+                        StylePickerRow(
+                            title = languageTitle,
+                            choices = languageChoices,
+                            selectedIndex = options.codeLanguage.ordinal,
+                            onSelect = { index ->
+                                haptics.play(Haptic.Tap)
+                                options = options.copy(
+                                    codeLanguage = languageChoices[index].first,
+                                )
+                                saved = false
+                            },
+                        )
+                    } else {
+                        SectionLabel(stringResource(R.string.lyric_video_card_style))
+                        val cardChoices = cardStyleChoices()
+                        StylePickerRow(
+                            title = stringResource(R.string.lyric_video_card_style),
+                            choices = cardChoices,
+                            selectedIndex = cardChoices
+                                .indexOfFirst { it.first == options.cardStyle },
+                            onSelect = { index ->
+                                haptics.play(Haptic.Tap)
+                                options = options.copy(
+                                    cardStyle = cardChoices[index].first,
+                                )
+                                saved = false
+                            },
+                        )
+                    }
+                    // The shared motion style, under that dropdown and
+                    // for every staging: how the sung line travels,
+                    // the same choice the player stages. Picking one
+                    // here writes the shared setting, so the player,
+                    // the floating lyrics and this video agree. The
+                    // Efek tab keeps its own copy of this dropdown;
+                    // both write the one setting.
+                    SectionLabel(stringResource(R.string.lyric_motion_style))
+                    MotionStyleDropdown(
+                        selected = options.motionStyle,
+                        onSelect = { picked ->
                             haptics.play(Haptic.Tap)
-                            options = options.copy(
-                                cardStyle = cardChoices[index].first,
-                            )
+                            options = options.copy(motionStyle = picked)
+                            AppSettings.setLyricMotionStyle(picked)
                             saved = false
                         },
                     )
@@ -758,15 +803,10 @@ internal fun LyricVideoStudio(
                     // one here writes the shared setting, so the player
                     // and the floating lyrics follow the video.
                     SectionLabel(stringResource(R.string.lyric_motion_style))
-                    val motionChoices = motionStyleChoices()
-                    StylePickerRow(
-                        title = stringResource(R.string.lyric_motion_style),
-                        choices = motionChoices,
-                        selectedIndex = motionChoices
-                            .indexOfFirst { it.first == options.motionStyle },
-                        onSelect = { index ->
+                    MotionStyleDropdown(
+                        selected = options.motionStyle,
+                        onSelect = { picked ->
                             haptics.play(Haptic.Tap)
-                            val picked = motionChoices[index].first
                             options = options.copy(motionStyle = picked)
                             AppSettings.setLyricMotionStyle(picked)
                             saved = false
@@ -1871,6 +1911,26 @@ private fun motionStyleChoices(): List<Pair<LyricMotionStyle, String>> = listOf(
 )
 
 /**
+ * The shared lyric motion style as a dropdown, the one picker both
+ * the Kartu and Efek tabs show. It only reports the pick; the caller
+ * writes it to the options and the shared setting, so the two tabs
+ * can never disagree about what was chosen.
+ */
+@Composable
+private fun MotionStyleDropdown(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+) {
+    val choices = motionStyleChoices()
+    StylePickerRow(
+        title = stringResource(R.string.lyric_motion_style),
+        choices = choices,
+        selectedIndex = choices.indexOfFirst { it.first == selected },
+        onSelect = { index -> onSelect(choices[index].first) },
+    )
+}
+
+/**
  * The code screen's lean as a signed percent: the middle of the track
  * stands the screen upright, the ends lean it fully either way. It
  * opens leaning, as persisted, and only the code screen turns; the
@@ -2029,6 +2089,84 @@ private fun <T> StylePickerRow(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The five stagings on one row that never wraps, Code beside Card.
+ * The row is shared out by label length (Player card is the long name
+ * and takes the wider share) at a smaller label size, so all five
+ * stand visible on a phone instead of the last one dropping to a
+ * second row under Focus.
+ */
+@Composable
+private fun StyleChipRow(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    // Shares by position, matching the staging order: Focus, Lyrics,
+    // Player card, Card, Code.
+    val shares = listOf(1f, 1.05f, 1.55f, 0.85f, 0.85f)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { index, label ->
+            val isSelected = index == selectedIndex
+            val glassOn = lyricGlassOn()
+            val chipBackground by animateColorAsState(
+                targetValue = if (isSelected) {
+                    StudioSelectedBackground
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                        alpha = if (glassOn) 0.40f else 0.65f,
+                    )
+                },
+                animationSpec = tween(220),
+                label = "lyricStyleChipBackground",
+            )
+            val chipForeground by animateColorAsState(
+                targetValue = if (isSelected) {
+                    StudioSelectedForeground
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(220),
+                label = "lyricStyleChipForeground",
+            )
+            Box(
+                modifier = Modifier
+                    .weight(shares.getOrElse(index) { 1f })
+                    .clip(RoundedCornerShape(50))
+                    .background(chipBackground)
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.outlineVariant
+                        } else {
+                            Color.Transparent
+                        },
+                        shape = RoundedCornerShape(50),
+                    )
+                    .liquidGlassRim(RoundedCornerShape(50))
+                    .clickable(role = Role.RadioButton) { onSelect(index) }
+                    .padding(horizontal = 4.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = chipForeground,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

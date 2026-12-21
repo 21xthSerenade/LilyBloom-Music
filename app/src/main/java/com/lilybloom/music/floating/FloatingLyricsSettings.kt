@@ -279,6 +279,10 @@ internal fun FloatingLyricsSettingsSection() {
     if (showMotionPicker) {
         LyricMotionStylePickerDialog(
             selected = motionStyle,
+            // The shared choice only: the floating engine collects
+            // it and restyles the live popup in the same turn, so
+            // picking here is visible on the card without reopening
+            // it, exactly as picking in the player is.
             onSelect = { AppSettings.setLyricMotionStyle(it) },
             onDismiss = { showMotionPicker = false },
         )

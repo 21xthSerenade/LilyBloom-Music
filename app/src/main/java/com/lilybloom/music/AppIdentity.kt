@@ -6,7 +6,11 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.media.ExifInterface
 import android.net.Uri
@@ -50,6 +54,17 @@ object AppIdentity {
 
     /** Side of the stored square image; ample for every launcher density. */
     private const val IMAGE_SIDE = 512
+
+    /**
+     * Side of the adaptive-bitmap canvas handed to the launcher. An
+     * adaptive layer is 108 units across, of which only the inner 72
+     * sit in the masked viewport and the outer 18 on each side are
+     * reserved for the mask and motion effects. Mapping the stored
+     * image onto that inner 72 therefore needs a canvas half as large
+     * again: 512 onto 72, 768 onto 108, with a 128 inset on each side.
+     */
+    private const val ADAPTIVE_CANVAS_SIDE = IMAGE_SIDE * 3 / 2
+    private const val ADAPTIVE_INSET = (ADAPTIVE_CANVAS_SIDE - IMAGE_SIDE) / 2
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -186,6 +201,76 @@ object AppIdentity {
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
     }
 
+    /**
+     * The picked image as a full-bleed adaptive shortcut icon.
+     *
+     * A plain bitmap icon is a legacy icon to the launcher, which
+     * shrinks it inside the adaptive mask and fills the rest of the
+     * mask with white: the photo ends up as a small square floating
+     * in a white surround. An adaptive bitmap is instead treated as
+     * an adaptive layer and masked edge to edge, but handing the
+     * stored square over as the whole layer would zoom it, because
+     * only the layer's inner 72 of 108 units reach the masked
+     * viewport. The square is therefore placed on that inner
+     * viewport (see [ADAPTIVE_CANVAS_SIDE]), so the mask shows the
+     * image at the framing the settings preview promised, trimmed
+     * only by the mask shape itself and the small margin between
+     * the viewport and the guaranteed safe zone.
+     *
+     * The reserved ring around the viewport is filled by mirroring
+     * the image outward rather than leaving it transparent. It is
+     * normally outside the mask, but a launcher may reveal part of
+     * it for parallax or a larger mask, and mirrored photo content
+     * keeps even that reveal full-bleed instead of white.
+     */
+    private fun adaptiveCustomIcon(source: Bitmap): Icon {
+        val side = minOf(source.width, source.height)
+        val square = if (side == source.width && side == source.height) {
+            source
+        } else {
+            Bitmap.createBitmap(
+                source,
+                (source.width - side) / 2,
+                (source.height - side) / 2,
+                side,
+                side,
+            )
+        }
+        // A bitmap shader cannot read a hardware bitmap; the stored
+        // image decodes to a software one, so this is only a guard.
+        val software = if (square.config == Bitmap.Config.HARDWARE) {
+            square.copy(Bitmap.Config.ARGB_8888, false) ?: square
+        } else {
+            square
+        }
+        val scale = IMAGE_SIDE.toFloat() / software.width
+        val shader = BitmapShader(
+            software,
+            Shader.TileMode.MIRROR,
+            Shader.TileMode.MIRROR,
+        ).apply {
+            setLocalMatrix(
+                Matrix().apply {
+                    setScale(scale, scale)
+                    postTranslate(ADAPTIVE_INSET.toFloat(), ADAPTIVE_INSET.toFloat())
+                },
+            )
+        }
+        val canvasBitmap = Bitmap.createBitmap(
+            ADAPTIVE_CANVAS_SIDE,
+            ADAPTIVE_CANVAS_SIDE,
+            Bitmap.Config.ARGB_8888,
+        )
+        canvasBitmap.density = source.density
+        Canvas(canvasBitmap).drawPaint(
+            Paint().apply {
+                isFilterBitmap = true
+                this.shader = shader
+            },
+        )
+        return Icon.createWithAdaptiveBitmap(canvasBitmap)
+    }
+
     private fun shortcutManager(context: Context): ShortcutManager? =
         context.getSystemService(ShortcutManager::class.java)
 
@@ -207,7 +292,12 @@ object AppIdentity {
      */
     private fun shortcutInfo(context: Context): ShortcutInfo {
         val icon = if (usesCustomImage(context)) {
-            customImageBitmap(context)?.let { Icon.createWithBitmap(it) }
+            customImageBitmap(context)?.let { bitmap ->
+                // Full-bleed adaptive icon; the plain bitmap remains
+                // only as a fallback if composing it ever fails.
+                runCatching { adaptiveCustomIcon(bitmap) }
+                    .getOrElse { Icon.createWithBitmap(bitmap) }
+            }
         } else {
             null
         } ?: Icon.createWithResource(context, AppIcon.current(context).iconRes)

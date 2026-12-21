@@ -89,6 +89,7 @@ import com.lilybloom.music.widget.MediaWidgetSnapshot
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -284,6 +285,19 @@ internal class FloatingLyricsEngine(appContext: Context) {
         refresh()
     }
     private val lyricAnticipation = Runnable { startLyricRoll() }
+    // The next word onset under a motion style, armed on its own
+    // timestamp the way the line boundary is. The karaoke poll
+    // alone quantises an onset to its fifty-millisecond interval,
+    // so the staging landed up to a poll after the word however
+    // exact the lyric clock was; this timer paints the onset pose
+    // when the word lands and the poll carries the release from
+    // there. One timer, re-armed per word, never a frame clock.
+    private var motionOnsetKey: String? = null
+    private var motionOnsetUptimeMs = 0L
+    private val motionWordOnset = Runnable {
+        motionOnsetKey = null
+        refresh()
+    }
     private var lyricRollPhase = LYRIC_ROLL_NONE
     private var lyricRollKey: String? = null
     private var lyricRollAskKey: String? = null
@@ -494,6 +508,14 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         scope.launch { AppSettings.themeMode.collect { applyStyle() } }
         scope.launch { AppSettings.liquidGlass.collect { applyStyle() } }
+        // The shared motion style, watched like every other setting
+        // that restyles this card: without a collector the popup
+        // only noticed a change when a later poll happened to
+        // repaint, and a paused or settled line could keep the old
+        // staging until the popup was reopened.
+        scope.launch {
+            AppSettings.lyricMotionStyle.collect { onMotionStyleChanged() }
+        }
         scope.launch { ImportedFonts.selectedChoice.collect { applyFonts() } }
         scope.launch {
             AppSettings.translationLanguage.collect {
@@ -531,6 +553,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         destroyed = true
         handler.removeCallbacks(poll)
         handler.removeCallbacks(lyricBoundary)
+        handler.removeCallbacks(motionWordOnset)
         cancelLyricLineTransition()
         popupTransition++
         cancelPopupAnimator()
@@ -2610,6 +2633,34 @@ internal class FloatingLyricsEngine(appContext: Context) {
         )
     }
 
+    /**
+     * The shared motion style changed, wherever it was picked: the
+     * floating settings, the player's grid or the video studio. The
+     * standing spannable was built for the old style, the render key
+     * buckets the old staging, and a settled line may not repaint on
+     * its own for a long while, so all three are dropped and the
+     * sung row is restyled in this same turn, without the popup
+     * being reopened. A collapse in flight keeps its frozen frame
+     * and takes the new style on the next open, like every other
+     * appearance change.
+     */
+    private fun onMotionStyleChanged() {
+        if (destroyed) return
+        sungSpannable = null
+        sungSpannableText = null
+        sungSpannableStyle = null
+        subSpannable = null
+        subSpannableText = null
+        lyricRenderKey = ""
+        if (popupClosing) {
+            popupStyleDirty = true
+            return
+        }
+        lyricView?.requestLayout()
+        lyricView?.invalidate()
+        refresh()
+    }
+
     /** Applies the saved style, theme and liquid glass to both windows. */
     private fun applyStyle() {
         if (destroyed) return
@@ -3810,14 +3861,27 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val sungEffective = if (
             motionStyle != LyricMotionStyle.KaraokeSweep && sung.words.isEmpty()
         ) {
-            val end = sung.sungUntilMs?.takeIf { it > sung.timeMs }
-                ?: lines.getOrNull(current + 1)?.value?.timeMs
-                    ?.takeIf { it > sung.timeMs }
+            // A stated line end is the span the words were sung
+            // over. An inferred one is not: the silence before the
+            // next line is not singing, and sharing it out over the
+            // words pushed every word after the first behind the
+            // voice. The inferred span is capped at a slow singing
+            // rate for the line's length, so the staging finishes
+            // with the words and rests through the silence instead.
+            val statedEnd = sung.sungUntilMs?.takeIf { it > sung.timeMs }
+            val inferredEnd = lines.getOrNull(current + 1)?.value?.timeMs
+                ?.takeIf { it > sung.timeMs }
                 ?: (sung.timeMs + 4_000L)
+            val end = statedEnd ?: minOf(
+                inferredEnd,
+                sung.timeMs +
+                    (sung.text.length * 300L).coerceIn(2_000L, 8_000L),
+            )
             sung.copy(words = syntheticLyricWords(sung.text, sung.timeMs, end))
         } else {
             sung
         }
+        scheduleMotionWordOnset(askKey, sungEffective, motionStyle, sungAtMs)
         val motionSweep = sweep || motionStyle != LyricMotionStyle.KaraokeSweep
         val revealed = if (motionSweep) {
             sungEffective.revealedChars(sungAtMs)
@@ -3860,8 +3924,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
         } else {
             -1L
         }
+        // The number of words already started rides in the key: an
+        // onset that lands inside the standing poll bucket, which
+        // the onset timer exists to paint, would otherwise compute
+        // the same key as the poll before it and be swallowed.
+        val wordsStarted = sungEffective.words.count { sungAtMs >= it.startMs }
         val key = "window|$askKey|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
-            "$motionStyle|$motionBucket|" +
+            "$motionStyle|$motionBucket|$wordsStarted|" +
             "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
             "${sub?.text}|${subRevealed.toInt()}|" +
             "${((subRevealed % 1f) * 4f).toInt()}"
@@ -4120,6 +4189,69 @@ internal class FloatingLyricsEngine(appContext: Context) {
             }
             boundaryAnticipationArmed = true
         }
+    }
+
+    /**
+     * Arms the next word onset under a motion style on its own
+     * timestamp, computed from the same extrapolated lyric clock
+     * the line boundary uses, so the onset pose paints when the
+     * word lands rather than at the next poll. The sweep needs no
+     * timer: its quarter-character bucket is its pace, on the lock
+     * screen as here. A timer already armed for the same onset
+     * within the boundary tolerance is left standing, so the poll
+     * does not churn the handler queue twenty times a second.
+     */
+    private fun scheduleMotionWordOnset(
+        askKey: String?,
+        line: LyricLine,
+        motionStyle: LyricMotionStyle,
+        sungAtMs: Long,
+    ) {
+        val next = if (
+            motionStyle == LyricMotionStyle.KaraokeSweep ||
+            !playing || !popupOpen || scrubbing
+        ) {
+            null
+        } else {
+            line.words.firstOrNull { it.startMs > sungAtMs }
+        }
+        if (next == null) {
+            cancelMotionWordOnset()
+            return
+        }
+        val speed = playbackSpeed()
+        val now = SystemClock.uptimeMillis()
+        val sungAtNow = extrapolatedSungAtMs(sungAtMs, now, speed)
+        val remainingMs = ((next.startMs - sungAtNow) / speed).roundToLong()
+        if (remainingMs <= 0L) {
+            // At or past the onset in extrapolated time while the
+            // painted line has not reached it yet: the poll paints
+            // it within its interval, and no timer is armed into
+            // the past.
+            cancelMotionWordOnset()
+            return
+        }
+        val key = "$askKey|${line.timeMs}|${next.startMs}|$motionStyle"
+        // A millisecond past the timestamp, so the refresh reads a
+        // clock that has crossed the onset rather than one a
+        // rounding step short of it.
+        val onsetUptimeMs = now + remainingMs + 1L
+        if (key == motionOnsetKey &&
+            abs(onsetUptimeMs - motionOnsetUptimeMs) <=
+            LYRIC_BOUNDARY_REARM_TOLERANCE_MS
+        ) {
+            return
+        }
+        motionOnsetKey = key
+        motionOnsetUptimeMs = onsetUptimeMs
+        handler.removeCallbacks(motionWordOnset)
+        handler.postAtTime(motionWordOnset, onsetUptimeMs)
+    }
+
+    private fun cancelMotionWordOnset() {
+        handler.removeCallbacks(motionWordOnset)
+        motionOnsetKey = null
+        motionOnsetUptimeMs = 0L
     }
 
     /** The sung time extrapolated from the anchored sample to now. */
@@ -4541,7 +4673,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
             val to = end.coerceIn(from, textLength)
             if (to > from) spannable.setSpan(what, from, to, SpannedFlag)
         }
-        val typed = floor(revealed.coerceIn(0f, textLength.toFloat())).toInt()
+        // Rounded up, as in the player: a typed character appears
+        // when its slot begins, so the glyph in progress is already
+        // shown and the caret stands after it, where flooring typed
+        // every character a slot behind the voice.
+        val typed = ceil(revealed.coerceIn(0f, textLength.toFloat())).toInt()
         when (style) {
             LyricMotionStyle.Typewriter, LyricMotionStyle.CodeEditor -> {
                 if (style == LyricMotionStyle.CodeEditor) {
@@ -4627,6 +4763,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             val sample = sampleLyricMotion(
                 style, index, word.startMs, word.endMs,
                 line.timeMs, line.endMs, positionMs.toFloat(),
+                wordCharCount = word.text.length,
             )
             val singing = positionMs in word.startMs until word.endMs
             when (style) {
