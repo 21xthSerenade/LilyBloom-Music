@@ -1402,13 +1402,35 @@ internal class LyricVideoPainter(
         val eased = progress * progress * (3f - 2f * progress)
         val breath = kotlin.math.sin(progress * 6.2831855f) * 0.012f
         val camera = options.codeCamera
+        // The flexible shot varies line by line, deterministically
+        // from the line's place and stamp: which diagonal it
+        // travels, whether it pushes in or pulls back, how far and
+        // how fast it drifts. Hashing the line rather than rolling
+        // dice keeps preview and export on the same shot frame for
+        // frame, while no two neighbouring lines move alike and
+        // the direction covers the whole compass over a song.
+        fun flexHash(salt: Int): Float {
+            var h = (active + 1) * 0x9E3779B1.toInt() xor
+                (lineStart.toInt() * 31) xor (salt * 0x85EBCA6B.toInt())
+            h = h xor (h ushr 13)
+            h *= 0xC2B2AE35.toInt()
+            h = h xor (h ushr 16)
+            return (h and 0xFFFF) / 65535f
+        }
+        val flexAngle = flexHash(1) * 6.2831855f
+        val flexZoomFrom = 1.02f + flexHash(2) * 0.38f
+        val flexZoomTo = 1.02f + flexHash(3) * 0.55f
+        val flexDriftAmp = 0.25f + flexHash(4) * 0.55f
+        val flexDriftFreq = 2.6f + flexHash(5) * 3.4f
+        val flexPhase = flexHash(6) * 6.2831855f
         val scale = when (camera) {
             LyricCodeCamera.STILL -> 1f
             LyricCodeCamera.HORIZONTAL -> 1f + 0.48f * progress
             LyricCodeCamera.ZOOM_CARET -> 1f + 0.78f * eased
             LyricCodeCamera.CINEMATIC -> 1f + 0.22f * eased
             LyricCodeCamera.FLEXIBLE ->
-                1f + 0.48f * eased + breath * progress
+                flexZoomFrom + (flexZoomTo - flexZoomFrom) * eased +
+                    breath * progress
         }
         val activeCentreY = activeTop +
             (codeLyricRowIndex.getOrElse(active) { 0 } + 0.5f) *
@@ -1451,7 +1473,9 @@ internal class LyricVideoPainter(
         val driftPhase = progress * 4.2f + active * 1.7f
         val driftX = when (camera) {
             LyricCodeCamera.FLEXIBLE ->
-                kotlin.math.sin(driftPhase) * codeSize * 0.35f
+                kotlin.math.cos(flexAngle) *
+                    kotlin.math.sin(progress * flexDriftFreq + flexPhase) *
+                    codeSize * flexDriftAmp
             LyricCodeCamera.CINEMATIC ->
                 kotlin.math.sin(progress * 2.1f + active * 1.7f) *
                     codeSize * 0.55f
@@ -1477,8 +1501,12 @@ internal class LyricVideoPainter(
             LyricCodeCamera.CINEMATIC -> -eased * codeSize * 0.40f +
                 kotlin.math.cos(progress * 1.7f + active) *
                 codeSize * 0.45f
-            LyricCodeCamera.FLEXIBLE -> -eased * codeSize * 0.85f +
-                kotlin.math.cos(driftPhase * 0.8f) * codeSize * 0.30f
+            LyricCodeCamera.FLEXIBLE ->
+                kotlin.math.sin(flexAngle) *
+                    (eased - 0.5f) * codeSize * 1.1f +
+                    kotlin.math.cos(
+                        progress * flexDriftFreq * 0.8f + flexPhase,
+                    ) * codeSize * flexDriftAmp * 0.7f
         }
         codeCameraMatrix.reset()
         codeCameraMatrix.postScale(scale, scale, 0f, activeCentreY)
