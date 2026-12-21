@@ -352,16 +352,16 @@ private data class IslandPalette(
 )
 
 /**
- * LilyBloom's Dynamic Island, rebuilt on the two-window technique: a
- * full-width draw window that touches pass straight through, and an
- * invisible touch window exactly over the island that receives its gestures.
+ * LilyBloom's Dynamic Island: one overlay window that draws the island
+ * and receives its gestures, seated exactly on the island's current
+ * bounds, plus a 1x1 probe window that only reads the display cutout and
+ * status bar insets for calibration.
  *
- * Why two windows: resizing a window mid-animation makes Android show the
- * previous frame at the new size for a beat, and the island visibly jumps.
- * Here the draw window never changes size while the island morphs; the
- * island is a view inside it whose bounds are animated, and the touch window
- * is moved to stay exactly over those bounds. The technique is adapted from
- * Arusaky's Dynamic Island for Android; see NOTICE.md for the credit.
+ * The window carries FLAG_LAYOUT_ATTACHED_IN_DECOR and lays out into the
+ * display cutout (ALWAYS on Android 11 and later, SHORT_EDGES before), so
+ * the capsule can rest whole on the camera line and still be the view
+ * that hears the tap. The morph moves and resizes this one window frame
+ * by frame; the card's outside-touch fold rides FLAG_WATCH_OUTSIDE_TOUCH.
  *
  * The capsule is AMOLED black in light and dark mode alike, resting whole
  * on the status bar's own line over the camera cutout on every window
@@ -422,14 +422,23 @@ internal class DynamicIslandEngine(
     private val windowManager: WindowManager =
         context.getSystemService(WindowManager::class.java)
 
-    // The draw window: full width, fixed height, touches pass through it.
-    private var drawRoot: FrameLayout? = null
-    private var drawAdded = false
+    // The one island window: draws the island and receives its gestures,
+    // exactly over the island's current bounds.
+    private var windowRoot: FrameLayout? = null
+    private var windowParams: WindowManager.LayoutParams? = null
+    private var windowAdded = false
 
-    // The touch window: invisible, exactly over the island's current bounds.
-    private var touchView: View? = null
-    private var touchParams: WindowManager.LayoutParams? = null
-    private var touchAdded = false
+    // The 1x1 insets probe: never touched, only reads cutout and status
+    // bar geometry for calibration.
+    private var probeView: View? = null
+    private var probeAdded = false
+
+    // The island's current screen bounds, kept even while the window is
+    // off screen so re-adding it lands in the right place at once.
+    private var islandLeft = 0
+    private var islandTop = 0
+    private var islandWidthPx = 0
+    private var islandHeightPx = 0
 
     private var islandBox: FrameLayout? = null
     private var capsuleBox: LinearLayout? = null
@@ -1128,7 +1137,7 @@ internal class DynamicIslandEngine(
         // of which can move the cutout or the status bar.
         autoGeometryCache = null
         val palette = palette(settings.expanded)
-        val wasAdded = drawAdded
+        val wasAdded = windowAdded
         if (wasAdded) removeWindows()
 
         cachedExpandedHeightPx = null
@@ -1156,20 +1165,19 @@ internal class DynamicIslandEngine(
             )
         }
         islandBox = island
-        val root = FrameLayout(context).apply {
-            addView(
-                island,
-                FrameLayout.LayoutParams(
-                    dp(capsuleSizeDp(settings).first),
-                    dp(capsuleSizeDp(settings).second),
-                    Gravity.TOP or Gravity.START,
-                ),
-            )
-        }
-        // The overlay's own insets are the second source of automatic
+        // The island itself is the window: it draws and it is touched.
+        // Its controls are not clickable, so every gesture lands here and
+        // is forwarded to the drawn controls by position.
+        island.isClickable = true
+        island.contentDescription = context.getString(R.string.dynamic_island_expand)
+        attachTouch(island)
+        attachAccessibility(island)
+        windowRoot = island
+        // The probe's insets are the second source of automatic
         // calibration: if the window reports a cutout or status bar the
         // display metrics did not, the capsule re-seats itself on them.
-        root.setOnApplyWindowInsetsListener { _, insets ->
+        val probe = View(context)
+        probe.setOnApplyWindowInsetsListener { _, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val statusBarPx = insets.getInsets(WindowInsets.Type.statusBars()).top
                 val cutout = insets.displayCutout?.boundingRects
@@ -1188,8 +1196,7 @@ internal class DynamicIslandEngine(
             }
             insets
         }
-        drawRoot = root
-        touchView = buildTouchView()
+        probeView = probe
         // Force the next refresh to repaint text, cover and glyph.
         lastTitle = ""
         lastHeaderTitle = ""
@@ -1561,9 +1568,9 @@ internal class DynamicIslandEngine(
         val capsuleTop = auto.topPx + dp(settings.calibrationOffsetYDp) +
             dp(settings.mini.offsetYDp)
         val top = if (bottom) {
-            // The draw window is anchored to the bottom for this legacy
-            // position, so the island rests at its lower edge.
-            drawWindowHeightPx(settings) - heightPx - dp(settings.calibrationOffsetYDp)
+            // The legacy bottom position rests at the screen's foot.
+            context.resources.displayMetrics.heightPixels - heightPx -
+                dp(settings.calibrationOffsetYDp)
         } else {
             // The card grows down from the capsule's own camera line,
             // settling a touch below the screen's top edge as it
@@ -1575,16 +1582,11 @@ internal class DynamicIslandEngine(
             )
         }.coerceAtLeast(0)
 
-        val params = island.layoutParams as FrameLayout.LayoutParams
-        if (params.width != widthPx || params.height != heightPx ||
-            params.leftMargin != left || params.topMargin != top
-        ) {
-            params.width = widthPx
-            params.height = heightPx
-            params.leftMargin = left
-            params.topMargin = top
-            island.layoutParams = params
-        }
+        islandLeft = left
+        islandTop = top
+        islandWidthPx = widthPx
+        islandHeightPx = heightPx
+        syncIslandWindow()
 
         // Jelly: a spring overshoot stretches the island a little past its
         // resting form, then settles. Layout stays clamped; only the
@@ -1672,9 +1674,7 @@ internal class DynamicIslandEngine(
             pivotX = widthPx / 2f
             pivotY = 0f
         }
-        syncDrawWindowHeight(settings)
-        syncTouchWindow(left, top, widthPx, heightPx, settings)
-        touchView?.contentDescription = context.getString(
+        windowRoot?.contentDescription = context.getString(
             if (expanded) R.string.dynamic_island_collapse else R.string.dynamic_island_expand,
         )
         syncAurora(settings)
@@ -1698,7 +1698,7 @@ internal class DynamicIslandEngine(
                 1f,
             )
         }.getOrDefault(1f)
-        val shouldRun = drawAdded &&
+        val shouldRun = windowAdded &&
             progress > 0.02f &&
             !shadeHidden &&
             !idleHidden &&
@@ -1812,73 +1812,72 @@ internal class DynamicIslandEngine(
     // ---- Windows ----------------------------------------------------------
 
     /**
-     * Fixed height of the draw window: tall enough for the open card at its
-     * calibrated resting place, and never changed while the island morphs.
+     * Lays the window out into the display cutout, so the capsule can
+     * rest whole on the camera line: ALWAYS on Android 11 and later,
+     * SHORT_EDGES on Android 9 and 10, nothing before that.
      */
-    private fun drawWindowHeightPx(settings: DynamicIslandSettings): Int =
-        autoGeometry().topPx +
-            dp(settings.calibrationOffsetYDp.coerceAtLeast(0f)) +
-            dp(settings.mini.offsetYDp.coerceAtLeast(0f)) +
-            dp(settings.expanded.offsetYDp.coerceAtLeast(0f)) +
-            expandedHeightPx(settings) + dp(48f)
-
-    private fun drawWindowParams(settings: DynamicIslandSettings): WindowManager.LayoutParams =
-        WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            drawWindowHeightPx(settings),
-            windowType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                // Touches pass straight through to the app underneath; the
-                // touch window over the island is the only thing touched.
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = if (settings.position == DynamicIslandPosition.BOTTOM_CENTER) {
-                Gravity.BOTTOM or Gravity.START
-            } else {
-                Gravity.TOP or Gravity.START
-            }
-            x = 0
-            y = 0
+    private fun WindowManager.LayoutParams.applyCutoutMode() {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+    }
 
-    private fun touchWindowParams(
-        settings: DynamicIslandSettings,
-    ): WindowManager.LayoutParams =
+    /**
+     * The one island window's parameters: exactly the island's current
+     * bounds on the camera line, drawing and touchable in the same view.
+     * FLAG_LAYOUT_ATTACHED_IN_DECOR seats it with the decor, the cutout
+     * mode lets it wrap the camera, and FLAG_WATCH_OUTSIDE_TOUCH folds
+     * the open card on a tap anywhere else, with no accessibility
+     * service involved.
+     */
+    private fun islandWindowParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
-            dp(capsuleSizeDp(settings).first),
-            dp(capsuleSizeDp(settings).second),
+            islandWidthPx.coerceAtLeast(1),
+            islandHeightPx.coerceAtLeast(1),
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                // A touch anywhere else folds the open card back into its
-                // pill on both host paths; the accessibility signal is
-                // only a second witness on the fallback path.
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_ATTACHED_IN_DECOR or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = islandLeft
+            y = islandTop
+            title = "LilyBloom island"
+            applyCutoutMode()
+        }
+
+    /**
+     * The 1x1 probe window: touch-through, only there so the system
+     * reports the cutout and status bar insets to its listener.
+     */
+    private fun probeWindowParams(): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            1,
+            1,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 0
             y = 0
+            title = "LilyBloom island probe"
+            applyCutoutMode()
         }
-
-    private fun syncDrawWindowHeight(settings: DynamicIslandSettings) {
-        if (!drawAdded) return
-        val root = drawRoot ?: return
-        val params = root.layoutParams as? WindowManager.LayoutParams ?: return
-        val needed = drawWindowHeightPx(settings)
-        if (params.height != needed) {
-            params.height = needed
-            runCatching { windowManager.updateViewLayout(root, params) }
-        }
-    }
 
     private fun addWindows() {
-        if (drawAdded || destroyed) return
+        if (windowAdded || destroyed) return
         // Re-check at the window itself, not only in the controller's
         // sync: the grant can be revoked, or still be propagating,
         // between that check and this add. TYPE_APPLICATION_OVERLAY
@@ -1890,20 +1889,19 @@ internal class DynamicIslandEngine(
             return
         }
         try {
-            val settings = DynamicIslandPreferences.settings.value
-            val root = drawRoot ?: run { rebuild(); drawRoot } ?: return
-            val touch = touchView ?: return
-            val drawOk = runCatching {
-                windowManager.addView(root, drawWindowParams(settings))
-            }.isSuccess
-            if (!drawOk) return
-            drawAdded = true
-            val params = touchWindowParams(settings)
-            touchParams = params
-            touchAdded = runCatching { windowManager.addView(touch, params) }.isSuccess
-            if (!touchAdded) {
-                // Without its touch window the island would be a picture the
-                // listener cannot fold; take both down rather than strand it.
+            val root = windowRoot ?: run { rebuild(); windowRoot } ?: return
+            // The probe first, so its insets can re-seat the capsule
+            // before the island is seen; a refused probe only loses
+            // that second calibration source, never the island.
+            probeView?.let { probe ->
+                probeAdded = runCatching {
+                    windowManager.addView(probe, probeWindowParams())
+                }.isSuccess
+            }
+            val params = islandWindowParams()
+            windowParams = params
+            windowAdded = runCatching { windowManager.addView(root, params) }.isSuccess
+            if (!windowAdded) {
                 removeWindows()
                 return
             }
@@ -1925,62 +1923,40 @@ internal class DynamicIslandEngine(
             progress = if (expanded) 1f else 0f
             if (!expanded) cachedExpandedHeightPx = null
         }
-        touchView?.let { if (touchAdded) runCatching { windowManager.removeView(it) } }
-        touchAdded = false
-        drawRoot?.let { if (drawAdded) runCatching { windowManager.removeView(it) } }
-        drawAdded = false
+        windowRoot?.let { if (windowAdded) runCatching { windowManager.removeView(it) } }
+        windowAdded = false
+        probeView?.let { if (probeAdded) runCatching { windowManager.removeView(it) } }
+        probeAdded = false
     }
 
     /**
-     * Moves the invisible touch window to sit exactly over the island. This
-     * runs on every animation frame; the draw window is untouched, which is
-     * what keeps the morph free of jumps.
+     * Moves and resizes the one island window to the island's current
+     * bounds. This runs on every animation frame of the morph.
      */
-    private fun syncTouchWindow(
-        left: Int,
-        top: Int,
-        widthPx: Int,
-        heightPx: Int,
-        settings: DynamicIslandSettings,
-    ) {
-        if (!touchAdded) return
-        val touch = touchView ?: return
-        val params = touchParams ?: return
-        // For the legacy bottom position the draw window is bottom-anchored,
-        // so the island's screen top is measured from the screen's foot.
-        val screenTop = if (settings.position == DynamicIslandPosition.BOTTOM_CENTER) {
-            context.resources.displayMetrics.heightPixels -
-                drawWindowHeightPx(settings) + top
-        } else {
-            top
-        }
-        if (params.x == left && params.y == screenTop &&
-            params.width == widthPx && params.height == heightPx
+    private fun syncIslandWindow() {
+        if (!windowAdded) return
+        val root = windowRoot ?: return
+        val params = windowParams ?: return
+        if (params.x == islandLeft && params.y == islandTop &&
+            params.width == islandWidthPx && params.height == islandHeightPx
         ) {
             return
         }
-        params.x = left
-        params.y = screenTop
-        params.width = widthPx
-        params.height = heightPx
-        runCatching { windowManager.updateViewLayout(touch, params) }
+        params.x = islandLeft
+        params.y = islandTop
+        params.width = islandWidthPx
+        params.height = islandHeightPx
+        runCatching { windowManager.updateViewLayout(root, params) }
     }
 
     // ---- Touch ------------------------------------------------------------
 
     /**
-     * The invisible touch window's view. It carries every gesture, forwards
-     * taps on the open card's controls by position, and offers the same
-     * actions to accessibility services, since the drawn controls sit in a
-     * touch-through window.
+     * The island window's accessibility actions: the drawn controls are
+     * not clickable, so the window itself offers expand, play or pause,
+     * previous and next to accessibility services.
      */
-    private fun buildTouchView(): View {
-        val view = View(context).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            isClickable = true
-            contentDescription = context.getString(R.string.dynamic_island_expand)
-        }
-        attachTouch(view)
+    private fun attachAccessibility(view: View) {
         view.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(
                 host: View,
@@ -2047,7 +2023,6 @@ internal class DynamicIslandEngine(
                 else -> super.performAccessibilityAction(host, action, args)
             }
         }
-        return view
     }
 
     /** Bounds of a drawn control in island coordinates, for tap forwarding. */
@@ -2071,7 +2046,7 @@ internal class DynamicIslandEngine(
     }
 
     /**
-     * Gestures, all on the touch window: a tap opens the capsule; a drag
+     * Gestures, all on the island window itself: a tap opens the capsule; a drag
      * down opens it following the finger and a drag up folds it the same
      * way; a horizontal flick changes track; a tap outside, heard through the touch
      * window's FLAG_WATCH_OUTSIDE_TOUCH on the plain overlay (no
@@ -2482,8 +2457,8 @@ internal class DynamicIslandEngine(
             removeWindows()
             return
         }
-        if (drawRoot == null) rebuild()
-        if (!drawAdded) addWindows()
+        if (windowRoot == null) rebuild()
+        if (!windowAdded) addWindows()
         song ?: return
         val positionMs = interpolatedPositionMs(player, playing)
         val durationMs = player?.duration?.takeIf { it > 0L } ?: 0L
