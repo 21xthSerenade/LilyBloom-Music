@@ -264,7 +264,7 @@ private val BEST_PART_DROP = 54.dp
 
 /** Extra breathing room below the header for the sleeve and lyrics. */
 private val SLEEVE_DROP = 8.dp
-private val LYRICS_DROP = 14.dp
+private val LYRICS_DROP = 22.dp
 /**
  * How long the sleeve takes to travel the whole way between the full player and
  * the queue's header.

@@ -32,7 +32,6 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import android.text.style.ForegroundColorSpan
-import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -41,6 +40,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -263,64 +263,33 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lyricTouchDown = false
     private var lyricScrollAnimator: ValueAnimator? = null
     private val lyricScrollReturn = Runnable { animateLyricScrollHome() }
-    // The line change itself: the last sung line painted, by ask
-    // and index, so a natural step to the next line can roll the
-    // window up into place while a seek, a track change, a fresh
-    // lookup or a browsed window never does. The roll is centred
-    // on the next line's own timestamp, not started by it: the
-    // window eases up in anticipation and settles the short rest
-    // of the way after the words swap, so the new line lands on
-    // its timestamp already near its resting row and near full
-    // strength instead of starting dim and displaced there and
-    // arriving a quarter of a second later, which is what read
-    // as late however exact the swap itself was. One frame clock
-    // drives the whole motion from the boundary time, so a frame
-    // that lands late joins the trajectory where it should
-    // already be rather than restarting it.
+    // The line change itself, ambient's own roll: the last sung
+    // line painted, by ask and index, so a natural step to the
+    // next line rolls every slot from exactly where its line was
+    // drawn in the previous frame, while a seek, a track change,
+    // a fresh lookup or a browsed window never does. The words
+    // swap on their timestamp, armed by the boundary timer
+    // below, and the roll starts from that frame, so the new
+    // line is never held back and never jumps: each row travels
+    // from its old slot's position, size and strength to its new
+    // one on the player's lyric curve, the way the lock screen
+    // hands a line over. The old anticipation lean moved the
+    // whole container up before the swap and dropped it back
+    // below rest after it, so every line jumped a slot fraction
+    // in the swap frame itself, which read as late and rough
+    // however exact the timestamp was.
     private var lastSungAskKey: String? = null
     private var lastSungIndex = -1
     private var lyricBoundaryKey: String? = null
     private var lyricBoundaryAskKey: String? = null
     private var lyricBoundaryNextIndex = -1
     private var lyricBoundaryUptimeMs = 0L
-    private var lyricBoundaryPreMs = 0L
     private val lyricBoundary = Runnable {
         lyricBoundaryKey = null
         boundaryArmedEligible = null
-        boundaryAnticipationArmed = false
         refresh()
     }
-    private val lyricAnticipation = Runnable { startLyricRoll() }
-    // The next word onset under a motion style, armed on its own
-    // timestamp the way the line boundary is. The karaoke poll
-    // alone quantises an onset to its fifty-millisecond interval,
-    // so the staging landed up to a poll after the word however
-    // exact the lyric clock was; this timer paints the onset pose
-    // when the word lands and the poll carries the release from
-    // there. One timer, re-armed per word, never a frame clock.
-    private var motionOnsetKey: String? = null
-    private var motionOnsetUptimeMs = 0L
-    private val motionWordOnset = Runnable {
-        motionOnsetKey = null
-        refresh()
-    }
-    private var lyricRollPhase = LYRIC_ROLL_NONE
-    private var lyricRollKey: String? = null
-    private var lyricRollAskKey: String? = null
-    private var lyricRollNextIndex = -1
-    private var lyricRollBoundaryUptimeMs = 0L
-    private var lyricRollPreMs = LYRIC_ROLL_PRE_MS
-    private var lyricRollPreProgress = 0f
-    private var lyricRollStartY = 0f
-    private var lyricRollStartAlpha = 1f
-    private var lyricRollPostStartAlpha = 1f
-    private var lyricRollReturnStartUptimeMs = 0L
-    private var lyricRollReturnFromY = 0f
-    private var lyricRollReturnFromAlpha = 1f
-    private var lyricRollFramePosted = false
-    private val lyricRollFrame = Choreographer.FrameCallback {
-        onLyricRollFrame()
-    }
+    private var lyricLineAnimator: ValueAnimator? = null
     // The lyric clock, ambient's shape: one anchored sample
     // extrapolated by the wall clock, the way the lock screen's
     // snapshot positionAt runs, instead of a fresh playhead
@@ -398,7 +367,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
     // early return, instead of removing and reposting them
     // twenty times a second.
     private var boundaryArmedEligible: Boolean? = null
-    private var boundaryAnticipationArmed = false
 
     // When the poll was due, so the next one is posted a fixed
     // interval after the last due time rather than after the
@@ -4268,27 +4236,25 @@ internal class FloatingLyricsEngine(appContext: Context) {
         } else {
             current
         }
-        if (naturalStep) onNaturalLyricStep(askKey, current, sung, sungAtMs)
+        if (naturalStep) {
+            val nextGapMs = lines.getOrNull(current + 1)?.value?.timeMs
+                ?.minus(sungAtMs)
+            animateLyricLineChange(nextGapMs)
+        }
     }
 
     /**
-     * Arms the next line change on its own timestamp. The
-     * karaoke poll alone quantises a change to its interval, so
-     * the boundary and the anticipation that leads into it are
-     * posted at exact uptime instants computed from the lyric
-     * clock extrapolated to now. A poll that computes the same
+     * Arms the next line change on its own timestamp, ambient's
+     * boundary wake. The karaoke poll alone quantises a change
+     * to its interval, so the swap is posted at the exact uptime
+     * instant computed from the lyric clock extrapolated to now
+     * and the roll starts from that frame, never before it and
+     * never a poll after it. A poll that computes the same
      * boundary, within a few milliseconds, for the same
-     * eligibility leaves the armed timers standing, ambient's
-     * early return; a stall, a speed change or a seek moves
-     * the boundary past that tolerance and re-arms within one
-     * poll instead of leaving a timer set seconds earlier to
-     * fire where the line no longer is. The poll stays the
-     * fallback for seeks and pauses. The
-     * anticipation only runs for the natural step it belongs
-     * to, at rest in the window; a browsed window, a seek or a
-     * fresh lookup gets the exact swap with no motion invented
-     * for it, and the first line, already standing in the
-     * resting row before its timestamp, gets no anticipation.
+     * eligibility leaves the armed timer standing, ambient's
+     * early return; a stall, a speed change or a seek moves the
+     * boundary past that tolerance and re-arms within one poll.
+     * The poll stays the fallback for seeks and pauses.
      */
     private fun scheduleLyricBoundary(
         askKey: String?,
@@ -4304,23 +4270,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         val next = lines.getOrNull(nextIndex)?.value
         if (!playing || !popupOpen || scrubbing || next == null) {
-            val paused = !playing && popupOpen && !scrubbing && next != null
             cancelLyricBoundary()
-            when {
-                // A pause mid-anticipation eases the window back
-                // to rest; anything else that ends the step, a
-                // scrub, the card going away, lands plain. A
-                // settle already under way finishes through a
-                // pause, as it should, and only a scrub or the
-                // card going away cuts it.
-                lyricRollPhase == LYRIC_ROLL_PRE && paused ->
-                    startLyricRollReturn()
-                lyricRollPhase == LYRIC_ROLL_PRE ->
-                    cancelLyricLineTransition()
-                lyricRollPhase == LYRIC_ROLL_POST &&
-                    (scrubbing || !popupOpen) ->
-                    cancelLyricLineTransition()
-            }
+            // A roll already under way finishes through a pause,
+            // as ambient's does; only a scrub or the card going
+            // away cuts it.
+            if (scrubbing || !popupOpen) cancelLyricLineTransition()
             return
         }
         val speed = playbackSpeed()
@@ -4331,58 +4285,18 @@ internal class FloatingLyricsEngine(appContext: Context) {
             // At or past the boundary in extrapolated time while
             // the painted line has not stepped yet, a rounding
             // sample or a stall the anchor has not caught. The
-            // roll frame, if one is running, refreshes until the
-            // clock crosses; otherwise the poll does,
-            // and the settle is anchored to the timestamp either
-            // way, so no timer is armed into the past here.
+            // poll crosses it within its interval and the roll
+            // is anchored to the timestamp either way, so no
+            // timer is armed into the past here.
             cancelLyricBoundary()
             return
         }
         val key = "$askKey|$nextIndex|${next.timeMs}"
-        if (lyricRollPhase == LYRIC_ROLL_PRE &&
-            (lyricRollAskKey != askKey || lyricRollKey != key || !eligible)
-        ) {
-            // The step this anticipation belonged to is gone, a
-            // seek, a skip, new words or a finger browsing away.
-            cancelLyricLineTransition()
-        }
         val boundaryUptimeMs = now + remainingMs
-        val intervalMs = if (nextIndex > current) {
-            ((next.timeMs - lines[current].value.timeMs) / speed)
-                .roundToLong()
-        } else {
-            0L
-        }
-        // Anticipation takes at most the last two fifths of the
-        // line being sung, so a fast line is not still settling
-        // from the last change when the next one starts to lean
-        // in, and never more than its full span on a slow one.
-        val preMs = when {
-            nextIndex == 0 -> 0L
-            intervalMs <= 0L -> LYRIC_ROLL_PRE_MS
-            else -> minOf(LYRIC_ROLL_PRE_MS, (intervalMs * 2L / 5L)
-                .coerceAtLeast(1L))
-        }
-        val natural = eligible && preMs > 0L &&
-            lastSungAskKey == askKey && lastSungIndex == current
-        // The same boundary already armed, for the same
-        // eligibility, with its anticipation posted or already
-        // running: leave both timers standing. The clock's
-        // slew moves the computed boundary a millisecond or
-        // two between polls, and removing and reposting the
-        // timers for that, twenty times a second, churned the
-        // handler queue the boundary itself has to land in.
-        // The anticipation clause matters: on the first poll
-        // of a line the sung index has not been recorded yet,
-        // so no anticipation was armed then, and the next poll
-        // must still be free to arm it.
         if (key == lyricBoundaryKey &&
             eligible == boundaryArmedEligible &&
             abs(boundaryUptimeMs - lyricBoundaryUptimeMs) <=
-            LYRIC_BOUNDARY_REARM_TOLERANCE_MS &&
-            (!natural || boundaryAnticipationArmed ||
-                (lyricRollPhase == LYRIC_ROLL_PRE &&
-                    lyricRollKey == key))
+            LYRIC_BOUNDARY_REARM_TOLERANCE_MS
         ) {
             return
         }
@@ -4390,35 +4304,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
         lyricBoundaryAskKey = askKey
         lyricBoundaryNextIndex = nextIndex
         lyricBoundaryUptimeMs = boundaryUptimeMs
-        lyricBoundaryPreMs = preMs
-        if (lyricRollPhase == LYRIC_ROLL_PRE && lyricRollKey == key) {
-            if (abs(boundaryUptimeMs - lyricRollBoundaryUptimeMs) > 2L) {
-                lyricRollBoundaryUptimeMs = boundaryUptimeMs
-            }
-            if (remainingMs > lyricRollPreMs + LYRIC_ROLL_RETURN_LEAD_MS) {
-                // The boundary has moved well away again, a
-                // stall or a seek back inside the same line. The
-                // window eases home and anticipates afresh when
-                // the timestamp is truly near.
-                startLyricRollReturn()
-            }
-        }
         handler.removeCallbacks(lyricBoundary)
-        handler.removeCallbacks(lyricAnticipation)
         handler.postAtTime(lyricBoundary, boundaryUptimeMs)
         boundaryArmedEligible = eligible
-        boundaryAnticipationArmed = false
-        if (natural &&
-            !(lyricRollPhase == LYRIC_ROLL_PRE && lyricRollKey == key)
-        ) {
-            val anticipationAtMs = boundaryUptimeMs - preMs
-            if (anticipationAtMs <= now) {
-                handler.post(lyricAnticipation)
-            } else {
-                handler.postAtTime(lyricAnticipation, anticipationAtMs)
-            }
-            boundaryAnticipationArmed = true
-        }
     }
 
     /**
@@ -4508,304 +4396,241 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     private fun cancelLyricBoundary() {
         handler.removeCallbacks(lyricBoundary)
-        handler.removeCallbacks(lyricAnticipation)
         lyricBoundaryKey = null
         lyricBoundaryAskKey = null
         lyricBoundaryNextIndex = -1
         lyricBoundaryUptimeMs = 0L
-        lyricBoundaryPreMs = 0L
         boundaryArmedEligible = null
-        boundaryAnticipationArmed = false
     }
 
     /**
-     * Begins the anticipation: from wherever the window stands,
-     * at rest or still settling from a fast previous line, it
-     * eases up toward the boundary with a cubic ease in, slow
-     * off the mark and gathering pace, while the sung line
-     * yields a little of its strength. The span is whatever is
-     * truly left before the timestamp, scaled down on a short
-     * line or a late discovery, so the motion always starts
-     * from rest and always lands on the boundary rather than
-     * jumping to where a fixed duration says it should be.
+     * The line change as one continuous roll, ambient's own,
+     * precise rather than approximate. Each slot starts exactly
+     * where its line was drawn in the previous frame: the slot
+     * above the sung row starts at the sung row's own position,
+     * the sung row starts where the incoming line sat below it,
+     * and so on up the window, measured from the laid-out row
+     * geometry rather than a guessed shift. Scale and alpha
+     * start from the size and strength the line already had in
+     * its old slot, so the incoming line grows from context size
+     * to sung size instead of swapping sizes in one frame, and
+     * the outgoing line shrinks back the same way. The entering
+     * line at the foot starts one pitch below its slot,
+     * transparent. The conversion row rides with the sung row.
+     *
+     * All of it rides the player's own lyric curve
+     * (CubicBezier 0.41, 0, 0.12, 0.99 over a 400ms settle),
+     * the same curve and span ambient uses, and rows fan out
+     * from the sung row by a short stagger. A short gap to the
+     * next line shortens the settle, so fast lines never trail
+     * into their successor; and a step that lands mid-roll
+     * captures the rows where they actually are, translation,
+     * scale and alpha, and rolls on from there with no snap
+     * back. Layout never moves, only transforms, and the
+     * resting rows are exactly as they were once it lands. The
+     * new line is already painted at its own timestamp; the
+     * roll starts from that frame and never holds the words
+     * back, so the onset is exact and the motion after it is
+     * continuous.
      */
-    private fun startLyricRoll() {
-        if (destroyed || !popupOpen || popupClosing || !playing ||
-            scrubbing || lyricScrollOffsetLines != 0f || lyricTouchDown
-        ) {
-            return
-        }
-        val key = lyricBoundaryKey ?: return
-        if (lyricRollPhase == LYRIC_ROLL_PRE && lyricRollKey == key) return
-        if (lyricBoundaryNextIndex <= 0) return
+    private fun animateLyricLineChange(nextGapMs: Long?) {
         val container = lyricContainer ?: return
-        val remainingMs = lyricBoundaryUptimeMs - SystemClock.uptimeMillis()
-        if (remainingMs <= 0L) return
-        lyricRollPhase = LYRIC_ROLL_PRE
-        lyricRollKey = key
-        lyricRollAskKey = lyricBoundaryAskKey
-        lyricRollNextIndex = lyricBoundaryNextIndex
-        lyricRollBoundaryUptimeMs = lyricBoundaryUptimeMs
-        lyricRollPreMs = minOf(lyricBoundaryPreMs, remainingMs)
-            .coerceAtLeast(1L)
-        lyricRollPreProgress = 0f
-        lyricRollStartY = container.translationY
-        lyricRollStartAlpha = (lyricView?.alpha ?: 1f)
-            .coerceIn(LYRIC_ROLL_MIN_ALPHA, 1f)
-        postLyricRollFrame()
-    }
-
-    /**
-     * The words have swapped on their timestamp. The settle is
-     * applied in this same frame from the boundary clock: the
-     * window stands only the short post span below its resting
-     * rows, the new line near full strength, easing out to rest
-     * with the pace the anticipation arrived with, so the
-     * velocity carries through the swap instead of starting
-     * from a standstill at full pace the way a roll begun on
-     * the timestamp does. A step discovered late, the first
-     * line or a boundary the poll reached first, settles from
-     * where the timestamp says it already is, and one reached
-     * after the settle would have ended lands at rest.
-     */
-    private fun onNaturalLyricStep(
-        askKey: String?,
-        current: Int,
-        sung: LyricLine,
-        sungAtMs: Long,
-    ) {
-        val now = SystemClock.uptimeMillis()
-        if (lyricRollAskKey == askKey && lyricRollNextIndex == current &&
-            (lyricRollPhase == LYRIC_ROLL_PRE ||
-                lyricRollPhase == LYRIC_ROLL_POST)
-        ) {
-            if (lyricRollPhase == LYRIC_ROLL_PRE) {
-                lyricRollPhase = LYRIC_ROLL_POST
-                lyricRollPostStartAlpha = (lyricView?.alpha
-                    ?: LYRIC_ROLL_MIN_ALPHA)
-                    .coerceIn(LYRIC_ROLL_MIN_ALPHA, 1f)
-                // A swap the clock made ahead of the
-                // estimate settles from now, not from a boundary
-                // still in the future.
-                if (lyricRollBoundaryUptimeMs > now) {
-                    lyricRollBoundaryUptimeMs = now
-                }
-            }
-            applyLyricRollPost(now)
-            postLyricRollFrame()
-            return
+        val sung = lyricView ?: return
+        val slots = mutableListOf<View>()
+        for (view in previousLyricViews) {
+            if (view.visibility == View.VISIBLE) slots += view
         }
-        val elapsedMs = ((sungAtMs - sung.timeMs) / playbackSpeed())
-            .roundToLong()
-        if (elapsedMs < 0L || elapsedMs >= LYRIC_ROLL_POST_MS) {
-            // Land at rest without touching the next boundary,
-            // which this same refresh has just armed.
-            lyricRollPhase = LYRIC_ROLL_NONE
-            lyricRollKey = null
-            restLyricWindow()
-            return
+        val centre = slots.size
+        slots += sung
+        for (view in nextLyricViews) {
+            if (view.visibility == View.VISIBLE) slots += view
         }
-        lyricRollPhase = LYRIC_ROLL_POST
-        lyricRollKey = "$askKey|$current|${sung.timeMs}"
-        lyricRollAskKey = askKey
-        lyricRollNextIndex = current
-        lyricRollBoundaryUptimeMs = now - elapsedMs
-        lyricRollPostStartAlpha = (lyricView?.alpha ?: 1f)
-            .coerceIn(LYRIC_ROLL_MIN_ALPHA, 1f)
-        applyLyricRollPost(now)
-        postLyricRollFrame()
-    }
+        if (slots.isEmpty()) return
+        val sub = subLyricView?.takeIf { it.visibility == View.VISIBLE }
 
-    /**
-     * One frame of the roll, read off the boundary clock. In
-     * anticipation the progress never runs backwards: a
-     * boundary pushed later by a stall holds the window where
-     * it leaned to until the timestamp catches up, instead of
-     * sinking back and leaning in twice. At the boundary the
-     * refresh swaps the words and the settle takes over in the
-     * same frame; while the card folds the trajectory simply
-     * runs out by the clock, touching nothing else, and the
-     * first refresh after the fold paints wherever the song is.
-     */
-    private fun onLyricRollFrame() {
-        lyricRollFramePosted = false
-        if (destroyed || lyricRollPhase == LYRIC_ROLL_NONE) return
-        if (lyricContainer == null) {
-            lyricRollPhase = LYRIC_ROLL_NONE
-            return
-        }
-        val now = SystemClock.uptimeMillis()
-        when (lyricRollPhase) {
-            LYRIC_ROLL_PRE -> {
-                val remainingMs = lyricRollBoundaryUptimeMs - now
-                if (remainingMs > 0L) {
-                    applyLyricRollPre(remainingMs)
-                } else if (popupOpen && !popupClosing) {
-                    refresh()
-                    when (lyricRollPhase) {
-                        LYRIC_ROLL_POST -> applyLyricRollPost(now)
-                        LYRIC_ROLL_PRE -> {
-                            val pushedMs = lyricRollBoundaryUptimeMs - now
-                            if (pushedMs > 0L) {
-                                applyLyricRollPre(pushedMs)
-                            } else if (now - lyricRollBoundaryUptimeMs >
-                                LYRIC_ROLL_SWAP_WAIT_MS
-                            ) {
-                                startLyricRollReturn()
-                            } else {
-                                // The clock has not crossed
-                                // yet. Hold the lean and ask again
-                                // next frame rather than swapping
-                                // the words ahead of the song.
-                                lyricRollPreProgress = 1f
-                                applyLyricRollPre(0L)
-                            }
-                        }
-                        LYRIC_ROLL_RETURN -> applyLyricRollReturn(now)
-                    }
-                } else if (popupClosing) {
-                    lyricRollPhase = LYRIC_ROLL_POST
-                    lyricRollPostStartAlpha = (lyricView?.alpha
-                        ?: LYRIC_ROLL_MIN_ALPHA)
-                        .coerceIn(LYRIC_ROLL_MIN_ALPHA, 1f)
-                    applyLyricRollPost(now)
-                } else {
-                    cancelLyricLineTransition()
-                    return
-                }
-            }
-            LYRIC_ROLL_POST -> applyLyricRollPost(now)
-            LYRIC_ROLL_RETURN -> applyLyricRollReturn(now)
-        }
-        postLyricRollFrame()
-    }
-
-    private fun applyLyricRollPre(remainingMs: Long) {
-        val container = lyricContainer ?: return
-        val computed = (1f - remainingMs.toFloat() /
-            lyricRollPreMs.toFloat()).coerceIn(0f, 1f)
-        if (computed > lyricRollPreProgress) {
-            lyricRollPreProgress = computed
-        }
-        val eased = easeInCubic(lyricRollPreProgress)
-        // The lean is scaled with the span it runs over, so the
-        // pace at the boundary is the same however short the
-        // anticipation was, and matches the settle that follows.
-        val lean = lyricRollShiftPx() * LYRIC_ROLL_PRE_FRACTION *
-            (lyricRollPreMs.toFloat() / LYRIC_ROLL_PRE_MS.toFloat())
-        container.translationY = lyricRollStartY +
-            (-lean - lyricRollStartY) * eased
-        val alpha = lyricRollStartAlpha +
-            (LYRIC_ROLL_MIN_ALPHA - lyricRollStartAlpha) * eased
-        lyricView?.alpha = alpha
-        subLyricView?.alpha = alpha
-    }
-
-    private fun applyLyricRollPost(nowUptimeMs: Long) {
-        val container = lyricContainer ?: return
-        val elapsedMs = nowUptimeMs - lyricRollBoundaryUptimeMs
-        if (elapsedMs >= LYRIC_ROLL_POST_MS) {
-            lyricRollPhase = LYRIC_ROLL_NONE
-            lyricRollKey = null
-            restLyricWindow()
-            return
-        }
-        val progress = (elapsedMs.coerceAtLeast(0L).toFloat() /
-            LYRIC_ROLL_POST_MS.toFloat()).coerceIn(0f, 1f)
-        val eased = easeOutCubic(progress)
-        container.translationY = lyricRollShiftPx() *
-            LYRIC_ROLL_POST_FRACTION * (1f - eased)
-        val alpha = lyricRollPostStartAlpha +
-            (1f - lyricRollPostStartAlpha) * eased
-        lyricView?.alpha = alpha
-        subLyricView?.alpha = alpha
-    }
-
-    /** Eases an anticipation that will not land back to rest. */
-    private fun startLyricRollReturn() {
-        if (lyricRollPhase == LYRIC_ROLL_NONE ||
-            lyricRollPhase == LYRIC_ROLL_RETURN
-        ) {
-            return
-        }
-        lyricRollPhase = LYRIC_ROLL_RETURN
-        lyricRollReturnStartUptimeMs = SystemClock.uptimeMillis()
-        lyricRollReturnFromY = lyricContainer?.translationY ?: 0f
-        lyricRollReturnFromAlpha = (lyricView?.alpha ?: 1f)
-            .coerceIn(LYRIC_ROLL_MIN_ALPHA, 1f)
-        postLyricRollFrame()
-    }
-
-    private fun applyLyricRollReturn(nowUptimeMs: Long) {
-        val container = lyricContainer ?: return
-        val elapsedMs = nowUptimeMs - lyricRollReturnStartUptimeMs
-        if (elapsedMs >= LYRIC_ROLL_RETURN_MS) {
-            lyricRollPhase = LYRIC_ROLL_NONE
-            lyricRollKey = null
-            restLyricWindow()
-            return
-        }
-        val progress = (elapsedMs.coerceAtLeast(0L).toFloat() /
-            LYRIC_ROLL_RETURN_MS.toFloat()).coerceIn(0f, 1f)
-        val eased = easeInOutCubic(progress)
-        container.translationY = lyricRollReturnFromY * (1f - eased)
-        val alpha = lyricRollReturnFromAlpha +
-            (1f - lyricRollReturnFromAlpha) * eased
-        lyricView?.alpha = alpha
-        subLyricView?.alpha = alpha
-    }
-
-    private fun postLyricRollFrame() {
-        if (lyricRollPhase == LYRIC_ROLL_NONE || lyricRollFramePosted) {
-            return
-        }
-        lyricRollFramePosted = true
-        Choreographer.getInstance().postFrameCallback(lyricRollFrame)
-    }
-
-    private fun restLyricWindow() {
-        lyricContainer?.translationY = 0f
-        lyricView?.alpha = 1f
-        subLyricView?.alpha = 1f
-    }
-
-    /** The whole travel of one line change, as it always was. */
-    private fun lyricRollShiftPx(): Float =
-        dp(lyricRowHeightDp() * 0.7f).toFloat()
-
-    private fun easeInCubic(t: Float): Float = t * t * t
-
-    private fun easeOutCubic(t: Float): Float {
-        val rest = 1f - t
-        return 1f - rest * rest * rest
-    }
-
-    private fun easeInOutCubic(t: Float): Float =
-        if (t < 0.5f) {
-            4f * t * t * t
+        // Each slot's text centre, from the real layout when it
+        // has run, from the row heights when it has not.
+        val laidOut = slots.all { it.height > 0 }
+        val centres = if (laidOut) {
+            slots.map { it.top + it.height / 2f }
         } else {
-            val rest = -2f * t + 2f
-            1f - rest * rest * rest / 2f
+            var top = 0f
+            slots.map { view ->
+                val height = view.layoutParams?.height
+                    ?.takeIf { it > 0 }?.toFloat()
+                    ?: dp(lyricRowHeightDp()).toFloat()
+                (top + height / 2f).also { top += height }
+            }
         }
+
+        // Where every row actually is right now, captured before
+        // the previous roll is stopped, so stopping it does not
+        // snap the rows to rest on the way into the next roll.
+        val prevTranslation = slots.map { it.translationY }
+        val prevScale = slots.map { it.scaleX }
+        val prevAlpha = slots.map { it.alpha }
+        lyricLineAnimator?.let { previous ->
+            previous.removeAllUpdateListeners()
+            previous.removeAllListeners()
+            previous.cancel()
+        }
+        lyricLineAnimator = null
+        container.translationY = 0f
+
+        fun colourAlpha(slot: Int): Float =
+            when (abs(slot - centre)) {
+                0 -> 1f
+                1 -> 0.75f
+                else -> 0.55f
+            }
+        fun textSizeOf(view: View): Float =
+            (view as? TextView)?.textSize?.takeIf { it > 0f } ?: 1f
+
+        val count = slots.size
+        val startY = FloatArray(count)
+        val startScale = FloatArray(count)
+        val startAlpha = FloatArray(count)
+        val delays = LongArray(count)
+        for (slot in 0 until count) {
+            // The line now in this slot sat one slot below it a
+            // frame ago; the foot slot's line is entering.
+            val source = slot + 1
+            if (source < count) {
+                startY[slot] = centres[source] +
+                    prevTranslation[source] - centres[slot]
+                startScale[slot] = (
+                    textSizeOf(slots[source]) * prevScale[source] /
+                        textSizeOf(slots[slot])
+                    ).coerceIn(0.55f, 1.55f)
+                startAlpha[slot] = (
+                    colourAlpha(source) * prevAlpha[source] /
+                        colourAlpha(slot)
+                    ).coerceIn(0f, 1f)
+            } else {
+                val pitch = if (count > 1) {
+                    centres[count - 1] - centres[count - 2]
+                } else {
+                    (slots[slot].height.takeIf { it > 0 }
+                        ?: dp(activeRowHeightDp())) * 0.55f
+                }
+                startY[slot] = pitch + prevTranslation[slot]
+                startScale[slot] = 1f
+                startAlpha[slot] = 0f
+            }
+            delays[slot] = abs(slot - centre) * LYRIC_FAN_STEP_MS
+            val view = slots[slot]
+            view.pivotX = view.width / 2f
+            view.pivotY = view.height / 2f
+            view.translationY = startY[slot]
+            view.scaleX = startScale[slot]
+            view.scaleY = startScale[slot]
+            view.alpha = startAlpha[slot]
+        }
+        // The conversion row rides with the sung row it belongs
+        // to, same travel, same strength.
+        sub?.apply {
+            pivotX = width / 2f
+            pivotY = height / 2f
+            translationY = startY[centre]
+            scaleX = startScale[centre]
+            scaleY = startScale[centre]
+            alpha = startAlpha[centre]
+        }
+
+        val settleMs = if (nextGapMs == null) {
+            LYRIC_LINE_CHANGE_MS
+        } else {
+            (nextGapMs * 0.45f).toLong().coerceIn(
+                LYRIC_LINE_CHANGE_MIN_MS,
+                LYRIC_LINE_CHANGE_MS,
+            )
+        }
+        val totalMs = settleMs + (delays.maxOrNull() ?: 0L)
+        // The player's lyric curve, ambient's curve, so the
+        // handover reads as the same movement on both screens.
+        val easing = PathInterpolator(0.41f, 0f, 0.12f, 0.99f)
+        lyricLineAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = totalMs
+            interpolator = LinearInterpolator()
+            addUpdateListener { animator ->
+                val elapsedMs = animator.currentPlayTime.toFloat()
+                for (slot in 0 until count) {
+                    val local = (
+                        (elapsedMs - delays[slot]) / settleMs
+                        ).coerceIn(0f, 1f)
+                    val fraction = easing.getInterpolation(local)
+                    val view = slots[slot]
+                    view.translationY = startY[slot] * (1f - fraction)
+                    val scale = startScale[slot] +
+                        (1f - startScale[slot]) * fraction
+                    view.scaleX = scale
+                    view.scaleY = scale
+                    view.alpha = startAlpha[slot] +
+                        (1f - startAlpha[slot]) * fraction
+                }
+                sub?.let { view ->
+                    val local = (elapsedMs / settleMs).coerceIn(0f, 1f)
+                    val fraction = easing.getInterpolation(local)
+                    view.translationY = startY[centre] * (1f - fraction)
+                    val scale = startScale[centre] +
+                        (1f - startScale[centre]) * fraction
+                    view.scaleX = scale
+                    view.scaleY = scale
+                    view.alpha = startAlpha[centre] +
+                        (1f - startAlpha[centre]) * fraction
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    resetLyricSlotTransforms()
+                    if (lyricLineAnimator === animation) {
+                        lyricLineAnimator = null
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    /** Every lyric slot back at rest: no offset, scale or fade. */
+    private fun resetLyricSlotTransforms() {
+        lyricContainer?.translationY = 0f
+        for (view in previousLyricViews) view.resetSlotTransform()
+        lyricView?.resetSlotTransform()
+        subLyricView?.resetSlotTransform()
+        for (view in nextLyricViews) view.resetSlotTransform()
+    }
+
+    private fun View.resetSlotTransform() {
+        translationY = 0f
+        scaleX = 1f
+        scaleY = 1f
+        // Context rows below API 31 carry their standing alpha
+        // in place of the blur; rest is that alpha, not full.
+        alpha = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            (this in previousLyricViews || this in nextLyricViews)
+        ) {
+            0.55f
+        } else {
+            1f
+        }
+    }
 
     /**
      * Stops a line roll and its timers and leaves the window at
-     * rest. Layout never moves in any of this, only translation
-     * and alpha, and the resting rows, the font sizes and the
-     * manual scroll are exactly as they were once it lands.
+     * rest. Layout never moves in any of this, only transforms,
+     * and the resting rows, the font sizes and the manual
+     * scroll are exactly as they were once it lands.
      */
     private fun cancelLyricLineTransition() {
         cancelLyricBoundary()
-        lyricRollPhase = LYRIC_ROLL_NONE
-        lyricRollKey = null
-        lyricRollAskKey = null
-        lyricRollNextIndex = -1
-        lyricRollPreProgress = 0f
-        if (lyricRollFramePosted) {
-            Choreographer.getInstance().removeFrameCallback(lyricRollFrame)
-            lyricRollFramePosted = false
+        lyricLineAnimator?.let { animator ->
+            animator.removeAllUpdateListeners()
+            animator.removeAllListeners()
+            animator.cancel()
         }
-        restLyricWindow()
+        lyricLineAnimator = null
+        resetLyricSlotTransforms()
     }
 
     /**
@@ -5217,26 +5042,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // before the armed timers are worth reposting, the
         // lock screen's own boundary lead.
         private const val LYRIC_BOUNDARY_REARM_TOLERANCE_MS = 8L
-        // The roll centred on a line timestamp: anticipation
-        // before it, settle after it. The travel is split in
-        // the same ratio as the spans, so the cubic ease in
-        // arrives at the swap with exactly the pace the cubic
-        // ease out leaves with and the velocity carries through
-        // the change instead of jumping. The sung line never
-        // drops below the floor alpha, where the old roll
-        // started it at 0.4 on the timestamp itself.
-        private const val LYRIC_ROLL_NONE = 0
-        private const val LYRIC_ROLL_PRE = 1
-        private const val LYRIC_ROLL_POST = 2
-        private const val LYRIC_ROLL_RETURN = 3
-        private const val LYRIC_ROLL_PRE_MS = 240L
-        private const val LYRIC_ROLL_POST_MS = 180L
-        private const val LYRIC_ROLL_RETURN_MS = 180L
-        private const val LYRIC_ROLL_PRE_FRACTION = 0.5714286f
-        private const val LYRIC_ROLL_POST_FRACTION = 0.4285714f
-        private const val LYRIC_ROLL_MIN_ALPHA = 0.86f
-        private const val LYRIC_ROLL_RETURN_LEAD_MS = 250L
-        private const val LYRIC_ROLL_SWAP_WAIT_MS = 400L
+        // The line roll, ambient's spans: a 400ms settle on the
+        // player's lyric curve, shortened on a fast line so it
+        // never trails into the next change, rows fanning out
+        // from the sung row by this stagger.
+        private const val LYRIC_LINE_CHANGE_MS = 400L
+        private const val LYRIC_LINE_CHANGE_MIN_MS = 240L
+        private const val LYRIC_FAN_STEP_MS = 16L
         private const val LYRIC_SCROLL_IDLE_MS = 2_500L
         private const val POPUP_POLL_MS = 250L
         private const val IDLE_POLL_MS = 600L
