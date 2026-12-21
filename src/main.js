@@ -417,3 +417,5 @@ async function loadRelease() {
   }
 }
 loadRelease();
+
+document.querySelectorAll('[data-sound-toggle]').forEach((button)=>{button.addEventListener('click',()=>{const video=button.parentElement.querySelector('video');if(!video)return;video.muted=!video.muted;button.textContent=video.muted?'Sound off':'Sound on';button.setAttribute('aria-label',video.muted?'Turn sound on':'Turn sound off');if(!video.muted)video.play().catch(()=>{});});});
