@@ -18,11 +18,12 @@ npm run build
 npm run preview
 ```
 
-## Netlify
+## Vercel
 
+- Framework preset: Vite
 - Build command: `npm run build`
-- Publish directory: `dist`
-- `netlify.toml` is already configured.
+- Output directory: `dist`
+- `vercel.json` is already configured.
 
 ## Ventora showcase asset replacement
 
@@ -57,4 +58,4 @@ The page reads the latest public release from `21xthSerenade/LilyBloom-Music` th
 
 ## Move to the main repository
 
-When the landing page and final Ventora assets are approved, move this project into `landing/` in `21xthSerenade/LilyBloom-Music`, point Netlify at that folder, verify the production deploy, then archive this staging repository so there is only one source of truth.
+When the landing page and final Ventora assets are approved, move this project into `landing/` in `21xthSerenade/LilyBloom-Music`, point Vercel at that folder, verify the production deploy, then archive this staging repository so there is only one source of truth.
