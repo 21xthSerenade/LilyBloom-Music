@@ -11,6 +11,26 @@
     <!-- Saving a track to Music outlives the screen it was asked from. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+      The ambient lock-screen player appearing by itself while music
+      plays on a locked phone rides on a full-screen intent on its
+      own silent, high-importance notification, separate from the
+      ongoing playback card. From Android 14 this is no longer
+      granted at install outside calling and alarm apps: the listener
+      allows it per app on the system screen Settings routes to, and
+      refusing it only costs the automatic appearance — the widget
+      button still opens ambient. See AmbientFullScreen.
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Dynamic Island on a phone with a built-in island system (or when
+         the listener forces the System host in Settings): the island runs
+         in a plain application overlay and needs only this permission,
+         asked for from the island's Settings section. Everywhere else it
+         uses the accessibility overlay below and never asks for this.
+         Floating lyrics runs in the same kind of overlay and shares the
+         permission, asked for once from its own guide; refusing it costs
+         only the bubble, nothing else in the app waits on it. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->
@@ -45,6 +65,14 @@
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!--
+      Identify song in Search listens inside the app. Asked for only from
+      that popup, and refusing it leaves every other part of the app
+      exactly as usable; nothing else reads the microphone.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <!-- Reading local audio files across the device -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
@@ -71,6 +99,22 @@
     <!-- Android Auto's car-connection provider: whether the phone is in a car. See PlaybackService.inCar. -->
     <queries>
         <provider android:authorities="androidx.car.app.connection" />
+        <!-- Identify song listens in-app first; only its last-resort
+             Google hum search fallback leaves the app, and without these
+             Android 11+ package visibility hides it from the resolver.
+             The recognition service query is for the in-app listener. -->
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <intent>
+            <action android:name="android.speech.action.WEB_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application
@@ -88,6 +132,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LilyBloomMusic"
         tools:targetApi="34">
+
+        <!-- ML Kit subject segmentation model, downloaded by Play services
+             after install so the song poster's photo cut-out works on first
+             use. The model runs on device; photos never leave the phone. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
 
         <!--
           Lets a release build be sampled with simpleperf or Perfetto from adb,
@@ -664,7 +715,7 @@
         </provider>
 
         <!--
-          Home-screen widgets. Two providers so the picker lists a 2×2 and a 4×2,
+          Home-screen widgets. Three providers so the picker lists a 2×2, a 4×2 and a 4×4,
           both of which are the same widget resized — see MediaWidget.
 
           Not exported, which is correct for a widget provider despite the
@@ -697,6 +748,75 @@
                 android:resource="@xml/widget_media_wide" />
         </receiver>
 
+        <!--
+          The 4×4 entry: the same widget at the size that takes the large
+          vinyl layout. The label is written out for now; extract it to a
+          string resource with the description in widget_media_large.xml.
+        -->
+        <receiver
+            android:name=".widget.MediaWidgetLarge"
+            android:exported="false"
+            android:label="@string/widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_large" />
+        </receiver>
+
+        <!--
+          The ambient lock-screen player, opened from a widget's ambient
+          button, or by itself through its own notification's
+          full-screen intent while music plays on a locked phone —
+          never the ongoing media card. Shown over the lock screen
+          and waking the panel, kept out of recents, and not
+          exported: this app's own PendingIntents are the only doors.
+          The full configChanges set keeps a uiMode flip, a fold, a
+          density or font-scale change from recreating the screen
+          and dropping the listener back to the lock screen.
+          Keeping the screen on while playing is a window flag, and
+          the notification icons at its foot ride on the optional
+          notification access the island already offers.
+          The empty task affinity is load-bearing: ambient gets a
+          task of its own instead of stacking on the app's task, so
+          closing it (double tap back to the keyguard, or unlocking)
+          removes only ambient and reveals whatever was in front
+          before the phone locked, instead of throwing the listener
+          at the app's home screen.
+          See AmbientActivity and AmbientFullScreen.
+        -->
+        <activity
+            android:name=".lockscreen.AmbientActivity"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|locale|layoutDirection|touchscreen|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/always_on"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:turnScreenOn="true" />
+
+        <!--
+          The widget setup screen, shown by the launcher at placement and
+          on reconfigure where the host supports it. Exported because the
+          launcher launches it; it only ever reads the widget id it was
+          handed and writes that instance's choices.
+          See MediaWidgetConfigActivity.
+        -->
+        <activity
+            android:name=".widget.MediaWidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/appearance"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- The 4×1 capsule. Its own provider and layout; see MediaWidgetPill. -->
         <receiver
             android:name=".widget.MediaWidgetPill"
@@ -721,6 +841,15 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Play Protect trial (final24): the Dynamic Island accessibility
+             service and notification listener declarations are removed so
+             sideload installs are not hard-blocked by enhanced fraud
+             protection. Their code stays in the repo; see
+             play-protect-services-ledger.md at the workspace root for
+             what each service did and the restore path (revert the
+             removal commit). The island runs on the plain system
+             overlay and ambient on the full-screen intent meanwhile. -->
 
         <!-- The transport buttons. Reached only by this app's own PendingIntents. -->
         <receiver

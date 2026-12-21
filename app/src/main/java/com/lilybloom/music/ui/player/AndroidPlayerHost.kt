@@ -8,12 +8,14 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.canvas.CanvasRepository
@@ -34,7 +36,10 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.menuBackdropFrost
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.globalFontFamily
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +66,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     private val main = Handler(Looper.getMainLooper())
 
     override val autoMixVisualState get() = AutoMixVisualFeed.state
+
+    @Composable
+    override fun rememberLyricsFontFamily(): FontFamily? {
+        // Follow the shared selection live: a font imported or picked in
+        // Settings, the island or a studio lands here without a restart.
+        val choice by ImportedFonts.selectedChoice.collectAsStateWithLifecycle()
+        val path by ImportedFonts.selectedPath.collectAsStateWithLifecycle()
+        return remember(choice, path) { ImportedFonts.globalFontFamily(app) }
+    }
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
 
@@ -97,6 +111,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val playerTheme get() = AppSettings.playerTheme
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
+        override val lyricMotionStyle get() = AppSettings.lyricMotionStyle
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val streamCeilingOverride get() = AppSettings.streamCeilingOverride
@@ -105,6 +120,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val prioritizeSpotifyCanvas get() = AppSettings.effectivePrioritizeSpotifyCanvas
         override val reduceAnimation get() = AppSettings.reduceAnimation
         override val reduceDynamicBlur get() = AppSettings.reduceDynamicBlur
+        override val liquidGlass get() = AppSettings.liquidGlass
         override val disableBlendEffects get() = AppSettings.disableBlendEffects
         override val showNerdStats get() = AppSettings.showNerdStats
         override val showBestPart get() = AppSettings.showBestPart
@@ -127,6 +143,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setLyricMotionStyle(
+            value: com.lilybloom.music.data.lyrics.LyricMotionStyle,
+        ) = AppSettings.setLyricMotionStyle(value)
         override val karaokeFeature get() = AppSettings.karaokeFeature
         override val karaokeEnabled get() = AppSettings.karaokeEnabled
         override val karaokeMix get() = AppSettings.karaokeMix
@@ -275,6 +294,21 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             onDismiss = onDismiss,
             isPlaying = isPlaying,
         )
+
+    // The player's floating surfaces wear the app's base liquid glass —
+    // the same Modifier.lightweightLiquidGlass the poster and lyric-video
+    // studios' pill bars wear, reading the Appearance switch through
+    // LocalLiquidGlassEnabled. No player-only material.
+    @Composable
+    override fun Modifier.liquidGlassSurface(
+        shape: CornerBasedShape,
+        fallbackColor: Color,
+        glassAlpha: Float,
+    ): Modifier = lightweightLiquidGlass(
+        shape = shape,
+        fallbackColor = fallbackColor,
+        glassAlpha = glassAlpha,
+    )
 
     // The ⋯ menu's own material: a still of the player, blurred under each
     // panel exactly as [menuBackdropFrost] blurs it under the menu. Below

@@ -517,7 +517,14 @@ object StreamResolver {
         playRefusedUpload: Boolean = false,
     ): Stream? {
         val skip = mutableSetOf<String>()
-        repeat(INNERTUBEX_ATTEMPTS) { attempt ->
+        // One extra ask, spent only when a probe is refused at the
+        // connection and arming the IPv4 fallback is what changed — see
+        // [Http.noteConnectionRefused]. Bounded by construction: the flag
+        // is spent once, and arming itself is once per window.
+        var ipv4RetrySpent = false
+        var attempt = 0
+        while (attempt < INNERTUBEX_ATTEMPTS) {
+            attempt++
             val found = try {
                 InnerTubeXResolver.extract(videoId, maxKbps, skip, requireM4a, uploaded, premiumAudio())
             } catch (e: CancellationException) {
@@ -533,13 +540,26 @@ object StreamResolver {
             }
             TrackLog.w(TAG, "InnerTubeX ${found.profileId} minted an unusable URL for $videoId: $verdict")
 
+            if (verdict == Probe.CONNECTION_REFUSED && !ipv4RetrySpent && Http.noteConnectionRefused()) {
+                // The connection was refused, not the client: benching this
+                // profile would punish it for the network's broken IPv6
+                // route. Arm IPv4 and ask again — a fresh mint, since the
+                // URL has to be issued over the family it will be fetched
+                // over. If that ask is refused too, it falls through to the
+                // ordinary verdict handling and the error stays honest.
+                ipv4RetrySpent = true
+                attempt--
+                TrackLog.w(TAG, "stream connection refused for $videoId; retrying resolve over IPv4")
+                continue
+            }
+
             if (playRefusedUpload && uploaded && verdict == Probe.REFUSED) {
                 TrackLog.w(TAG, "playing $videoId's upload stream despite the probe: it is the only copy")
                 return Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
             }
             skip += found.profileId
 
-            if (escalateToUpload && attempt == 0 && !uploaded &&
+            if (escalateToUpload && attempt == 1 && !uploaded &&
                 verdict == Probe.REFUSED && !Innertube.cookie.isNullOrBlank()
             ) {
                 askAsUpload(videoId, maxKbps, requireM4a)?.let { return it }
@@ -836,6 +856,14 @@ object StreamResolver {
 
         /** Never got an answer worth interpreting; blame nothing in particular. */
         UNREACHABLE,
+
+        /**
+         * The connection itself was refused before any answer — the shape a
+         * broken IPv6 route takes. Distinct from [UNREACHABLE] because it
+         * has a specific remedy worth one retry: force IPv4 and re-resolve.
+         * See [Http.noteConnectionRefused].
+         */
+        CONNECTION_REFUSED,
     }
 
     /**
@@ -905,7 +933,7 @@ object StreamResolver {
             }
         } catch (e: Exception) {
             TrackLog.w(TAG, "probe failed: ${e.message}")
-            Probe.UNREACHABLE
+            if (Http.isConnectionRefused(e)) Probe.CONNECTION_REFUSED else Probe.UNREACHABLE
         }
     }
 
@@ -942,6 +970,29 @@ object StreamResolver {
 
     /** How much of the answer must actually arrive, to catch a stalled body. */
     private const val PROBE_READ_BYTES = 16L * 1024
+
+    /**
+     * The real media fetch was refused at the connection, mid-playback or
+     * on open — the same broken-route shape [probe] reports, arriving too
+     * late for the probe to have seen it.
+     *
+     * Arms the IPv4 fallback and forgets the remembered URL, so the
+     * player's own retry re-resolves and the replacement URL is minted over
+     * IPv4, matching the fetch. The client that minted the refused URL is
+     * deliberately not benched: it did nothing wrong. When IPv4 was
+     * already forced, nothing is forgotten — the refusal happened on IPv4,
+     * and forgetting on every failure would turn the player's bounded
+     * retries into a resolve loop.
+     *
+     * Called from the playback path — see
+     * [ChunkedDataSource][com.lilybloom.music.playback.ChunkedDataSource].
+     */
+    fun onPlaybackConnectionRefused(url: String) {
+        if (url.toHttpUrlOrNull()?.host?.endsWith("googlevideo.com") != true) return
+        if (!Http.noteConnectionRefused()) return
+        TrackLog.w(TAG, "media fetch connection refused; forcing IPv4 and re-resolving")
+        recent.entries.firstOrNull { it.value.url == url }?.let { recent.remove(it.key) }
+    }
 
     /**
      * A URL that [probe] cleared has been refused while actually playing.

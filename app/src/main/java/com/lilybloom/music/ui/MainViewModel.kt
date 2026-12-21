@@ -2238,8 +2238,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // this ViewModel's scope, so it is cancelled with the screen and
                 // a liked track past the first page still reads as liked.
                 page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
-                if (page.isEmpty) UiState.Error(text(R.string.library_empty))
-                else UiState.Success(page.copy(likedContinuation = null))
+                // An empty page is a success with nothing in it, not an
+                // error: the Library draws its (empty) Playlists shelf with
+                // the create and import buttons either way, and the Spotify
+                // playlists above it. Turning emptiness into an error here
+                // replaced both shelves with a "nothing in your library"
+                // message and a retry button, covering playlists that were
+                // there. A failed load still lands in onFailure below.
+                UiState.Success(page.copy(likedContinuation = null))
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
@@ -4084,6 +4090,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun Throwable.friendly(): String = when {
         message?.contains("resolve host", true) == true ||
             message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
+        // OkHttp's raw word for a dispatcher executor that would not take
+        // the call. It names an internal queue, not anything the listener
+        // did or can act on, so it never reaches the screen as itself.
+        message?.contains("executor rejected", true) == true ||
+            this is java.util.concurrent.RejectedExecutionException ->
+            text(R.string.something_went_wrong)
         message?.contains("401") == true || message?.contains("403") == true ->
             text(R.string.youtube_request_rejected)
         else -> message ?: text(R.string.something_went_wrong)

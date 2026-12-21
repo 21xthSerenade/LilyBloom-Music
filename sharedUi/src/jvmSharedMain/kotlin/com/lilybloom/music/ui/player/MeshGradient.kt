@@ -5,15 +5,16 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -157,6 +159,15 @@ internal fun MeshGradientBackground(
         }
         slots to animateColorAsState(held?.base ?: tuned.first().dimmed(), colorSpec, label = "meshBase")
     }
+    // The crossfade read through quantized states, so its ~1.4s (or the
+    // welcome card's endless cycle) invalidates this blurred layer in
+    // colour steps instead of once per frame. A step on a blob under a
+    // blur this wide is not something an eye can pick out.
+    val quantizedColors: List<State<Color>> = animatedColors.map { slot ->
+        remember(slot) { derivedStateOf { slot.value.quantized() } }
+    }
+    val quantizedBase: State<Color> =
+        remember(baseColor) { derivedStateOf { baseColor.value.quantized() } }
     val target = remember(mix) {
         mix?.prepared?.palette?.tunedSlots()?.let { LegacyAmbientColors(it, it.first().dimmed()) }
     }
@@ -172,18 +183,44 @@ internal fun MeshGradientBackground(
             // infinite spec: the blobs' speeds are irrational multiples of each
             // other, so the pattern never repeats, and a linear phase keeps the
             // orbit even instead of easing to a halt each lap.
-            continuous -> while (isActive) {
-                phase.animateTo(
-                    targetValue = phase.value + (2 * PI).toFloat(),
-                    animationSpec = tween(driftMillis * 4, easing = LinearEasing),
-                )
-            }
+            // Continuous drift is stepped on a timer below, not animated
+            // here: an Animatable holds the frame clock at refresh rate
+            // and re-blurs this layer every frame, for blobs that move a
+            // pixel or so between steps.
+            continuous -> Unit
             else -> phase.animateTo(
                 targetValue = phase.value + DRIFT_RADIANS,
                 animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
             )
         }
     }
+
+    // The continuous orbit, advanced a step at a time on a timer. The
+    // full turn still takes driftMillis * 4, as the animated version
+    // did; it is read only in the draw below, so a step redraws this
+    // canvas and nothing recomposes. Held wherever it is while paused,
+    // settled, mixed or reduced, and carried on from there after.
+    val continuousPhase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(continuous, animated, reduceAnimation, paused, mix, settled, driftMillis) {
+        if (!continuous || !animated || reduceAnimation || paused || mix != null || settled) {
+            return@LaunchedEffect
+        }
+        val stepRadians = (2 * PI).toFloat() * CONTINUOUS_STEP_MS / (driftMillis * 4f)
+        while (isActive) {
+            delay(CONTINUOUS_STEP_MS)
+            continuousPhase.floatValue += stepRadians
+        }
+    }
+
+    // One cached radial brush per blob slot, keyed by the colour it was
+    // built for. The blobs' centres move on every step of the drift, but
+    // a brush is only its stops: drawn as a unit circle under a
+    // translate-and-scale, the same shader serves every centre and
+    // radius, so a drift frame allocates no gradient and creates no
+    // shader. The colours are quantized above, so the cache only misses
+    // on a colour step, never per frame.
+    val blobBrushes = remember { arrayOfNulls<Brush>(4) }
+    val blobBrushColors = remember { arrayOfNulls<Color>(4) }
 
     // Scale up slightly so the blur's clamped edges never show, then blur the
     // whole layer (RenderEffect, API 31+; a no-op below — the radial falloff
@@ -207,26 +244,31 @@ internal fun MeshGradientBackground(
                 scaleX = 1.3f
                 scaleY = 1.3f
             }
-            .then(if (held == null || mix == null) Modifier.background(
-                if (directStill) tuned.first().dimmed() else baseColor.value,
-            ) else Modifier.drawBehind {
-                drawRect(ambientColor(held.base, target?.base, mix.ease()))
-            })
+            // Drawn behind, not Modifier.background: the base colour was
+            // read in composition, so every frame of a crossfade
+            // recomposed the whole backdrop to repaint one rectangle.
+            .drawBehind {
+                drawRect(
+                    if (held == null || mix == null) {
+                        if (directStill) tuned.first().dimmed() else quantizedBase.value
+                    } else {
+                        ambientColor(held.base, target?.base, mix.ease())
+                    },
+                )
+            }
             .blur(blurRadius),
     ) {
-        val anchors = listOf(
-            Offset(0.20f, 0.25f),
-            Offset(0.80f, 0.20f),
-            Offset(0.75f, 0.80f),
-            Offset(0.25f, 0.75f),
-        )
-        val speeds = listOf(1f, -0.7f, 0.85f, -1.15f)
-        val drift = phase.value
+        // Anchors and speeds are file constants: this draw runs on every
+        // step of the drift and every frame of a settle, and rebuilding
+        // two lists for it was allocation for nothing.
+        val anchors = MESH_ANCHORS
+        val speeds = MESH_SPEEDS
+        val drift = if (continuous) continuousPhase.floatValue else phase.value
 
         val e = mix?.ease() ?: 0f
-        val slots = held?.slots ?: if (directStill) tuned else animatedColors.map { it.value }
+        val slots = held?.slots ?: if (directStill) tuned else quantizedColors.map { it.value }
         if (held == null && trackKey != null) {
-            lastDrawn.colors = LegacyAmbientColors(slots, if (directStill) tuned.first().dimmed() else baseColor.value)
+            lastDrawn.colors = LegacyAmbientColors(slots, if (directStill) tuned.first().dimmed() else quantizedBase.value)
         }
         slots.forEachIndexed { index, slot ->
             val color = ambientColor(slot, target?.slots?.get(index), e)
@@ -236,34 +278,63 @@ internal fun MeshGradientBackground(
                 y = (anchor.y + 0.16f * sin(drift * speeds[index] * 0.9f + index * 2.3f)) * size.height,
             )
             val radius = size.maxDimension * 0.62f
-            drawCircle(
-                // Along smootherstep rather than a straight falloff: a straight one
-                // stops dead at the rim, and that corner showed as a ring where each
-                // blob ended, even through the blur.
-                brush = Brush.radialGradient(
+            // Along smootherstep rather than a straight falloff: a straight one
+            // stops dead at the rim, and that corner showed as a ring where each
+            // blob ended, even through the blur. Unit circle, unit brush:
+            // the transform carries centre and radius, so the stops land
+            // exactly where a centred gradient's would.
+            val brush = if (index in blobBrushColors.indices && blobBrushColors[index] == color) {
+                blobBrushes[index]!!
+            } else {
+                Brush.radialGradient(
                     colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
                         val t = i / FADE_CURVE_STOPS.toFloat()
                         t to color.copy(alpha = BLOB_ALPHA * (1f - smootherStep(t)))
                     },
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
+                    center = Offset.Zero,
+                    radius = 1f,
+                ).also {
+                    if (index in blobBrushes.indices) {
+                        blobBrushes[index] = it
+                        blobBrushColors[index] = color
+                    }
+                }
+            }
+            withTransform({
+                translate(center.x, center.y)
+                scale(radius, radius, pivot = Offset.Zero)
+            }) {
+                drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
+            }
         }
 
         // Gentle scrim so white text stays legible over bright art.
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Black.copy(alpha = 0.10f),
-                    Color.Black.copy(alpha = 0.38f),
-                ),
-            ),
-        )
+        drawRect(brush = MeshScrimBrush)
     }
 }
+
+private val MESH_ANCHORS = listOf(
+    Offset(0.20f, 0.25f),
+    Offset(0.80f, 0.20f),
+    Offset(0.75f, 0.80f),
+    Offset(0.25f, 0.75f),
+)
+
+private val MESH_SPEEDS = listOf(1f, -0.7f, 0.85f, -1.15f)
+
+/** A continuous step: often enough that a blurred blob glides, rare enough to idle between. */
+private const val CONTINUOUS_STEP_MS = 80L
+
+/**
+ * This colour with each channel rounded to a [COLOR_STEPS]th, so a slow
+ * crossfade read through it changes in steps instead of every frame.
+ */
+private fun Color.quantized(): Color {
+    fun step(channel: Float) = (channel * COLOR_STEPS).toInt() / COLOR_STEPS
+    return Color(red = step(red), green = step(green), blue = step(blue), alpha = alpha)
+}
+
+private const val COLOR_STEPS = 24f
 
 private class LastLegacyAmbientColors(var colors: LegacyAmbientColors? = null)
 private class LegacyAmbientColors(val slots: List<Color>, val base: Color)
@@ -279,6 +350,14 @@ private fun ambientColor(from: Color, to: Color?, e: Float): Color = when {
 
 /** A blob's opacity at its centre. */
 private const val BLOB_ALPHA = 0.85f
+
+/** The legibility scrim over the blobs; constant, so built once. */
+private val MeshScrimBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color.Black.copy(alpha = 0.10f),
+        Color.Black.copy(alpha = 0.38f),
+    ),
+)
 
 /**
  * How long each palette in a [cyclingMeshPalette] is held, which is also how

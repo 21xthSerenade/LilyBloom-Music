@@ -1,6 +1,5 @@
 package com.lilybloom.music.data.lyrics
 
-import com.lilybloom.music.data.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -10,7 +9,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Request
 import kotlin.math.abs
 
 /**
@@ -25,7 +23,15 @@ import kotlin.math.abs
 object LrcLib {
 
     private const val BASE = "https://lrclib.net/api"
-    private const val AGENT = "LilyBloom Music (https://github.com/lilybloom)"
+
+    /**
+     * How far a fuzzy hit's filed length may drift from the track playing.
+     * Closest used to win however far away it was, which is how a cover or
+     * a longer edit's stamps ended up on this recording, running ahead of
+     * the singing or trailing it. Beyond this the hit is not this track,
+     * and the sources behind LRCLIB get their turn instead.
+     */
+    private const val DURATION_TOLERANCE_SECONDS = 10.0
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -66,6 +72,10 @@ object LrcLib {
         val hits = json.parseToJsonElement(body) as? JsonArray ?: return null
         return hits.mapNotNull { it as? JsonObject }
             .filter { it["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true }
+            .filter {
+                val d = it["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                seconds <= 0 || d <= 0.0 || abs(d - seconds) <= DURATION_TOLERANCE_SECONDS
+            }
             .minByOrNull {
                 val d = it["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
                 abs(d - seconds)
@@ -73,13 +83,10 @@ object LrcLib {
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
     }
 
-    private fun get(url: String): String? {
-        val request = Request.Builder().url(url).header("User-Agent", AGENT).build()
-        Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            return response.body?.string()
-        }
-    }
+    // Through the lyrics client, not the stream-oriented shared one: its
+    // short deadline is what stops a slow answer here holding the whole
+    // lookup up while the sources behind it have already answered.
+    private fun get(url: String): String? = lyricsGet(url)
 
     /**
      * `[mm:ss.xx] words`. Metadata tags carry no timestamp and fall out on
@@ -89,7 +96,12 @@ object LrcLib {
      * with nothing after it closes the final line, so it always survives.
      */
     fun parseLrc(lrc: String): List<LyricLine> {
-        val all = lrc.lineSequence().flatMap { line ->
+        val all = lrc.lineSequence().flatMap { rawLine ->
+            // A `[bg:]` line is the answering vocal on a row of its own; the
+            // tag comes out here and the line is folded under its lead below,
+            // once every stamp is known. See [stripBackgroundTag].
+            val (line, isBackground) = stripBackgroundTag(rawLine)
+                .let { it.line to it.isBackground }
             // `[00:12.00][00:45.00]Chorus` is one line sung at each stamp: the
             // compressed form many LRC files use for a repeated chorus.
             // Some writers put a space between the stamps; only words end the run.
@@ -116,7 +128,7 @@ object LrcLib {
                     3 -> fraction.toLong()
                     else -> 0L
                 }
-                singer to LyricLine(
+                Triple(singer, isBackground, LyricLine(
                     timeMs = minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs,
                     // Stripped rather than rebuilt from the runs below: the spacing
                     // and punctuation between two words belong to the line, and
@@ -125,14 +137,22 @@ object LrcLib {
                     text = EnhancedLrc.decodeEntities(text.replace(WORD_STAMP, "")).trim(),
                     words = parseWordRuns(text),
                     alignment = alignment,
-                )
+                ))
             }
-        }.sortedBy { it.second.timeMs }.toList()
+        }.sortedBy { it.third.timeMs }.toList()
             .let { voiced ->
-                if (voiced.none { it.first != null }) return@let voiced.map { it.second }
-                // Sides from the singers, the same rule TTML duets are laid out by.
-                val sides = lineAlignments(voiced.map { it.first }, emptyMap())
-                voiced.mapIndexed { i, (voice, line) -> if (voice == null) line else line.copy(alignment = sides[i]) }
+                val aligned = if (voiced.none { it.first != null }) {
+                    voiced.map { it.third to it.second }
+                } else {
+                    // Sides from the singers, the same rule TTML duets are laid out by.
+                    val sides = lineAlignments(voiced.map { it.first }, emptyMap())
+                    voiced.mapIndexed { i, (voice, isBackground, line) ->
+                        (if (voice == null) line else line.copy(alignment = sides[i])) to isBackground
+                    }
+                }
+                // Before the gap pass, so an instrumental break is measured
+                // between leads, not between a lead and its own answer.
+                aligned.foldTaggedBackground()
             }
 
         val kept = all.filterIndexed { index, line ->

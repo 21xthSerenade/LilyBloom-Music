@@ -38,6 +38,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,6 +55,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -62,6 +65,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -94,6 +98,7 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -110,6 +115,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -131,6 +137,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.auth.DiscordLoginScreen
@@ -139,6 +148,19 @@ import com.lilybloom.music.auth.SpotifyLoginScreen
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
+import com.lilybloom.music.floating.FloatingGuideRequest
+import com.lilybloom.music.floating.FloatingLyricsController
+import com.lilybloom.music.floating.FloatingLyricsPreferences
+import com.lilybloom.music.floating.FloatingPermissionPopup
+import com.lilybloom.music.floating.FloatingToggleResult
+import com.lilybloom.music.island.DynamicIslandController
+import com.lilybloom.music.island.DynamicIslandNotificationListener
+import com.lilybloom.music.lockscreen.AmbientFullScreen
+import com.lilybloom.music.lockscreen.AmbientNotifications
+import com.lilybloom.music.lockscreen.AmbientLockWatcher
+import com.lilybloom.music.lockscreen.AmbientPermissionPopup
+import com.lilybloom.music.lockscreen.AmbientPreferences
+import com.lilybloom.music.widget.MediaWidget
 import com.lilybloom.music.data.LocalMediaRepository
 import com.lilybloom.music.data.listentogether.JamInviteLink
 import com.lilybloom.music.data.listentogether.ListenTogether
@@ -151,7 +173,13 @@ import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.DetailPage
 import com.lilybloom.music.data.model.HomeLayout
 import com.lilybloom.music.data.model.HomeSectionPref
+import com.lilybloom.music.data.LocalGroup
 import com.lilybloom.music.data.model.HomeShelf
+import com.lilybloom.music.data.model.LibraryState
+import com.lilybloom.music.data.model.MoodGenre
+import com.lilybloom.music.data.stats.ReplayPeriod
+import com.lilybloom.music.download.SavedCollection
+import com.lilybloom.music.playback.PlayerState
 import com.lilybloom.music.data.model.LikeStatus
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.SearchFilter
@@ -185,6 +213,9 @@ import com.lilybloom.music.ui.components.handleDacVolumeKey
 import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
+import com.lilybloom.music.ui.lyricvideo.LyricVideoScreen
+import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
+import com.lilybloom.music.ui.poster.PosterScreen
 import com.lilybloom.music.ui.screens.EqualizerPresetPage
 import com.lilybloom.music.ui.screens.SettingsChoicePage
 import com.lilybloom.music.ui.components.SpotifyImportAlert
@@ -198,6 +229,8 @@ import com.lilybloom.music.ui.screens.DiscordDialog
 import com.lilybloom.music.ui.screens.DiscordDialogHost
 import com.lilybloom.music.ui.screens.DiscordScreen
 import com.lilybloom.music.ui.screens.EqualizerScreen
+import com.lilybloom.music.ui.screens.HomeStreakCard
+import com.lilybloom.music.ui.screens.LibraryStreakPanel
 import com.lilybloom.music.ui.screens.HistoryScreen
 import com.lilybloom.music.ui.screens.LibraryReplayEntry
 import com.lilybloom.music.ui.screens.libraryDeviceItems
@@ -205,16 +238,20 @@ import com.lilybloom.music.ui.screens.SPOTIFY_BROWSE_ID
 import com.lilybloom.music.ui.screens.libraryLinks
 import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.lilybloom.music.ui.screens.HISTORY_BROWSE_ID
+import com.lilybloom.music.ui.screens.LYRIC_VIDEO_BROWSE_ID
+import com.lilybloom.music.ui.screens.POSTER_BROWSE_ID
 import com.lilybloom.music.ui.screens.ListenTogetherScreen
 import com.lilybloom.music.ui.screens.PartyServerEditor
 import com.lilybloom.music.ui.screens.SignatureApiEditor
 import com.lilybloom.music.ui.components.GlobalProxyEditorAlert
 import com.lilybloom.music.ui.components.SourceProxyEditorAlert
+import com.lilybloom.music.ui.screens.SettingsCategory
 import com.lilybloom.music.ui.screens.SettingsScreen
 import com.lilybloom.music.ui.screens.SourceEditorAlert
 import com.lilybloom.music.ui.screens.SourcesScreen
 import com.lilybloom.music.data.sources.TrackMatcher
 import com.lilybloom.music.ui.screens.SpotifyCanvasAuthScreen
+import com.lilybloom.music.ui.screens.LibrarySpotifyPlaylists
 import com.lilybloom.music.ui.screens.SpotifyLibraryScreen
 import com.lilybloom.music.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.lilybloom.music.playback.AudioCache
@@ -329,6 +366,7 @@ import com.lilybloom.music.ui.components.TranslationLanguageDialog
 import com.lilybloom.music.ui.components.HomeLayoutDialog
 import com.lilybloom.music.ui.components.LyricsSourcesDialog
 import com.lilybloom.music.ui.components.ServerEditorHost
+import com.lilybloom.music.ui.components.IdentifySongHost
 import com.lilybloom.music.ui.components.UpdateAvailableDialog
 import com.lilybloom.music.ui.components.WebDavConflictAlert
 import com.lilybloom.music.ui.components.FieldConfig
@@ -396,11 +434,13 @@ import com.lilybloom.music.ui.screens.MoodGenrePlaylistsScreen
 import com.lilybloom.music.ui.screens.SearchScreen
 import com.lilybloom.music.data.settings.SongSort
 import com.lilybloom.music.ui.onboarding.OnboardingScreen
+import com.lilybloom.music.ui.splash.SplashAnimation
 import com.lilybloom.music.ui.replay.ReplayScreen
 import com.lilybloom.music.ui.replay.cards
 import com.lilybloom.music.ui.replay.ReplayShareSheet
 import com.lilybloom.music.ui.replay.ReplayStories
 import com.lilybloom.music.ui.replay.ReplayStoryPage
+import com.lilybloom.music.ui.replay.ReplayState
 import com.lilybloom.music.ui.replay.rememberReplayState
 import com.lilybloom.music.ui.theme.LilyBloomTheme
 import com.lilybloom.music.ui.theme.lilyBackdropColors
@@ -469,13 +509,32 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The launch splash is a single animated stage owned by Compose.
+        // The system phase before it is the plain splash colour with a
+        // transparent icon (res/values-v31/themes.xml), so no static lily
+        // ever sits on screen first; removing the splash view the moment
+        // the first frame is ready hands straight over to the bloom.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time LilyBloomApp first reads it.
         PlayerDeepLink.consume(intent)
+        if (FloatingGuideRequest.consume(intent)) {
+            FloatingLyricsController.setEnabled(this, true)
+        }
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // The Dynamic Island, when the listener has it on: started in the
+        // foreground, because a plain service cannot be launched from the
+        // background later, but posted after the first frame so it never
+        // delays the splash. No-op when off or not permitted.
+        window.decorView.post {
+            DynamicIslandController.ensureStarted(this)
+            FloatingLyricsController.ensureStarted(this)
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -540,13 +599,58 @@ class MainActivity : AppCompatActivity() {
                 // longer exists and a page squeezed to a sliver to pay for it.
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    LilyBloomApp(
-                        darkTheme = darkTheme,
-                        windowWidth = maxWidth,
-                        windowHeight = maxHeight,
-                        appBackdrop = appBackdrop,
-                    )
+                // The theme background, painted opaque over the whole
+                // window from the first Compose frame on. The window's own
+                // background drawable is the plain splash colour with no
+                // mark, so nothing static can show through a transparent
+                // page after the splash either.
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .background(windowBackground),
+                ) {
+                    // One splash, one animated stage. The splash alone
+                    // composes first and the original lily blooms in with
+                    // the name and slogan; the app starts composing
+                    // underneath only when the bloom has landed
+                    // (onRevealStart), because composing the whole app on
+                    // the second frame froze the animation mid-bloom for
+                    // the length of that composition, which read as the
+                    // old static splash stuck on screen. The fade then
+                    // lands on Home or the welcome flow, ready underneath.
+                    // A tap that skips early starts the app at once and
+                    // lands on the plain window background until its first
+                    // frame is ready, never on a blank or static mark.
+                    // Neither state replays on rotation.
+                    var splashShown by rememberSaveable { mutableStateOf(true) }
+                    var appStarted by rememberSaveable { mutableStateOf(false) }
+                    if (appStarted || !splashShown) {
+                        LilyBloomApp(
+                            darkTheme = darkTheme,
+                            windowWidth = maxWidth,
+                            windowHeight = maxHeight,
+                            appBackdrop = appBackdrop,
+                        )
+                    }
+                    val reduceAnimation by AppSettings.reduceAnimation
+                        .collectAsStateWithLifecycle()
+                    if (splashShown) {
+                        SplashAnimation(
+                            // The system appearance, not the in-app theme:
+                            // the system splash and the starting window are
+                            // keyed to the phone's day/night setting, while
+                            // the app defaults to dark, and keying the
+                            // overlay to the app theme showed a white splash
+                            // and then a black one on a light-mode phone.
+                            darkTheme = isSystemInDarkTheme(),
+                            reduceAnimation = reduceAnimation,
+                            onRevealStart = { appStarted = true },
+                            onFinish = {
+                                appStarted = true
+                                splashShown = false
+                            },
+                        )
+                    }
                 }
                 }
             }
@@ -595,6 +699,9 @@ class MainActivity : AppCompatActivity() {
         // one that just arrived and not the one the task was started with.
         setIntent(intent)
         PlayerDeepLink.consume(intent)
+        if (FloatingGuideRequest.consume(intent)) {
+            FloatingLyricsController.setEnabled(this, true)
+        }
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
     }
@@ -649,6 +756,7 @@ private fun LilyBloomApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    val identifySong = remember { mutableStateOf(false) }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -712,6 +820,7 @@ private fun LilyBloomApp(
             PlayerDeepLink.handled()
         }
     }
+    FloatingGuideHost()
     /**
      * What the in-app browser is open for, or null while it is closed —
      * signing in, or picking a channel in YouTube Music's own Accounts list.
@@ -776,6 +885,9 @@ private fun LilyBloomApp(
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
+    // Whether the song was playing when the lyric video studio opened, so
+    // leaving it resumes exactly what entering it paused — see the effect
+    // beside the route.
     /**
      * Whether the track menu that is up was opened from the player.
      *
@@ -1198,6 +1310,36 @@ private fun LilyBloomApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+
+    // The two creation studios — the poster editor route and the lyric
+    // video studio — are full-screen work surfaces. While either is up the
+    // floating tab bar, the mini player (or the glass bar carrying both),
+    // the bottom fade and its tap guard are not drawn at all, so nothing
+    // sits over the studio's own controls, and the playing track pauses
+    // for the visit: the studios preview their own sound, and the track
+    // underneath would only fight it. Leaving resumes exactly what this
+    // pause stopped, and only that — a track already paused on entry
+    // stays paused, and a party whose controls are locked is never
+    // paused out from under its host. This one flag is the whole
+    // mechanism; both studios read it through the shell below rather
+    // than each hiding bars and pausing on its own.
+    val studioFullScreen = route is AppRoute.Poster || route is AppRoute.LyricVideo
+    // The track this pause stopped, by media id, so the resume on exit
+    // can never start a different track that was queued in the meantime.
+    var pausedByStudio by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(studioFullScreen, controller) {
+        val c = controller ?: return@LaunchedEffect
+        if (studioFullScreen) {
+            if (!partyState.controlsLocked && c.playWhenReady) {
+                pausedByStudio = c.currentMediaItem?.mediaId
+                c.pause()
+            }
+        } else if (pausedByStudio != null) {
+            val stopped = pausedByStudio
+            pausedByStudio = null
+            if (c.currentMediaItem?.mediaId == stopped) c.play()
+        }
+    }
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
@@ -2106,91 +2248,19 @@ private fun LilyBloomApp(
     val playSongsNext: (List<Song>) -> Unit = { songs -> queueSongs(songs, true) }
 
     // ---- Links from outside the app ----
-
-    /**
-     * A YouTube Music link tapped elsewhere on the device, a link shared into
-     * LilyBloom Music, or "play something" said to the assistant — see [MusicLink].
-     *
-     * Keyed on the controller as well as the request, because a link is as
-     * often as not what cold-starts the app: the session it has to play into is
-     * still connecting the first time this runs, and returning empty-handed
-     * without spending the request is what lets the second run serve it.
-     */
-    val linkRequest by MusicLink.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(linkRequest, controller) {
-        val request = linkRequest ?: return@LaunchedEffect
-        // Nothing here can be served without somewhere to play it — even the
-        // branches that only push a page are a beat away from a tap on one of
-        // its rows, and half-serving a request would spend it.
-        val session = controller ?: return@LaunchedEffect
-        when (request) {
-            is LinkRequest.Track -> {
-                val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
-                if (song == null) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.couldnt_open_link),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                } else {
-                    // A link is one song named on purpose, which is exactly the
-                    // case [playRadio] exists for: play it and let AutoPlay
-                    // carry on, rather than queueing something around it.
-                    playRadio(
-                        song,
-                        QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
-                    )
-                }
-            }
-            is LinkRequest.Page -> {
-                dismissPlayer()
-                // Titled by the page itself once it lands — a link carries a
-                // browse id and nothing else. See MainViewModel.openDetail.
-                viewModel.openDetail(request.browseId, title = "")
-            }
-            is LinkRequest.Search -> {
-                val songs = if (!request.play) null else {
-                    YtMusicRepository.search(request.query, SearchFilter.SONGS).getOrNull()
-                        ?.filterIsInstance<SearchResult.Track>()
-                }
-                val top = songs?.firstOrNull()?.song
-                if (top != null) {
-                    playRadio(top, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                } else {
-                    // Either the link was a search to look at, or "play X"
-                    // found nothing to start — and the results are a better
-                    // answer to a spoken request than silence is.
-                    dismissPlayer()
-                    navigator.clear()
-                    selectedTab = TAB_SEARCH
-                    viewModel.searchFor(request.query)
-                }
-            }
-            // "Play music", nothing named. The playback service restores its
-            // bounded queue before the controller connects, so this resumes
-            // both a live session and one recovered after process death.
-            LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
-            // A file from a file manager. The read grant that came with the
-            // intent lasts as long as this task; a persistable one, when the
-            // sender offered it, keeps the track playable after a restart.
-            is LinkRequest.LocalFile -> {
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        request.uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }
-                val song = LocalMediaRepository.songFromUri(context, request.uri)
-                playFrom(
-                    listOf(song),
-                    0,
-                    QueueSource(openedFileLabel, PlaybackSourceType.SHARED_LINK, song.localUri),
-                )
-                showNowPlaying = true
-            }
-        }
-        MusicLink.handled()
-    }
+    ExternalLinksHost(
+        controller = controller,
+        viewModel = viewModel,
+        navigator = navigator,
+        dismissPlayer = dismissPlayer,
+        playRadio = playRadio,
+        playFrom = { songs, index, source -> playFrom(songs, index, source) },
+        sharedLinkLabel = sharedLinkLabel,
+        searchLabel = searchLabel,
+        openedFileLabel = openedFileLabel,
+        onOpenSearchTab = { selectedTab = TAB_SEARCH },
+        onShowNowPlaying = { showNowPlaying = true },
+    )
 
     // ---- Album / playlist menu ----
 
@@ -2359,12 +2429,52 @@ private fun LilyBloomApp(
         }
         viewModel.setSearchSource(source)
     }
+    // The lyric video studio for a song, shared by the player's menu, the
+    // Library tile and a playlist's create shortcut. The route is pushed
+    // at once — a full-screen page like the poster editor — and the lyrics
+    // and artwork load behind its loading popup, with the passage being
+    // sung already picked and every line listed to change the pick. Where
+    // there are no lyrics to stage, the popup says so and offers a retry
+    // or a way out, instead of the tap appearing to do nothing while the
+    // fetch ran.
+    val openLyricVideoStudio: (Song, Long, Long) -> Unit = { song, durationMs, positionMs ->
+        // Warm the sleeve and lyrics on the tap itself: the studio
+        // route joins the same in-flight fetch and cache entries
+        // instead of starting its own a frame later.
+        prefetchLyricVideo(context, listOf(song))
+        navigator.push(AppRoute.LyricVideo(song, durationMs, positionMs))
+    }
     // Shared by the Library tab itself and by a shelf's "Show all" page, so a
     // card opens the same way from either.
     val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
         item.browseId?.let { id ->
             if (id == SPOTIFY_BROWSE_ID) {
                 navigator.push(AppRoute.Spotify)
+                return@let
+            }
+            if (id == POSTER_BROWSE_ID) {
+                navigator.push(AppRoute.Poster(player.song))
+                viewModel.loadHistory()
+                return@let
+            }
+            if (id == LYRIC_VIDEO_BROWSE_ID) {
+                // Seeded with the playing song, like the poster tile; with
+                // nothing playing there is no song to stage, and the toast
+                // says what to do instead of opening an empty studio.
+                val song = player.song
+                if (song != null) {
+                    openLyricVideoStudio(
+                        song,
+                        controller?.duration?.takeIf { it > 0L } ?: song.durationMillis(),
+                        controller?.currentPosition?.coerceAtLeast(0L) ?: 0L,
+                    )
+                } else {
+                    Toast.makeText(
+                        context,
+                        R.string.lyric_video_library_no_song,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
                 return@let
             }
             if (id == HISTORY_BROWSE_ID) {
@@ -3042,7 +3152,20 @@ private fun LilyBloomApp(
         )
     }
 
-    // One step back, from anywhere: the page on top of the stack, then a mood
+    // The way back out of a Settings Appearance sub-page (Dynamic
+    // Island, Ambient mode) while one is open, registered by the
+    // settings page itself. It outranks the route stack below: the
+    // sub-page lives inside Appearance, so back from inside it
+    // lands on the Appearance list, not on the main Settings page
+    // the route pop alone would return to. The token names the
+    // registering composition, so a page leaving during a route
+    // transition cannot clear its successor's handler.
+    var appearanceSubPageBack by remember {
+        mutableStateOf<Pair<Any, () -> Boolean>?>(null)
+    }
+
+    // One step back, from anywhere: an Appearance sub-page back to
+    // Appearance, then the page on top of the stack, then a mood
     // or genre opened inside Explore, then any tab but Home back to Home. Only
     // Home itself hands back to the system, which is what actually closes or
     // minimizes the app. The gesture and the bar's back button both come here,
@@ -3050,7 +3173,11 @@ private fun LilyBloomApp(
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (appearanceSubPageBack?.second?.invoke() != true &&
+            !navigator.pop() && !viewModel.closeMoodGenre()
+        ) {
+            selectedTab = TAB_HOME
+        }
     }
 
     Box(
@@ -3196,7 +3323,13 @@ private fun LilyBloomApp(
                                     // Every page's scroll passes through here, so
                                     // the glass bar collapses on all of them
                                     // without each one having to know about it.
-                                    .nestedScroll(navBarScroll)
+                                    .then(
+                                        if (studioFullScreen) {
+                                            Modifier
+                                        } else {
+                                            Modifier.nestedScroll(navBarScroll)
+                                        },
+                                    )
                             } else {
                                 Modifier
                             },
@@ -3250,479 +3383,176 @@ private fun LilyBloomApp(
                         detailListStates.getOrPut(key) { LazyListState() }
                     }
                     val pageContent: @Composable () -> Unit = {
-                        if (pageRoute == AppRoute.History) {
-                            // History paints no background of its own, but its
-                            // rows cover most of the page, so the shared
-                            // drifting gradients only showed at the very
-                            // edges and the page read as solid black. Give
-                            // it the same drifting layer directly, under
-                            // the transparent list, so it shows through.
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .lilyGradientBackground(
-                                        darkTheme = darkTheme,
-                                        songColors = auroraSongColors,
-                                        animated = !reducePlayerMotion && !showNowPlaying && appForeground,
-                                    ),
-                            ) {
-                            HistoryScreen(
-                                state = historyState,
-                                listState = historyListState,
-                                currentSong = player.song,
-                                isPlaying = player.isPlaying,
-                                onSongClick = { songs, index ->
-                                    playFrom(songs, index, QueueSource(historyLabel, PlaybackSourceType.HISTORY))
-                                },
-                                onSongLongPress = { song ->
-                                    menuFromHistory = true
-                                    openSongMenu(song)
-                                },
+                        if (
+                            pageRoute == AppRoute.History || pageRoute is AppRoute.LibraryShowAll ||
+                            pageRoute == AppRoute.Moods || pageRoute == AppRoute.Replay ||
+                            pageRoute == AppRoute.Spotify || pageRoute == AppRoute.Discord ||
+                            pageRoute == AppRoute.AccountScrobbling
+                        ) {
+                            LibraryRoutesPage(
+                                pageRoute = pageRoute,
+                                darkTheme = darkTheme,
+                                auroraSongColors = auroraSongColors,
+                                reducePlayerMotion = reducePlayerMotion,
+                                showNowPlaying = showNowPlaying,
+                                appForeground = appForeground,
+                                historyState = historyState,
+                                historyListState = historyListState,
+                                player = player,
+                                historyLabel = historyLabel,
+                                onMenuFromHistory = { menuFromHistory = true },
+                                openSongMenu = openSongMenu,
                                 onSongSwipe = onSongSwipe,
-                                onRetry = viewModel::loadHistory,
-                                contentPadding = listPadding,
-                            )
-                            }
-                        } else if (pageRoute is AppRoute.LibraryShowAll) {
-                            pageRoute.shelf.let { shelf ->
-                                LibraryGridPage(
-                                    shelf = shelf,
-                                    gridState = libraryShowAllGridState,
-                                    onItemClick = onLibraryItemClick,
-                                    onItemLongPress = onBrowseLongPress,
-                                    // Only the Playlists shelf can grow one — see
-                                    // [PlaylistShelf].
-                                    onNewPlaylist = if (shelf.title == YtMusicRepository.PLAYLISTS_SHELF) {
-                                        { creatingPlaylist = true }
-                                    } else {
-                                        null
-                                    },
-                                    contentPadding = listPadding,
-                                )
-                            }
-                        } else if (pageRoute == AppRoute.Moods) {
-                            MoodGridPage(
-                                gridState = moodsGridState,
-                                onClick = playMood,
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute == AppRoute.Replay) {
-                            ReplayScreen(
-                                state = replay,
-                                holder = account?.name.orEmpty(),
-                                onPeriodChange = setReplayPeriod,
-                                onOpenStory = { replayStory = it },
-                                // A track tapped on a chart is one the user already
-                                // knows they like, so it starts a station off itself
-                                // rather than queueing the chart it was on — the
-                                // same reading [playRadio] makes of a search hit.
-                                onPlaySong = { song ->
-                                    playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
-                                },
-                                // Pushed over Replay, so back returns to it.
-                                onOpenArtist = { id, name ->
-                                    openByName(id, name, null, BrowseType.ARTIST)
-                                },
-                                onOpenAlbum = { id, title, artist, art ->
-                                    openByName(id, title, artist, BrowseType.ALBUM, art)
-                                },
-                                onShare = {
-                                    replaySharePage = null
-                                    showReplayShare = true
-                                },
-                                contentPadding = listPadding,
-                                listState = replayListState,
-                                landingPage = replayLandingPage,
-                            )
-                        } else if (pageRoute == AppRoute.Spotify) {
-                            SpotifyLibraryScreen(
-                                onOpenPlaylist = { playlist ->
-                                    viewModel.openDetail(
-                                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
-                                        title = playlist.name,
-                                        subtitle = playlist.owner ?: context.getString(R.string.spotify),
-                                        thumbnailUrl = playlist.imageUrl,
-                                        type = BrowseType.PLAYLIST,
-                                    )
-                                },
-                                onOpenLogin = { showSpotifyLogin = true },
-                                onOpenTokenSetup = { showSpotifyCanvasAuth = true },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute == AppRoute.Discord) {
-                            DiscordScreen(
-                                song = player.song,
-                                positionMs = player.position.positionMs,
-                                durationMs = player.durationMs,
-                                onOpenLogin = { showDiscordLogin = true },
-                                onOpenDialog = { discordDialog = it },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute == AppRoute.AccountScrobbling) {
-                            AccountAndScrobblingScreen(
-                                signedIn = signedIn,
+                                viewModel = viewModel,
+                                libraryShowAllGridState = libraryShowAllGridState,
+                                onLibraryItemClick = onLibraryItemClick,
+                                onBrowseLongPress = onBrowseLongPress,
+                                onCreatingPlaylist = { creatingPlaylist = true },
+                                moodsGridState = moodsGridState,
+                                playMood = playMood,
+                                replay = replay,
                                 account = account,
-                                channelName = selectedChannelName,
-                                onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionMode.SIGN_IN
+                                setReplayPeriod = setReplayPeriod,
+                                onReplayStoryChange = { replayStory = it },
+                                playRadio = playRadio,
+                                replayLabel = replayLabel,
+                                openByName = { id, name, subtitle, type, artwork ->
+                                    openByName(id, name, subtitle, type, artwork)
                                 },
-                                onSwitchChannel = {
-                                    viewModel.loadChannels()
-                                    showAccountSelector = true
-                                },
-                                onSignOut = { viewModel.signOut() },
-                                onOpenListenBrainzLogin = { showListenBrainzLogin = true },
-                                onOpenLastfmLogin = { showLastfmLogin = true },
-                                onOpenResonanceLogin = { showResonanceLogin = true },
-                                onOpenDiscord = { navigator.push(AppRoute.Discord) },
-                                onOpenSpotify = { navigator.push(AppRoute.Spotify) },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute == AppRoute.Sources) {
-                            SourcesScreen(
-                                contentPadding = listPadding,
-                                onEditSource = { editingSource = it },
-                                onChooseSourceQuality = { choosingSourceQuality = it },
-                                onEditSourceProxy = { editingSourceProxy = it },
-                                onEditWebDav = { showWebDavEditor = true },
-                                onEditSmb = { showSmbEditor = true },
-                                onConfirmJioSaavn = { confirmJioSaavn = true },
-                            )
-                        } else if (pageRoute == AppRoute.Downloads) {
-                            DownloadManagerPage(
-                                onCleared = { navigator.pop() },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute == AppRoute.WearOs) {
-                            WearOsScreen(contentPadding = listPadding)
-                        } else if (pageRoute == AppRoute.DriveBackup) {
-                            DriveBackupScreen(
-                                contentPadding = listPadding,
-                                onOpenDevices = { navigator.push(AppRoute.DriveDevices) },
-                                onConfirmDisconnect = { driveAlerts.disconnect = true },
-                                onConfirmRemove = { driveAlerts.remove = it },
-                                onRename = { driveAlerts.renaming = it },
-                            )
-                        } else if (pageRoute == AppRoute.DriveDevices) {
-                            DriveDevicesScreen(
-                                contentPadding = listPadding,
-                                onConfirmRestore = { driveAlerts.restore = it },
-                                onDone = { navigator.pop() },
-                            )
-                        } else if (pageRoute == AppRoute.ListenTogether) {
-                            ListenTogetherScreen(
+                                onReplaySharePageChange = { replaySharePage = it },
+                                onShowReplayShare = { showReplayShare = true },
+                                replayListState = replayListState,
+                                replayLandingPage = replayLandingPage,
+                                onShowSpotifyLogin = { showSpotifyLogin = true },
+                                onShowSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
+                                onShowDiscordLogin = { showDiscordLogin = true },
+                                onDiscordDialogChange = { discordDialog = it },
                                 signedIn = signedIn,
-                                inviteCode = activeJamInviteCode,
-                                inviteServer = activeJamInviteServer,
+                                selectedChannelName = selectedChannelName,
+                                navigator = navigator,
+                                onWebSessionChange = { webSession = it },
+                                onShowAccountSelector = { showAccountSelector = true },
+                                onShowListenBrainzLogin = { showListenBrainzLogin = true },
+                                onShowLastfmLogin = { showLastfmLogin = true },
+                                onShowResonanceLogin = { showResonanceLogin = true },
+                                onShowWebDavEditor = { showWebDavEditor = true },
+                                onShowSmbEditor = { showSmbEditor = true },
+                                playFrom = { songs, index, source -> playFrom(songs, index, source) },
+                                contentPadding = listPadding,
+                            )
+                        } else if (
+                            pageRoute == AppRoute.Sources || pageRoute == AppRoute.Downloads ||
+                            pageRoute == AppRoute.WearOs || pageRoute == AppRoute.DriveBackup ||
+                            pageRoute == AppRoute.DriveDevices ||
+                            pageRoute == AppRoute.ListenTogether
+                        ) {
+                            ServiceRoutesPage(
+                                pageRoute = pageRoute,
+                                navigator = navigator,
+                                signedIn = signedIn,
+                                activeJamInviteCode = activeJamInviteCode,
+                                activeJamInviteServer = activeJamInviteServer,
+                                driveAlerts = driveAlerts,
+                                contentPadding = listPadding,
+                                onEditingSource = { editingSource = it },
+                                onChoosingSourceQuality = { choosingSourceQuality = it },
+                                onEditingSourceProxy = { editingSourceProxy = it },
+                                onShowWebDavEditor = { showWebDavEditor = true },
+                                onShowSmbEditor = { showSmbEditor = true },
+                                onConfirmJioSaavn = { confirmJioSaavn = true },
                                 onInviteHandled = {
                                     activeJamInviteCode = null
                                     activeJamInviteServer = null
                                 },
-                                onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionMode.SIGN_IN
-                                },
-                                contentPadding = listPadding,
-                                onEditServer = { editingPartyServer = true },
+                                onWebSessionChange = { webSession = it },
+                                onEditingPartyServer = { editingPartyServer = true },
                             )
-                        } else if (pageRoute == AppRoute.Equalizer) {
-                            EqualizerScreen(
+                        } else if (
+                            pageRoute is AppRoute.Poster || pageRoute is AppRoute.LyricVideo ||
+                            pageRoute == AppRoute.Equalizer ||
+                            pageRoute == AppRoute.EqualizerPresets ||
+                            pageRoute is AppRoute.SettingsChoice
+                        ) {
+                            StudioRoutesPage(
+                                pageRoute = pageRoute,
+                                playerSong = player.song,
+                                recent = (historyState as? UiState.Success)?.data.orEmpty(),
+                                library = (libraryState as? UiState.Success)?.data
+                                    ?.let { it.likedSongs + it.librarySongs }
+                                    .orEmpty(),
+                                hazeState = hazeState,
+                                navigator = navigator,
                                 contentPadding = listPadding,
-                                onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
-                            )
-                        } else if (pageRoute == AppRoute.EqualizerPresets) {
-                            EqualizerPresetPage(
-                                onChosen = { navigator.pop() },
-                                contentPadding = listPadding,
-                            )
-                        } else if (pageRoute is AppRoute.SettingsChoice) {
-                            SettingsChoicePage(
-                                choice = pageRoute.choice,
-                                onChosen = { navigator.pop() },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
-                                contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
-                            // The main page and every category's page are the
-                            // one screen, each showing its own share of the rows.
-                            SettingsScreen(
+                            SettingsRoutePage(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
-                                onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+                                navigator = navigator,
+                                viewModel = viewModel,
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
                                 account = account,
-                                onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionMode.SIGN_IN
+                                contentPadding = listPadding,
+                                onAppearanceSubPageBackChange = { token, handler ->
+                                    appearanceSubPageBack =
+                                        nextAppearanceBack(appearanceSubPageBack, token, handler)
                                 },
-                                onSignOut = { viewModel.signOut() },
-                                onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
-                                onEqualizer = { navigator.push(AppRoute.Equalizer) },
-                                onOpenReplay = {
-                                    replayLandingPage = ReplayStoryPage.INTRO
-                                    navigator.push(AppRoute.Replay)
-                                },
-                                onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
-                                onLyricsSources = { showLyricsSources = true },
-                                onCustomizeHome = { showHomeLayoutEditor = true },
-                                onTranslationLanguage = { showTranslationLanguage = true },
-                                onSources = { navigator.push(AppRoute.Sources) },
-                                onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                                onWearOs = { navigator.push(AppRoute.WearOs) },
-                                onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
-                                onAppLanguage = { showAppLanguage = true },
-                                onEditSignatureApi = { editingSignatureApi = true },
-                                onEditProxy = { showProxyEditor = true },
+                                onWebSessionChange = { webSession = it },
+                                onReplayLandingPageChange = { replayLandingPage = it },
+                                onShowLyricsSources = { showLyricsSources = true },
+                                onShowHomeLayoutEditor = { showHomeLayoutEditor = true },
+                                onShowTranslationLanguage = { showTranslationLanguage = true },
+                                onShowSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
+                                onShowAppLanguage = { showAppLanguage = true },
+                                onEditingSignatureApi = { editingSignatureApi = true },
+                                onShowProxyEditor = { showProxyEditor = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
-                                contentPadding = listPadding,
                             )
                         } else if (page != null) {
-                            // Local Music, Downloads and the other device folders are
-                            // this same release page: the header any playlist has, then
-                            // Songs / Artists / Albums under it. An album or artist
-                            // picked there opens as a page of its own — see LocalGroups.
-                            val folder = if (page.browseId.isDeviceFolder()) {
-                                val isDownloads = page.browseId == "local:downloads"
-                                val isCache = page.browseId == CACHE_FOLDER_BROWSE_ID
-                                // The whole device: the one folder that is an offline
-                                // player in its own right, with playlists of its own
-                                // and the directories the files are kept in.
-                                val isDevice = page.browseId == "local:all"
-                                val folderSongs = (page.songs as? UiState.Success)?.data.orEmpty()
-                                // Only the Downloads folder has releases behind it: Local
-                                // Music is files this app never asked for, so there is
-                                // nothing on record about how they were grouped. Keyed on
-                                // the record as well as the list, so downloading an album
-                                // while its folder is open adds the folder rather than
-                                // waiting for the page to be reopened.
-                                val downloadCollections = remember(folderSongs, savedCollections, isDownloads) {
-                                    if (isDownloads) Downloads.collectionsAmong(folderSongs) else emptyList()
-                                }
-                                LocalFolder(
-                                    state = localFolderStates.getOrPut(page.browseId) { LocalFolderState() },
-                                    sort = folderSortOf(page.browseId),
-                                    viewType = folderViewTypeOf(page.browseId),
-                                    collections = downloadCollections,
-                                    selectable = isDownloads || isCache,
-                                    onOpenGroup = viewModel::openLocalGroup,
-                                    onGroupLongPress = { group ->
-                                        openBrowseMenu(
-                                            BrowseTarget(
-                                                browseId = group.browseId,
-                                                title = group.title,
-                                                subtitle = group.subtitle,
-                                                thumbnailUrl = group.thumbnailUrl,
-                                                type = group.type,
-                                                songs = group.songs,
-                                                downloadId = group.downloadId,
-                                            ),
-                                        )
-                                    },
-                                    onDelete = if (isDownloads) {
-                                        { selected ->
-                                            scope.launch {
-                                                selected.forEach { song -> Downloads.delete(context, song.videoId) }
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onUpload = if (isDownloads &&
-                                        com.lilybloom.music.data.webdav.WebDavConfig.isConfigured(webdavUrl)
-                                    ) {
-                                        { selected -> uploadToWebDav(selected) }
-                                    } else {
-                                        null
-                                    },
-                                    onDownload = if (isCache) downloadFromCache else null,
-                                    onRemoveFromCache = if (isCache) removeFromCache else null,
-                                    tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
-                                    playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
-                                    onCreatePlaylist = if (isDevice) ({ creatingOfflinePlaylist = true }) else null,
-                                )
-                            } else {
-                                null
-                            }
-                            // An album page's rows carry no album name of their own — the
-                            // release is billed once, in the header the rows hang under — so
-                            // the page title is stamped on as they leave for the download
-                            // queue or the track menu. Without it every track saved from an
-                            // album arrives in the Downloads folder with nothing to group it
-                            // under, and its Albums tab stays empty however much is in it.
-                            val withAlbum: (Song) -> Song = { song ->
-                                if (page.type == BrowseType.ALBUM) {
-                                    song.copy(albumName = song.albumName ?: page.title)
-                                } else {
-                                    song
-                                }
-                            }
-                            // The visible list can be one render behind the page
-                            // while fill-in is completing. For a local release
-                            // handoff, cancel that fill and use the newest complete
-                            // page snapshot; Cast deliberately keeps the old full
-                            // queue path.
-                            fun playDetailSongs(songs: List<Song>, index: Int) {
-                                // Do not cancel a page's fill-in merely because a
-                                // listener tapped while the host owns playback.
-                                if (ListenTogether.state.value.controlsLocked) {
-                                    refusedByHost()
-                                    return
-                                }
-                                val source = QueueSource(
-                                    page.title,
-                                    PlaybackSourceType.BROWSE,
-                                    page.browseId,
-                                )
-                                val selected = songs.getOrNull(index)
-                                val pageKeys =
-                                    (page.songs as? UiState.Success)?.data.orEmpty().map { it.contextEntryKey() }
-                                val pageSongKeys = pageKeys.toHashSet()
-                                val useBounded =
-                                    (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST) &&
-                                        selected?.contextEntryKey()?.let(pageSongKeys::contains) == true &&
-                                        // A sorted list plays as sorted, not in the page's order.
-                                        inPageOrder(songs.map { it.contextEntryKey() }, pageKeys) &&
-                                        !CastController.state.value.casting
-                                val latestPage = if (useBounded) {
-                                    viewModel.takePlaybackContext(page.browseId)
-                                } else {
-                                    null
-                                }
-                                val latestSongs = latestPage
-                                    ?.let { (it.songs as? UiState.Success)?.data.orEmpty() }
-                                    ?.map(withAlbum)
-                                    ?.takeIf { it.isNotEmpty() }
-                                val queue = latestSongs ?: songs.map(withAlbum)
-                                if (queue.isEmpty()) return
-                                val queueIndex = selected?.let { tapped ->
-                                    queue.indexOfFirst { it.contextEntryKey() == tapped.contextEntryKey() }
-                                }?.takeIf { it >= 0 } ?: index
-                                playFrom(
-                                    queue,
-                                    queueIndex.coerceIn(queue.indices),
-                                    source,
-                                    boundedContext = useBounded,
-                                    continuationToken = latestPage?.continuation ?: page.continuation,
-                                )
-                            }
-                            // This page's songs being rearranged, drawn in place of its list.
-                            val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
-                            DetailScreen(
+                            DetailRoutePage(
                                 page = page,
-                                currentSong = player.song,
-                                isPlaying = player.isPlaying,
-                                listState = pageDetailListState,
-                                activeShelf = detailActiveShelf,
-                                onActiveShelfChange = { shelf ->
-                                    if (shelf != null) navigator.push(AppRoute.ArtistShelf(page.browseId, shelf))
-                                    else navigator.pop()
+                                savedCollections = savedCollections,
+                                localFolderStates = localFolderStates,
+                                folderSortOf = folderSortOf,
+                                folderViewTypeOf = folderViewTypeOf,
+                                viewModel = viewModel,
+                                openBrowseMenu = openBrowseMenu,
+                                scope = scope,
+                                webdavUrl = webdavUrl,
+                                uploadToWebDav = ::uploadToWebDav,
+                                downloadFromCache = downloadFromCache,
+                                removeFromCache = removeFromCache,
+                                offlinePlaylistGroups = offlinePlaylistGroups,
+                                onCreatingOfflinePlaylist = { creatingOfflinePlaylist = true },
+                                refusedByHost = refusedByHost,
+                                playFrom = { songs, index, source, bounded, token ->
+                                    playFrom(songs, index, source, bounded, token)
                                 },
-                                // Album/playlist playback hands the page snapshot to
-                                // the service, which then owns continuation loading.
-                                onSongClick = ::playDetailSongs,
-                                onSongLongPress = { openSongMenu(withAlbum(it)) },
-                                onSongSwipe = { onSongSwipe(withAlbum(it)) },
-                                onPlay = { songs ->
-                                    if (songs.isNotEmpty()) {
-                                        // Play is the release in order, so a shuffle left on
-                                        // from the last queue goes off before this one is built.
-                                        QueueShuffle.disableForNextQueue()
-                                        playDetailSongs(songs, 0)
-                                    }
-                                },
-                                onShuffle = { songs ->
-                                    if (songs.isNotEmpty()) {
-                                        // Shuffle goes on first so the queue is built shuffled
-                                        // as it is set — the random pick here only decides
-                                        // which track leads it.
-                                        QueueShuffle.enableForNextQueue()
-                                        playDetailSongs(songs, songs.indices.random())
-                                    }
-                                },
-                                onSectionItemClick = { item ->
-                                    val video = shelfSong(item)?.takeIf { item.browseId == null }
-                                    if (video != null) {
-                                        // An artist's Videos shelf plays, from the page it is on.
-                                        playRadio(video, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
-                                    } else {
-                                        item.browseId?.let { id ->
-                                            viewModel.openDetail(
-                                                browseId = id,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                                type = BrowseType.ALBUM,
-                                            )
-                                        }
-                                    }
-                                },
-                                onSectionItemLongPress = onShelfLongPress,
-                                // Only the page on its way in answers to the bar's
-                                // search button; one fading out keeps its list whole.
-                                searching = detailSearching && page.browseId == detail?.browseId,
-                                onSearchingChange = { detailSearching = it },
-                                onArtistClick = { id, name ->
-                                    viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
-                                },
-                                onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
-                                // Saving is an account action, so it isn't offered to a
-                                // guest at all — same as the like and add-to-playlist rows
-                                // in the track menu.
-                                onToggleLibrary = if (signedIn) {
-                                    { viewModel.toggleLibrary(page.browseId) }
-                                } else {
-                                    null
-                                },
-                                // Same rule for the artist page's subscribe circle:
-                                // a channel subscription is the account's, so a
-                                // guest is never shown the button.
-                                onToggleSubscription = if (signedIn) {
-                                    { viewModel.toggleSubscription(page.browseId) }
-                                } else {
-                                    null
-                                },
+                                reorderTarget = reorderTarget,
+                                onReorderTargetChange = { reorderTarget = it },
+                                player = player,
+                                pageDetailListState = pageDetailListState,
+                                detailActiveShelf = detailActiveShelf,
+                                navigator = navigator,
+                                openSongMenu = openSongMenu,
+                                onSongSwipe = onSongSwipe,
+                                playRadio = playRadio,
+                                shelfSong = shelfSong,
+                                onShelfLongPress = onShelfLongPress,
+                                detailSearching = detailSearching,
+                                detail = detail,
+                                onDetailSearchingChange = { detailSearching = it },
+                                signedIn = signedIn,
                                 releaseLibrary = releaseLibrary,
-                                onLoadReleaseLibrary = viewModel::loadReleaseLibrary,
-                                onToggleReleaseLibrary = if (signedIn) {
-                                    viewModel::toggleReleaseLibrary
-                                } else {
-                                    null
-                                },
                                 songSort = songSort,
-                                folder = folder,
+                                openLyricVideoStudio = openLyricVideoStudio,
+                                reorderEntries = reorderEntries,
+                                reorderSaving = reorderSaving,
+                                onReorderSavingChange = { reorderSaving = it },
+                                showQueueNotice = showQueueNotice,
                                 contentPadding = listPadding,
-                                reorder = if (reordering != null) {
-                                    { palette ->
-                                        ReorderPlaylistPage(
-                                            playlist = reordering,
-                                            entries = reorderEntries,
-                                            saving = reorderSaving,
-                                            palette = palette,
-                                            contentPadding = PaddingValues(
-                                                bottom = listPadding.calculateBottomPadding(),
-                                            ),
-                                            onClose = { reorderTarget = null },
-                                            onSave = { reordered ->
-                                                val original = (reorderEntries as? UiState.Success)?.data.orEmpty()
-                                                reorderSaving = true
-                                                viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
-                                                    reorderSaving = false
-                                                    showQueueNotice(
-                                                        context.getString(
-                                                            if (saved) R.string.playlist_reordered else R.string.reorder_failed,
-                                                        ),
-                                                    )
-                                                    if (saved && reorderTarget == reordering) reorderTarget = null
-                                                }
-                                            },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> HomeScreen(
@@ -3731,6 +3561,7 @@ private fun LilyBloomApp(
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 title = stringResource(R.string.listen_now),
+                                streak = { HomeStreakCard(onOpenLibrary = { selectedTab = TAB_LIBRARY }) },
                                 signedIn = signedIn,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onItemClick = { item, shelfTitle ->
@@ -3999,6 +3830,7 @@ private fun LilyBloomApp(
                                 },
                                 onAddonHistoryRemove = viewModel::removeAddonSearch,
                                 onAddonHistoryClear = viewModel::clearAddonSearchHistory,
+                                onIdentifySong = { identifySong.value = true },
                                 // The same queue opening the Local Music folder and
                                 // tapping the row there would give.
                                 onLibrarySongClick = { songs, index ->
@@ -4059,6 +3891,23 @@ private fun LilyBloomApp(
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                streak = { LibraryStreakPanel() },
+                                spotifyPlaylists = {
+                                    LibrarySpotifyPlaylists(
+                                        onOpenPlaylist = { playlist ->
+                                            viewModel.openDetail(
+                                                browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                                title = playlist.name,
+                                                subtitle = playlist.owner
+                                                    ?: context.getString(R.string.spotify),
+                                                thumbnailUrl = playlist.imageUrl,
+                                                type = BrowseType.PLAYLIST,
+                                            )
+                                        },
+                                        onShowAll = { navigator.push(AppRoute.Spotify) },
+                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                    )
+                                },
                                 replay = {
                                     LibraryReplayEntry(
                                         cards = replayCards,
@@ -4116,400 +3965,60 @@ private fun LilyBloomApp(
                 } else {
                     MaterialTheme.colorScheme.background
                 }
-                // Apple's scroll edge: what passes up under the status bar and the
-                // controls is blurred — hardest at the top, none just below the
-                // controls — rather than faded out to the page colour. It is a
-                // Liquid Glass option: with glass off, the Progressive Blur setting
-                // off, or under reduce dynamic blur, the bottom floor's own fade
-                // stands in, turned upside down, so both edges share its curve
-                // and colour.
-                // On an artist page the photograph and logo run up under the status
-                // bar, and either across them would only muddy them. It comes in as
-                // the page scrolls past that header, when content starts passing
-                // under the bar and needs the cover.
-                //
-                // Home's wordmark sits up there too, lifted under the bar by
-                // HOME_TITLE_LIFT, and at rest the fade washed it out. It is held
-                // off the same way, from the first pixel of scroll rather than
-                // partway through, since the wordmark is the top of its heading.
-                val artistListState = detail
-                    ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
-                    ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
-                val homeHeadingVisible = route == null && detail == null && selectedTab == TAB_HOME
-                val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
-                val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
-                val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
-                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
-                    derivedStateOf {
-                        val list = headerListState ?: return@derivedStateOf 1f
-                        if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
-                        val header = list.layoutInfo.visibleItemsInfo
-                            .firstOrNull { it.index == 0 }?.size?.toFloat()
-                            ?: return@derivedStateOf 0f
-                        ((list.firstVisibleItemScrollOffset - header * fadeStart) /
-                            (header * fadeRamp)).coerceIn(0f, 1f)
-                    }
-                }
-                if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
-                    BottomFadeScrim(
-                        pageColor = chromePageColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .rotate(180f)
-                            .graphicsLayer { alpha = topFadeAlpha },
-                    )
-                } else {
-                    TopFadeBlur(
-                        hazeState = hazeState,
-                        pageColor = chromePageColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .graphicsLayer { alpha = topFadeAlpha },
-                    )
-                }
-
-                FrostedTopBar(
-                    title = when (route) {
-                        AppRoute.Spotify -> stringResource(R.string.spotify)
-                        AppRoute.Downloads -> stringResource(R.string.downloads)
-                        AppRoute.Discord -> "Discord"
-                        AppRoute.History -> stringResource(R.string.history)
-                        is AppRoute.LibraryShowAll -> route.shelf.title
-                        is AppRoute.ArtistShelf -> route.shelf.title
-                        AppRoute.Moods -> stringResource(R.string.find_your_mood)
-                        AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
-                        AppRoute.Sources -> stringResource(R.string.sources)
-                        AppRoute.ListenTogether -> stringResource(R.string.listen_together)
-                        AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
-                        AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
-                        AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
-                        AppRoute.Equalizer -> stringResource(R.string.equalizer)
-                        AppRoute.Settings -> stringResource(R.string.settings)
-                        is AppRoute.SettingsSection -> stringResource(route.category.title)
-                        is AppRoute.SettingsChoice -> stringResource(route.choice.title)
-                        AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
-                        AppRoute.Replay -> stringResource(R.string.replay)
-                        null -> when {
-                            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
-                            detail != null -> detail.title
-                            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
-                        }
-                    },
-                    // Every page, in either material, uses separated floating
-                    // circles over the shared gradient — no full-width pane.
-                    transparentBackdrop = true,
-                    artworkPageChrome = true,
-                    backButtonHazeState = hazeState,
-                    trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
-                    // Search has no large in-list header to hand the title back to —
-                    // the field takes that space — so its bar title is always up.
-                    scrolled = {
-                        when {
-                            // The page leads with its own large "Replay", so the bar
-                            // stays out of the way until that has been scrolled off.
-                            route == AppRoute.Replay -> replayScrolled
-                            route != null -> true
-                            detail != null && detailActiveShelf != null -> true
-                            detail != null -> detailScrolled
-                            selectedMoodGenre != null -> true
-                            else -> scrolled || selectedTab == TAB_SEARCH
-                        }
-                    },
-                    refreshing = currentFeed != null && currentFeed in refreshing,
-                    pullFraction = { currentPull?.distanceFraction ?: 0f },
-                    // The same step the back gesture takes — see [goBack] —
-                    // offered on anything pushed over a tab.
-                    onBack = when {
-                        route != null || detail != null || selectedMoodGenre != null -> goBack
-                        else -> null
-                    },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    // Only on the Search tab itself, not on anything pushed over it.
-                    accessory = if (
-                        selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
-                    ) {
-                        {
-                            // The search field lives up here in the bar, beside the
-                            // account photo, so it answers the nav bar's Search tap
-                            // itself: focus and keyboard, the way the page used to.
-                            val keyboard = LocalSoftwareKeyboardController.current
-                            LaunchedEffect(searchFocusRequested) {
-                                if (searchFocusRequested) {
-                                    searchFieldFocus.requestFocus()
-                                    keyboard?.show()
-                                    searchFocusRequested = false
-                                }
-                            }
-                            SearchField(
-                                query = query,
-                                onQueryChange = viewModel::onQueryChange,
-                                onSubmit = viewModel::submitSearch,
-                                focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
-                            )
-                        }
-                    } else null,
-                    actions = {
-                        // This is intentionally scoped to Listen together: the
-                        // round-trip time is meaningful while coordinating a
-                        // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            ) {
-                                when (val state = partyServerStatus) {
-                                    is ServerConnectionState.CustomFallback -> {
-                                        Icon(
-                                            Icons.Rounded.CloudOff,
-                                            contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.CustomOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.DefaultOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Checking -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_checking),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Offline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_offline_dash),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        // Only worth surfacing where there's room for it and it won't
-                        // be mistaken for a per-page action — Home, at rest.
-                        if (route == null && detail == null && selectedTab == TAB_HOME) {
-                            updateNotice?.let { update ->
-                                UpdateAvailableAction(
-                                    version = update.version,
-                                    onClick = { showUpdateDialog = true },
-                                )
-                            }
-                        }
-                        // None on Settings or the pages opened from it: those are
-                        // about the account, and the photo would only reopen them.
-                        if (!(route != null && AppRoute.Settings in navigator)) {
-                            // Left of the account photo, and only on Library itself:
-                            // a history is a record of what was played, which reads
-                            // as that tab's business rather than every tab's.
-                            if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
-                                IconButton(
-                                    onClick = {
-                                        navigator.push(AppRoute.History)
-                                        viewModel.loadHistory()
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.History,
-                                        contentDescription = stringResource(R.string.listening_history),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            // Left of the account photo, and only on a Library
-                            // "Show all" grid — the same control the Downloads
-                            // folder offers (see `LocalSearchField`), adapted to
-                            // the one thing a playlist or album card carries: a
-                            // title.
-                            if (route is AppRoute.LibraryShowAll) {
-                                Box {
-                                    IconButton(onClick = { librarySortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.Rounded.Sort,
-                                            contentDescription = stringResource(R.string.sort_library),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = librarySortMenuOpen,
-                                        onDismissRequest = { librarySortMenuOpen = false },
-                                    ) {
-                                        LibrarySort.entries.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option.localizedLabel()) },
-                                                trailingIcon = if (option == librarySort) {
-                                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                                } else null,
-                                                onClick = {
-                                                    AppSettings.setLibrarySort(option)
-                                                    librarySortMenuOpen = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            // Sort, only on an album or playlist page or a device
-                            // folder — an artist page has no single track list to
-                            // reorder. A folder's opens its own menu: its sort
-                            // orders, and list or grid for its tabs.
-                            //
-                            // Search and the overflow flank it, as the share and
-                            // "…" pair do on Apple Music's album page: the header
-                            // below is left with just the sleeve, the title and
-                            // Shuffle / Play / Add.
-                            if ((isReleaseDetail || isLocalDetail) && detail != null) {
-                                val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
-                                if (releaseSongs.isNotEmpty()) {
-                                    IconButton(onClick = { detailSearching = !detailSearching }) {
-                                        Icon(
-                                            if (detailSearching) Icons.Rounded.Close else LilyBloomIcons.Search,
-                                            contentDescription = stringResource(
-                                                if (detailSearching) R.string.close_search else R.string.search_this_list,
-                                            ),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                                // The menu itself is [FrostedSortMenu], composed
-                                // with the app's other frosted overlays further
-                                // down — in the main hierarchy, where the haze
-                                // can see the content it blurs.
-                                IconButton(
-                                    onClick = { if (isLocalDetail) folderMenuOpen = true else songSortMenuOpen = true },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Sort,
-                                        contentDescription = stringResource(
-                                            if (isLocalDetail) R.string.sort_music else R.string.sort_songs,
-                                        ),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                if (isReleaseDetail && releaseSongs.isNotEmpty()) {
-                                    // The page's own tracks, in the order the page
-                                    // shows them, so the sheet has them already and
-                                    // Play, Shuffle and Open are the buttons beside
-                                    // the one that opened it rather than rows on it.
-                                    // Download lives in the sheet too — and the
-                                    // tracks arrive stamped with the album they came
-                                    // off, which is what the download record groups
-                                    // them under.
-                                    IconButton(
-                                        modifier = Modifier.menuAnchor(),
-                                        onClick = {
-                                            openBrowseMenu(BrowseTarget(
-                                                browseId = detail.browseId,
-                                                title = detail.title,
-                                                subtitle = detail.subtitle,
-                                                thumbnailUrl = detail.thumbnailUrl,
-                                                type = detail.type,
-                                                songs = loadedWhole(releaseSongs, detail.continuation).sortedForDetail(songSort).map { song ->
-                                                    if (detail.type == BrowseType.ALBUM) {
-                                                        song.copy(albumName = song.albumName ?: detail.title)
-                                                    } else {
-                                                        song
-                                                    }
-                                                },
-                                                fromCard = false,
-                                                downloadId = downloadIdFor(detail.browseId),
-                                            ))
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.MoreHoriz,
-                                            contentDescription = stringResource(R.string.more),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-                            // Left of the account photo, on an artist page: iOS's
-                            // share glyph, sending the artist's channel link — the
-                            // one YouTube Music itself shares for an artist.
-                            if (detail != null && !isLocalDetail && detail.type == BrowseType.ARTIST &&
-                                detailActiveShelf == null && detail.browseId.startsWith("UC")
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                "https://music.youtube.com/channel/${detail.browseId}",
-                                            )
-                                        }
-                                        context.startActivity(Intent.createChooser(sendIntent, detail.title))
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.IosShare,
-                                        contentDescription = stringResource(R.string.share),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            // Left of the account photo, and only there while
-                            // there is a batch to report on — see
-                            // [TopBarDownloadButton], which decides that for
-                            // itself rather than being told. Not on the page it
-                            // opens, where it would only lead back to itself.
-                            if (route != AppRoute.Downloads) {
-                                TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
-                            }
-                            // Not on a release page, whose pill already carries
-                            // three of its own controls — Apple Music leaves the
-                            // profile off its album pages too.
-                            if (!isReleaseDetail) TopBarAccountButton(
-                                account = account,
-                                onClick = {
-                                    if (signedIn) {
-                                        viewModel.loadChannels()
-                                        showAccountSelector = true
-                                    } else navigator.push(AppRoute.Settings)
-                                },
-                                onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
-                            )
-                        }
-                    },
+                TopChromeHost(
+                    route = route,
+                    detail = detail,
+                    isDetailVisible = isDetailVisible,
+                    detailListStates = detailListStates,
+                    homeListState = homeListState,
+                    selectedTab = selectedTab,
+                    reduceDynamicBlur = reduceDynamicBlur,
+                    glassActive = glassActive,
+                    progressiveBlur = progressiveBlur,
+                    chromePageColor = chromePageColor,
+                    hazeState = hazeState,
+                    detailActiveShelf = detailActiveShelf,
+                    selectedMoodGenre = selectedMoodGenre,
+                    tabs = tabs,
+                    replayScrolled = replayScrolled,
+                    detailScrolled = detailScrolled,
+                    scrolled = scrolled,
+                    currentFeed = currentFeed,
+                    refreshing = refreshing,
+                    currentPull = currentPull,
+                    goBack = goBack,
+                    searchFocusRequested = searchFocusRequested,
+                    onSearchFocusRequestedChange = { searchFocusRequested = it },
+                    searchFieldFocus = searchFieldFocus,
+                    query = query,
+                    viewModel = viewModel,
+                    searchSource = searchSource,
+                    partyServerStatus = partyServerStatus,
+                    updateNotice = updateNotice,
+                    onShowUpdateDialog = { showUpdateDialog = true },
+                    navigator = navigator,
+                    librarySortMenuOpen = librarySortMenuOpen,
+                    onLibrarySortMenuOpenChange = { librarySortMenuOpen = it },
+                    librarySort = librarySort,
+                    isReleaseDetail = isReleaseDetail,
+                    isLocalDetail = isLocalDetail,
+                    detailSearching = detailSearching,
+                    onDetailSearchingChange = { detailSearching = it },
+                    onFolderMenuOpen = { folderMenuOpen = true },
+                    onSongSortMenuOpen = { songSortMenuOpen = true },
+                    openBrowseMenu = openBrowseMenu,
+                    downloadIdFor = downloadIdFor,
+                    songSort = songSort,
+                    account = account,
+                    signedIn = signedIn,
+                    onShowAccountSelector = { showAccountSelector = true },
                 )
 
                 // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
+                // Neither the fade nor the guard is drawn in a studio: with
+                // no bars to sit under, the fade only dimmed the studio's
+                // lowest controls and the guard swallowed their taps.
+                if (!studioFullScreen) BottomFadeScrim(
                     withMiniPlayer = player.song != null,
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
@@ -4521,7 +4030,7 @@ private fun LilyBloomApp(
                 // Whichever bar is drawing reports its height here, for the
                 // guard to read at layout — never in composition, see the guard.
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
-                FloatingBarsTapGuard(
+                if (!studioFullScreen) FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -4558,7 +4067,9 @@ private fun LilyBloomApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
+                if (studioFullScreen) {
+                    // The studio owns the whole screen; see studioFullScreen.
+                } else if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
@@ -4852,6 +4363,93 @@ private fun LilyBloomApp(
             // Re-asked when the cache changes, which is what drops the row
             // once the track has gone.
             val automixOn by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+            // The ambient lock-screen switch in the menu's top row.
+            // Loaded once so the flow starts from the saved value,
+            // then observed, so the tile and Settings never disagree.
+            remember(context) { AmbientPreferences.isEnabled(context) }
+            val ambientOn by AmbientPreferences.enabled.collectAsStateWithLifecycle()
+            // The floating lyrics switch beside it, same loading and
+            // observing, so the tile, Settings and the widget agree.
+            remember(context) { FloatingLyricsPreferences.isEnabled(context) }
+            val floatingOn by
+                FloatingLyricsPreferences.enabled.collectAsStateWithLifecycle()
+            var showAmbientGuide by remember { mutableStateOf(false) }
+            // The guide walks every unfinished authorization step in
+            // one go: returning from a system screen reopens it on
+            // the next step, the same walk Settings offers.
+            var ambientGuideAwaitingReturn by remember { mutableStateOf(false) }
+            var ambientGuideTick by remember { mutableStateOf(0) }
+            val ambientLifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(ambientLifecycleOwner, context) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME &&
+                        ambientGuideAwaitingReturn
+                    ) {
+                        ambientGuideAwaitingReturn = false
+                        ambientGuideTick++
+                        if (AmbientPreferences.isEnabled(context)) {
+                            showAmbientGuide = true
+                        }
+                    }
+                }
+                ambientLifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    ambientLifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
+            if (showAmbientGuide) {
+                // Re-read on every return from a step's system screen.
+                val ambientBlocked = remember(ambientGuideTick) {
+                    AmbientFullScreen.blocked(context)
+                }
+                val ambientAccessibility = remember(ambientGuideTick) {
+                    AmbientLockWatcher.isServiceEnabled(context)
+                }
+                val ambientNotifications = remember(ambientGuideTick) {
+                    AmbientNotifications.isAccessEnabled(context)
+                }
+                val ambientAlerts = ambientBlocked ==
+                    AmbientFullScreen.Blocked.NONE ||
+                    ambientBlocked ==
+                    AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+                val ambientFullScreen = ambientBlocked !=
+                    AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
+                    AmbientFullScreen.canUse(context)
+                AmbientPermissionPopup(
+                    blocked = ambientBlocked,
+                    fullScreenGranted = ambientFullScreen,
+                    onOpenSettings = {
+                        val intent = when {
+                            !ambientAlerts ->
+                                AmbientFullScreen.channelSettingsIntent(context)
+                            !ambientFullScreen ->
+                                AmbientFullScreen.settingsIntent(context)
+                                    ?: AmbientFullScreen
+                                        .channelSettingsIntent(context)
+                            else -> null
+                        }
+                        if (intent == null) {
+                            showAmbientGuide = false
+                            ambientGuideAwaitingReturn = false
+                            songActions = null
+                        } else {
+                            showAmbientGuide = false
+                            ambientGuideAwaitingReturn = true
+                            val opened = runCatching {
+                                context.startActivity(intent)
+                            }.isSuccess
+                            if (!opened) {
+                                ambientGuideAwaitingReturn = false
+                                showAmbientGuide = true
+                            }
+                        }
+                    },
+                    onDismiss = {
+                        showAmbientGuide = false
+                        ambientGuideAwaitingReturn = false
+                    },
+                )
+            }
             val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
             val inCache by produceState(false, song.videoId, cacheVersion) {
                 value = song.localUri == null &&
@@ -5077,12 +4675,103 @@ private fun LilyBloomApp(
                 } else {
                     null
                 },
+                // The same equaliser screen Settings opens, reached from the
+                // player's menu: close the menu, lower the player sheet, and
+                // push the route onto the page underneath.
+                onOpenEqualizer = if (fromPlayer && !fromQueue) {
+                    {
+                        songActions = null
+                        dismissPlayer()
+                        navigator.push(AppRoute.Equalizer)
+                    }
+                } else {
+                    null
+                },
+                // The poster editor, seeded with the playing song: close the
+                // menu, lower the player sheet, and push the route.
+                onOpenPoster = if (fromPlayer && !fromQueue) {
+                    {
+                        songActions = null
+                        dismissPlayer()
+                        navigator.push(AppRoute.Poster(song))
+                        viewModel.loadHistory()
+                    }
+                } else {
+                    null
+                },
+                // The lyric video studio for the playing track, beside the
+                // poster row: close the menu, lower the player sheet, and
+                // push the route, with the passage being sung already
+                // picked and every line listed to change the pick. The
+                // clock is read before the sheet lowers; the lyrics load
+                // behind the studio's popup.
+                onOpenLyricVideo = if (fromPlayer && !fromQueue) {
+                    {
+                        songActions = null
+                        val durationMs = controller?.duration?.takeIf { it > 0L }
+                            ?: song.durationMillis()
+                        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        dismissPlayer()
+                        openLyricVideoStudio(song, durationMs, positionMs)
+                    }
+                } else {
+                    null
+                },
                 // The popup lives in the player, so the menu only has to close
                 // and ask for it; it lays the next transition out on its own.
                 onAutomixOverview = if (fromPlayer && !fromQueue && automixOn) {
                     {
                         songActions = null
                         MixViewRequest.open = true
+                    }
+                } else {
+                    null
+                },
+                // The ambient switch rides the top quick-actions row,
+                // player only. The menu stays up so the tile shows
+                // its new state; turning ambient on without the
+                // accessibility service opens the permission guide,
+                // because the full-screen fallback alone is the route
+                // some lock screens silently ignore.
+                ambientEnabled = if (fromPlayer && !fromQueue) ambientOn else null,
+                onToggleAmbient = if (fromPlayer && !fromQueue) {
+                    {
+                        val turningOn = !ambientOn
+                        AmbientPreferences.setEnabled(context, turningOn)
+                        MediaWidget.refresh(context)
+                        if (turningOn) {
+                            AmbientFullScreen.ensureChannel(context)
+                            val blockedNow = AmbientFullScreen.blocked(context)
+                            val alertsNow = blockedNow ==
+                                AmbientFullScreen.Blocked.NONE ||
+                                blockedNow == AmbientFullScreen.Blocked
+                                    .FULL_SCREEN_NOT_ALLOWED
+                            val fullScreenNow = blockedNow !=
+                                AmbientFullScreen.Blocked
+                                    .FULL_SCREEN_NOT_ALLOWED &&
+                                AmbientFullScreen.canUse(context)
+                            if (!alertsNow || !fullScreenNow) {
+                                ambientGuideTick++
+                                showAmbientGuide = true
+                            }
+                        } else {
+                            AmbientFullScreen.cancel(context)
+                        }
+                    }
+                } else {
+                    null
+                },
+                // The floating lyrics switch in the same top row,
+                // player only. The menu stays up so the tile shows
+                // its new state; turning it on without the
+                // draw-over-apps permission opens the guide popup.
+                floatingEnabled = if (fromPlayer && !fromQueue) floatingOn else null,
+                onToggleFloating = if (fromPlayer && !fromQueue) {
+                    {
+                        val result = FloatingLyricsController.toggle(context)
+                        if (result == FloatingToggleResult.NEEDS_PERMISSION) {
+                            FloatingGuideRequest.request()
+                        }
                     }
                 } else {
                     null
@@ -5963,7 +5652,1393 @@ private fun LilyBloomApp(
             inOwnWindow = playerRaised || songActions != null || browseActions != null,
         )
 
+        IdentifySongHost(identifySong, hazeState, viewModel::searchFor)
     }
+}
+
+
+
+
+/**
+ * The floating lyrics permission guide, asked for from outside the
+ * composition: the island card and the widget button save the
+ * switch on, raise the request and bring the app forward, and the
+ * elegant popup is shown here. Returning from the system screen
+ * reopens it on the ready state, the ambient guide's walk. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit.
+ */
+@Composable
+private fun FloatingGuideHost() {
+    val context = LocalContext.current
+    var showFloatingGuide by remember { mutableStateOf(false) }
+    var floatingGuideAwaitingReturn by remember { mutableStateOf(false) }
+    var floatingPermissionGranted by remember {
+        mutableStateOf(FloatingLyricsController.canDrawOverlays(context))
+    }
+    val floatingGuideRequested by
+        FloatingGuideRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(floatingGuideRequested) {
+        if (floatingGuideRequested) {
+            floatingPermissionGranted =
+                FloatingLyricsController.canDrawOverlays(context)
+            showFloatingGuide = true
+            FloatingGuideRequest.handled()
+        }
+    }
+    val floatingLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(floatingLifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                floatingPermissionGranted =
+                    FloatingLyricsController.onPermissionMaybeGranted(context)
+                if (floatingGuideAwaitingReturn) {
+                    floatingGuideAwaitingReturn = false
+                    if (FloatingLyricsPreferences.isEnabled(context)) {
+                        showFloatingGuide = true
+                    }
+                }
+            }
+        }
+        floatingLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { floatingLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    if (showFloatingGuide) {
+        FloatingPermissionPopup(
+            permissionGranted = floatingPermissionGranted,
+            onOpenSettings = {
+                if (floatingPermissionGranted) {
+                    showFloatingGuide = false
+                } else {
+                    showFloatingGuide = false
+                    floatingGuideAwaitingReturn = true
+                    val opened = runCatching {
+                        context.startActivity(
+                            FloatingLyricsController.overlaySettingsIntent(context),
+                        )
+                    }.isSuccess
+                    if (!opened) {
+                        floatingGuideAwaitingReturn = false
+                        showFloatingGuide = true
+                    }
+                }
+            },
+            onDismiss = {
+                showFloatingGuide = false
+                floatingGuideAwaitingReturn = false
+            },
+        )
+    }
+}
+
+/**
+ * Links from outside the app: a YouTube Music link tapped elsewhere,
+ * a link shared into LilyBloom Music, a local file, or "play
+ * something" said to the assistant. Its own composable rather than
+ * inline in [LilyBloomApp], which sits at the JVM 64 KB
+ * method-size limit.
+ */
+@Composable
+private fun ExternalLinksHost(
+    controller: MediaController?,
+    viewModel: MainViewModel,
+    navigator: AppNavigator,
+    dismissPlayer: () -> Unit,
+    playRadio: (Song, QueueSource) -> Unit,
+    playFrom: (List<Song>, Int, QueueSource) -> Unit,
+    sharedLinkLabel: String,
+    searchLabel: String,
+    openedFileLabel: String,
+    onOpenSearchTab: () -> Unit,
+    onShowNowPlaying: () -> Unit,
+) {
+    val context = LocalContext.current
+    /**
+     * A YouTube Music link tapped elsewhere on the device, a link shared into
+     * LilyBloom Music, or "play something" said to the assistant — see [MusicLink].
+     *
+     * Keyed on the controller as well as the request, because a link is as
+     * often as not what cold-starts the app: the session it has to play into is
+     * still connecting the first time this runs, and returning empty-handed
+     * without spending the request is what lets the second run serve it.
+     */
+    val linkRequest by MusicLink.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(linkRequest, controller) {
+        val request = linkRequest ?: return@LaunchedEffect
+        // Nothing here can be served without somewhere to play it — even the
+        // branches that only push a page are a beat away from a tap on one of
+        // its rows, and half-serving a request would spend it.
+        val session = controller ?: return@LaunchedEffect
+        when (request) {
+            is LinkRequest.Track -> {
+                val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
+                if (song == null) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.couldnt_open_link),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    // A link is one song named on purpose, which is exactly the
+                    // case [playRadio] exists for: play it and let AutoPlay
+                    // carry on, rather than queueing something around it.
+                    playRadio(
+                        song,
+                        QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
+                    )
+                }
+            }
+            is LinkRequest.Page -> {
+                dismissPlayer()
+                // Titled by the page itself once it lands — a link carries a
+                // browse id and nothing else. See MainViewModel.openDetail.
+                viewModel.openDetail(request.browseId, title = "")
+            }
+            is LinkRequest.Search -> {
+                val songs = if (!request.play) null else {
+                    YtMusicRepository.search(request.query, SearchFilter.SONGS).getOrNull()
+                        ?.filterIsInstance<SearchResult.Track>()
+                }
+                val top = songs?.firstOrNull()?.song
+                if (top != null) {
+                    playRadio(top, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+                } else {
+                    // Either the link was a search to look at, or "play X"
+                    // found nothing to start — and the results are a better
+                    // answer to a spoken request than silence is.
+                    dismissPlayer()
+                    navigator.clear()
+                    onOpenSearchTab()
+                    viewModel.searchFor(request.query)
+                }
+            }
+            // "Play music", nothing named. The playback service restores its
+            // bounded queue before the controller connects, so this resumes
+            // both a live session and one recovered after process death.
+            LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
+            // A file from a file manager. The read grant that came with the
+            // intent lasts as long as this task; a persistable one, when the
+            // sender offered it, keeps the track playable after a restart.
+            is LinkRequest.LocalFile -> {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        request.uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                val song = LocalMediaRepository.songFromUri(context, request.uri)
+                playFrom(
+                    listOf(song),
+                    0,
+                    QueueSource(openedFileLabel, PlaybackSourceType.SHARED_LINK, song.localUri),
+                )
+                onShowNowPlaying()
+            }
+        }
+        MusicLink.handled()
+    }
+}
+
+/**
+ * History, library show-all, moods, Replay, Spotify, Discord and the
+ * account-and-scrobbling routes. Its own composable rather than inline
+ * in [LilyBloomApp], which sits at the JVM 64 KB method-size limit.
+ */
+@Composable
+private fun LibraryRoutesPage(
+    pageRoute: AppRoute?,
+    darkTheme: Boolean,
+    auroraSongColors: List<Color>,
+    reducePlayerMotion: Boolean,
+    showNowPlaying: Boolean,
+    appForeground: Boolean,
+    historyState: UiState<List<Song>>,
+    historyListState: LazyListState,
+    player: PlayerState,
+    historyLabel: String,
+    onMenuFromHistory: () -> Unit,
+    openSongMenu: (Song) -> Unit,
+    onSongSwipe: (Song) -> Unit,
+    viewModel: MainViewModel,
+    libraryShowAllGridState: LazyGridState,
+    onLibraryItemClick: (ShelfItem) -> Unit,
+    onBrowseLongPress: (ShelfItem) -> Unit,
+    onCreatingPlaylist: () -> Unit,
+    moodsGridState: LazyGridState,
+    playMood: (TopPickMood, String) -> Unit,
+    replay: ReplayState,
+    account: Account?,
+    setReplayPeriod: (ReplayPeriod) -> Unit,
+    onReplayStoryChange: (ReplayStoryPage?) -> Unit,
+    playRadio: (Song, QueueSource) -> Unit,
+    replayLabel: String,
+    openByName: (String?, String, String?, BrowseType, String?) -> Unit,
+    onReplaySharePageChange: (ReplayStoryPage?) -> Unit,
+    onShowReplayShare: () -> Unit,
+    replayListState: LazyListState,
+    replayLandingPage: ReplayStoryPage,
+    onShowSpotifyLogin: () -> Unit,
+    onShowSpotifyCanvasAuth: () -> Unit,
+    onShowDiscordLogin: () -> Unit,
+    onDiscordDialogChange: (DiscordDialog?) -> Unit,
+    signedIn: Boolean,
+    selectedChannelName: String?,
+    navigator: AppNavigator,
+    onWebSessionChange: (WebSessionMode?) -> Unit,
+    onShowAccountSelector: () -> Unit,
+    onShowListenBrainzLogin: () -> Unit,
+    onShowLastfmLogin: () -> Unit,
+    onShowResonanceLogin: () -> Unit,
+    onShowWebDavEditor: () -> Unit,
+    onShowSmbEditor: () -> Unit,
+    playFrom: (List<Song>, Int, QueueSource) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val listPadding = contentPadding
+    if (pageRoute == AppRoute.History) {
+        // History paints no background of its own, but its
+        // rows cover most of the page, so the shared
+        // drifting gradients only showed at the very
+        // edges and the page read as solid black. Give
+        // it the same drifting layer directly, under
+        // the transparent list, so it shows through.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .lilyGradientBackground(
+                    darkTheme = darkTheme,
+                    songColors = auroraSongColors,
+                    animated = !reducePlayerMotion && !showNowPlaying && appForeground,
+                ),
+        ) {
+        HistoryScreen(
+            state = historyState,
+            listState = historyListState,
+            currentSong = player.song,
+            isPlaying = player.isPlaying,
+            onSongClick = { songs, index ->
+                playFrom(songs, index, QueueSource(historyLabel, PlaybackSourceType.HISTORY))
+            },
+            onSongLongPress = { song ->
+                onMenuFromHistory()
+                openSongMenu(song)
+            },
+            onSongSwipe = onSongSwipe,
+            onRetry = viewModel::loadHistory,
+            contentPadding = listPadding,
+        )
+        }
+    } else if (pageRoute is AppRoute.LibraryShowAll) {
+        pageRoute.shelf.let { shelf ->
+            LibraryGridPage(
+                shelf = shelf,
+                gridState = libraryShowAllGridState,
+                onItemClick = onLibraryItemClick,
+                onItemLongPress = onBrowseLongPress,
+                // Only the Playlists shelf can grow one — see
+                // [PlaylistShelf].
+                onNewPlaylist = if (shelf.title == YtMusicRepository.PLAYLISTS_SHELF) {
+                    { onCreatingPlaylist() }
+                } else {
+                    null
+                },
+                contentPadding = listPadding,
+            )
+        }
+    } else if (pageRoute == AppRoute.Moods) {
+        MoodGridPage(
+            gridState = moodsGridState,
+            onClick = playMood,
+            contentPadding = listPadding,
+        )
+    } else if (pageRoute == AppRoute.Replay) {
+        ReplayScreen(
+            state = replay,
+            holder = account?.name.orEmpty(),
+            onPeriodChange = setReplayPeriod,
+            onOpenStory = { onReplayStoryChange(it) },
+            // A track tapped on a chart is one the user already
+            // knows they like, so it starts a station off itself
+            // rather than queueing the chart it was on — the
+            // same reading [playRadio] makes of a search hit.
+            onPlaySong = { song ->
+                playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
+            },
+            // Pushed over Replay, so back returns to it.
+            onOpenArtist = { id, name ->
+                openByName(id, name, null, BrowseType.ARTIST, null)
+            },
+            onOpenAlbum = { id, title, artist, art ->
+                openByName(id, title, artist, BrowseType.ALBUM, art)
+            },
+            onShare = {
+                onReplaySharePageChange(null)
+                onShowReplayShare()
+            },
+            contentPadding = listPadding,
+            listState = replayListState,
+            landingPage = replayLandingPage,
+        )
+    } else if (pageRoute == AppRoute.Spotify) {
+        SpotifyLibraryScreen(
+            onOpenPlaylist = { playlist ->
+                viewModel.openDetail(
+                    browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                    title = playlist.name,
+                    subtitle = playlist.owner ?: context.getString(R.string.spotify),
+                    thumbnailUrl = playlist.imageUrl,
+                    type = BrowseType.PLAYLIST,
+                )
+            },
+            onOpenLogin = { onShowSpotifyLogin() },
+            onOpenTokenSetup = { onShowSpotifyCanvasAuth() },
+            contentPadding = listPadding,
+        )
+    } else if (pageRoute == AppRoute.Discord) {
+        DiscordScreen(
+            song = player.song,
+            positionMs = player.position.positionMs,
+            durationMs = player.durationMs,
+            onOpenLogin = { onShowDiscordLogin() },
+            onOpenDialog = { onDiscordDialogChange(it) },
+            contentPadding = listPadding,
+        )
+    } else if (pageRoute == AppRoute.AccountScrobbling) {
+        // The Profile counts, from the account state already loaded for
+        // Library: every known LIKE rating (the Liked Music first page
+        // plus the continuation sync behind it) and the account's
+        // playlists. Null while either is still loading, so the card
+        // shows a dash instead of a zero that is not true yet.
+        val libraryState by viewModel.library.collectAsStateWithLifecycle()
+        val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
+        val accountPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
+        val accountPlaylistsLoading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
+        AccountAndScrobblingScreen(
+            signedIn = signedIn,
+            account = account,
+            channelName = selectedChannelName,
+            likedCount = when {
+                !signedIn -> 0
+                libraryState is UiState.Success ->
+                    likeStatuses.values.count { it == LikeStatus.LIKE }
+                else -> null
+            },
+            playlistCount = when {
+                !signedIn -> 0
+                accountPlaylistsLoading && accountPlaylists.isEmpty() -> null
+                else -> accountPlaylists.size
+            },
+            onSignIn = {
+                navigator.clear()
+                onWebSessionChange(WebSessionMode.SIGN_IN)
+            },
+            onSwitchChannel = {
+                viewModel.loadChannels()
+                onShowAccountSelector()
+            },
+            onSignOut = { viewModel.signOut() },
+            onOpenListenBrainzLogin = { onShowListenBrainzLogin() },
+            onOpenLastfmLogin = { onShowLastfmLogin() },
+            onOpenResonanceLogin = { onShowResonanceLogin() },
+            onOpenDiscord = { navigator.push(AppRoute.Discord) },
+            onOpenSpotify = { navigator.push(AppRoute.Spotify) },
+            onOpenWebDav = onShowWebDavEditor,
+            onOpenSmb = onShowSmbEditor,
+            contentPadding = listPadding,
+        )
+    }
+}
+
+/**
+ * A release page — album, artist, playlist or device folder — with its
+ * reorder list. Its own composable rather than inline in
+ * [LilyBloomApp], which sits at the JVM 64 KB method-size limit.
+ */
+@Composable
+private fun DetailRoutePage(
+    page: DetailPage,
+    savedCollections: Map<String, SavedCollection>,
+    localFolderStates: MutableMap<String, LocalFolderState>,
+    folderSortOf: (String) -> LocalMusicSort,
+    folderViewTypeOf: (String) -> LibraryViewType,
+    viewModel: MainViewModel,
+    openBrowseMenu: (BrowseTarget) -> Unit,
+    scope: CoroutineScope,
+    webdavUrl: String,
+    uploadToWebDav: (List<Song>) -> Unit,
+    downloadFromCache: (List<Song>) -> Unit,
+    removeFromCache: (List<Song>) -> Unit,
+    offlinePlaylistGroups: List<LocalGroup>,
+    onCreatingOfflinePlaylist: () -> Unit,
+    refusedByHost: () -> Boolean,
+    playFrom: (List<Song>, Int, QueueSource, Boolean, String?) -> Unit,
+    reorderTarget: UserPlaylist?,
+    onReorderTargetChange: (UserPlaylist?) -> Unit,
+    player: PlayerState,
+    pageDetailListState: LazyListState,
+    detailActiveShelf: HomeShelf?,
+    navigator: AppNavigator,
+    openSongMenu: (Song) -> Unit,
+    onSongSwipe: (Song) -> Unit,
+    playRadio: (Song, QueueSource) -> Unit,
+    shelfSong: (ShelfItem) -> Song?,
+    onShelfLongPress: (ShelfItem) -> Unit,
+    detailSearching: Boolean,
+    detail: DetailPage?,
+    onDetailSearchingChange: (Boolean) -> Unit,
+    signedIn: Boolean,
+    releaseLibrary: Map<String, LibraryState>,
+    songSort: SongSort,
+    openLyricVideoStudio: (Song, Long, Long) -> Unit,
+    reorderEntries: UiState<List<Song>>,
+    reorderSaving: Boolean,
+    onReorderSavingChange: (Boolean) -> Unit,
+    showQueueNotice: (String) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val listPadding = contentPadding
+    // Local Music, Downloads and the other device folders are
+    // this same release page: the header any playlist has, then
+    // Songs / Artists / Albums under it. An album or artist
+    // picked there opens as a page of its own — see LocalGroups.
+    val folder = if (page.browseId.isDeviceFolder()) {
+        val isDownloads = page.browseId == "local:downloads"
+        val isCache = page.browseId == CACHE_FOLDER_BROWSE_ID
+        // The whole device: the one folder that is an offline
+        // player in its own right, with playlists of its own
+        // and the directories the files are kept in.
+        val isDevice = page.browseId == "local:all"
+        val folderSongs = (page.songs as? UiState.Success)?.data.orEmpty()
+        // Only the Downloads folder has releases behind it: Local
+        // Music is files this app never asked for, so there is
+        // nothing on record about how they were grouped. Keyed on
+        // the record as well as the list, so downloading an album
+        // while its folder is open adds the folder rather than
+        // waiting for the page to be reopened.
+        val downloadCollections = remember(folderSongs, savedCollections, isDownloads) {
+            if (isDownloads) Downloads.collectionsAmong(folderSongs) else emptyList()
+        }
+        LocalFolder(
+            state = localFolderStates.getOrPut(page.browseId) { LocalFolderState() },
+            sort = folderSortOf(page.browseId),
+            viewType = folderViewTypeOf(page.browseId),
+            collections = downloadCollections,
+            selectable = isDownloads || isCache,
+            onOpenGroup = viewModel::openLocalGroup,
+            onGroupLongPress = { group ->
+                openBrowseMenu(
+                    BrowseTarget(
+                        browseId = group.browseId,
+                        title = group.title,
+                        subtitle = group.subtitle,
+                        thumbnailUrl = group.thumbnailUrl,
+                        type = group.type,
+                        songs = group.songs,
+                        downloadId = group.downloadId,
+                    ),
+                )
+            },
+            onDelete = if (isDownloads) {
+                { selected ->
+                    scope.launch {
+                        selected.forEach { song -> Downloads.delete(context, song.videoId) }
+                    }
+                }
+            } else {
+                null
+            },
+            onUpload = if (isDownloads &&
+                com.lilybloom.music.data.webdav.WebDavConfig.isConfigured(webdavUrl)
+            ) {
+                { selected -> uploadToWebDav(selected) }
+            } else {
+                null
+            },
+            onDownload = if (isCache) downloadFromCache else null,
+            onRemoveFromCache = if (isCache) removeFromCache else null,
+            tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
+            playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
+            onCreatePlaylist = if (isDevice) ({ onCreatingOfflinePlaylist() }) else null,
+        )
+    } else {
+        null
+    }
+    // An album page's rows carry no album name of their own — the
+    // release is billed once, in the header the rows hang under — so
+    // the page title is stamped on as they leave for the download
+    // queue or the track menu. Without it every track saved from an
+    // album arrives in the Downloads folder with nothing to group it
+    // under, and its Albums tab stays empty however much is in it.
+    val withAlbum: (Song) -> Song = { song ->
+        if (page.type == BrowseType.ALBUM) {
+            song.copy(albumName = song.albumName ?: page.title)
+        } else {
+            song
+        }
+    }
+    // The visible list can be one render behind the page
+    // while fill-in is completing. For a local release
+    // handoff, cancel that fill and use the newest complete
+    // page snapshot; Cast deliberately keeps the old full
+    // queue path.
+    fun playDetailSongs(songs: List<Song>, index: Int) {
+        // Do not cancel a page's fill-in merely because a
+        // listener tapped while the host owns playback.
+        if (ListenTogether.state.value.controlsLocked) {
+            refusedByHost()
+            return
+        }
+        val source = QueueSource(
+            page.title,
+            PlaybackSourceType.BROWSE,
+            page.browseId,
+        )
+        val selected = songs.getOrNull(index)
+        val pageKeys =
+            (page.songs as? UiState.Success)?.data.orEmpty().map { it.contextEntryKey() }
+        val pageSongKeys = pageKeys.toHashSet()
+        val useBounded =
+            (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST) &&
+                selected?.contextEntryKey()?.let(pageSongKeys::contains) == true &&
+                // A sorted list plays as sorted, not in the page's order.
+                inPageOrder(songs.map { it.contextEntryKey() }, pageKeys) &&
+                !CastController.state.value.casting
+        val latestPage = if (useBounded) {
+            viewModel.takePlaybackContext(page.browseId)
+        } else {
+            null
+        }
+        val latestSongs = latestPage
+            ?.let { (it.songs as? UiState.Success)?.data.orEmpty() }
+            ?.map(withAlbum)
+            ?.takeIf { it.isNotEmpty() }
+        val queue = latestSongs ?: songs.map(withAlbum)
+        if (queue.isEmpty()) return
+        val queueIndex = selected?.let { tapped ->
+            queue.indexOfFirst { it.contextEntryKey() == tapped.contextEntryKey() }
+        }?.takeIf { it >= 0 } ?: index
+        playFrom(
+            queue,
+            queueIndex.coerceIn(queue.indices),
+            source,
+            useBounded,
+            latestPage?.continuation ?: page.continuation,
+        )
+    }
+    // This page's songs being rearranged, drawn in place of its list.
+    val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
+    DetailScreen(
+        page = page,
+        currentSong = player.song,
+        isPlaying = player.isPlaying,
+        listState = pageDetailListState,
+        activeShelf = detailActiveShelf,
+        onActiveShelfChange = { shelf ->
+            if (shelf != null) navigator.push(AppRoute.ArtistShelf(page.browseId, shelf))
+            else navigator.pop()
+        },
+        // Album/playlist playback hands the page snapshot to
+        // the service, which then owns continuation loading.
+        onSongClick = ::playDetailSongs,
+        onSongLongPress = { openSongMenu(withAlbum(it)) },
+        onSongSwipe = { onSongSwipe(withAlbum(it)) },
+        onPlay = { songs ->
+            if (songs.isNotEmpty()) {
+                // Play is the release in order, so a shuffle left on
+                // from the last queue goes off before this one is built.
+                QueueShuffle.disableForNextQueue()
+                playDetailSongs(songs, 0)
+            }
+        },
+        onShuffle = { songs ->
+            if (songs.isNotEmpty()) {
+                // Shuffle goes on first so the queue is built shuffled
+                // as it is set — the random pick here only decides
+                // which track leads it.
+                QueueShuffle.enableForNextQueue()
+                playDetailSongs(songs, songs.indices.random())
+            }
+        },
+        onSectionItemClick = { item ->
+            val video = shelfSong(item)?.takeIf { item.browseId == null }
+            if (video != null) {
+                // An artist's Videos shelf plays, from the page it is on.
+                playRadio(video, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
+            } else {
+                item.browseId?.let { id ->
+                    viewModel.openDetail(
+                        browseId = id,
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        thumbnailUrl = item.thumbnailUrl,
+                        type = BrowseType.ALBUM,
+                    )
+                }
+            }
+        },
+        onSectionItemLongPress = onShelfLongPress,
+        // Only the page on its way in answers to the bar's
+        // search button; one fading out keeps its list whole.
+        searching = detailSearching && page.browseId == detail?.browseId,
+        onSearchingChange = { onDetailSearchingChange(it) },
+        onArtistClick = { id, name ->
+            viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
+        },
+        onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
+        // Saving is an account action, so it isn't offered to a
+        // guest at all — same as the like and add-to-playlist rows
+        // in the track menu.
+        onToggleLibrary = if (signedIn) {
+            { viewModel.toggleLibrary(page.browseId) }
+        } else {
+            null
+        },
+        // Same rule for the artist page's subscribe circle:
+        // a channel subscription is the account's, so a
+        // guest is never shown the button.
+        onToggleSubscription = if (signedIn) {
+            { viewModel.toggleSubscription(page.browseId) }
+        } else {
+            null
+        },
+        releaseLibrary = releaseLibrary,
+        onLoadReleaseLibrary = viewModel::loadReleaseLibrary,
+        onToggleReleaseLibrary = if (signedIn) {
+            viewModel::toggleReleaseLibrary
+        } else {
+            null
+        },
+        songSort = songSort,
+        folder = folder,
+        // The playlist header's create shortcut: the
+        // poster editor opens with the picked songs
+        // already on it, and the lyric video studio
+        // with the picked song's lines staged from
+        // its start, the same request the player's
+        // menu builds for the playing track.
+        onOpenPoster = { picked ->
+            navigator.push(AppRoute.Poster(seeds = picked))
+            viewModel.loadHistory()
+        },
+        onOpenLyricVideo = { picked ->
+            openLyricVideoStudio(picked, picked.durationMillis(), 0L)
+        },
+        contentPadding = listPadding,
+        reorder = if (reordering != null) {
+            { palette ->
+                ReorderPlaylistPage(
+                    playlist = reordering,
+                    entries = reorderEntries,
+                    saving = reorderSaving,
+                    palette = palette,
+                    contentPadding = PaddingValues(
+                        bottom = listPadding.calculateBottomPadding(),
+                    ),
+                    onClose = { onReorderTargetChange(null) },
+                    onSave = { reordered ->
+                        val original = (reorderEntries as? UiState.Success)?.data.orEmpty()
+                        onReorderSavingChange(true)
+                        viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
+                            onReorderSavingChange(false)
+                            showQueueNotice(
+                                context.getString(
+                                    if (saved) R.string.playlist_reordered else R.string.reorder_failed,
+                                ),
+                            )
+                            if (saved && reorderTarget == reordering) onReorderTargetChange(null)
+                        }
+                    },
+                )
+            }
+        } else {
+            null
+        },
+    )
+}
+
+/**
+ * The top scroll-edge fade and the frosted top bar over it. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit. A [BoxScope] extension, called from the
+ * same spot in the root box, so the alignment is unchanged.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BoxScope.TopChromeHost(
+    route: AppRoute?,
+    detail: DetailPage?,
+    isDetailVisible: Boolean,
+    detailListStates: MutableMap<String, LazyListState>,
+    homeListState: LazyListState,
+    selectedTab: Int,
+    reduceDynamicBlur: Boolean,
+    glassActive: Boolean,
+    progressiveBlur: Boolean,
+    chromePageColor: Color,
+    hazeState: HazeState,
+    detailActiveShelf: HomeShelf?,
+    selectedMoodGenre: MoodGenre?,
+    tabs: List<BottomTab>,
+    replayScrolled: Boolean,
+    detailScrolled: Boolean,
+    scrolled: Boolean,
+    currentFeed: MainViewModel.Feed?,
+    refreshing: Set<MainViewModel.Feed>,
+    currentPull: PullToRefreshState?,
+    goBack: () -> Unit,
+    searchFocusRequested: Boolean,
+    onSearchFocusRequestedChange: (Boolean) -> Unit,
+    searchFieldFocus: FocusRequester,
+    query: String,
+    viewModel: MainViewModel,
+    searchSource: SearchSource,
+    partyServerStatus: ServerConnectionState,
+    updateNotice: AppUpdateChecker.UpdateInfo?,
+    onShowUpdateDialog: () -> Unit,
+    navigator: AppNavigator,
+    librarySortMenuOpen: Boolean,
+    onLibrarySortMenuOpenChange: (Boolean) -> Unit,
+    librarySort: LibrarySort,
+    isReleaseDetail: Boolean,
+    isLocalDetail: Boolean,
+    detailSearching: Boolean,
+    onDetailSearchingChange: (Boolean) -> Unit,
+    onFolderMenuOpen: () -> Unit,
+    onSongSortMenuOpen: () -> Unit,
+    openBrowseMenu: (BrowseTarget) -> Unit,
+    downloadIdFor: (String?) -> String?,
+    songSort: SongSort,
+    account: Account?,
+    signedIn: Boolean,
+    onShowAccountSelector: () -> Unit,
+) {
+    val context = LocalContext.current
+    // Apple's scroll edge: what passes up under the status bar and the
+    // controls is blurred — hardest at the top, none just below the
+    // controls — rather than faded out to the page colour. It is a
+    // Liquid Glass option: with glass off, the Progressive Blur setting
+    // off, or under reduce dynamic blur, the bottom floor's own fade
+    // stands in, turned upside down, so both edges share its curve
+    // and colour.
+    // On an artist page the photograph and logo run up under the status
+    // bar, and either across them would only muddy them. It comes in as
+    // the page scrolls past that header, when content starts passing
+    // under the bar and needs the cover.
+    //
+    // Home's wordmark sits up there too, lifted under the bar by
+    // HOME_TITLE_LIFT, and at rest the fade washed it out. It is held
+    // off the same way, from the first pixel of scroll rather than
+    // partway through, since the wordmark is the top of its heading.
+    val artistListState = detail
+        ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
+        ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
+    val homeHeadingVisible = route == null && detail == null && selectedTab == TAB_HOME
+    val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
+    val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
+    val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
+    val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
+        derivedStateOf {
+            val list = headerListState ?: return@derivedStateOf 1f
+            if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
+            val header = list.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.index == 0 }?.size?.toFloat()
+                ?: return@derivedStateOf 0f
+            ((list.firstVisibleItemScrollOffset - header * fadeStart) /
+                (header * fadeRamp)).coerceIn(0f, 1f)
+        }
+    }
+    // No top fade over the studios: their previews are
+    // pinned at the top and nothing scrolls under the bar, so
+    // the fade only washed over the frame being edited.
+    if (route is AppRoute.Poster || route is AppRoute.LyricVideo) {
+        // Nothing drawn; the preview starts below the bar.
+    } else if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
+        BottomFadeScrim(
+            pageColor = chromePageColor,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .rotate(180f)
+                .graphicsLayer { alpha = topFadeAlpha },
+        )
+    } else {
+        TopFadeBlur(
+            hazeState = hazeState,
+            pageColor = chromePageColor,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .graphicsLayer { alpha = topFadeAlpha },
+        )
+    }
+
+    FrostedTopBar(
+        title = when (route) {
+            AppRoute.Spotify -> stringResource(R.string.spotify)
+            AppRoute.Downloads -> stringResource(R.string.downloads)
+            AppRoute.Discord -> "Discord"
+            AppRoute.History -> stringResource(R.string.history)
+            is AppRoute.LibraryShowAll -> route.shelf.title
+            is AppRoute.ArtistShelf -> route.shelf.title
+            AppRoute.Moods -> stringResource(R.string.find_your_mood)
+            AppRoute.AccountScrobbling -> stringResource(R.string.profile_title)
+            AppRoute.Sources -> stringResource(R.string.sources)
+            AppRoute.ListenTogether -> stringResource(R.string.listen_together)
+            AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
+            AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
+            AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
+            is AppRoute.Poster -> stringResource(R.string.poster_title)
+            is AppRoute.LyricVideo -> stringResource(R.string.lyric_video_title)
+            AppRoute.Equalizer -> stringResource(R.string.equalizer)
+            AppRoute.Settings -> stringResource(R.string.settings)
+            is AppRoute.SettingsSection -> stringResource(route.category.title)
+            is AppRoute.SettingsChoice -> stringResource(route.choice.title)
+            AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
+            AppRoute.Replay -> stringResource(R.string.replay)
+            null -> when {
+                detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
+                detail != null -> detail.title
+                selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
+                else -> tabs[selectedTab].let {
+                    if (it.label == "Play") stringResource(R.string.listen_now) else it.label
+                }
+            }
+        },
+        // Every page, in either material, uses separated floating
+        // circles over the shared gradient — no full-width pane.
+        transparentBackdrop = true,
+        artworkPageChrome = true,
+        backButtonHazeState = hazeState,
+        trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
+        // Search has no large in-list header to hand the title back to —
+        // the field takes that space — so its bar title is always up.
+        scrolled = {
+            when {
+                // The page leads with its own large "Replay", so the bar
+                // stays out of the way until that has been scrolled off.
+                route == AppRoute.Replay -> replayScrolled
+                route != null -> true
+                detail != null && detailActiveShelf != null -> true
+                detail != null -> detailScrolled
+                selectedMoodGenre != null -> true
+                else -> scrolled || selectedTab == TAB_SEARCH
+            }
+        },
+        refreshing = currentFeed != null && currentFeed in refreshing,
+        pullFraction = { currentPull?.distanceFraction ?: 0f },
+        // The same step the back gesture takes — see [goBack] —
+        // offered on anything pushed over a tab.
+        onBack = when {
+            route != null || detail != null || selectedMoodGenre != null -> goBack
+            else -> null
+        },
+        modifier = Modifier.align(Alignment.TopCenter),
+        // Only on the Search tab itself, not on anything pushed over it.
+        accessory = if (
+            selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+        ) {
+            {
+                // The search field lives up here in the bar, beside the
+                // account photo, so it answers the nav bar's Search tap
+                // itself: focus and keyboard, the way the page used to.
+                val keyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(searchFocusRequested) {
+                    if (searchFocusRequested) {
+                        searchFieldFocus.requestFocus()
+                        keyboard?.show()
+                        onSearchFocusRequestedChange(false)
+                    }
+                }
+                SearchField(
+                    query = query,
+                    onQueryChange = viewModel::onQueryChange,
+                    onSubmit = viewModel::submitSearch,
+                    focusRequester = searchFieldFocus,
+                    placeholder = org.jetbrains.compose.resources.stringResource(
+                        if (searchSource == SearchSource.LIBRARY) {
+                            SharedRes.string.search_library_hint
+                        } else if (searchSource == SearchSource.ADDONS) {
+                            SharedRes.string.search_addons_hint
+                        } else {
+                            SharedRes.string.search_hint
+                        },
+                    ),
+                )
+            }
+        } else null,
+        actions = {
+            // This is intentionally scoped to Listen together: the
+            // round-trip time is meaningful while coordinating a
+            // party, but would be noise in the rest of the app.
+            if (route == AppRoute.ListenTogether) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) {
+                    when (val state = partyServerStatus) {
+                        is ServerConnectionState.CustomFallback -> {
+                            Icon(
+                                Icons.Rounded.CloudOff,
+                                contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                            )
+                        }
+                        is ServerConnectionState.CustomOnline -> {
+                            Text(
+                                text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                        is ServerConnectionState.DefaultOnline -> {
+                            Text(
+                                text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                        ServerConnectionState.Checking -> {
+                            Text(
+                                text = stringResource(R.string.listen_together_server_checking),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        ServerConnectionState.Offline -> {
+                            Text(
+                                text = stringResource(R.string.listen_together_server_offline_dash),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            // Only worth surfacing where there's room for it and it won't
+            // be mistaken for a per-page action — Home, at rest.
+            if (route == null && detail == null && selectedTab == TAB_HOME) {
+                updateNotice?.let { update ->
+                    UpdateAvailableAction(
+                        version = update.version,
+                        onClick = { onShowUpdateDialog() },
+                    )
+                }
+            }
+            // None on Settings or the pages opened from it: those are
+            // about the account, and the photo would only reopen them.
+            // None in either studio either: the profile photo sat
+            // over the lyric video preview's corner the same way it
+            // once sat over the poster's. The studios' own bars —
+            // the Export pill at the right end included — stay.
+            if (!(route != null && AppRoute.Settings in navigator) &&
+                route !is AppRoute.Poster && route !is AppRoute.LyricVideo
+            ) {
+                // Left of the account photo, and only on Library itself:
+                // a history is a record of what was played, which reads
+                // as that tab's business rather than every tab's.
+                if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
+                    IconButton(
+                        onClick = {
+                            navigator.push(AppRoute.History)
+                            viewModel.loadHistory()
+                        },
+                    ) {
+                        Icon(
+                            Icons.Rounded.History,
+                            contentDescription = stringResource(R.string.listening_history),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                // Left of the account photo, and only on a Library
+                // "Show all" grid — the same control the Downloads
+                // folder offers (see `LocalSearchField`), adapted to
+                // the one thing a playlist or album card carries: a
+                // title.
+                if (route is AppRoute.LibraryShowAll) {
+                    Box {
+                        IconButton(onClick = { onLibrarySortMenuOpenChange(true) }) {
+                            Icon(
+                                Icons.Rounded.Sort,
+                                contentDescription = stringResource(R.string.sort_library),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = librarySortMenuOpen,
+                            onDismissRequest = { onLibrarySortMenuOpenChange(false) },
+                        ) {
+                            LibrarySort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.localizedLabel()) },
+                                    trailingIcon = if (option == librarySort) {
+                                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                    } else null,
+                                    onClick = {
+                                        AppSettings.setLibrarySort(option)
+                                        onLibrarySortMenuOpenChange(false)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                // Sort, only on an album or playlist page or a device
+                // folder — an artist page has no single track list to
+                // reorder. A folder's opens its own menu: its sort
+                // orders, and list or grid for its tabs.
+                //
+                // Search and the overflow flank it, as the share and
+                // "…" pair do on Apple Music's album page: the header
+                // below is left with just the sleeve, the title and
+                // Shuffle / Play / Add.
+                if ((isReleaseDetail || isLocalDetail) && detail != null) {
+                    val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
+                    if (releaseSongs.isNotEmpty()) {
+                        IconButton(onClick = { onDetailSearchingChange(!detailSearching) }) {
+                            Icon(
+                                if (detailSearching) Icons.Rounded.Close else LilyBloomIcons.Search,
+                                contentDescription = stringResource(
+                                    if (detailSearching) R.string.close_search else R.string.search_this_list,
+                                ),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    // The menu itself is [FrostedSortMenu], composed
+                    // with the app's other frosted overlays further
+                    // down — in the main hierarchy, where the haze
+                    // can see the content it blurs.
+                    IconButton(
+                        onClick = { if (isLocalDetail) onFolderMenuOpen() else onSongSortMenuOpen() },
+                    ) {
+                        Icon(
+                            Icons.Rounded.Sort,
+                            contentDescription = stringResource(
+                                if (isLocalDetail) R.string.sort_music else R.string.sort_songs,
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    if (isReleaseDetail && releaseSongs.isNotEmpty()) {
+                        // The page's own tracks, in the order the page
+                        // shows them, so the sheet has them already and
+                        // Play, Shuffle and Open are the buttons beside
+                        // the one that opened it rather than rows on it.
+                        // Download lives in the sheet too — and the
+                        // tracks arrive stamped with the album they came
+                        // off, which is what the download record groups
+                        // them under.
+                        IconButton(
+                            modifier = Modifier.menuAnchor(),
+                            onClick = {
+                                openBrowseMenu(BrowseTarget(
+                                    browseId = detail.browseId,
+                                    title = detail.title,
+                                    subtitle = detail.subtitle,
+                                    thumbnailUrl = detail.thumbnailUrl,
+                                    type = detail.type,
+                                    songs = loadedWhole(releaseSongs, detail.continuation).sortedForDetail(songSort).map { song ->
+                                        if (detail.type == BrowseType.ALBUM) {
+                                            song.copy(albumName = song.albumName ?: detail.title)
+                                        } else {
+                                            song
+                                        }
+                                    },
+                                    fromCard = false,
+                                    downloadId = downloadIdFor(detail.browseId),
+                                ))
+                            },
+                        ) {
+                            Icon(
+                                Icons.Rounded.MoreHoriz,
+                                contentDescription = stringResource(R.string.more),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                // Left of the account photo, on an artist page: iOS's
+                // share glyph, sending the artist's channel link — the
+                // one YouTube Music itself shares for an artist.
+                if (detail != null && !isLocalDetail && detail.type == BrowseType.ARTIST &&
+                    detailActiveShelf == null && detail.browseId.startsWith("UC")
+                ) {
+                    IconButton(
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "https://music.youtube.com/channel/${detail.browseId}",
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, detail.title))
+                        },
+                    ) {
+                        Icon(
+                            Icons.Rounded.IosShare,
+                            contentDescription = stringResource(R.string.share),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                // Left of the account photo, and only there while
+                // there is a batch to report on — see
+                // [TopBarDownloadButton], which decides that for
+                // itself rather than being told. Not on the page it
+                // opens, where it would only lead back to itself.
+                if (route != AppRoute.Downloads && route !is AppRoute.Poster) {
+                    TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
+                }
+                // Not on a release page, whose pill already carries
+                // three of its own controls — Apple Music leaves the
+                // profile off its album pages too.
+                if (!isReleaseDetail) TopBarAccountButton(
+                    account = account,
+                    onClick = {
+                        if (signedIn) {
+                            viewModel.loadChannels()
+                            onShowAccountSelector()
+                        } else navigator.push(AppRoute.Settings)
+                    },
+                    onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Sources, downloads, Wear OS, Drive backup and Listen Together
+ * routes. Its own composable rather than inline in [LilyBloomApp],
+ * which sits at the JVM 64 KB method-size limit.
+ */
+@Composable
+private fun ServiceRoutesPage(
+    pageRoute: AppRoute,
+    navigator: AppNavigator,
+    signedIn: Boolean,
+    activeJamInviteCode: String?,
+    activeJamInviteServer: String?,
+    driveAlerts: DriveBackupAlerts,
+    contentPadding: PaddingValues,
+    onEditingSource: (SourceConfig?) -> Unit,
+    onChoosingSourceQuality: (SourceConfig?) -> Unit,
+    onEditingSourceProxy: (SourceConfig?) -> Unit,
+    onShowWebDavEditor: () -> Unit,
+    onShowSmbEditor: () -> Unit,
+    onConfirmJioSaavn: () -> Unit,
+    onInviteHandled: () -> Unit,
+    onWebSessionChange: (WebSessionMode?) -> Unit,
+    onEditingPartyServer: () -> Unit,
+) {
+    if (pageRoute == AppRoute.Sources) {
+        SourcesScreen(
+            contentPadding = contentPadding,
+            onEditSource = onEditingSource,
+            onChooseSourceQuality = onChoosingSourceQuality,
+            onEditSourceProxy = onEditingSourceProxy,
+            onEditWebDav = onShowWebDavEditor,
+            onEditSmb = onShowSmbEditor,
+            onConfirmJioSaavn = onConfirmJioSaavn,
+        )
+    } else if (pageRoute == AppRoute.Downloads) {
+        DownloadManagerPage(
+            onCleared = { navigator.pop() },
+            contentPadding = contentPadding,
+        )
+    } else if (pageRoute == AppRoute.WearOs) {
+        WearOsScreen(contentPadding = contentPadding)
+    } else if (pageRoute == AppRoute.DriveBackup) {
+        DriveBackupScreen(
+            contentPadding = contentPadding,
+            onOpenDevices = { navigator.push(AppRoute.DriveDevices) },
+            onConfirmDisconnect = { driveAlerts.disconnect = true },
+            onConfirmRemove = { driveAlerts.remove = it },
+            onRename = { driveAlerts.renaming = it },
+        )
+    } else if (pageRoute == AppRoute.DriveDevices) {
+        DriveDevicesScreen(
+            contentPadding = contentPadding,
+            onConfirmRestore = { driveAlerts.restore = it },
+            onDone = { navigator.pop() },
+        )
+    } else if (pageRoute == AppRoute.ListenTogether) {
+        ListenTogetherScreen(
+            signedIn = signedIn,
+            inviteCode = activeJamInviteCode,
+            inviteServer = activeJamInviteServer,
+            onInviteHandled = onInviteHandled,
+            onSignIn = {
+                navigator.clear()
+                onWebSessionChange(WebSessionMode.SIGN_IN)
+            },
+            contentPadding = contentPadding,
+            onEditServer = onEditingPartyServer,
+        )
+    }
+}
+
+/**
+ * Poster, lyric-video, equalizer and settings-choice routes. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit.
+ */
+@Composable
+private fun StudioRoutesPage(
+    pageRoute: AppRoute,
+    playerSong: Song?,
+    recent: List<Song>,
+    library: List<Song>,
+    hazeState: HazeState,
+    navigator: AppNavigator,
+    contentPadding: PaddingValues,
+    onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+) {
+    if (pageRoute is AppRoute.Poster) {
+        PosterScreen(
+            seed = pageRoute.seed ?: playerSong,
+            seeds = pageRoute.seeds,
+            recent = recent,
+            library = library,
+            // The studio is full-screen: no room is
+            // reserved under it for the tab bar and
+            // mini player, which are not drawn while
+            // it is up — that reserved band was the
+            // empty block cutting the export and
+            // share buttons off. Only the top bar
+            // above and the navigation inset below
+            // are kept clear of.
+            contentPadding = PaddingValues(
+                top = topBarHeight() + 4.dp,
+                bottom = WindowInsets.navigationBars
+                    .asPaddingValues()
+                    .calculateBottomPadding(),
+            ),
+        )
+    } else if (pageRoute is AppRoute.LyricVideo) {
+        // Full-screen like the poster editor, with the
+        // bars hidden by the shell check beside them:
+        // only the top bar's room is reserved, and the
+        // studio's own foot handles the bottom inset.
+        LyricVideoScreen(
+            song = pageRoute.song,
+            durationMs = pageRoute.durationMs,
+            positionMs = pageRoute.positionMs,
+            hazeState = hazeState,
+            // Aligned under the back button like the
+            // poster studio, not pushed down by the
+            // list gap the scrolling pages keep.
+            contentPadding = PaddingValues(
+                top = topBarHeight() + 4.dp,
+            ),
+            onClose = { navigator.pop() },
+        )
+    } else if (pageRoute == AppRoute.Equalizer) {
+        EqualizerScreen(
+            contentPadding = contentPadding,
+            onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
+        )
+    } else if (pageRoute == AppRoute.EqualizerPresets) {
+        EqualizerPresetPage(
+            onChosen = { navigator.pop() },
+            contentPadding = contentPadding,
+        )
+    } else if (pageRoute is AppRoute.SettingsChoice) {
+        SettingsChoicePage(
+            choice = pageRoute.choice,
+            onChosen = { navigator.pop() },
+            onConfirmBitPerfect = onConfirmBitPerfect,
+            contentPadding = contentPadding,
+        )
+    }
+}
+
+/** Next registered Appearance sub-page back handler, or null when cleared. */
+private fun nextAppearanceBack(
+    current: Pair<Any, () -> Boolean>?,
+    token: Any,
+    handler: (() -> Boolean)?,
+): Pair<Any, () -> Boolean>? = when {
+    handler != null -> token to handler
+    current?.first == token -> null
+    else -> current
+}
+
+/**
+ * The Settings route, main page and category pages alike. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit.
+ */
+@Composable
+private fun SettingsRoutePage(
+    section: SettingsCategory?,
+    navigator: AppNavigator,
+    viewModel: MainViewModel,
+    windowWidth: Dp,
+    signedIn: Boolean,
+    account: Account?,
+    contentPadding: PaddingValues,
+    onAppearanceSubPageBackChange: (Any, (() -> Boolean)?) -> Unit,
+    onWebSessionChange: (WebSessionMode?) -> Unit,
+    onReplayLandingPageChange: (ReplayStoryPage) -> Unit,
+    onShowLyricsSources: () -> Unit,
+    onShowHomeLayoutEditor: () -> Unit,
+    onShowTranslationLanguage: () -> Unit,
+    onShowSpotifyCanvasAuth: () -> Unit,
+    onShowAppLanguage: () -> Unit,
+    onEditingSignatureApi: () -> Unit,
+    onShowProxyEditor: () -> Unit,
+    onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+    onConfirmFixedVolume: () -> Unit,
+) {
+    SettingsScreen(
+        section = section,
+        onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+        onAppearanceSubPageBackChange = onAppearanceSubPageBackChange,
+        onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+        windowWidth = windowWidth,
+        signedIn = signedIn,
+        account = account,
+        onSignIn = {
+            navigator.clear()
+            onWebSessionChange(WebSessionMode.SIGN_IN)
+        },
+        onSignOut = { viewModel.signOut() },
+        onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
+        onEqualizer = { navigator.push(AppRoute.Equalizer) },
+        onOpenReplay = {
+            onReplayLandingPageChange(ReplayStoryPage.INTRO)
+            navigator.push(AppRoute.Replay)
+        },
+        onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
+        onLyricsSources = onShowLyricsSources,
+        onCustomizeHome = onShowHomeLayoutEditor,
+        onTranslationLanguage = onShowTranslationLanguage,
+        onSources = { navigator.push(AppRoute.Sources) },
+        onListenTogether = { navigator.push(AppRoute.ListenTogether) },
+        onWearOs = { navigator.push(AppRoute.WearOs) },
+        onSpotifyCanvasAuth = onShowSpotifyCanvasAuth,
+        onAppLanguage = onShowAppLanguage,
+        onEditSignatureApi = onEditingSignatureApi,
+        onEditProxy = onShowProxyEditor,
+        onConfirmBitPerfect = onConfirmBitPerfect,
+        onConfirmFixedVolume = onConfirmFixedVolume,
+        contentPadding = contentPadding,
+    )
 }
 
 /**

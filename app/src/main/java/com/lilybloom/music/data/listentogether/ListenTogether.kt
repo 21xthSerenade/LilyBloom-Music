@@ -227,6 +227,7 @@ object ListenTogether {
             // route as the rest of the app, with the quiet-socket timeouts a
             // streaming-tuned client would otherwise impose.
             preconfigured = Http.transportClient.newBuilder()
+                .dispatcher(Http.isolatedDispatcher("listen-together"))
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .pingInterval(20, TimeUnit.SECONDS)

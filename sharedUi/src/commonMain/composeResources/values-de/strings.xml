@@ -169,6 +169,7 @@
     <string name="search">Suchen</string>
     <string name="search_empty">Durchsuche Millionen Songs auf YouTube Music.</string>
     <string name="search_hint">Künstler, Songs, Songtexte und mehr</string>
+    <string name="identify_song">Song erkennen</string>
     <string name="selected">Ausgewählt</string>
     <string name="share">Teilen</string>
     <string name="shelf_artists_on_the_rise">Aufstrebende Künstler</string>
@@ -331,4 +332,26 @@
     <string name="search_playlists">Playlists</string>
     <string name="search_more">Mehr</string>
     <string name="auto_quality">Automatisch</string>
+    <string name="lyric_motion_style">Bewegungsstil der Liedtexte</string>
+    <string name="lyric_motion_style_subtitle">Wie sich die gesungene Zeile bewegt, überall, wo Liedtexte erscheinen.</string>
+    <string name="lyric_motion_done">Fertig</string>
+    <string name="lyric_motion_preview_text">Dein Klang in Blüte</string>
+    <string name="lyric_motion_karaoke_sweep">Standard · Karaoke-Wisch</string>
+    <string name="lyric_motion_word_rise">Aufsteigende Wörter</string>
+    <string name="lyric_motion_wave">Welle</string>
+    <string name="lyric_motion_zoom">Zoom</string>
+    <string name="lyric_motion_blur">Unschärfe</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Hüpfen</string>
+    <string name="lyric_motion_typewriter">Schreibmaschine</string>
+    <string name="lyric_motion_flip">Umdrehen</string>
+    <string name="lyric_motion_rotate">Drehen</string>
+    <string name="lyric_motion_word_scale">Wortskalierung</string>
+    <string name="lyric_motion_word_color">Wortfarben</string>
+    <string name="lyric_motion_underline">Unterstrich</string>
+    <string name="lyric_motion_float">Schweben</string>
+    <string name="lyric_motion_particles">Partikel</string>
+    <string name="lyric_motion_beat_shake">Beat-Beben</string>
+    <string name="lyric_motion_split_letters">Geteilte Buchstaben</string>
+    <string name="lyric_motion_code_editor">Code-Editor</string>
 </resources>

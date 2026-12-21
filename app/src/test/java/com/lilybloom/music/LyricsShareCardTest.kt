@@ -69,14 +69,17 @@ class LyricsShareCardTest {
         )
         val timeline = shareTimeline(lines)
         assertNotNull(timeline)
-        assertEquals(110_000L, timeline!!.durationMs)
+        // The passage as sung, plus the 300ms tail pad after the last
+        // line so its last word is not cut flush (the head pad clamps
+        // to nothing at the track's start).
+        assertEquals(110_300L, timeline!!.durationMs)
         assertEquals(3, timeline.windows.size)
         assertEquals(0L, timeline.windows[0].fromUs)
         assertEquals(40_000_000L, timeline.windows[0].toUs)
         assertEquals(40_000_000L, timeline.windows[1].fromUs)
         assertEquals(80_000_000L, timeline.windows[1].toUs)
         assertEquals(80_000_000L, timeline.windows[2].fromUs)
-        assertEquals(110_000_000L, timeline.windows[2].toUs)
+        assertEquals(110_300_000L, timeline.windows[2].toUs)
     }
 
     @Test fun englishPronunciationOrTranslationUnderArabicLineIsNotRtl() {

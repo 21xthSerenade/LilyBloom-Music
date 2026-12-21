@@ -127,6 +127,16 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    /** The full listening streak panel, built by the app. */
+    streak: @Composable () -> Unit = {},
+    /**
+     * The connected Spotify account's playlists, built by the app and drawn
+     * inline on this page — not only behind the Spotify folder row — so both
+     * libraries are visible together. Drawn above the YouTube Music state
+     * below, so a YouTube load that is still running, empty, or failed never
+     * covers playlists Spotify already answered with.
+     */
+    spotifyPlaylists: @Composable () -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -174,6 +184,7 @@ fun LibraryScreen(
                 item(key = "stats") { LibraryStats(stats) }
             }
             item(key = "replay") { replay() }
+            item(key = "streak") { streak() }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
@@ -188,6 +199,7 @@ fun LibraryScreen(
                     )
                 }
             }
+            item(key = "spotify-playlists") { spotifyPlaylists() }
             if (!signedIn) {
                 item(key = "shelf:$PLAYLISTS") {
                     val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
@@ -236,7 +248,9 @@ fun LibraryScreen(
                     shelves.forEach { shelf ->
                         item(key = "shelf:${shelf.title}") {
                             if (shelf.title == PLAYLISTS) {
-                                val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
+                                val pinnedFirst = remember(shelf, pinnedPlaylists) {
+                                    shelf.pinnedFirst(pinnedPlaylists)
+                                }
                                 PlaylistShelf(
                                     shelf = pinnedFirst,
                                     onItemClick = onShelfItemClick,
@@ -541,9 +555,7 @@ internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.
             .size(size)
             .clip(CircleShape)
             .background(
-                Brush.sweepGradient(
-                    listOf(Color.Black, Color(0xFF3A3A3A), Color.Black, Color(0xFF222222), Color.Black),
-                ),
+                VinylGrooveBrush,
                 CircleShape,
             )
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), CircleShape),
@@ -567,6 +579,11 @@ internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.
         )
     }
 }
+
+/** The vinyl's glossy groove ring; constant, so built once. */
+private val VinylGrooveBrush = Brush.sweepGradient(
+    listOf(Color.Black, Color(0xFF3A3A3A), Color.Black, Color(0xFF222222), Color.Black),
+)
 
 private val LINK_ICON_SIZE = 24.dp
 private val LINK_ICON_DISC_SIZE = 48.dp
@@ -873,8 +890,11 @@ fun LibraryGridPage(
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     // Pinning wins over the default order, but an explicit sort is a stronger,
     // more deliberate signal than a pin and is left to reorder the whole grid,
-    // pinned cards included.
-    val sortedShelf = shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
+    // pinned cards included. Remembered: sorting a large playlist shelf on
+    // every recomposition of the page is work only its inputs can change.
+    val sortedShelf = remember(shelf, pinnedPlaylists, librarySort) {
+        shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
+    }
     // Playlists read as vinyl rows here too, the same as on the Library page
     // itself; every other shelf keeps its grid of covers.
     if (onNewPlaylist != null) {

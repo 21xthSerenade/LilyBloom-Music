@@ -10,22 +10,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawWithCache
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
@@ -216,10 +219,24 @@ fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
  * white in light. Only a few soft aurora blobs near the edges move, at low
  * alpha, so most of the page stays plain and content keeps its contrast.
  *
- * The shift is read inside [drawBehind], never in composition: a slow
- * reverse drift invalidates only the draw phase, so the page above it does
- * not recompose per frame. [animated] off (reduce-animation) parks the
- * blobs mid-drift instead of removing them.
+ * This layer is drawn inside the liquid-glass backdrop recording and the
+ * haze source (see MainActivity), so every invalidation of it re-records
+ * the whole page and re-runs every blur sampling it. It therefore never
+ * asks for a frame it does not need:
+ *
+ * - The drift advances on a timer, one [DRIFT_STEPS]th of its cycle at a
+ *   time, instead of an infinite transition. A transition holds the frame
+ *   clock open at display refresh rate for as long as the page is up,
+ *   even though the blobs move a pixel or so a second; the timer wakes
+ *   the draw phase a few times a second and lets the phone idle between.
+ * - The song-colour crossfade is read through a quantized state, so its
+ *   four seconds invalidate the draw in colour steps the eye cannot tell
+ *   apart on a blob this soft, not once per frame.
+ * - [animated] off (reduce-animation, the player up, the app behind
+ *   another) parks the drift where it is and snaps the colours, so a
+ *   track change behind the player never redraws the covered page.
+ * - The static grain is four cached point batches, not 900 rectangles
+ *   re-issued on every redraw of the layer.
  */
 @Composable
 fun Modifier.lilyGradientBackground(
@@ -228,75 +245,122 @@ fun Modifier.lilyGradientBackground(
     songColors: List<Color> = emptyList(),
 ): Modifier {
     // Aurora colours ease toward the playing song's artwork palette over
-    // four seconds. The states are read only inside drawBehind below, so
-    // the crossfade invalidates draw, never composition of the page.
+    // four seconds, quantized before anything reads them: the states are
+    // read only inside the draw below, so a colour step invalidates draw,
+    // never composition of the page.
     val blobColors: List<State<Color>> = DRIFT_PALETTE.indices.map { index ->
-        animateColorAsState(
+        val crossfade = animateColorAsState(
             targetValue = songColors.getOrNull(index % songColors.size.coerceAtLeast(1))
                 ?: DRIFT_PALETTE[index],
-            animationSpec = tween(durationMillis = 4_000),
+            animationSpec = if (animated) tween(durationMillis = 4_000) else snap(),
             label = "lilyAuroraSongColor$index",
         )
+        remember(crossfade) { derivedStateOf { crossfade.value.quantized() } }
     }
     val grain = remember { grainPoints() }
-    val transition = rememberInfiniteTransition(label = "lilyDrift")
-    val shift = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 36_000),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "lilyDriftShift",
-    )
-    // Quantized drift: the blobs travel so slowly that 240 steps over the
-    // whole cycle is indistinguishable from continuous motion, but the draw
-    // phase (and, under liquid glass, the whole-page backdrop recording it
-    // sits inside) only invalidates when the step changes, not every frame.
-    val drift by remember(animated) {
-        derivedStateOf {
-            if (animated) (shift.value * DRIFT_STEPS).toInt() / DRIFT_STEPS else 0.5f
+    // Where the drift sits in its cycle, 0..1, and which way it is
+    // travelling. Held across [animated] toggles so the blobs resume
+    // from where they parked instead of jumping back to a fixed pose.
+    var drift by remember { mutableFloatStateOf(0.5f) }
+    val driftDirection = remember { floatArrayOf(1f) }
+    LaunchedEffect(animated) {
+        if (!animated) return@LaunchedEffect
+        while (true) {
+            delay(DRIFT_STEP_MS)
+            var next = drift + driftDirection[0] / DRIFT_STEPS
+            if (next >= 1f) {
+                next = 1f
+                driftDirection[0] = -1f
+            } else if (next <= 0f) {
+                next = 0f
+                driftDirection[0] = 1f
+            }
+            drift = next
         }
     }
-    return this.drawBehind {
-        drawRect(if (darkTheme) Color.Black else Color.White)
-        val baseAlpha = if (darkTheme) 0.26f else 0.22f
-        var i = 0
-        while (i < DRIFT_BLOBS.size) {
-            val angle = DRIFT_BLOBS[i + 3] + drift * 6.28318f
-            val center = Offset(
-                x = (DRIFT_BLOBS[i] + kotlin.math.cos(angle) * DRIFT_BLOBS[i + 4]) * size.width,
-                y = (DRIFT_BLOBS[i + 1] + kotlin.math.sin(angle) * DRIFT_BLOBS[i + 4]) * size.height,
-            )
-            val radius = DRIFT_BLOBS[i + 2] * size.minDimension
-            val color = blobColors[(i / 5) % blobColors.size].value
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
-            i += 5
-        }
-        // Very fine static grain over the plain base for depth. Fixed
-        // points, drawn at low alpha; no vignette, no per-frame cost beyond
-        // the quantized drift steps that already redraw this layer.
-        val grainColor = if (darkTheme) Color.White else Color.Black
-        val grainAlpha = if (darkTheme) 0.045f else 0.035f
+    return this.drawWithCache {
+        // Grain offsets in pixels for this size, bucketed by strength so
+        // each bucket is one drawPoints call at one alpha. Rebuilt only
+        // when the layer is resized.
+        val grainBuckets = Array(GRAIN_ALPHA_STEPS) { mutableListOf<Offset>() }
         var g = 0
         while (g < grain.size) {
-            drawRect(
-                color = grainColor.copy(alpha = grainAlpha * grain[g + 2]),
-                topLeft = Offset(grain[g] * size.width, grain[g + 1] * size.height),
-                size = Size(1.4f, 1.4f),
-            )
+            val bucket = ((grain[g + 2] - 0.4f) / 0.6f * GRAIN_ALPHA_STEPS)
+                .toInt().coerceIn(0, GRAIN_ALPHA_STEPS - 1)
+            grainBuckets[bucket].add(Offset(grain[g] * size.width, grain[g + 1] * size.height))
             g += 3
+        }
+        // One cached unit radial brush per blob, keyed by its quantized
+        // colour and the theme alpha. The drift moves centres a few
+        // times a second and every move re-records the page; the brush
+        // itself only changes on a colour step, so it is built then and
+        // carried by the transform the rest of the time.
+        val blobBrushes = arrayOfNulls<Brush>(DRIFT_BLOBS.size / 5)
+        val blobBrushKeys = arrayOfNulls<Pair<Color, Float>>(DRIFT_BLOBS.size / 5)
+        onDrawBehind {
+            drawRect(if (darkTheme) Color.Black else Color.White)
+            val baseAlpha = if (darkTheme) 0.26f else 0.22f
+            val at = drift
+            var i = 0
+            while (i < DRIFT_BLOBS.size) {
+                val angle = DRIFT_BLOBS[i + 3] + at * 6.28318f
+                val center = Offset(
+                    x = (DRIFT_BLOBS[i] + kotlin.math.cos(angle) * DRIFT_BLOBS[i + 4]) * size.width,
+                    y = (DRIFT_BLOBS[i + 1] + kotlin.math.sin(angle) * DRIFT_BLOBS[i + 4]) * size.height,
+                )
+                val radius = DRIFT_BLOBS[i + 2] * size.minDimension
+                val blob = i / 5
+                val color = blobColors[blob % blobColors.size].value
+                val key = color to baseAlpha
+                val brush = if (blobBrushKeys[blob] == key) {
+                    blobBrushes[blob]!!
+                } else {
+                    Brush.radialGradient(
+                        colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
+                        center = Offset.Zero,
+                        radius = 1f,
+                    ).also {
+                        blobBrushes[blob] = it
+                        blobBrushKeys[blob] = key
+                    }
+                }
+                withTransform({
+                    translate(center.x, center.y)
+                    scale(radius, radius, pivot = Offset.Zero)
+                }) {
+                    drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
+                }
+                i += 5
+            }
+            // Very fine static grain over the plain base for depth.
+            val grainColor = if (darkTheme) Color.White else Color.Black
+            val grainAlpha = if (darkTheme) 0.045f else 0.035f
+            for (bucket in grainBuckets.indices) {
+                val strength = 0.4f + 0.6f * (bucket + 0.5f) / GRAIN_ALPHA_STEPS
+                drawPoints(
+                    points = grainBuckets[bucket],
+                    pointMode = PointMode.Points,
+                    color = grainColor.copy(alpha = grainAlpha * strength),
+                    strokeWidth = 1.4f,
+                    cap = StrokeCap.Square,
+                )
+            }
         }
     }
 }
+
+/**
+ * This colour with each channel rounded to a [COLOR_STEPS]th, so a slow
+ * crossfade read through it changes in steps instead of every frame. On
+ * a blob drawn at a quarter alpha under a blur, a step is invisible.
+ */
+private fun Color.quantized(): Color {
+    fun step(channel: Float) = (channel * COLOR_STEPS).toInt() / COLOR_STEPS
+    return Color(red = step(red), green = step(green), blue = step(blue), alpha = alpha)
+}
+
+private const val COLOR_STEPS = 24f
+private const val GRAIN_ALPHA_STEPS = 4
 
 /** Deterministic fine-grain points: x, y, strength, all in 0..1. */
 private fun grainPoints(): FloatArray {
@@ -315,7 +379,15 @@ private fun grainPoints(): FloatArray {
     return points
 }
 
-private const val DRIFT_STEPS = 240f
+/**
+ * Drift steps per half cycle. The blobs travel at most a few pixels a
+ * second, so a step every [DRIFT_STEP_MS] moves one by about a pixel —
+ * under a gradient hundreds of pixels wide, indistinguishable from
+ * continuous motion, at a fraction of the redraws. Each step re-records
+ * the page into the glass backdrop, so the count is the cost.
+ */
+private const val DRIFT_STEPS = 96f
+private const val DRIFT_STEP_MS = 375L
 
 /**
  * A handful of large, soft aurora blobs anchored near the edges, so only

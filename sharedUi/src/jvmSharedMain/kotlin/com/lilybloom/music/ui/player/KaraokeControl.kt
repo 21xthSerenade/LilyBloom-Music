@@ -89,13 +89,21 @@ internal fun LyricsToggles(
     onKaraokeTouch: () -> Unit = {},
 ) {
     val hasLyrics = enabled && !lyrics.isNullOrEmpty()
+    // Translate and the motion style travel together: both change how
+    // the words on the panel read, and the style's door belongs beside
+    // the control it is found next to, whichever side karaoke leaves
+    // translate on.
     val translate = @Composable {
-        TranslationToggleButton(
-            state = translation.translationState,
-            showingTranslation = translation.showingTranslation,
-            enabled = hasLyrics,
-            onClick = translation.toggleTranslation,
-        )
+        Row(verticalAlignment = Alignment.Top) {
+            TranslationToggleButton(
+                state = translation.translationState,
+                showingTranslation = translation.showingTranslation,
+                enabled = hasLyrics,
+                onClick = translation.toggleTranslation,
+            )
+            Spacer(Modifier.width(8.dp))
+            LyricMotionStyleButton(enabled = hasLyrics)
+        }
     }
     when {
         left -> Row(verticalAlignment = Alignment.Top) {

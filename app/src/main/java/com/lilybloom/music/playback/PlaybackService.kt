@@ -70,6 +70,7 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -124,6 +125,7 @@ import com.lilybloom.music.data.model.BrowseItem
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.download.Downloads
@@ -161,6 +163,8 @@ import com.lilybloom.music.data.sources.SourceResolver
 import com.lilybloom.music.data.sources.SourceStream
 import com.lilybloom.music.data.sources.StreamFormat
 import com.lilybloom.music.data.sources.TrackMatcher
+import com.lilybloom.music.data.ArtworkPrefetch
+import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.playback.smart.AutomixAnalysisSource
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import com.lilybloom.music.ui.player.KaraokeStatus
@@ -168,6 +172,7 @@ import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.hapticsFor
 import com.lilybloom.music.ui.player.discardBlockedAutoMixAmbient
 import com.lilybloom.music.ui.player.prefetchAutoMixArtwork
+import com.lilybloom.music.lockscreen.AmbientFullScreen
 import com.lilybloom.music.widget.MediaWidget
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 import com.lilybloom.music.wear.WearBridge
@@ -1174,6 +1179,11 @@ class PlaybackService : MediaLibraryService() {
     private val manualUpgradeThrottle = ManualUpgradeThrottle(MANUAL_UPGRADE_COOLDOWN_MS)
     /** The upcoming ids read-ahead was last asked to warm, so an unchanged queue isn't asked again. */
     private var preferredPrefetchRequest: List<String>? = null
+    /** Neighbour covers being warmed; cancelled when the queue moves on. */
+    private var artworkPrefetchJob: Job? = null
+    private var artworkPrefetchKey: String? = null
+    /** Neighbour lyrics being warmed into the shared repository cache. */
+    private var lyricsPrefetchJob: Job? = null
     private var autoplaySeed: String? = null
 
     /** Index in the live queue represented by entry zero of the persisted window. */
@@ -1223,6 +1233,15 @@ class PlaybackService : MediaLibraryService() {
     /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
     private var serviceLyricsFor: String? = null
     private var lastPublishedSubtitle: String? = null
+
+    /**
+     * The lyric line the home-screen widgets and ambient display show: the
+     * same line [updateLyricSubtitle] puts in the session subtitle, without
+     * its "♪" prefix, and the track it belongs to so a line is never
+     * published against the next song. Empty while no line is showing.
+     */
+    private var widgetLyricLine: String = ""
+    private var widgetLyricFor: String? = null
     private var lyricsTickerJob: Job? = null
 
     /**
@@ -1372,6 +1391,10 @@ class PlaybackService : MediaLibraryService() {
                 lastSeekAt = SystemClock.elapsedRealtime()
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
+                // The widgets extrapolate progress from the last published
+                // position the same way; a seek is exactly where that
+                // extrapolation would otherwise run on from the old spot.
+                publishWidgetState()
                 // The watch extrapolates its progress ring from the last
                 // position it was given, the same way Discord does.
                 WearBridge.republish(this@PlaybackService, exoPlayer)
@@ -1731,12 +1754,35 @@ class PlaybackService : MediaLibraryService() {
         measuredBitrateCache.clear()
         QualityUpgrade.forgetLastSession()
 
+        ensurePlaybackChannel()
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this)
-                .setChannelId(CHANNEL_ID)
-                .setChannelName(R.string.playback_channel_name)
-                .build()
-                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
+            ambientNotificationProvider(
+                DefaultMediaNotificationProvider.Builder(this)
+                    .setChannelId(CHANNEL_ID)
+                    .setChannelName(R.string.playback_channel_name)
+                    .build()
+                    .apply { setSmallIcon(R.drawable.ic_notification_logo) },
+            ),
+        )
+        // Locking the phone mid-song posts no new notification, so
+        // nothing would launch ambient until the next track. The
+        // screen going off, and waking back to the keyguard, are
+        // those moments: the ambient notification is cancelled and
+        // re-posted so the system launches its full-screen intent.
+        // Unlocking takes it down and resets the once-per-lock
+        // de-duplication. The media notification is never touched.
+        if (com.lilybloom.music.lockscreen.AmbientPreferences.isEnabled(this)) {
+            AmbientFullScreen.ensureChannel(this)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            ambientScreenReceiver,
+            android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
         // Both the player screen and notification route their Shuffle command
@@ -2351,6 +2397,10 @@ class PlaybackService : MediaLibraryService() {
         // Last, so a receiver that outlived the app is adopted by a service
         // whose queue is already restored.
         CastController.ensureStarted(this)
+        // Floating lyrics, when the listener has it on: restored with
+        // playback so the bubble survives a process reclaim while music
+        // plays. No-op when off or not permitted, never a gate.
+        com.lilybloom.music.floating.FloatingLyricsController.ensureStarted(this)
         CastController.attach(castPlayback)
     }
 
@@ -2739,6 +2789,190 @@ class PlaybackService : MediaLibraryService() {
         override fun onReceive(context: Context, intent: Intent) = refreshCarConnection()
     }
 
+    // ---- ambient lock screen, on its own notification ----
+
+    /**
+     * The track ambient was last auto-opened for in this lock. The
+     * media notification is rebuilt on every state change, and
+     * posting the ambient notification on every rebuild would
+     * relaunch ambient over a listener who just tapped it away;
+     * once per track per lock is the whole ask. Unlocking, pausing
+     * or the phone coming back to hand clears it, so the next lock
+     * or the next press of play can open ambient again.
+     */
+    @Volatile private var ambientFiredFor: String? = null
+
+    private val ambientScreenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_USER_PRESENT -> {
+                    ambientFiredFor = null
+                    AmbientFullScreen.cancel(context)
+                }
+                // Screen off is itself one of the two states a
+                // full-screen intent launches in, keyguard or not
+                // (a lock delay, Smart Lock). Waking to the keyguard
+                // is the other: the lock the listener just made,
+                // seen from the other side. Both cancel and re-post
+                // the separate ambient notification; neither touches
+                // the ongoing media card.
+                Intent.ACTION_SCREEN_OFF -> {
+                    // A new wake may open ambient once more, even for
+                    // the track it was dismissed on before the screen
+                    // went off.
+                    ambientFiredFor = null
+                    postAmbient(context, screenOff = true)
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    if (AmbientFullScreen.isLocked(context)) {
+                        // The screen-off post may never have launched
+                        // (some lock screens ignore the full-screen
+                        // intent), and marking it fired at post time
+                        // would block this wake for good. Not showing
+                        // means it did not launch, so re-arm and post
+                        // fresh; showing means leave it alone.
+                        if (!AmbientFullScreen.isShowing) ambientFiredFor = null
+                        postAmbient(context, screenOff = false)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Posts the ambient notification when every condition holds:
+     * ambient on, music playing (playWhenReady, so a headset press
+     * still buffering counts), and the phone locked or its screen
+     * off. Ambient already up is left alone and counts as fired, so
+     * the power button is never fought. Once per track per lock.
+     */
+    private fun postAmbient(
+        context: Context,
+        screenOff: Boolean,
+        current: androidx.media3.common.Player? = player,
+    ) {
+        current ?: return
+        // playWhenReady, not isPlaying: a headset press spends a
+        // moment preparing or buffering, and that press is when
+        // ambient should appear.
+        val playing = current.playWhenReady &&
+            current.playbackState != androidx.media3.common.Player.STATE_ENDED
+        if (!playing) return
+        if (!screenOff && !AmbientFullScreen.isLocked(context)) return
+        val track = current.currentMediaItem?.mediaId ?: return
+        if (ambientFiredFor == track) return
+        if (AmbientFullScreen.isShowing) {
+            ambientFiredFor = track
+            return
+        }
+        val metadata = current.currentMediaItem?.mediaMetadata
+        if (AmbientFullScreen.post(
+                context,
+                metadata?.title?.toString(),
+                metadata?.artist?.toString(),
+            )
+        ) {
+            ambientFiredFor = track
+        }
+    }
+
+    /**
+     * Media3's provider, wrapped only as a clock: every media
+     * notification it builds marks a playback state change, which
+     * is when ambient may need to appear (play pressed on a headset
+     * while locked) or stand down (pause, unlock). The media
+     * notification itself is the delegate's, untouched — no
+     * full-screen intent is ever attached to the ongoing card.
+     */
+    private fun ambientNotificationProvider(
+        delegate: DefaultMediaNotificationProvider,
+    ): MediaNotification.Provider = object : MediaNotification.Provider {
+        override fun createNotification(
+            session: MediaSession,
+            mediaButtonPreferences: ImmutableList<CommandButton>,
+            actionFactory: MediaNotification.ActionFactory,
+            onNotificationChangedCallback: MediaNotification.Provider.Callback,
+        ): MediaNotification {
+            val created = delegate.createNotification(
+                session,
+                mediaButtonPreferences,
+                actionFactory,
+            ) { changed ->
+                onMediaNotificationBuilt(session)
+                onNotificationChangedCallback.onNotificationChanged(changed)
+            }
+            onMediaNotificationBuilt(session)
+            return created
+        }
+
+        override fun handleCustomCommand(
+            session: MediaSession,
+            action: String,
+            extras: android.os.Bundle,
+        ): Boolean = delegate.handleCustomCommand(session, action, extras)
+
+        override fun getNotificationChannelInfo():
+            MediaNotification.Provider.NotificationChannelInfo =
+            delegate.notificationChannelInfo
+    }
+
+    /**
+     * A media notification was built: playing on the locked phone
+     * posts the separate ambient notification, anything else takes
+     * it down and clears the de-duplication so the next press of
+     * play or the next lock opens ambient again.
+     */
+    private fun onMediaNotificationBuilt(session: MediaSession) {
+        val sessionPlayer = session.player
+        val playing = sessionPlayer.playWhenReady &&
+            sessionPlayer.playbackState != androidx.media3.common.Player.STATE_ENDED
+        // Screen off counts beside locked: a lock delay or Smart
+        // Lock leaves the keyguard down for a beat after SCREEN_OFF
+        // posted ambient, and an artwork rebuild in that beat must
+        // not cancel the alert before the system launches it.
+        val ambientState = AmbientFullScreen.isLocked(this) ||
+            !AmbientFullScreen.isScreenOn(this)
+        if (!playing || !ambientState) {
+            ambientFiredFor = null
+            AmbientFullScreen.cancel(this)
+            return
+        }
+        postAmbient(
+            this,
+            screenOff = !AmbientFullScreen.isScreenOn(this),
+            current = sessionPlayer,
+        )
+    }
+
+    /**
+     * The playback channel, created here before Media3's provider
+     * can create it. Quiet again: the ambient full-screen intent
+     * used to ride on this card, which meant raising the whole
+     * playback channel so the system would launch it. Ambient now
+     * has its own high, silent channel (see AmbientFullScreen), so
+     * the ongoing media card returns to IMPORTANCE_LOW — present on
+     * the lock screen, never a heads-up. A new channel id because
+     * importance cannot be lowered on a channel that already exists
+     * either; the old ones are removed so Settings does not carry
+     * two "Now playing" rows.
+     */
+    private fun ensurePlaybackChannel() {
+        val manager = getSystemService(android.app.NotificationManager::class.java) ?: return
+        val channel = android.app.NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.playback_channel_name),
+            android.app.NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+        runCatching { manager.createNotificationChannel(channel) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID_V2) }
+    }
+
     private fun refreshCarConnection() {
         scope.launch(Dispatchers.IO) {
             val connected = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE) ||
@@ -2989,7 +3223,7 @@ class PlaybackService : MediaLibraryService() {
             // The listener's speed, not the active player's: straight after an
             // Advanced Automix blend the active player is still easing off its
             // beatmatch stretch, and copying that would keep it for good.
-            standbyPlayer.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+            standbyPlayer.setToneAwareSpeed(AppSettings.playbackSpeed.value)
             standbyPlayer.volume = 0f
             standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
             spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
@@ -7213,6 +7447,10 @@ class PlaybackService : MediaLibraryService() {
             container = when (format?.containerMimeType) {
                 "audio/x-dsf" -> "DSF"
                 "audio/x-dff" -> "DFF"
+                // A WAV reaches the renderer as raw PCM; naming the
+                // container keeps the stats line from calling a local
+                // 24-bit WAV plain "PCM" with no provenance.
+                "audio/x-wav", "audio/vnd.wave", "audio/wav" -> "WAV"
                 else -> null
             },
             mediaId = mediaId,
@@ -7473,6 +7711,7 @@ class PlaybackService : MediaLibraryService() {
             // Clearing the queue is a real state: do not leave the launcher
             // and the watch showing the last track's controls forever.
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
+            MediaWidget.refresh(this)
             return
         }
         // LikeState only knows ratings this process has seen: a fresh service
@@ -7498,6 +7737,18 @@ class PlaybackService : MediaLibraryService() {
             isLiked = liked,
             canLike = canLike(exoPlayer.currentMediaItem),
             shuffleEnabled = QueueShuffle.enabled.value,
+            // Only this track's line: between a track change and the next
+            // lyric tick the stored line is still the previous song's.
+            lyricLine = if (widgetLyricFor == song.videoId) widgetLyricLine else "",
+            // The playhead and when it was read, for the widgets' progress
+            // bar to extrapolate from between publishes. Through the
+            // session player, like isPlaying above, so a cast or watch
+            // speaker reports its own position. Duration is TIME_UNSET
+            // (negative) until the stream is known; stored as 0, which the
+            // widgets draw as no bar rather than a wrong one.
+            positionMs = reported.currentPosition.coerceAtLeast(0L),
+            positionAtElapsedMs = SystemClock.elapsedRealtime(),
+            durationMs = reported.duration.takeIf { it > 0L } ?: 0L,
         )
         MediaWidgetSnapshot.save(this, snapshot)
         MediaWidget.refresh(this)
@@ -7590,6 +7841,7 @@ class PlaybackService : MediaLibraryService() {
      * tracks is more than it does anything with, but it decides that, not this.
      */
     private fun prefetchAround(player: ExoPlayer) {
+        prefetchNeighbourArtwork(player)
         // Direct Source Stream reads ahead from its own window instead — see
         // [driveDirectWindow]. Anything the ordinary read-ahead had running
         // for the old queue is dropped with it.
@@ -7918,7 +8170,63 @@ class PlaybackService : MediaLibraryService() {
     /** Stops both rendition selection and byte read-ahead, and makes resume retry. */
     private fun cancelPrefetch() {
         preferredPrefetchRequest = null
+        artworkPrefetchJob?.cancel()
+        artworkPrefetchJob = null
+        artworkPrefetchKey = null
         AudioCache.cancel()
+    }
+
+    /**
+     * The next and previous covers, warmed at the player's rung while
+     * this track plays, so a skip lands on artwork that is already
+     * there instead of starting its download at the tap. Behind
+     * visible loads in the artwork gate and deduplicated in
+     * [ArtworkPrefetch], so this never competes with the cover on
+     * screen; when the queue moves on, the old warm-up is cancelled
+     * rather than finishing downloads nobody will draw.
+     */
+    private fun prefetchNeighbourArtwork(player: ExoPlayer) {
+        val neighbours = listOf(player.nextMediaItemIndex, player.previousMediaItemIndex)
+            .filter { it in 0 until player.mediaItemCount }
+            .distinct()
+            .map { player.getMediaItemAt(it).toSong() }
+        val key = neighbours.joinToString("|") { it.videoId }
+        if (key == artworkPrefetchKey) return
+        artworkPrefetchKey = key
+        artworkPrefetchJob?.cancel()
+        lyricsPrefetchJob?.cancel()
+        if (neighbours.isEmpty()) return
+        artworkPrefetchJob = ArtworkPrefetch.enqueue(
+            this,
+            neighbours.map { it.artworkAt(PLAYER_ART_PX) },
+            PLAYER_ART_PX,
+        )
+        // The neighbours' lyrics ride along, next before previous and
+        // one at a time so a weak connection still feeds the track on
+        // screen first. The repository cache is shared, so the skip
+        // lands on words that arrive with the artwork on every surface
+        // (player, island, lock screen) instead of a fresh race.
+        if (AppSettings.syncedLyrics.value) {
+            lyricsPrefetchJob = scope.launch(Dispatchers.IO) {
+                for (song in neighbours) {
+                    if (song.localUri != null) continue
+                    val durationMs = song.durationMillis()
+                    if (durationMs <= 0L) continue
+                    runCatching {
+                        LyricsRepository.lyrics(
+                            videoId = song.videoId,
+                            title = song.title,
+                            artist = song.artist,
+                            durationMs = durationMs,
+                            album = song.albumName,
+                            sources = AppSettings.lyricsSources.value,
+                            order = AppSettings.lyricsSourceOrder.value,
+                            prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -8221,7 +8529,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer) {
         player.skipSilenceEnabled = AppSettings.skipSilence.value
-        player.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+        player.setToneAwareSpeed(AppSettings.playbackSpeed.value)
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
         // this process, so QueueShuffle's process-wide object may still hold
@@ -8652,7 +8960,7 @@ class PlaybackService : MediaLibraryService() {
             // when it restores the rate, so the change still lands.
             AppSettings.playbackSpeed.collect { speed ->
                 if (crossfade?.isTransitioning() == true) return@collect
-                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setPlaybackSpeed(speed) }
+                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setToneAwareSpeed(speed) }
             }
         }
         scope.launch {
@@ -8701,6 +9009,25 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerBands,
             ) { }.collect { applyEqualizer() }
         }
+        scope.launch {
+            // The Tone tab's half of the equaliser: tempo, pitch and the
+            // resample factor ride on the players' playback parameters, not
+            // on the DSP chain — see [toneFactors]. Same mid-transition rule
+            // as the speed setting above: the crossfade's own speed writes
+            // stack the tone factors on as it goes, and its restore at the
+            // end of the blend is what lands a change made during one.
+            combine<Any, Unit>(
+                AppSettings.equalizerEnabled,
+                AppSettings.equalizerMode,
+                AppSettings.equalizerTempoPercent,
+                AppSettings.equalizerPitchPercent,
+                AppSettings.equalizerSampleRatePercent,
+            ) { }.collect {
+                if (crossfade?.isTransitioning() == true) return@collect
+                val speed = AppSettings.playbackSpeed.value
+                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setToneAwareSpeed(speed) }
+            }
+        }
     }
 
     /**
@@ -8725,6 +9052,11 @@ class PlaybackService : MediaLibraryService() {
                 focused = AppSettings.equalizerFocused.value,
             )
             EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
+            // Tone moves tempo, pitch and the resample rate instead of a
+            // curve; the filters sit flat and only the balance trim below
+            // still runs. The tempo half is applied to the players in
+            // [observeSettings] — see [toneFactors].
+            EqualizerMode.TONE -> EqCurve.FLAT
         }
         val balance = AppSettings.equalizerBalance.value
         equalizerProcessorA.setTuning(enabled, curve, balance)
@@ -9288,6 +9620,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(carConnectionReceiver) }
+        runCatching { unregisterReceiver(ambientScreenReceiver) }
+        AmbientFullScreen.cancel(this)
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null
@@ -9493,16 +9827,27 @@ class PlaybackService : MediaLibraryService() {
         // on a car screen is the distraction its guidelines ask apps to avoid anyway.
         // The lock screen and notification read the same session, so they show the artist
         // too while a car is connected, and the lyric line again once it's gone.
-        val subtitleText = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
+        val lyricLine = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
-                "♪ ${currentLine.text}"
+                currentLine.text
             } else {
-                currentSong.artist
+                ""
             }
         } else {
-            currentSong.artist
+            ""
+        }
+        val subtitleText = if (lyricLine.isNotBlank()) "♪ $lyricLine" else currentSong.artist
+        // The widgets and ambient display read the line from the snapshot,
+        // not the session. Republished only when the line itself moves —
+        // this runs on the lyric ticker's 500ms cadence, and a widget
+        // redraw per tick would parcel the artwork twice a second for a
+        // line that changes every few seconds.
+        if (lyricLine != widgetLyricLine || widgetLyricFor != currentSong.videoId) {
+            widgetLyricLine = lyricLine
+            widgetLyricFor = currentSong.videoId
+            publishWidgetState()
         }
 
         val wanted = MediaMetadata.Builder()
@@ -11901,7 +12246,11 @@ class PlaybackService : MediaLibraryService() {
         /** Length of a FLAC STREAMINFO block, which the format fixes at 34 bytes. */
         const val STREAM_INFO_BYTES = 34
 
-        const val CHANNEL_ID = "lilybloom_playback"
+        // v3: back to IMPORTANCE_LOW now that ambient carries its
+        // own full-screen intent; see ensurePlaybackChannel.
+        const val CHANNEL_ID = "lilybloom_playback_v3"
+        const val LEGACY_CHANNEL_ID = "lilybloom_playback"
+        const val LEGACY_CHANNEL_ID_V2 = "lilybloom_playback_v2"
         const val SESSION_ID = "LilyBloomPlayback"
 
         /** How often played-seconds are sampled off the player. */

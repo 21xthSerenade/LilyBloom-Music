@@ -7,6 +7,7 @@ import androidx.compose.ui.draw.blur
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.canvas.CanvasRepository
 import com.lilybloom.music.data.canvas.CanvasSource
+import com.lilybloom.music.ui.lyricvideo.LyricVideoSheet
 import com.lilybloom.music.ui.screens.SegmentedControl
 import java.io.File
 import androidx.compose.foundation.Image
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -140,6 +142,8 @@ internal fun AndroidLyricsShareSheet(
     // Saving runs from the tap until the file is in the gallery: the export,
     // then the copy. "Saved!" only once both are done.
     var saving by remember(request) { mutableStateOf(false) }
+    // The lyric video studio, opened over this sheet with the same pick.
+    var lyricVideo by remember(request) { mutableStateOf(false) }
 
     // The card laid out once and drawable at any moment of the song: the
     // preview runs it on the song's own clock, so what is shared is what was
@@ -152,7 +156,7 @@ internal fun AndroidLyricsShareSheet(
         saved = false
         runCatching {
             val paint = lyricsCardPainter(context, request, story, showLogo, transparent = clip != null)
-            image = withContext(Dispatchers.Default) { paint.render(null) }
+            image = withContext(Dispatchers.Default) { paint.render(null, null) }
             painter = paint
         }.onFailure { failed = true }
     }
@@ -170,13 +174,24 @@ internal fun AndroidLyricsShareSheet(
             // The export lays its own background — the clip, or the backdrop —
             // so the card it is handed is always the bare one.
             val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true)
-            exportLyricsVideo(context, request, clip, overlay, portrait = story) { progress ->
-                exportProgress = progress
-            }?.also { exported = look to it }
+            exportLyricsVideo(
+                context, request, clip, overlay, portrait = story,
+                onProgress = { progress -> exportProgress = progress },
+            )?.also { exported = look to it }
         } finally {
             exporting = false
             exportProgress = null
         }
+    }
+
+    if (lyricVideo) {
+        LyricVideoSheet(
+            hazeState = hazeState,
+            request = request,
+            onDismiss = { lyricVideo = false },
+            modifier = modifier,
+        )
+        return
     }
 
     PlayerDrawer(
@@ -286,6 +301,21 @@ internal fun AndroidLyricsShareSheet(
                 onClick = {
                     haptics.play(Haptic.Tap)
                     story = !story
+                },
+            )
+
+            // The same picked lines as a staged lyric video: style, ratio,
+            // background, type and quality chosen in its own studio.
+            ShareAction(
+                label = stringResource(R.string.lyric_video_open),
+                icon = Icons.Rounded.Movie,
+                accent = false,
+                enabled = image != null,
+                plainFill = PlainFill,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    haptics.play(Haptic.Tap)
+                    lyricVideo = true
                 },
             )
 

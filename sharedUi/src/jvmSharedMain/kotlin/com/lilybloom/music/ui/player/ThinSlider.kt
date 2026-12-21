@@ -36,6 +36,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -127,7 +128,11 @@ fun ThinSlider(
         label = "sliderHeight",
     )
     // One travelling phase for the wave, composed only while it is both
-    // asked for and playing: a paused or plain bar costs no frames.
+    // asked for and playing: a paused or plain bar costs no frames. Held
+    // as a State and read only inside the canvas below: read by value
+    // here, the phase recomposed the whole bar — box, canvas, sheen
+    // visibility — on every frame of playback for a change only the
+    // wave's path can see.
     val wavePhase = if (wavy && wavyPlaying && !dragging) {
         rememberInfiniteTransition(label = "seekWave").animateFloat(
             initialValue = 0f,
@@ -136,10 +141,13 @@ fun ThinSlider(
                 animation = tween(durationMillis = WAVE_PERIOD_MS, easing = LinearEasing),
             ),
             label = "seekWavePhase",
-        ).value
+        )
     } else {
-        0f
+        null
     }
+    // The wave's path, rewound and rebuilt each draw rather than
+    // allocated fresh per frame.
+    val wavePath = remember { Path() }
     val waveAmplitude by animateFloatAsState(
         targetValue = if (wavyPlaying && !dragging) 1f else 0.45f,
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
@@ -224,7 +232,43 @@ fun ThinSlider(
                 .vibrantChrome(vibrant),
         ) {
             val radius = CornerRadius(size.height / 2f)
-            drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            // While a blend runs the whole bar is the fill, outgoing song and
+            // incoming alike, and it is the fill's opacity that carries the mix:
+            // brightest on each beat, easing down between them over the unplayed
+            // track colour. A drag in progress always shows the finger.
+            val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
+            val base = value.coerceIn(0f, 1f)
+            val fraction = base + (1f - base) * cover
+            // Scaled by [fillFactor]: retracted to nothing while the sheen
+            // runs (two white signals on one bar would read as progress
+            // fighting the wait) and slid back in when the switch lands. The
+            // capsule's minimum width rides the same factor, so the nub at
+            // zero progress retires with the fill instead of sitting as a
+            // dot under the sheen.
+            val filled = size.width * fraction * fillFactor
+            if (wavy) {
+                // Only the unplayed rest ahead of the playhead stays
+                // one straight dim line. Behind the wave there is no
+                // straight track: the full-width line used to show
+                // through under the sine as a second, dead bar.
+                val track = 3.2.dp.toPx()
+                val playedEnd = filled.coerceAtLeast(size.height * fillFactor)
+                    .coerceAtMost(size.width)
+                if (playedEnd < size.width - track / 2f) {
+                    drawLine(
+                        color = inactiveColor,
+                        start = Offset(
+                            maxOf(track / 2f, playedEnd),
+                            size.height / 2f,
+                        ),
+                        end = Offset(size.width - track / 2f, size.height / 2f),
+                        strokeWidth = track,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            } else {
+                drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            }
             // Between the two track colours, and drawn *under* the played fill:
             // once the playhead reaches the window the transition is no longer
             // upcoming, and the ordinary progress colour taking it over is what
@@ -264,42 +308,48 @@ fun ThinSlider(
                     )
                 }
             }
-            // While a blend runs the whole bar is the fill, outgoing song and
-            // incoming alike, and it is the fill's opacity that carries the mix:
-            // brightest on each beat, easing down between them over the unplayed
-            // track colour. A drag in progress always shows the finger.
-            val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
-            val base = value.coerceIn(0f, 1f)
-            val fraction = base + (1f - base) * cover
-            // Scaled by [fillFactor]: retracted to nothing while the sheen
-            // runs (two white signals on one bar would read as progress
-            // fighting the wait) and slid back in when the switch lands. The
-            // capsule's minimum width rides the same factor, so the nub at
-            // zero progress retires with the fill instead of sitting as a
-            // dot under the sheen.
-            val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
                 if (wavy) {
-                    // A stroked sine over the straight track, sampled every
-                    // few pixels: one small path a frame, no blur, no layer.
-                    val stroke = size.height * 0.52f
-                    val amplitude = ((size.height - stroke) / 2f) * waveAmplitude
+                    // A clean stroked sine, no straight track under it,
+                    // sampled every few pixels: one small path a
+                    // frame, no blur, no layer, and one slim vertical
+                    // thumb at the playhead, as the system media
+                    // notification draws it.
+                    val stroke = 3.2.dp.toPx()
+                    val amplitude = 2.4.dp.toPx() * waveAmplitude
                     val wavelength = WAVE_LENGTH.toPx()
                     val centreY = size.height / 2f
                     val endX = played.coerceAtLeast(stroke)
-                    val path = Path()
+                    val phase = wavePhase?.value ?: 0f
+                    val path = wavePath
+                    path.reset()
                     var x = stroke / 2f
-                    path.moveTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - wavePhase))
+                    path.moveTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - phase))
                     while (x < endX) {
                         x = (x + WAVE_STEP_PX).coerceAtMost(endX)
-                        path.lineTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - wavePhase))
+                        path.lineTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - phase))
                     }
                     drawPath(
                         path = path,
                         color = activeColor.copy(alpha = alpha),
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    )
+                    val thumbWidth = 3.5.dp.toPx()
+                    val thumbHeight = minOf(size.height, 16.dp.toPx())
+                    val thumbX = endX.coerceIn(
+                        thumbWidth / 2f,
+                        size.width - thumbWidth / 2f,
+                    )
+                    drawRoundRect(
+                        color = activeColor.copy(alpha = alpha),
+                        topLeft = Offset(
+                            thumbX - thumbWidth / 2f,
+                            centreY - thumbHeight / 2f,
+                        ),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = CornerRadius(thumbWidth / 2f),
                     )
                 } else {
                     drawRoundRect(
@@ -336,8 +386,8 @@ fun ThinSlider(
 private const val SHEEN_BAND_FRACTION = 0.34f
 
 /** One full travel of the seek wave, and the wave's length along the bar. */
-private const val WAVE_PERIOD_MS = 1_400
-private val WAVE_LENGTH = 30.dp
+private const val WAVE_PERIOD_MS = 1_600
+private val WAVE_LENGTH = 34.dp
 
 /** Sampling step for the wave path, in pixels: smooth at any density, still a short path. */
 private const val WAVE_STEP_PX = 6f

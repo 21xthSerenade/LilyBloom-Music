@@ -66,7 +66,10 @@ object LastFM {
     private val client by lazy {
         HttpClient(OkHttp) {
             // Scrobbles take the same route as playback and metadata.
-            engine { preconfigured = Http.transportClient }
+            engine {
+                preconfigured = Http.transportClient
+                config { dispatcher(Http.isolatedDispatcher("lastfm")) }
+            }
             install(ContentNegotiation) {
                 json(json)
             }

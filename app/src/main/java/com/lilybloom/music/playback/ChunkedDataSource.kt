@@ -9,6 +9,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
+import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.innertube.PlayerClient
 import com.lilybloom.music.data.innertube.StreamResolver
 import java.io.InterruptedIOException
@@ -147,6 +148,13 @@ class ChunkedDataSource(
     private fun report(spec: DataSpec, e: Exception) {
         if (e is HttpDataSource.InvalidResponseCodeException) {
             StreamResolver.onPlaybackRefused(spec.uri.toString(), e.responseCode)
+        } else if (Http.isConnectionRefused(e)) {
+            // No response code at all: the connection was refused, which on
+            // a broken-IPv6 network is the route's fault, not the client's.
+            // Handed back so the fallback can force IPv4 and the player's
+            // retry re-resolves over it — see
+            // [StreamResolver.onPlaybackConnectionRefused].
+            StreamResolver.onPlaybackConnectionRefused(spec.uri.toString())
         }
     }
 

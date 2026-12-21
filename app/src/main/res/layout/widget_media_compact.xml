@@ -1,37 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The 2×2 widget, and the shape either widget takes when it is narrower than
-  MediaWidget.WIDE_LAYOUT_MIN_DP: full-bleed artwork with the track name over
-  three centred transport buttons, in a band at the foot of it.
+  The 2×2 widget, and the shape any widget takes when it is narrower than
+  MediaWidget.WIDE_LAYOUT_MIN_DP: full-bleed artwork with the track, the
+  running lyric (or the artist while there is no line to show) and three
+  centred transport buttons in a liquid-glass band at the foot of it, and
+  the progress bar as a hairline along the band's bottom edge.
 
-  Stacked rather than set beside the buttons like widget_media_wide does it. Two
-  cells is 110dp, of which the transport alone wants 40; a title sharing that
-  line would have some 20dp left and show two or three characters, so it takes a
-  line of its own and the band grows to fit. No artist: one line of text is what
-  a square this size can carry legibly, and the song is the half of it worth
-  having.
+  Stacked rather than set beside the buttons like widget_media_wide does it.
+  Two cells is 110dp, of which the transport alone wants 40; a title sharing
+  that line would have some 20dp left. No Like here either: a fourth button
+  would take every touch target under 24dp. Like lives on the wide, large
+  and 4×1 widgets, where it fits.
 
-  The band is the *only* thing laid over the artwork; the blur that makes it
-  readable is baked into the bitmap widget_art shows, because RemoteViews has no
-  way to blur anything at runtime. Its height therefore has to match the region
-  MediaWidgetArt blurred, which is why both read @dimen/widget_band_compact.
+  The band is the only thing laid over the artwork; the blur that makes it
+  readable is baked into the bitmap widget_art shows, because RemoteViews
+  has no way to blur anything at runtime. Its height therefore has to match
+  the region MediaWidgetArt blurred, which is why both read
+  @dimen/widget_band_compact. The glass tint and top edge are
+  @drawable/widget_glass_band, which follows the system light/dark mode;
+  text and glyph colours are set by MediaWidget to match the scrim baked
+  into the bitmap, so the two can never disagree.
+
+  The band wraps its contents with the dimen as a floor (and
+  MediaWidget sets its exact bucket height from API 31), so at an
+  intermediate resize size the transport can never sink below the
+  band's bottom edge: the band grows upward over the artwork, or
+  the bucket hides a line, before a button is clipped.
 
   The band is deliberately not clickable, so a tap on its empty space falls
-  through to widget_art beneath and opens the app, like a tap anywhere else on
-  the cover.
+  through to widget_root and opens the player, like a tap on the cover.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_art">
+    android:layout_height="match_parent">
+    <!-- No root background: outside the artwork bitmap's rounded
+         corners must be transparent, or the dark stand-in gradient
+         shows as a thin dark arc inside the launcher's mask
+         wherever the bitmap arc and the mask disagree by a pixel.
+         The picker previews keep the gradient; a placed widget
+         always gets a composited bitmap, placeholder included. -->
 
     <!--
-      fitXY, not centerCrop: the bitmap is composited at the widget's exact pixel
-      size with the cover already centre-cropped into it, so this is a 1:1 blit.
-      Asking for centerCrop here would crop a second time, and the blurred band —
-      which is pinned to the bitmap's bottom edge — would be the first thing to
-      be cropped off.
+      fitXY, not centerCrop: the bitmap is composited at the widget's exact
+      pixel size with the cover already centre-cropped into it, so this is a
+      1:1 blit. Asking for centerCrop here would crop a second time, and the
+      blurred band — pinned to the bitmap's bottom edge — would be the first
+      thing cropped off.
     -->
     <ImageView
         android:id="@+id/widget_art"
@@ -40,27 +55,35 @@
         android:contentDescription="@string/widget_artwork"
         android:scaleType="fitXY" />
 
+    <!-- The vinyl disc, only when this instance's style asks for it
+         (MediaWidgetConfig); gone in the shipped look. -->
+    <ImageView
+        android:id="@+id/widget_vinyl"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="6dp"
+        android:contentDescription="@string/vinyl_artwork"
+        android:src="@drawable/widget_vinyl_placeholder"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/widget_band"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/widget_band_compact"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/widget_band_compact"
         android:layout_gravity="bottom"
+        android:background="@drawable/widget_glass_band"
         android:gravity="center_horizontal|bottom"
         android:orientation="vertical"
         android:paddingLeft="@dimen/widget_band_padding"
         android:paddingRight="@dimen/widget_band_padding"
-        android:paddingBottom="4dp">
+        android:paddingBottom="10dp">
 
-        <!--
-          Centred, and padded in past the band's own inset: at this width a title
-          runs to the ellipsis more often than not, and one that ended flush with
-          the widget's edge would read as clipped rather than as shortened.
-        -->
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="3dp"
             android:ellipsize="end"
             android:fontFamily="@font/sf_pro_display_semibold"
             android:gravity="center_horizontal"
@@ -71,13 +94,27 @@
             android:textColor="#FFFFFFFF"
             android:textSize="13sp" />
 
+        <!-- The running lyric line, or the artist while no line is showing. -->
+        <TextView
+            android:id="@+id/widget_lyric"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/sf_pro_display_regular"
+            android:gravity="center_horizontal"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:textColor="#CCFFFFFF"
+            android:textSize="11sp" />
+
         <!--
-          Weighted rather than three fixed 40dp buttons centred: at two cells the
-          band has 94dp of content width and three of those want 120, so a fixed
-          row overflows and the launcher clips the last glyph off. Sharing the
-          width out instead means the buttons spread as the widget grows and
-          close up as it shrinks, and the glyphs — which are padded in, not sized
-          by the box — hold 22dp until there is genuinely no room.
+          Weighted rather than three fixed buttons centred: at two cells the
+          band has 94dp of content width, so a fixed row overflows and the
+          launcher clips the last glyph off. Sharing the width out means the
+          buttons spread as the widget grows and close up as it shrinks.
         -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -113,6 +150,54 @@
                 android:contentDescription="@string/widget_next"
                 android:padding="9dp"
                 android:src="@drawable/ic_widget_next" />
+
+            <!-- Opt-in from the configuration screen; gone by default, so
+                 the shipped three-button row keeps its touch targets. -->
+            <ImageView
+                android:id="@+id/widget_shuffle"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/widget_button_compact"
+                android:layout_weight="1"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/shuffle_off"
+                android:padding="9dp"
+                android:src="@drawable/ic_widget_shuffle"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_ambient"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/widget_button_compact"
+                android:layout_weight="1"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/always_on"
+                android:padding="9dp"
+                android:src="@drawable/ic_widget_ambient"
+                android:visibility="gone" />
+            <ImageView
+                android:id="@+id/widget_floating"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/widget_button_compact"
+                android:layout_weight="1"
+                android:background="@drawable/widget_transport_button"
+                android:contentDescription="@string/floating_lyrics"
+                android:padding="9dp"
+                android:src="@drawable/ic_floating_lyrics"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Progress as a hairline on the widget's bottom edge. -->
+    <ProgressBar
+        android:id="@+id/widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="bottom"
+        android:layout_marginLeft="10dp"
+        android:layout_marginRight="10dp"
+        android:layout_marginBottom="2dp"
+        android:max="1000"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress" />
 </FrameLayout>

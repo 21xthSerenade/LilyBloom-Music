@@ -55,6 +55,7 @@ import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.components.PullToRefresh
 import com.lilybloom.music.ui.components.ShimmerBox
 import com.lilybloom.music.ui.components.feedSkeleton
+import com.lilybloom.music.data.model.CARD_ART_PX
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +72,18 @@ fun ExploreScreen(
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
 ) {
+    // Moods and genres as large editorial text rows, in the server's own
+    // grouping; a category listed under two headings appears under the
+    // first only. Worked out once per feed rather than on every
+    // recomposition of the page.
+    val sections = remember(state) {
+        val loaded = (state as? UiState.Success)?.data ?: return@remember emptyList()
+        val seen = mutableSetOf<Pair<String, String?>>()
+        loaded.mapNotNull { section ->
+            val categories = section.items.filter { seen.add(it.browseId to it.params) }
+            if (categories.isEmpty()) null else section to categories
+        }
+    }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -117,13 +130,7 @@ fun ExploreScreen(
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
-                        // Moods and genres as large editorial text rows, in
-                        // the server's own grouping; a category listed under
-                        // two headings appears under the first only.
-                        val seen = mutableSetOf<Pair<String, String?>>()
-                        state.data.forEach { section ->
-                            val categories = section.items.filter { seen.add(it.browseId to it.params) }
-                            if (categories.isEmpty()) return@forEach
+                        sections.forEach { (section, categories) ->
                             item(key = "explore-section:${section.title}") {
                                 Text(
                                     text = section.title.uppercase(),
@@ -236,7 +243,7 @@ fun MoodGenreSleeve(
         ) {
             item.thumbnailUrl?.let { artwork ->
                 AsyncImage(
-                    model = artwork,
+                    model = artwork.artworkAt(CARD_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = tone.duotone,

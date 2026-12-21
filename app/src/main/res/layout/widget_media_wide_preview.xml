@@ -56,6 +56,13 @@
         <ImageView
             android:layout_width="@dimen/widget_button_wide"
             android:layout_height="@dimen/widget_button_wide"
+            android:contentDescription="@string/like"
+            android:padding="11dp"
+            android:src="@drawable/ic_widget_star" />
+
+        <ImageView
+            android:layout_width="@dimen/widget_button_wide"
+            android:layout_height="@dimen/widget_button_wide"
             android:contentDescription="@string/widget_previous"
             android:padding="10dp"
             android:src="@drawable/ic_widget_previous" />

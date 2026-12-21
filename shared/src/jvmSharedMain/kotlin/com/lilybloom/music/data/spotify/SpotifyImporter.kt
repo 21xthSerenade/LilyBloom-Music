@@ -85,7 +85,7 @@ object SpotifyImporter {
                 .header("User-Agent", USER_AGENT)
                 .build()
 
-            val html = Http.client.newCall(request).execute().use { response ->
+            val html = Http.spotifyClient.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful || body.isBlank()) {
                     error("Failed to load Spotify playlist (HTTP ${response.code})")
@@ -206,7 +206,7 @@ object SpotifyImporter {
                 .header("App-platform", "WebPlayer")
                 .header("Accept", "application/json")
                 .build()
-            val body = Http.client.newCall(request).execute().use { response ->
+            val body = Http.spotifyClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) error("HTTP ${response.code}")
                 response.body?.string().orEmpty()
             }

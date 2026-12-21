@@ -93,6 +93,8 @@ import com.lilybloom.music.data.listentogether.PartyActivity
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.listentogether.ServerConnectionState
 import com.lilybloom.music.data.listentogether.ServerUrlError
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -994,7 +996,7 @@ private fun connectionLine(state: ListenTogether.State): String = when {
 private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
     if (url != null) {
         AsyncImage(
-            model = url,
+            model = url.artworkAt(AVATAR_ART_PX),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size).clip(CircleShape),
@@ -1027,7 +1029,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
         ) {
             if (member.avatarUrl != null) {
                 AsyncImage(
-                    model = member.avatarUrl,
+                    model = member.avatarUrl.artworkAt(AVATAR_ART_PX),
                     contentDescription = null,
                     modifier = Modifier.size(32.dp).clip(CircleShape),
                 )

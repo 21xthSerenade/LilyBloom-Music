@@ -187,6 +187,7 @@
     <string name="search">Sök</string>
     <string name="search_empty">Sök bland miljontals låtar på YouTube Music.</string>
     <string name="search_hint">Artister, låtar, låttexter och mer</string>
+    <string name="identify_song">Identifiera låt</string>
     <string name="search_library_empty">Sök bland låtarna i din mapp Lokal musik.</string>
     <string name="search_library_hint">Låtar, artister och album</string>
     <string name="search_addons_hint">Sök i dina tillägg</string>
@@ -331,4 +332,26 @@
     <string name="search_playlists">Spellistor</string>
     <string name="search_more">Mer</string>
     <string name="auto_quality">Auto</string>
+    <string name="lyric_motion_style">Rörelsestil för låttext</string>
+    <string name="lyric_motion_style_subtitle">Hur den sjungna raden rör sig, överallt där låttext visas.</string>
+    <string name="lyric_motion_done">Klar</string>
+    <string name="lyric_motion_preview_text">Ditt ljud i blom</string>
+    <string name="lyric_motion_karaoke_sweep">Standard · Karaokesvep</string>
+    <string name="lyric_motion_word_rise">Stigande ord</string>
+    <string name="lyric_motion_wave">Våg</string>
+    <string name="lyric_motion_zoom">Zoom</string>
+    <string name="lyric_motion_blur">Oskärpa</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Studs</string>
+    <string name="lyric_motion_typewriter">Skrivmaskin</string>
+    <string name="lyric_motion_flip">Vändning</string>
+    <string name="lyric_motion_rotate">Rotation</string>
+    <string name="lyric_motion_word_scale">Ordskala</string>
+    <string name="lyric_motion_word_color">Ordfärger</string>
+    <string name="lyric_motion_underline">Understrykning</string>
+    <string name="lyric_motion_float">Svävande</string>
+    <string name="lyric_motion_particles">Partiklar</string>
+    <string name="lyric_motion_beat_shake">Beatsakning</string>
+    <string name="lyric_motion_split_letters">Delade bokstäver</string>
+    <string name="lyric_motion_code_editor">Kodredigerare</string>
 </resources>

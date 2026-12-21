@@ -169,6 +169,7 @@
     <string name="search">Поиск</string>
     <string name="search_empty">Ищите миллионы песен на YouTube Music.</string>
     <string name="search_hint">Исполнители, песни, тексты и многое другое</string>
+    <string name="identify_song">Распознать песню</string>
     <string name="selected">Выбрано</string>
     <string name="share">Поделиться</string>
     <string name="shelf_artists_on_the_rise">Набирающие популярность</string>
@@ -331,4 +332,26 @@
     <string name="search_playlists">Плейлисты</string>
     <string name="search_more">Ещё</string>
     <string name="auto_quality">Авто</string>
+    <string name="lyric_motion_style">Стиль движения текста</string>
+    <string name="lyric_motion_style_subtitle">Как движется исполняемая строка везде, где отображается текст.</string>
+    <string name="lyric_motion_done">Готово</string>
+    <string name="lyric_motion_preview_text">Ваш звук в цвету</string>
+    <string name="lyric_motion_karaoke_sweep">По умолчанию · Караоке-сдвиг</string>
+    <string name="lyric_motion_word_rise">Поднимающиеся слова</string>
+    <string name="lyric_motion_wave">Волна</string>
+    <string name="lyric_motion_zoom">Масштаб</string>
+    <string name="lyric_motion_blur">Размытие</string>
+    <string name="lyric_motion_glitch">Глитч</string>
+    <string name="lyric_motion_bounce">Отскок</string>
+    <string name="lyric_motion_typewriter">Печатная машинка</string>
+    <string name="lyric_motion_flip">Переворот</string>
+    <string name="lyric_motion_rotate">Вращение</string>
+    <string name="lyric_motion_word_scale">Масштаб слова</string>
+    <string name="lyric_motion_word_color">Цвета слов</string>
+    <string name="lyric_motion_underline">Подчёркивание</string>
+    <string name="lyric_motion_float">Парение</string>
+    <string name="lyric_motion_particles">Частицы</string>
+    <string name="lyric_motion_beat_shake">Тряска в такт</string>
+    <string name="lyric_motion_split_letters">Разделённые буквы</string>
+    <string name="lyric_motion_code_editor">Редактор кода</string>
 </resources>

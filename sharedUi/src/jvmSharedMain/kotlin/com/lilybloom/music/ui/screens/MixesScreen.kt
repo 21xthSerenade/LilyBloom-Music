@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.lilybloom.music.data.model.HEADER_ART_PX
 import com.lilybloom.music.data.model.KeyedMix
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.model.ShelfItem
@@ -64,6 +63,8 @@ import com.lilybloom.music.ui.components.SignInBanner
 import com.lilybloom.music.ui.components.contextClick
 import com.lilybloom.music.ui.components.feedSkeleton
 import com.lilybloom.music.ui.components.longPressMenuClickable
+import com.lilybloom.music.data.model.ROW_ART_PX
+import com.lilybloom.music.data.model.CARD_ART_PX
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -331,7 +332,7 @@ private fun StationTile(
             VinylArtwork(item.thumbnailUrl, 104.dp)
         } else {
             AsyncImage(
-                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -431,7 +432,7 @@ private fun FeatureCard(
         // Below the top six stations the cards go back to the original
         // square artwork on a glass card; no vinyl down here.
         AsyncImage(
-            model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -475,13 +476,17 @@ private fun FeatureCard(
 @Composable
 private fun glassCardBrush(): Brush {
     val scheme = MaterialTheme.colorScheme
-    return Brush.verticalGradient(
-        listOf(
-            scheme.onBackground.copy(alpha = 0.10f),
-            scheme.surfaceVariant.copy(alpha = 0.42f),
-            scheme.surfaceVariant.copy(alpha = 0.30f),
-        ),
-    )
+    // Held against the two colours it is cut from: a fresh brush per
+    // tile recomposition is a fresh shader per tile.
+    return remember(scheme.onBackground, scheme.surfaceVariant) {
+        Brush.verticalGradient(
+            listOf(
+                scheme.onBackground.copy(alpha = 0.10f),
+                scheme.surfaceVariant.copy(alpha = 0.42f),
+                scheme.surfaceVariant.copy(alpha = 0.30f),
+            ),
+        )
+    }
 }
 
 /**

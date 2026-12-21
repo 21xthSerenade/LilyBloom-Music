@@ -10,7 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -105,17 +105,18 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                             Modifier
                                 .fillMaxSize()
                                 .verticalScroll(creditsScroll)
-                                .drawWithContent {
-                                    drawContent()
-                                    if (creditsScroll.canScrollForward) {
-                                        drawRect(
-                                            Brush.verticalGradient(
-                                                0f to Color.Transparent,
-                                                1f to surface,
-                                                startY = size.height - 28.dp.toPx(),
-                                                endY = size.height,
-                                            )
-                                        )
+                                .drawWithCache {
+                                    val fade = Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        1f to surface,
+                                        startY = size.height - 28.dp.toPx(),
+                                        endY = size.height,
+                                    )
+                                    onDrawWithContent {
+                                        drawContent()
+                                        if (creditsScroll.canScrollForward) {
+                                            drawRect(fade)
+                                        }
                                     }
                                 },
                         ) {

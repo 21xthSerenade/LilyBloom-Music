@@ -329,12 +329,92 @@ fun String?.durationMillis(): Long {
 /** As [Song.artworkAt], for artwork that isn't a track's. */
 fun String?.artworkAt(px: Int): String? {
     if (this == null) return null
+    // Apple artwork names its size in the last path segment
+    // (`.../image/thumb/.../300x300bb.jpg`), and the stored copy is often
+    // the small catalogue one. Left alone, the player and the poster drew
+    // that small copy large; renamed, the same template serves the rung
+    // asked for. Aspect is kept: a wide still stays wide, scaled so its
+    // longest side is the rung.
+    if ("mzstatic.com/image/thumb/" in this) {
+        val match = MZSTATIC_SIZE_REGEX.find(this)
+        if (match != null) {
+            val width = match.groupValues[1].toInt()
+            val height = match.groupValues[2].toInt()
+            val longest = maxOf(width, height)
+            if (longest > 0) {
+                val scaledWidth = (width.toLong() * px / longest).toInt().coerceAtLeast(1)
+                val scaledHeight = (height.toLong() * px / longest).toInt().coerceAtLeast(1)
+                return replaceRange(
+                    match.range,
+                    "/${scaledWidth}x${scaledHeight}${match.groupValues[3]}.${match.groupValues[4]}",
+                )
+            }
+        }
+        return this
+    }
+    // Spotify encodes the rendition in the image id itself
+    // (`ab67616d00001e02…` is the 64px copy, `…00004851…` 300px,
+    // `…0000b273…` 640px), and catalogue rows routinely carry the small
+    // one. Left alone, every surface drew that 64px copy large and soft;
+    // swapping the size code asks the same CDN object for the rung this
+    // surface draws. Only the album-art family (ab67616d) is rewritten:
+    // other families name different renditions with different codes.
+    if (hostEndsWith("scdn.co")) {
+        val match = SPOTIFY_ART_REGEX.find(this)
+        if (match != null) {
+            val code = when {
+                px >= 480 -> "0000b273"
+                px >= 200 -> "00004851"
+                else -> "00001e02"
+            }
+            return replaceRange(match.range, "ab67616d$code")
+        }
+        return this
+    }
+    // Deezer and Tidal name the size as a `500x500` path segment. The
+    // stored copy is whatever the catalogue listed, often below the rung
+    // a card or header draws, so it was upscaled and soft. Aspect is
+    // kept the way the Apple branch keeps it. Host-scoped, because a
+    // bare `123x456` segment means nothing on an arbitrary server.
+    if (hostEndsWith("dzcdn.net") || hostEndsWith("tidal.com")) {
+        val match = SEGMENT_SIZE_REGEX.find(this)
+        if (match != null) {
+            val width = match.groupValues[1].toInt()
+            val height = match.groupValues[2].toInt()
+            val longest = maxOf(width, height)
+            if (longest > 0) {
+                val scaledWidth = (width.toLong() * px / longest).toInt().coerceAtLeast(1)
+                val scaledHeight = (height.toLong() * px / longest).toInt().coerceAtLeast(1)
+                return replaceRange(match.range, "/${scaledWidth}x${scaledHeight}")
+            }
+        }
+        return this
+    }
     val sized = this.replace(SIZE_HINT, "w$px-h$px")
     return when {
         isGoogleImageHost(this) -> sized.replace(PARAM_SIZE_HINT, "=s$px")
         isYouTubeThumbnailHost(this) -> upgradeYouTubeThumbnail(sized, px)
         else -> sized
     }
+}
+
+private val MZSTATIC_SIZE_REGEX = Regex("""/(\d+)x(\d+)([a-zA-Z][a-zA-Z0-9-]*)\.(jpg|jpeg|png|webp)(?=$|[?#])""")
+
+/** Spotify album art: family `ab67616d` plus the 8-hex-digit size code. */
+private val SPOTIFY_ART_REGEX = Regex("""ab67616d[0-9a-fA-F]{8}""")
+
+/** A `500x500` size segment in the path, as Deezer and Tidal write it. */
+private val SEGMENT_SIZE_REGEX = Regex("""/(\d+)x(\d+)(?=[/.?#]|$)""")
+
+/** Whether this URL's host is [domain] or a subdomain of it. */
+private fun String.hostEndsWith(domain: String): Boolean {
+    val host = substringAfter("://", "")
+        .ifEmpty { substringAfter("//", "") }
+        .substringBefore('/')
+        .substringBefore(':')
+        .substringBefore('?')
+        .lowercase()
+    return host == domain || host.endsWith(".$domain")
 }
 
 private fun isGoogleImageHost(url: String): Boolean {
@@ -407,24 +487,44 @@ private val SIZE_HINT = Regex("""w\d+-h\d+""")
 private val PARAM_SIZE_HINT = Regex("""=s\d+""")
 
 /**
- * Artwork for a list row — 52dp at most, so about 140px on a 3x screen.
- * Rounded up, and one value for every row in the app rather than one per
- * row height, so they share a cache entry instead of each fetching its own.
+ * Artwork for a list row. The square sleeve is 52dp, but a music-video row
+ * draws 16:9 at about 92dp wide and the search hero row 72dp, so on a 3x
+ * screen the widest row asks for roughly 280px. The old 160px rung was
+ * upscaled there and read soft; 320 covers it with headroom. One value for
+ * every row in the app rather than one per row height, so they share a
+ * cache entry instead of each fetching its own, and the decode is still
+ * capped at the drawn size by the image loader, so the larger fetch costs
+ * bytes on the wire and disk, not bitmap memory.
  */
-const val ROW_ART_PX = 160
+const val ROW_ART_PX = 320
 
-/** Artwork for a shelf card: 166dp wide, so a little under 450px at 3x. */
+/**
+ * Artwork for an avatar or channel face: at most 72dp drawn, so about
+ * 216px on a 3x screen, and most are drawn at 28-52dp. The old behaviour
+ * handed the loader the advertised copy untouched, which for a Google
+ * account photo can be far larger than the circle it fills; 192 covers
+ * the common sizes sharply without a row-sized fetch for a face.
+ */
+const val AVATAR_ART_PX = 192
+
+/** Artwork for a shelf card: 150dp wide, so about 450px at 3x. */
 const val CARD_ART_PX = 480
 
-/** Artwork for a page header, drawn near enough full width. */
-const val HEADER_ART_PX = 720
+/**
+ * Artwork for a page header, drawn near enough full width: about 360dp, so
+ * roughly 1080px on a 3x screen. The old 720px rung was upscaled by half
+ * again there.
+ */
+const val HEADER_ART_PX = 1080
 
 /**
  * Artwork handed to the media session — the lock screen, the notification,
  * Android Auto. Generous because those surfaces draw it large and take one
- * copy: unlike a list row, nothing goes back for a better one later.
+ * copy: unlike a list row, nothing goes back for a better one later. 720
+ * rather than the player's 1200 because the system also hands this copy
+ * back as the queue row's thumbnail, and one rung serves both.
  */
-const val NOTIFICATION_ART_PX = 544
+const val NOTIFICATION_ART_PX = 720
 
 /**
  * Artwork for the full player — the sleeve and the full-bleed banner both, and
@@ -439,8 +539,39 @@ const val NOTIFICATION_ART_PX = 544
  */
 const val PLAYER_ART_PX = 1200
 
+/**
+ * Artwork for a poster or share card sleeve, drawn up to about 900px wide
+ * inside a 1080px-wide export. Below the player's 1200 on purpose: a poster
+ * holds up to five sleeves as software bitmaps at once, and five 1200px
+ * bitmaps are roughly 29MB before the export canvas itself — a real OOM
+ * risk on a low-memory phone with no large heap. Five at 960 are roughly
+ * 18MB and still cover the drawn sleeve without upscaling.
+ */
+const val POSTER_ART_PX = 960
+
 /** Memory-cache namespace shared by the player and same-resolution widgets. */
 const val PLAYER_ART_MEMORY_CACHE_KEY_EXTRA = "lilybloom_player_art_px"
+
+/**
+ * The smallest rung of the artwork ladder that still covers [drawnPx]
+ * drawn pixels, so a surface fetches the size it draws and no more.
+ *
+ * The rungs are the sizes surfaces already ask for, which is the point:
+ * landing on one means the copy is usually already in the disk cache
+ * from another surface, where a bespoke size would be a fetch of its
+ * own. Upscaling and sharpening are not this ladder's business: they
+ * belong to the poster, the lyric video and the ambient lock screen,
+ * which ask for their sharp copy explicitly. Everywhere else the exact
+ * rung is what keeps a weak connection and a weak phone fast.
+ */
+fun artworkRungFor(drawnPx: Int): Int = when {
+    drawnPx <= AVATAR_ART_PX -> AVATAR_ART_PX
+    drawnPx <= ROW_ART_PX -> ROW_ART_PX
+    drawnPx <= CARD_ART_PX -> CARD_ART_PX
+    drawnPx <= NOTIFICATION_ART_PX -> NOTIFICATION_ART_PX
+    drawnPx <= HEADER_ART_PX -> HEADER_ART_PX
+    else -> PLAYER_ART_PX
+}
 
 enum class BrowseType { ALBUM, ARTIST, PLAYLIST, OTHER }
 

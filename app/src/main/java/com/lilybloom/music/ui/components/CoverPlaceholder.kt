@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -32,10 +33,11 @@ fun CoverPlaceholder(
     /** The glyph's share of the tile. */
     iconFraction: Float = 0.36f,
 ) {
+    val brush = remember(base, tint) {
+        Brush.linearGradient(listOf(lerp(base, tint, 0.16f), base))
+    }
     Box(
-        modifier = modifier.background(
-            Brush.linearGradient(listOf(lerp(base, tint, 0.16f), base)),
-        ),
+        modifier = modifier.background(brush),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

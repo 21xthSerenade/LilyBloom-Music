@@ -36,8 +36,9 @@
  * - The expanded tab group's selection pill is a lifted glass lens in motion
  *   (see [GlassSelectionPill]): a tap inflates it past the bar, carries it to
  *   the tab on a spring, squashes it with its acceleration, and sheds the glass
- *   back into a flat fill on landing. Horizontal drags pick it up the same way,
- *   resist at the ends, tick across tab boundaries, and settle on release.
+ *   back into a flat fill on landing. Pressing anywhere lifts the bubble
+ *   under the finger and dragging carries it across the tabs by finger
+ *   position, ticking across boundaries and settling on release.
  */
 
 package com.lilybloom.music.ui.components.floatingtabbar
@@ -62,7 +63,8 @@ import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -804,7 +806,12 @@ private fun SharedTransitionScope.ExpandedTabs(
     // For the row's drag, which runs in one coroutine for the life of the row
     // and would otherwise keep the step from its first touch.
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
+    val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
+    val currentRowWidthPx by rememberUpdatedState(rowSize.width.toFloat())
     val currentIsRtl by rememberUpdatedState(isRtl)
+    // The tab the bubble rests over while held, for the glyphs' preview
+    // scale; the selection itself only moves on release or tap.
+    var previewTabIndex by remember { mutableIntStateOf(selectedTabIndex) }
 
     // The pill rests in its tab's cell and lifts to stand [PILL_GROW_HEIGHT]
     // taller than the whole bar, keeping the cell's proportions as it grows.
@@ -839,6 +846,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         }
         lastSelectedTabIndex = selectedTabIndex
         lastHapticTab = selectedTabIndex
+        previewTabIndex = selectedTabIndex
     }
 
     // Unclipped: the lifted pill stands past the bar's edges, so it is drawn
@@ -887,58 +895,94 @@ private fun SharedTransitionScope.ExpandedTabs(
                         .onSizeChanged { rowSize = it }
                         .layerBackdrop(tabRow)
                         .pointerInput(Unit) {
-                            var totalDrag = 0f
-                            var dragStartIndex = currentSelectedTabIndex
-                            var direction = 1f
-                            var step = 0f
-                            // Decided per drag, not once for the coroutine: on the
-                            // standalone tab there is no pill in this row to pick up,
-                            // but that is no reason to stop listening for good.
-                            var holding = false
-                            detectHorizontalDragGestures(
-                                onDragStart = {
-                                    step = currentTabStepPx
-                                    holding = currentSelectedTabIndex >= 0 && step > 0f
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    // In tab order, whichever way the row runs.
-                                    direction = if (currentIsRtl) -1f else 1f
-                                    totalDrag = 0f
-                                    dragStartIndex = currentSelectedTabIndex
-                                    pill.startDrag()
-                                },
-                                onDragCancel = {
-                                    if (holding) pill.release(currentSelectedTabIndex)
-                                    holding = false
-                                },
-                                onDragEnd = {
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    holding = false
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, tabs.lastIndex.toFloat())
-                                    val newIndex = absoluteIndexFloat.roundToInt()
-                                    pill.release(newIndex)
-                                    if (newIndex != currentSelectedTabIndex) {
-                                        tabs[newIndex].onClick()
+                            // Press, hold and drag by finger position: the
+                            // bubble lifts wherever the finger lands, not
+                            // only on the selected tab, follows it across
+                            // the row, and release settles on the tab
+                            // under it. Nothing is consumed until the
+                            // finger travels sideways, so taps still reach
+                            // the tab's click and a vertical pull cancels.
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val step = currentTabStepPx
+                                if (currentSelectedTabIndex < 0 || step <= 0f) {
+                                    return@awaitEachGesture
+                                }
+                                fun indexFloatFor(x: Float): Float {
+                                    val inRow = if (currentIsRtl) {
+                                        currentRowWidthPx - x
+                                    } else {
+                                        x
                                     }
-                                },
-                                onHorizontalDrag = { _, delta ->
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    totalDrag += delta * direction
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                    return ((inRow - currentTabWidthPx / 2f) / step)
                                         .coerceIn(0f, tabs.lastIndex.toFloat())
-                                    pill.dragTo(absoluteIndexFloat)
-
-                                    val approximateTab = absoluteIndexFloat.roundToInt()
-                                    if (approximateTab != lastHapticTab) {
-                                        haptics.play(Haptic.Tick)
-                                        lastHapticTab = approximateTab
+                                }
+                                pill.startDrag()
+                                pill.dragTo(indexFloatFor(down.position.x))
+                                previewTabIndex = indexFloatFor(down.position.x)
+                                    .roundToInt()
+                                lastHapticTab = previewTabIndex
+                                var dragging = false
+                                var cancelled = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes
+                                        .firstOrNull { it.id == down.id }
+                                        ?: event.changes.firstOrNull()
+                                    if (change == null) break
+                                    if (!change.pressed) {
+                                        val newIndex = indexFloatFor(change.position.x)
+                                            .roundToInt()
+                                        if (cancelled) {
+                                            pill.release(currentSelectedTabIndex)
+                                        } else {
+                                            pill.release(newIndex)
+                                            if (dragging) {
+                                                change.consume()
+                                                if (newIndex != currentSelectedTabIndex) {
+                                                    tabs[newIndex].onClick()
+                                                }
+                                            }
+                                        }
+                                        break
+                                    }
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (!dragging && !cancelled) {
+                                        if (kotlin.math.abs(dx) >
+                                            viewConfiguration.touchSlop &&
+                                            kotlin.math.abs(dx) >= kotlin.math.abs(dy)
+                                        ) {
+                                            dragging = true
+                                        } else if (kotlin.math.abs(dy) >
+                                            viewConfiguration.touchSlop &&
+                                            kotlin.math.abs(dy) > kotlin.math.abs(dx)
+                                        ) {
+                                            cancelled = true
+                                            pill.release(currentSelectedTabIndex)
+                                            previewTabIndex = currentSelectedTabIndex
+                                        }
+                                    }
+                                    if (dragging && !cancelled) {
+                                        change.consume()
+                                        val absoluteIndexFloat =
+                                            indexFloatFor(change.position.x)
+                                        pill.dragTo(absoluteIndexFloat)
+                                        val approximateTab =
+                                            absoluteIndexFloat.roundToInt()
+                                        previewTabIndex = approximateTab
+                                        if (approximateTab != lastHapticTab) {
+                                            haptics.play(Haptic.Tick)
+                                            lastHapticTab = approximateTab
+                                        }
                                     }
                                 }
-                            )
+                                previewTabIndex = currentSelectedTabIndex
+                            }
                         }
                 ) {
                     tabs.forEach { tab ->
-                        val isSelected = tab.key == selectedTabKey
+                        val isSelected = tabs.indexOf(tab) == previewTabIndex
                         val iconScale by animateFloatAsState(
                             targetValue = if (isSelected) 1.08f else 1f,
                             animationSpec = selectionSpec,

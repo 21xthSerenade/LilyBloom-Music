@@ -1,0 +1,485 @@
+package com.lilybloom.music.ui.player
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
+import com.lilybloom.music.data.lyrics.LyricWord
+import com.lilybloom.music.sharedui.resources.Res
+import com.lilybloom.music.sharedui.resources.lyric_motion_beat_shake
+import com.lilybloom.music.sharedui.resources.lyric_motion_blur
+import com.lilybloom.music.sharedui.resources.lyric_motion_bounce
+import com.lilybloom.music.sharedui.resources.lyric_motion_code_editor
+import com.lilybloom.music.sharedui.resources.lyric_motion_done
+import com.lilybloom.music.sharedui.resources.lyric_motion_flip
+import com.lilybloom.music.sharedui.resources.lyric_motion_float
+import com.lilybloom.music.sharedui.resources.lyric_motion_glitch
+import com.lilybloom.music.sharedui.resources.lyric_motion_karaoke_sweep
+import com.lilybloom.music.sharedui.resources.lyric_motion_particles
+import com.lilybloom.music.sharedui.resources.lyric_motion_preview_text
+import com.lilybloom.music.sharedui.resources.lyric_motion_rotate
+import com.lilybloom.music.sharedui.resources.lyric_motion_split_letters
+import com.lilybloom.music.sharedui.resources.lyric_motion_style
+import com.lilybloom.music.sharedui.resources.lyric_motion_style_subtitle
+import com.lilybloom.music.sharedui.resources.lyric_motion_typewriter
+import com.lilybloom.music.sharedui.resources.lyric_motion_underline
+import com.lilybloom.music.sharedui.resources.lyric_motion_wave
+import com.lilybloom.music.sharedui.resources.lyric_motion_word_color
+import com.lilybloom.music.sharedui.resources.lyric_motion_word_rise
+import com.lilybloom.music.sharedui.resources.lyric_motion_word_scale
+import com.lilybloom.music.sharedui.resources.lyric_motion_zoom
+import com.lilybloom.music.ui.haptics.Haptic
+import com.lilybloom.music.ui.haptics.rememberHaptics
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** The name each motion style is offered under, in the picker's order. */
+internal val LyricMotionStyle.labelRes: StringResource
+    get() = when (this) {
+        LyricMotionStyle.KaraokeSweep ->
+            Res.string.lyric_motion_karaoke_sweep
+        LyricMotionStyle.WordRise ->
+            Res.string.lyric_motion_word_rise
+        LyricMotionStyle.Wave ->
+            Res.string.lyric_motion_wave
+        LyricMotionStyle.Zoom ->
+            Res.string.lyric_motion_zoom
+        LyricMotionStyle.Blur ->
+            Res.string.lyric_motion_blur
+        LyricMotionStyle.Glitch ->
+            Res.string.lyric_motion_glitch
+        LyricMotionStyle.Bounce ->
+            Res.string.lyric_motion_bounce
+        LyricMotionStyle.Typewriter ->
+            Res.string.lyric_motion_typewriter
+        LyricMotionStyle.Flip ->
+            Res.string.lyric_motion_flip
+        LyricMotionStyle.Rotate ->
+            Res.string.lyric_motion_rotate
+        LyricMotionStyle.WordScale ->
+            Res.string.lyric_motion_word_scale
+        LyricMotionStyle.WordColor ->
+            Res.string.lyric_motion_word_color
+        LyricMotionStyle.Underline ->
+            Res.string.lyric_motion_underline
+        LyricMotionStyle.Float ->
+            Res.string.lyric_motion_float
+        LyricMotionStyle.Particles ->
+            Res.string.lyric_motion_particles
+        LyricMotionStyle.BeatShake ->
+            Res.string.lyric_motion_beat_shake
+        LyricMotionStyle.SplitLetters ->
+            Res.string.lyric_motion_split_letters
+        LyricMotionStyle.CodeEditor -> Res.string.lyric_motion_code_editor
+    }
+
+/**
+ * The motion style's disc, sized and lit like the translate disc beside
+ * it. It stands in the player beside the previewed words and in the
+ * fullscreen panel beside translate, and opens the live grid.
+ */
+@Composable
+internal fun LyricMotionStyleButton(
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val settings = PlayerSettings
+    val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
+    val haptics = rememberHaptics()
+    var open by remember { mutableStateOf(false) }
+    val active = selected != LyricMotionStyle.KaraokeSweep
+    val chrome = LocalPlayerChrome.current
+    val discAlpha by animateFloatAsState(
+        targetValue = if (active) 0.34f else 0.18f,
+        label = "lyricMotionDisc",
+    )
+    val description = stringResource(Res.string.lyric_motion_style)
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .additiveChrome(chrome)
+            .background(Color.White.copy(alpha = discAlpha))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptics.play(Haptic.Select)
+                open = true
+            }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Animation,
+            contentDescription = null,
+            tint = when {
+                !enabled -> chromeWhite(0.42f)
+                active -> Color.White.copy(
+                    alpha = if (chrome) CHROME_FULL_ALPHA else 1f,
+                )
+                else -> chromeWhite(0.78f)
+            },
+            modifier = Modifier.size(19.dp),
+        )
+    }
+    if (open) {
+        LyricMotionStylePickerDialog(
+            selected = selected,
+            onSelect = { settings.setLyricMotionStyle(it) },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/**
+ * The style grid: every style staging the same short line, live, on one
+ * shared looping clock, so the choice is made by watching the words move
+ * rather than by reading names. Selecting applies at once and the grid
+ * stays open for comparison; Done, the cross or a tap outside closes it.
+ *
+ * Public because the floating lyrics settings, in the app module, offer
+ * the same grid for the same shared choice.
+ */
+@Composable
+fun LyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val previewText = stringResource(Res.string.lyric_motion_preview_text)
+    val clock = rememberPreviewClock()
+    val previewLine = remember(previewText) { previewLine(previewText) }
+    val codeLine = remember { codePreviewLine() }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.lyric_motion_style),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(
+                                Res.string.lyric_motion_style_subtitle,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant
+                                    .copy(alpha = 0.65f),
+                            )
+                            .clickable(
+                                interactionSource = remember {
+                                    MutableInteractionSource()
+                                },
+                                indication = null,
+                                onClick = onDismiss,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(
+                                Res.string.lyric_motion_done,
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.heightIn(max = 520.dp),
+                ) {
+                    items(LyricMotionStyle.entries) { style ->
+                        MotionStyleCell(
+                            style = style,
+                            line = if (style == LyricMotionStyle.CodeEditor) {
+                                codeLine
+                            } else {
+                                previewLine
+                            },
+                            clock = clock,
+                            selected = style == selected,
+                            onSelect = {
+                                haptics.play(Haptic.Select)
+                                onSelect(style)
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.onSurface)
+                        .clickable(
+                            interactionSource = remember {
+                                MutableInteractionSource()
+                            },
+                            indication = null,
+                            onClick = onDismiss,
+                        )
+                        .padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.lyric_motion_done),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.surface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One style, staging the preview line live over a quiet stage. */
+@Composable
+private fun MotionStyleCell(
+    style: LyricMotionStyle,
+    line: LyricLine,
+    clock: MutableLongState,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+                shape = shape,
+            )
+            .clickable(role = Role.RadioButton, onClick = onSelect)
+            .padding(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(76.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (style == LyricMotionStyle.CodeEditor) {
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0D1117), Color(0xFF161B22)),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF23232B), Color(0xFF111114)),
+                        )
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (style == LyricMotionStyle.CodeEditor) {
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    for (dot in listOf(
+                        Color(0xFFFF5F57), Color(0xFFFEBC2E), Color(0xFF28C840),
+                    )) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(dot),
+                        )
+                    }
+                }
+            }
+            SweptLyricLine(
+                line = line,
+                clock = clock,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                dimAlpha = 0.45f,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                feather = true,
+                motionStyleOverride = style,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        top = if (style == LyricMotionStyle.CodeEditor) {
+                            12.dp
+                        } else {
+                            0.dp
+                        },
+                    ),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(style.labelRes),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The grid's one clock: a looping line position, advanced on frame
+ * times but written at most every other frame, so eighteen live cells
+ * cost one small clock and draw-phase slices, never eighteen animations.
+ */
+@Composable
+private fun rememberPreviewClock(): MutableLongState {
+    val clock = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        var startNanos = -1L
+        var lastWriteMs = -1L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (startNanos < 0L) startNanos = frameNanos
+                val elapsedMs = (frameNanos - startNanos) / 1_000_000L
+                if (elapsedMs - lastWriteMs >= 33L) {
+                    lastWriteMs = elapsedMs
+                    clock.longValue = elapsedMs % PREVIEW_PERIOD_MS
+                }
+            }
+        }
+    }
+    return clock
+}
+
+/** The preview line, its words spread over the first stretch of the loop. */
+private fun previewLine(text: String): LyricLine {
+    val pieces = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        .ifEmpty { listOf(text) }
+    val span = PREVIEW_SUNG_MS / pieces.size.coerceAtLeast(1)
+    return LyricLine(
+        timeMs = 0L,
+        text = pieces.joinToString(" "),
+        words = pieces.mapIndexed { index, piece ->
+            LyricWord(index * span, (index + 1) * span, piece)
+        },
+        sungUntilMs = PREVIEW_SUNG_MS,
+    )
+}
+
+/** The code cell's line: a breath of Rust, typed on the same clock. */
+private fun codePreviewLine(): LyricLine = LyricLine(
+    timeMs = 0L,
+    text = "fn bloom() { sing(); }",
+    words = listOf(
+        LyricWord(0L, 450L, "fn"),
+        LyricWord(450L, 1_250L, "bloom()"),
+        LyricWord(1_250L, 1_550L, "{"),
+        LyricWord(1_550L, 2_350L, "sing();"),
+        LyricWord(2_350L, PREVIEW_SUNG_MS, "}"),
+    ),
+    sungUntilMs = PREVIEW_SUNG_MS,
+)
+
+/** How long the preview line is sung for, within its loop. */
+private const val PREVIEW_SUNG_MS = 2_700L
+
+/** The whole loop: the line, then a rest before it types again. */
+private const val PREVIEW_PERIOD_MS = 3_600L

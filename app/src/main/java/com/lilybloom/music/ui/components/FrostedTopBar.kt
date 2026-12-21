@@ -75,6 +75,8 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.theme.stableStatusBarInsets
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -556,7 +558,7 @@ fun TopBarAccountButton(
         val photo = account?.thumbnailUrl
         if (photo != null) {
             AsyncImage(
-                model = photo,
+                model = photo.artworkAt(AVATAR_ART_PX),
                 contentDescription = stringResource(R.string.switch_account),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

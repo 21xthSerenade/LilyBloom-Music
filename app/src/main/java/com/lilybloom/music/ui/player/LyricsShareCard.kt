@@ -71,7 +71,7 @@ internal suspend fun renderLyricsShareCard(
     showLogo: Boolean = true,
     /** No backdrop: the card alone, to lay over a video of one. */
     transparent: Boolean = false,
-): Bitmap = lyricsCardPainter(context, card, story, showLogo, transparent).render(null)
+): Bitmap = lyricsCardPainter(context, card, story, showLogo, transparent).render(null, null)
 
 /**
  * The card laid out once, ready to be drawn at any moment of the song.
@@ -292,9 +292,9 @@ private fun layoutStory(
 internal class LyricsCardPainter internal constructor(
     private val layout: CardLayout,
     private val lines: List<LyricsShareLine>,
-) {
-    val width: Int get() = layout.width
-    val height: Int get() = layout.height
+) : ShareFramePainter {
+    override val width: Int get() = layout.width
+    override val height: Int get() = layout.height
 
     private val basePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val scratch = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
@@ -331,7 +331,7 @@ internal class LyricsCardPainter internal constructor(
     }
 
     /** The card at [positionMs] (track time; null for the still card), into [into] when given. */
-    fun render(positionMs: Long?, into: Bitmap? = null): Bitmap {
+    override fun render(positionMs: Long?, into: Bitmap?): Bitmap {
         val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.TRANSPARENT)
         val canvas = if (cachedCanvasTarget === bitmap) {

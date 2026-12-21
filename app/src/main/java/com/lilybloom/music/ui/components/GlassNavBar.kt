@@ -514,17 +514,57 @@ private fun GlassNowPlaying(
             }
         }
         if (isInline) {
-            // Collapsed 3-slot row: artwork and titles only, no transport
-            // buttons, exactly the default folded shape.
+            // Collapsed 3-slot row: the selected tab, this pill and Search.
+            // Inside the pill, artwork and titles plus play/pause, so a
+            // folded bar can still pause without opening the player; the
+            // skip buttons stay with the expanded form. The button is the
+            // inline glyph slot the transport already sizes for this
+            // density, inside the row's existing height, so the folded row
+            // is no taller and the tab bar under it is never covered. Its
+            // own click is consumed here, ahead of the pill's tap to expand.
+            // The end padding matches the start padding, so the glyph sits
+            // the same distance from the pill's right edge as the artwork
+            // does from its left instead of crowding the edge; the title
+            // gives up those few dp, which its fade already absorbs.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             ) {
                 artwork()
                 Spacer(Modifier.width(8.dp))
                 titles(Modifier.weight(1f))
+                Spacer(Modifier.width(2.dp))
+                if (isLoading) {
+                    Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            color = contentColor,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                            playPauseMotion.onTap()
+                            onPlayPause()
+                        },
+                        modifier = Modifier.size(glyphSlot),
+                    ) {
+                        PlayerPlayPauseGlyph(
+                            motion = playPauseMotion,
+                            play = Icons.Rounded.PlayArrow,
+                            pause = Icons.Rounded.Pause,
+                            playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                            pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                            contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                            tint = contentColor,
+                            modifier = Modifier.size(glyphSize),
+                        )
+                    }
+                }
             }
         } else {
             // Expanded: two separate pills with a gap the background shows

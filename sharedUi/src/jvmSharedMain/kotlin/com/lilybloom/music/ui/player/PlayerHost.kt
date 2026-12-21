@@ -1,13 +1,23 @@
 package com.lilybloom.music.ui.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AudioQuality
@@ -34,6 +44,14 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface PlayerHost {
     val settings: PlayerSettingsSource
+
+    /**
+     * The global lyric font the listener chose, or null where the
+     * player's own typography stands. Re-read as it changes, so a font
+     * picked in Settings or a studio is the font the next line is set in.
+     */
+    @Composable
+    fun rememberLyricsFontFamily(): FontFamily? = null
 
     /** Optional in-process feed; platforms without AutoMix leave it absent. */
     val autoMixVisualState: StateFlow<AutoMixVisualState?>? get() = null
@@ -183,6 +201,37 @@ interface PlayerHost {
     fun rememberPlayerFrost(): PlayerFrost? = null
 
     /**
+     * The app's base liquid-glass material for a floating player surface —
+     * the transport dock's bubbles and centre pill and the top-right action
+     * pill. Supplied by the platform because the material itself is the
+     * app's own (on the phone, `Modifier.lightweightLiquidGlass`, the same
+     * base the poster and lyric-video studios' pill bars wear, reading the
+     * Appearance liquid-glass switch): glass on, a translucent tint with a
+     * bright rim; off, [fallbackColor] flat. The player draws no glass of
+     * its own. Where the platform has no such material, the flat fallback
+     * with the base material's hairline edge.
+     */
+    @Composable
+    fun Modifier.liquidGlassSurface(
+        shape: CornerBasedShape,
+        fallbackColor: Color,
+        glassAlpha: Float,
+    ): Modifier {
+        val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        return clip(shape)
+            .background(fallbackColor, shape)
+            .border(
+                width = 0.5.dp,
+                color = if (light) {
+                    Color.Black.copy(alpha = 0.10f)
+                } else {
+                    Color.White.copy(alpha = 0.10f)
+                },
+                shape = shape,
+            )
+    }
+
+    /**
      * Whether lines can be put on a share card here. False hides the pick mode
      * altogether rather than offering a mode with nowhere to put its result.
      */
@@ -309,6 +358,15 @@ interface PlayerSettingsSource {
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
+
+    /**
+     * How the sung line moves, one choice shared by the player, the
+     * fullscreen panel, the floating lyrics and the lyric video. The
+     * shipped karaoke sweep where the platform keeps no such setting;
+     * picking a style still answers for the session there.
+     */
+    val lyricMotionStyle: StateFlow<LyricMotionStyle>
+        get() = defaultLyricMotionStyle
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
@@ -318,6 +376,12 @@ interface PlayerSettingsSource {
     val prioritizeSpotifyCanvas: StateFlow<Boolean>
     val reduceAnimation: StateFlow<Boolean>
     val reduceDynamicBlur: StateFlow<Boolean>
+    /**
+     * The Appearance liquid-glass switch, as the player's floating action
+     * pill reads it. Off where the platform has no such setting, which
+     * leaves the pill on its plain surface.
+     */
+    val liquidGlass: StateFlow<Boolean> get() = defaultLiquidGlassOff
     /** Turns [LocalPlayerChrome] off: glyphs and text over the artwork in plain white. */
     val disableBlendEffects: StateFlow<Boolean>
     val showNerdStats: StateFlow<Boolean>
@@ -362,6 +426,9 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun setLyricMotionStyle(value: LyricMotionStyle) {
+        defaultLyricMotionStyle.value = value
+    }
     fun setKaraokeEnabled(on: Boolean)
     fun setKaraokeLevel(stem: KaraokeStem, value: Float)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
@@ -373,6 +440,11 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
+
+private val defaultLiquidGlassOff: StateFlow<Boolean> = MutableStateFlow(false)
+
+private val defaultLyricMotionStyle =
+    MutableStateFlow(LyricMotionStyle.KaraokeSweep)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 

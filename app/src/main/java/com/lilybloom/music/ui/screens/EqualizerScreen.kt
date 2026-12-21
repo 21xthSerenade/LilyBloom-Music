@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,12 +46,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -64,7 +69,10 @@ import com.lilybloom.music.playback.EqualizerPreset
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 /**
@@ -82,6 +90,12 @@ import kotlin.math.roundToInt
  * Both drive the same filters — see [EqLayout] — so the tab is a way of
  * describing a curve rather than a different piece of audio machinery, and
  * switching between them glides rather than clicks.
+ *
+ * **Tone** is the odd one out: tempo and pitch sliders over sample-rate and
+ * balance knobs, no curve at all. It rides on the players' playback
+ * parameters instead of the filters — see `toneFactors` — and takes the same
+ * one-tab-at-a-time rule, so choosing it flattens the curve rather than
+ * stacking a tempo change under one the listener cannot see from there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,6 +113,9 @@ fun EqualizerScreen(
     val toneY by AppSettings.equalizerToneY.collectAsStateWithLifecycle()
     val focused by AppSettings.equalizerFocused.collectAsStateWithLifecycle()
     val balance by AppSettings.equalizerBalance.collectAsStateWithLifecycle()
+    val tempoPercent by AppSettings.equalizerTempoPercent.collectAsStateWithLifecycle()
+    val pitchPercent by AppSettings.equalizerPitchPercent.collectAsStateWithLifecycle()
+    val sampleRatePercent by AppSettings.equalizerSampleRatePercent.collectAsStateWithLifecycle()
     val bands by AppSettings.equalizerBands.collectAsStateWithLifecycle()
     val preset by AppSettings.equalizerPreset.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
@@ -218,17 +235,82 @@ fun EqualizerScreen(
                         }
                     }
                 }
+
+                EqualizerMode.TONE -> {
+                    // Tempo and pitch as sliders up top, sample rate and
+                    // balance as knobs under them. The balance knob is the
+                    // same trim the other tabs show as a slider below, so
+                    // that group stands down while this tab is up rather
+                    // than showing one control twice.
+                    SettingsGroup(
+                        header = stringResource(R.string.equalizer_tone),
+                        footer = stringResource(R.string.equalizer_tone_footer),
+                    ) {
+                        PercentSliderRow(
+                            label = stringResource(R.string.equalizer_tempo),
+                            percent = tempoPercent,
+                            enabled = enabled,
+                            onChange = { AppSettings.setEqualizerTempoPercent(it) },
+                        )
+                        RowDivider()
+                        PercentSliderRow(
+                            label = stringResource(R.string.equalizer_pitch),
+                            percent = pitchPercent,
+                            enabled = enabled,
+                            onChange = { AppSettings.setEqualizerPitchPercent(it) },
+                        )
+                        RowDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ROW_INSET, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            KnobControl(
+                                label = stringResource(R.string.pipeline_sample_rate),
+                                valueText = signedPercent(sampleRatePercent),
+                                fraction = (sampleRatePercent + EqLayout.TONE_PERCENT_RANGE) /
+                                    (EqLayout.TONE_PERCENT_RANGE * 2f),
+                                enabled = enabled,
+                                onFractionChange = { fraction ->
+                                    AppSettings.setEqualizerSampleRatePercent(
+                                        percentAt(fraction),
+                                    )
+                                },
+                            )
+                            KnobControl(
+                                label = stringResource(R.string.equalizer_balance),
+                                valueText = signedPercent((balance * 100f).roundToInt()),
+                                fraction = (balance + 1f) / 2f,
+                                enabled = enabled,
+                                onFractionChange = { fraction ->
+                                    AppSettings.setEqualizerBalance(fraction * 2f - 1f)
+                                },
+                            )
+                        }
+                        RowDivider()
+                        DestructiveRow(
+                            label = stringResource(R.string.equalizer_tone_reset),
+                            enabled = enabled,
+                        ) {
+                            haptics.play(Haptic.Select)
+                            AppSettings.resetEqualizerToneControls()
+                        }
+                    }
+                }
             }
 
-            SettingsGroup(
-                header = stringResource(R.string.equalizer_balance),
-                footer = stringResource(R.string.equalizer_balance_footer),
-            ) {
-                BalanceControl(
-                    balance = balance,
-                    onChange = { AppSettings.setEqualizerBalance(it) },
-                    enabled = enabled,
-                )
+            if (mode != EqualizerMode.TONE) {
+                SettingsGroup(
+                    header = stringResource(R.string.equalizer_balance),
+                    footer = stringResource(R.string.equalizer_balance_footer),
+                ) {
+                    BalanceControl(
+                        balance = balance,
+                        onChange = { AppSettings.setEqualizerBalance(it) },
+                        enabled = enabled,
+                    )
+                }
             }
 
             // A stream that never gets decoded to linear PCM — a passthrough or
@@ -531,7 +613,7 @@ private fun BandSliders(
                     color = if (abs(value) < 0.05f) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onBackground
                     },
                     maxLines = 1,
                 )
@@ -564,8 +646,8 @@ private fun BandFader(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
     val range = EqLayout.MANUAL_RANGE_DB
     // See [TonePad]: the gesture block outlives the composition that made it.
     // [onChange] too, and that one matters most: the caller's lambda closes
@@ -648,6 +730,7 @@ private fun BandFader(
             center = Offset(centreX, knobY + 1.5f),
         )
         drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+        drawCircle(color = trackColor, radius = inset, center = Offset(centreX, knobY), style = Stroke(width = 1.dp.toPx()))
     }
 }
 
@@ -684,6 +767,269 @@ private fun formatFrequency(hz: Float): String = when {
     else -> String.format(Locale.getDefault(), "%.1fk", hz / 1_000f)
 }
 
+// ---- Tone ------------------------------------------------------------------
+
+/** "+10%", "0%", "-10%": the sign is the direction, so zero wears none. */
+private fun signedPercent(percent: Int): String = when {
+    percent > 0 -> "+$percent%"
+    percent < 0 -> "$percent%"
+    else -> "0%"
+}
+
+/** A knob's 0..1 travel as a whole percent around centre. */
+private fun percentAt(fraction: Float): Int =
+    ((fraction.coerceIn(0f, 1f) * 2f - 1f) * EqLayout.TONE_PERCENT_RANGE).roundToInt()
+
+/**
+ * One of the Tone tab's percent sliders: label and reading over a centre-out
+ * track, in whole percent with a detent at 0 for the same reason [snapGain]
+ * has one — centre is where this spends its life and the one value a drag
+ * cannot land on by aim alone.
+ */
+@Composable
+private fun PercentSliderRow(
+    label: String,
+    percent: Int,
+    enabled: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val trackColor = MaterialTheme.colorScheme.outline
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
+    val range = EqLayout.TONE_PERCENT_RANGE
+    // See [TonePad]: the gesture block outlives the composition that made it.
+    val latest by rememberUpdatedState(percent)
+    val currentOnChange by rememberUpdatedState(onChange)
+
+    Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = signedPercent(percent),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (percent == 0) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onBackground
+                },
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(KNOB_RADIUS * 2 + 8.dp)
+                .semantics { contentDescription = "$label ${signedPercent(percent)}" }
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        var last = latest
+                        fun report(offset: Offset) {
+                            val inset = KNOB_RADIUS.toPx()
+                            val usable = (size.width - inset * 2).coerceAtLeast(1f)
+                            val fraction = ((offset.x - inset) / usable).coerceIn(0f, 1f)
+                            val raw = (fraction * 2f - 1f) * range
+                            val snapped = if (abs(raw) < PERCENT_DETENT) 0 else raw.roundToInt()
+                            if (snapped != last) {
+                                if (snapped == 0 || snapped % 10 == 0) haptics.play(Haptic.Tick)
+                                last = snapped
+                                currentOnChange(snapped)
+                            }
+                        }
+                        report(down.position)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            if (change.positionChanged()) {
+                                change.consume()
+                                report(change.position)
+                            }
+                        }
+                    }
+                },
+        ) {
+            val inset = KNOB_RADIUS.toPx()
+            val usable = size.width - inset * 2
+            val centreY = size.height / 2
+            val centreX = inset + usable / 2
+            val trackHeight = TRACK_WIDTH.toPx()
+            val knobX = inset + usable * (percent + range) / (range * 2f)
+
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(inset, centreY - trackHeight / 2),
+                size = Size(usable, trackHeight),
+                cornerRadius = CornerRadius(trackHeight / 2),
+            )
+            if (percent != 0) {
+                drawRoundRect(
+                    color = fillColor,
+                    topLeft = Offset(minOf(centreX, knobX), centreY - trackHeight / 2),
+                    size = Size(abs(centreX - knobX), trackHeight),
+                    cornerRadius = CornerRadius(trackHeight / 2),
+                )
+            }
+            // The zero tick, over the track so it survives a full-scale fill.
+            drawLine(
+                color = trackColor.copy(alpha = 0.9f),
+                start = Offset(centreX, centreY - trackHeight),
+                end = Offset(centreX, centreY + trackHeight),
+                strokeWidth = 1.dp.toPx(),
+            )
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.18f),
+                radius = inset + 1.5f,
+                center = Offset(knobX, centreY + 1.5f),
+            )
+            drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
+        }
+    }
+}
+
+/**
+ * A rotary knob for the Tone tab's lower pair, turned by dragging vertically
+ * — the gesture every software knob has settled on, because a finger
+ * following the arc covers the reading it is trying to set. The arc runs
+ * centre-out like the sliders above it: top is 0, and the fill says how far
+ * and which way from there. Same solid puck material as the pad and faders;
+ * the glass, when Appearance asks for it, is the card behind it.
+ */
+@Composable
+private fun KnobControl(
+    label: String,
+    valueText: String,
+    fraction: Float,
+    enabled: Boolean,
+    onFractionChange: (Float) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val trackColor = MaterialTheme.colorScheme.outline
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
+    val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
+    // See [TonePad]: the gesture block outlives the composition that made it.
+    val latest by rememberUpdatedState(fraction)
+    val currentOnChange by rememberUpdatedState(onFractionChange)
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(KNOB_DIAMETER)
+                .semantics { contentDescription = "$label $valueText" }
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        val startFraction = latest
+                        var last = startFraction
+                        fun report(offset: Offset) {
+                            val travel = KNOB_TRAVEL.toPx().coerceAtLeast(1f)
+                            val raw = (startFraction + (down.position.y - offset.y) / travel)
+                                .coerceIn(0f, 1f)
+                            val snapped = if (abs(raw - 0.5f) < KNOB_DETENT) 0.5f else raw
+                            if (abs(snapped - last) > 0.001f) {
+                                if (snapped == 0.5f && last != 0.5f) haptics.play(Haptic.Tick)
+                                last = snapped
+                                currentOnChange(snapped)
+                            }
+                        }
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            if (change.positionChanged()) {
+                                change.consume()
+                                report(change.position)
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.size(KNOB_DIAMETER)) {
+                val centre = Offset(size.width / 2, size.height / 2)
+                val arcRadius = size.minDimension / 2 - TRACK_WIDTH.toPx()
+                val arcTopLeft = Offset(centre.x - arcRadius, centre.y - arcRadius)
+                val arcSize = Size(arcRadius * 2, arcRadius * 2)
+                val angle = KNOB_START_ANGLE + KNOB_SWEEP_ANGLE * fraction.coerceIn(0f, 1f)
+
+                drawArc(
+                    color = trackColor,
+                    startAngle = KNOB_START_ANGLE,
+                    sweepAngle = KNOB_SWEEP_ANGLE,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = TRACK_WIDTH.toPx(), cap = StrokeCap.Round),
+                )
+                if (abs(fraction - 0.5f) > 0.001f) {
+                    drawArc(
+                        color = fillColor,
+                        startAngle = KNOB_CENTRE_ANGLE,
+                        sweepAngle = angle - KNOB_CENTRE_ANGLE,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = TRACK_WIDTH.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+                val knobRadius = arcRadius - 10.dp.toPx()
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.18f),
+                    radius = knobRadius + 1.5f,
+                    center = centre.copy(y = centre.y + 1.5f),
+                )
+                drawCircle(color = knobColor, radius = knobRadius, center = centre)
+                drawCircle(
+                    color = rimColor.copy(alpha = 0.35f),
+                    radius = knobRadius,
+                    center = centre,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                val radians = angle * PI / 180.0
+                val dotDistance = knobRadius - 9.dp.toPx()
+                drawCircle(
+                    color = fillColor,
+                    radius = 3.5.dp.toPx(),
+                    center = Offset(
+                        centre.x + (cos(radians) * dotDistance).toFloat(),
+                        centre.y + (sin(radians) * dotDistance).toFloat(),
+                    ),
+                )
+            }
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 // ---- Balance ---------------------------------------------------------------
 
 /**
@@ -699,8 +1045,8 @@ private fun BalanceControl(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val fillColor = MaterialTheme.colorScheme.onSurface
+    val knobColor = Color.White
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
@@ -791,6 +1137,7 @@ private fun BalanceControl(
                 center = Offset(knobX, centreY + 1.5f),
             )
             drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }
@@ -836,6 +1183,7 @@ private fun EqualizerMode.localizedLabel(): String = stringResource(
     when (this) {
         EqualizerMode.DYNAMIC -> R.string.equalizer_dynamic
         EqualizerMode.MANUAL -> R.string.equalizer_manual
+        EqualizerMode.TONE -> R.string.equalizer_tone
     },
 )
 
@@ -875,3 +1223,21 @@ private const val ZERO_DETENT_DB = 0.6f
 
 /** Same, for the balance trim's own centre. */
 private const val BALANCE_DETENT = 0.04f
+
+/** Same, for a Tone slider's centre, in percent. */
+private const val PERCENT_DETENT = 1.5f
+
+/** Same, for a Tone knob's centre, as a share of its travel. */
+private const val KNOB_DETENT = 0.015f
+
+private val KNOB_DIAMETER = 96.dp
+
+/** Vertical drag that turns a knob end to end. */
+private val KNOB_TRAVEL = 180.dp
+
+/** Knob arc: 135° is bottom-left, sweeping 270° clockwise to bottom-right. */
+private const val KNOB_START_ANGLE = 135f
+private const val KNOB_SWEEP_ANGLE = 270f
+
+/** Top of the arc, where a centred knob points. */
+private const val KNOB_CENTRE_ANGLE = 270f

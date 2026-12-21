@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.lilybloom.music.ui.haptics.HapticsSettings
 import com.lilybloom.music.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,7 +87,10 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.lilybloom.music.data.model.CARD_ART_PX
+import com.lilybloom.music.data.model.HEADER_ART_PX
 import com.lilybloom.music.data.model.HomeChip
 import com.lilybloom.music.data.model.HomeLayout
 import com.lilybloom.music.data.model.HomeSectionPref
@@ -199,6 +203,8 @@ fun HomeScreen(
      * feed, which is YouTube's category page rather than the listener's Home.
      */
     homeLayout: HomeLayout = HomeLayout.Default,
+    /** The listening streak card at the very head of Home, built by the app. */
+    streak: @Composable () -> Unit = {},
 ) {
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
@@ -240,6 +246,9 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
+            }
+            if (!chipFeed) {
+                item(key = "streak") { streak() }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -375,7 +384,9 @@ private fun HomeChipRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        items(chips) { chip ->
+        // Keyed by identity, not position: a refreshed chip row used to
+        // hand each recycled slot the next chip's remembered state.
+        itemsIndexed(chips, key = { index, chip -> "${chip.title}#$index" }) { _, chip ->
             HomeChipItem(
                 title = chip.title,
                 selected = chip == selected,
@@ -413,6 +424,26 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 private val ChipShape = RoundedCornerShape(999.dp)
+
+/**
+ * The feed's card shapes and constant scrims, built once. Allocated in
+ * composition they were new objects on every recomposition of every
+ * card — and a fresh brush is a fresh shader for the card to draw with.
+ */
+private val ShelfCardShape = RoundedCornerShape(24.dp)
+private val CompactRowArtShape = RoundedCornerShape(18.dp)
+private val ChartsArtShape = RoundedCornerShape(12.dp)
+private val HeroShape = RoundedCornerShape(32.dp)
+
+private val HeroScrimBrush = Brush.verticalGradient(
+    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+)
+
+private val PyramidScrimBrush = Brush.verticalGradient(
+    0.55f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.72f),
+)
+
 private val CHIP_SPACING = 8.dp
 /** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
 private const val CHIP_FILL_ALPHA = 0.1f
@@ -627,7 +658,10 @@ private fun RecentShelf(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
+                itemsIndexed(
+                    shelf.items.chunked(RECENT_TRACKS_PER_COLUMN),
+                    key = { index, column -> "${column.firstOrNull()?.let { it.videoId ?: it.browseId ?: it.title }}#$index" },
+                ) { _, column ->
                     Column(Modifier.width(columnWidth)) {
                         column.forEach { item ->
                             RecentTrackRow(
@@ -723,8 +757,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(18.dp))
-                    .thumbnailBorder(RoundedCornerShape(18.dp))
+                    .clip(CompactRowArtShape)
+                    .thumbnailBorder(CompactRowArtShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -755,27 +789,35 @@ fun CompactTrackRow(
 /** Featured hero card at the head of Home, from the lead shelf's first item. */
 @Composable
 private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
+    // Drawn near full width, so it takes the header rung: the row copy
+    // it used to fetch was upscaled threefold here and read soft beside
+    // every card below it. The row copy still stands in as the
+    // placeholder while the header copy loads, when a shelf already
+    // cached it, so the hero is never an empty box on a weak network.
+    val heroContext = LocalPlatformContext.current
+    val heroArt = remember(item.thumbnailUrl) {
+        ImageRequest.Builder(heroContext)
+            .data(item.thumbnailUrl.artworkAt(HEADER_ART_PX))
+            .placeholderMemoryCacheKey(item.thumbnailUrl.artworkAt(ROW_ART_PX))
+            .build()
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
             .aspectRatio(4f / 3f)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(HeroShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+            model = heroArt,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
         )
         Box(
-            Modifier.matchParentSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
-                ),
-            ),
+            Modifier.matchParentSize().background(HeroScrimBrush),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
             Text(
@@ -783,7 +825,7 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.Black,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(ChipShape)
                     .background(Color.White)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -908,7 +950,7 @@ internal fun SectionHeader(
         Box(
             Modifier
                 .size(width = 4.dp, height = 22.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .clip(ChipShape)
                 .background(MaterialTheme.colorScheme.onBackground),
         )
         Spacer(Modifier.width(10.dp))
@@ -1184,7 +1226,13 @@ internal fun Shelf(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
+            // Identity plus position: the same release can sit twice in
+            // one shelf, and a key must still be unique, but a refreshed
+            // shelf no longer recycles a card's state onto a stranger.
+            itemsIndexed(
+                shelf.items,
+                key = { index, item -> "${item.videoId ?: item.browseId ?: item.title}#$index" },
+            ) { _, item ->
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         item = item,
@@ -1234,14 +1282,17 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(24.dp))
-                .thumbnailBorder(RoundedCornerShape(24.dp))
+                .clip(ShelfCardShape)
+                .thumbnailBorder(ShelfCardShape)
                 .background(placeholderColor),
         ) {
             AsyncImage(
-                // Video stills are not resizable googleusercontent art; the
-                // largest the row listed is already about card size.
-                model = item.thumbnailUrl,
+                // Through the artwork ladder: a video still's listed copy
+                // is the 480px hqdefault, drawn here near full width, and
+                // upscaling it is what made these cards read soft beside
+                // the sharp song covers. Card size asks for the large
+                // rendition, with the usual fallback where none exists.
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -1294,7 +1345,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(ShelfCardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1346,7 +1397,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(24.dp)),
+            .clip(ShelfCardShape),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1388,7 +1439,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp)),
+                        .clip(ShelfCardShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1430,8 +1481,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .thumbnailBorder(RoundedCornerShape(24.dp))
+                        .clip(ShelfCardShape)
+                        .thumbnailBorder(ShelfCardShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
@@ -1631,8 +1682,8 @@ internal fun PyramidCarousel(
                                 translationX = o * pullPx
                                 translationY = minOf(d, 2.5f) * dropPx
                             }
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                            .clip(ShelfCardShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), ShelfCardShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item) },
@@ -1658,12 +1709,7 @@ internal fun PyramidCarousel(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.55f to Color.Transparent,
-                                        1f to Color.Black.copy(alpha = 0.72f),
-                                    ),
-                                ),
+                                .background(PyramidScrimBrush),
                         )
                         if (isCurrentItem(item) && isPlaying) {
                             SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1772,8 +1818,8 @@ private fun ChartsList(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .thumbnailBorder(RoundedCornerShape(12.dp))
+                            .clip(ChartsArtShape)
+                            .thumbnailBorder(ChartsArtShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                     if (isCurrentItem(item) && isPlaying) {

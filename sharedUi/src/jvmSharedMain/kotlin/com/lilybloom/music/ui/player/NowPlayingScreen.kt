@@ -260,7 +260,7 @@ private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
 private val BANNER_FOOT_DROP = 26.dp
 
 /** How far Best Part hangs below the artwork's foot instead of on it. */
-private val BEST_PART_DROP = 62.dp
+private val BEST_PART_DROP = 54.dp
 
 /** Extra breathing room below the header for the sleeve and lyrics. */
 private val SLEEVE_DROP = 8.dp
@@ -1183,11 +1183,6 @@ fun NowPlayingScreen(
     // Spotify's phone presentation starts with the full control deck over its
     // video. It leaves on a Canvas tap, or after the optional idle timeout.
     var spotifyCanvasControlsOpen by remember(canvas?.url) { mutableStateOf(true) }
-    // Captured while the deck is fully laid out. SlidingPlayerDeck collapses
-    // that deck's measured height, which makes the weighted region grow;
-    // retaining both measurements keeps the credits' destination stationary.
-    var spotifyCanvasDeckHeight by remember(canvas?.url) { mutableStateOf(0.dp) }
-    var spotifyCanvasExpandedTopHeight by remember(canvas?.url) { mutableStateOf(0.dp) }
     // How much of the still artwork the clip is covering, reported by the clip
     // itself. Read from a draw scope rather than in composition: it moves every
     // frame of the fade, and the still art it governs is an AsyncImage whose
@@ -2062,7 +2057,9 @@ fun NowPlayingScreen(
         // and the sleeve needs that room more than the caption does. A
         // tablet's landscape has room for both.
         if (!(sideways && !fullscreenInPlace)) {
-            Spacer(Modifier.height(18.dp))
+            // Tighter than it was: the transport dock above this row needs
+            // the height more than the caption's gap does.
+            Spacer(Modifier.height(12.dp))
             Box(
                 modifier = Modifier.fillMaxWidth().height(20.dp),
                 contentAlignment = Alignment.TopCenter,
@@ -2443,6 +2440,8 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+                            wavy = true,
+                            isPlaying = isPlaying,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2726,7 +2725,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
-                                    wavy = false,
+                                    wavy = true,
                                     isPlaying = isPlaying,
                                 ) {
                                     PlaybackQualityLabel(
@@ -3476,11 +3475,6 @@ fun NowPlayingScreen(
                             .fillMaxWidth()
                             .padding(top = ART_BOX_TOP_PAD, bottom = 18.dp),
                     ) {
-                        if (spotifyCanvasPresentation && playerDeckSettledOpen &&
-                            maxHeight != spotifyCanvasExpandedTopHeight
-                        ) {
-                            SideEffect { spotifyCanvasExpandedTopHeight = maxHeight }
-                        }
                         // The height this box would have if the controls at the foot of
                         // the screen were at their natural size. They aren't: they are
                         // holding [controlSpread] of extra gap, which came out of here,
@@ -3598,7 +3592,7 @@ fun NowPlayingScreen(
                         // [slack] grows by roughly that whole band and the
                         // spread ran to its cap: the deck below grew taller,
                         // and previous / progress / next lifted up against the
-                        // artist and play-pause row, which stayed locked.
+                        // artist row, which stayed locked.
                         // Recomputing the slack as if the preview were reserved
                         // (the same reference [refTitleTop] below locks the
                         // credits to) keeps the deck's height, and so the
@@ -3655,7 +3649,7 @@ fun NowPlayingScreen(
                         val groupTop = (
                             maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
                             ).coerceAtLeast(0.dp) / 2
-                        // No lyrics preview: the title/artist/play-pause row is
+                        // No lyrics preview: the title/artist row is
                         // locked to the exact top it has WITH the lyrics preview
                         // (recomputed from the with-lyrics sleeve size), and the
                         // enlarged artwork is centred in the space above that
@@ -3693,7 +3687,7 @@ fun NowPlayingScreen(
                         // never drifts while the spread steps between its
                         // lyrics and no-lyrics targets after a song switch.
                         // Settled positions are unchanged; only the drift
-                        // of title/artist/play-pause disappears.
+                        // of the title/artist row disappears.
                         val refTitleTop = run {
                             val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
                             val refWant = minOf(
@@ -3736,9 +3730,19 @@ fun NowPlayingScreen(
                         // player and has to be centred in it; collapsed, it belongs
                         // hard against the left edge with the credits beside it.
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
+                        // Spotify Canvas is a sandbox of its own: the clip owns
+                        // the whole screen, so the credits do not follow the
+                        // sleeve geometry that stranded them mid-screen over
+                        // the video. They anchor to the foot of this box
+                        // instead: just above the progress deck while it is
+                        // up, and travelling down with the box as the deck
+                        // stands down after the idle timeout, until the title
+                        // and artist are the only chrome left,
+                        // hard against the bottom edge over a clear Canvas.
+                        // Every other picture keeps the locked regular layout.
                         fun regularTitleTop(): Dp = lerp(
-                            if (spotifyCanvasPresentation) {
-                                groupTop + fullArt + ART_TITLE_GAP + lyricsPreviewBlock
+                            if (spotifyCanvasFullscreen) {
+                                (maxHeight - HEADER_HEIGHT).coerceAtLeast(0.dp)
                             } else {
                                 refTitleTop
                             },
@@ -3746,26 +3750,7 @@ fun NowPlayingScreen(
                         )
                         fun lyricsPreviewTop(): Dp =
                             lerp(groupTop + fullArt + ART_TITLE_GAP + LYRICS_DROP, 0.dp, p())
-                        // Once Spotify's control deck has left, keep the only remaining
-                        // player chrome against the bottom edge instead of stranding it
-                        // where the artwork's title normally sits near mid-screen.
-                        val spotifyTitleRange = if (spotifyCanvasPresentation) {
-                            val expandedTopHeight = spotifyCanvasExpandedTopHeight
-                                .takeIf { it > 0.dp }
-                                ?: maxHeight
-                            val collapsedTitleTop = (
-                                expandedTopHeight + spotifyCanvasDeckHeight - HEADER_HEIGHT
-                            ).coerceAtLeast(0.dp)
-                            collapsedTitleTop
-                        } else {
-                            null
-                        }
-                        fun currentTitleTop(): Dp = spotifyTitleRange?.let { collapsedTitleTop ->
-                            // Read in the placement lambda below. This invalidates only
-                            // placement, not composition or measurement, and keeps the
-                            // credits on the deck's exact reveal frame.
-                            lerp(collapsedTitleTop, regularTitleTop(), playerDeckReveal.value)
-                        } ?: regularTitleTop()
+                        fun currentTitleTop(): Dp = regularTitleTop()
                         // Collapsed, the thumbnail is a music video's own shape at
                         // the header's height, as every list shows one — see
                         // [trackArtSize] — and the credits start past it.
@@ -4476,10 +4461,11 @@ fun NowPlayingScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             // Best Part stays on the sleeve's bottom centre; the measured
-                            // stream stats moved over the progress bar. They
-                            // fade away with Spotify's lower control deck rather than
-                            // following the compact credits to the bottom edge.
-                            WhileShown({ !collapsePastHalf }) {
+                            // stream stats moved over the progress bar. Over a
+                            // full-screen Spotify Canvas it leaves the sleeve
+                            // entirely and sits left, just above the title —
+                            // see the Canvas placement after the title row.
+                            WhileShown({ !collapsePastHalf && !spotifyCanvasFullscreen }) {
                                 SleeveNerdStats(
                                     song = song,
                                     modifier = Modifier
@@ -4718,17 +4704,41 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.width(10.dp))
-                            // Play/pause at the far right of the title/artist row.
-                            // Star and ⋯ moved to the top-right corner (below,
-                            // over the sleeve); previous/next flank the progress
-                            // bar at the foot.
-                            PlayerPlayPauseButton(
-                                isPlaying = isPlaying,
-                                isLoading = isLoading || audioVersionSwitching,
-                                onPlayPause = onPlayPause,
-                                animationsActive = !lyricPicker.picking,
-                            )
+                            // No transport in the title row: shuffle, previous,
+                            // play/pause, next and repeat all live in the
+                            // plain transport row over the progress bar, and the
+                            // credits take the row's whole width. Star and ⋯
+                            // sit in their pill at the top-right corner
+                            // (below, over the sleeve).
+                        }
+
+                        // Canvas sandbox: Best Part at the left, directly
+                        // above the title, never centred over the video and
+                        // never stacked on the credits. It fades with the
+                        // rest of the chrome when the deck stands down, and
+                        // stops taking taps while invisible so the tap that
+                        // reopens the controls reaches the Canvas instead.
+                        if (spotifyCanvasFullscreen) {
+                            WhileShown({ !collapsePastHalf }) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(bottom = HEADER_HEIGHT + 6.dp)
+                                        .graphicsLayer {
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) *
+                                                spotifyChromeAlpha
+                                        },
+                                ) {
+                                    BestPartPill(
+                                        song = song,
+                                        position = position,
+                                        hazeState = playerHaze,
+                                        onSeek = onSeek,
+                                        overlayOpen = { overlayOpen.value },
+                                        enabled = spotifyCanvasControlsOpen,
+                                    )
+                                }
+                            }
                         }
 
                         // [lyricsOpen] asked first: a close has already hidden the
@@ -4926,7 +4936,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // ---- Bottom: previous, progress, next, then toggles ----
+                    // ---- Bottom: transport, progress, then toggles ----
                     // One block, measured at its natural height and pinned to the foot
                     // of the player. Whatever is left over above it is the artwork's,
                     // which is what keeps this row of controls in the same place on
@@ -4950,14 +4960,6 @@ fun NowPlayingScreen(
                     ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.onSizeChanged { size ->
-                            if (spotifyCanvasPresentation) {
-                                val measuredHeight = with(density) { size.height.toDp() }
-                                if (measuredHeight != spotifyCanvasDeckHeight) {
-                                    spotifyCanvasDeckHeight = measuredHeight
-                                }
-                            }
-                        },
                     ) {
                     Column(
                         modifier = Modifier
@@ -4992,83 +4994,111 @@ fun NowPlayingScreen(
                             )
                         }
                     }
-                    // Previous, the progress bar, next — at the foot of
-                    // the player, where the volume bar used to be. No volume
-                    // bar in any layout now; the level is hardware keys, the
-                    // system panel and the output sheet. Play/pause is up in
-                    // the title row. The title sits a small gap above this
-                    // row: the weighted box's bottom padding, plus half the
-                    // tall-screen spread.
+                    // The transport first, under the title: shuffle,
+                    // previous, play/pause, next and repeat as plain
+                    // glyphs, then the stream stats pinned over the
+                    // progress bar, then the bottom toolbar. The same
+                    // rows and spacers as the old progress-first order,
+                    // rearranged, so the deck keeps its height and the
+                    // sleeve and lyrics preview above it keep their
+                    // places on every screen. No volume bar in any
+                    // layout; the level is hardware keys, the system
+                    // panel and the output sheet. The title sits a small
+                    // gap above this row: the weighted box's bottom
+                    // padding, plus half the tall-screen spread.
                     Spacer(Modifier.height(2.dp + controlSpread / 2))
-                    // The stream stats, centred over the progress bar.
-                    StreamStatsLine(song)
-                    val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
-                    ProgressTransportRow(
+                    // The same state and callbacks the queue's playback
+                    // pills drive, so the transport and the queue never
+                    // disagree about the mode.
+                    TransportDock(
+                        isPlaying = isPlaying,
+                        isLoading = isLoading || audioVersionSwitching,
                         previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
                         nextEnabled = !controlsLocked && hasNext,
+                        shuffleEnabled = shuffleEnabled,
+                        repeatMode = repeatMode,
                         onPrevious = onPrevious,
+                        onPlayPause = onPlayPause,
                         onNext = onNext,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
                         animationsActive = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || queueControlsOpen) &&
                             (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    // The stream stats, centred over the progress bar and
+                    // pinned to it: the format line sits directly above
+                    // the bar, under the transport, rather than beside
+                    // the title.
+                    StreamStatsLine(song)
+                    val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
+                    PlayerScrubber(
+                        shown = shown,
+                        durationMs = durationMs,
+                        loading = versionSwitching,
+                        mixing = mixing && !scrub.scrubbing,
+                        // Hidden while scrubbing: the planner is still
+                        // describing where the transition *would* be, and a
+                        // marker under a finger moving the playhead invites
+                        // reading it as a drag target.
+                        transitionWindow = transitionWindow
+                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                            ?.let { it.start..it.end },
+                        onScrub = onScrub,
+                        onScrubFinished = onScrubFinished,
+                        wavy = true,
+                        isPlaying = isPlaying,
                     ) {
-                        PlayerScrubber(
-                            shown = shown,
-                            durationMs = durationMs,
-                            loading = versionSwitching,
-                            mixing = mixing && !scrub.scrubbing,
-                            // Hidden while scrubbing: the planner is still
-                            // describing where the transition *would* be, and a
-                            // marker under a finger moving the playhead invites
-                            // reading it as a drag target.
-                            transitionWindow = transitionWindow
-                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                ?.let { it.start..it.end },
-                            onScrub = onScrub,
-                            onScrubFinished = onScrubFinished,
-                            wavy = false,
-                            isPlaying = isPlaying,
-                        ) {
-                            PlaybackQualityLabel(
-                                song = song,
-                                isLoading = isLoading,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = 8.dp),
-                            )
-                        }
+                        PlaybackQualityLabel(
+                            song = song,
+                            isLoading = isLoading,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 8.dp),
+                        )
                     }
                     Spacer(Modifier.height(10.dp + controlSpread / 2))
 
                     playerActions()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
                     }
                     }
                     }
                     }
                     }
                 }
-                // Star + ⋯, top-right, on the caption line above the sleeve.
+                // Star + ⋯, top-right, on the caption line above the sleeve,
+                // held in one floating pill.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .zIndex(2f)
                             // On the "Playing from" caption's line, clear
-                            // of the artwork: 34dp discs starting at the
-                            // status bar's foot end above the sleeve,
-                            // which starts a top strip plus pad lower.
+                            // of the artwork: the pill's buttons are the
+                            // same 34dp targets the discs were, starting
+                            // at the status bar's foot above the sleeve,
+                            // which starts a top strip plus pad lower. The
+                            // pill's own inset lifts it 4dp so its centre
+                            // stays on the discs' old centre, and its right
+                            // edge keeps the discs' old edge.
                             .padding(
                                 top = statusBarTop,
                                 end = PLAYER_GUTTER - 8.dp,
                             )
+                            .offset(y = (-4).dp)
                             .graphicsLayer { alpha = spotifyChromeAlpha },
                     ) {
                         // Star and ⋯ in the top-right corner, on the caption line. Guests get no
                             // star, since there's no account to record it
                             // against — except on a local file or a finished
                             // download, whose star is the device's own Liked
-                            // playlist and needs no account.
+                            // playlist and needs no account. The pill is
+                            // their shared ground now, so neither wears its
+                            // own disc — except the lit star, whose filled
+                            // glyph keeps its highlight inside the pill.
+                            PlayerActionPill { pillInk ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (signedIn || song.localUri != null) {
                                     val liked = likeStatus == LikeStatus.LIKE
@@ -5080,8 +5110,9 @@ fun NowPlayingScreen(
                                         onClick = onToggleLike,
                                         active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                                        showDisc = true,
+                                        showDisc = liked,
                                         iconSize = 22.dp,
+                                        tint = pillInk,
                                         modifier = Modifier.size(34.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
@@ -5125,10 +5156,19 @@ fun NowPlayingScreen(
                                     } else {
                                         Haptic.Tap
                                     },
+                                    onLongClick = if (!showRevertCue &&
+                                        !lyricsShareGlyphVisible
+                                    ) {
+                                        onOpenMenu
+                                    } else {
+                                        null
+                                    },
                                     modifier = Modifier.size(34.dp).menuAnchor(),
-                                    showDisc = true,
+                                    showDisc = false,
                                     iconSize = 22.dp,
+                                    tint = pillInk,
                                 )
+                            }
                             }
                     }
 

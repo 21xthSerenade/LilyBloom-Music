@@ -169,6 +169,7 @@
     <string name="search">Rechercher</string>
     <string name="search_empty">Recherchez des millions de chansons sur YouTube Music.</string>
     <string name="search_hint">Artistes, chansons, paroles et plus</string>
+    <string name="identify_song">Identifier un titre</string>
     <string name="selected">Sélectionné</string>
     <string name="share">Partager</string>
     <string name="shelf_artists_on_the_rise">Artistes émergents</string>
@@ -331,4 +332,26 @@
     <string name="search_playlists">Playlists</string>
     <string name="search_more">Plus</string>
     <string name="auto_quality">Automatique</string>
+    <string name="lyric_motion_style">Style de mouvement des paroles</string>
+    <string name="lyric_motion_style_subtitle">La façon dont la ligne chantée bouge, partout où les paroles s’affichent.</string>
+    <string name="lyric_motion_done">Terminé</string>
+    <string name="lyric_motion_preview_text">Votre son en fleurs</string>
+    <string name="lyric_motion_karaoke_sweep">Par défaut · Balayage karaoké</string>
+    <string name="lyric_motion_word_rise">Mots qui montent</string>
+    <string name="lyric_motion_wave">Vague</string>
+    <string name="lyric_motion_zoom">Zoom</string>
+    <string name="lyric_motion_blur">Flou</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Rebond</string>
+    <string name="lyric_motion_typewriter">Machine à écrire</string>
+    <string name="lyric_motion_flip">Retournement</string>
+    <string name="lyric_motion_rotate">Rotation</string>
+    <string name="lyric_motion_word_scale">Échelle des mots</string>
+    <string name="lyric_motion_word_color">Couleurs des mots</string>
+    <string name="lyric_motion_underline">Soulignement</string>
+    <string name="lyric_motion_float">Flottement</string>
+    <string name="lyric_motion_particles">Particules</string>
+    <string name="lyric_motion_beat_shake">Secousse au rythme</string>
+    <string name="lyric_motion_split_letters">Lettres séparées</string>
+    <string name="lyric_motion_code_editor">Éditeur de code</string>
 </resources>

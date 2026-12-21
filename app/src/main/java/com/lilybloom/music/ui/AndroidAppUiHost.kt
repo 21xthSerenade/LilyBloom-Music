@@ -1,8 +1,11 @@
 package com.lilybloom.music.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.lilybloom.music.data.AppleCatalogue
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.canvas.AppleArtistArtRepository
@@ -17,11 +20,27 @@ object AndroidAppUiHost : AppUiHost {
     override val pinnedPlaylists = AppSettings.pinnedPlaylists
     override val librarySort = AppSettings.librarySort
 
-    @Composable
-    override fun downloadedIds(): Set<String> {
-        val saved by Downloads.saved.collectAsStateWithLifecycle()
-        return saved.keys
+    /**
+     * The downloaded ids as one snapshot state, bridged from
+     * [Downloads.saved] by a single process-lifetime collector.
+     *
+     * This is asked by every track row on screen. Collecting the flow in
+     * each row meant a lifecycle-bound collector per visible row,
+     * started and stopped again as rows recycled through a scroll, to
+     * answer a question whose answer changes only when a download is
+     * recorded or removed. Rows now read the one state; a change still
+     * recomposes the badges, which is the part that has to happen.
+     */
+    private val downloadedIdState = mutableStateOf<Set<String>>(emptySet())
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            Downloads.saved.collect { downloadedIdState.value = it.keys }
+        }
     }
+
+    @Composable
+    override fun downloadedIds(): Set<String> = downloadedIdState.value
 
     override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {
         if (!AppSettings.animatedCanvas.value || album.isBlank() || artist.isBlank()) return null

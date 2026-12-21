@@ -180,10 +180,42 @@ fun SongActionsMenu(
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
     /**
+     * Opens the equaliser screen. Null hides the row — only the player's
+     * menu passes one, so the equaliser is one tap from the track it is
+     * shaping instead of buried in Settings.
+     */
+    onOpenEqualizer: (() -> Unit)? = null,
+    /**
+     * Opens the song poster editor seeded with this song. Null hides the
+     * row; the player's menu passes one.
+     */
+    onOpenPoster: (() -> Unit)? = null,
+    /**
+     * Opens the lyric video studio for the playing track, beside the poster
+     * row. Null hides the row; the player's menu passes one.
+     */
+    onOpenLyricVideo: (() -> Unit)? = null,
+    /**
      * Opens the Automix mix popup on the next transition. Null hides the row —
      * the player passes one only while Automix is on.
      */
     onAutomixOverview: (() -> Unit)? = null,
+    /**
+     * The ambient lock-screen player's switch, as a tile in the top
+     * quick-actions row beside Like and Share. Null hides it; only
+     * the player's menu passes one, and the menu stays up after a
+     * tap so the tile shows its new state in place.
+     */
+    ambientEnabled: Boolean? = null,
+    onToggleAmbient: (() -> Unit)? = null,
+    /**
+     * The floating lyrics switch, as a tile in the same top
+     * quick-actions row. Null hides it; only the player's menu passes
+     * one, and the menu stays up after a tap so the tile shows its new
+     * state in place, exactly as the ambient tile does.
+     */
+    floatingEnabled: Boolean? = null,
+    onToggleFloating: (() -> Unit)? = null,
     /**
      * True while a lookup for this track's album/artist ids is still in
      * flight, so it isn't yet known whether "Open album" and "Open artist"
@@ -219,8 +251,11 @@ fun SongActionsMenu(
         val shareAction = onShare?.takeIf { !isOffline }
 
         // Leads with the actions it is opened for most, as tiles: the rating
-        // — kept up after a tap, so the new state shows in place — and Share.
-        if (canRate || shareAction != null) {
+        // — kept up after a tap, so the new state shows in place — Share,
+        // and, from the player, the ambient lock-screen switch.
+        if (canRate || shareAction != null || onToggleAmbient != null ||
+            onToggleFloating != null
+        ) {
             if (startsGroup()) IosMenuSeparator()
             IosMenuQuickActions {
                 if (canRate) {
@@ -243,6 +278,22 @@ fun SongActionsMenu(
                 }
                 shareAction?.let {
                     IosMenuQuickAction(icon = SfIcons.Share, label = stringResource(R.string.share), onClick = it)
+                }
+                onToggleAmbient?.let {
+                    IosMenuQuickAction(
+                        icon = SfIcons.Lock,
+                        label = stringResource(R.string.ambient_menu),
+                        tint = if (ambientEnabled == true) palette.accent else null,
+                        onClick = it,
+                    )
+                }
+                onToggleFloating?.let {
+                    IosMenuQuickAction(
+                        icon = SfIcons.Translate,
+                        label = stringResource(R.string.floating_menu),
+                        tint = if (floatingEnabled == true) palette.accent else null,
+                        onClick = it,
+                    )
                 }
             }
         }
@@ -400,7 +451,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {
+        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null || onOpenEqualizer != null || onOpenPoster != null || onOpenLyricVideo != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -427,6 +478,30 @@ fun SongActionsMenu(
                 ActionRow(
                     icon = SfIcons.Sliders,
                     label = stringResource(R.string.lyrics_offset),
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onOpenEqualizer?.let {
+                ActionRow(
+                    icon = SfIcons.Tune,
+                    label = stringResource(R.string.equalizer),
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onOpenPoster?.let {
+                ActionRow(
+                    icon = SfIcons.Appearance,
+                    label = stringResource(R.string.poster_title),
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onOpenLyricVideo?.let {
+                ActionRow(
+                    icon = SfIcons.Video,
+                    label = stringResource(R.string.lyric_video_title),
                     accent = palette.accent,
                     onClick = it,
                 )

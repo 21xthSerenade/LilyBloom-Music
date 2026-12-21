@@ -71,9 +71,33 @@ object SpotifyLibrary {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
 
-    /** Every playlist in the library, however many pages it takes. */
-    suspend fun playlists(): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
+    /**
+     * The last playlist list read, and when. The Library tab now draws the
+     * playlists inline and the Spotify page draws them again, and tabs are
+     * recomposed on every visit — without this, each visit would re-page the
+     * whole library and flash a spinner over playlists already known.
+     * Keyed by the bearer it was read with, so a different account signing
+     * in never sees the previous account's list.
+     */
+    @Volatile
+    private var playlistCache: Triple<Int, Long, List<SpotifyPlaylist>>? = null
+
+    private const val PLAYLIST_CACHE_MS = 5 * 60 * 1000L
+
+    /**
+     * Every playlist in the library, however many pages it takes. Served
+     * from [playlistCache] while it is fresh; [force] (a pull to refresh)
+     * always re-reads.
+     */
+    suspend fun playlists(force: Boolean = false): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
         val headers = authHeaders()
+        val key = headers["Authorization"].hashCode()
+        val cached = playlistCache
+        if (!force && cached != null && cached.first == key &&
+            System.currentTimeMillis() - cached.second < PLAYLIST_CACHE_MS
+        ) {
+            return@withContext cached.third
+        }
         val collected = mutableListOf<SpotifyPlaylist>()
         var offset = 0
         while (true) {
@@ -84,7 +108,10 @@ object SpotifyLibrary {
         }
         // Liked Songs is not a playlist to Spotify's library query, so it is
         // always offered first rather than depending on it turning up there.
-        listOf(SpotifyPlaylist(id = LIKED_ID, name = "Liked Songs", owner = null, imageUrl = LIKED_COVER)) + collected
+        val playlists =
+            listOf(SpotifyPlaylist(id = LIKED_ID, name = "Liked Songs", owner = null, imageUrl = LIKED_COVER)) + collected
+        playlistCache = Triple(key, System.currentTimeMillis(), playlists)
+        playlists
     }
 
     /**
@@ -203,7 +230,7 @@ object SpotifyLibrary {
             .post(body.toString().toRequestBody(mediaType))
             .apply { headers.forEach { (name, value) -> header(name, value) } }
             .build()
-        val text = Http.client.newCall(request).execute().use { response ->
+        val text = Http.spotifyClient.newCall(request).execute().use { response ->
             val payload = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw IllegalStateException("Spotify $operation failed (${response.code})")

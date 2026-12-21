@@ -133,7 +133,10 @@ object JioSaavnService {
         HttpClient(OkHttp) {
             // Share the app's client (and therefore its proxy selector) rather
             // than opening a second, unproxied connection pool.
-            engine { preconfigured = Http.transportClient }
+            engine {
+                preconfigured = Http.transportClient
+                config { dispatcher(Http.isolatedDispatcher("jiosaavn")) }
+            }
             install(ContentNegotiation) { json(json) }
             install(HttpTimeout) {
                 requestTimeoutMillis = 6_000

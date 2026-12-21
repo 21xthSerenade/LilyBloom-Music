@@ -65,7 +65,7 @@ import com.lilybloom.music.ui.player.PlayerSettings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -465,13 +465,7 @@ private fun TopPickCard(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.45f to Color.Transparent,
-                                0.72f to Color.Black.copy(alpha = 0.45f),
-                                1f to Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
+                        .background(PhotoFootBrush),
                 )
                 eyebrowColor = PhotoEyebrow
                 branded = false
@@ -497,6 +491,20 @@ private fun TopPickCard(
 
 @Composable
 private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier) {
+    // Copied styles are new objects on every recomposition, and a new
+    // style re-measures its text; held against the typography they only
+    // change when the type itself does.
+    val typography = MaterialTheme.typography
+    val eyebrowStyle = remember(typography) {
+        typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp)
+    }
+    val titleStyle = remember(typography) {
+        typography.titleMedium.copy(
+            fontSize = 17.sp,
+            lineHeight = 21.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -504,18 +512,14 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
     ) {
         Text(
             text = text.eyebrow,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
+            style = eyebrowStyle,
             color = eyebrowColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = text.title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
+            style = titleStyle,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -523,7 +527,7 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
         if (text.subtitle.isNotBlank()) {
             Text(
                 text = text.subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                style = eyebrowStyle,
                 color = Color.White.copy(alpha = 0.86f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -534,6 +538,23 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 
 /** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
 private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+
+/** Constant card gradients, built once rather than per card recomposition. */
+private val PhotoFootBrush = Brush.verticalGradient(
+    0.45f to Color.Transparent,
+    0.72f to Color.Black.copy(alpha = 0.45f),
+    1f to Color.Black.copy(alpha = 0.82f),
+)
+
+private val ReleaseToneBrush = Brush.verticalGradient(
+    0.6f to Color.Black.copy(alpha = 0.08f),
+    1f to Color.Black.copy(alpha = 0.38f),
+)
+
+private val ReleaseFadeMaskBrush = Brush.verticalGradient(
+    0.78f to Color.Black,
+    1f to Color.Transparent,
+)
 
 /** How far a pressed card tips toward the finger, at its very edge. */
 private const val MAX_TILT_Y_DEGREES = 5f
@@ -594,77 +615,91 @@ private const val SHINE_SWEEP_MS = 950
  */
 @Composable
 private fun LaminatedGlass(shine: State<Float>, modifier: Modifier = Modifier) {
-    Box(modifier.drawBehind { drawLaminatedGlass(shine.value) })
+    // The still brushes are cached per card size; only the travelling
+    // shine builds its own, and only while it sweeps. Drawn plain, all
+    // five gradients — and their shaders — were remade on every draw,
+    // which during a scroll is every frame the page is re-recorded for
+    // the glass bars, for every card in view.
+    Box(
+        modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            // The still reflection: light lying diagonally across the
+            // laminate, brightest at the top-left corner and gone by
+            // the caption.
+            val reflection = Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.10f),
+                0.35f to Color.White.copy(alpha = 0.03f),
+                0.6f to Color.Transparent,
+                start = Offset.Zero,
+                end = Offset(w, h),
+            )
+            // A whisper of the foil's iridescence, crossing the other way.
+            val iridescence = Brush.linearGradient(
+                0f to Color(0xFF7DE8FF).copy(alpha = 0.045f),
+                0.5f to Color.Transparent,
+                1f to Color(0xFFFF9DE2).copy(alpha = 0.04f),
+                start = Offset(w, 0f),
+                end = Offset(0f, h),
+            )
+            onDrawBehind {
+                drawRect(reflection)
+                drawRect(iridescence)
+                // The shine: one soft diagonal band travelling left to
+                // right, with a brighter core, like light sliding over
+                // a sleeved card.
+                val progress = shine.value
+                if (progress < 1f) {
+                    val center = -0.55f * w + progress * 2.1f * w
+                    drawRect(
+                        Brush.linearGradient(
+                            0f to Color.Transparent,
+                            0.38f to Color.White.copy(alpha = 0.05f),
+                            0.5f to Color.White.copy(alpha = 0.16f),
+                            0.56f to Color.White.copy(alpha = 0.07f),
+                            0.72f to Color.Transparent,
+                            start = Offset(center - 0.5f * w, h),
+                            end = Offset(center + 0.5f * w, 0f),
+                        ),
+                    )
+                }
+                // The frame: a bright outer edge where the laminate is
+                // cut, and a quieter inner line where the sleeve's
+                // window begins.
+                drawRoundRect(
+                    brush = LaminateOuterFrameBrush,
+                    topLeft = Offset(0.75.dp.toPx(), 0.75.dp.toPx()),
+                    size = Size(w - 1.5.dp.toPx(), h - 1.5.dp.toPx()),
+                    cornerRadius = CornerRadius(11.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                drawRoundRect(
+                    brush = LaminateInnerFrameBrush,
+                    topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
+                    size = Size(w - 12.dp.toPx(), h - 12.dp.toPx()),
+                    cornerRadius = CornerRadius(7.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        },
+    )
 }
 
-private fun DrawScope.drawLaminatedGlass(progress: Float) {
-    val w = size.width
-    val h = size.height
-    // The still reflection: light lying diagonally across the laminate,
-    // brightest at the top-left corner and gone by the caption.
-    drawRect(
-        Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.10f),
-            0.35f to Color.White.copy(alpha = 0.03f),
-            0.6f to Color.Transparent,
-            start = Offset.Zero,
-            end = Offset(w, h),
-        ),
-    )
-    // A whisper of the foil's iridescence, crossing the other way.
-    drawRect(
-        Brush.linearGradient(
-            0f to Color(0xFF7DE8FF).copy(alpha = 0.045f),
-            0.5f to Color.Transparent,
-            1f to Color(0xFFFF9DE2).copy(alpha = 0.04f),
-            start = Offset(w, 0f),
-            end = Offset(0f, h),
-        ),
-    )
-    // The shine: one soft diagonal band travelling left to right, with a
-    // brighter core, like light sliding over a sleeved card.
-    if (progress < 1f) {
-        val center = -0.55f * w + progress * 2.1f * w
-        drawRect(
-            Brush.linearGradient(
-                0f to Color.Transparent,
-                0.38f to Color.White.copy(alpha = 0.05f),
-                0.5f to Color.White.copy(alpha = 0.16f),
-                0.56f to Color.White.copy(alpha = 0.07f),
-                0.72f to Color.Transparent,
-                start = Offset(center - 0.5f * w, h),
-                end = Offset(center + 0.5f * w, 0f),
-            ),
-        )
-    }
-    // The frame: a bright outer edge where the laminate is cut, and a
-    // quieter inner line where the sleeve's window begins.
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.42f),
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.22f),
-            ),
-        ),
-        topLeft = Offset(0.75.dp.toPx(), 0.75.dp.toPx()),
-        size = Size(w - 1.5.dp.toPx(), h - 1.5.dp.toPx()),
-        cornerRadius = CornerRadius(11.dp.toPx()),
-        style = Stroke(width = 1.5.dp.toPx()),
-    )
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.26f),
-                Color.White.copy(alpha = 0.05f),
-            ),
-        ),
-        topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
-        size = Size(w - 12.dp.toPx(), h - 12.dp.toPx()),
-        cornerRadius = CornerRadius(7.dp.toPx()),
-        style = Stroke(width = 1.dp.toPx()),
-    )
-}
+/** The laminate frame's two edge gradients; constant, so built once. */
+private val LaminateOuterFrameBrush = Brush.verticalGradient(
+    listOf(
+        Color.White.copy(alpha = 0.42f),
+        Color.White.copy(alpha = 0.14f),
+        Color.White.copy(alpha = 0.22f),
+    ),
+)
+
+private val LaminateInnerFrameBrush = Brush.verticalGradient(
+    listOf(
+        Color.White.copy(alpha = 0.26f),
+        Color.White.copy(alpha = 0.05f),
+    ),
+)
 
 /**
  * A release's card, as Apple Music draws one: the cover whole, as a square at
@@ -700,12 +735,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
         Box(
             Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.6f to Color.Black.copy(alpha = 0.08f),
-                        1f to Color.Black.copy(alpha = 0.38f),
-                    ),
-                ),
+                .background(ReleaseToneBrush),
         )
         AsyncImage(
             model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
@@ -725,7 +755,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
                 .drawWithContent {
                     drawContent()
                     drawRect(
-                        Brush.verticalGradient(0.78f to Color.Black, 1f to Color.Transparent),
+                        ReleaseFadeMaskBrush,
                         blendMode = BlendMode.DstIn,
                     )
                 },

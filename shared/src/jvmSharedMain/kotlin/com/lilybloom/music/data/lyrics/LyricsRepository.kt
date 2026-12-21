@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentHashMap
  *    only place a track exists.
  *  - [LrcLib], [KuGou] — line-synced only, but between them
  *    almost always up, and [KuGou] carries a lot that the others don't.
+ *  - [NetEase] — line-synced, behind [LrcLib] and ahead of [Genius], for the
+ *    Japanese, Korean and Chinese catalogue the others miss.
  *
  * Every enabled source is asked *at the same time*, but their answers are
  * taken in [order]: the loop awaits them one at a time in that sequence, so a
@@ -108,6 +110,28 @@ object LyricsRepository {
             .distinct()
             .filter { it in sources && !it.hidden }
 
+        // One cache for every surface: the island prefetches the queue
+        // neighbours while a track plays, and the player, lock screen and
+        // lyric video then land on that same answer in the same frame as
+        // the artwork instead of starting their own race at the skip.
+        // Keyed by the exact ask (track, enabled sources in order,
+        // syllable preference) so a source the listener switched off is
+        // never served back from memory. Hits only: a miss may be a
+        // stated-duration mismatch on a prefetch and must not block the
+        // real fetch when the track arrives.
+        val cacheKey = if (videoId.isEmpty()) {
+            null
+        } else {
+            "$videoId|${sequence.joinToString(",") { it.name }}|$prioritizeSyllableSync"
+        }
+        if (cacheKey != null) {
+            results[cacheKey]?.let { cached ->
+                onSourceStarted?.invoke(cached.source)
+                onSourceResult?.invoke(cached.source, cached)
+                return@coroutineScope cached
+            }
+        }
+
         // Every source but [SimpMusicLyrics] is asked for a name, and
         // YouTube's is not the name anyone catalogued. Cleaned once, here,
         // rather than by whichever source thought to do it for itself.
@@ -133,17 +157,25 @@ object LyricsRepository {
             source to async(Dispatchers.IO, start = startMode) {
                 onSourceStarted?.invoke(source)
                 try {
-                    val found = fetch(
-                        source,
-                        videoId,
-                        searchTitle,
-                        searchArtist,
-                        durationMs,
-                        album,
-                        recording,
-                        hit,
-                        documents::get,
-                    )?.let { result(source, it) }
+                    // A source is several calls deep in places (search, then
+                    // the document), and each call already has its own short
+                    // deadline — but stacked they could still hold the panel
+                    // empty long after the fallbacks behind it answered. Cap
+                    // the whole attempt: a mirror that has not produced words
+                    // by then is treated as a miss, not waited out.
+                    val found = withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                        fetch(
+                            source,
+                            videoId,
+                            searchTitle,
+                            searchArtist,
+                            durationMs,
+                            album,
+                            recording,
+                            hit,
+                            documents::get,
+                        )
+                    }?.let { result(source, it) }
                     onSourceResult?.invoke(source, found)
                     found
                 } catch (cancelled: CancellationException) {
@@ -157,7 +189,13 @@ object LyricsRepository {
         }
 
         try {
-            pick(racing.map { (source, job) -> source to suspend { job.await() } }, prioritizeSyllableSync)
+            pick(
+                racing.map { (source, job) -> source to suspend { job.await() } },
+                prioritizeSyllableSync,
+                durationMs,
+            ).also { picked ->
+                if (cacheKey != null && picked != null) results[cacheKey] = picked
+            }
         } finally {
             // Whoever lost the race is no longer worth waiting on, and
             // coroutineScope will not return while they are still running.
@@ -173,28 +211,91 @@ object LyricsRepository {
      *
      * Plain and line-synced are kept apart: a plain result that happened to
      * arrive first must not shadow a line-synced one further down the order.
+     * A timed result whose stamps cannot fit [durationMs] is kept apart too,
+     * behind every answer that does fit — see [fitsTrack].
      */
     internal suspend fun pick(
         racing: List<Pair<LyricsSource, suspend () -> Result?>>,
         prioritizeSyllableSync: Boolean,
+        durationMs: Long = 0L,
     ): Result? {
         var lineSynced: Result? = null
+        // Timed answers whose stamps cannot belong to the track being played
+        // — a cover, a different edit, another recording entirely. Kept only
+        // as a last resort: taken at face value they are the lyrics that run
+        // ahead of the singing or trail behind it, and a source further down
+        // the order with stamps that fit the track is the better answer.
+        // They still beat plain text: the words are usually the right song's,
+        // and the player's timing offset can pull them into place.
+        var wordSyncedImplausible: Result? = null
+        var lineSyncedImplausible: Result? = null
         var plain: Result? = null
         for ((source, await) in racing) {
-            // If we already found a line-synced or better result, skip Genius completely
+            // Plain text is only worth fetching when nothing timed that fits
+            // the track has answered; an implausible timed answer does not
+            // count, so Genius still gets asked behind one.
             if ((lineSynced ?: plain) != null && source == LyricsSource.GENIUS) continue
 
             val found = runCatching { await() }.getOrNull() ?: continue
-            if (found.lines.any { it.isWordSynced }) return found
-            if (found.lines.any { it.timeMs > 0 }) {
-                if (!prioritizeSyllableSync) return found
-                if (lineSynced == null) lineSynced = found
-            } else if (plain == null) {
-                plain = found
+            val plausible = fitsTrack(found.lines, durationMs)
+            when {
+                found.lines.any { it.isWordSynced } ->
+                    if (plausible) return found
+                    else if (wordSyncedImplausible == null) wordSyncedImplausible = found
+                found.lines.any { it.timeMs > 0 } -> when {
+                    !plausible ->
+                        if (lineSyncedImplausible == null) lineSyncedImplausible = found
+                    !prioritizeSyllableSync -> return found
+                    lineSynced == null -> lineSynced = found
+                }
+                plain == null -> plain = found
             }
         }
-        return lineSynced ?: plain
+        return lineSynced ?: wordSyncedImplausible ?: lineSyncedImplausible ?: plain
     }
+
+    /**
+     * Whether timed [lines] can belong to a track of [durationMs].
+     *
+     * The providers that search by name already refuse candidates whose
+     * filed length is far from the track's, but the ones that answer by name
+     * alone — or a search that matched a cover — hand back stamps for a
+     * recording of a different length, and nothing downstream could tell.
+     * The stamps themselves can: lyrics that run well past the end of the
+     * track, or that finish before the track is half over, are timed for
+     * something else. A long outro is allowed for; a different edit is not.
+     * Unknown duration judges nothing.
+     */
+    internal fun fitsTrack(lines: List<LyricLine>, durationMs: Long): Boolean {
+        if (durationMs <= 0) return true
+        val lastMs = lines.maxOfOrNull { line ->
+            maxOf(
+                line.timeMs,
+                line.sungUntilMs ?: 0L,
+                line.words.maxOfOrNull { it.endMs } ?: 0L,
+                line.background?.timeMs ?: 0L,
+            )
+        } ?: return false
+        if (lastMs <= 0L) return true
+        if (lastMs > durationMs + OVERRUN_TOLERANCE_MS) return false
+        if (durationMs > LONG_TRACK_MS && lastMs < durationMs * MIN_COVERAGE_NUM / MIN_COVERAGE_DEN) {
+            return false
+        }
+        return true
+    }
+
+    /** How far past the track's end the last stamp may sit and still fit. */
+    private const val OVERRUN_TOLERANCE_MS = 15_000L
+
+    /** Below this, finishing early is an outro, not a different recording. */
+    private const val LONG_TRACK_MS = 90_000L
+
+    /** The last stamp must reach at least this fraction of a long track. */
+    private const val MIN_COVERAGE_NUM = 11L
+    private const val MIN_COVERAGE_DEN = 20L
+
+    /** Longest one source may take before it counts as a miss. */
+    private const val SOURCE_TIMEOUT_MS = 10_000L
 
     private suspend fun fetch(
         source: LyricsSource,
@@ -224,6 +325,7 @@ object LyricsRepository {
             LyricsSource.YOUTUBE_TRANSCRIPT -> YouTubeTranscriptLyrics.lyrics(videoId)
             LyricsSource.YOUTUBE_MUSIC -> YouTubeMusicLyrics.lyrics(videoId)
             LyricsSource.LRCLIB -> LrcLib.lyrics(title, artist, durationMs)
+            LyricsSource.NETEASE -> NetEase.lyrics(title, artist, durationMs)
             LyricsSource.KUGOU -> KuGou.lyrics(title, artist, durationMs, album)
             LyricsSource.MEGALOBIZ -> Megalobiz.lyrics(title, artist)
             LyricsSource.GENIUS -> Genius.lyrics(title, artist)
@@ -298,6 +400,23 @@ object LyricsRepository {
         if (isrc.isNullOrBlank() || videoId.isEmpty()) return
         isrcs.put(videoId, isrc)
     }
+
+    /** How many tracks' lyrics to keep in hand; see [results]. */
+    private const val REMEMBERED_RESULTS = 32
+
+    /**
+     * Settled lyrics per exact ask, least-recently-used and in memory
+     * only, shared by the player, island, lock screen and lyric video
+     * so a neighbour prefetch on one surface is an instant hit on the
+     * rest. Losing it costs one race, which is what every lookup did
+     * before; keeping it on disk would keep a wrong match on disk too.
+     */
+    private val results: MutableMap<String, Result> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, Result>(REMEMBERED_RESULTS, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<String, Result>) =
+                size > REMEMBERED_RESULTS
+        },
+    )
 
     /**
      * Documents fetched during one lookup, by URL, so two sources after the

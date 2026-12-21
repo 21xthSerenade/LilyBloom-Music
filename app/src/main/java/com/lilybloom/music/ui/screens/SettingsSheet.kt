@@ -3,6 +3,9 @@ package com.lilybloom.music.ui.screens
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.wear.WatchInstaller
+import com.lilybloom.music.floating.FloatingLyricsSettingsSection
+import com.lilybloom.music.island.DynamicIslandSettingsSection
+import com.lilybloom.music.lockscreen.AmbientSettingsSection
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
@@ -17,7 +20,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +83,7 @@ import androidx.compose.material.icons.rounded.WebAssetOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
@@ -91,13 +94,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.components.LiquidBubbleSlider
+import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
+import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -137,6 +143,9 @@ import com.lilybloom.music.ui.haptics.HapticsSettings
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import com.lilybloom.music.AppIcon
+import com.lilybloom.music.AppIdentity
+import com.lilybloom.music.ui.components.IosAlertPopup
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -151,6 +160,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.PillSegmentedControl
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
@@ -185,6 +195,8 @@ import com.lilybloom.music.data.settings.PlayerTheme
 import com.lilybloom.music.data.stats.Backup
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.ui.player.fullBleedArtworkAvailable
+import com.lilybloom.music.data.model.AVATAR_ART_PX
+import com.lilybloom.music.data.model.artworkAt
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -241,6 +253,19 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    /**
+     * Hands the shell the way back out of an Appearance sub-page
+     * while one is open, so the top bar's back button — which the
+     * shell owns and which otherwise pops the whole Appearance
+     * section back to the main Settings page — takes the same one
+     * step the system back gesture and the in-page pill take:
+     * sub-page to Appearance. The token names this composition, so
+     * a page leaving during a route transition cannot clear the
+     * handler its successor just registered. Null while no
+     * sub-page is open; the handler answers whether it took the
+     * step.
+     */
+    onAppearanceSubPageBackChange: (Any, (() -> Boolean)?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
 
@@ -297,6 +322,10 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    // The global lyric font, shared with the player, island and studios.
+    var showLyricsFontPicker by remember { mutableStateOf(false) }
+    var lyricsFontChoice by remember { mutableStateOf(ImportedFonts.refreshChoice(context)) }
+    var lyricsFontPath by remember { mutableStateOf(ImportedFonts.refreshSelected(context)) }
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -445,6 +474,35 @@ fun SettingsScreen(
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
 
+    // The listener's own app name and icon (see AppIdentity): the twenty
+    // built-in icons switch the launcher alias, while a custom name or a
+    // picked image fronts the pinned home-screen shortcut.
+    var showAppNameDialog by remember { mutableStateOf(false) }
+    var customAppName by remember { mutableStateOf(AppIdentity.customName(context)) }
+    var selectedAppIcon by remember { mutableStateOf(AppIcon.current(context)) }
+    var usesCustomAppImage by remember { mutableStateOf(AppIdentity.usesCustomImage(context)) }
+    var customAppImageVersion by remember { mutableStateOf(0) }
+    var appShortcutPinned by remember { mutableStateOf(AppIdentity.isPinned(context)) }
+    val identityScope = rememberCoroutineScope()
+    val appImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        identityScope.launch {
+            if (AppIdentity.saveCustomImage(context, uri)) {
+                AppIdentity.setUsesCustomImage(context, true)
+                usesCustomAppImage = true
+                customAppImageVersion++
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.app_identity_image_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
     val version = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -458,9 +516,30 @@ fun SettingsScreen(
     // A category page shows all of its rows, so it searches for nothing. The
     // main page searches every category at once: typed into, it lays out the
     // rows that answer from all of them, as the single page Settings once was.
-    val search = SettingsSearch(if (section == null) searchQuery else "", inPage = section != null)
-    val searching = section == null && searchQuery.isNotBlank()
-    fun shows(category: SettingsCategory) = section == category || searching
+    // Dynamic Island, Ambient and Floating lyrics are dedicated setup
+    // pages entered from the main Settings page, side by side, not
+    // rows buried in the Appearance sub-menu, so no setup is a long
+    // scroll past every other appearance row. The state lives here,
+    // keyed by the section. Back from one entered on the main page
+    // returns to the main Settings page; the origin is remembered in
+    // subPageFromMain below so every back surface agrees.
+    var appearanceSubPage by rememberSaveable(section) {
+        mutableStateOf<AppearanceSubPage?>(null)
+    }
+    // Whether the open setup page was entered from the main Settings
+    // page, where Dynamic Island, Ambient and Floating lyrics sit side
+    // by side as their own entries. Back from there returns to the
+    // main Settings page, never into Appearance.
+    var subPageFromMain by rememberSaveable(section) { mutableStateOf(false) }
+    var appearanceListScroll by rememberSaveable(section) { mutableStateOf(0) }
+    val search = SettingsSearch(
+        if (section == null && appearanceSubPage == null) searchQuery else "",
+        inPage = section != null || appearanceSubPage != null,
+    )
+    val searching = section == null && appearanceSubPage == null &&
+        searchQuery.isNotBlank()
+    fun shows(category: SettingsCategory) =
+        appearanceSubPage == null && (section == category || searching)
     val watchAvailable = remember { WatchInstaller.available(context) }
 
     // What is left after a keystroke is a different list, and the offset the
@@ -479,14 +558,117 @@ fun SettingsScreen(
         }
     }
 
+    // A sub-page starts at its own top; back restores the Appearance
+    // list at the offset it was left, rather than at its foot.
+    var subPageScrollPending by remember { mutableStateOf(false) }
+    LaunchedEffect(appearanceSubPage) {
+        if (appearanceSubPage != null) {
+            subPageScrollPending = true
+            scrollState.scrollTo(0)
+        } else if (subPageScrollPending) {
+            subPageScrollPending = false
+            scrollState.scrollTo(appearanceListScroll)
+        }
+    }
+    // The one step back out of a sub-page, shared by every surface
+    // that offers it: the system back gesture and button through
+    // the BackHandler below, the in-page pill, and the shell's top
+    // bar back button through onAppearanceSubPageBackChange. They
+    // must never disagree about where back lands.
+    fun closeAppearanceSubPage(): Boolean {
+        if (appearanceSubPage == null) return false
+        appearanceSubPage = null
+        if (!subPageFromMain && section != SettingsCategory.APPEARANCE) {
+            // Opened from search on the main page: Appearance is
+            // the list this sub-page lives in, so it is pushed over
+            // the search rather than back skipping it entirely.
+            onOpenSection(SettingsCategory.APPEARANCE)
+        }
+        subPageFromMain = false
+        return true
+    }
+    BackHandler(enabled = appearanceSubPage != null) {
+        closeAppearanceSubPage()
+    }
+    val appearanceBackToken = remember { Any() }
+    // Keyed on the sub-page alone, not run on every recomposition:
+    // registering writes shell state, which recomposes this page,
+    // and an unkeyed effect would register again on that pass and
+    // loop. The handler reads the sub-page state when it is
+    // called, so the one registered when the sub-page opened is
+    // still the right one when back is pressed.
+    LaunchedEffect(appearanceSubPage) {
+        onAppearanceSubPageBackChange(
+            appearanceBackToken,
+            if (appearanceSubPage != null) ::closeAppearanceSubPage else null,
+        )
+    }
+    DisposableEffect(appearanceBackToken) {
+        onDispose { onAppearanceSubPageBackChange(appearanceBackToken, null) }
+    }
+    fun openAppearanceSubPage(
+        page: AppearanceSubPage,
+        fromMain: Boolean = false,
+    ) {
+        appearanceListScroll = scrollState.value
+        subPageFromMain = fromMain
+        appearanceSubPage = page
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
-        if (section == null) {
+        SettingsPageTitle(
+            stringResource(
+                when (appearanceSubPage) {
+                    AppearanceSubPage.DYNAMIC_ISLAND -> R.string.dynamic_island
+                    AppearanceSubPage.AMBIENT -> R.string.ambient_display
+                    AppearanceSubPage.FLOATING -> R.string.floating_lyrics
+                    null -> section?.title ?: R.string.settings
+                },
+            ),
+        )
+        if (appearanceSubPage != null) {
+            // The in-page way back, beside the system back gesture
+            // and the top bar's back button: all three take the same
+            // step, to the list this setup page was entered from —
+            // the main Settings page for its three side-by-side
+            // entries.
+            Row(
+                modifier = Modifier
+                    .padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f),
+                    )
+                    .clickable { closeAppearanceSubPage() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    SfIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(16.dp).scale(scaleX = -1f, scaleY = 1f),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(
+                        if (subPageFromMain) {
+                            R.string.settings
+                        } else {
+                            R.string.appearance
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+        }
+        if (section == null && appearanceSubPage == null) {
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -498,9 +680,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             // The profile card is the account entry point, so there is no
             // separate Account & integrations row below it. Listen Together
-            // shares the same card, under a divider. Their old search terms
-            // still count as matches, so searching for them does not also
-            // claim nothing was found.
+            // stands in its own card under the profile, rather than sharing
+            // it: the profile card is who is signed in and nothing else.
+            // Their old search terms still count as matches, so searching
+            // for them does not also claim nothing was found.
             search.matches(
                 stringResource(R.string.account_integrations),
                 "scrobbling", "last.fm", "listenbrainz",
@@ -511,13 +694,19 @@ fun SettingsScreen(
                 signedIn = signedIn,
                 account = account,
                 onClick = onAccountScrobbling,
-                listenTogetherSubtitle = party.code?.let {
-                    stringResource(R.string.listen_together_in_party, it)
-                } ?: stringResource(R.string.listen_together_subtitle),
-                listenTogetherBadge = party.members.size
-                    .takeIf { party.inParty && it > 1 }?.toString(),
-                onListenTogether = onListenTogether,
             )
+            SettingsGroup(topSpacing = 4.dp) {
+                SettingsRow(
+                    icon = SfIcons.Groups,
+                    title = stringResource(R.string.listen_together),
+                    subtitle = party.code?.let {
+                        stringResource(R.string.listen_together_in_party, it)
+                    } ?: stringResource(R.string.listen_together_subtitle),
+                    badge = party.members.size
+                        .takeIf { party.inParty && it > 1 }?.toString(),
+                    onClick = onListenTogether,
+                )
+            }
 
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
@@ -609,6 +798,76 @@ fun SettingsScreen(
                 }
             }
 
+            // Dynamic Island, Ambient and Floating lyrics are setup
+            // entries of their own on the main Settings page, side by
+            // side, not rows buried in the Appearance sub-menu. Each
+            // opens its dedicated setup page and back returns here.
+            // The same rows answer a search from this page.
+            SearchableSettingsGroup(search) {
+                val islandTitle = stringResource(R.string.dynamic_island)
+                val islandSubtitle =
+                    stringResource(R.string.dynamic_island_subtitle)
+                row(
+                    islandTitle, islandSubtitle, "island", "capsule",
+                    "gradient", "aurora", "artwork gradient",
+                    "automatic artwork", "expanded card", "mini pill",
+                ) {
+                    SettingsRow(
+                        icon = SfIcons.Gradient,
+                        title = islandTitle,
+                        subtitle = islandSubtitle,
+                        trailing = { Chevron() },
+                        onClick = {
+                            openAppearanceSubPage(
+                                AppearanceSubPage.DYNAMIC_ISLAND,
+                                fromMain = true,
+                            )
+                        },
+                    )
+                }
+                val ambientTitle = stringResource(R.string.ambient_display)
+                val ambientSubtitle =
+                    stringResource(R.string.ambient_display_subtitle)
+                row(
+                    ambientTitle, ambientSubtitle, "ambient",
+                    "ambient mode", "lock screen", "lockscreen",
+                ) {
+                    SettingsRow(
+                        icon = SfIcons.Lock,
+                        title = ambientTitle,
+                        subtitle = ambientSubtitle,
+                        trailing = { Chevron() },
+                        onClick = {
+                            openAppearanceSubPage(
+                                AppearanceSubPage.AMBIENT,
+                                fromMain = true,
+                            )
+                        },
+                    )
+                }
+                val floatingTitle = stringResource(R.string.floating_lyrics)
+                val floatingSubtitle =
+                    stringResource(R.string.floating_lyrics_subtitle)
+                row(
+                    floatingTitle, floatingSubtitle, "floating",
+                    "floating lyrics", "bubble", "overlay",
+                    "draw over other apps",
+                ) {
+                    SettingsRow(
+                        icon = SfIcons.Translate,
+                        title = floatingTitle,
+                        subtitle = floatingSubtitle,
+                        trailing = { Chevron() },
+                        onClick = {
+                            openAppearanceSubPage(
+                                AppearanceSubPage.FLOATING,
+                                fromMain = true,
+                            )
+                        },
+                    )
+                }
+            }
+
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
@@ -694,6 +953,50 @@ fun SettingsScreen(
             category = stringResource(R.string.playback), subgroup = true,
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
+            // Information only, and measured only: the decoder's own codec,
+            // bitrate, sample rate and (for lossless) bit depth. A lossy
+            // stream is never dressed up with a bit depth, and no tier
+            // badge appears that the measurements do not earn, so an Opus
+            // stream reads as Opus here exactly as it does on the player.
+            val nowPlayingFormatTitle = stringResource(R.string.now_playing_format)
+            row(nowPlayingFormatTitle, "codec", "bitrate", "sample rate", "bit depth", "hi-res", "lossless", "opus", "flac") {
+                SettingsRow(
+                    icon = SfIcons.MusicNote,
+                    title = nowPlayingFormatTitle,
+                    subtitle = playingFormat?.let { format ->
+                        listOfNotNull(
+                            NerdStats.codecLabel(format.mimeType)
+                                ?.let { codec ->
+                                    when {
+                                        format.container == null -> codec
+                                        codec == "PCM" -> format.container
+                                        else -> "$codec (${format.container})"
+                                    }
+                                },
+                            format.bitDepth?.takeIf { format.isLossless }?.let { "$it-bit" },
+                            format.sampleRateHz?.let { rate ->
+                                NerdStats.megahertzLabel(rate)
+                                    ?: "${"%.1f".format(java.util.Locale.ROOT, rate / 1000f).removeSuffix(".0")} kHz"
+                            },
+                            format.bitrateKbps?.let { "$it kbps" },
+                            format.channels?.let { channels ->
+                                when (channels) {
+                                    1 -> stringResource(R.string.mono)
+                                    2 -> stringResource(R.string.stereo)
+                                    else -> "$channels ch"
+                                }
+                            },
+                        ).joinToString(" · ").ifEmpty { null }
+                    } ?: stringResource(R.string.now_playing_format_none),
+                    value = when {
+                        playingFormat?.isHiRes == true -> stringResource(R.string.hi_res_lossless)
+                        playingFormat?.isLossless == true -> stringResource(R.string.lossless)
+                        playingFormat?.isDolbyAtmos == true -> stringResource(R.string.dolby_atmos)
+                        playingFormat?.isHiQuality == true -> stringResource(R.string.high_quality)
+                        else -> null
+                    },
+                )
+            }
             val outputPrecisionTitle = stringResource(R.string.output_precision)
             row(outputPrecisionTitle, "pcm", "bit depth", "sample rate", "dac") {
                 SettingsRow(
@@ -1296,6 +1599,45 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
             }
+            val lyricsFontTitle = stringResource(R.string.lyrics_font_title)
+            row(lyricsFontTitle, "lyrics", "font", "typeface", "ttf", "otf", "import") {
+                val lyricsFontLabel = if (
+                    lyricsFontChoice == ImportedFonts.CHOICE_IMPORTED
+                ) {
+                    remember(lyricsFontPath) {
+                        ImportedFonts.list(context)
+                            .firstOrNull { it.path == lyricsFontPath }?.name
+                    } ?: stringResource(R.string.imported_font_title)
+                } else {
+                    val builtIn = BuiltInLyricFonts
+                        .firstOrNull { it.id == lyricsFontChoice }
+                    if (builtIn != null) {
+                        stringResource(builtIn.labelRes)
+                    } else {
+                        stringResource(R.string.lyric_video_font_app)
+                    }
+                }
+                SettingsRow(
+                    icon = SfIcons.Font,
+                    title = lyricsFontTitle,
+                    subtitle = stringResource(R.string.lyrics_font_subtitle),
+                    value = lyricsFontLabel,
+                    onClick = { showLyricsFontPicker = true },
+                )
+            }
+            if (showLyricsFontPicker) {
+                LyricFontPickerPopup(
+                    title = stringResource(R.string.lyrics_font_title),
+                    selectedChoice = lyricsFontChoice,
+                    selectedImportedPath = lyricsFontPath,
+                    onSelect = { choiceId, path ->
+                        ImportedFonts.selectChoice(context, choiceId, path)
+                        lyricsFontChoice = choiceId
+                        lyricsFontPath = path ?: lyricsFontPath
+                    },
+                    onDismiss = { showLyricsFontPicker = false },
+                )
+            }
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
@@ -1723,6 +2065,18 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        // The setup pages. Each section is its own file; this page
+        // only names which one is open. While one is open, every
+        // group above and below is held back by shows(), so the page
+        // is the whole screen and back returns to where it was
+        // entered from — the main Settings page for its entries.
+        when (appearanceSubPage) {
+            AppearanceSubPage.DYNAMIC_ISLAND -> DynamicIslandSettingsSection()
+            AppearanceSubPage.AMBIENT -> AmbientSettingsSection()
+            AppearanceSubPage.FLOATING -> FloatingLyricsSettingsSection()
+            null -> Unit
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(
@@ -2211,71 +2565,190 @@ fun SettingsScreen(
             }
         }
 
+        // The custom app name sits above the app icon section, in that
+        // order: name first, then the icon choices with the insert-image
+        // tile at the front of the grid.
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = stringResource(R.string.app_name_custom),
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
+            val appNameTitle = stringResource(R.string.app_name_custom_row)
+            row(appNameTitle, "name", "rename", "label", "launcher", "shortcut") {
+                SettingsRow(
+                    icon = SfIcons.Label,
+                    title = appNameTitle,
+                    subtitle = customAppName ?: stringResource(
+                        R.string.app_identity_default_value,
+                        stringResource(R.string.app_name),
+                    ),
+                    onClick = { showAppNameDialog = true },
+                )
+            }
+        }
+
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_app_icon),
             category = stringResource(R.string.miscellaneous), subgroup = true,
         ) {
             val appIconTitle = stringResource(R.string.app_icon)
-            row(appIconTitle, "icon", "launcher", "logo") {
-                var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
-                SettingsRow(icon = SfIcons.Apps, title = appIconTitle)
-                Row(
+            row(appIconTitle, "icon", "launcher", "logo", "image", "shortcut") {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(horizontal = ROW_INSET, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AppIcon.entries.forEach { option ->
-                        val selected = option == selectedIcon
-                        Column(
-                            modifier = Modifier
-                                .width(84.dp)
-                                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(16.dp)) else Modifier)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    selectedIcon = option
-                                    AppIcon.apply(context, option)
+                    Text(
+                        text = stringResource(R.string.app_icon_custom_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // First tile, top-left: insert the listener's own
+                    // image. The twenty built-in Lily icons follow it.
+                    val customBitmap = remember(usesCustomAppImage, customAppImageVersion) {
+                        AppIdentity.customImageBitmap(context)
+                    }
+                    val customTile: @Composable (Modifier) -> Unit = { tileModifier ->
+                        AppIconGridTile(
+                            modifier = tileModifier,
+                            selected = usesCustomAppImage,
+                            label = stringResource(R.string.app_icon_custom_image),
+                            onClick = {
+                                when {
+                                    customBitmap == null ->
+                                        appImagePicker.launch(arrayOf("image/*"))
+                                    usesCustomAppImage ->
+                                        appImagePicker.launch(arrayOf("image/*"))
+                                    else -> {
+                                        AppIdentity.setUsesCustomImage(context, true)
+                                        usesCustomAppImage = true
+                                    }
                                 }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            },
                         ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
+                            if (customBitmap != null) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Image(
+                                        bitmap = customBitmap.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape),
+                                    )
+                                    // The insert affordance stays visible over
+                                    // a chosen image too: tapping the
+                                    // selected tile replaces it.
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = SfIcons.Add,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
                             } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
+                                // An empty circle with a plus in the middle:
+                                // the insert button, nothing filled in yet.
+                                Box(
                                     modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            1.5.dp,
+                                            MaterialTheme.colorScheme.outline
+                                                .copy(alpha = 0.55f),
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = SfIcons.Add,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
                             }
-                            Text(
-                                text = stringResource(option.labelRes),
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) Color.White
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(top = 6.dp),
+                        }
+                    }
+                    val lilyTile: @Composable (AppIcon, Modifier) -> Unit = { option, tileModifier ->
+                        AppIconGridTile(
+                            modifier = tileModifier,
+                            selected = !usesCustomAppImage && option == selectedAppIcon,
+                            label = stringResource(option.labelRes),
+                            onClick = {
+                                selectedAppIcon = option
+                                usesCustomAppImage = false
+                                AppIcon.apply(context, option)
+                                AppIdentity.setUsesCustomImage(context, false)
+                            },
+                        ) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    android.widget.ImageView(ctx).apply {
+                                        setImageResource(option.iconRes)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp)),
                             )
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        customTile(Modifier.weight(1f))
+                        AppIcon.entries.take(3).forEach { option ->
+                            lilyTile(option, Modifier.weight(1f))
+                        }
+                    }
+                    AppIcon.entries.drop(3).chunked(4).forEach { icons ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            icons.forEach { option -> lilyTile(option, Modifier.weight(1f)) }
+                            repeat(4 - icons.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
+            }
+            val appShortcutTitle = stringResource(R.string.app_identity_shortcut)
+            row(appShortcutTitle, "shortcut", "home screen", "launcher", "pin") {
+                SettingsRow(
+                    icon = SfIcons.Pin,
+                    title = appShortcutTitle,
+                    subtitle = stringResource(
+                        if (appShortcutPinned) {
+                            R.string.app_identity_shortcut_pinned_subtitle
+                        } else {
+                            R.string.app_identity_shortcut_subtitle
+                        },
+                    ),
+                    onClick = {
+                        val message = when (AppIdentity.pinOrUpdate(context)) {
+                            AppIdentity.PinResult.Requested ->
+                                R.string.app_identity_shortcut_requested
+                            AppIdentity.PinResult.Updated ->
+                                R.string.app_identity_shortcut_updated
+                            AppIdentity.PinResult.Unsupported ->
+                                R.string.app_identity_shortcut_unsupported
+                        }
+                        appShortcutPinned = AppIdentity.isPinned(context)
+                        Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG)
+                            .show()
+                    },
+                )
             }
         }
 
@@ -2304,7 +2777,7 @@ fun SettingsScreen(
 
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
-        if (section == null && searchQuery.isBlank()) {
+        if (section == null && appearanceSubPage == null && searchQuery.isBlank()) {
         SettingsAboutCard(version)
         Text(
             text = buildAnnotatedString {
@@ -2325,7 +2798,7 @@ fun SettingsScreen(
                 // Discord and Website are placeholders for now: plain text,
                 // no navigation and no popup when tapped.
                 append("  Discord  Website")
-                append("\nYour sound, in bloom · Based on BitChord (GPL-3.0)")
+                append("\nYour sound in bloom · Based on BitChord (GPL-3.0)")
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2500,6 +2973,120 @@ fun SettingsScreen(
             },
         )
     }
+
+    // A custom name, asked plainly. The note says where the name can and
+    // cannot appear, because Android keeps the original launcher entry's
+    // label in the manifest where no app can rewrite it.
+    if (showAppNameDialog) {
+        var nameInput by remember(customAppName) { mutableStateOf(customAppName ?: "") }
+        IosAlertPopup(onDismiss = { showAppNameDialog = false }, widthFraction = 0.88f) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name_custom),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it.take(AppIdentity.MAX_NAME_LENGTH) },
+                    label = { Text(stringResource(R.string.app_name_custom_hint)) },
+                    placeholder = { Text(stringResource(R.string.app_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.app_name_custom_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (customAppName != null) {
+                        TextButton(onClick = {
+                            AppIdentity.setCustomName(context, null)
+                            customAppName = null
+                            showAppNameDialog = false
+                        }) {
+                            Text(stringResource(R.string.app_identity_reset_default))
+                        }
+                    }
+                    TextButton(onClick = { showAppNameDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(onClick = {
+                        AppIdentity.setCustomName(context, nameInput)
+                        customAppName = AppIdentity.customName(context)
+                        showAppNameDialog = false
+                    }) {
+                        Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+/**
+ * One choice in the app icon grid: the icon itself over its name, ringed
+ * in the accent colour while it is the chosen one. The insert-image tile
+ * and every built-in Lily icon share this shape so the grid reads as one
+ * set of choices.
+ */
+@Composable
+private fun AppIconGridTile(
+    modifier: Modifier = Modifier,
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant
+                    .copy(alpha = if (selected) 0.9f else 0.45f),
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        2.dp,
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(18.dp),
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        content()
+        Text(
+            text = label,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
 }
 
 /** "3 months of listening" — the unit a backup is actually measured in. */
@@ -2614,7 +3201,12 @@ private fun formatCacheSize(mb: Int): String {
     return if (gb == gb.toInt().toFloat()) "${gb.toInt()} GB" else "%.1f GB".format(Locale.ROOT, gb)
 }
 
-/** Who you're signed in as, straight from YouTube Music's account menu. */
+/**
+ * Who you're signed in as, at the head of Account & integrations: the
+ * profile the rest of the page hangs off. Neutral in both themes, with
+ * the avatar ringed and the way onward in a quiet disc, matching the
+ * Settings profile card and the top-right profile popup.
+ */
 @Composable
 internal fun AccountCard(
     signedIn: Boolean,
@@ -2644,37 +3236,47 @@ internal fun AccountCard(
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (account?.thumbnailUrl != null) {
+        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+        if (avatarUrl != null) {
             AsyncImage(
-                model = account.thumbnailUrl,
+                model = avatarUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
+                modifier = Modifier.size(60.dp).clip(CircleShape).thumbnailBorder(CircleShape),
             )
         } else {
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(60.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outline),
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f))
+                    .border(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f),
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    SfIcons.Person,
+                Image(
+                    painter = painterResource(
+                        if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
+                    ),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(38.dp),
                 )
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = account?.name
+                text = account?.name?.takeIf { signedIn && it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2691,9 +3293,17 @@ internal fun AccountCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!signedIn) {
-            Spacer(Modifier.width(8.dp))
-            Chevron()
+        if ((signedIn && onClick != null) || !signedIn) {
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Chevron()
+            }
         }
     }
 }
@@ -2804,9 +3414,37 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
         "%.1f".format(status.sampleRateHz / 1000.0),
         status.outputBits,
     )
-    status.fallbackReason != null -> stringResource(R.string.bit_perfect_status_unavailable, status.fallbackReason)
+    status.fallbackReason != null -> stringResource(
+        R.string.bit_perfect_status_unavailable,
+        bitPerfectFallbackLabel(status.fallbackReason),
+    )
     else -> stringResource(R.string.bit_perfect_status_waiting)
 }
+
+/**
+ * A fallback reason as a sentence a listener can act on. The transports
+ * report short internal codes ("no_usb", "permission_denied"); printing
+ * one verbatim in Settings would be honest but useless, and the raw
+ * driver messages behind the generic case belong in the log, not here.
+ * Every label names the fallback that actually happened, so a track on
+ * normal output is never left looking bit-perfect.
+ */
+@Composable
+private fun bitPerfectFallbackLabel(reason: String): String = stringResource(
+    when (reason) {
+        "no_usb", "cannot_open_usb", "no_descriptors", "device_changed" ->
+            R.string.bit_perfect_fallback_no_usb
+        "permission_denied" -> R.string.bit_perfect_fallback_permission
+        "unsupported", "format", "volume_unavailable", "volume_restore" ->
+            R.string.bit_perfect_fallback_unsupported
+        "android_version" -> R.string.bit_perfect_fallback_android_version
+        "no_wired_output" -> R.string.bit_perfect_fallback_no_wired
+        "exclusive_unavailable", "exclusive_device_mismatch" ->
+            R.string.bit_perfect_fallback_exclusive
+        "busy" -> R.string.bit_perfect_fallback_busy
+        else -> R.string.bit_perfect_fallback_generic
+    },
+)
 
 // ---- Building blocks --------------------------------------------------------
 
@@ -2969,53 +3607,62 @@ internal fun SettingsPageTitle(text: String) {
     }
 }
 
-/** Big profile card at the head of Settings: avatar, name, account line. */
+/**
+ * Big profile card at the head of Settings: avatar, name, account line,
+ * and nothing else — Listen Together stands in its own card below it.
+ * The whole card is the account entry point. Neutral in both themes:
+ * the signed-out avatar is the lily on a quiet neutral disc rather than
+ * a coloured gradient, and the account pill is the inverted neutral the
+ * studios' selected state wears. The card itself follows the Appearance
+ * Liquid Glass setting through [lightweightLiquidGlass], as every
+ * settings card does.
+ */
 @Composable
 private fun SettingsProfileCard(
     signedIn: Boolean,
     account: Account?,
     onClick: () -> Unit,
-    listenTogetherSubtitle: String,
-    listenTogetherBadge: String?,
-    onListenTogether: () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET, vertical = 8.dp)
             .lightweightLiquidGlass(
                 shape = RoundedCornerShape(28.dp),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
-            ),
-    ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
         if (avatarUrl != null) {
             AsyncImage(
-                model = avatarUrl,
+                model = avatarUrl.artworkAt(AVATAR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(CircleShape),
+                modifier = Modifier.size(72.dp).clip(CircleShape).thumbnailBorder(CircleShape),
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)))),
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f))
+                    .border(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f),
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = painterResource(R.drawable.ic_lily_white),
+                    painter = painterResource(
+                        if (dark) R.drawable.ic_lily_white else R.drawable.ic_lily_black,
+                    ),
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(46.dp),
                 )
             }
         }
@@ -3024,6 +3671,7 @@ private fun SettingsProfileCard(
             Text(
                 text = account?.name?.takeIf { signedIn && it.isNotBlank() } ?: "LilyBloom Music",
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -3040,10 +3688,11 @@ private fun SettingsProfileCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = if (signedIn) "YouTube Music" else stringResource(R.string.profile_tagline),
                 style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (dark) Color.Black else Color.White,
                 modifier = Modifier
                     .clip(CircleShape)
@@ -3051,16 +3700,16 @@ private fun SettingsProfileCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
-        Chevron()
-    }
-    RowDivider(fullWidth = true)
-    SettingsRow(
-        icon = SfIcons.Groups,
-        title = stringResource(R.string.listen_together),
-        subtitle = listenTogetherSubtitle,
-        badge = listenTogetherBadge,
-        onClick = onListenTogether,
-    )
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Chevron()
+        }
     }
 }
 
@@ -3483,11 +4132,6 @@ internal fun SliderRow(
     steps: Int,
     subtitle: String? = null,
 ) {
-    val colors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.primary,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.outline,
-    )
     Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -3531,22 +4175,17 @@ internal fun SliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Slider(
+        // The one app slider design in both themes: thick neutral track,
+        // white thumb, liquid bubble while held. The Material default wore
+        // the light theme's green primary and a different thumb, so light
+        // mode looked like another app's slider.
+        LiquidBubbleSlider(
             value = sliderValue,
             onValueChange = onSliderValue,
             valueRange = valueRange,
             steps = steps,
-            colors = colors,
-            // Bare track: the step ticks and the end-stop dot are noise when the
-            // value is already spelled out on the line above.
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    colors = colors,
-                    drawStopIndicator = null,
-                    drawTick = { _, _ -> },
-                )
-            },
+            bubbleLabel = value,
+            centreMark = valueRange.start < 0f && valueRange.endInclusive > 0f,
             modifier = Modifier.padding(start = ICON_TILE + ICON_GAP),
         )
     }
@@ -3587,10 +4226,23 @@ internal fun SegmentedControl(
     enabled: Boolean = true,
     disabled: Set<Int> = emptySet(),
 ) {
-    PillSegmentedControl(options, selectedIndex, onSelect, modifier, enabled, disabled)
+    PillSegmentedControl(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+        enabled = enabled,
+        disabled = disabled,
+        // The track joins Liquid Glass with the cards around it; the
+        // selected pill keeps its solid lift. See PillSegmentedControl.
+        liquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported(),
+    )
 }
 
 // ---- Pages ------------------------------------------------------------------
+
+/** The dedicated setup pages entered from the main Settings page. */
+private enum class AppearanceSubPage { DYNAMIC_ISLAND, AMBIENT, FLOATING }
 
 /**
  * The groups of Settings that are pages of their own, in the order the main

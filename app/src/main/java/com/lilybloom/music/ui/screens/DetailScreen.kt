@@ -5,6 +5,11 @@ import android.os.Build
 import com.lilybloom.music.R
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -63,6 +68,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +77,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,9 +93,11 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -100,6 +110,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -134,6 +146,12 @@ import com.lilybloom.music.data.matchesSearch
 import com.lilybloom.music.data.sortedForLibrary
 import com.lilybloom.music.data.useTrackTags
 import com.lilybloom.music.ui.components.CoverPlaceholder
+import com.lilybloom.music.ui.components.IosMenuPopover
+import com.lilybloom.music.ui.components.IosMenuRow
+import com.lilybloom.music.ui.components.IosMenuSeparator
+import com.lilybloom.music.ui.components.MenuAnchor
+import com.lilybloom.music.ui.components.iosMenuColors
+import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.data.canvas.AppleArtistArt
 import com.lilybloom.music.data.DebugLog as Log
 import com.lilybloom.music.data.canvas.AppleArtistArtRepository
@@ -156,6 +174,7 @@ import com.lilybloom.music.data.model.HomeShelf
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.settings.SongSort
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.isUnresolvedSpotify
 import com.lilybloom.music.data.model.SubscriptionState
 import com.lilybloom.music.data.model.UiState
 import com.lilybloom.music.data.model.artworkAt
@@ -182,11 +201,14 @@ import com.lilybloom.music.ui.components.trackColumnWidth
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.icons.LilyBloomIcons
+import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.graphics.FADE_CURVE_STOPS
 import com.lilybloom.music.ui.graphics.smootherStep
 import com.lilybloom.music.ui.player.CanvasArtworkPlayer
 import com.lilybloom.music.ui.theme.ArtworkPalette
 import com.lilybloom.music.ui.theme.rememberArtworkPalette
+import com.lilybloom.music.data.ArtworkPrefetch
+import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -287,6 +309,28 @@ private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)
 private fun String.looksLikeCredit() = CREDIT_SEPARATOR.containsMatchIn(this)
 
 /**
+ * What a playlist's create shortcut is picking songs for: the song poster
+ * (up to five) or the lyric video (exactly one).
+ */
+private enum class PlaylistShortcutMode(val maxSongs: Int) {
+    POSTER(5),
+    LYRIC_VIDEO(1),
+}
+
+/** The playlist header's create shortcut and its picking state, as one value. */
+private data class PlaylistShortcutUi(
+    val mode: PlaylistShortcutMode?,
+    val selectedCount: Int,
+    val canPoster: Boolean,
+    val canLyricVideo: Boolean,
+    /** Opens the create menu, hung off the shortcut circle that was tapped. */
+    val onOpenMenu: () -> Unit,
+    val onStart: (PlaylistShortcutMode) -> Unit,
+    val onCancel: () -> Unit,
+    val onConfirm: () -> Unit,
+)
+
+/**
  * Album / artist / playlist page. Rendered inside the main content area
  * rather than as a sheet, so the tab bar and mini player stay visible.
  *
@@ -372,6 +416,14 @@ fun DetailScreen(
      * [ArtworkPalette] so it reads as this page rather than a sheet over it.
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
+    /**
+     * Opens the song poster editor with the songs picked from this playlist,
+     * in the order they were picked. Null hides that half of the playlist
+     * header's create shortcut; both null hides the shortcut itself.
+     */
+    onOpenPoster: ((List<Song>) -> Unit)? = null,
+    /** Opens the lyric video studio for the one song picked from this playlist. */
+    onOpenLyricVideo: ((Song) -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
@@ -388,6 +440,30 @@ fun DetailScreen(
     val originalTrackNumbers = remember(rawSongs) {
         val byTag = rawSongs.useTrackTags()
         rawSongs.withIndex().associate { (i, s) -> s.videoId to ((if (byTag) s.trackNumber else null) ?: (i + 1)) }
+    }
+    // Rows below the fold, warmed at row size behind the visible
+    // loads: scrolling into them finds covers already on disk instead
+    // of starting each download as its row composes. The list index
+    // runs a few items ahead of the song index (header, actions), so
+    // the window is approximate by a handful of rows, which costs
+    // nothing: prefetches are deduplicated and yield to visible work
+    // in the artwork gate. Cancelled with the page.
+    val prefetchContext = LocalContext.current
+    LaunchedEffect(songs, listState) {
+        if (songs.isEmpty()) return@LaunchedEffect
+        var job: kotlinx.coroutines.Job? = null
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { firstVisible ->
+            val from = (firstVisible + 8).coerceIn(0, songs.size)
+            val window = songs.subList(from, (from + 16).coerceAtMost(songs.size))
+            if (window.isNotEmpty()) {
+                job?.cancel()
+                job = ArtworkPrefetch.enqueue(
+                    prefetchContext,
+                    window.map { it.artworkAt(ROW_ART_PX) },
+                    ROW_ART_PX,
+                )
+            }
+        }
     }
     val isArtist = page.type == BrowseType.ARTIST
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
@@ -486,6 +562,109 @@ fun DetailScreen(
         emptyList()
     }
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
+
+    // The playlist header's create shortcut: picking songs for the poster or
+    // the lyric video, in place, on the playlist's own list. Only a playlist
+    // page offers it — an album, an artist and a device folder keep the
+    // header they had — and every kind of playlist reaches this same page,
+    // so the owner's, someone else's, YouTube's own, a Spotify one and a
+    // device one all carry it alike. Picked ids are kept in tap order (the
+    // poster's card order), one per line, and keyed by video id rather than
+    // by row: the same song twice in one playlist is one poster card, and
+    // both of its rows tick together.
+    val shortcutOffered = page.type == BrowseType.PLAYLIST && folder == null &&
+        (onOpenPoster != null || onOpenLyricVideo != null)
+    var shortcutModeName by rememberSaveable(page.browseId) { mutableStateOf<String?>(null) }
+    val shortcutMode = shortcutModeName?.let { name ->
+        PlaylistShortcutMode.entries.firstOrNull { it.name == name }
+    }?.takeIf { shortcutOffered }
+    var shortcutPicked by rememberSaveable(page.browseId) { mutableStateOf("") }
+    val shortcutPickedIds = remember(shortcutPicked) {
+        shortcutPicked.split('\n').filter { it.isNotEmpty() }
+    }
+    fun cancelShortcut() {
+        shortcutModeName = null
+        shortcutPicked = ""
+    }
+    // Back leaves the picking first, before the search or the page itself:
+    // registered after both, so it is asked first while it is on.
+    BackHandler(enabled = shortcutMode != null) { cancelShortcut() }
+    // A picked song that leaves the list — removed elsewhere, or a Spotify
+    // row swapping its placeholder id for the matched song's — leaves the
+    // pick with it, so the count in the header never promises a song the
+    // confirm cannot hand over. Only once the list has actually loaded.
+    LaunchedEffect(songs, shortcutMode, page.songs) {
+        if (shortcutMode != null && page.songs is UiState.Success && shortcutPickedIds.isNotEmpty()) {
+            val present = songs.mapTo(HashSet()) { it.videoId }
+            val kept = shortcutPickedIds.filter { it in present }
+            if (kept.size != shortcutPickedIds.size) shortcutPicked = kept.joinToString("\n")
+        }
+    }
+    fun toggleShortcutSong(song: Song) {
+        val mode = shortcutMode ?: return
+        // A Spotify row still being matched has no song to hand over yet,
+        // the same reason its row takes no tap in the first place.
+        if (song.isUnresolvedSpotify) return
+        val picked = when {
+            song.videoId in shortcutPickedIds -> shortcutPickedIds - song.videoId
+            mode == PlaylistShortcutMode.LYRIC_VIDEO -> listOf(song.videoId)
+            shortcutPickedIds.size < mode.maxSongs -> shortcutPickedIds + song.videoId
+            else -> shortcutPickedIds
+        }
+        shortcutPicked = picked.joinToString("\n")
+        // Picking for the lyric video warms that song — sleeve and
+        // lyrics at visible priority, its neighbours behind — while
+        // the listener is still looking at the list, so confirming
+        // opens a studio whose first frame is already fetched or
+        // cached instead of starting the wait there.
+        if (mode == PlaylistShortcutMode.LYRIC_VIDEO && song.videoId in picked) {
+            val index = songs.indexOfFirst { it.videoId == song.videoId }
+            val neighbours = if (index >= 0) {
+                songs.drop(index + 1).take(4)
+            } else {
+                emptyList()
+            }
+            prefetchLyricVideo(prefetchContext, listOf(song) + neighbours)
+        }
+    }
+    fun confirmShortcut() {
+        val mode = shortcutMode ?: return
+        val picked = shortcutPickedIds.mapNotNull { id -> songs.firstOrNull { it.videoId == id } }
+        if (picked.isEmpty()) return
+        // Back to the ordinary playlist before the studio opens over it, so
+        // closing the studio lands on the playlist as it was.
+        cancelShortcut()
+        when (mode) {
+            PlaylistShortcutMode.POSTER -> onOpenPoster?.invoke(picked.take(mode.maxSongs))
+            PlaylistShortcutMode.LYRIC_VIDEO -> picked.firstOrNull()?.let { onOpenLyricVideo?.invoke(it) }
+        }
+    }
+    // The create menu itself: the player's own popover panel, hung off the
+    // shortcut circle and composed over the whole page below, rather than a
+    // stock dropdown squeezed into the header row.
+    var shortcutMenuOpen by remember(page.browseId) { mutableStateOf(false) }
+    var shortcutMenuAnchor by remember(page.browseId) { mutableStateOf<Rect?>(null) }
+    var shortcutOverlayBounds by remember(page.browseId) { mutableStateOf<Rect?>(null) }
+    val shortcutUi = if (shortcutOffered) {
+        PlaylistShortcutUi(
+            mode = shortcutMode,
+            selectedCount = shortcutPickedIds.size,
+            canPoster = onOpenPoster != null,
+            canLyricVideo = onOpenLyricVideo != null,
+            onOpenMenu = {
+                shortcutMenuAnchor = MenuAnchor.consume()
+                shortcutMenuOpen = true
+            },
+            onStart = { mode ->
+                shortcutPicked = ""
+                shortcutModeName = mode.name
+            },
+            onCancel = ::cancelShortcut,
+            onConfirm = ::confirmShortcut,
+        )
+    } else {
+        null
+    }
 
     // What marks a row as already downloaded, tinted from the sleeve like the
     // rest of the page. Null on any page that is itself a reading of this
@@ -612,6 +791,7 @@ fun DetailScreen(
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
+                        shortcut = shortcutUi,
                     )
                 }
             }
@@ -753,7 +933,12 @@ fun DetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
                             ) {
-                                items(top.chunked(SONGS_PER_COLUMN)) { column ->
+                                itemsIndexed(
+                                    top.chunked(SONGS_PER_COLUMN),
+                                    key = { index, column ->
+                                        "${column.firstOrNull()?.videoId}#$index"
+                                    },
+                                ) { _, column ->
                                     Column(Modifier.width(columnWidth)) {
                                         column.forEach { song ->
                                             CompactSongRow(
@@ -788,28 +973,67 @@ fun DetailScreen(
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
-                        SongRow(
-                            song = if (numbered) {
-                                song
-                            } else {
-                                song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
-                            },
-                            onClick = {
-                                onSongClick(queue, position)
-                            },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
-                            rowBackground = Color.Transparent,
-                            // The track's place on the release, not its place in
-                            // what the filter — or a sort — left standing.
-                            trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
-                            subtitleColor = palette.onBackgroundVariant,
-                            downloadedTint = downloadedTint,
-                            isCurrent = isCurrent,
-                            isPlaying = isCurrent && isPlaying,
-                            activeTint = palette.accent,
-                            searchPlayingStyle = true,
-                        )
+                        val picking = shortcutMode != null
+                        val picked = song.videoId in shortcutPickedIds
+                        // At the poster's limit an unpicked row's box rests
+                        // until one is unticked; a Spotify row still being
+                        // matched has nothing to pick yet.
+                        val pickable = !song.isUnresolvedSpotify &&
+                            (picked || shortcutMode == PlaylistShortcutMode.LYRIC_VIDEO ||
+                                shortcutPickedIds.size < (shortcutMode?.maxSongs ?: 0))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AnimatedVisibility(
+                                visible = picking,
+                                enter = expandHorizontally(tween(280)) + fadeIn(tween(280)),
+                                exit = shrinkHorizontally(tween(280)) + fadeOut(tween(200)),
+                            ) {
+                                Checkbox(
+                                    checked = picked,
+                                    onCheckedChange = { toggleShortcutSong(song) },
+                                    enabled = pickable,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = palette.accent,
+                                        checkmarkColor = palette.background,
+                                        uncheckedColor = palette.onBackgroundVariant,
+                                        disabledCheckedColor = palette.accent.copy(alpha = 0.5f),
+                                        disabledUncheckedColor = palette.onBackgroundVariant.copy(alpha = 0.4f),
+                                    ),
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                            // The page's sleeve stands in for a row with none
+                            // of its own. Remembered: a fresh copy on every
+                            // recomposition is a new Song to the row, which
+                            // defeats its skipping and re-keys its artwork.
+                            val rowSong = remember(song, numbered, page.thumbnailUrl) {
+                                if (numbered || song.thumbnailUrl != null) {
+                                    song
+                                } else {
+                                    song.copy(thumbnailUrl = page.thumbnailUrl)
+                                }
+                            }
+                            SongRow(
+                                modifier = Modifier.weight(1f),
+                                song = rowSong,
+                                onClick = {
+                                    if (picking) toggleShortcutSong(song) else onSongClick(queue, position)
+                                },
+                                // While picking, a row only picks: no menu and
+                                // no swipe-to-queue to fire by accident.
+                                onLongPress = if (picking) null else ({ onSongLongPress(song) }),
+                                onSwipeToQueue = if (picking) null else ({ onSongSwipe(song) }),
+                                rowBackground = Color.Transparent,
+                                // The track's place on the release, not its place in
+                                // what the filter — or a sort — left standing.
+                                trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
+                                subtitleColor = palette.onBackgroundVariant,
+                                downloadedTint = downloadedTint,
+                                isCurrent = isCurrent,
+                                isPlaying = isCurrent && isPlaying,
+                                activeTint = palette.accent,
+                                searchPlayingStyle = true,
+                            )
+                        }
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
@@ -825,7 +1049,7 @@ fun DetailScreen(
 
             // Tracks YouTube offers to round the playlist out, never folded
             // into the list above — see [DetailPage.suggestedSongs].
-            if (suggested.isNotEmpty()) {
+            if (suggested.isNotEmpty() && shortcutMode == null) {
                 item(key = "suggested-heading") {
                     SectionHeading(stringResource(R.string.suggested), palette)
                 }
@@ -855,7 +1079,10 @@ fun DetailScreen(
             }
 
             // Albums / Singles & EPs carousels (artist pages).
-            items(page.sections) { shelf ->
+            itemsIndexed(
+                page.sections,
+                key = { index, shelf -> "section:${shelf.title}#$index" },
+            ) { _, shelf ->
                 val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
@@ -874,7 +1101,12 @@ fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
                     ) {
-                        items(displayItems) { item ->
+                        itemsIndexed(
+                            displayItems,
+                            key = { index, item ->
+                                "${item.browseId ?: item.videoId ?: item.title}#$index"
+                            },
+                        ) { _, item ->
                             SectionCard(
                                 item = item,
                                 palette = palette,
@@ -898,6 +1130,81 @@ fun DetailScreen(
                             .align(Alignment.TopCenter)
                             .padding(top = topBarContentPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER),
                     )
+                }
+
+                // The playlist create menu, over the page and hung off the
+                // shortcut circle: the same popover panel, spring and scrim
+                // as the player's three-dot menu. Choosing a row closes it
+                // and starts the picking on this page's own list; the scrim,
+                // Back and a second look at the header all simply close it.
+                //
+                // The anchor handed to the popover is not the circle's own
+                // bounds. IosMenuPopover hangs its panel down from an
+                // anchor in the upper half of the screen, but an anchor in
+                // the lower half settles the panel at the very bottom,
+                // which is where the shortcut circle sits under the sleeve:
+                // the menu arrived as a bottom sheet instead of the popup
+                // beside the button it was in final6. So the panel's wanted
+                // top edge, just under the circle or just above it when
+                // there is no room below, is expressed as an anchor whose
+                // top is that edge and whose centre stays in the upper
+                // half, and the popover places the panel there, right edge
+                // lined up with the circle, growing out of that corner.
+                shortcutUi?.let { ui ->
+                    val density = LocalDensity.current
+                    val button = shortcutMenuAnchor
+                    val overlay = shortcutOverlayBounds
+                    val popoverAnchor = if (button != null && overlay != null) {
+                        val rows = (if (ui.canPoster) 1 else 0) +
+                            (if (ui.canLyricVideo) 1 else 0)
+                        val panelHeight = with(density) {
+                            (92 + rows * 62).dp.toPx()
+                        }
+                        val gap = with(density) { 8.dp.toPx() }
+                        val below = button.bottom + gap
+                        val panelTop = if (below + panelHeight <= overlay.bottom - gap) {
+                            below
+                        } else {
+                            (button.top - gap - panelHeight)
+                                .coerceAtLeast(overlay.top + gap)
+                        }
+                        Rect(
+                            left = button.left,
+                            top = panelTop,
+                            right = button.right,
+                            bottom = panelTop - overlay.height,
+                        )
+                    } else {
+                        button
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned {
+                                shortcutOverlayBounds = it.boundsInWindow()
+                            },
+                    ) {
+                    IosMenuPopover(
+                        item = ui.takeIf { shortcutMenuOpen },
+                        anchor = popoverAnchor,
+                        onDismiss = { shortcutMenuOpen = false },
+                    ) { menu ->
+                        PlaylistShortcutMenu(
+                            shortcut = menu,
+                            title = page.title,
+                            artworkUrl = page.thumbnailUrl,
+                            onPick = { mode ->
+                                // The panel stays composed while it plays
+                                // its way out; a second tap in that beat
+                                // must not restart the picking.
+                                if (shortcutMenuOpen) {
+                                    shortcutMenuOpen = false
+                                    menu.onStart(mode)
+                                }
+                            },
+                        )
+                    }
+                    }
                 }
 
     }
@@ -942,6 +1249,8 @@ private fun ReleaseHeader(
     onToggleLibrary: (() -> Unit)?,
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
+    /** A playlist's create shortcut, beside the plus. Null on every other page. */
+    shortcut: PlaylistShortcutUi? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     // Every row on a release carries the same credit — see [pageCredit] — so
@@ -1003,21 +1312,24 @@ private fun ReleaseHeader(
                             // page colour, not the still sleeve underneath.
                             alpha = 1f - canvasCover
                         }
-                        .drawWithContent {
-                            drawContent()
-                            // The player banner's dissolve, along smootherstep so
-                            // neither end of it shows as a line.
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
-                                        val t = i / FADE_CURVE_STOPS.toFloat()
-                                        t to Color.Black.copy(alpha = 1f - smootherStep(t))
-                                    },
-                                    startY = size.height * (1f - FULL_BLEED_FADE_FRACTION),
-                                    endY = size.height,
-                                ),
-                                blendMode = BlendMode.DstIn,
+                        // The player banner's dissolve, along smootherstep so
+                        // neither end of it shows as a line. Cached per size:
+                        // built in the draw, its stops array and shader were
+                        // remade on every frame the header scrolled through
+                        // the backdrop recording.
+                        .drawWithCache {
+                            val dissolve = Brush.verticalGradient(
+                                colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
+                                    val t = i / FADE_CURVE_STOPS.toFloat()
+                                    t to Color.Black.copy(alpha = 1f - smootherStep(t))
+                                },
+                                startY = size.height * (1f - FULL_BLEED_FADE_FRACTION),
+                                endY = size.height,
                             )
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(brush = dissolve, blendMode = BlendMode.DstIn)
+                            }
                         }
                         .background(palette.elevated),
                 )
@@ -1125,19 +1437,26 @@ private fun ReleaseHeader(
             // is willing to take the write — see [onToggleLibrary].
             val library = page.library?.takeIf { onToggleLibrary != null }
             Spacer(Modifier.height(18.dp))
+            val picking = shortcut?.mode != null
             Row(
                 modifier = Modifier
                     .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
                     .fillMaxWidth()
-                    .padding(horizontal = HEADER_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
+                    .padding(horizontal = HEADER_GUTTER)
+                    // The row reflows rather than snapping when picking
+                    // starts or ends: the shortcut circle folds away and
+                    // the pill in the middle flexes into the room it left,
+                    // then gives it back.
+                    .animateContentSize(tween(320)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (page.browseId.startsWith("local:")) {
+                if (page.browseId.startsWith("local:") && !picking) {
                     // Already on this device — a folder, a download, a local
                     // playlist — so there is no library to add it to, and a
                     // greyed-out plus would only promise one. Apple Music's
                     // own pair for that case: Play and Shuffle, side by side.
+                    // A local playlist's create shortcut stands at the end
+                    // of the row, where the plus would have been.
                     ActionPill(
                         icon = LilyBloomIcons.Play,
                         label = stringResource(R.string.play),
@@ -1146,6 +1465,7 @@ private fun ReleaseHeader(
                         size = RELEASE_SIDE_BUTTON,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(RELEASE_ACTION_GAP))
                     ActionPill(
                         icon = LilyBloomIcons.Shuffle,
                         label = stringResource(R.string.shuffle),
@@ -1157,6 +1477,7 @@ private fun ReleaseHeader(
                     // The song cache's copies, saved to Downloads in one go —
                     // from disk, so it works offline. See [LocalFolder.onDownload].
                     onDownloadAll?.let {
+                        Spacer(Modifier.width(RELEASE_ACTION_GAP))
                         CircleIconButton(
                             icon = Icons.Rounded.Download,
                             contentDescription = stringResource(R.string.download_all),
@@ -1164,24 +1485,55 @@ private fun ReleaseHeader(
                             size = RELEASE_SIDE_BUTTON,
                         )
                     }
+                    shortcut?.let {
+                        Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                        PlaylistShortcutButton(it)
+                    }
                     return@Row
                 }
+                // Shuffle, or — while picking — the way out of picking.
                 CircleIconButton(
-                    icon = LilyBloomIcons.Shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffle,
-                    haptic = Haptic.Resume,
+                    icon = if (picking) Icons.Rounded.Close else LilyBloomIcons.Shuffle,
+                    contentDescription = stringResource(
+                        if (picking) R.string.cancel else R.string.shuffle,
+                    ),
+                    onClick = { if (picking) shortcut?.onCancel() else onShuffle() },
+                    haptic = if (picking) Haptic.Tap else Haptic.Resume,
                     size = RELEASE_SIDE_BUTTON,
                 )
+                Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                // Play, or — while picking — how many songs are picked so
+                // far, in the pill Play stood in.
                 ActionPill(
-                    icon = LilyBloomIcons.Play,
-                    label = stringResource(R.string.play),
+                    icon = if (picking) null else LilyBloomIcons.Play,
+                    label = if (picking) {
+                        stringResource(
+                            R.string.poster_songs_selected,
+                            shortcut?.selectedCount ?: 0,
+                            shortcut?.mode?.maxSongs ?: 0,
+                        )
+                    } else {
+                        stringResource(R.string.play)
+                    },
                     onClick = onPlay,
                     filled = true,
                     size = RELEASE_SIDE_BUTTON,
                     modifier = Modifier.weight(1f),
+                    enabled = !picking,
                 )
-                if (library != null) {
+                Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                if (picking) {
+                    // The plus's place, become the way onward. It rests
+                    // until something is picked.
+                    CircleIconButton(
+                        icon = LilyBloomIcons.Check,
+                        contentDescription = stringResource(R.string.playlist_shortcut_continue),
+                        onClick = { shortcut?.onConfirm() },
+                        haptic = Haptic.ToggleOn,
+                        size = RELEASE_SIDE_BUTTON,
+                        enabled = (shortcut?.selectedCount ?: 0) > 0,
+                    )
+                } else if (library != null) {
                     CircleIconButton(
                         // A tick, not a filled-in plus: the pair reads as
                         // "not yet / done", which is what the state is.
@@ -1206,8 +1558,128 @@ private fun ReleaseHeader(
                         enabled = false,
                     )
                 }
+                // The create shortcut, right of the plus. While picking it
+                // folds away and the count pill flexes wider in its place.
+                shortcut?.let { ui ->
+                    AnimatedVisibility(
+                        visible = !picking,
+                        enter = expandHorizontally(tween(320)) + fadeIn(tween(320)),
+                        exit = shrinkHorizontally(tween(320)) + fadeOut(tween(200)),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.width(RELEASE_ACTION_GAP))
+                            PlaylistShortcutButton(ui)
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+/**
+ * A playlist's create shortcut: one circle right of the plus. Tapping it
+ * opens [PlaylistShortcutMenu] over the page, hung off this circle; picking
+ * the songs themselves then happens on the playlist's own list, under the
+ * header, where Shuffle becomes the cancel, Play becomes the selected count
+ * and the plus becomes the confirm.
+ */
+@Composable
+private fun PlaylistShortcutButton(shortcut: PlaylistShortcutUi) {
+    Box(Modifier.menuAnchor()) {
+        CircleIconButton(
+            icon = SfIcons.AutoAwesome,
+            contentDescription = stringResource(R.string.playlist_shortcut_title),
+            onClick = shortcut.onOpenMenu,
+            size = RELEASE_SIDE_BUTTON,
+        )
+    }
+}
+
+/**
+ * What to make from this playlist, in the player's own menu panel: the
+ * playlist's sleeve and name at the head, then the song poster and the
+ * lyric video as full menu rows with what each will ask for underneath.
+ * The rows only choose which studio the pick is for; the picking, its
+ * limits and its confirm all stay on the playlist page itself.
+ */
+@Composable
+private fun PlaylistShortcutMenu(
+    shortcut: PlaylistShortcutUi,
+    title: String,
+    artworkUrl: String?,
+    onPick: (PlaylistShortcutMode) -> Unit,
+) {
+    val colors = iosMenuColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .shadow(6.dp, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.pressed)
+                .thumbnailBorder(RoundedCornerShape(10.dp)),
+        ) {
+            if (artworkUrl == null) {
+                CoverPlaceholder(
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    base = colors.pressed,
+                    tint = colors.secondaryLabel,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+            AsyncImage(
+                model = artworkUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = title,
+                color = colors.label,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.playlist_shortcut_title),
+                color = colors.secondaryLabel,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    IosMenuSeparator(colors)
+    if (shortcut.canPoster) {
+        IosMenuRow(
+            label = stringResource(R.string.poster_title),
+            icon = SfIcons.Appearance,
+            description = stringResource(R.string.poster_choose_songs),
+            onClick = { onPick(PlaylistShortcutMode.POSTER) },
+        )
+    }
+    if (shortcut.canLyricVideo) {
+        IosMenuRow(
+            label = stringResource(R.string.lyric_video_title),
+            icon = SfIcons.Video,
+            description = stringResource(R.string.playlist_shortcut_choose_one_song),
+            onClick = { onPick(PlaylistShortcutMode.LYRIC_VIDEO) },
+        )
     }
 }
 
@@ -1581,18 +2053,19 @@ private fun PageBackground(
             // left where the artwork stops. Eased rather than run straight: a
             // gradient that changes slope at a stop shows a line at that stop,
             // however close the colours either side of it are.
+            val scrim = remember(palette.wash) {
+                Brush.verticalGradient(
+                    0.45f to Color.Transparent,
+                    0.65f to palette.wash.copy(alpha = 0.30f),
+                    0.82f to palette.wash.copy(alpha = 0.72f),
+                    0.94f to palette.wash.copy(alpha = 0.95f),
+                    1.00f to palette.wash,
+                )
+            }
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            0.65f to palette.wash.copy(alpha = 0.30f),
-                            0.82f to palette.wash.copy(alpha = 0.72f),
-                            0.94f to palette.wash.copy(alpha = 0.95f),
-                            1.00f to palette.wash,
-                        ),
-                    ),
+                    .background(scrim),
             )
         }
     }
@@ -1694,12 +2167,18 @@ private fun ActionRow(
  */
 @Composable
 private fun ActionPill(
-    icon: ImageVector,
+    icon: ImageVector?,
     label: String,
     onClick: () -> Unit,
     filled: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
+    /**
+     * False while the pill is only saying something — the picked count,
+     * where Play stood — rather than doing it. It keeps its fill either
+     * way: a count dimmed like a disabled button would read as broken.
+     */
+    enabled: Boolean = true,
 ) {
     // Resume rather than a flat tap: both start a queue, and the rising pair
     // says so.
@@ -1719,7 +2198,7 @@ private fun ActionPill(
                         .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
-            .clickable {
+            .clickable(enabled = enabled) {
                 haptics.play(Haptic.Resume)
                 onClick()
             }
@@ -1727,19 +2206,34 @@ private fun ActionPill(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = content,
-            maxLines = 1,
-        )
+        // Play becoming the picked count (and back) crossfades in place
+        // while the pill itself flexes around it.
+        AnimatedContent(
+            targetState = icon to label,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.85f)) togetherWith
+                    (fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.85f))
+            },
+            label = "action_pill_content",
+        ) { (pillIcon, pillLabel) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pillIcon != null) {
+                    Icon(
+                        imageVector = pillIcon,
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = pillLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -1831,12 +2325,23 @@ private fun CircleIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(size * 0.44f),
-        )
+        // Shuffle becoming the picking cancel, the plus becoming its
+        // confirm: the glyph swaps in place rather than blinking.
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.7f)) togetherWith
+                    (fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.7f))
+            },
+            label = "circle_button_icon",
+        ) { glyph ->
+            Icon(
+                imageVector = glyph,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(size * 0.44f),
+            )
+        }
     }
 }
 

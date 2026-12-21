@@ -169,6 +169,7 @@
     <string name="search">खोजें</string>
     <string name="search_empty">YouTube Music पर लाखों गाने खोजें।</string>
     <string name="search_hint">कलाकार, गाने, लिरिक्स और बहुत कुछ</string>
+    <string name="identify_song">गाना पहचानें</string>
     <string name="selected">चयनित</string>
     <string name="share">शेयर करें</string>
     <string name="shelf_artists_on_the_rise">उभरते कलाकार</string>
@@ -331,4 +332,26 @@
     <string name="search_playlists">प्लेलिस्ट</string>
     <string name="search_more">और</string>
     <string name="auto_quality">स्वचालित</string>
+    <string name="lyric_motion_style">गीत गति शैली</string>
+    <string name="lyric_motion_style_subtitle">गाई जाने वाली पंक्ति कैसे चलती है, जहाँ भी गीत दिखाए जाते हैं।</string>
+    <string name="lyric_motion_done">हो गया</string>
+    <string name="lyric_motion_preview_text">आपकी ध्वनि खिली हुई</string>
+    <string name="lyric_motion_karaoke_sweep">डिफ़ॉल्ट · कराओके स्वीप</string>
+    <string name="lyric_motion_word_rise">उठते शब्द</string>
+    <string name="lyric_motion_wave">लहर</string>
+    <string name="lyric_motion_zoom">ज़ूम</string>
+    <string name="lyric_motion_blur">धुंधलापन</string>
+    <string name="lyric_motion_glitch">ग्लिच</string>
+    <string name="lyric_motion_bounce">उछाल</string>
+    <string name="lyric_motion_typewriter">टाइपराइटर</string>
+    <string name="lyric_motion_flip">पलटना</string>
+    <string name="lyric_motion_rotate">घूर्णन</string>
+    <string name="lyric_motion_word_scale">शब्द पैमाना</string>
+    <string name="lyric_motion_word_color">शब्द रंग</string>
+    <string name="lyric_motion_underline">रेखांकन</string>
+    <string name="lyric_motion_float">तैरना</string>
+    <string name="lyric_motion_particles">कण</string>
+    <string name="lyric_motion_beat_shake">बीट कंपन</string>
+    <string name="lyric_motion_split_letters">विभाजित अक्षर</string>
+    <string name="lyric_motion_code_editor">कोड संपादक</string>
 </resources>
