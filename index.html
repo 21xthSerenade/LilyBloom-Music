@@ -126,18 +126,50 @@
         <div class="hero-glow" aria-hidden="true"></div>
         <figure class="phone phone-hero" data-showcase="hero-player" data-asset-slot="public/showcase/hero-player-{theme}.webp" data-reveal>
           <div class="phone-frame">
-            <div class="phone-screen screen-player">
-              <div class="screen-status"><span>09:41</span><span class="camera"></span><span>5G <svg class="battery-icon" viewBox="0 0 28 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="21" height="10" rx="2.5"/><path d="M26 10v4"/><rect x="4.5" y="9.5" width="13" height="5" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
-              <div class="player-top"><span><svg class="glyph-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></span><span class="mono">LILYBLOOM</span><span>•••</span></div>
-              <div class="artwork artwork-sunset"><span class="artwork-lily"><img class="iconic-lily" src="/assets/lily-white.png" alt="" aria-hidden="true" /></span><span class="vinyl-ring"></span></div>
-              <div class="track-copy"><strong data-i18n="mock.track">Midnight Garden</strong><span data-i18n="mock.artist">LilyBloom Session</span></div>
-              <div class="lyric-lines"><span data-i18n="mock.lyric1">stay where the quiet flowers grow</span><strong data-i18n="mock.lyric2">your sound is coming home</strong><span data-i18n="mock.lyric3">in every color of the night</span></div>
-              <div class="progress"><span></span></div>
-              <div class="time-row mono"><span>1:42</span><span>3:36</span></div>
-              <div class="transport"><span><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span><span><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg></span><span class="play"><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg></span><span><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span></div>
+            <div class="phone-screen screen-player real-player" aria-label="LilyBloom player preview">
+              <img class="real-player-bg" src="/assets/player-artwork-test.webp" alt="" aria-hidden="true" />
+              <div class="real-player-shade" aria-hidden="true"></div>
+              <div class="real-player-content">
+                <div class="real-status"><strong>20.27</strong><span class="real-status-icons" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></svg><svg viewBox="0 0 24 24"><path d="M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg><span>30%</span></span></div>
+                <div class="real-player-head">
+                  <span class="real-handle" aria-hidden="true"></span>
+                  <span class="real-source">Diputar dari Recents</span>
+                  <span class="real-favorite-pill" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.4l6-.9L12 3Z"/></svg><i></i><i></i><i></i></span>
+                </div>
+                <img class="real-artwork" src="/assets/player-artwork-test.webp" alt="Suicide Squad album artwork" />
+                <div class="real-best-row">
+                  <span class="real-best"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="15" r="3"/></svg>Bagian Terbaik</span>
+                  <span class="real-layer" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg></span>
+                </div>
+                <div class="real-lyrics" aria-hidden="true">
+                  <span>Caught in a landslide</span>
+                  <strong>No escape from reality</strong>
+                  <span>Open your eyes</span>
+                </div>
+                <div class="real-track">
+                  <strong>Bohemian Rhapsody</strong>
+                  <span>Panic! At The Disco</span>
+                </div>
+                <div class="real-transport" aria-hidden="true">
+                  <span class="real-shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span>
+                  <span class="real-skip"><svg viewBox="0 0 24 24"><path d="M11 6 3 12l8 6V6Zm10 0-8 6 8 6V6Z"/></svg></span>
+                  <span class="real-pause"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></span>
+                  <span class="real-skip"><svg viewBox="0 0 24 24"><path d="m13 6 8 6-8 6V6ZM3 6l8 6-8 6V6Z"/></svg></span>
+                  <span class="real-repeat"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>
+                </div>
+                <div class="real-progress" aria-hidden="true"><span></span><i></i></div>
+                <div class="real-times"><span>0:11</span><span>-5:50</span></div>
+                <div class="real-bottom-actions" aria-hidden="true">
+                  <span><svg viewBox="0 0 24 24"><path d="M5 5h14v11H9l-4 4V5Z"/><path d="M9 10h.01M13 10h.01"/></svg></span>
+                  <span class="real-cast"><svg viewBox="0 0 24 24"><path d="M5 19a8 8 0 0 1 8-8M5 15a4 4 0 0 1 4-4"/><circle cx="6" cy="18" r="1.4"/><path d="M4 5h16v14h-6"/></svg></span>
+                  <span><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg></span>
+                </div>
+                <div class="real-device">MegurineX's Phone</div>
+                <span class="real-gesture" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
-          <figcaption class="asset-label mono">VENTORA · HERO / PLAYER</figcaption>
+          <figcaption class="asset-label mono">CODE MOCKUP · HERO / PLAYER</figcaption>
         </figure>
         <aside class="floating-card island-card" data-float-card>
           <span class="island-pill"><i></i><b data-i18n="mock.island">Now playing</b><span><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>

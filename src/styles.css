@@ -498,3 +498,57 @@ html[data-theme="dark"] .iconic-normal-dark{display:block}
 .media-icon{width:1em;height:1em;display:block;flex:0 0 auto}.transport>span{display:grid;place-items:center}.transport .media-icon{width:1.35rem;height:1.35rem}.transport .play .media-icon{width:1.7rem;height:1.7rem;margin-left:.18rem}.island-pill .media-icon,.island-expanded .media-icon,.widget-card .media-icon,.mini-player .media-icon{width:1.15rem;height:1.15rem}.home-hero-card .media-icon{width:1.25rem;height:1.25rem;margin-left:.12rem}.poster-media .media-icon{width:2.2rem;height:2.2rem;margin-left:.25rem}
 
 .glyph-icon{width:1.05rem;height:1.05rem;display:block}.bottom-nav .glyph-icon{width:1.15rem;height:1.15rem}.battery-icon{width:1.15rem;height:1rem;display:inline-block;vertical-align:-.18rem;margin-left:.25rem}.player-top .glyph-icon{width:1.1rem;height:1.1rem}.home-head .glyph-icon{width:1.15rem;height:1.15rem}
+
+/* Hero player recreated in code from Arief's screenshot for fidelity testing. */
+.real-player{container-type:inline-size;padding:0!important;color:#fff;background:#6f4a3d;font-family:"Instrument Sans",system-ui,sans-serif}
+.real-player-bg{position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(34px) saturate(1.25);transform:scale(1.12)}
+.real-player-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(92,62,72,.28),rgba(91,62,45,.08) 34%,rgba(73,35,42,.22) 72%,rgba(52,24,39,.48));backdrop-filter:blur(2px)}
+.real-player-content{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:4.2cqw 6.2cqw 3.4cqw}
+.real-player svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.real-status{display:flex;align-items:center;justify-content:space-between;font-size:3.7cqw;line-height:1;text-shadow:0 1px 8px rgba(0,0,0,.2)}
+.real-status-icons{display:flex;align-items:center;gap:2.2cqw;font-weight:700}
+.real-status-icons svg{width:4.6cqw;height:4.6cqw}
+.real-player-head{position:relative;height:12.5cqw;display:grid;place-items:start center;margin-top:3.2cqw}
+.real-handle{width:13cqw;height:1.25cqw;border-radius:99px;background:rgba(255,255,255,.9);box-shadow:0 1px 8px rgba(0,0,0,.18)}
+.real-source{margin-top:2.4cqw;font-size:3.55cqw;font-weight:650;text-shadow:0 1px 10px rgba(0,0,0,.24)}
+.real-favorite-pill{position:absolute;right:-1.2cqw;top:-.4cqw;display:flex;align-items:center;gap:2.1cqw;padding:3.2cqw 4.2cqw;border:1px solid rgba(255,255,255,.14);border-radius:99px;background:rgba(5,5,7,.92);box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.real-favorite-pill svg{width:5.8cqw;height:5.8cqw;stroke-width:1.8}
+.real-favorite-pill i{width:1.15cqw;height:1.15cqw;border-radius:50%;background:#fff}
+.real-artwork{width:100%;aspect-ratio:1;object-fit:cover;border-radius:3.6cqw;box-shadow:0 5cqw 10cqw rgba(45,18,22,.28)}
+.real-best-row{position:relative;display:flex;justify-content:center;align-items:center;margin-top:3.4cqw;min-height:10cqw}
+.real-best{display:inline-flex;align-items:center;gap:2cqw;padding:2.5cqw 4.6cqw;border:1px solid rgba(255,255,255,.28);border-radius:99px;background:rgba(255,255,255,.16);backdrop-filter:blur(14px);font-size:3.8cqw;font-weight:650;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.real-best svg{width:4.6cqw;height:4.6cqw}
+.real-layer{position:absolute;right:0;width:10cqw;height:10cqw;display:grid;place-items:center;border-radius:50%;background:rgba(255,190,145,.42);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px)}
+.real-layer svg{width:5.6cqw;height:5.6cqw;transform:rotate(-18deg)}
+.real-lyrics{display:grid;gap:5.2cqw;margin-top:2.2cqw;line-height:1.18;letter-spacing:-.025em}
+.real-lyrics span{font-size:5.35cqw;font-weight:650;color:rgba(255,226,204,.72)}
+.real-lyrics strong{font-size:6.55cqw;line-height:1.16;letter-spacing:-.035em;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.16)}
+.real-track{display:grid;gap:.7cqw;margin-top:auto;padding-top:6cqw;line-height:1.18;letter-spacing:-.025em}
+.real-track strong{font-size:5.7cqw}
+.real-track span{font-size:5.15cqw;font-weight:620;color:rgba(255,226,204,.78)}
+.real-transport{display:flex;align-items:center;justify-content:space-between;padding:7cqw 2.2cqw 4.8cqw}
+.real-transport>span{display:grid;place-items:center}
+.real-shuffle,.real-repeat{opacity:.72}
+.real-shuffle svg,.real-repeat svg{width:6.4cqw;height:6.4cqw;stroke-width:2.1}
+.real-skip svg{width:10.5cqw;height:10.5cqw;fill:currentColor;stroke:none}
+.real-pause svg{width:9.5cqw;height:9.5cqw;fill:currentColor;stroke:none}
+.real-progress{position:relative;height:.75cqw;border-radius:99px;background:rgba(255,255,255,.34)}
+.real-progress span{position:absolute;inset:0 auto 0 0;width:4.5%;border-radius:inherit;background:#fff}
+.real-progress i{position:absolute;left:3.2%;top:50%;width:1.15cqw;height:5.2cqw;border-radius:99px;background:#fff;transform:translate(-50%,-50%);box-shadow:0 1px 8px rgba(0,0,0,.2)}
+.real-times{display:flex;justify-content:space-between;margin-top:2.2cqw;font-size:3.45cqw;font-weight:620;color:rgba(255,255,255,.88)}
+.real-bottom-actions{display:flex;align-items:center;justify-content:space-around;margin-top:6.2cqw;color:rgba(255,244,235,.92)}
+.real-bottom-actions svg{width:7.2cqw;height:7.2cqw;stroke-width:1.9}
+.real-cast{color:#ffb7c9}
+.real-device{margin-top:3.2cqw;text-align:center;font-size:3.25cqw;font-weight:620;color:rgba(255,255,255,.62)}
+.real-gesture{width:34cqw;height:1.05cqw;margin:4.2cqw auto 0;border-radius:99px;background:rgba(255,255,255,.82)}
+html[data-theme="light"] .real-player{color:#211817}
+html[data-theme="light"] .real-player-shade{background:linear-gradient(180deg,rgba(255,246,238,.42),rgba(255,244,232,.2) 38%,rgba(255,238,230,.34) 74%,rgba(255,232,238,.58))}
+html[data-theme="light"] .real-handle{background:rgba(33,24,23,.72)}
+html[data-theme="light"] .real-lyrics span,html[data-theme="light"] .real-track span{color:rgba(67,42,35,.68)}
+html[data-theme="light"] .real-lyrics strong{color:#211817;text-shadow:none}
+html[data-theme="light"] .real-best{background:rgba(255,255,255,.42);border-color:rgba(33,24,23,.12)}
+html[data-theme="light"] .real-progress{background:rgba(33,24,23,.2)}
+html[data-theme="light"] .real-progress span,html[data-theme="light"] .real-progress i{background:#211817}
+html[data-theme="light"] .real-times,html[data-theme="light"] .real-bottom-actions{color:rgba(33,24,23,.82)}
+html[data-theme="light"] .real-device{color:rgba(33,24,23,.58)}
+html[data-theme="light"] .real-gesture{background:rgba(33,24,23,.68)}
