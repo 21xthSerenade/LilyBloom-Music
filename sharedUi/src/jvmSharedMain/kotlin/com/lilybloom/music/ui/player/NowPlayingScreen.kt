@@ -2057,7 +2057,9 @@ fun NowPlayingScreen(
         // and the sleeve needs that room more than the caption does. A
         // tablet's landscape has room for both.
         if (!(sideways && !fullscreenInPlace)) {
-            Spacer(Modifier.height(18.dp))
+            // Tighter than it was: the transport dock above this row needs
+            // the height more than the caption's gap does.
+            Spacer(Modifier.height(12.dp))
             Box(
                 modifier = Modifier.fillMaxWidth().height(20.dp),
                 contentAlignment = Alignment.TopCenter,
@@ -3588,7 +3590,7 @@ fun NowPlayingScreen(
                         // [slack] grows by roughly that whole band and the
                         // spread ran to its cap: the deck below grew taller,
                         // and previous / progress / next lifted up against the
-                        // artist and play-pause row, which stayed locked.
+                        // artist row, which stayed locked.
                         // Recomputing the slack as if the preview were reserved
                         // (the same reference [refTitleTop] below locks the
                         // credits to) keeps the deck's height, and so the
@@ -3645,7 +3647,7 @@ fun NowPlayingScreen(
                         val groupTop = (
                             maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
                             ).coerceAtLeast(0.dp) / 2
-                        // No lyrics preview: the title/artist/play-pause row is
+                        // No lyrics preview: the title/artist row is
                         // locked to the exact top it has WITH the lyrics preview
                         // (recomputed from the with-lyrics sleeve size), and the
                         // enlarged artwork is centred in the space above that
@@ -3683,7 +3685,7 @@ fun NowPlayingScreen(
                         // never drifts while the spread steps between its
                         // lyrics and no-lyrics targets after a song switch.
                         // Settled positions are unchanged; only the drift
-                        // of title/artist/play-pause disappears.
+                        // of the title/artist row disappears.
                         val refTitleTop = run {
                             val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
                             val refWant = minOf(
@@ -3732,8 +3734,8 @@ fun NowPlayingScreen(
                         // the video. They anchor to the foot of this box
                         // instead: just above the progress deck while it is
                         // up, and travelling down with the box as the deck
-                        // stands down after the idle timeout, until title,
-                        // artist and play/pause are the only chrome left,
+                        // stands down after the idle timeout, until the title
+                        // and artist are the only chrome left,
                         // hard against the bottom edge over a clear Canvas.
                         // Every other picture keeps the locked regular layout.
                         fun regularTitleTop(): Dp = lerp(
@@ -4700,17 +4702,12 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.width(10.dp))
-                            // Play/pause at the far right of the title/artist row.
-                            // Star and ⋯ moved to the top-right corner (below,
-                            // over the sleeve); previous/next flank the progress
-                            // bar at the foot.
-                            PlayerPlayPauseButton(
-                                isPlaying = isPlaying,
-                                isLoading = isLoading || audioVersionSwitching,
-                                onPlayPause = onPlayPause,
-                                animationsActive = !lyricPicker.picking,
-                            )
+                            // No transport in the title row: shuffle, previous,
+                            // play/pause, next and repeat all live in the
+                            // floating dock under the progress bar, and the
+                            // credits take the row's whole width. Star and ⋯
+                            // sit in their pill at the top-right corner
+                            // (below, over the sleeve).
                         }
 
                         // Canvas sandbox: Best Part at the left, directly
@@ -4937,7 +4934,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // ---- Bottom: previous, progress, next, then toggles ----
+                    // ---- Bottom: progress, transport dock, then toggles ----
                     // One block, measured at its natural height and pinned to the foot
                     // of the player. Whatever is left over above it is the artwork's,
                     // which is what keeps this row of controls in the same place on
@@ -4995,57 +4992,74 @@ fun NowPlayingScreen(
                             )
                         }
                     }
-                    // Previous, the progress bar, next — at the foot of
-                    // the player, where the volume bar used to be. No volume
-                    // bar in any layout now; the level is hardware keys, the
-                    // system panel and the output sheet. Play/pause is up in
-                    // the title row. The title sits a small gap above this
+                    // The progress bar at the foot of the player, full
+                    // width now that previous and next have moved into the
+                    // transport dock below it. No volume bar in any layout;
+                    // the level is hardware keys, the system panel and the
+                    // output sheet. The title sits a small gap above this
                     // row: the weighted box's bottom padding, plus half the
-                    // tall-screen spread.
+                    // tall-screen spread. That spread is also what absorbs
+                    // the dock's height on a tall screen, so the sleeve and
+                    // the lyrics preview keep their places; only a short
+                    // screen, with no spread left to give, trades artwork
+                    // height for the dock.
                     Spacer(Modifier.height(2.dp + controlSpread / 2))
-                    // The stream stats, centred over the progress bar.
+                    // The stream stats, centred over the progress bar. The
+                    // format line stays here, above the bar, rather than
+                    // beside the title.
                     StreamStatsLine(song)
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
-                    ProgressTransportRow(
+                    PlayerScrubber(
+                        shown = shown,
+                        durationMs = durationMs,
+                        loading = versionSwitching,
+                        mixing = mixing && !scrub.scrubbing,
+                        // Hidden while scrubbing: the planner is still
+                        // describing where the transition *would* be, and a
+                        // marker under a finger moving the playhead invites
+                        // reading it as a drag target.
+                        transitionWindow = transitionWindow
+                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                            ?.let { it.start..it.end },
+                        onScrub = onScrub,
+                        onScrubFinished = onScrubFinished,
+                        wavy = false,
+                        isPlaying = isPlaying,
+                    ) {
+                        PlaybackQualityLabel(
+                            song = song,
+                            isLoading = isLoading,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 8.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    // Shuffle, previous, play/pause, next and repeat in one
+                    // floating dock. The same state and callbacks the
+                    // queue's playback pills drive, so the dock and the
+                    // queue never disagree about the mode.
+                    TransportDock(
+                        isPlaying = isPlaying,
+                        isLoading = isLoading || audioVersionSwitching,
                         previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
                         nextEnabled = !controlsLocked && hasNext,
+                        shuffleEnabled = shuffleEnabled,
+                        repeatMode = repeatMode,
                         onPrevious = onPrevious,
+                        onPlayPause = onPlayPause,
                         onNext = onNext,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
                         animationsActive = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || queueControlsOpen) &&
                             (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
-                    ) {
-                        PlayerScrubber(
-                            shown = shown,
-                            durationMs = durationMs,
-                            loading = versionSwitching,
-                            mixing = mixing && !scrub.scrubbing,
-                            // Hidden while scrubbing: the planner is still
-                            // describing where the transition *would* be, and a
-                            // marker under a finger moving the playhead invites
-                            // reading it as a drag target.
-                            transitionWindow = transitionWindow
-                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                ?.let { it.start..it.end },
-                            onScrub = onScrub,
-                            onScrubFinished = onScrubFinished,
-                            wavy = false,
-                            isPlaying = isPlaying,
-                        ) {
-                            PlaybackQualityLabel(
-                                song = song,
-                                isLoading = isLoading,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = 8.dp),
-                            )
-                        }
-                    }
+                    )
                     Spacer(Modifier.height(10.dp + controlSpread / 2))
 
                     playerActions()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
                     }
                     }
                     }
