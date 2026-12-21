@@ -363,12 +363,12 @@ private data class IslandPalette(
  * that hears the tap. The morph moves and resizes this one window frame
  * by frame; the card's outside-touch fold rides FLAG_WATCH_OUTSIDE_TOUCH.
  *
- * The capsule is AMOLED black in light and dark mode alike, resting whole
- * on the status bar's own line over the camera cutout on every window
- * type, slim around the camera rather than seated below the bar. On the
- * plain overlay that line is under the shade, so its touches may land on
- * the shade there; the capsule keeps the camera line regardless, as a
- * built-in island does. Its place and size are calibrated automatically
+ * The capsule is AMOLED black in light and dark mode alike, slim around
+ * the camera and centred on the cutout automatically. On the plain
+ * overlay its lower edge is kept a small, fixed strip below the status
+ * bar, so that strip stays tappable even though the shade owns touches
+ * on the camera line itself; the capsule never grows fat to earn that
+ * strip. Its place and size are calibrated automatically
  * from the display cutout's bounding rect and the status bar height;
  * Settings holds only a small manual offset correction
  * for a phone that reports its cutout imprecisely. The cover sits left of
@@ -1004,6 +1004,8 @@ internal class DynamicIslandEngine(
         val capsuleWidthDp: Float,
         val capsuleHeightDp: Float,
         val statusBarHeightPx: Int,
+        /** Bottom of the shade's touchable status bar region, in px. */
+        val shadeTouchBottomPx: Int,
     )
 
     /** A framework dimen in px, or [fallbackPx] when the OEM has none. */
@@ -1021,32 +1023,53 @@ internal class DynamicIslandEngine(
     /** Geometry from the display itself: cutout rects and status bar inset. */
     private fun readAutoGeometry(): AutoGeometry {
         var statusBarPx = 0
-        var cutout: Rect? = null
+        var cutouts: List<Rect> = emptyList()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
                 val insets = windowManager.maximumWindowMetrics.windowInsets
                 statusBarPx = insets.getInsets(WindowInsets.Type.statusBars()).top
-                cutout = insets.displayCutout?.boundingRects
+                cutouts = insets.displayCutout?.boundingRects
                     ?.filter { it.width() > 0 && it.height() > 0 }
-                    ?.minByOrNull { it.top }
+                    .orEmpty()
             }
         }
         if (statusBarPx <= 0) statusBarPx = androidDimenPx("status_bar_height")
         if (statusBarPx <= 0) statusBarPx = dp(24f)
-        return geometryFrom(statusBarPx, cutout)
+        return geometryFrom(statusBarPx, cutouts)
     }
 
-    private fun geometryFrom(statusBarPx: Int, cutout: Rect?): AutoGeometry {
+    private fun geometryFrom(statusBarPx: Int, cutouts: List<Rect>): AutoGeometry {
         val density = context.resources.displayMetrics.density
         val statusBarDp = statusBarPx / density
         // Only a cutout on the status bar's own line anchors the capsule;
-        // a side or bottom cutout is not the camera the pill wraps.
-        val camera = cutout?.takeIf { it.top <= statusBarPx + dp(8f) }
+        // a side or bottom cutout is not the camera the pill wraps. With
+        // several rects, the one nearest the screen centre is the camera.
+        val screenCentreX = screenWidthPx() / 2
+        val camera = cutouts
+            .filter { it.top <= statusBarPx + dp(8f) }
+            .minByOrNull { abs(it.centerX() - screenCentreX) + it.top }
         val cutoutWidthDp = camera?.let { it.width() / density } ?: 0f
-        val cutoutHeightDp = camera?.let { it.height() / density } ?: 0f
-        // Slim around the camera: just tall enough to wrap the cutout
-        // whole and hold the cover, never the status bar's full height.
-        val heightDp = maxOf(cutoutHeightDp + 4f, minOf(statusBarDp - 6f, 32f))
+        // A punch-hole bounding rect commonly runs from the top edge to
+        // the hole's bottom, so its height is not the hole's diameter
+        // and its centre sits above the lens. The diameter is the
+        // smaller side; when the rect reaches the top edge and is taller
+        // than wide, the lens centre is one radius above its bottom.
+        // That is what used to seat the capsule flush with the top edge
+        // and leave the listener correcting it by hand.
+        val cameraDiameterDp = camera?.let {
+            minOf(it.width(), it.height()) / density
+        } ?: 0f
+        val cameraCentreYPx = camera?.let {
+            if (it.top <= dp(2f) && it.height() > it.width()) {
+                it.bottom - it.width() / 2
+            } else {
+                it.centerY()
+            }
+        }
+        // Slim around the camera: just tall enough to wrap the lens and
+        // hold the cover, never the status bar's full height and never
+        // fattened to buy a touchable strip.
+        val heightDp = maxOf(cameraDiameterDp + 8f, minOf(statusBarDp - 6f, 32f))
             .coerceIn(30f, 36f)
         // Room for the cover on one side of the camera and the waveform on
         // the other, and no wider: the clock and status icons keep theirs.
@@ -1056,18 +1079,21 @@ internal class DynamicIslandEngine(
             176f
         }
         val heightPx = dp(heightDp)
-        val topPx = if (camera != null) {
-            (camera.centerY() - heightPx / 2)
-                .coerceIn(0, maxOf(0, statusBarPx - dp(6f)))
+        val topPx = if (cameraCentreYPx != null) {
+            (cameraCentreYPx - heightPx / 2).coerceAtLeast(0)
         } else {
             ((statusBarPx - heightPx) / 2).coerceAtLeast(0)
         }
         return AutoGeometry(
-            centerXPx = camera?.centerX() ?: screenWidthPx() / 2,
+            centerXPx = camera?.centerX() ?: screenCentreX,
             topPx = topPx,
             capsuleWidthDp = widthDp,
             capsuleHeightDp = heightDp,
             statusBarHeightPx = statusBarPx,
+            shadeTouchBottomPx = maxOf(
+                statusBarPx,
+                androidDimenPx("status_bar_height"),
+            ),
         )
     }
 
@@ -1180,13 +1206,13 @@ internal class DynamicIslandEngine(
         probe.setOnApplyWindowInsetsListener { _, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val statusBarPx = insets.getInsets(WindowInsets.Type.statusBars()).top
-                val cutout = insets.displayCutout?.boundingRects
+                val cutouts = insets.displayCutout?.boundingRects
                     ?.filter { it.width() > 0 && it.height() > 0 }
-                    ?.minByOrNull { it.top }
-                if (statusBarPx > 0 || cutout != null) {
+                    .orEmpty()
+                if (statusBarPx > 0 || cutouts.isNotEmpty()) {
                     val measured = geometryFrom(
                         if (statusBarPx > 0) statusBarPx else autoGeometry().statusBarHeightPx,
-                        cutout,
+                        cutouts,
                     )
                     if (measured != autoGeometryCache) {
                         autoGeometryCache = measured
@@ -1563,10 +1589,25 @@ internal class DynamicIslandEngine(
         } else {
             ((screenWidthPx() - widthPx) / 2).coerceAtLeast(0)
         }
-        // Whole on the camera line on every window type, plain overlay
-        // included: no floor seats it below the status bar.
-        val capsuleTop = auto.topPx + dp(settings.calibrationOffsetYDp) +
-            dp(settings.mini.offsetYDp)
+        // Centred on the camera by the automatic calibration. On the
+        // plain overlay the shade owns touches on the status bar line,
+        // so the capsule's lower edge keeps a small strip below that
+        // line: enough to tap, drag and flick, without seating the
+        // whole capsule under the bar or making it fat. A capsule the
+        // calibration already drops further is left exactly there.
+        val alignedTop = auto.topPx +
+            (dp(auto.capsuleHeightDp) - dp(capsuleHeightDp)) / 2 +
+            dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
+        val capsuleTop = if (
+            windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
+            !bottom
+        ) {
+            val touchStripTop = auto.shadeTouchBottomPx +
+                dp(TOUCH_STRIP_DP) - dp(capsuleHeightDp)
+            maxOf(alignedTop, touchStripTop)
+        } else {
+            alignedTop
+        }
         val top = if (bottom) {
             // The legacy bottom position rests at the screen's foot.
             context.resources.displayMetrics.heightPixels - heightPx -
@@ -2990,6 +3031,8 @@ internal class DynamicIslandEngine(
         const val CAPSULE_LYRIC_POLL_MS = 100L
         /** Status bar room kept clear on each side of the capsule, in dp. */
         const val SIDE_RESERVE_DP = 84f
+        /** Capsule strip kept below the status bar for touch, in dp. */
+        const val TOUCH_STRIP_DP = 8f
         const val COVER_PLACEHOLDER = 0xFF26262B.toInt()
         const val COVER_PX = 256
         /** Liquid-glass tint floor alpha; never broken-transparent. */

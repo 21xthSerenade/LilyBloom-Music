@@ -347,6 +347,19 @@ object DynamicIslandPreferences {
             var edgeOffsetDp = prefs.getInt(KEY_OFFSET, DynamicIslandSettings.DEFAULT_OFFSET_DP)
                 .coerceIn(0, MAX_OFFSET_DP)
             var calibrationReset = false
+            if (prefs.getInt(KEY_CALIBRATION_REV, 0) < CALIBRATION_REV) {
+                // The automatic seat now derives the lens centre from the
+                // cutout rect itself, including punch-hole rects that run
+                // to the top edge. A manual offset saved to correct the
+                // old flush-with-the-top seat would apply that correction
+                // twice, so calibration starts again from automatic.
+                calibrationReset = true
+                prefs.edit()
+                    .putInt(KEY_CALIBRATION_REV, CALIBRATION_REV)
+                    .putFloat(KEY_CAL_OFFSET_X, 0f)
+                    .putFloat(KEY_CAL_OFFSET_Y, 0f)
+                    .apply()
+            }
             if (prefs.getInt(KEY_DESIGN_REV, 0) < DESIGN_REV) {
                 // Calibration became automatic (cutout rect plus status bar
                 // height), with the manual offsets demoted to a small
@@ -730,6 +743,9 @@ object DynamicIslandPreferences {
 
     private const val DESIGN_REV = 4
 
+    /** Precise cutout-centre calibration revision. */
+    private const val CALIBRATION_REV = 1
+
     /** Mini lyric/title default revision; separate from [DESIGN_REV] so
      *  the default change never re-runs the calibration reset. */
     private const val MINI_TEXT_REV = 1
@@ -743,6 +759,7 @@ object DynamicIslandPreferences {
     private const val PREFIX_EXPANDED = "expanded_"
 
     private const val KEY_DESIGN_REV = "design_rev"
+    private const val KEY_CALIBRATION_REV = "calibration_rev"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PRESET = "preset"
     private const val KEY_HOST_MODE = "host_mode"

@@ -82,18 +82,14 @@ object DynamicIslandHost {
         ).also { cachedDetection = it }
     }
 
-    /** The host for [mode] on this phone. */
+    /**
+     * The host for [mode] on this phone. Play Protect trial: the
+     * accessibility service is not declared in the manifest, so every
+     * mode resolves to the plain system overlay; the saved mode is
+     * kept untouched for the restore.
+     */
     fun resolve(context: Context, mode: DynamicIslandHostMode): DynamicIslandResolvedHost =
-        when (mode) {
-            DynamicIslandHostMode.SYSTEM -> DynamicIslandResolvedHost.SYSTEM_OVERLAY
-            DynamicIslandHostMode.ACCESSIBILITY -> DynamicIslandResolvedHost.ACCESSIBILITY
-            DynamicIslandHostMode.AUTO ->
-                if (detect(context).builtInIslandLikely) {
-                    DynamicIslandResolvedHost.SYSTEM_OVERLAY
-                } else {
-                    DynamicIslandResolvedHost.ACCESSIBILITY
-                }
-        }
+        DynamicIslandResolvedHost.SYSTEM_OVERLAY
 
     /** Whether the plain system overlay path may draw right now. */
     fun canDrawSystemOverlay(context: Context): Boolean =

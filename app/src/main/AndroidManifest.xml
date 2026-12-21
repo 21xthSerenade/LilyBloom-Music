@@ -842,31 +842,14 @@
             </intent-filter>
         </service>
 
-        <!-- Dynamic Island accessibility service, restored for the
-             Play Protect retest. Optional and off until the listener
-             turns the island on in Settings and enables it on the
-             system screen; refusing it leaves the rest of the app fully
-             usable. It exists for the Dynamic Island alone: the capsule
-             rests on the status bar line over the camera cutout in an
-             accessibility overlay window, the one window type that still
-             receives touches there. The configuration requests window
-             state changes and view clicks only, with window content
-             retrieval disabled, so the expanded island can fold when
-             the listener taps elsewhere. Ambient is not served by it
-             and keeps running on the full-screen intent, and the
-             notification listener stays undeclared. -->
-        <service
-            android:name=".island.DynamicIslandAccessibilityService"
-            android:exported="true"
-            android:label="@string/dynamic_island"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/dynamic_island_accessibility" />
-        </service>
+        <!-- Play Protect trial (final24): the Dynamic Island accessibility
+             service and notification listener declarations are removed so
+             sideload installs are not hard-blocked by enhanced fraud
+             protection. Their code stays in the repo; see
+             play-protect-services-ledger.md at the workspace root for
+             what each service did and the restore path (revert the
+             removal commit). The island runs on the plain system
+             overlay and ambient on the full-screen intent meanwhile. -->
 
         <!-- The transport buttons. Reached only by this app's own PendingIntents. -->
         <receiver
