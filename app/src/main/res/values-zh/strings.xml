@@ -2160,7 +2160,7 @@
     <string name="playlist_shortcut_choose_one_song">选择一首歌曲</string>
     <string name="playlist_shortcut_continue">继续</string>
     <string name="playlist_shortcut_title">从此播放列表创建</string>
-    <string name="poster_title">歌曲海报</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">视频在浮动卡片后方播放。</string>
     <string name="poster_duration_custom">自定义</string>
     <string name="poster_duration_custom_hint">时长（秒）</string>

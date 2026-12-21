@@ -2095,7 +2095,7 @@
     <string name="playlist_shortcut_choose_one_song">Choose one song</string>
     <string name="playlist_shortcut_continue">Continue</string>
     <string name="playlist_shortcut_title">Create from this playlist</string>
-    <string name="poster_title">Song Poster</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">The video plays behind the floating cards.</string>
     <string name="poster_duration_custom">Custom</string>
     <string name="poster_duration_custom_hint">Duration in seconds</string>

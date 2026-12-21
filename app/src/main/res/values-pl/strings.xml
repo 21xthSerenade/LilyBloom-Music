@@ -2242,7 +2242,7 @@
     <string name="playlist_shortcut_choose_one_song">Wybierz jeden utwór</string>
     <string name="playlist_shortcut_continue">Kontynuuj</string>
     <string name="playlist_shortcut_title">Utwórz z tej playlisty</string>
-    <string name="poster_title">Plakat utworów</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Wideo odtwarza się za pływającymi kartami.</string>
     <string name="poster_duration_custom">Niestandardowy</string>
     <string name="poster_duration_custom_hint">Czas trwania w sekundach</string>

@@ -2100,7 +2100,7 @@
     <string name="playlist_shortcut_choose_one_song">Chọn một bài hát</string>
     <string name="playlist_shortcut_continue">Tiếp tục</string>
     <string name="playlist_shortcut_title">Tạo từ danh sách phát này</string>
-    <string name="poster_title">Áp phích bài hát</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Video phát phía sau các thẻ nổi.</string>
     <string name="poster_duration_custom">Tùy chỉnh</string>
     <string name="poster_duration_custom_hint">Thời lượng tính bằng giây</string>

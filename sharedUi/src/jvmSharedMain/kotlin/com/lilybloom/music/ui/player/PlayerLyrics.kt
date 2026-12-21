@@ -812,12 +812,6 @@ internal fun ExpandedLyricsPreview(
                 PreviewLyricLine(lines.getOrNull(next)?.text, current = false)
             }
         }
-        // The motion style's door, beside the words it stages. Its own
-        // tap is consumed here; everywhere else on the preview still
-        // opens the full panel.
-        LyricMotionStyleButton(
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
     }
 }
 

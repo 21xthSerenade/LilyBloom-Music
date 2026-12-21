@@ -2189,7 +2189,7 @@
     <string name="playlist_shortcut_choose_one_song">Wählen Sie einen Song</string>
     <string name="playlist_shortcut_continue">Weiter</string>
     <string name="playlist_shortcut_title">Aus dieser Playlist erstellen</string>
-    <string name="poster_title">Songposter</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Das Video läuft hinter den schwebenden Karten.</string>
     <string name="poster_duration_custom">Benutzerdefiniert</string>
     <string name="poster_duration_custom_hint">Dauer in Sekunden</string>

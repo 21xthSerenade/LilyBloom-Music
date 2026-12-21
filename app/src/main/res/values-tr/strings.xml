@@ -2146,7 +2146,7 @@
     <string name="playlist_shortcut_choose_one_song">Bir şarkı seçin</string>
     <string name="playlist_shortcut_continue">Devam edin</string>
     <string name="playlist_shortcut_title">Bu çalma listesinden oluşturun</string>
-    <string name="poster_title">Şarkı posteri</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Video, yüzen kartların arkasında oynatılır.</string>
     <string name="poster_duration_custom">Özel</string>
     <string name="poster_duration_custom_hint">Süre (saniye)</string>

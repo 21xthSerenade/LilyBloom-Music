@@ -2166,7 +2166,7 @@
     <string name="playlist_shortcut_choose_one_song">เลือกเพลงหนึ่งเพลง</string>
     <string name="playlist_shortcut_continue">ดำเนินการต่อ</string>
     <string name="playlist_shortcut_title">สร้างจากเพลย์ลิสต์นี้</string>
-    <string name="poster_title">โปสเตอร์เพลง</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">วิดีโอเล่นอยู่ด้านหลังการ์ดที่ลอยอยู่</string>
     <string name="poster_duration_custom">กำหนดเอง</string>
     <string name="poster_duration_custom_hint">ระยะเวลาเป็นวินาที</string>

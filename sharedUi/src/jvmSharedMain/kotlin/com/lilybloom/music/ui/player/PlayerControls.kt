@@ -845,9 +845,11 @@ internal fun TransportDock(
         active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
         reduceMotion = reduceAnimation,
     )
+    Box(modifier = modifier.fillMaxWidth()) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
+            .padding(top = 42.dp)
             .height(DOCK_HEIGHT)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -941,6 +943,20 @@ internal fun TransportDock(
             onClick = onCycleRepeat,
             modifier = Modifier.size(DOCK_HEIGHT),
         )
+    }
+    // The lyric motion style's door, directly above the repeat
+    // glyph and centred on its column: the repeat cell is
+    // DOCK_HEIGHT wide behind the row's 4dp end padding, so a 40dp
+    // disc centres on it with 16dp of end padding. Its 42dp strip
+    // is reserved above the row, so it never overlaps the transport
+    // or the progress bar below.
+    LyricMotionStyleButton(
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(end = 16.dp),
+        discSize = 40.dp,
+        iconSize = 23.dp,
+    )
     }
 }
 

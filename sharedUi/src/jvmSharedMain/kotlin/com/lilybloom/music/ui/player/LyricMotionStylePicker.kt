@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -125,13 +126,15 @@ internal val LyricMotionStyle.labelRes: StringResource
 
 /**
  * The motion style's disc, sized and lit like the translate disc beside
- * it. It stands in the player beside the previewed words and in the
+ * it. It stands in the player above the repeat glyph and in the
  * fullscreen panel beside translate, and opens the live grid.
  */
 @Composable
 internal fun LyricMotionStyleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    discSize: Dp = 34.dp,
+    iconSize: Dp = 19.dp,
 ) {
     val settings = PlayerSettings
     val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
@@ -146,7 +149,7 @@ internal fun LyricMotionStyleButton(
     val description = stringResource(Res.string.lyric_motion_style)
     Box(
         modifier = modifier
-            .size(34.dp)
+            .size(discSize)
             .clip(CircleShape)
             .additiveChrome(chrome)
             .background(Color.White.copy(alpha = discAlpha))
@@ -171,7 +174,7 @@ internal fun LyricMotionStyleButton(
                 )
                 else -> chromeWhite(0.78f)
             },
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(iconSize),
         )
     }
     if (open) {

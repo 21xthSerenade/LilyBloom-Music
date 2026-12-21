@@ -2199,7 +2199,7 @@
     <string name="playlist_shortcut_choose_one_song">בחירת שיר אחד</string>
     <string name="playlist_shortcut_continue">המשך</string>
     <string name="playlist_shortcut_title">יצירה מרשימת ההשמעה הזו</string>
-    <string name="poster_title">פוסטר שירים</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">הסרטון מתנגן מאחורי הכרטיסים המרחפים.</string>
     <string name="poster_duration_custom">מותאם אישית</string>
     <string name="poster_duration_custom_hint">משך בשניות</string>

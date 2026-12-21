@@ -2160,7 +2160,7 @@
     <string name="playlist_shortcut_choose_one_song">Pilih satu lagu</string>
     <string name="playlist_shortcut_continue">Lanjutkan</string>
     <string name="playlist_shortcut_title">Buat dari playlist ini</string>
-    <string name="poster_title">Poster Lagu</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Video diputar di belakang kartu melayang.</string>
     <string name="poster_duration_custom">Kustom</string>
     <string name="poster_duration_custom_hint">Durasi dalam detik</string>
