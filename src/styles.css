@@ -264,6 +264,7 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .wallpaper-media.light{background-image:url('/assets/wallpaper-light.webp');color:#111}
 .lyric-media{padding:1.2rem;text-align:center;font-family:"Instrument Sans Variable",sans-serif;font-size:1.35rem;font-weight:650;line-height:1.25}
 .lyric-media .mini-progress{position:absolute;left:1.2rem;right:1.2rem;bottom:1.2rem;color:#fff}
+.gallery-output{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .poster-card figcaption{display:grid;gap:.15rem;padding:.85rem .35rem .3rem}
 .poster-card figcaption span{font-size:.58rem;color:var(--faint)}
 
