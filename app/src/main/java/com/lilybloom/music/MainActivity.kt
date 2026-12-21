@@ -3435,6 +3435,8 @@ private fun LilyBloomApp(
                                 onShowListenBrainzLogin = { showListenBrainzLogin = true },
                                 onShowLastfmLogin = { showLastfmLogin = true },
                                 onShowResonanceLogin = { showResonanceLogin = true },
+                                onShowWebDavEditor = { showWebDavEditor = true },
+                                onShowSmbEditor = { showSmbEditor = true },
                                 playFrom = { songs, index, source -> playFrom(songs, index, source) },
                                 contentPadding = listPadding,
                             )
@@ -5897,6 +5899,8 @@ private fun LibraryRoutesPage(
     onShowListenBrainzLogin: () -> Unit,
     onShowLastfmLogin: () -> Unit,
     onShowResonanceLogin: () -> Unit,
+    onShowWebDavEditor: () -> Unit,
+    onShowSmbEditor: () -> Unit,
     playFrom: (List<Song>, Int, QueueSource) -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -6011,10 +6015,30 @@ private fun LibraryRoutesPage(
             contentPadding = listPadding,
         )
     } else if (pageRoute == AppRoute.AccountScrobbling) {
+        // The Profile counts, from the account state already loaded for
+        // Library: every known LIKE rating (the Liked Music first page
+        // plus the continuation sync behind it) and the account's
+        // playlists. Null while either is still loading, so the card
+        // shows a dash instead of a zero that is not true yet.
+        val libraryState by viewModel.library.collectAsStateWithLifecycle()
+        val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
+        val accountPlaylists by viewModel.playlists.collectAsStateWithLifecycle()
+        val accountPlaylistsLoading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
         AccountAndScrobblingScreen(
             signedIn = signedIn,
             account = account,
             channelName = selectedChannelName,
+            likedCount = when {
+                !signedIn -> 0
+                libraryState is UiState.Success ->
+                    likeStatuses.values.count { it == LikeStatus.LIKE }
+                else -> null
+            },
+            playlistCount = when {
+                !signedIn -> 0
+                accountPlaylistsLoading && accountPlaylists.isEmpty() -> null
+                else -> accountPlaylists.size
+            },
             onSignIn = {
                 navigator.clear()
                 onWebSessionChange(WebSessionMode.SIGN_IN)
@@ -6029,6 +6053,8 @@ private fun LibraryRoutesPage(
             onOpenResonanceLogin = { onShowResonanceLogin() },
             onOpenDiscord = { navigator.push(AppRoute.Discord) },
             onOpenSpotify = { navigator.push(AppRoute.Spotify) },
+            onOpenWebDav = onShowWebDavEditor,
+            onOpenSmb = onShowSmbEditor,
             contentPadding = listPadding,
         )
     }
@@ -6465,7 +6491,7 @@ private fun BoxScope.TopChromeHost(
             is AppRoute.LibraryShowAll -> route.shelf.title
             is AppRoute.ArtistShelf -> route.shelf.title
             AppRoute.Moods -> stringResource(R.string.find_your_mood)
-            AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
+            AppRoute.AccountScrobbling -> stringResource(R.string.profile_title)
             AppRoute.Sources -> stringResource(R.string.sources)
             AppRoute.ListenTogether -> stringResource(R.string.listen_together)
             AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)

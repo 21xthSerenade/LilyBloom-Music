@@ -86,7 +86,7 @@ private val STREAK_TIERS = listOf(
     StreakTier(365, R.string.streak_tier_galaxy, Color(0xFF8B7CF0), 8),
 )
 
-private data class StreakState(
+internal data class StreakState(
     val current: Int,
     val longest: Int,
     val listenedToday: Boolean,
@@ -114,7 +114,7 @@ private fun computeStreak(days: Set<LocalDate>, today: LocalDate): StreakState {
 }
 
 @Composable
-private fun rememberStreak(): StreakState? {
+internal fun rememberStreak(): StreakState? {
     var state by remember { mutableStateOf<StreakState?>(null) }
     LaunchedEffect(Unit) {
         state = withContext(Dispatchers.IO) {
