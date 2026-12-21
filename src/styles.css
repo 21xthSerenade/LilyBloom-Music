@@ -494,3 +494,5 @@ html[data-theme="dark"] .iconic-normal-dark{display:block}
   .showcase-stage{min-height:590px}
   .phone-showcase{width:min(330px,88vw)}
 }
+
+.media-icon{width:1em;height:1em;display:block;flex:0 0 auto}.transport>span{display:grid;place-items:center}.transport .media-icon{width:1.35rem;height:1.35rem}.transport .play .media-icon{width:1.7rem;height:1.7rem;margin-left:.18rem}.island-pill .media-icon,.island-expanded .media-icon,.widget-card .media-icon,.mini-player .media-icon{width:1.15rem;height:1.15rem}.home-hero-card .media-icon{width:1.25rem;height:1.25rem;margin-left:.12rem}.poster-media .media-icon{width:2.2rem;height:2.2rem;margin-left:.25rem}
