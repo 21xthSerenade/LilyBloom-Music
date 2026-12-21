@@ -4704,7 +4704,7 @@ fun NowPlayingScreen(
                             }
                             // No transport in the title row: shuffle, previous,
                             // play/pause, next and repeat all live in the
-                            // floating dock under the progress bar, and the
+                            // plain transport row over the progress bar, and the
                             // credits take the row's whole width. Star and ⋯
                             // sit in their pill at the top-right corner
                             // (below, over the sleeve).
@@ -4934,7 +4934,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // ---- Bottom: progress, transport dock, then toggles ----
+                    // ---- Bottom: transport, progress, then toggles ----
                     // One block, measured at its natural height and pinned to the foot
                     // of the player. Whatever is left over above it is the artwork's,
                     // which is what keeps this row of controls in the same place on
@@ -4992,21 +4992,44 @@ fun NowPlayingScreen(
                             )
                         }
                     }
-                    // The progress bar at the foot of the player, full
-                    // width now that previous and next have moved into the
-                    // transport dock below it. No volume bar in any layout;
-                    // the level is hardware keys, the system panel and the
-                    // output sheet. The title sits a small gap above this
-                    // row: the weighted box's bottom padding, plus half the
-                    // tall-screen spread. That spread is also what absorbs
-                    // the dock's height on a tall screen, so the sleeve and
-                    // the lyrics preview keep their places; only a short
-                    // screen, with no spread left to give, trades artwork
-                    // height for the dock.
+                    // The transport first, under the title: shuffle,
+                    // previous, play/pause, next and repeat as plain
+                    // glyphs, then the stream stats pinned over the
+                    // progress bar, then the bottom toolbar. The same
+                    // rows and spacers as the old progress-first order,
+                    // rearranged, so the deck keeps its height and the
+                    // sleeve and lyrics preview above it keep their
+                    // places on every screen. No volume bar in any
+                    // layout; the level is hardware keys, the system
+                    // panel and the output sheet. The title sits a small
+                    // gap above this row: the weighted box's bottom
+                    // padding, plus half the tall-screen spread.
                     Spacer(Modifier.height(2.dp + controlSpread / 2))
-                    // The stream stats, centred over the progress bar. The
-                    // format line stays here, above the bar, rather than
-                    // beside the title.
+                    // The same state and callbacks the queue's playback
+                    // pills drive, so the transport and the queue never
+                    // disagree about the mode.
+                    TransportDock(
+                        isPlaying = isPlaying,
+                        isLoading = isLoading || audioVersionSwitching,
+                        previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
+                        nextEnabled = !controlsLocked && hasNext,
+                        shuffleEnabled = shuffleEnabled,
+                        repeatMode = repeatMode,
+                        onPrevious = onPrevious,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
+                        animationsActive = !lyricPicker.picking &&
+                            (!lyricsOpen || lyricsControlsOpen) &&
+                            (!queueOpen || queueControlsOpen) &&
+                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    // The stream stats, centred over the progress bar and
+                    // pinned to it: the format line sits directly above
+                    // the bar, under the transport, rather than beside
+                    // the title.
                     StreamStatsLine(song)
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
                     PlayerScrubber(
@@ -5034,28 +5057,6 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 8.dp),
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    // Shuffle, previous, play/pause, next and repeat in one
-                    // floating dock. The same state and callbacks the
-                    // queue's playback pills drive, so the dock and the
-                    // queue never disagree about the mode.
-                    TransportDock(
-                        isPlaying = isPlaying,
-                        isLoading = isLoading || audioVersionSwitching,
-                        previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
-                        nextEnabled = !controlsLocked && hasNext,
-                        shuffleEnabled = shuffleEnabled,
-                        repeatMode = repeatMode,
-                        onPrevious = onPrevious,
-                        onPlayPause = onPlayPause,
-                        onNext = onNext,
-                        onToggleShuffle = onToggleShuffle,
-                        onCycleRepeat = onCycleRepeat,
-                        animationsActive = !lyricPicker.picking &&
-                            (!lyricsOpen || lyricsControlsOpen) &&
-                            (!queueOpen || queueControlsOpen) &&
-                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
-                    )
                     Spacer(Modifier.height(10.dp + controlSpread / 2))
 
                     playerActions()
@@ -5077,14 +5078,14 @@ fun NowPlayingScreen(
                             // same 34dp targets the discs were, starting
                             // at the status bar's foot above the sleeve,
                             // which starts a top strip plus pad lower. The
-                            // pill's own inset lifts it 3dp so its centre
+                            // pill's own inset lifts it 4dp so its centre
                             // stays on the discs' old centre, and its right
                             // edge keeps the discs' old edge.
                             .padding(
                                 top = statusBarTop,
                                 end = PLAYER_GUTTER - 8.dp,
                             )
-                            .offset(y = (-3).dp)
+                            .offset(y = (-4).dp)
                             .graphicsLayer { alpha = spotifyChromeAlpha },
                     ) {
                         // Star and ⋯ in the top-right corner, on the caption line. Guests get no

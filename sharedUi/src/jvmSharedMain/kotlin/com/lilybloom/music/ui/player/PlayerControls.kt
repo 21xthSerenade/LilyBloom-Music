@@ -771,28 +771,34 @@ private val DOCK_MODE_GLYPH_SIZE = 25.dp
 private val DOCK_PRESS_CIRCLE_DIAMETER = 52.dp
 
 /**
- * The split dock's and the top-right pill's surface: the app's base
- * liquid-glass material, supplied by the platform through
- * [PlayerHost.liquidGlassSurface] — on the phone the same
- * `Modifier.lightweightLiquidGlass` the poster and lyric-video studios'
- * pill bars wear, with the poster shuffle circle's own parameters.
- * Appearance liquid glass on: a translucent tint the artwork shows
- * through, edged with the base material's bright rim. Off, or while
- * dynamic blur is reduced: the flat surfaceVariant fill, clean. The
- * player keeps no glass material of its own.
+ * The top-right pill's surface: the app's base liquid-glass material,
+ * supplied by the platform through [PlayerHost.liquidGlassSurface] —
+ * on the phone the same `Modifier.lightweightLiquidGlass` the poster
+ * and lyric-video studios' pill bars wear, with StudioPillTabs' own
+ * parameters exactly: the 50-percent capsule, the near-opaque surface
+ * fallback and the firmer 0.80 tint. (The poster shuffle circle's
+ * 0.50 tint over an opaque surfaceVariant was what this wore before,
+ * and at that strength, over the player's dark backdrop, the capsule
+ * had no silhouette to read as glass.) The lightweight form samples
+ * no backdrop — in the studios or here, the tint is translucent and
+ * the page or artwork behind simply shows through it, edged with the
+ * base material's bright rim. Appearance liquid glass on: that tint
+ * and rim. Off, or while dynamic blur is reduced: the flat
+ * near-opaque surface, clean. The player keeps no glass material of
+ * its own.
  */
 @Composable
 private fun Modifier.playerGlassSurface(): Modifier =
     with(PlayerPlatform.host) {
         liquidGlassSurface(
-            shape = CircleShape,
-            fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
-            glassAlpha = 0.50f,
+            shape = RoundedCornerShape(percent = 50),
+            fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            glassAlpha = 0.80f,
         )
     }
 
 /**
- * The portrait player's transport under the progress bar: shuffle,
+ * The portrait player's transport over the progress bar: shuffle,
  * previous, play/pause, next and repeat as plain iOS-style glyphs.
  * No bubble, no pill and no disc behind any of them; play/pause
  * stands clear by size alone. The title row and the progress bar
@@ -1489,16 +1495,25 @@ private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
  * and the ⋯ menu — as one capsule on the "Playing from" caption's line,
  * where the two used to sit as separate discs.
  *
- * Its material is [playerGlassSurface], copied as-is from the poster
- * and lyric-video studios' pill bar: the same liquid glass while the
- * Appearance switch is on, the same near-opaque surface while it is
- * off, and the same soft shadow under it. Light and dark follow the
- * theme the way the app's other glass does: a light surface with black
- * glyphs, a dark one with white. The glyph ink is handed to [content]
- * so the buttons inside never have to guess which surface they are
- * standing on. The buttons keep their own hit targets; the pill only
- * lends them its ground, with a small inset so the capsule breathes
- * around them instead of hugging their edges.
+ * Its material is [playerGlassSurface], StudioPillTabs' own
+ * parameters as-is: the same liquid glass while the Appearance
+ * switch is on, the same near-opaque surface while it is off, the
+ * same soft shadow under it and the same 4dp inset. One addition,
+ * and it is the studios' too: the 1dp outlineVariant rim their
+ * lightweight-glass rows, chips and export circle wear over the
+ * base material. The studio bar needs no such rim to be seen — it
+ * is full-width, over scrolling controls, with a white selection
+ * pill inside it — but this capsule is small, holds no white pill,
+ * and floats over the player's dark backdrop, where the dark tint
+ * alone has almost no silhouette and the base hairline is next to
+ * nothing. The rim is what gives the capsule its bright edge here,
+ * glass on or off; the fill under it stays the base material's,
+ * translucent while glass is on and flat while it is off. Light
+ * and dark follow the theme the way the app's other glass does: a
+ * light surface with black glyphs, a dark one with white. The
+ * glyph ink is handed to [content] so the buttons inside never
+ * have to guess which surface they are standing on. The buttons
+ * keep their own hit targets; the pill only lends them its ground.
  */
 @Composable
 internal fun PlayerActionPill(
@@ -1506,13 +1521,22 @@ internal fun PlayerActionPill(
     content: @Composable (contentColor: Color) -> Unit,
 ) {
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val pillShape = RoundedCornerShape(percent = 50)
     Box(
         modifier = modifier
             // StudioPillTabs' own stack, in its order: the soft shadow,
-            // then the glass capsule, then the inset.
-            .shadow(elevation = 14.dp, shape = RoundedCornerShape(percent = 50), clip = false)
+            // then the glass capsule, then the inset — with the
+            // studios' 1dp outline rim over the capsule, as their
+            // rows and chips wear it, so the edge reads over the
+            // player's dark backdrop.
+            .shadow(elevation = 14.dp, shape = pillShape, clip = false)
             .playerGlassSurface()
-            .padding(horizontal = 4.dp, vertical = 3.dp),
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = pillShape,
+            )
+            .padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         content(if (light) Color.Black else Color.White)
     }
