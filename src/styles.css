@@ -265,7 +265,7 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .lyric-media{padding:1.2rem;text-align:center;font-family:"Instrument Sans Variable",sans-serif;font-size:1.35rem;font-weight:650;line-height:1.25}
 .lyric-media .mini-progress{position:absolute;left:1.2rem;right:1.2rem;bottom:1.2rem;color:#fff}
 .gallery-output{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.sound-toggle{position:absolute;right:.7rem;bottom:.7rem;z-index:2;border:1px solid rgb(255 255 255/.35);border-radius:999px;background:rgb(0 0 0/.55);color:#fff;padding:.45rem .7rem;font:500 .72rem var(--font-sans);backdrop-filter:blur(10px);cursor:pointer}
+.sound-toggle{position:absolute;right:.7rem;bottom:.7rem;z-index:2;border:1px solid rgb(255 255 255/.35);border-radius:999px;background:rgb(0 0 0/.55);color:#fff;padding:.45rem .7rem;font-family:"Instrument Sans Variable","Instrument Sans",system-ui,sans-serif;font-size:.72rem;font-weight:600;line-height:1;backdrop-filter:blur(10px);cursor:pointer}
 .poster-card figcaption{display:grid;gap:.15rem;padding:.85rem .35rem .3rem}
 .poster-card figcaption span{font-size:.58rem;color:var(--faint)}
 
@@ -509,3 +509,14 @@ html[data-theme="dark"] .iconic-normal-dark{display:block}
 .screenshot-dark{display:none}
 html[data-theme="dark"] .screenshot-light{display:none}
 html[data-theme="dark"] .screenshot-dark{display:block}
+
+/* Pixel-style frame proportions, consistent at every phone size. */
+.phone-frame{border-radius:44px;padding:9px}
+.phone-screen{border-radius:36px}
+.phone-card .phone-frame,.phone-small .phone-frame{border-radius:32px;padding:7px}
+.phone-card .phone-screen,.phone-small .phone-screen{border-radius:26px}
+.studio-phones .phone-frame{border-radius:22px;padding:5px}
+.studio-phones .phone-screen{border-radius:18px}
+.phone-hero .phone-frame,.phone-showcase .phone-frame,.phone-medium .phone-frame{border-radius:46px;padding:10px}
+.phone-hero .phone-screen,.phone-showcase .phone-screen,.phone-medium .phone-screen{border-radius:37px}
+.phone-frame::after{height:64px;top:22%}
