@@ -871,6 +871,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val lyrics = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
+            // Manual browsing is a plain touch drag on this column,
+            // never a scrolling view: no scrollbar, ever, in any
+            // state of the drag or the return home.
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
