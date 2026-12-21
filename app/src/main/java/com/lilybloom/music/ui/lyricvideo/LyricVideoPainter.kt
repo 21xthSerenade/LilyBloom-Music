@@ -832,6 +832,15 @@ internal class LyricVideoPainter(
         val canvas = Canvas(bitmap)
         val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs)
         val still = positionMs == null
+        // The flexible code camera swings the panel, so its chrome
+        // cannot stand cached while the sung line moves under a
+        // different lean: rebuild the panel each frame, neighbours
+        // still cached transform-free on their own bitmap.
+        if (!still && options.style == LyricVideoStyle.CODE_EDITOR &&
+            options.codeCamera == LyricCodeCamera.FLEXIBLE
+        ) {
+            chromeStill = null
+        }
         if (chromeLayer == null || chromeStill != still) {
             val chrome = chromeLayer
                 ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -959,7 +968,7 @@ internal class LyricVideoPainter(
 
         when (layer) {
             Layer.CHROME -> {
-                withCodeStaging(canvas, panel) {
+                withCodeStaging(canvas, panel, active, positionMs) {
                     // The staged screen's shadow on the ground its
                     // perspective pulls it away from, then the editor
                     // itself: a dark window in both themes, square
@@ -1185,7 +1194,7 @@ internal class LyricVideoPainter(
                 }
             }
             Layer.DYNAMIC -> {
-                withCodeStaging(canvas, panel) {
+                withCodeStaging(canvas, panel, active, positionMs) {
                     canvas.save()
                     // Clipped to the panel's code area in staging
                     // space, before the camera moves the content
@@ -1285,7 +1294,7 @@ internal class LyricVideoPainter(
                 }
                 // The caret's place in the file, staged with the panel
                 // but not carried by the camera, as a status bar is.
-                withCodeStaging(canvas, panel) {
+                withCodeStaging(canvas, panel, active, positionMs) {
                     drawCodeStatusPosition(canvas, active, positionMs)
                 }
                 // Upright, always, over wherever the staged screen
@@ -1307,9 +1316,44 @@ internal class LyricVideoPainter(
      * neighbours and sung line always agree; the header pill and
      * watermark are drawn outside it and never move.
      */
-    private fun withCodeStaging(canvas: Canvas, panel: RectF, draw: () -> Unit) {
-        val tilt = codeTiltPercent.coerceIn(-100, 100)
-        val depth = codeDepthPercent.coerceIn(-100, 100)
+    private fun withCodeStaging(
+        canvas: Canvas,
+        panel: RectF,
+        active: Int,
+        positionMs: Float?,
+        draw: () -> Unit,
+    ) {
+        var tilt = codeTiltPercent.coerceIn(-100, 100)
+        var depth = codeDepthPercent.coerceIn(-100, 100)
+        if (options.codeCamera == LyricCodeCamera.FLEXIBLE &&
+            positionMs != null
+        ) {
+            // The flexible shot swings the panel itself: lean and
+            // depth travel around the manual sliders' base, left
+            // one line and right the next, the swing read off the
+            // sung line's own stamps so preview and export swing
+            // together and the typing never waits on the panel.
+            // The sliders stay the base the animation orbits; at
+            // their extremes the swing simply clamps.
+            val words = timed.getOrElse(active) { emptyList() }
+            val start = words.firstOrNull()?.startMs ?: 0L
+            val end = words.lastOrNull()?.endMs ?: start
+            val progress = if (end > start) {
+                ((positionMs - start) / (end - start)).coerceIn(0f, 1f)
+            } else {
+                0.5f
+            }
+            val eased = progress * progress * (3f - 2f * progress)
+            var h = (active + 1) * 0x9E3779B1.toInt() xor start.toInt()
+            h = h xor (h ushr 13); h *= 0xC2B2AE35.toInt()
+            h = h xor (h ushr 16)
+            val leanSign = if (h and 1 == 0) 1f else -1f
+            val depthSign = if (h and 2 == 0) 1f else -1f
+            tilt = (tilt + (eased * 2f - 1f) * 30f * leanSign)
+                .toInt().coerceIn(-100, 100)
+            depth = (depth + (0.5f - eased) * 55f * depthSign)
+                .toInt().coerceIn(-100, 100)
+        }
         if (tilt == 0 && depth == 0) {
             draw()
             return
