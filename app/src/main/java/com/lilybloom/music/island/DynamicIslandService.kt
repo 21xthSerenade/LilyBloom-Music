@@ -1789,10 +1789,15 @@ internal class DynamicIslandEngine(
             }
             capsuleTop = restingTop +
                 dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
-            // The card grows down from the capsule's own camera line,
-            // settling a touch below the screen's top edge as it
-            // reaches full width.
-            expandedTop = maxOf(capsuleTop, dp(6f)) + dp(settings.expanded.offsetYDp)
+            // The open card floats just below the status bar, with
+            // a small gap under it: growing from the capsule's own
+            // camera line left its top edge flush with the screen's
+            // top, the clock, wifi and battery standing over the
+            // card. The morph still travels down from the capsule;
+            // only where the card settles moved. The manual offset
+            // rides on that resting place as before.
+            expandedTop = auto.statusBarHeightPx + dp(8f) +
+                dp(settings.expanded.offsetYDp)
         }
 
         fun stateCornerRadii(

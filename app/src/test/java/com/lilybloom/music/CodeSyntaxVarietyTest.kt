@@ -3,6 +3,7 @@ package com.lilybloom.music
 import com.lilybloom.music.ui.lyricvideo.LyricCodeLanguage
 import com.lilybloom.music.ui.lyricvideo.codeIdentifier
 import com.lilybloom.music.ui.lyricvideo.codeIndentLevel
+import com.lilybloom.music.ui.lyricvideo.codeOpeningTypingWindow
 import com.lilybloom.music.ui.lyricvideo.codePrefix
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldAfter
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldBefore
@@ -99,6 +100,37 @@ class CodeSyntaxVarietyTest {
         ).single().segments.joinToString(" ") { it.text }
         assertTrue(opener.contains("jadikanAku"))
         assertTrue(opener.contains("export"))
+    }
+
+    @Test fun openerTypesAcrossAnEmptyIntroOnly() {
+        // A two-second intro: the opener types across it and lands
+        // flush on the first word.
+        val intro = codeOpeningTypingWindow(
+            segmentStartMs = 10_000L,
+            firstLyricMs = 12_000L,
+            openingChars = 45,
+        )
+        assertEquals(12_000L, intro?.second)
+        assertEquals(10_000L, intro?.first)
+        // A long intro does not type in slow motion: the pace caps
+        // and the window starts later, still ending on the lyric.
+        val longIntro = codeOpeningTypingWindow(
+            segmentStartMs = 0L,
+            firstLyricMs = 20_000L,
+            openingChars = 45,
+        )
+        assertEquals(20_000L, longIntro?.second)
+        assertEquals(20_000L - 45L * 60L, longIntro?.first)
+        // No gap beyond the head pad: no window, the syntax stands
+        // whole with the first word instead of making it late.
+        assertEquals(
+            null,
+            codeOpeningTypingWindow(10_000L, 10_150L, openingChars = 45),
+        )
+        assertEquals(
+            null,
+            codeOpeningTypingWindow(10_000L, 10_000L, openingChars = 45),
+        )
     }
 
     @Test fun identifiersBorrowTheLyric() {

@@ -164,6 +164,43 @@ internal fun codeIndentLevel(
     else -> 1
 }
 
+/**
+ * When the code screen's opening syntax is typed, as a window ending
+ * exactly at the first lyric's onset, or null when there is no breath
+ * to type it in.
+ *
+ * A song whose first picked line lands after an empty intro used to
+ * stand as two blank numbered rows for the whole gap, then show the
+ * opener and the lyric together. With a real gap — more than the
+ * timeline's own head pad — the opener and the first line's prefix
+ * type across it, paced by their character count and landing flush
+ * on the first word, so the typing fills the silence instead of the
+ * silence standing empty. The pace is capped, so a long intro does
+ * not type in slow motion: the window simply starts later, and
+ * before it the editor stands clean. With no gap the syntax appears
+ * whole with the first word; typing it first would only make the
+ * lyric late.
+ */
+internal fun codeOpeningTypingWindow(
+    segmentStartMs: Long,
+    firstLyricMs: Long,
+    openingChars: Int,
+): Pair<Long, Long>? {
+    val gap = firstLyricMs - segmentStartMs
+    if (gap < CODE_OPENING_MIN_GAP_MS || openingChars <= 0) return null
+    val duration = minOf(
+        gap,
+        openingChars * CODE_OPENING_MS_PER_CHAR,
+    ).coerceAtLeast(CODE_OPENING_MIN_GAP_MS)
+    return (firstLyricMs - duration) to firstLyricMs
+}
+
+/** Shortest silence worth typing the opener into, past the head pad. */
+internal const val CODE_OPENING_MIN_GAP_MS = 600L
+
+/** The opener's typing pace at its slowest, milliseconds per character. */
+internal const val CODE_OPENING_MS_PER_CHAR = 60L
+
 /** A lyric word as an identifier the generated code can declare. */
 internal fun codeIdentifier(word: String, fallback: String): String {
     val cleaned = word.lowercase()

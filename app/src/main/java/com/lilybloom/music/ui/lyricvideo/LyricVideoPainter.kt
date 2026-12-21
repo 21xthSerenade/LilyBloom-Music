@@ -584,27 +584,77 @@ internal class LyricVideoPainter(
                 groups += (start until atoms.size).toList()
                 indents += indent
             }
-            // The openers stand written as the line lands: they were
-            // typed in the breath before it, and the file is built
-            // progressively, so nothing of this line shows before it.
-            codeScaffoldBefore(
+            val scaffoldRows = codeScaffoldBefore(
                 options.codeLanguage, lineIndex,
                 if (options.codeLanguage == LyricCodeLanguage.TYPESCRIPT) {
                     lyricWords.take(2).joinToString(" ") { it.text }
                 } else {
                     lyricWords.firstOrNull()?.text ?: ""
                 },
-            ).forEach { row ->
+            )
+            val prefix = codePrefix(
+                options.codeLanguage, lineIndex,
+                lyricWords.firstOrNull()?.text ?: "",
+            )
+            // The first line's opening syntax — the wrapping
+            // function's opener and the statement's prefix — types
+            // across an empty intro when the song gives it one,
+            // landing flush on the first word; the file used to
+            // stand as blank numbered rows for the whole gap and
+            // then show opener and lyric together. With no gap it
+            // appears whole with the first word, never typed ahead
+            // of a lyric that is already landing. Later lines keep
+            // their breath typing as before: their openers stand
+            // written as the line lands, the file built
+            // progressively, nothing shown before its line.
+            val openingChars = (scaffoldRows.flatMap { it.segments } +
+                prefix).sumOf {
+                it.text.length + if (it.spaceBefore) 1 else 0
+            }
+            val openingWindow = if (lineIndex == 0 && timedLine) {
+                codeOpeningTypingWindow(
+                    segments.firstOrNull()?.first ?: lineStart,
+                    lineStart,
+                    openingChars,
+                )
+            } else {
+                null
+            }
+            var openingTypedChars = 0
+            fun openingWord(segment: CodeSegment): TimedWord {
+                val window = openingWindow
+                    ?: return TimedWord(
+                        segment.text,
+                        if (timedLine) lineStart else 0L,
+                        if (timedLine) lineStart + 1L else 0L,
+                    )
+                val chars = segment.text.length +
+                    if (segment.spaceBefore) 1 else 0
+                val span = window.second - window.first
+                val start = window.first +
+                    span * openingTypedChars / openingChars.coerceAtLeast(1)
+                openingTypedChars += chars
+                val end = window.first +
+                    span * openingTypedChars / openingChars.coerceAtLeast(1)
+                return TimedWord(
+                    segment.text, start, maxOf(end, start + 1L),
+                )
+            }
+            scaffoldRows.forEach { row ->
                 addRow(
                     row.indent,
                     row.segments.map { segment ->
                         CodeAtom(
                             segment,
-                            TimedWord(
-                                segment.text,
-                                if (timedLine) lineStart else 0L,
-                                if (timedLine) lineStart + 1L else 0L,
-                            ),
+                            if (lineIndex == 0) {
+                                openingWord(segment)
+                            } else {
+                                TimedWord(
+                                    segment.text,
+                                    if (timedLine) lineStart else 0L,
+                                    if (timedLine) lineStart + 1L else 0L,
+                                )
+                            },
                             lyricWordIndex = -1,
                         )
                     },
@@ -612,16 +662,26 @@ internal class LyricVideoPainter(
             }
             val lyricAtoms = mutableListOf<CodeAtom>()
             // The opening syntax types in quickly as the line lands,
-            // staggered piece by piece inside the first word's span.
-            val prefix = codePrefix(
-                    options.codeLanguage, lineIndex,
-                    lyricWords.firstOrNull()?.text ?: "",
-                )
+            // staggered piece by piece inside the first word's span —
+            // except the first line's, which the intro window above
+            // already scheduled, or which stands whole with the
+            // first word when there was no intro to type it in.
             prefix.forEachIndexed { index, segment ->
-                val start = if (timedLine) lineStart + index * 35L else 0L
                 lyricAtoms += CodeAtom(
                     segment,
-                    TimedWord(segment.text, start, if (timedLine) start + 140L else 0L),
+                    if (lineIndex == 0) {
+                        openingWord(segment)
+                    } else {
+                        val start = if (timedLine) {
+                            lineStart + index * 35L
+                        } else {
+                            0L
+                        }
+                        TimedWord(
+                            segment.text, start,
+                            if (timedLine) start + 140L else 0L,
+                        )
+                    },
                     lyricWordIndex = -1,
                 )
             }
@@ -834,6 +894,12 @@ internal class LyricVideoPainter(
     private var codeNeighboursActive = Int.MIN_VALUE
     private var codeNeighboursStill = false
 
+    // Whether the cached neighbours carry the current-line band:
+    // before the first line's own row starts typing — a long intro
+    // still waiting for its opener — the editor stands clean, with
+    // no band highlighting a row nothing has been written on.
+    private var codeNeighboursBand = true
+
     /**
      * The code editor's ground: the picked background — artwork
      * blurred, sharp or mono, a preset, a custom colour — settled
@@ -1010,18 +1076,49 @@ internal class LyricVideoPainter(
         val activeTop = lyricRowTop -
             codeLyricRowIndex.getOrElse(active) { 0 } * lyricRowH
         val windowTop = activeTop - activeOffset
+        // Where the active line's writing begins: its first atom
+        // (the opener, typed across an intro) and its lyric row's
+        // first atom (the prefix, or the first word itself). Before
+        // the lyric row starts, no current-line band highlights the
+        // empty row it will stand on.
+        val activeAtoms = codeAtoms.getOrElse(active) { emptyList() }
+        val openingStartMs = activeAtoms.firstOrNull()?.word?.startMs
+        val lyricRowStartMs = codeRowGroups.getOrElse(active) { emptyList() }
+            .getOrNull(codeLyricRowIndex.getOrElse(active) { 0 })
+            ?.firstOrNull()
+            ?.let { activeAtoms.getOrNull(it)?.word?.startMs }
+        val bandVisible = positionMs == null || active > 0 ||
+            lyricRowStartMs == null || positionMs >= lyricRowStartMs
 
         // The gutter numbers are file rows, scaffold and lyric alike;
-        // the blank row between functions carries none.
-        fun lineNumbers(target: Canvas, index: Int, top: Float, alpha: Int) {
+        // the blank row between functions carries none. A row's
+        // number arrives with its first keystroke, so an intro never
+        // stands as blank numbered rows waiting for the lyric.
+        fun lineNumbers(
+            target: Canvas,
+            index: Int,
+            top: Float,
+            alpha: Int,
+            atMs: Float? = null,
+        ) {
             plainPaint.typeface = Typeface.MONOSPACE
             plainPaint.textSize = codeSize * 0.82f
             plainPaint.isFakeBoldText = false
             plainPaint.textAlign = Paint.Align.RIGHT
             plainPaint.color = ColorUtils.setAlphaComponent(0xFF697098.toInt(), alpha)
+            val rowGroups = codeRowGroups.getOrElse(index) { emptyList() }
+            val rowAtoms = codeAtoms.getOrElse(index) { emptyList() }
             codeRowNumbers.getOrElse(index) { emptyList() }
                 .forEachIndexed { rowIndex, number ->
                     if (number <= 0) return@forEachIndexed
+                    val rowStartMs = rowGroups.getOrNull(rowIndex)
+                        ?.firstOrNull()
+                        ?.let { rowAtoms.getOrNull(it)?.word?.startMs }
+                    if (atMs != null && rowStartMs != null &&
+                        atMs < rowStartMs
+                    ) {
+                        return@forEachIndexed
+                    }
                     target.drawText(
                         number.toString(),
                         codeX - unit * 0.016f,
@@ -1050,7 +1147,8 @@ internal class LyricVideoPainter(
                 val still = positionMs == null
                 if (codeNeighboursLayer == null ||
                     codeNeighboursActive != active ||
-                    codeNeighboursStill != still
+                    codeNeighboursStill != still ||
+                    codeNeighboursBand != bandVisible
                 ) {
                     // The preview caches this layer at half
                     // resolution: it is dim, blurred depth of field
@@ -1090,26 +1188,31 @@ internal class LyricVideoPainter(
                         width * 2f, codeAreaBottom,
                     )
                     // The sung line's band, the editor's current-line
-                    // highlight, with the language's accent at its edge.
+                    // highlight, with the language's accent at its
+                    // edge — once the line's own row starts writing;
+                    // before that the editor stands clean rather
+                    // than highlighting an empty row through an intro.
                     shapePaint.style = Paint.Style.FILL
-                    // Translucent, so the picked background glows
-                    // through the current-line band as it does
-                    // through the rest of the editor screen.
-                    shapePaint.color = 0xCC161B22.toInt()
-                    target.drawRect(
-                        panel.left + 2f, lyricRowTop - codeSize * 0.16f,
-                        width * 2f, lyricRowTop + lyricRowH - codeSize * 0.10f,
-                        shapePaint,
-                    )
-                    shapePaint.color = codeTokenColor(
-                        language, CodeTokenKind.FUNCTION,
-                    )
-                    target.drawRect(
-                        panel.left + 2f, lyricRowTop - codeSize * 0.16f,
-                        panel.left + 2f + (unit * 0.004f).coerceAtLeast(2f),
-                        lyricRowTop + lyricRowH - codeSize * 0.10f,
-                        shapePaint,
-                    )
+                    if (bandVisible) {
+                        // Translucent, so the picked background glows
+                        // through the current-line band as it does
+                        // through the rest of the editor screen.
+                        shapePaint.color = 0xCC161B22.toInt()
+                        target.drawRect(
+                            panel.left + 2f, lyricRowTop - codeSize * 0.16f,
+                            width * 2f, lyricRowTop + lyricRowH - codeSize * 0.10f,
+                            shapePaint,
+                        )
+                        shapePaint.color = codeTokenColor(
+                            language, CodeTokenKind.FUNCTION,
+                        )
+                        target.drawRect(
+                            panel.left + 2f, lyricRowTop - codeSize * 0.16f,
+                            panel.left + 2f + (unit * 0.004f).coerceAtLeast(2f),
+                            lyricRowTop + lyricRowH - codeSize * 0.10f,
+                            shapePaint,
+                        )
+                    }
                     // The indent guides and the gutter rule, in the
                     // content's own space so the camera carries them
                     // with the code they guide. The sung line's own
@@ -1142,7 +1245,7 @@ internal class LyricVideoPainter(
                         codeX + indentW * 2.5f, codeAreaTop,
                         codeX + indentW * 2.5f + guideW, codeAreaBottom, shapePaint,
                     )
-                    if (codeIndentLevel(language, active) > 0) {
+                    if (bandVisible && codeIndentLevel(language, active) > 0) {
                         shapePaint.color = ColorUtils.setAlphaComponent(
                             codeTokenColor(language, CodeTokenKind.FUNCTION), 110,
                         )
@@ -1207,6 +1310,7 @@ internal class LyricVideoPainter(
                     target.restore()
                     codeNeighboursActive = active
                     codeNeighboursStill = still
+                    codeNeighboursBand = bandVisible
                 }
             }
             Layer.DYNAMIC -> {
@@ -1283,20 +1387,30 @@ internal class LyricVideoPainter(
                             )
                         }
                     }
-                    lineNumbers(canvas, active, activeTop, 255)
+                    lineNumbers(canvas, active, activeTop, 255, positionMs)
                     // The fold marker in the gutter beside the sung
-                    // line, pointing down its block.
-                    shapePaint.style = Paint.Style.FILL
-                    shapePaint.color = 0xFF697098.toInt()
-                    val foldX = panel.left + codePad * 0.55f
-                    val foldY = lyricRowTop + codeSize * 0.42f
-                    val foldHalf = codeSize * 0.14f
-                    scratchPath.reset()
-                    scratchPath.moveTo(foldX - foldHalf, foldY - foldHalf * 0.7f)
-                    scratchPath.lineTo(foldX + foldHalf, foldY - foldHalf * 0.7f)
-                    scratchPath.lineTo(foldX, foldY + foldHalf * 0.8f)
-                    scratchPath.close()
-                    canvas.drawPath(scratchPath, shapePaint)
+                    // line, pointing down its block, once the line's
+                    // writing has begun.
+                    if (positionMs == null || active > 0 ||
+                        openingStartMs == null ||
+                        positionMs >= openingStartMs
+                    ) {
+                        shapePaint.style = Paint.Style.FILL
+                        shapePaint.color = 0xFF697098.toInt()
+                        val foldX = panel.left + codePad * 0.55f
+                        val foldY = lyricRowTop + codeSize * 0.42f
+                        val foldHalf = codeSize * 0.14f
+                        scratchPath.reset()
+                        scratchPath.moveTo(
+                            foldX - foldHalf, foldY - foldHalf * 0.7f,
+                        )
+                        scratchPath.lineTo(
+                            foldX + foldHalf, foldY - foldHalf * 0.7f,
+                        )
+                        scratchPath.lineTo(foldX, foldY + foldHalf * 0.8f)
+                        scratchPath.close()
+                        canvas.drawPath(scratchPath, shapePaint)
+                    }
                     drawLineRows(
                         canvas, active,
                         codeRows.getOrElse(active) { emptyList() },
@@ -2726,10 +2840,16 @@ internal class LyricVideoPainter(
         // Where the motion arithmetic reads the clock: the still frame
         // rests sung, the neighbours' sentinels rest at their ends, and
         // nothing samples at infinity.
+        // The code line's own clock reaches back to its first atom:
+        // the opening syntax may type across a long intro, and
+        // clamping the sample to a second before the lyric would
+        // show the early opener whole from the first frame.
+        val codeStart = codeAtoms?.minOfOrNull { it.word.startMs }
+        val motionFloor = minOf(lineStart - 1_000L, codeStart ?: lineStart)
         val motionPosition = when {
             positionMs == null || forceReveal -> lineEnd.toFloat()
             else -> positionMs.coerceIn(
-                (lineStart - 1_000L).toFloat(), (lineEnd + 1_000L).toFloat(),
+                motionFloor.toFloat(), (lineEnd + 1_000L).toFloat(),
             )
         }
         // Which shadow the paint currently carries, so it is only reset
