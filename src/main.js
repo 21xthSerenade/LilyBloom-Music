@@ -220,7 +220,6 @@ document.querySelectorAll('.faq-item').forEach((item) => {
     setTimeout(() => ScrollTrigger.refresh(), 420);
   });
 });
-document.querySelector('.faq-item')?.classList.add('is-open');
 
 const otherToggle = document.querySelector('[data-other-toggle]');
 const otherPanel = document.querySelector('[data-other-panel]');
