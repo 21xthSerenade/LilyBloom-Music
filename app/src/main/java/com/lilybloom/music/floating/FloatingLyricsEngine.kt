@@ -217,6 +217,14 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lyricRenderKey = ""
     private var lyricButtonsKey = ""
     private var lastLyricLineCount = 3
+    // Manual lyric browsing: how many lines the window is shifted
+    // from the sung line while a finger scrolls it. Zero at rest,
+    // so the sung line stands in the centre; a drag moves it, and
+    // a short idle after the finger lifts animates it back to zero
+    // and the window follows the sung line again.
+    private var lyricScrollOffsetLines = 0f
+    private var lyricScrollAnimator: ValueAnimator? = null
+    private val lyricScrollReturn = Runnable { animateLyricScrollHome() }
 
     private val linesByTrack = boundedCache<List<LyricLine>?>()
     private val translatedByTrack = boundedCache<List<LyricLine>>()
@@ -278,6 +286,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         handler.removeCallbacks(poll)
         popupTransition++
         cancelPopupAnimator()
+        resetLyricScroll()
         snapAnimator?.cancel()
         lyricsJob?.cancel()
         modeJob?.cancel()
@@ -893,6 +902,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         previousLyricViews.clear()
         nextLyricViews.clear()
         layoutLyricRows(3)
+        attachLyricScroll(lyrics)
 
         // One row along the foot, every control the same 40dp
         // square on the same baseline with its glyph centred the
@@ -949,6 +959,93 @@ internal class FloatingLyricsEngine(appContext: Context) {
         corner.addView(settingsButton)
         panel.addView(corner)
         return panel
+    }
+
+    /**
+     * Scrolling the lyric window by hand: a vertical drag shifts
+     * the window line by line away from the sung line so other
+     * lines can be read, and once the finger has been off it for a
+     * short idle the window animates home and follows the sung
+     * line in the centre again. The drag lives on the lyric column
+     * alone; the header still moves the card and the corner handle
+     * still resizes it.
+     */
+    private fun attachLyricScroll(container: LinearLayout) {
+        var downY = 0f
+        var startOffset = 0f
+        var dragging = false
+        container.setOnTouchListener { _, event ->
+            if (!popupOpen || popupClosing) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    handler.removeCallbacks(lyricScrollReturn)
+                    lyricScrollAnimator?.cancel()
+                    lyricScrollAnimator = null
+                    downY = event.rawY
+                    startOffset = lyricScrollOffsetLines
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val rowPx = dp(lyricRowHeightDp()).toFloat().coerceAtLeast(1f)
+                    val deltaLines = (downY - event.rawY) / rowPx
+                    if (!dragging && abs(deltaLines) < 0.35f) {
+                        return@setOnTouchListener true
+                    }
+                    dragging = true
+                    lyricScrollOffsetLines = (startOffset + deltaLines)
+                        .coerceIn(-120f, 120f)
+                    lyricRenderKey = ""
+                    refresh()
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging || lyricScrollOffsetLines != 0f) {
+                        handler.removeCallbacks(lyricScrollReturn)
+                        handler.postDelayed(
+                            lyricScrollReturn,
+                            LYRIC_SCROLL_IDLE_MS,
+                        )
+                    }
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    /** Eases a browsed lyric window back onto the sung line. */
+    private fun animateLyricScrollHome() {
+        val from = lyricScrollOffsetLines
+        if (from == 0f) return
+        lyricScrollAnimator?.cancel()
+        lyricScrollAnimator = ValueAnimator.ofFloat(from, 0f).apply {
+            duration = 380L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                lyricScrollOffsetLines = animator.animatedValue as Float
+                lyricRenderKey = ""
+                refresh()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    lyricScrollOffsetLines = 0f
+                    lyricScrollAnimator = null
+                    lyricRenderKey = ""
+                    refresh()
+                }
+            })
+            start()
+        }
+    }
+
+    /** Browsing never survives the card closing or the engine dying. */
+    private fun resetLyricScroll() {
+        handler.removeCallbacks(lyricScrollReturn)
+        lyricScrollAnimator?.cancel()
+        lyricScrollAnimator = null
+        lyricScrollOffsetLines = 0f
     }
 
     private fun lyricText(
@@ -1656,6 +1753,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val generation = ++popupTransition
         popupOpen = false
         popupClosing = true
+        resetLyricScroll()
         popupResizing = false
         resizeHandle?.dragging = false
         // Closing the popup only, whoever asked: the cross, or a
@@ -2848,6 +2946,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val sub = subLines
             ?.getOrNull(lines[current].index)
             ?.takeIf { it.text.isNotBlank() && it.text.differsFrom(sung.text) }
+            ?.takeIf {
+                (current + lyricScrollOffsetLines.roundToInt())
+                    .coerceIn(0, lines.lastIndex) == current
+            }
         val sweep = sung.isWordSynced || sung.timingSource?.isWordSynced == true
         val revealed = if (sweep) sung.revealedChars(sungAtMs) else -1f
         val subRevealed = if (sweep && sub != null) {
@@ -2857,28 +2959,37 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         val totalLines = lyricLineCount()
         lastLyricLineCount = totalLines
-        val key = "window|$id|$lyricMode|$current|$totalLines|${sung.text}|" +
+        // The browsed centre: the sung line shifted by the manual
+        // scroll, clamped to the song. At rest the offset is zero
+        // and the sung line itself stands in the middle.
+        val centre = (current + lyricScrollOffsetLines.roundToInt())
+            .coerceIn(0, lines.lastIndex)
+        val centreLine = lines[centre].value
+        val key = "window|$id|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
             "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
             "${sub?.text}|${subRevealed.toInt()}|" +
             "${((subRevealed % 1f) * 4f).toInt()}"
         if (key == lyricRenderKey) return
         lyricRenderKey = key
         val (beforeCount, afterCount) = layoutLyricRows(totalLines)
-        // Above the sung line, oldest first, ending with the line
+        // Above the centre line, oldest first, ending with the line
         // directly before it. Rows past the song's start stay
-        // empty and keep their height, so the sung line holds
-        // the centre from the first line on.
+        // empty and keep their height, so the centre holds from
+        // the first line on.
         val firstShown = previousLyricViews.size - beforeCount
         for (index in 0 until beforeCount) {
             previousLyricViews[firstShown + index].setContextText(
-                lines.getOrNull(current - beforeCount + index)
+                lines.getOrNull(centre - beforeCount + index)
                     ?.value?.text.orEmpty(),
             )
         }
-        lyricView?.text = if (sweep) {
-            karaokeText(sung, revealed, palette)
-        } else {
-            sung.text
+        // The centre row carries the karaoke sweep only while it
+        // is the sung line; browsed away, it shows the line the
+        // finger brought there, plain, until the window comes home.
+        lyricView?.text = when {
+            centre != current -> centreLine.text
+            sweep -> karaokeText(sung, revealed, palette)
+            else -> sung.text
         }
         lyricView?.setTextColor(palette.onBackground)
         applyLyricCentrePadding()
@@ -2902,7 +3013,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // so the centre never shifts as lines come and go.
         for (index in 0 until afterCount) {
             nextLyricViews[index].setContextText(
-                lines.getOrNull(current + 1 + index)?.value?.text.orEmpty(),
+                lines.getOrNull(centre + 1 + index)?.value?.text.orEmpty(),
             )
         }
     }
@@ -2971,6 +3082,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val LONG_PRESS_MS = 450L
         private const val TAP_MAX_MS = 400L
         private const val KARAOKE_POLL_MS = 50L
+        private const val LYRIC_SCROLL_IDLE_MS = 2_500L
         private const val POPUP_POLL_MS = 250L
         private const val IDLE_POLL_MS = 600L
         private const val SETTINGS_BODY_TAG = "floating-settings-body"
