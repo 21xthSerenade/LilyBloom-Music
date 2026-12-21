@@ -66,6 +66,7 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:52px;padding:.8rem 1.35rem;border-radius:999px;border:1px solid var(--border-strong);font-weight:680;line-height:1;transition:transform .25s var(--ease),background .25s,border-color .25s;will-change:transform}
 .button-primary{background:var(--inverse);color:var(--inverse-text);border-color:var(--inverse)}
 .button-secondary{background:var(--surface);color:var(--text)}
+.nav-wiki{background:var(--glass);color:var(--text);border-color:var(--glass-border);backdrop-filter:blur(18px) saturate(1.2);transition:background .3s,color .3s,border-color .3s,transform .25s var(--ease)}
 .button-small{min-height:42px;padding:.55rem 1rem;font-size:.9rem}
 .button.full{width:100%}
 .mobile-menu{pointer-events:auto;width:min(1280px,100%);margin:.6rem auto 0;padding:1rem;border:1px solid var(--glass-border);border-radius:26px;background:var(--glass);backdrop-filter:blur(20px);box-shadow:var(--shadow)}
