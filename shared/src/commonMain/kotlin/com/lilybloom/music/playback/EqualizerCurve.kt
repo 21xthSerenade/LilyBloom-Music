@@ -78,6 +78,14 @@ object EqLayout {
 
     /** Frequency of the tone pad's tilt pair, for the UI to describe. */
     val TONE_TILT_HZ = floatArrayOf(250f, 4_000f)
+
+    /**
+     * How far the Tone tab's tempo, pitch and sample-rate controls travel
+     * either way, in whole percent around a centre of 0. Half again as fast
+     * or as high is already a large musical move; past it the time-stretcher
+     * is mostly artefacts.
+     */
+    const val TONE_PERCENT_RANGE = 50
 }
 
 /**

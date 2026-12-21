@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.lyricvideo
 
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.ShareTimeline
@@ -34,6 +35,15 @@ internal enum class LyricVideoStyle {
      * card, progress and transport glyphs, all on one dark scrim.
      */
     CARD,
+
+    /**
+     * A Rust code editor filling the frame: the words typed in monospace
+     * with syntax colours and a caret, line numbers down the side, the
+     * whole editor screen leaning at [LyricVideoOptions.codeTiltPercent].
+     * The sleeve, title and artist above it stay upright; only the code
+     * screen leans.
+     */
+    CODE_EDITOR,
 }
 
 /** The frame's shape, as width to height. */
@@ -280,6 +290,26 @@ internal data class LyricVideoOptions(
     val background: LyricVideoBackground = LyricVideoBackground.GLASS,
     val cardStyle: LyricVideoCardStyle = LyricVideoCardStyle.GLASS,
     val effect: LyricVideoEffect = LyricVideoEffect.GLOW,
+
+    /**
+     * How the sung line moves, the same shared choice the player and the
+     * floating lyrics stage. The studio opens at the persisted style and
+     * picking another in the effects tab writes it back, so the video
+     * and the player never disagree for long. It composes with [effect]:
+     * the effect stages the sung word's ink, the motion stages its
+     * travel. In the code editor staging the typed syntax is inherent,
+     * and a motion style still stages the active line's words over it.
+     */
+    val motionStyle: LyricMotionStyle = LyricMotionStyle.KaraokeSweep,
+
+    /**
+     * How far the code editor screen leans, as a signed percent: 0
+     * upright, the ends leaning fully either way, opening at the
+     * persisted lean. Only the code screen turns; the artwork, title,
+     * artist and watermark stay upright in preview and export alike,
+     * which read this one value through the same painter.
+     */
+    val codeTiltPercent: Int = DEFAULT_CODE_TILT_PERCENT,
     /**
      * How strongly the effect stages the sung word, 0 to 2. The middle,
      * 1, is the strength the effects were tuned at; the slider shows it
@@ -474,3 +504,17 @@ internal fun lyricVideoTimeline(
     }
     return ShareTimeline(segments, windows, timeline.durationMs + extension)
 }
+
+/** The code screen's opening lean, before the slider is touched. */
+internal const val DEFAULT_CODE_TILT_PERCENT = 55
+
+/**
+ * The lean a percent means, in degrees of screen rotation. The ends of
+ * the slider lean far enough to read as a staged screen without tipping
+ * the words out of the frame; the middle is upright.
+ */
+internal fun codeTiltDegrees(percent: Int): Float =
+    percent.coerceIn(-100, 100) / 100f * MAX_CODE_TILT_DEGREES
+
+/** The fullest lean either end of the slider asks for. */
+internal const val MAX_CODE_TILT_DEGREES = 16f

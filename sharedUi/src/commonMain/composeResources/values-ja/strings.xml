@@ -332,4 +332,26 @@
     <string name="search_playlists">プレイリスト</string>
     <string name="search_more">もっと見る</string>
     <string name="auto_quality">自動</string>
+    <string name="lyric_motion_style">歌詞モーションスタイル</string>
+    <string name="lyric_motion_style_subtitle">歌われている行の動き方。歌詞が表示されるすべての場所に適用されます。</string>
+    <string name="lyric_motion_done">完了</string>
+    <string name="lyric_motion_preview_text">あなたの音が咲く</string>
+    <string name="lyric_motion_karaoke_sweep">カラオケスイープ</string>
+    <string name="lyric_motion_word_rise">言葉の上昇</string>
+    <string name="lyric_motion_wave">ウェーブ</string>
+    <string name="lyric_motion_zoom">ズーム</string>
+    <string name="lyric_motion_blur">ぼかし</string>
+    <string name="lyric_motion_glitch">グリッチ</string>
+    <string name="lyric_motion_bounce">バウンス</string>
+    <string name="lyric_motion_typewriter">タイプライター</string>
+    <string name="lyric_motion_flip">フリップ</string>
+    <string name="lyric_motion_rotate">回転</string>
+    <string name="lyric_motion_word_scale">単語スケール</string>
+    <string name="lyric_motion_word_color">単語カラー</string>
+    <string name="lyric_motion_underline">下線</string>
+    <string name="lyric_motion_float">フローティング</string>
+    <string name="lyric_motion_particles">パーティクル</string>
+    <string name="lyric_motion_beat_shake">ビートシェイク</string>
+    <string name="lyric_motion_split_letters">文字分割</string>
+    <string name="lyric_motion_code_editor">コードエディター</string>
 </resources>

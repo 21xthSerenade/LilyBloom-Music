@@ -1593,12 +1593,10 @@ internal class DynamicIslandEngine(
         // plain overlay the shade owns touches on the status bar line,
         // so the capsule's lower edge keeps a small strip below that
         // line: enough to tap, drag and flick, without seating the
-        // whole capsule under the bar or making it fat. A capsule the
-        // calibration already drops further is left exactly there.
+        // whole capsule under the bar or making it fat.
         val alignedTop = auto.topPx +
-            (dp(auto.capsuleHeightDp) - dp(capsuleHeightDp)) / 2 +
-            dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
-        val capsuleTop = if (
+            (dp(auto.capsuleHeightDp) - dp(capsuleHeightDp)) / 2
+        val restingTop = if (
             windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
             !bottom
         ) {
@@ -1608,6 +1606,19 @@ internal class DynamicIslandEngine(
         } else {
             alignedTop
         }
+        // The manual vertical offsets ride on top of that resting
+        // place, touch floor included, never inside it: added before
+        // the floor they were silently swallowed whenever the floor
+        // bound, which is exactly the seated-for-touch case, so the
+        // calibration slider moved nothing. Applied after it, every
+        // step moves the capsule the same amount up or down from
+        // where it rests at zero, and zero is that resting place
+        // untouched. An upward correction first spends the touch
+        // strip and then lifts the capsule toward (or past) the
+        // camera line the floor had pushed it off; that trade is the
+        // listener's explicit calibration, reversible in Settings.
+        val capsuleTop = restingTop +
+            dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
         val top = if (bottom) {
             // The legacy bottom position rests at the screen's foot.
             context.resources.displayMetrics.heightPixels - heightPx -

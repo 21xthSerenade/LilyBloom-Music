@@ -322,6 +322,10 @@
     <string name="equalizer_balance_left">좌</string>
     <string name="equalizer_balance_right">우</string>
     <string name="equalizer_balance_footer">한쪽의 소리를 줄여 다른 쪽 귀로 소리를 보냅니다.</string>
+    <string name="equalizer_tempo">템포</string>
+    <string name="equalizer_pitch">피치</string>
+    <string name="equalizer_tone_footer">템포는 피치를 바꾸지 않고 속도를 바꿉니다. 피치는 속도를 바꾸지 않고 피치를 바꿉니다. 샘플률은 다른 샘플률로 재생하는 것처럼 둘을 함께 움직입니다.</string>
+    <string name="equalizer_tone_reset">음색 컨트롤 재설정</string>
     <string name="equalizer_bitstream_title">지금은 동작하지 않음</string>
     <string name="equalizer_bitstream_subtitle">이 곡은 디코딩되지 않은 채 출력으로 전송됩니다</string>
     <string name="equalizer_bitstream_footer">이퀄라이저는 디코딩된 음원에만 적용됩니다. 이 곡은 비트스트림 형태로 기기에 곧바로 전달된 뒤에 디코딩되므로, 필터링할 수 있는 샘플이 없습니다.</string>
@@ -348,6 +352,21 @@
     <string name="show_nerd_stats">전문가 통계 표시</string>
     <string name="show_nerd_stats_subtitle">플레이어에 코덱, 비트레이트, 샘플률 표시</string>
     <string name="app_icon">앱 아이콘</string>
+    <string name="app_name_custom">앱 이름</string>
+    <string name="app_name_custom_row">사용자 지정 앱 이름</string>
+    <string name="app_name_custom_hint">이름</string>
+    <string name="app_name_custom_note">Android는 앱이 원래 런처 항목의 이름을 변경하는 것을 허용하지 않으므로, 해당 항목은 LilyBloom Music라는 이름을 그대로 유지합니다. 사용자 지정 이름은 아래 앱 아이콘 섹션에 있는, LilyBloom Music를 여는 홈 화면 바로가기에 사용됩니다.</string>
+    <string name="app_identity_default_value">%1$s(기본값)</string>
+    <string name="app_identity_reset_default">기본값으로 재설정</string>
+    <string name="app_icon_custom_image">내 이미지</string>
+    <string name="app_icon_custom_note">Lily 아이콘은 원래 런처 항목을 변경합니다. 내 이미지는 홈 화면 바로가기에 사용됩니다. Android는 원래 항목에 임의의 이미지를 허용하지 않기 때문입니다.</string>
+    <string name="app_identity_shortcut">홈 화면 바로가기 추가</string>
+    <string name="app_identity_shortcut_subtitle">위에서 선택한 이름과 아이콘의 바로가기를 홈 화면에 배치합니다. 원래 항목은 그대로 유지됩니다.</string>
+    <string name="app_identity_shortcut_pinned_subtitle">이미 홈 화면에 있습니다. 탭하여 이름과 아이콘을 업데이트하세요.</string>
+    <string name="app_identity_shortcut_requested">바로가기를 추가하려면 런처에서 확인하세요.</string>
+    <string name="app_identity_shortcut_updated">홈 화면 바로가기가 업데이트되었습니다.</string>
+    <string name="app_identity_shortcut_unsupported">이 런처는 앱에서 바로가기를 추가하는 기능을 지원하지 않습니다.</string>
+    <string name="app_identity_image_failed">해당 이미지를 사용할 수 없습니다. 다른 이미지를 선택하세요.</string>
     <string name="app_icon_default">기본값</string>
     <string name="app_icon_liquid_glass" translatable="false">Liquid Glass</string>
     <string name="app_icon_liquid_glass_dark" translatable="false">Liquid Glass Dark</string>
@@ -2287,4 +2306,28 @@
     <string name="watermark_position_bottom_right">오른쪽 하단 모서리</string>
     <string name="watermark_position_top_left">왼쪽 상단 모서리</string>
     <string name="watermark_position_top_right">오른쪽 상단 모서리</string>
+    <string name="lyric_motion_style">가사 모션 스타일</string>
+    <string name="lyric_motion_style_subtitle">노래하는 줄이 움직이는 방식이며, 가사가 표시되는 모든 곳에 적용됩니다.</string>
+    <string name="lyric_motion_done">완료</string>
+    <string name="lyric_motion_preview_text">피어나는 당신의 소리</string>
+    <string name="lyric_motion_karaoke_sweep">노래방 스윕</string>
+    <string name="lyric_motion_word_rise">떠오르는 단어</string>
+    <string name="lyric_motion_wave">웨이브</string>
+    <string name="lyric_motion_zoom">줌</string>
+    <string name="lyric_motion_blur">흐림</string>
+    <string name="lyric_motion_glitch">글리치</string>
+    <string name="lyric_motion_bounce">바운스</string>
+    <string name="lyric_motion_typewriter">타자기</string>
+    <string name="lyric_motion_flip">플립</string>
+    <string name="lyric_motion_rotate">회전</string>
+    <string name="lyric_motion_word_scale">단어 크기</string>
+    <string name="lyric_motion_word_color">단어 색상</string>
+    <string name="lyric_motion_underline">밑줄</string>
+    <string name="lyric_motion_float">플로팅</string>
+    <string name="lyric_motion_particles">파티클</string>
+    <string name="lyric_motion_beat_shake">비트 흔들림</string>
+    <string name="lyric_motion_split_letters">글자 분리</string>
+    <string name="lyric_motion_code_editor">코드 편집기</string>
+    <string name="lyric_video_style_code">코드</string>
+    <string name="lyric_video_code_tilt">코드 화면 기울기</string>
 </resources>

@@ -97,6 +97,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -115,6 +116,8 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -137,7 +140,15 @@ import com.lilybloom.music.data.lyrics.isGeniusSectionHeader
 import com.lilybloom.music.data.lyrics.GrowingWord
 import com.lilybloom.music.data.lyrics.LyricAlignment
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.LyricsSource
+import com.lilybloom.music.data.lyrics.lyricMotionParticles
+import com.lilybloom.music.data.lyrics.lyricMotionWordColor
+import com.lilybloom.music.data.lyrics.rustTokenColor
+import com.lilybloom.music.data.lyrics.rustTokens
+import com.lilybloom.music.data.lyrics.sampleLyricMotion
+import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
+import com.lilybloom.music.data.lyrics.syntheticLyricWords
 import com.lilybloom.music.data.lyrics.translationLanguageName
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.Haptics
@@ -147,6 +158,7 @@ import com.lilybloom.music.ui.rememberIsForeground
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -759,7 +771,34 @@ internal fun ExpandedLyricsPreview(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PreviewLyricLine(lines.getOrNull(prev)?.text, current = false)
-                PreviewLyricLine(lines.getOrNull(index)?.text, current = true)
+                // The sung line itself goes through the swept staging, so
+                // the chosen motion style is already alive here in the
+                // player, not only once the panel is opened. Its slot is
+                // the preview row's own two lines, centred as before.
+                val currentLine = lines.getOrNull(index)?.takeIf { !it.isGap }
+                if (isSynced && currentLine != null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(64.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        SweptLyricLine(
+                            line = currentLine,
+                            clock = clock,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 26.sp,
+                                lineHeight = 32.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            dimAlpha = UNSUNG_ALPHA,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            feather = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    PreviewLyricLine(currentLine?.text, current = true)
+                }
                 subLines?.getOrNull(index)?.text?.takeIf { it.isNotBlank() }?.let { sub ->
                     Text(
                         text = sub,
@@ -772,6 +811,12 @@ internal fun ExpandedLyricsPreview(
                 PreviewLyricLine(lines.getOrNull(next)?.text, current = false)
             }
         }
+        // The motion style's door, beside the words it stages. Its own
+        // tap is consumed here; everywhere else on the preview still
+        // opens the full panel.
+        LyricMotionStyleButton(
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
     }
 }
 
@@ -939,7 +984,7 @@ private const val SAME_CLOCK_NANOS = 250_000_000L
  * note rather than a drop shadow sitting under the line.
  */
 @Composable
-private fun SweptLyricLine(
+internal fun SweptLyricLine(
     line: LyricLine,
     clock: MutableLongState,
     style: TextStyle,
@@ -958,8 +1003,81 @@ private fun SweptLyricLine(
     translationProgress: State<Float>? = null,
     /** What the words are set in — see [PanelVoice] for which lines differ. */
     color: Color = Color.White,
+    /**
+     * The motion style to stage this line in, or null for the listener's
+     * shared choice. The style picker's live previews pass each style in
+     * turn; the player leaves it to the setting. [motionEnabled] is off
+     * for the small voices under the lead, where movement competes with
+     * the line being read.
+     */
+    motionStyleOverride: LyricMotionStyle? = null,
+    motionEnabled: Boolean = true,
 ) {
-    var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
+    val chosenMotion by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val motionStyle = when {
+        !motionEnabled -> LyricMotionStyle.KaraokeSweep
+        motionStyleOverride != null -> motionStyleOverride
+        reduceAnimation -> LyricMotionStyle.KaraokeSweep
+        else -> chosenMotion
+    }
+    // A line the provider only stamped as a whole still has words to
+    // stage once a motion style asks for them: its span is shared out by
+    // word length, the same sharing the lyric video painter uses. The
+    // sweep alone never pays for this; it keeps the shipped path.
+    val effectiveLine = remember(line, motionStyle) {
+        if (motionStyle == LyricMotionStyle.KaraokeSweep || line.words.isNotEmpty()) {
+            line
+        } else {
+            val end = line.sungUntilMs?.takeIf { it > line.timeMs }
+                ?: line.endMs.takeIf { it > line.timeMs }
+                ?: (line.timeMs + 4_000L)
+            line.copy(words = syntheticLyricWords(line.text, line.timeMs, end))
+        }
+    }
+    // The code editor sets the line in monospace a shade smaller, so a
+    // line that fit the panel still fits it as code.
+    val effectiveStyle = remember(style, motionStyle) {
+        if (motionStyle == LyricMotionStyle.CodeEditor) {
+            style.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = style.fontSize * 0.88f,
+            )
+        } else {
+            style
+        }
+    }
+    // Word colour and code syntax are properties of the words, not of
+    // the moment, so they are baked into the text once and the sweep
+    // reveals them; nothing recolours per frame.
+    val displayText: AnnotatedString = remember(effectiveLine, motionStyle) {
+        when (motionStyle) {
+            LyricMotionStyle.WordColor -> AnnotatedString.Builder(effectiveLine.text).apply {
+                effectiveLine.wordSpans.forEachIndexed { index, span ->
+                    if (span.first < span.last + 1) {
+                        addStyle(
+                            SpanStyle(color = Color(lyricMotionWordColor(index))),
+                            span.first,
+                            (span.last + 1).coerceAtMost(effectiveLine.text.length),
+                        )
+                    }
+                }
+            }.toAnnotatedString()
+            LyricMotionStyle.CodeEditor -> AnnotatedString.Builder(effectiveLine.text).apply {
+                for (token in rustTokens(effectiveLine.text)) {
+                    addStyle(
+                        SpanStyle(color = Color(rustTokenColor(token.kind))),
+                        token.start,
+                        token.end,
+                    )
+                }
+            }.toAnnotatedString()
+            else -> AnnotatedString(effectiveLine.text)
+        }
+    }
+    val annotated = motionStyle == LyricMotionStyle.WordColor ||
+        motionStyle == LyricMotionStyle.CodeEditor
+    var layout by remember(line, motionStyle) { mutableStateOf<TextLayoutResult?>(null) }
 
     // Filled in and read back a letter at a time inside the draw lambdas, and
     // shared by all three copies of the line — they draw one after another on
@@ -979,12 +1097,12 @@ private fun SweptLyricLine(
     // that then had to be worked out again — most of the panel's frame, for a
     // picture that had not changed. Paused, nothing moved, which is why the
     // panel was smooth paused and slow playing.
-    val phase = remember(line, clock) {
+    val phase = remember(effectiveLine, clock) {
         derivedStateOf(structuralEqualityPolicy()) {
             val now = clock.longValue
             when {
-                now < line.animatesFromMs -> PHASE_BEFORE
-                now > line.animatesUntilMs -> PHASE_AFTER
+                now < effectiveLine.animatesFromMs -> PHASE_BEFORE
+                now > effectiveLine.animatesUntilMs -> PHASE_AFTER
                 else -> PHASE_MOVING
             }
         }
@@ -992,8 +1110,8 @@ private fun SweptLyricLine(
     val drawnAt: () -> Long = {
         when (phase.value) {
             PHASE_MOVING -> clock.longValue
-            PHASE_BEFORE -> line.animatesFromMs - 1
-            else -> line.animatesUntilMs + 1
+            PHASE_BEFORE -> effectiveLine.animatesFromMs - 1
+            else -> effectiveLine.animatesUntilMs + 1
         }
     }
 
@@ -1019,11 +1137,33 @@ private fun SweptLyricLine(
     // in is the thing being read; on a single line pinned between the credits
     // and the slider it has nothing to rise away from and reads as the strip
     // itself twitching.
+    // The motion staging sits where the rise sat: outside the room and
+    // the sweep, carried by both copies from the same arithmetic, read
+    // only in the draw phase off the shared frame clock. The sweep style
+    // keeps the shipped rise exactly; every other style slices the line
+    // at word boundaries and stages each word from the shared sample
+    // arithmetic, so a frame is clips and transforms of measured text,
+    // never a recomposition.
     val riseAgainst: (Modifier) -> Modifier = { inner ->
-        if (!rise) {
-            inner
-        } else {
-            Modifier
+        when {
+            motionStyle != LyricMotionStyle.KaraokeSweep -> Modifier
+                .drawWithContent {
+                    val measured = layout
+                    if (measured == null || effectiveLine.words.isEmpty()) {
+                        drawContent()
+                    } else {
+                        motionWith(
+                            layout = measured,
+                            line = effectiveLine,
+                            style = motionStyle,
+                            positionMs = drawnAt(),
+                            inset = glowRoom.toPx(),
+                        )
+                    }
+                }
+                .then(inner)
+            !rise -> inner
+            else -> Modifier
                 .drawWithContent {
                     val measured = layout
                     if (measured == null || line.words.isEmpty()) {
@@ -1050,28 +1190,107 @@ private fun SweptLyricLine(
             // above and below the playing one — which are in this same state
             // for minutes at a time — cost a comparison per frame rather than
             // a walk of their words.
-            position >= line.endMs -> drawContent()
+            position >= effectiveLine.endMs -> drawContent()
             // Not started: nothing lit, the dim copy is the whole of it.
-            position <= line.timeMs -> Unit
+            position <= effectiveLine.timeMs -> Unit
             else -> layout?.let {
-                sweepTo(it, line.revealedChars(position), line.sweepSpans, feather)
+                // Typed styles reveal whole characters: a half-typed
+                // glyph is a sweep, not a keystroke.
+                val revealed = effectiveLine.revealedChars(position)
+                sweepTo(
+                    it,
+                    if (motionStyle.isReveal) floor(revealed) else revealed,
+                    effectiveLine.sweepSpans,
+                    feather && !motionStyle.isReveal,
+                )
+            }
+        }
+    }
+
+    // The dim copy under a typed style is clipped to what has been
+    // typed, so untyped words are absent rather than dim; under the
+    // blur style it is the blurred copy the sharp sweep lights over.
+    val dimModifier = when {
+        motionStyle.isReveal -> riseAgainst(room).drawWithContent {
+            val position = drawnAt()
+            when {
+                position >= effectiveLine.endMs -> drawContent()
+                position <= effectiveLine.timeMs -> Unit
+                else -> layout?.let {
+                    sweepTo(
+                        it,
+                        floor(effectiveLine.revealedChars(position)),
+                        effectiveLine.sweepSpans,
+                        feather = false,
+                    )
+                }
+            }
+        }
+        motionStyle == LyricMotionStyle.Blur && renderEffectBlurSupported ->
+            riseAgainst(
+                room.blur(5.dp, BlurredEdgeTreatment.Unbounded),
+            )
+        else -> riseAgainst(room)
+    }
+
+    // What the words themselves cannot carry: the typed caret, the
+    // underline rule, the glitch split bars and the particle sparks.
+    // All read the clock in the draw phase and only while this line is
+    // the one moving, so the rest of the panel pays nothing for them.
+    val motionOverlay = if (
+        motionStyle == LyricMotionStyle.KaraokeSweep ||
+        motionStyle == LyricMotionStyle.WordRise ||
+        motionStyle == LyricMotionStyle.Wave ||
+        motionStyle == LyricMotionStyle.Zoom ||
+        motionStyle == LyricMotionStyle.Blur ||
+        motionStyle == LyricMotionStyle.Bounce ||
+        motionStyle == LyricMotionStyle.Flip ||
+        motionStyle == LyricMotionStyle.Rotate ||
+        motionStyle == LyricMotionStyle.WordScale ||
+        motionStyle == LyricMotionStyle.WordColor ||
+        motionStyle == LyricMotionStyle.Float ||
+        motionStyle == LyricMotionStyle.BeatShake ||
+        motionStyle == LyricMotionStyle.SplitLetters
+    ) {
+        Modifier
+    } else {
+        Modifier.drawWithContent {
+            val measured = layout
+            if (measured == null || phase.value != PHASE_MOVING) {
+                drawContent()
+            } else {
+                motionOverlay(
+                    layout = measured,
+                    line = effectiveLine,
+                    style = motionStyle,
+                    positionMs = drawnAt(),
+                    inset = glowRoom.toPx(),
+                    ink = color,
+                )
             }
         }
     }
 
     val right = alignsRight(line.text, alignEnd, laneLocked)
     Box(
-        modifier.lyricParticles(layout, translationProgress, glowRoom),
+        modifier.lyricParticles(layout, translationProgress, glowRoom)
+            .then(motionOverlay),
         contentAlignment = if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft,
     ) {
         Text(
-            text = line.text,
-            style = style,
-            color = color.copy(alpha = dimAlpha),
+            text = displayText,
+            style = effectiveStyle,
+            // Span colours ignore the text colour, so an annotated dim
+            // copy is dimmed as a layer instead of by its ink.
+            color = if (annotated) color else color.copy(alpha = dimAlpha),
             maxLines = maxLines,
             overflow = overflow,
             onTextLayout = { layout = it },
-            modifier = riseAgainst(room),
+            modifier = if (annotated) {
+                Modifier.graphicsLayer { alpha = dimAlpha }.then(dimModifier)
+            } else {
+                dimModifier
+            },
         )
         if (glowAlpha > 0.01f) {
             val glowAlphaLayer = if (glowLayerOutset > 0.dp) {
@@ -1080,8 +1299,8 @@ private fun SweptLyricLine(
                 Modifier.graphicsLayer { alpha = glowAlpha }
             }
             Text(
-                text = line.text,
-                style = style,
+                text = displayText,
+                style = effectiveStyle,
                 color = color,
                 maxLines = maxLines,
                 overflow = overflow,
@@ -1111,8 +1330,8 @@ private fun SweptLyricLine(
             )
         }
         Text(
-            text = line.text,
-            style = style,
+            text = displayText,
+            style = effectiveStyle,
             color = color,
             maxLines = maxLines,
             overflow = overflow,
@@ -1346,6 +1565,285 @@ private fun ContentDrawScope.growEach(
                 }
             }
         }
+    }
+}
+
+
+/**
+ * Redraws this row with every word staged by [style] at [positionMs]:
+ * the rise's slicing, generalised. The line is cut at word boundaries,
+ * words at rest merge into one flat replay, and only a word actually
+ * moving pays for its own clip and transform. Letters are cut only for
+ * the split style and only on the word being sung, so the panel's frame
+ * stays a handful of clips however long the line.
+ *
+ * Colour, blur and reveal are not read from the sample here: word
+ * colour and code syntax live in the annotated text, blur lives on the
+ * dim copy, and typed reveal lives in the sweep clip. What is left is
+ * travel, scale, tilt and alpha, which is what a slice can carry.
+ */
+private fun ContentDrawScope.motionWith(
+    layout: TextLayoutResult,
+    line: LyricLine,
+    style: LyricMotionStyle,
+    positionMs: Long,
+    inset: Float,
+) {
+    val em = layout.layoutInput.style.fontSize.toPx()
+    val lineStart = line.words.firstOrNull()?.startMs ?: line.timeMs
+    val lineEnd = line.words.lastOrNull()?.endMs ?: line.endMs
+    val position = positionMs.toFloat()
+    for (visualLine in 0 until layout.lineCount) {
+        val lineStartOffset = layout.getLineStart(visualLine)
+        val lineEndOffset = layout.getLineEnd(visualLine, visibleEnd = true)
+        val top = layout.getLineTop(visualLine) + inset
+        val bottom = layout.getLineBottom(visualLine) + inset
+        var at = lineStartOffset
+        var edge = layout.getLineLeft(visualLine) + inset
+        for (index in line.words.indices) {
+            val word = line.words[index]
+            val span = line.wordSpans[index]
+            val start = maxOf(span.first, lineStartOffset)
+            val end = minOf(span.last + 1, lineEndOffset)
+            if (start >= end) continue
+            val sample = sampleLyricMotion(
+                style, index, word.startMs, word.endMs,
+                lineStart, lineEnd, position,
+            )
+            val alpha = if (style == LyricMotionStyle.Blur || style.isReveal) {
+                1f
+            } else {
+                sample.alpha
+            }
+            val splitActive = style == LyricMotionStyle.SplitLetters &&
+                positionMs >= word.startMs - 100L &&
+                positionMs <= word.endMs + 700L
+            val resting = !splitActive &&
+                abs(sample.dxEm) < 0.001f && abs(sample.dyEm) < 0.001f &&
+                abs(sample.scaleX - 1f) < 0.001f &&
+                abs(sample.scaleY - 1f) < 0.001f &&
+                abs(sample.rotationDeg) < 0.01f && alpha > 0.999f
+            if (resting) continue
+            val from = layout.xOn(start, visualLine, inset)
+            val to = layout.xOn(end, visualLine, inset)
+            if (to <= from && !splitActive) continue
+            if (start > at) sliceRisen(edge, top, from, bottom, 0f)
+            if (splitActive) {
+                for (char in start until end) {
+                    val charSample = sampleLyricMotionChar(
+                        style, index, char - span.first,
+                        (span.last + 1 - span.first).coerceAtLeast(1),
+                        word.startMs, word.endMs, position,
+                    )
+                    val charFrom = layout.xOn(char, visualLine, inset)
+                    val charTo = layout.xOn(char + 1, visualLine, inset)
+                    if (charTo <= charFrom) continue
+                    sliceMotion(
+                        from = charFrom, to = charTo, top = top, bottom = bottom,
+                        em = em,
+                        dxEm = charSample.dxEm, dyEm = charSample.dyEm,
+                        scaleX = charSample.scaleX, scaleY = charSample.scaleY,
+                        rotationDeg = charSample.rotationDeg,
+                        alpha = charSample.alpha,
+                    )
+                }
+            } else {
+                sliceMotion(
+                    from = from, to = to, top = top, bottom = bottom, em = em,
+                    dxEm = sample.dxEm, dyEm = sample.dyEm,
+                    scaleX = sample.scaleX, scaleY = sample.scaleY,
+                    rotationDeg = sample.rotationDeg, alpha = alpha,
+                )
+            }
+            at = end
+            edge = to
+        }
+        if (at < lineEndOffset) {
+            sliceRisen(edge, top, layout.getLineRight(visualLine) + inset, bottom, 0f)
+        }
+    }
+}
+
+/** One word's slice, clipped to its room and drawn staged. */
+@Suppress("LongParameterList")
+private fun ContentDrawScope.sliceMotion(
+    from: Float,
+    to: Float,
+    top: Float,
+    bottom: Float,
+    em: Float,
+    dxEm: Float,
+    dyEm: Float,
+    scaleX: Float,
+    scaleY: Float,
+    rotationDeg: Float,
+    alpha: Float,
+) {
+    if (to <= from) return
+    // Room to travel, swell and tilt into, above the row more than below
+    // it: words rise out of the line, they do not sink through it. The
+    // sideways room is only opened when the staging actually reaches
+    // sideways, so a plain rise never double-draws a neighbour's edge.
+    val expandX = if (abs(scaleX - 1f) > 0.02f || abs(rotationDeg) > 0.5f ||
+        abs(dxEm) > 0.01f
+    ) {
+        em * 0.20f
+    } else {
+        0f
+    }
+    val left = from - expandX
+    val right = to + expandX
+    val ceiling = top - em * 0.42f
+    val floorY = bottom + em * 0.24f
+    val pivot = Offset((from + to) / 2f, (top + bottom) / 2f)
+    clipRect(left = left, top = ceiling, right = right, bottom = floorY) {
+        translate(left = dxEm * em, top = dyEm * em) {
+            rotate(rotationDeg, pivot) {
+                scale(scaleX, scaleY, pivot) {
+                    if (alpha > 0.999f) {
+                        this@sliceMotion.drawContent()
+                    } else {
+                        val paint = Paint()
+                        paint.alpha = alpha.coerceIn(0f, 1f)
+                        val canvas = drawContext.canvas
+                        canvas.saveLayer(
+                            Rect(left, ceiling, right, floorY), paint,
+                        )
+                        try {
+                            this@sliceMotion.drawContent()
+                        } finally {
+                            canvas.restore()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * What the staged words cannot carry themselves, drawn around them: the
+ * glitch split behind the sung word, and over the line the underline
+ * rule, the particle sparks and the typed caret. Only the moving line
+ * runs this, and the sparks are capped by the shared arithmetic.
+ */
+private fun ContentDrawScope.motionOverlay(
+    layout: TextLayoutResult,
+    line: LyricLine,
+    style: LyricMotionStyle,
+    positionMs: Long,
+    inset: Float,
+    ink: Color,
+) {
+    val em = layout.layoutInput.style.fontSize.toPx()
+    val position = positionMs.toFloat()
+    val activeIndex = line.words.indexOfLast { positionMs >= it.startMs }
+        .takeIf { it >= 0 && positionMs < line.words[it].endMs }
+    val activeBounds: Rect? = activeIndex?.let { index ->
+        val span = line.wordSpans[index]
+        val visualLine = layout.getLineForOffset(
+            span.first.coerceIn(0, (line.text.length - 1).coerceAtLeast(0)),
+        )
+        val from = layout.xOn(span.first, visualLine, inset)
+        val to = layout.xOn(
+            (span.last + 1).coerceAtMost(layout.getLineEnd(visualLine, visibleEnd = true)),
+            visualLine, inset,
+        )
+        Rect(
+            minOf(from, to),
+            layout.getLineTop(visualLine) + inset,
+            maxOf(from, to),
+            layout.getLineBottom(visualLine) + inset,
+        )
+    }
+    if (style == LyricMotionStyle.Glitch && activeIndex != null &&
+        activeBounds != null
+    ) {
+        val word = line.words[activeIndex]
+        val sample = sampleLyricMotion(
+            style, activeIndex, word.startMs, word.endMs,
+            line.words.first().startMs, line.words.last().endMs, position,
+        )
+        val split = em * 0.055f * sample.glitch
+        drawRect(
+            color = Color(0xFFFF3B5C).copy(alpha = 0.34f * sample.glitch),
+            topLeft = Offset(activeBounds.left - split, activeBounds.top + em * 0.08f),
+            size = androidx.compose.ui.geometry.Size(
+                activeBounds.width, activeBounds.height - em * 0.16f,
+            ),
+        )
+        drawRect(
+            color = Color(0xFF2DD4FF).copy(alpha = 0.34f * sample.glitch),
+            topLeft = Offset(activeBounds.left + split, activeBounds.top + em * 0.08f),
+            size = androidx.compose.ui.geometry.Size(
+                activeBounds.width, activeBounds.height - em * 0.16f,
+            ),
+        )
+    }
+    drawContent()
+    if (activeIndex != null && activeBounds != null) {
+        val word = line.words[activeIndex]
+        when (style) {
+            LyricMotionStyle.Underline -> {
+                val sample = sampleLyricMotion(
+                    style, activeIndex, word.startMs, word.endMs,
+                    line.words.first().startMs, line.words.last().endMs, position,
+                )
+                if (sample.underline > 0.001f) {
+                    val ruleH = (em * 0.055f).coerceAtLeast(2f)
+                    drawRect(
+                        color = ink.copy(alpha = 0.92f),
+                        topLeft = Offset(
+                            activeBounds.left,
+                            activeBounds.bottom + em * 0.06f,
+                        ),
+                        size = androidx.compose.ui.geometry.Size(
+                            activeBounds.width * sample.underline, ruleH,
+                        ),
+                    )
+                }
+            }
+            LyricMotionStyle.Particles -> {
+                val centre = Offset(
+                    activeBounds.center.x,
+                    activeBounds.top + em * 0.30f,
+                )
+                val seed = (line.timeMs / 1000L).toInt() + activeIndex * 131
+                for (particle in lyricMotionParticles(seed, position)) {
+                    drawCircle(
+                        color = Color(particle.colorArgb)
+                            .copy(alpha = particle.alpha),
+                        radius = (particle.radiusEm * em).coerceAtLeast(1f),
+                        center = Offset(
+                            centre.x + particle.dxEm * em,
+                            centre.y + particle.dyEm * em,
+                        ),
+                    )
+                }
+            }
+            else -> Unit
+        }
+    }
+    if (style.isReveal && line.text.isNotEmpty()) {
+        val revealed = floor(line.revealedChars(positionMs))
+            .coerceIn(0f, line.text.length.toFloat())
+        val offset = revealed.toInt()
+            .coerceIn(0, (line.text.length - 1).coerceAtLeast(0))
+        val visualLine = layout.getLineForOffset(offset)
+        val x = horizontalAt(layout, revealed, visualLine, line.sweepSpans) + inset
+        val top = layout.getLineTop(visualLine) + inset
+        val blink = (positionMs / 530L) % 2L == 0L
+        drawRect(
+            color = if (style == LyricMotionStyle.CodeEditor) {
+                Color(0xFF6EE7B7)
+            } else {
+                ink
+            }.copy(alpha = if (blink) 0.95f else 0.25f),
+            topLeft = Offset(x + em * 0.03f, top + em * 0.10f),
+            size = androidx.compose.ui.geometry.Size(
+                (em * 0.065f).coerceAtLeast(2f), em * 0.92f,
+            ),
+        )
     }
 }
 
@@ -2750,7 +3248,9 @@ private fun PanelVoice(
         val vazirmatn = Font(Res.font.vazirmatn_regular)
         remember(style, vazirmatn) { style.copy(fontFamily = FontFamily(vazirmatn)) }
     } else style
-    if (line.isWordSynced && !browsing) {
+    val motionStyle by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
+    val motionLead = rise && motionStyle != LyricMotionStyle.KaraokeSweep
+    if ((line.isWordSynced || (motionLead && synced)) && !browsing) {
         // Every word-synced line goes through the sweep, not just the playing
         // one — a line that has already been sung is fully revealed and one
         // still to come is not, which falls out of the same arithmetic.
@@ -2778,8 +3278,9 @@ private fun PanelVoice(
             laneLocked = laneLocked,
             translationProgress = translationProgress,
             color = Color.White,
+            motionEnabled = rise,
         )
-    } else if (line.isWordSynced) {
+    } else if (line.isWordSynced || (motionLead && synced)) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
         // ones stay dim. The active line keeps its glow and feather while
         // browsing or picking; only the unfocused-row blur is removed there.
@@ -2802,6 +3303,7 @@ private fun PanelVoice(
             laneLocked = laneLocked,
             translationProgress = translationProgress,
             color = Color.White,
+            motionEnabled = rise,
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -3182,7 +3684,12 @@ private fun CurrentLyricLine(
             modifier = Modifier.weight(1f, fill = false),
         ) { (itemIndex, lineItem, lineText) ->
             val itemInstrumental = lineItem == null || lineItem.isGap
-            val swept = lineItem?.takeIf { !itemInstrumental && it.isWordSynced }
+            val stripMotion by PlayerSettings.lyricMotionStyle
+                .collectAsStateWithLifecycle()
+            val swept = lineItem?.takeIf {
+                !itemInstrumental &&
+                    (it.isWordSynced || stripMotion != LyricMotionStyle.KaraokeSweep)
+            }
             // Each line carries its own fade, read against its own end: the line
             // leaving the strip is already faded out and stays that way while it
             // slides off, and the one arriving is at full strength from its
@@ -3212,7 +3719,7 @@ private fun CurrentLyricLine(
                     ?: (start + 4_000L)
                 // Follow Zenith's display window for line-synced lyrics. For a swept
                 // line, keep reaching the end before the timed lead vocal finishes.
-                val sungEnd = swept?.words?.last()?.endMs
+                val sungEnd = swept?.words?.lastOrNull()?.endMs
                 val end = if (sungEnd != null && sungEnd > start) minOf(sungEnd, displayEnd) else displayEnd
                 val amount = remember(clock, start, end) {
                     derivedStateOf(structuralEqualityPolicy()) {

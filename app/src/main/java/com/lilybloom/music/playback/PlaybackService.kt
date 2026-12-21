@@ -3223,7 +3223,7 @@ class PlaybackService : MediaLibraryService() {
             // The listener's speed, not the active player's: straight after an
             // Advanced Automix blend the active player is still easing off its
             // beatmatch stretch, and copying that would keep it for good.
-            standbyPlayer.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+            standbyPlayer.setToneAwareSpeed(AppSettings.playbackSpeed.value)
             standbyPlayer.volume = 0f
             standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
             spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
@@ -8529,7 +8529,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer) {
         player.skipSilenceEnabled = AppSettings.skipSilence.value
-        player.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+        player.setToneAwareSpeed(AppSettings.playbackSpeed.value)
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
         // this process, so QueueShuffle's process-wide object may still hold
@@ -8960,7 +8960,7 @@ class PlaybackService : MediaLibraryService() {
             // when it restores the rate, so the change still lands.
             AppSettings.playbackSpeed.collect { speed ->
                 if (crossfade?.isTransitioning() == true) return@collect
-                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setPlaybackSpeed(speed) }
+                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setToneAwareSpeed(speed) }
             }
         }
         scope.launch {
@@ -9009,6 +9009,25 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerBands,
             ) { }.collect { applyEqualizer() }
         }
+        scope.launch {
+            // The Tone tab's half of the equaliser: tempo, pitch and the
+            // resample factor ride on the players' playback parameters, not
+            // on the DSP chain — see [toneFactors]. Same mid-transition rule
+            // as the speed setting above: the crossfade's own speed writes
+            // stack the tone factors on as it goes, and its restore at the
+            // end of the blend is what lands a change made during one.
+            combine<Any, Unit>(
+                AppSettings.equalizerEnabled,
+                AppSettings.equalizerMode,
+                AppSettings.equalizerTempoPercent,
+                AppSettings.equalizerPitchPercent,
+                AppSettings.equalizerSampleRatePercent,
+            ) { }.collect {
+                if (crossfade?.isTransitioning() == true) return@collect
+                val speed = AppSettings.playbackSpeed.value
+                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setToneAwareSpeed(speed) }
+            }
+        }
     }
 
     /**
@@ -9033,6 +9052,11 @@ class PlaybackService : MediaLibraryService() {
                 focused = AppSettings.equalizerFocused.value,
             )
             EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
+            // Tone moves tempo, pitch and the resample rate instead of a
+            // curve; the filters sit flat and only the balance trim below
+            // still runs. The tempo half is applied to the players in
+            // [observeSettings] — see [toneFactors].
+            EqualizerMode.TONE -> EqCurve.FLAT
         }
         val balance = AppSettings.equalizerBalance.value
         equalizerProcessorA.setTuning(enabled, curve, balance)

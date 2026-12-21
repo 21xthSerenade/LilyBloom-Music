@@ -309,6 +309,10 @@
     <string name="equalizer_balance_left">V</string>
     <string name="equalizer_balance_right">H</string>
     <string name="equalizer_balance_footer">Flyttar ljudet mot ett öra genom att dämpa det andra.</string>
+    <string name="equalizer_tempo">Tempo</string>
+    <string name="equalizer_pitch">Tonhöjd</string>
+    <string name="equalizer_tone_footer">Tempo ändrar hastigheten utan att ändra tonhöjden. Tonhöjd ändrar tonhöjden utan att ändra hastigheten. Samplingshastigheten flyttar båda tillsammans, som att spela spåret med en annan samplingshastighet.</string>
+    <string name="equalizer_tone_reset">Återställ Ton-kontrollerna</string>
     <string name="equalizer_bitstream_title">Körs inte just nu</string>
     <string name="equalizer_bitstream_subtitle">Det här spåret skickas till utgången oavkodat</string>
     <string name="equalizer_bitstream_footer">Equalizern arbetar på avkodat ljud. Det här spåret skickas vidare som en bitstream för att din enhet ska avkoda, så det finns inga sampel att filtrera här.</string>
@@ -337,6 +341,21 @@
     <string name="show_listen_together_button">Visa Lyssna tillsammans-knapp</string>
     <string name="show_listen_together_button_subtitle">Av visar spelaren bara ljudutgångsknappen mellan text och kön</string>
     <string name="app_icon">Appikon</string>
+    <string name="app_name_custom">Appnamn</string>
+    <string name="app_name_custom_row">Anpassat appnamn</string>
+    <string name="app_name_custom_hint">Namn</string>
+    <string name="app_name_custom_note">Android tillåter inte en app att byta namn på sin ursprungliga post i startprogrammet, så posten behåller namnet LilyBloom Music. Det anpassade namnet används för genvägen på startskärmen i avsnittet Appikon nedan, som öppnar LilyBloom Music.</string>
+    <string name="app_identity_default_value">%1$s (standard)</string>
+    <string name="app_identity_reset_default">Återställ till standard</string>
+    <string name="app_icon_custom_image">Egen bild</string>
+    <string name="app_icon_custom_note">Lily-ikonerna ändrar den ursprungliga posten i startprogrammet. Din egen bild används för genvägen på startskärmen, eftersom Android inte tillåter godtyckliga bilder på den ursprungliga posten.</string>
+    <string name="app_identity_shortcut">Lägg till genväg på startskärmen</string>
+    <string name="app_identity_shortcut_subtitle">Placerar en genväg med namnet och ikonen som valts ovan på startskärmen. Den ursprungliga posten förblir oförändrad.</string>
+    <string name="app_identity_shortcut_pinned_subtitle">Redan på startskärmen. Tryck för att uppdatera dess namn och ikon.</string>
+    <string name="app_identity_shortcut_requested">Bekräfta i startprogrammet för att lägga till genvägen.</string>
+    <string name="app_identity_shortcut_updated">Genvägen på startskärmen har uppdaterats.</string>
+    <string name="app_identity_shortcut_unsupported">Detta startprogram stöder inte att genvägar läggs till från appar.</string>
+    <string name="app_identity_image_failed">Bilden kunde inte användas. Välj en annan bild.</string>
     <string name="app_icon_default">Standard</string>
     <string name="app_icon_monochrome" translatable="false">Monochrome</string>
     <string name="app_icon_liquid_glass" translatable="false">Liquid Glass</string>
@@ -2305,4 +2324,28 @@
     <string name="watermark_position_bottom_right">Nedre högra hörnet</string>
     <string name="watermark_position_top_left">Övre vänstra hörnet</string>
     <string name="watermark_position_top_right">Övre högra hörnet</string>
+    <string name="lyric_motion_style">Rörelsestil för låttext</string>
+    <string name="lyric_motion_style_subtitle">Hur den sjungna raden rör sig, överallt där låttext visas.</string>
+    <string name="lyric_motion_done">Klar</string>
+    <string name="lyric_motion_preview_text">Ditt ljud i blom</string>
+    <string name="lyric_motion_karaoke_sweep">Karaokesvep</string>
+    <string name="lyric_motion_word_rise">Stigande ord</string>
+    <string name="lyric_motion_wave">Våg</string>
+    <string name="lyric_motion_zoom">Zoom</string>
+    <string name="lyric_motion_blur">Oskärpa</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Studs</string>
+    <string name="lyric_motion_typewriter">Skrivmaskin</string>
+    <string name="lyric_motion_flip">Vändning</string>
+    <string name="lyric_motion_rotate">Rotation</string>
+    <string name="lyric_motion_word_scale">Ordskala</string>
+    <string name="lyric_motion_word_color">Ordfärger</string>
+    <string name="lyric_motion_underline">Understrykning</string>
+    <string name="lyric_motion_float">Svävande</string>
+    <string name="lyric_motion_particles">Partiklar</string>
+    <string name="lyric_motion_beat_shake">Beatsakning</string>
+    <string name="lyric_motion_split_letters">Delade bokstäver</string>
+    <string name="lyric_motion_code_editor">Kodredigerare</string>
+    <string name="lyric_video_style_code">Kod</string>
+    <string name="lyric_video_code_tilt">Kodskärmens lutning</string>
 </resources>

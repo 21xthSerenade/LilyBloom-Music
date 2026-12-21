@@ -46,6 +46,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.player.LyricMotionStylePickerDialog
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.components.iosMenuColors
@@ -76,6 +79,10 @@ internal fun FloatingLyricsSettingsSection() {
     }
     val enabled by FloatingLyricsPreferences.enabled.collectAsStateWithLifecycle()
     val style by FloatingLyricsPreferences.style.collectAsStateWithLifecycle()
+    // The motion style is the shared choice, not a floating-only one:
+    // picking it here stages the player and the lyric video too.
+    val motionStyle by AppSettings.lyricMotionStyle.collectAsStateWithLifecycle()
+    var showMotionPicker by rememberSaveable { mutableStateOf(false) }
     var permissionGranted by remember {
         mutableStateOf(FloatingLyricsController.canDrawOverlays(context))
     }
@@ -259,6 +266,22 @@ internal fun FloatingLyricsSettingsSection() {
                 }
             }
         }
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Animation,
+            title = stringResource(R.string.lyric_motion_style),
+            subtitle = stringResource(R.string.lyric_motion_style_subtitle),
+            value = stringResource(motionStyle.floatingLabelRes()),
+            onClick = { showMotionPicker = true },
+        )
+    }
+
+    if (showMotionPicker) {
+        LyricMotionStylePickerDialog(
+            selected = motionStyle,
+            onSelect = { AppSettings.setLyricMotionStyle(it) },
+            onDismiss = { showMotionPicker = false },
+        )
     }
 
     SettingsGroup(header = stringResource(R.string.floating_behaviour_group)) {
@@ -651,4 +674,26 @@ internal fun FloatingPermissionPopup(
             }
         }
     }
+}
+
+/** The shared motion style's name, in the app's own strings. */
+private fun LyricMotionStyle.floatingLabelRes(): Int = when (this) {
+    LyricMotionStyle.KaraokeSweep -> R.string.lyric_motion_karaoke_sweep
+    LyricMotionStyle.WordRise -> R.string.lyric_motion_word_rise
+    LyricMotionStyle.Wave -> R.string.lyric_motion_wave
+    LyricMotionStyle.Zoom -> R.string.lyric_motion_zoom
+    LyricMotionStyle.Blur -> R.string.lyric_motion_blur
+    LyricMotionStyle.Glitch -> R.string.lyric_motion_glitch
+    LyricMotionStyle.Bounce -> R.string.lyric_motion_bounce
+    LyricMotionStyle.Typewriter -> R.string.lyric_motion_typewriter
+    LyricMotionStyle.Flip -> R.string.lyric_motion_flip
+    LyricMotionStyle.Rotate -> R.string.lyric_motion_rotate
+    LyricMotionStyle.WordScale -> R.string.lyric_motion_word_scale
+    LyricMotionStyle.WordColor -> R.string.lyric_motion_word_color
+    LyricMotionStyle.Underline -> R.string.lyric_motion_underline
+    LyricMotionStyle.Float -> R.string.lyric_motion_float
+    LyricMotionStyle.Particles -> R.string.lyric_motion_particles
+    LyricMotionStyle.BeatShake -> R.string.lyric_motion_beat_shake
+    LyricMotionStyle.SplitLetters -> R.string.lyric_motion_split_letters
+    LyricMotionStyle.CodeEditor -> R.string.lyric_motion_code_editor
 }

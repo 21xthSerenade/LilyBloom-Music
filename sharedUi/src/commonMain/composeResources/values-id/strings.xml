@@ -332,4 +332,26 @@
     <string name="search_playlists">Daftar putar</string>
     <string name="search_more">Lainnya</string>
     <string name="auto_quality">Otomatis</string>
+    <string name="lyric_motion_style">Gaya gerak lirik</string>
+    <string name="lyric_motion_style_subtitle">Cara baris yang dinyanyikan bergerak, di semua tempat lirik ditampilkan.</string>
+    <string name="lyric_motion_done">Selesai</string>
+    <string name="lyric_motion_preview_text">Suaramu merekah</string>
+    <string name="lyric_motion_karaoke_sweep">Sapuan karaoke</string>
+    <string name="lyric_motion_word_rise">Kata naik</string>
+    <string name="lyric_motion_wave">Gelombang</string>
+    <string name="lyric_motion_zoom">Zoom</string>
+    <string name="lyric_motion_blur">Buram</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Memantul</string>
+    <string name="lyric_motion_typewriter">Mesin tik</string>
+    <string name="lyric_motion_flip">Berbalik</string>
+    <string name="lyric_motion_rotate">Berputar</string>
+    <string name="lyric_motion_word_scale">Skala kata</string>
+    <string name="lyric_motion_word_color">Warna kata</string>
+    <string name="lyric_motion_underline">Garis bawah</string>
+    <string name="lyric_motion_float">Melayang</string>
+    <string name="lyric_motion_particles">Partikel</string>
+    <string name="lyric_motion_beat_shake">Guncangan beat</string>
+    <string name="lyric_motion_split_letters">Huruf terpisah</string>
+    <string name="lyric_motion_code_editor">Editor kode</string>
 </resources>

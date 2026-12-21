@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AudioQuality
@@ -357,6 +358,15 @@ interface PlayerSettingsSource {
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
+
+    /**
+     * How the sung line moves, one choice shared by the player, the
+     * fullscreen panel, the floating lyrics and the lyric video. The
+     * shipped karaoke sweep where the platform keeps no such setting;
+     * picking a style still answers for the session there.
+     */
+    val lyricMotionStyle: StateFlow<LyricMotionStyle>
+        get() = defaultLyricMotionStyle
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
@@ -416,6 +426,9 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun setLyricMotionStyle(value: LyricMotionStyle) {
+        defaultLyricMotionStyle.value = value
+    }
     fun setKaraokeEnabled(on: Boolean)
     fun setKaraokeLevel(stem: KaraokeStem, value: Float)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
@@ -429,6 +442,9 @@ internal val PlayerSettings: PlayerSettingsSource
 private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
 
 private val defaultLiquidGlassOff: StateFlow<Boolean> = MutableStateFlow(false)
+
+private val defaultLyricMotionStyle =
+    MutableStateFlow(LyricMotionStyle.KaraokeSweep)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 

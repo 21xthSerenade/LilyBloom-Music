@@ -332,4 +332,26 @@
     <string name="search_playlists">播放清單</string>
     <string name="search_more">更多</string>
     <string name="auto_quality">自動</string>
+    <string name="lyric_motion_style">歌詞動態樣式</string>
+    <string name="lyric_motion_style_subtitle">正在演唱的歌詞行如何移動，適用於所有顯示歌詞的位置。</string>
+    <string name="lyric_motion_done">完成</string>
+    <string name="lyric_motion_preview_text">你的聲音綻放</string>
+    <string name="lyric_motion_karaoke_sweep">卡拉OK掃光</string>
+    <string name="lyric_motion_word_rise">詞語上升</string>
+    <string name="lyric_motion_wave">波浪</string>
+    <string name="lyric_motion_zoom">縮放</string>
+    <string name="lyric_motion_blur">模糊</string>
+    <string name="lyric_motion_glitch">故障</string>
+    <string name="lyric_motion_bounce">彈跳</string>
+    <string name="lyric_motion_typewriter">打字機</string>
+    <string name="lyric_motion_flip">翻轉</string>
+    <string name="lyric_motion_rotate">旋轉</string>
+    <string name="lyric_motion_word_scale">詞語縮放</string>
+    <string name="lyric_motion_word_color">詞語顏色</string>
+    <string name="lyric_motion_underline">底線</string>
+    <string name="lyric_motion_float">漂浮</string>
+    <string name="lyric_motion_particles">粒子</string>
+    <string name="lyric_motion_beat_shake">節拍震動</string>
+    <string name="lyric_motion_split_letters">字母拆分</string>
+    <string name="lyric_motion_code_editor">程式碼編輯器</string>
 </resources>

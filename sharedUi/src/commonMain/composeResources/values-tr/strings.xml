@@ -332,4 +332,26 @@
     <string name="search_playlists">Oynatma Listeleri</string>
     <string name="search_more">Daha Fazla</string>
     <string name="auto_quality">Otomatik</string>
+    <string name="lyric_motion_style">Şarkı sözü hareket stili</string>
+    <string name="lyric_motion_style_subtitle">Söylenen satırın, sözlerin gösterildiği her yerde nasıl hareket ettiği.</string>
+    <string name="lyric_motion_done">Bitti</string>
+    <string name="lyric_motion_preview_text">Sesin çiçek açıyor</string>
+    <string name="lyric_motion_karaoke_sweep">Karaoke taraması</string>
+    <string name="lyric_motion_word_rise">Yükselen kelimeler</string>
+    <string name="lyric_motion_wave">Dalga</string>
+    <string name="lyric_motion_zoom">Yakınlaştırma</string>
+    <string name="lyric_motion_blur">Bulanıklık</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Sıçrama</string>
+    <string name="lyric_motion_typewriter">Daktilo</string>
+    <string name="lyric_motion_flip">Takla</string>
+    <string name="lyric_motion_rotate">Döndürme</string>
+    <string name="lyric_motion_word_scale">Kelime ölçeği</string>
+    <string name="lyric_motion_word_color">Kelime renkleri</string>
+    <string name="lyric_motion_underline">Alt çizgi</string>
+    <string name="lyric_motion_float">Süzülme</string>
+    <string name="lyric_motion_particles">Parçacıklar</string>
+    <string name="lyric_motion_beat_shake">Ritim sarsıntısı</string>
+    <string name="lyric_motion_split_letters">Ayrık harfler</string>
+    <string name="lyric_motion_code_editor">Kod düzenleyici</string>
 </resources>

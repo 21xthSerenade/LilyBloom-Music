@@ -332,4 +332,26 @@
     <string name="search_playlists">เพลย์ลิสต์</string>
     <string name="search_more">เพิ่มเติม</string>
     <string name="auto_quality">อัตโนมัติ</string>
+    <string name="lyric_motion_style">สไตล์การเคลื่อนไหวของเนื้อเพลง</string>
+    <string name="lyric_motion_style_subtitle">ลักษณะการเคลื่อนไหวของบรรทัดที่กำลังร้อง ในทุกที่ที่แสดงเนื้อเพลง</string>
+    <string name="lyric_motion_done">เสร็จสิ้น</string>
+    <string name="lyric_motion_preview_text">เสียงของคุณเบ่งบาน</string>
+    <string name="lyric_motion_karaoke_sweep">คาราโอเกะกวาด</string>
+    <string name="lyric_motion_word_rise">คำลอยขึ้น</string>
+    <string name="lyric_motion_wave">คลื่น</string>
+    <string name="lyric_motion_zoom">ซูม</string>
+    <string name="lyric_motion_blur">เบลอ</string>
+    <string name="lyric_motion_glitch">กลิตช์</string>
+    <string name="lyric_motion_bounce">เด้ง</string>
+    <string name="lyric_motion_typewriter">เครื่องพิมพ์ดีด</string>
+    <string name="lyric_motion_flip">พลิก</string>
+    <string name="lyric_motion_rotate">หมุน</string>
+    <string name="lyric_motion_word_scale">ขนาดคำ</string>
+    <string name="lyric_motion_word_color">สีคำ</string>
+    <string name="lyric_motion_underline">ขีดเส้นใต้</string>
+    <string name="lyric_motion_float">ลอยตัว</string>
+    <string name="lyric_motion_particles">อนุภาค</string>
+    <string name="lyric_motion_beat_shake">สั่นตามจังหวะ</string>
+    <string name="lyric_motion_split_letters">แยกตัวอักษร</string>
+    <string name="lyric_motion_code_editor">ตัวแก้ไขโค้ด</string>
 </resources>

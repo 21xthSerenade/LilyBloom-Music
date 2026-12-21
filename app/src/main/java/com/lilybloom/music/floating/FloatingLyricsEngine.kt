@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -22,7 +23,14 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.BackgroundColorSpan
+import android.text.style.CharacterStyle
+import android.text.style.MaskFilterSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.TypefaceSpan
+import android.text.style.UnderlineSpan
 import android.text.style.ForegroundColorSpan
 import android.view.Choreographer
 import android.view.Gravity
@@ -56,6 +64,13 @@ import com.lilybloom.music.AppLocale
 import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
+import com.lilybloom.music.data.lyrics.lyricMotionWordColor
+import com.lilybloom.music.data.lyrics.rustTokenColor
+import com.lilybloom.music.data.lyrics.rustTokens
+import com.lilybloom.music.data.lyrics.sampleLyricMotion
+import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
+import com.lilybloom.music.data.lyrics.syntheticLyricWords
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.model.Song
@@ -264,6 +279,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lyricBoundaryPreMs = 0L
     private val lyricBoundary = Runnable {
         lyricBoundaryKey = null
+        boundaryArmedEligible = null
+        boundaryAnticipationArmed = false
         refresh()
     }
     private val lyricAnticipation = Runnable { startLyricRoll() }
@@ -284,38 +301,126 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private val lyricRollFrame = Choreographer.FrameCallback {
         onLyricRollFrame()
     }
-    // The last position sample and when it was taken, so the
-    // boundary is computed from the playhead extrapolated to now
-    // instead of from a sample already ageing while the refresh
-    // paints. Re-anchored on every poll, and the boundary timer
-    // re-armed from it, so a stall, a speed change or a sample
-    // that was off is corrected within one poll instead of
-    // standing until the line changes.
+    // The lyric clock, ambient's shape: one anchored sample
+    // extrapolated by the wall clock, the way the lock screen's
+    // snapshot positionAt runs, instead of a fresh playhead
+    // sample read on every poll. A live sample arrives in
+    // chunks and can sit a beat behind the song, so a sweep
+    // painted straight off it steps unevenly and a boundary
+    // computed from it lands late, then the swap itself waits
+    // for a later sample to cross the timestamp. The anchored
+    // clock advances smoothly and crosses every timestamp on
+    // its own, exactly as ambient's does. It is not left to
+    // drift: each poll's sample is compared against it, a seek
+    // or a stall re-anchors it at once, and a small standing
+    // offset is slewed away a quarter at a time, never enough
+    // in one poll to run the words backwards.
     private var lyricAnchorPositionMs = -1L
     private var lyricAnchorUptimeMs = 0L
     private var lyricAnchorMediaId: String? = null
+    private var lyricAnchorSpeed = 1f
+    // The last playhead sample and when it last moved, so a
+    // stall is told apart from a chunky sample: a sample
+    // frozen while the song claims to play is buffering, and
+    // the clock freezes with it instead of running ahead and
+    // snapping back when the drift bound catches it.
+    private var lastClockSampleMs = -1L
+    private var lastClockSampleAtMs = 0L
+    private var lyricClockStalled = false
     private var playPauseKey: String? = null
+
+    // The filtered lyric lines for the current ask, kept rather
+    // than rebuilt on every poll: the blank-line filter and the
+    // index wrapping allocated a fresh list twenty times a
+    // second for words that had not moved, in the same frames
+    // the sweep was trying to land in. Keyed by the ask and the
+    // source list's identity, so new words under the same ask
+    // (embedded plain displaced by synced) still land at once.
+    private var filteredLinesAskKey: String? = null
+    private var filteredLinesSource: List<LyricLine>? = null
+    private var filteredLines: List<IndexedValue<LyricLine>> = emptyList()
+    private var filteredLinesSorted = true
+    private var filteredLinesTimed = false
+
+    // What the lyric window last painted around the sung line.
+    // A sweep repaint moves only the light inside the sung row;
+    // the context rows, their blur and the row layout stand
+    // until the centre, the row count or the ask actually
+    // moves, so a bucket repaint never relayouts the card or
+    // redraws a blurred row for words that have not moved.
+    private var paintedCentre = Int.MIN_VALUE
+    private var paintedTotalLines = -1
+    private var paintedAskKey: String? = null
+    private var laidOutTotalLines = -1
+    private var laidOutCounts: Pair<Int, Int> = 0 to 0
+
+    // The sung line's and its conversion's karaoke text, kept
+    // as one spannable per line and re-spanned in place as the
+    // light travels. Setting a fresh spannable on the row for
+    // every quarter-character bucket asked the whole overlay
+    // window for layout again, twenty times a second, and the
+    // traversal remeasured every row, blurred context included,
+    // in the frame the sweep was meant to land in. Colour spans
+    // do not move a glyph, so the standing layout is already
+    // right; only the row's own invalidate is owed.
+    private var sungSpannable: SpannableString? = null
+    private var sungSpannableText: String? = null
+    // The motion style the standing spannable was built for: a style
+    // change can move glyphs (monospace, scale), so it rebuilds the
+    // spannable and asks for layout once, where a sweep bucket does not.
+    private var sungSpannableStyle: LyricMotionStyle? = null
+    private var subSpannable: SpannableString? = null
+    private var subSpannableText: String? = null
+
+    // Whether the armed boundary was posted for a window at
+    // rest, so a poll that computes the same boundary for the
+    // same eligibility leaves the timers standing, ambient's
+    // early return, instead of removing and reposting them
+    // twenty times a second.
+    private var boundaryArmedEligible: Boolean? = null
+    private var boundaryAnticipationArmed = false
+
+    // When the poll was due, so the next one is posted a fixed
+    // interval after the last due time rather than after the
+    // refresh finished: postDelayed from the end of the work
+    // made the true period the interval plus the work, and the
+    // phase drifted later against the song all line long.
+    private var pollScheduledAtMs = 0L
+
+    // The track and length the lyrics lookup was last checked
+    // under, so the poll does not rebuild the ask key and
+    // re-ask the cache twenty times a second. A track change, a
+    // duration landing, a settings change (which asks directly)
+    // and a reopen (which forces) are the moments the answer
+    // can change, and each still asks.
+    private var lastFetchCheckKey: String? = null
 
     // The karaoke sweep runs on the ambient engine, the one
     // already proven smooth on the lock screen: the 50ms poll
-    // (KARAOKE_POLL_MS, ambient's KARAOKE_TICK_MS) reads the
-    // playhead, and the window repaints only when the lit
-    // fraction crosses a quarter of a character, the same
-    // bucket ambient's render key carries. No frame clock, no
-    // correction easing and no monotonic clamp between the
-    // sample and the spans: the frame clock final26 added
-    // painted every vsync and clamped the displayed position
-    // to never pass a target re-anchored from a fresh sample
-    // every poll, so a sample landing behind the trajectory
-    // froze the light until the song caught up and the next
-    // sample released it in a burst. That freeze and burst,
-    // twenty times a second, is the jitter that survived the
-    // frame clock, and painting at vsync into the card's
-    // then-permanent hardware layer (see buildPopup) made
-    // every one of those paints re-raster the whole card,
-    // blurred rows and cover included, where ambient paints
-    // a few times a second into a plain hardware-accelerated
-    // window and only the sung row's node redraws.
+    // (KARAOKE_POLL_MS, ambient's KARAOKE_TICK_MS), the lit
+    // fraction bucketed to the quarter character ambient's
+    // render key carries, and the position read off an anchored
+    // clock extrapolated by the wall, ambient's positionAt,
+    // rather than off a fresh playhead sample. No frame clock
+    // and no monotonic clamp between the clock and the spans:
+    // the frame clock final26 added painted every vsync and
+    // clamped the displayed position to never pass a target
+    // re-anchored from a fresh sample every poll, so a sample
+    // landing behind the trajectory froze the light until the
+    // song caught up and the next sample released it in a
+    // burst. That freeze and burst, twenty times a second, is
+    // the jitter that survived the frame clock. What still
+    // separated this card from ambient after that was the cost
+    // of each bucket repaint and the sample it was painted
+    // from: a fresh spannable set on the sung row relayouted
+    // the whole wrap-content overlay and redrew the blurred
+    // context rows with it, where ambient's fixed slots in a
+    // plain hardware-accelerated window redraw the sung row's
+    // node alone, and a chunky live sample stepped the light
+    // unevenly where ambient's extrapolated clock runs smooth.
+    // The spans now move in place on the standing text, the
+    // context rows stand until the window itself moves, and
+    // the clock above is ambient's.
 
     // Lyrics are kept by the whole ask, never by track alone: the
     // track and the settings that chose its answer, exactly the
@@ -356,7 +461,18 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 popupOpen -> POPUP_POLL_MS
                 else -> IDLE_POLL_MS
             }
-            handler.postDelayed(this, interval)
+            // A fixed cadence from the last due time, not from
+            // whenever the refresh happened to finish, so the
+            // karaoke pace is a true 50ms and its phase holds
+            // against the song instead of drifting later by the
+            // refresh's own cost on every poll. A beat already
+            // missed outright is skipped, never made up in a
+            // burst of back-to-back refreshes.
+            val now = SystemClock.uptimeMillis()
+            var nextAtMs = pollScheduledAtMs + interval
+            if (nextAtMs <= now) nextAtMs = now + interval
+            pollScheduledAtMs = nextAtMs
+            handler.postAtTime(this, nextAtMs)
         }
     }
 
@@ -406,6 +522,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 onLyricsSettingsChanged()
             }
         }
+        pollScheduledAtMs = SystemClock.uptimeMillis()
         handler.post(poll)
         refresh()
     }
@@ -1072,6 +1189,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // the sung line so it rests above the middle.
         previousLyricViews.clear()
         nextLyricViews.clear()
+        laidOutTotalLines = -1
+        paintedCentre = Int.MIN_VALUE
         layoutLyricRows(3)
         attachLyricScroll(lyrics)
 
@@ -1294,6 +1413,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
      */
     private fun ensureLyricPools(before: Int, after: Int) {
         val container = lyricContainer ?: return
+        // Pools only grow, so a card that already holds enough
+        // rows owes nothing here. Asked before the palette and
+        // the typeface are resolved: resolving the face reads
+        // the font preferences back, and doing it on every
+        // sweep repaint put preference reads and a file check
+        // in the frame the light was meant to move in.
+        if (previousLyricViews.size >= before &&
+            nextLyricViews.size >= after
+        ) {
+            return
+        }
         val palette = palette(FloatingLyricsPreferences.style.value)
         val (bodyFace, _) = ImportedFonts.globalTypeface(context, 400)
         while (previousLyricViews.size < before) {
@@ -1325,6 +1455,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * before and after counts for the caller to fill.
      */
     private fun layoutLyricRows(totalLines: Int): Pair<Int, Int> {
+        // The split for a row count already laid out stands:
+        // the pools only grow and the visibilities are already
+        // this count's, so re-asking on a sweep repaint would
+        // walk every row for a layout that has not moved.
+        if (totalLines == laidOutTotalLines) return laidOutCounts
         val context = (totalLines - 1).coerceAtLeast(0)
         val before = when {
             // One or two context rows: split what there is, the
@@ -1348,7 +1483,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
         for ((index, view) in nextLyricViews.withIndex()) {
             view.visibility = if (index < after) View.VISIBLE else View.GONE
         }
-        return before to after
+        laidOutTotalLines = totalLines
+        laidOutCounts = before to after
+        return laidOutCounts
     }
 
     /**
@@ -2697,13 +2834,20 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 loadArtworkIfNeeded(currentSong)
             }
         }
-        // Asked on every refresh, guarded inside: a hit or a
-        // lookup already running costs a key check, and a track
-        // whose duration lands a beat after it, or whose last
-        // lookup missed under a shorter length, is asked again
-        // under the length now known instead of waiting for the
-        // next track to be looked up at all.
-        fetchLyricsIfNeeded(currentSong)
+        // Asked when the answer can have changed: a new track,
+        // or a duration landing a beat after it (or a lookup
+        // that missed under a shorter length) asked again under
+        // the length now known instead of waiting for the next
+        // track. Between those moments the ask key, the source
+        // set and the cache answer are the same as last poll's,
+        // and rebuilding them twenty times a second only taxed
+        // the frames the sweep lands in. A settings change and
+        // a reopen ask directly, outside this guard.
+        val fetchCheckKey = "$mediaId|$durationMs"
+        if (trackChanged || fetchCheckKey != lastFetchCheckKey) {
+            lastFetchCheckKey = fetchCheckKey
+            fetchLyricsIfNeeded(currentSong)
+        }
         if (trackChanged) ensureModeLines()
 
         val style = FloatingLyricsPreferences.style.value
@@ -2757,17 +2901,40 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 setColorFilter(palette.onBackground)
             }
         }
-        val positionMs = if (scrubbing && durationMs > 0L) {
+        val sampledMs = if (scrubbing && durationMs > 0L) {
             (scrubFraction * durationMs).toLong()
         } else {
             livePositionMs()
         }
-        if (!scrubbing) anchorLyricPosition(positionMs, mediaId)
+        // The words, the seek bar and the times all read the
+        // anchored clock while the song plays, so the three can
+        // never disagree about where the song is, and none of
+        // them steps with a chunky sample. A scrub reads the
+        // finger, and the first refresh after it re-anchors the
+        // clock on wherever the song landed.
+        val positionMs = if (scrubbing) {
+            sampledMs
+        } else {
+            lyricClockPositionMs(sampledMs, mediaId)
+        }
         if (!scrubbing) {
-            seekView?.fraction = if (durationMs > 0L) {
-                (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-            } else {
-                0f
+            seekView?.let { seek ->
+                val raw = if (durationMs > 0L) {
+                    (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                // Quantised to the thumb's own pixel steps: a
+                // poll advances the song a fraction of a pixel,
+                // and invalidating the bar for a thumb that has
+                // not visibly moved forced a frame production
+                // even on polls where the sweep bucket stood.
+                val steps = seek.width.takeIf { it > 0 }?.toFloat()
+                seek.fraction = if (steps != null) {
+                    (raw * steps).roundToInt() / steps
+                } else {
+                    raw
+                }
             }
         }
         paintTimes(positionMs)
@@ -2798,10 +2965,87 @@ internal class FloatingLyricsEngine(appContext: Context) {
         return live.currentPosition.coerceAtLeast(0L)
     }
 
-    private fun anchorLyricPosition(positionMs: Long, mediaId: String?) {
+    private fun anchorLyricPosition(
+        positionMs: Long,
+        mediaId: String?,
+        nowUptimeMs: Long = SystemClock.uptimeMillis(),
+        speed: Float = playbackSpeed(),
+    ) {
         lyricAnchorPositionMs = positionMs
-        lyricAnchorUptimeMs = SystemClock.uptimeMillis()
+        lyricAnchorUptimeMs = nowUptimeMs
         lyricAnchorMediaId = mediaId
+        lyricAnchorSpeed = speed
+    }
+
+    /**
+     * Where the song is on the lyric clock: the anchored sample
+     * extrapolated by the wall at the playback speed, ambient's
+     * positionAt in this card. The fresh sample each poll
+     * brings is the clock's correction, not its reading: a
+     * sample far from the clock is a seek, a stall or a tempo
+     * change and re-anchors it in this same refresh, while a
+     * small standing offset, the playhead's own chunkiness, is
+     * slewed away a quarter at a time. A quarter of the largest
+     * offset the slew accepts is still less than one poll's
+     * advance, so the words never run backwards, and the clock
+     * settles onto the playhead within a few polls instead of
+     * stepping with every sample the way it did when each poll
+     * re-anchored outright. Paused, there is nothing to
+     * extrapolate: the sample stands, and the anchor follows it
+     * so a resume starts from the frozen place. A sample frozen
+     * while the song claims to play is a stall, and the clock
+     * freezes where it stands rather than running ahead of a
+     * silent song and snapping back; when the sample moves
+     * again the slew walks the clock back onto it.
+     */
+    private fun lyricClockPositionMs(sampleMs: Long, mediaId: String?): Long {
+        val now = SystemClock.uptimeMillis()
+        val speed = playbackSpeed()
+        if (sampleMs != lastClockSampleMs) {
+            lastClockSampleMs = sampleMs
+            lastClockSampleAtMs = now
+            if (lyricClockStalled &&
+                mediaId != null && mediaId == lyricAnchorMediaId
+            ) {
+                // The song moves again: the frozen clock starts
+                // from where it froze, at this instant, and the
+                // slew below walks it back onto the playhead.
+                anchorLyricPosition(
+                    lyricAnchorPositionMs, mediaId, now, speed,
+                )
+            }
+            lyricClockStalled = false
+        }
+        if (!playing || mediaId == null || lyricAnchorPositionMs < 0L ||
+            lyricAnchorMediaId != mediaId || speed != lyricAnchorSpeed
+        ) {
+            anchorLyricPosition(sampleMs, mediaId, now, speed)
+            return sampleMs
+        }
+        val extrapolatedMs = lyricAnchorPositionMs +
+            ((now - lyricAnchorUptimeMs).coerceAtLeast(0L) * speed)
+                .roundToLong()
+        if (lyricClockStalled) {
+            // Frozen where the stall caught it: the anchor
+            // stands and nothing extrapolates past it.
+            return lyricAnchorPositionMs.coerceAtLeast(0L)
+        }
+        if (now - lastClockSampleAtMs > LYRIC_CLOCK_STALL_MS) {
+            lyricClockStalled = true
+            anchorLyricPosition(extrapolatedMs, mediaId, now, speed)
+            return extrapolatedMs.coerceAtLeast(0L)
+        }
+        val driftMs = sampleMs - extrapolatedMs
+        if (abs(driftMs) > LYRIC_CLOCK_DRIFT_MS) {
+            anchorLyricPosition(sampleMs, mediaId, now, speed)
+            return sampleMs
+        }
+        if (abs(driftMs) > LYRIC_CLOCK_SLEW_MIN_MS) {
+            val correctionMs = driftMs / 4L
+            lyricAnchorPositionMs += correctionMs
+            return (extrapolatedMs + correctionMs).coerceAtLeast(0L)
+        }
+        return extrapolatedMs.coerceAtLeast(0L)
     }
 
     private fun playbackSpeed(): Float =
@@ -2924,9 +3168,66 @@ internal class FloatingLyricsEngine(appContext: Context) {
     /** The ask the playing track's words are currently made under. */
     private fun currentAskKey(): String? = song?.videoId?.let(::lyricsAskKey)
 
-    /** The playing track's words under the current ask, if landed. */
-    private fun currentLines(): List<LyricLine>? =
-        currentAskKey()?.let { linesByAsk[it] }
+    /**
+     * The ask's sung lines, blank gaps dropped and each line's
+     * original index kept for the conversion lookup, built once
+     * per answer instead of on every poll. The source list's
+     * identity is part of the key: words replaced under the
+     * same ask are a new list and rebuild at once, while the
+     * same list standing through a whole song is filtered the
+     * once. Whether the lines run in timestamp order and
+     * whether any is timed at all are settled here too, so the
+     * poll never rescans the song to learn either.
+     */
+    private fun filteredLines(
+        askKey: String?,
+    ): List<IndexedValue<LyricLine>> {
+        val source = askKey?.let { linesByAsk[it] }
+        if (askKey == filteredLinesAskKey &&
+            source === filteredLinesSource
+        ) {
+            return filteredLines
+        }
+        val filtered = source
+            ?.withIndex()
+            ?.filter { it.value.text.isNotBlank() }
+            .orEmpty()
+        filteredLinesAskKey = askKey
+        filteredLinesSource = source
+        filteredLines = filtered
+        filteredLinesTimed = filtered.any { it.value.timeMs > 0L }
+        filteredLinesSorted = filtered.zipWithNext().all { (a, b) ->
+            a.value.timeMs <= b.value.timeMs
+        }
+        return filtered
+    }
+
+    /**
+     * The last line whose timestamp the song has reached, by
+     * binary search over the sorted lines instead of a scan
+     * from the top of the song on every poll. Lines a provider
+     * handed back out of order keep the old scan, whose answer
+     * does not assume an order the words never promised.
+     */
+    private fun currentLineIndex(
+        lines: List<IndexedValue<LyricLine>>,
+        sungAtMs: Long,
+    ): Int {
+        if (!filteredLinesSorted) {
+            return lines.indexOfLast { it.value.timeMs <= sungAtMs }
+        }
+        var low = 0
+        var high = lines.size
+        while (low < high) {
+            val mid = (low + high) / 2
+            if (lines[mid].value.timeMs <= sungAtMs) {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        return low - 1
+    }
 
     /** Where a conversion is going, the player's target rule. */
     private fun conversionTarget(): String =
@@ -3427,11 +3728,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         if (popupClosing) return
         val id = song?.videoId
         val askKey = currentAskKey()
-        val lines = currentLines()
-            ?.withIndex()
-            ?.filter { it.value.text.isNotBlank() }
-            .orEmpty()
-        if (lines.isEmpty() || lines.none { it.value.timeMs > 0L }) {
+        val lines = filteredLines(askKey)
+        if (lines.isEmpty() || !filteredLinesTimed) {
             cancelLyricLineTransition()
             lastSungAskKey = null
             lastSungIndex = -1
@@ -3471,10 +3769,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
             }
             applyLyricConversionPadding()
             for (view in nextLyricViews) view.setContextText("")
+            // The window painted nothing around a sung line, so
+            // the next timed paint refills its context outright.
+            paintedCentre = Int.MIN_VALUE
             return
         }
         val sungAtMs = positionMs + AppSettings.lyricsOffsetMs.value
-        var current = lines.indexOfLast { it.value.timeMs <= sungAtMs }
+        var current = currentLineIndex(lines, sungAtMs)
         if (current < 0) current = 0
         val sung = lines[current].value
         scheduleLyricBoundary(
@@ -3498,8 +3799,31 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 (current + lyricScrollOffsetLines.roundToInt())
                     .coerceIn(0, lines.lastIndex) == current
             }
+        // The shared motion style stages this row too. It changes only
+        // how the sung line is spanned, never the poll, the boundary
+        // timers or the roll: those keep their own clocks untouched.
+        val motionStyle = AppSettings.lyricMotionStyle.value
         val sweep = sung.isWordSynced || sung.timingSource?.isWordSynced == true
-        val revealed = if (sweep) sung.revealedChars(sungAtMs) else -1f
+        // A line-synced line under a motion style gets words shared out
+        // over its span, the same sharing the player and the video
+        // painter use, so the style has words to stage.
+        val sungEffective = if (
+            motionStyle != LyricMotionStyle.KaraokeSweep && sung.words.isEmpty()
+        ) {
+            val end = sung.sungUntilMs?.takeIf { it > sung.timeMs }
+                ?: lines.getOrNull(current + 1)?.value?.timeMs
+                    ?.takeIf { it > sung.timeMs }
+                ?: (sung.timeMs + 4_000L)
+            sung.copy(words = syntheticLyricWords(sung.text, sung.timeMs, end))
+        } else {
+            sung
+        }
+        val motionSweep = sweep || motionStyle != LyricMotionStyle.KaraokeSweep
+        val revealed = if (motionSweep) {
+            sungEffective.revealedChars(sungAtMs)
+        } else {
+            -1f
+        }
         val subRevealed = if (sweep && sub != null) {
             sub.revealedChars(sungAtMs)
         } else {
@@ -3518,61 +3842,113 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // fraction bucketed to the quarter character it has
         // reached, the small line's fraction riding along so its
         // proportional sweep repaints on the same polls. The
-        // poll is the only clock the sweep has, exactly as on
-        // the lock screen, and a poll whose bucket has not moved
-        // paints nothing at all.
+        // poll is the sweep's pace, exactly as on the lock
+        // screen, and a poll whose bucket has not moved paints
+        // nothing at all. An emptied key is a forced repaint, a
+        // style, font, scroll or fresh-words change, and those
+        // refill the whole window below.
+        val forced = lyricRenderKey.isEmpty()
+        // A motion style moves between quarter-character buckets, so
+        // its key buckets the poll itself while the line is sung: the
+        // same fifty-millisecond pace, painting spans only, and a poll
+        // outside the line still paints nothing.
+        val motionBucket = if (
+            motionStyle != LyricMotionStyle.KaraokeSweep &&
+            sungAtMs >= sung.timeMs && sungAtMs < sungEffective.endMs + 700L
+        ) {
+            sungAtMs / KARAOKE_POLL_MS
+        } else {
+            -1L
+        }
         val key = "window|$askKey|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
+            "$motionStyle|$motionBucket|" +
             "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
             "${sub?.text}|${subRevealed.toInt()}|" +
             "${((subRevealed % 1f) * 4f).toInt()}"
         if (key == lyricRenderKey) return
         lyricRenderKey = key
-        val (beforeCount, afterCount) = layoutLyricRows(totalLines)
-        // Above the resting row, oldest first, ending with the
-        // line directly before it. Rows past the song's start
-        // stay empty and keep their height, so the resting row
-        // holds from the first line on and the window does not
-        // jump as the song gets under way.
-        val firstShown = previousLyricViews.size - beforeCount
-        for (index in 0 until beforeCount) {
-            previousLyricViews[firstShown + index].setContextText(
-                lines.getOrNull(centre - beforeCount + index)
-                    ?.value?.text.orEmpty(),
-            )
+        // The context rows and the row layout move only when
+        // the window itself does. A sweep bucket repaint, the
+        // common case twenty times a second, leaves the blurred
+        // rows standing untouched, blur and all, and pays for
+        // the sung row alone, the way ambient's fixed slots do.
+        val windowMoved = forced || centre != paintedCentre ||
+            totalLines != paintedTotalLines || askKey != paintedAskKey
+        if (windowMoved) {
+            val (beforeCount, afterCount) = layoutLyricRows(totalLines)
+            // Above the resting row, oldest first, ending with
+            // the line directly before it. Rows past the song's
+            // start stay empty and keep their height, so the
+            // resting row holds from the first line on and the
+            // window does not jump as the song gets under way.
+            val firstShown = previousLyricViews.size - beforeCount
+            for (index in 0 until beforeCount) {
+                previousLyricViews[firstShown + index].setContextText(
+                    lines.getOrNull(centre - beforeCount + index)
+                        ?.value?.text.orEmpty(),
+                )
+            }
+            // Below the sung line and its conversion, in order.
+            // Rows past the song's end stay empty and keep their
+            // height, so the resting row never shifts as lines
+            // run out at the end of the song either.
+            for (index in 0 until afterCount) {
+                nextLyricViews[index].setContextText(
+                    lines.getOrNull(centre + 1 + index)
+                        ?.value?.text.orEmpty(),
+                )
+            }
+            paintedCentre = centre
+            paintedTotalLines = totalLines
+            paintedAskKey = askKey
         }
         // The resting row carries the karaoke sweep only while it
         // is the sung line; browsed away, it shows the line the
-        // finger brought there, plain, until the window comes home.
-        lyricView?.text = when {
-            centre != current -> centreLine.text
-            sweep -> karaokeText(sung, revealed, palette)
-            else -> sung.text
+        // finger brought there, plain, until the window comes
+        // home. Plain words are set only when they change, and
+        // the sweep re-spans its standing text in place, so
+        // neither asks the card for layout.
+        lyricView?.let { view ->
+            when {
+                centre != current -> view.setPlainText(
+                    centreLine.text, sungSpannable,
+                )
+                motionSweep -> setKaraokeText(
+                    view, sungEffective, revealed, palette, isSub = false,
+                    positionMs = sungAtMs, motionStyle = motionStyle,
+                )
+                else -> view.setPlainText(sung.text, sungSpannable)
+            }
+            if (view.currentTextColor != palette.onBackground) {
+                view.setTextColor(palette.onBackground)
+            }
         }
-        lyricView?.setTextColor(palette.onBackground)
         applyLyricConversionPadding()
         subLyricView?.apply {
             // Reserved while a conversion mode is on, empty or not,
             // so the sung line never shifts as conversions land.
-            visibility = if (lyricMode == AmbientLyricMode.ORIGINAL) {
+            val targetVisibility = if (
+                lyricMode == AmbientLyricMode.ORIGINAL
+            ) {
                 View.GONE
             } else {
                 View.VISIBLE
             }
-            text = when {
-                sub == null -> ""
-                sweep -> karaokeText(sub, subRevealed, palette)
-                else -> sub.text
+            if (visibility != targetVisibility) {
+                visibility = targetVisibility
             }
-            setTextColor(palette.muted)
-        }
-        // Below the sung line and its conversion, in order. Rows
-        // past the song's end stay empty and keep their height,
-        // so the resting row never shifts as lines run out at
-        // the end of the song either.
-        for (index in 0 until afterCount) {
-            nextLyricViews[index].setContextText(
-                lines.getOrNull(centre + 1 + index)?.value?.text.orEmpty(),
-            )
+            when {
+                sub == null -> setPlainText("", subSpannable)
+                sweep -> setKaraokeText(
+                    this, sub, subRevealed, palette, isSub = true,
+                    positionMs = sungAtMs,
+                    motionStyle = LyricMotionStyle.KaraokeSweep,
+                )
+                else -> setPlainText(sub.text, subSpannable)
+            }
+            if (currentTextColor != palette.muted) {
+                setTextColor(palette.muted)
+            }
         }
         // A natural step to the next line completes the roll the
         // anticipation began; anything else (a seek, a track
@@ -3600,12 +3976,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * Arms the next line change on its own timestamp. The
      * karaoke poll alone quantises a change to its interval, so
      * the boundary and the anticipation that leads into it are
-     * posted at exact uptime instants computed from the anchored
-     * playhead extrapolated to now, and re-armed on every poll:
-     * a stall, a speed change or an ageing sample moves the
-     * boundary within one poll instead of leaving a timer set
-     * seconds earlier to fire where the line no longer is. The
-     * poll stays the fallback for seeks and pauses. The
+     * posted at exact uptime instants computed from the lyric
+     * clock extrapolated to now. A poll that computes the same
+     * boundary, within a few milliseconds, for the same
+     * eligibility leaves the armed timers standing, ambient's
+     * early return; a stall, a speed change or a seek moves
+     * the boundary past that tolerance and re-arms within one
+     * poll instead of leaving a timer set seconds earlier to
+     * fire where the line no longer is. The poll stays the
+     * fallback for seeks and pauses. The
      * anticipation only runs for the natural step it belongs
      * to, at rest in the window; a browsed window, a seek or a
      * fresh lookup gets the exact swap with no motion invented
@@ -3654,7 +4033,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             // the painted line has not stepped yet, a rounding
             // sample or a stall the anchor has not caught. The
             // roll frame, if one is running, refreshes until the
-            // live playhead crosses; otherwise the poll does,
+            // clock crosses; otherwise the poll does,
             // and the settle is anchored to the timestamp either
             // way, so no timer is armed into the past here.
             cancelLyricBoundary()
@@ -3685,6 +4064,29 @@ internal class FloatingLyricsEngine(appContext: Context) {
             else -> minOf(LYRIC_ROLL_PRE_MS, (intervalMs * 2L / 5L)
                 .coerceAtLeast(1L))
         }
+        val natural = eligible && preMs > 0L &&
+            lastSungAskKey == askKey && lastSungIndex == current
+        // The same boundary already armed, for the same
+        // eligibility, with its anticipation posted or already
+        // running: leave both timers standing. The clock's
+        // slew moves the computed boundary a millisecond or
+        // two between polls, and removing and reposting the
+        // timers for that, twenty times a second, churned the
+        // handler queue the boundary itself has to land in.
+        // The anticipation clause matters: on the first poll
+        // of a line the sung index has not been recorded yet,
+        // so no anticipation was armed then, and the next poll
+        // must still be free to arm it.
+        if (key == lyricBoundaryKey &&
+            eligible == boundaryArmedEligible &&
+            abs(boundaryUptimeMs - lyricBoundaryUptimeMs) <=
+            LYRIC_BOUNDARY_REARM_TOLERANCE_MS &&
+            (!natural || boundaryAnticipationArmed ||
+                (lyricRollPhase == LYRIC_ROLL_PRE &&
+                    lyricRollKey == key))
+        ) {
+            return
+        }
         lyricBoundaryKey = key
         lyricBoundaryAskKey = askKey
         lyricBoundaryNextIndex = nextIndex
@@ -3705,8 +4107,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         handler.removeCallbacks(lyricBoundary)
         handler.removeCallbacks(lyricAnticipation)
         handler.postAtTime(lyricBoundary, boundaryUptimeMs)
-        val natural = eligible && preMs > 0L &&
-            lastSungAskKey == askKey && lastSungIndex == current
+        boundaryArmedEligible = eligible
+        boundaryAnticipationArmed = false
         if (natural &&
             !(lyricRollPhase == LYRIC_ROLL_PRE && lyricRollKey == key)
         ) {
@@ -3716,6 +4118,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             } else {
                 handler.postAtTime(lyricAnticipation, anticipationAtMs)
             }
+            boundaryAnticipationArmed = true
         }
     }
 
@@ -3725,13 +4128,18 @@ internal class FloatingLyricsEngine(appContext: Context) {
         nowUptimeMs: Long,
         speed: Float,
     ): Long {
-        if (lyricAnchorPositionMs < 0L ||
+        if (lyricAnchorPositionMs < 0L || lyricClockStalled ||
             lyricAnchorMediaId != song?.videoId
         ) {
             return sungAtMs
         }
+        // The anchor now stands for the whole song, slewed
+        // against each poll's sample, so its age is no reason
+        // to distrust it: the extrapolation is the same clock
+        // the words were painted from, which is what makes the
+        // boundary land on the timestamp instead of near it.
         val ageMs = nowUptimeMs - lyricAnchorUptimeMs
-        if (ageMs < 0L || ageMs > 1_500L) return sungAtMs
+        if (ageMs < 0L) return sungAtMs
         return lyricAnchorPositionMs + AppSettings.lyricsOffsetMs.value +
             (ageMs * speed).roundToLong()
     }
@@ -3744,6 +4152,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         lyricBoundaryNextIndex = -1
         lyricBoundaryUptimeMs = 0L
         lyricBoundaryPreMs = 0L
+        boundaryArmedEligible = null
+        boundaryAnticipationArmed = false
     }
 
     /**
@@ -3812,7 +4222,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 lyricRollPostStartAlpha = (lyricView?.alpha
                     ?: LYRIC_ROLL_MIN_ALPHA)
                     .coerceIn(LYRIC_ROLL_MIN_ALPHA, 1f)
-                // A swap the live playhead made ahead of the
+                // A swap the clock made ahead of the
                 // estimate settles from now, not from a boundary
                 // still in the future.
                 if (lyricRollBoundaryUptimeMs > now) {
@@ -3881,7 +4291,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                             ) {
                                 startLyricRollReturn()
                             } else {
-                                // The live playhead has not crossed
+                                // The clock has not crossed
                                 // yet. Hold the lean and ask again
                                 // next frame rather than swapping
                                 // the words ahead of the song.
@@ -4037,18 +4447,327 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /**
-     * A line mid-sweep: sung characters in full white, the rest held
-     * back, the character being sung between the two, so the light
-     * travels through the line instead of jumping word to word.
+     * Plain words on a row, set only when they actually change.
+     * Re-setting the same text asks the whole card for layout
+     * again; and where the row still carries its karaoke
+     * spannable, the words are set afresh even when they read
+     * the same, so no sweep colour survives into a plain line.
      */
-    private fun karaokeText(
+    private fun TextView.setPlainText(
+        value: String,
+        karaoke: SpannableString?,
+    ) {
+        if (text === karaoke || text?.toString() != value) {
+            text = value
+        }
+    }
+
+    /**
+     * A line mid-sweep: sung characters in full white, the rest
+     * held back, the character being sung between the two, so
+     * the light travels through the line instead of jumping
+     * word to word. The line's spannable stands for the whole
+     * line and only its colour spans move, re-applied in place
+     * with the row's own invalidate: colour moves no glyph, so
+     * the standing layout is already right and no bucket
+     * repaint relayouts the card or redraws the blurred rows
+     * around it. A new line, or a row whose text was replaced
+     * under the cache, builds its spannable once and sets it.
+     */
+    private fun setKaraokeText(
+        view: TextView,
         line: LyricLine,
         revealed: Float,
         palette: FloatingPalette,
-    ): CharSequence {
+        isSub: Boolean,
+        positionMs: Long,
+        motionStyle: LyricMotionStyle,
+    ) {
+        val cached = if (isSub) subSpannable else sungSpannable
+        val cachedText = if (isSub) subSpannableText else sungSpannableText
+        val styleStands = isSub || sungSpannableStyle == motionStyle
+        if (cached != null && cachedText == line.text && styleStands &&
+            view.text === cached
+        ) {
+            cached.getSpans(0, cached.length, Any::class.java)
+                .forEach { cached.removeSpan(it) }
+            applyMotionSpans(
+                cached, line, revealed, palette,
+                motionStyle, positionMs, view.textSize,
+            )
+            view.invalidate()
+            return
+        }
         val spannable = SpannableString(line.text)
-        applyKaraokeSpans(spannable, line.text.length, revealed, palette)
-        return spannable
+        applyMotionSpans(
+            spannable, line, revealed, palette,
+            motionStyle, positionMs, view.textSize,
+        )
+        if (isSub) {
+            subSpannable = spannable
+            subSpannableText = line.text
+        } else {
+            sungSpannable = spannable
+            sungSpannableText = line.text
+            sungSpannableStyle = motionStyle
+        }
+        view.text = spannable
+    }
+
+    /**
+     * The shared motion style as spans on the sung row, sampled from
+     * the same timestamp arithmetic the player and the video painter
+     * read, so the popup stages the word the song is on and a seek
+     * lands on the same pose everywhere. Spans are all a TextView row
+     * can carry: travel becomes a baseline shift, scale a relative
+     * size held small enough not to reflow the card, flip a size and
+     * alpha dip, rotate a baseline slope across the word, particles a
+     * coloured spark shadow on the sung word. The conversion row
+     * always sweeps plain, so the two lines never compete.
+     */
+    private fun applyMotionSpans(
+        spannable: Spannable,
+        line: LyricLine,
+        revealed: Float,
+        palette: FloatingPalette,
+        style: LyricMotionStyle,
+        positionMs: Long,
+        textSizePx: Float,
+    ) {
+        val textLength = line.text.length
+        if (textLength == 0) return
+        fun span(what: Any, start: Int, end: Int) {
+            val from = start.coerceIn(0, textLength)
+            val to = end.coerceIn(from, textLength)
+            if (to > from) spannable.setSpan(what, from, to, SpannedFlag)
+        }
+        val typed = floor(revealed.coerceIn(0f, textLength.toFloat())).toInt()
+        when (style) {
+            LyricMotionStyle.Typewriter, LyricMotionStyle.CodeEditor -> {
+                if (style == LyricMotionStyle.CodeEditor) {
+                    span(TypefaceSpan("monospace"), 0, textLength)
+                    for (token in rustTokens(line.text)) {
+                        val colour = rustTokenColor(token.kind)
+                        span(
+                            ForegroundColorSpan(colour),
+                            token.start, minOf(token.end, typed),
+                        )
+                        span(
+                            ForegroundColorSpan(
+                                ColorUtils.setAlphaComponent(colour, 0)
+                            ),
+                            maxOf(token.start, typed), token.end,
+                        )
+                    }
+                    // Words the tokenizer left plain still type in.
+                    span(
+                        ForegroundColorSpan(
+                            ColorUtils.setAlphaComponent(palette.onBackground, 0)
+                        ),
+                        typed, textLength,
+                    )
+                } else {
+                    span(ForegroundColorSpan(palette.onBackground), 0, typed)
+                    span(
+                        ForegroundColorSpan(
+                            ColorUtils.setAlphaComponent(palette.onBackground, 0)
+                        ),
+                        typed, textLength,
+                    )
+                }
+                // The caret stands on the next character's cell, blinking
+                // on the song's clock, and rests after the last one.
+                if (positionMs < line.endMs + 600L &&
+                    (positionMs / 530L) % 2L == 0L
+                ) {
+                    val caret = typed.coerceAtMost(textLength - 1)
+                    span(
+                        BackgroundColorSpan(0xFF8FE3C0.toInt()),
+                        caret, caret + 1,
+                    )
+                    if (typed < textLength) {
+                        span(
+                            ForegroundColorSpan(0xFF0D1117.toInt()),
+                            caret, caret + 1,
+                        )
+                    }
+                }
+                return
+            }
+            LyricMotionStyle.WordColor -> {
+                var char = 0
+                for ((index, word) in line.words.withIndex()) {
+                    val start = line.text.indexOf(word.text, char)
+                        .takeIf { it >= 0 } ?: char
+                    val end = start + word.text.length
+                    val sungWord = positionMs >= word.startMs
+                    span(
+                        ForegroundColorSpan(
+                            ColorUtils.setAlphaComponent(
+                                lyricMotionWordColor(index),
+                                if (sungWord) 255 else 120,
+                            )
+                        ),
+                        start, end,
+                    )
+                    char = end
+                }
+                return
+            }
+            else -> applyKaraokeSpans(spannable, textLength, revealed, palette)
+        }
+        if (style == LyricMotionStyle.KaraokeSweep) return
+        var char = 0
+        for ((index, word) in line.words.withIndex()) {
+            val start = line.text.indexOf(word.text, char)
+                .takeIf { it >= 0 } ?: char
+            val end = (start + word.text.length).coerceAtMost(textLength)
+            char = end
+            if (end <= start) continue
+            val sample = sampleLyricMotion(
+                style, index, word.startMs, word.endMs,
+                line.timeMs, line.endMs, positionMs.toFloat(),
+            )
+            val singing = positionMs in word.startMs until word.endMs
+            when (style) {
+                LyricMotionStyle.Blur -> {
+                    if (sample.blurEm > 0.01f) {
+                        span(
+                            MaskFilterSpan(
+                                BlurMaskFilter(
+                                    (sample.blurEm * textSizePx)
+                                        .coerceIn(1f, textSizePx * 0.35f),
+                                    BlurMaskFilter.Blur.NORMAL,
+                                )
+                            ),
+                            start, end,
+                        )
+                    }
+                }
+                LyricMotionStyle.Zoom, LyricMotionStyle.WordScale,
+                LyricMotionStyle.Flip -> {
+                    val size = abs(sample.scaleY).coerceIn(0.55f, 1.16f)
+                    if (abs(size - 1f) > 0.01f) {
+                        span(RelativeSizeSpan(size), start, end)
+                    }
+                    if (sample.alpha < 0.98f) {
+                        span(
+                            ForegroundColorSpan(
+                                ColorUtils.setAlphaComponent(
+                                    palette.onBackground,
+                                    (sample.alpha * 255).roundToInt(),
+                                )
+                            ),
+                            start, end,
+                        )
+                    }
+                    val shift = (sample.dyEm * textSizePx).roundToInt()
+                    if (shift != 0) span(BaselineShiftSpan(shift), start, end)
+                }
+                LyricMotionStyle.SplitLetters, LyricMotionStyle.Wave -> {
+                    if (singing || style == LyricMotionStyle.Wave) {
+                        for (offset in 0 until word.text.length) {
+                            val charSample = sampleLyricMotionChar(
+                                style, index, offset, word.text.length,
+                                word.startMs, word.endMs,
+                                positionMs.toFloat(),
+                            )
+                            val shift = (charSample.dyEm * textSizePx)
+                                .roundToInt()
+                            if (shift != 0) {
+                                span(
+                                    BaselineShiftSpan(shift),
+                                    start + offset, start + offset + 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                LyricMotionStyle.Rotate -> {
+                    val slope = sample.rotationDeg / 10f
+                    for (offset in 0 until word.text.length) {
+                        val centred = offset - (word.text.length - 1) / 2f
+                        val shift = (centred * slope * textSizePx * 0.08f)
+                            .roundToInt()
+                        if (shift != 0) {
+                            span(
+                                BaselineShiftSpan(shift),
+                                start + offset, start + offset + 1,
+                            )
+                        }
+                    }
+                }
+                LyricMotionStyle.Glitch -> {
+                    val shift = (sample.dyEm * textSizePx).roundToInt()
+                    if (shift != 0) span(BaselineShiftSpan(shift), start, end)
+                    if (sample.glitch > 0.02f) {
+                        span(
+                            ShadowSpan(
+                                textSizePx * 0.10f * sample.glitch,
+                                0xFFFF3B5C.toInt(),
+                            ),
+                            start, end,
+                        )
+                    }
+                }
+                LyricMotionStyle.Particles -> {
+                    if (singing) {
+                        span(
+                            ShadowSpan(
+                                textSizePx * 0.16f,
+                                lyricMotionWordColor(index),
+                            ),
+                            start, end,
+                        )
+                    }
+                    val shift = (sample.dyEm * textSizePx).roundToInt()
+                    if (shift != 0) span(BaselineShiftSpan(shift), start, end)
+                }
+                LyricMotionStyle.Underline -> {
+                    if (singing && sample.underline > 0f) {
+                        val upto = start + (word.text.length *
+                            sample.underline).roundToInt()
+                        span(UnderlineSpan(), start, upto.coerceAtLeast(start + 1))
+                    }
+                }
+                else -> {
+                    // Rise, bounce, float and beat shake travel on the
+                    // baseline; their colour is the sweep's own.
+                    val shift = (sample.dyEm * textSizePx).roundToInt()
+                    if (shift != 0) span(BaselineShiftSpan(shift), start, end)
+                    if (sample.alpha < 0.98f) {
+                        span(
+                            ForegroundColorSpan(
+                                ColorUtils.setAlphaComponent(
+                                    palette.onBackground,
+                                    (sample.alpha * 255).roundToInt(),
+                                )
+                            ),
+                            start, end,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** A word lifted or dropped by [shiftPx] without moving its cell. */
+    private class BaselineShiftSpan(
+        private val shiftPx: Int,
+    ) : CharacterStyle() {
+        override fun updateDrawState(paint: TextPaint) {
+            paint.baselineShift += shiftPx
+        }
+    }
+
+    /** A coloured spark shadow standing in for free particles. */
+    private class ShadowSpan(
+        private val radius: Float,
+        private val colour: Int,
+    ) : CharacterStyle() {
+        override fun updateDrawState(paint: TextPaint) {
+            paint.setShadowLayer(radius, 0f, 0f, colour)
+        }
     }
 
     /** The sweep's three spans, ambient's shape in this card's ink. */
@@ -4109,10 +4828,28 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val LONG_PRESS_MS = 450L
         private const val TAP_MAX_MS = 400L
         // Ambient's karaoke pace, KARAOKE_TICK_MS on the lock
-        // screen: the poll that samples the playhead and, when
-        // the quarter-character bucket has moved, repaints the
-        // sweep. Nothing sweeps between polls.
+        // screen: the poll that checks the playhead against
+        // the lyric clock and, when the quarter-character
+        // bucket has moved, repaints the sweep. Nothing sweeps
+        // between polls.
         private const val KARAOKE_POLL_MS = 50L
+        // The lyric clock's correction bounds: a sample this
+        // far from the clock is a seek or a stall and
+        // re-anchors it outright, while a standing offset
+        // beyond the slew floor is eased away a quarter per
+        // poll. The slew's largest step stays under one poll's
+        // advance, so the words never run backwards.
+        private const val LYRIC_CLOCK_DRIFT_MS = 150L
+        private const val LYRIC_CLOCK_SLEW_MIN_MS = 24L
+        // A playhead sample unmoved this long while the song
+        // claims to play is a stall, not chunkiness: two polls
+        // and a margin, short enough that the clock freezes
+        // near where the song did.
+        private const val LYRIC_CLOCK_STALL_MS = 120L
+        // How far the computed boundary may move between polls
+        // before the armed timers are worth reposting, the
+        // lock screen's own boundary lead.
+        private const val LYRIC_BOUNDARY_REARM_TOLERANCE_MS = 8L
         // The roll centred on a line timestamp: anticipation
         // before it, settle after it. The travel is split in
         // the same ratio as the spans, so the cubic ease in

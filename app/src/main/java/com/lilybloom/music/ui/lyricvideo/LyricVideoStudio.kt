@@ -90,6 +90,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceAtLeast
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.IosAlertPopup
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
@@ -219,6 +221,10 @@ internal fun LyricVideoStudio(
                 font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
                 importedFontPath = ImportedFonts.refreshSelected(context),
                 watermarkPosition = WatermarkPreference.read(context),
+                // The shared motion choice and the code screen's lean,
+                // as the player and the last studio visit left them.
+                motionStyle = AppSettings.lyricMotionStyle.value,
+                codeTiltPercent = AppSettings.lyricCodeTiltPercent.value,
             ),
         )
     }
@@ -264,6 +270,9 @@ internal fun LyricVideoStudio(
         options.copy(
             quality = LyricVideoQuality.P720,
             effectIntensity = 1f,
+            // The tilt slider rides the live painter like the effect
+            // slider, so dragging it never rebuilds the painter.
+            codeTiltPercent = DEFAULT_CODE_TILT_PERCENT,
             duration = LyricVideoDuration.AUTO,
             customDurationSeconds = 20,
             frameRate = LyricVideoFrameRate.FPS60,
@@ -271,6 +280,7 @@ internal fun LyricVideoStudio(
     }
     val previewTick = remember(request) { mutableIntStateOf(0) }
     val effectIntensityNow by rememberUpdatedState(options.effectIntensity)
+    val codeTiltNow by rememberUpdatedState(options.codeTiltPercent)
     var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
@@ -294,7 +304,10 @@ internal fun LyricVideoStudio(
                 segments = timeline?.segments.orEmpty(),
                 cover = cover,
                 coverLoaded = true,
-            ).also { it.effectIntensity = effectIntensityNow }
+            ).also {
+                it.effectIntensity = effectIntensityNow
+                it.codeTiltPercent = codeTiltNow
+            }
             painterFailed = false
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -599,12 +612,16 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.CARD_STYLE -> {
                     SectionLabel(stringResource(R.string.lyric_video_style))
-                    SegmentedControl(
-                        options = listOf(
+                    // The stagings in their order, code editor last: five
+                    // names a segmented row would crush, so they wrap as
+                    // chips the way the weights below do.
+                    ChipRow(
+                        labels = listOf(
                             stringResource(R.string.lyric_video_style_focus),
                             stringResource(R.string.lyric_video_style_lyrics),
                             stringResource(R.string.lyric_video_style_player_card),
                             stringResource(R.string.lyric_video_style_card),
+                            stringResource(R.string.lyric_video_style_code),
                         ),
                         selectedIndex = options.style.ordinal,
                         onSelect = {
@@ -613,6 +630,20 @@ internal fun LyricVideoStudio(
                             saved = false
                         },
                     )
+                    if (options.style == LyricVideoStyle.CODE_EDITOR) {
+                        CodeTiltSliderRow(
+                            value = options.codeTiltPercent,
+                            onPreview = {
+                                painter?.codeTiltPercent = it
+                                previewTick.intValue++
+                            },
+                            onCommit = {
+                                options = options.copy(codeTiltPercent = it)
+                                AppSettings.setLyricCodeTiltPercent(it)
+                                saved = false
+                            },
+                        )
+                    }
                     SectionLabel(stringResource(R.string.lyric_video_card_style))
                     val cardChoices = cardStyleChoices()
                     StylePickerRow(
@@ -722,6 +753,41 @@ internal fun LyricVideoStudio(
                 }
 
                 LyricVideoTab.EFFECTS -> {
+                    // The shared motion style first: how the sung line
+                    // travels, the same choice the player stages. Picking
+                    // one here writes the shared setting, so the player
+                    // and the floating lyrics follow the video.
+                    SectionLabel(stringResource(R.string.lyric_motion_style))
+                    val motionChoices = motionStyleChoices()
+                    StylePickerRow(
+                        title = stringResource(R.string.lyric_motion_style),
+                        choices = motionChoices,
+                        selectedIndex = motionChoices
+                            .indexOfFirst { it.first == options.motionStyle },
+                        onSelect = { index ->
+                            haptics.play(Haptic.Tap)
+                            val picked = motionChoices[index].first
+                            options = options.copy(motionStyle = picked)
+                            AppSettings.setLyricMotionStyle(picked)
+                            saved = false
+                        },
+                    )
+                    if (options.motionStyle == LyricMotionStyle.CodeEditor ||
+                        options.style == LyricVideoStyle.CODE_EDITOR
+                    ) {
+                        CodeTiltSliderRow(
+                            value = options.codeTiltPercent,
+                            onPreview = {
+                                painter?.codeTiltPercent = it
+                                previewTick.intValue++
+                            },
+                            onCommit = {
+                                options = options.copy(codeTiltPercent = it)
+                                AppSettings.setLyricCodeTiltPercent(it)
+                                saved = false
+                            },
+                        )
+                    }
                     SectionLabel(stringResource(R.string.lyric_video_effect))
                     val fxChoices = effectChoices()
                     StylePickerRow(
@@ -1780,6 +1846,52 @@ private fun effectChoices(): List<Pair<LyricVideoEffect, String>> = listOf(
     LyricVideoEffect.WAVE to stringResource(R.string.lyric_video_effect_wave),
     LyricVideoEffect.PULSE to stringResource(R.string.lyric_video_effect_pulse),
 )
+
+/** The motion styles on offer, in the shared picker's order. */
+@Composable
+private fun motionStyleChoices(): List<Pair<LyricMotionStyle, String>> = listOf(
+    LyricMotionStyle.KaraokeSweep to stringResource(R.string.lyric_motion_karaoke_sweep),
+    LyricMotionStyle.WordRise to stringResource(R.string.lyric_motion_word_rise),
+    LyricMotionStyle.Wave to stringResource(R.string.lyric_motion_wave),
+    LyricMotionStyle.Zoom to stringResource(R.string.lyric_motion_zoom),
+    LyricMotionStyle.Blur to stringResource(R.string.lyric_motion_blur),
+    LyricMotionStyle.Glitch to stringResource(R.string.lyric_motion_glitch),
+    LyricMotionStyle.Bounce to stringResource(R.string.lyric_motion_bounce),
+    LyricMotionStyle.Typewriter to stringResource(R.string.lyric_motion_typewriter),
+    LyricMotionStyle.Flip to stringResource(R.string.lyric_motion_flip),
+    LyricMotionStyle.Rotate to stringResource(R.string.lyric_motion_rotate),
+    LyricMotionStyle.WordScale to stringResource(R.string.lyric_motion_word_scale),
+    LyricMotionStyle.WordColor to stringResource(R.string.lyric_motion_word_color),
+    LyricMotionStyle.Underline to stringResource(R.string.lyric_motion_underline),
+    LyricMotionStyle.Float to stringResource(R.string.lyric_motion_float),
+    LyricMotionStyle.Particles to stringResource(R.string.lyric_motion_particles),
+    LyricMotionStyle.BeatShake to stringResource(R.string.lyric_motion_beat_shake),
+    LyricMotionStyle.SplitLetters to stringResource(R.string.lyric_motion_split_letters),
+    LyricMotionStyle.CodeEditor to stringResource(R.string.lyric_motion_code_editor),
+)
+
+/**
+ * The code screen's lean as a signed percent: the middle of the track
+ * stands the screen upright, the ends lean it fully either way. It
+ * opens leaning, as persisted, and only the code screen turns; the
+ * artwork, title and artist stay upright. Dragging previews on the
+ * live painter; releasing commits to the options, the export and the
+ * persisted lean, so preview and export lean by the same percent.
+ */
+@Composable
+private fun CodeTiltSliderRow(
+    value: Int,
+    onPreview: (Int) -> Unit,
+    onCommit: (Int) -> Unit,
+) {
+    SignedPercentSliderRow(
+        label = stringResource(R.string.lyric_video_code_tilt),
+        value = value.toFloat(),
+        valueRange = -100f..100f,
+        onValueChange = { onPreview(it.roundToInt().coerceIn(-100, 100)) },
+        onValueChangeFinished = { onCommit(it.roundToInt().coerceIn(-100, 100)) },
+    )
+}
 
 /**
  * The watermark template positions on offer, in the shared order both

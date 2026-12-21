@@ -332,4 +332,26 @@
     <string name="search_playlists">Playlisty</string>
     <string name="search_more">Więcej</string>
     <string name="auto_quality">Automatyczna</string>
+    <string name="lyric_motion_style">Styl ruchu tekstu</string>
+    <string name="lyric_motion_style_subtitle">Jak porusza się śpiewana linijka, wszędzie tam, gdzie wyświetlany jest tekst.</string>
+    <string name="lyric_motion_done">Gotowe</string>
+    <string name="lyric_motion_preview_text">Twój dźwięk w rozkwicie</string>
+    <string name="lyric_motion_karaoke_sweep">Przesunięcie karaoke</string>
+    <string name="lyric_motion_word_rise">Wznoszące się słowa</string>
+    <string name="lyric_motion_wave">Fala</string>
+    <string name="lyric_motion_zoom">Powiększenie</string>
+    <string name="lyric_motion_blur">Rozmycie</string>
+    <string name="lyric_motion_glitch">Glitch</string>
+    <string name="lyric_motion_bounce">Odbijanie</string>
+    <string name="lyric_motion_typewriter">Maszyna do pisania</string>
+    <string name="lyric_motion_flip">Przewrót</string>
+    <string name="lyric_motion_rotate">Obrót</string>
+    <string name="lyric_motion_word_scale">Skala słowa</string>
+    <string name="lyric_motion_word_color">Kolory słów</string>
+    <string name="lyric_motion_underline">Podkreślenie</string>
+    <string name="lyric_motion_float">Unoszenie</string>
+    <string name="lyric_motion_particles">Cząsteczki</string>
+    <string name="lyric_motion_beat_shake">Wstrząs w rytm</string>
+    <string name="lyric_motion_split_letters">Dzielone litery</string>
+    <string name="lyric_motion_code_editor">Edytor kodu</string>
 </resources>

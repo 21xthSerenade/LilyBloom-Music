@@ -20,7 +20,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,6 +144,9 @@ import com.lilybloom.music.ui.haptics.HapticsSettings
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import com.lilybloom.music.AppIcon
+import com.lilybloom.music.AppIdentity
+import com.lilybloom.music.ui.components.IosAlertPopup
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -472,6 +474,35 @@ fun SettingsScreen(
         }
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+
+    // The listener's own app name and icon (see AppIdentity): the twenty
+    // built-in icons switch the launcher alias, while a custom name or a
+    // picked image fronts the pinned home-screen shortcut.
+    var showAppNameDialog by remember { mutableStateOf(false) }
+    var customAppName by remember { mutableStateOf(AppIdentity.customName(context)) }
+    var selectedAppIcon by remember { mutableStateOf(AppIcon.current(context)) }
+    var usesCustomAppImage by remember { mutableStateOf(AppIdentity.usesCustomImage(context)) }
+    var customAppImageVersion by remember { mutableStateOf(0) }
+    var appShortcutPinned by remember { mutableStateOf(AppIdentity.isPinned(context)) }
+    val identityScope = rememberCoroutineScope()
+    val appImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        identityScope.launch {
+            if (AppIdentity.saveCustomImage(context, uri)) {
+                AppIdentity.setUsesCustomImage(context, true)
+                usesCustomAppImage = true
+                customAppImageVersion++
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.app_identity_image_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
 
     val version = remember(context) {
         runCatching {
@@ -2535,71 +2566,190 @@ fun SettingsScreen(
             }
         }
 
+        // The custom app name sits above the app icon section, in that
+        // order: name first, then the icon choices with the insert-image
+        // tile at the front of the grid.
+        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
+            search, header = stringResource(R.string.app_name_custom),
+            category = stringResource(R.string.miscellaneous), subgroup = true,
+        ) {
+            val appNameTitle = stringResource(R.string.app_name_custom_row)
+            row(appNameTitle, "name", "rename", "label", "launcher", "shortcut") {
+                SettingsRow(
+                    icon = SfIcons.Label,
+                    title = appNameTitle,
+                    subtitle = customAppName ?: stringResource(
+                        R.string.app_identity_default_value,
+                        stringResource(R.string.app_name),
+                    ),
+                    onClick = { showAppNameDialog = true },
+                )
+            }
+        }
+
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_app_icon),
             category = stringResource(R.string.miscellaneous), subgroup = true,
         ) {
             val appIconTitle = stringResource(R.string.app_icon)
-            row(appIconTitle, "icon", "launcher", "logo") {
-                var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
-                SettingsRow(icon = SfIcons.Apps, title = appIconTitle)
-                Row(
+            row(appIconTitle, "icon", "launcher", "logo", "image", "shortcut") {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(horizontal = ROW_INSET, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AppIcon.entries.forEach { option ->
-                        val selected = option == selectedIcon
-                        Column(
-                            modifier = Modifier
-                                .width(84.dp)
-                                .then(if (selected) Modifier.border(2.dp, Color.White, RoundedCornerShape(16.dp)) else Modifier)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    selectedIcon = option
-                                    AppIcon.apply(context, option)
+                    Text(
+                        text = stringResource(R.string.app_icon_custom_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // First tile, top-left: insert the listener's own
+                    // image. The twenty built-in Lily icons follow it.
+                    val customBitmap = remember(usesCustomAppImage, customAppImageVersion) {
+                        AppIdentity.customImageBitmap(context)
+                    }
+                    val customTile: @Composable (Modifier) -> Unit = { tileModifier ->
+                        AppIconGridTile(
+                            modifier = tileModifier,
+                            selected = usesCustomAppImage,
+                            label = stringResource(R.string.app_icon_custom_image),
+                            onClick = {
+                                when {
+                                    customBitmap == null ->
+                                        appImagePicker.launch(arrayOf("image/*"))
+                                    usesCustomAppImage ->
+                                        appImagePicker.launch(arrayOf("image/*"))
+                                    else -> {
+                                        AppIdentity.setUsesCustomImage(context, true)
+                                        usesCustomAppImage = true
+                                    }
                                 }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            },
                         ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
+                            if (customBitmap != null) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Image(
+                                        bitmap = customBitmap.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape),
+                                    )
+                                    // The insert affordance stays visible over
+                                    // a chosen image too: tapping the
+                                    // selected tile replaces it.
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = SfIcons.Add,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
                             } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
+                                // An empty circle with a plus in the middle:
+                                // the insert button, nothing filled in yet.
+                                Box(
                                     modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            1.5.dp,
+                                            MaterialTheme.colorScheme.outline
+                                                .copy(alpha = 0.55f),
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = SfIcons.Add,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
                             }
-                            Text(
-                                text = stringResource(option.labelRes),
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) Color.White
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(top = 6.dp),
+                        }
+                    }
+                    val lilyTile: @Composable (AppIcon, Modifier) -> Unit = { option, tileModifier ->
+                        AppIconGridTile(
+                            modifier = tileModifier,
+                            selected = !usesCustomAppImage && option == selectedAppIcon,
+                            label = stringResource(option.labelRes),
+                            onClick = {
+                                selectedAppIcon = option
+                                usesCustomAppImage = false
+                                AppIcon.apply(context, option)
+                                AppIdentity.setUsesCustomImage(context, false)
+                            },
+                        ) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    android.widget.ImageView(ctx).apply {
+                                        setImageResource(option.iconRes)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp)),
                             )
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        customTile(Modifier.weight(1f))
+                        AppIcon.entries.take(3).forEach { option ->
+                            lilyTile(option, Modifier.weight(1f))
+                        }
+                    }
+                    AppIcon.entries.drop(3).chunked(4).forEach { icons ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            icons.forEach { option -> lilyTile(option, Modifier.weight(1f)) }
+                            repeat(4 - icons.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
+            }
+            val appShortcutTitle = stringResource(R.string.app_identity_shortcut)
+            row(appShortcutTitle, "shortcut", "home screen", "launcher", "pin") {
+                SettingsRow(
+                    icon = SfIcons.Pin,
+                    title = appShortcutTitle,
+                    subtitle = stringResource(
+                        if (appShortcutPinned) {
+                            R.string.app_identity_shortcut_pinned_subtitle
+                        } else {
+                            R.string.app_identity_shortcut_subtitle
+                        },
+                    ),
+                    onClick = {
+                        val message = when (AppIdentity.pinOrUpdate(context)) {
+                            AppIdentity.PinResult.Requested ->
+                                R.string.app_identity_shortcut_requested
+                            AppIdentity.PinResult.Updated ->
+                                R.string.app_identity_shortcut_updated
+                            AppIdentity.PinResult.Unsupported ->
+                                R.string.app_identity_shortcut_unsupported
+                        }
+                        appShortcutPinned = AppIdentity.isPinned(context)
+                        Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG)
+                            .show()
+                    },
+                )
             }
         }
 
@@ -2822,6 +2972,120 @@ fun SettingsScreen(
                     Text(stringResource(R.string.cancel))
                 }
             },
+        )
+    }
+
+    // A custom name, asked plainly. The note says where the name can and
+    // cannot appear, because Android keeps the original launcher entry's
+    // label in the manifest where no app can rewrite it.
+    if (showAppNameDialog) {
+        var nameInput by remember(customAppName) { mutableStateOf(customAppName ?: "") }
+        IosAlertPopup(onDismiss = { showAppNameDialog = false }, widthFraction = 0.88f) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name_custom),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it.take(AppIdentity.MAX_NAME_LENGTH) },
+                    label = { Text(stringResource(R.string.app_name_custom_hint)) },
+                    placeholder = { Text(stringResource(R.string.app_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.app_name_custom_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (customAppName != null) {
+                        TextButton(onClick = {
+                            AppIdentity.setCustomName(context, null)
+                            customAppName = null
+                            showAppNameDialog = false
+                        }) {
+                            Text(stringResource(R.string.app_identity_reset_default))
+                        }
+                    }
+                    TextButton(onClick = { showAppNameDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(onClick = {
+                        AppIdentity.setCustomName(context, nameInput)
+                        customAppName = AppIdentity.customName(context)
+                        showAppNameDialog = false
+                    }) {
+                        Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+/**
+ * One choice in the app icon grid: the icon itself over its name, ringed
+ * in the accent colour while it is the chosen one. The insert-image tile
+ * and every built-in Lily icon share this shape so the grid reads as one
+ * set of choices.
+ */
+@Composable
+private fun AppIconGridTile(
+    modifier: Modifier = Modifier,
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant
+                    .copy(alpha = if (selected) 0.9f else 0.45f),
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        2.dp,
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(18.dp),
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        content()
+        Text(
+            text = label,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

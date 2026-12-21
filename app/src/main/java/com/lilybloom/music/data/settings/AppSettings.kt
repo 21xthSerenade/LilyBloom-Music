@@ -18,8 +18,9 @@ import com.lilybloom.music.data.canvas.SpotifyToken
 import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.proxy.ProxyConfig
 import com.lilybloom.music.data.proxy.ProxyProtocol
-import com.lilybloom.music.data.proxy.ProxyRouter
+import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.LyricsSource
+import com.lilybloom.music.data.proxy.ProxyRouter
 import com.lilybloom.music.data.sources.SourceKind
 import com.lilybloom.music.playback.AutoMixVisualFeed
 import com.lilybloom.music.playback.EqLayout
@@ -147,11 +148,14 @@ enum class ThemeMode(val label: String) {
 enum class AppFont { DEFAULT, LEGACY }
 
 /**
- * Which of the equaliser's two tabs is driving the sound.
+ * Which of the equaliser's tabs is driving the sound.
  *
- * One at a time rather than both at once: they are two ways of describing the
- * same curve, and summing them would mean a tone pad sitting at dead centre
- * still quietly altering whatever the sliders said.
+ * One at a time rather than all at once: Dynamic and Manual are two ways of
+ * describing the same curve, and summing them would mean a tone pad sitting
+ * at dead centre still quietly altering whatever the sliders said. Tone is
+ * not a curve at all — it moves tempo, pitch and the resample rate, with the
+ * curve held flat — so it takes the same one-at-a-time rule rather than
+ * stacking a tempo change under a curve the listener cannot see from there.
  */
 enum class EqualizerMode {
     /** The tone pad: tilt, contour, and how wide each is. */
@@ -159,6 +163,9 @@ enum class EqualizerMode {
 
     /** Seven sliders and a preset list. */
     MANUAL,
+
+    /** Tempo and pitch sliders, sample-rate and balance knobs. Curve flat. */
+    TONE,
 }
 
 /** Stable persisted ordering for each on-device music library. */
@@ -467,8 +474,27 @@ object AppSettings {
     /** Tone pad bandwidth: Broad when false, Focused when true. */
     val equalizerFocused = MutableStateFlow(false)
 
-    /** Left/right trim, -1 hard left to +1 hard right. Applies to both tabs. */
+    /** Left/right trim, -1 hard left to +1 hard right. Applies to every tab. */
     val equalizerBalance = MutableStateFlow(0f)
+
+    /**
+     * Tone tab tempo, in whole percent around 0: +10 plays a tenth faster at
+     * the same pitch. Only in force while the equaliser is on and the Tone
+     * tab is the one driving — see
+     * [com.lilybloom.music.playback.toneFactors].
+     */
+    val equalizerTempoPercent = MutableStateFlow(0)
+
+    /** Tone tab pitch, in whole percent around 0, at the same tempo. */
+    val equalizerPitchPercent = MutableStateFlow(0)
+
+    /**
+     * Tone tab sample rate, in whole percent around 0. This is a resample
+     * factor, not a claim about the output rate: it scales tempo and pitch
+     * together, exactly as playing the samples back at a different rate
+     * would.
+     */
+    val equalizerSampleRatePercent = MutableStateFlow(0)
 
     /** The manual tab's seven gains, in decibels, low to high. */
     val equalizerBands = MutableStateFlow(EqualizerPreset.FLAT.bands)
@@ -644,6 +670,22 @@ object AppSettings {
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
+
+    /**
+     * How the sung line moves, one choice for the player, the fullscreen
+     * panel, the floating lyrics and the lyric video alike. The shipped
+     * karaoke sweep until the listener picks another style beside the
+     * lyrics, in the floating settings or in the video studio.
+     */
+    val lyricMotionStyle = MutableStateFlow(LyricMotionStyle.KaraokeSweep)
+
+    /**
+     * How far the lyric video's code editor screen leans, as a signed
+     * percent: 0 stands it upright, the ends lean it fully either way.
+     * It opens leaning, the way the reference video stages it, and the
+     * studio's slider moves it from there.
+     */
+    val lyricCodeTiltPercent = MutableStateFlow(DEFAULT_LYRIC_CODE_TILT_PERCENT)
 
     /**
      * Which language the lyrics translate button translates *into*.
@@ -1273,6 +1315,13 @@ object AppSettings {
         equalizerToneY.value = prefs.getInt(KEY_EQ_TONE_Y, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
         equalizerFocused.value = prefs.getBoolean(KEY_EQ_FOCUSED, false)
         equalizerBalance.value = prefs.getFloat(KEY_EQ_BALANCE, 0f).coerceIn(-1f, 1f)
+        equalizerTempoPercent.value =
+            prefs.getInt(KEY_EQ_TEMPO_PERCENT, 0).coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
+        equalizerPitchPercent.value =
+            prefs.getInt(KEY_EQ_PITCH_PERCENT, 0).coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
+        equalizerSampleRatePercent.value =
+            prefs.getInt(KEY_EQ_SAMPLE_RATE_PERCENT, 0)
+                .coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
@@ -1335,6 +1384,11 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        lyricMotionStyle.value =
+            LyricMotionStyle.fromName(prefs.getString(KEY_LYRIC_MOTION_STYLE, null))
+        lyricCodeTiltPercent.value = prefs.getInt(
+            KEY_LYRIC_CODE_TILT_PERCENT, DEFAULT_LYRIC_CODE_TILT_PERCENT,
+        ).coerceIn(-100, 100)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -1708,6 +1762,38 @@ object AppSettings {
         prefs.edit().putFloat(KEY_EQ_BALANCE, clamped).apply()
     }
 
+    fun setEqualizerTempoPercent(value: Int) {
+        val clamped = value.coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
+        equalizerTempoPercent.value = clamped
+        prefs.edit().putInt(KEY_EQ_TEMPO_PERCENT, clamped).apply()
+    }
+
+    fun setEqualizerPitchPercent(value: Int) {
+        val clamped = value.coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
+        equalizerPitchPercent.value = clamped
+        prefs.edit().putInt(KEY_EQ_PITCH_PERCENT, clamped).apply()
+    }
+
+    fun setEqualizerSampleRatePercent(value: Int) {
+        val clamped = value.coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
+        equalizerSampleRatePercent.value = clamped
+        prefs.edit().putInt(KEY_EQ_SAMPLE_RATE_PERCENT, clamped).apply()
+    }
+
+    /** Every Tone tab control back to centre, balance included: it is shown there. */
+    fun resetEqualizerToneControls() {
+        equalizerTempoPercent.value = 0
+        equalizerPitchPercent.value = 0
+        equalizerSampleRatePercent.value = 0
+        equalizerBalance.value = 0f
+        prefs.edit()
+            .putInt(KEY_EQ_TEMPO_PERCENT, 0)
+            .putInt(KEY_EQ_PITCH_PERCENT, 0)
+            .putInt(KEY_EQ_SAMPLE_RATE_PERCENT, 0)
+            .putFloat(KEY_EQ_BALANCE, 0f)
+            .apply()
+    }
+
     /**
      * Writes the manual tab's seven gains, and renames the preset row to suit.
      *
@@ -1967,6 +2053,20 @@ object AppSettings {
         if (lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
         prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+    }
+
+    fun setLyricMotionStyle(value: LyricMotionStyle) {
+        if (lyricMotionStyle.value == value) return
+        lyricMotionStyle.value = value
+        prefs.edit().putString(KEY_LYRIC_MOTION_STYLE, value.name).apply()
+    }
+
+    /** The code screen's lean, -100..100; 0 is upright. */
+    fun setLyricCodeTiltPercent(value: Int) {
+        val normalized = value.coerceIn(-100, 100)
+        if (lyricCodeTiltPercent.value == normalized) return
+        lyricCodeTiltPercent.value = normalized
+        prefs.edit().putInt(KEY_LYRIC_CODE_TILT_PERCENT, normalized).apply()
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -2781,6 +2881,9 @@ object AppSettings {
     private const val KEY_EQ_TONE_Y = "equalizer_tone_y"
     private const val KEY_EQ_FOCUSED = "equalizer_focused"
     private const val KEY_EQ_BALANCE = "equalizer_balance"
+    private const val KEY_EQ_TEMPO_PERCENT = "equalizer_tempo_percent"
+    private const val KEY_EQ_PITCH_PERCENT = "equalizer_pitch_percent"
+    private const val KEY_EQ_SAMPLE_RATE_PERCENT = "equalizer_sample_rate_percent"
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_KARAOKE_LEVEL = "karaoke_vocal_level"
@@ -2829,6 +2932,11 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_LYRIC_MOTION_STYLE = "lyric_motion_style"
+    private const val KEY_LYRIC_CODE_TILT_PERCENT = "lyric_code_tilt_percent"
+
+    /** The code screen opens leaning this far, before any slider move. */
+    const val DEFAULT_LYRIC_CODE_TILT_PERCENT = 55
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"

@@ -6,13 +6,14 @@ import android.content.pm.PackageManager
 
 /**
  * The home-screen icon choices. Each is an `<activity-alias>` in the manifest
- * carrying the launcher intent filter; exactly one is enabled at a time.
+ * carrying the launcher intent filter and the default LilyBloom Music label;
+ * exactly one is enabled at a time, and [Lily1] is the one the manifest ships
+ * enabled, so a fresh install always has a launcher entry.
  *
- * The glass icons are adaptive icons whose foreground already holds the finished
- * icon in its own shape (Apple squircle, Samsung squircle or Pixel circle), so
- * [previewRes] — that foreground — shows the variant as designed rather than
- * through the device's launcher mask. The first two keep yesterday's alias
- * names so a choice made before the update stays enabled.
+ * An alias label and icon are static manifest resources: a free-form name or
+ * a picked image cannot be written onto the enabled alias at runtime. Those
+ * live on the pinned home-screen shortcut instead (see [AppIdentity]); the
+ * alias chosen here is never disabled to make room for it.
  */
 enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
     Lily1("LauncherLily1", R.mipmap.ic_lily_1, R.string.app_icon_lily_1),
@@ -42,13 +43,24 @@ enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val p
     companion object {
         fun current(context: Context): AppIcon {
             val pm = context.packageManager
-            return entries.firstOrNull {
-                pm.getComponentEnabledSetting(it.component(context)) ==
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            return entries.firstOrNull { icon ->
+                when (pm.getComponentEnabledSetting(icon.component(context))) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                    // Untouched since install, the manifest state stands:
+                    // Lily1 ships enabled and every other alias disabled.
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == Lily1
+                    else -> false
+                }
             } ?: Lily1
         }
 
-        /** Enables [icon] before disabling the rest so there is never a moment with no launcher entry. */
+        /**
+         * Enables [icon] before disabling the rest, so there is never a
+         * moment with no launcher entry and exactly one alias ends active.
+         * [PackageManager.DONT_KILL_APP] keeps the running app alive
+         * through the switch; some launchers still take a moment to
+         * redraw the entry afterwards.
+         */
         fun apply(context: Context, icon: AppIcon) {
             val pm = context.packageManager
             pm.setComponentEnabledSetting(

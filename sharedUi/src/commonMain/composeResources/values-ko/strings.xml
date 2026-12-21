@@ -333,4 +333,26 @@
     <string name="search_playlists">재생목록</string>
     <string name="search_more">더보기</string>
     <string name="auto_quality">자동</string>
+    <string name="lyric_motion_style">가사 모션 스타일</string>
+    <string name="lyric_motion_style_subtitle">노래하는 줄이 움직이는 방식이며, 가사가 표시되는 모든 곳에 적용됩니다.</string>
+    <string name="lyric_motion_done">완료</string>
+    <string name="lyric_motion_preview_text">피어나는 당신의 소리</string>
+    <string name="lyric_motion_karaoke_sweep">노래방 스윕</string>
+    <string name="lyric_motion_word_rise">떠오르는 단어</string>
+    <string name="lyric_motion_wave">웨이브</string>
+    <string name="lyric_motion_zoom">줌</string>
+    <string name="lyric_motion_blur">흐림</string>
+    <string name="lyric_motion_glitch">글리치</string>
+    <string name="lyric_motion_bounce">바운스</string>
+    <string name="lyric_motion_typewriter">타자기</string>
+    <string name="lyric_motion_flip">플립</string>
+    <string name="lyric_motion_rotate">회전</string>
+    <string name="lyric_motion_word_scale">단어 크기</string>
+    <string name="lyric_motion_word_color">단어 색상</string>
+    <string name="lyric_motion_underline">밑줄</string>
+    <string name="lyric_motion_float">플로팅</string>
+    <string name="lyric_motion_particles">파티클</string>
+    <string name="lyric_motion_beat_shake">비트 흔들림</string>
+    <string name="lyric_motion_split_letters">글자 분리</string>
+    <string name="lyric_motion_code_editor">코드 편집기</string>
 </resources>
