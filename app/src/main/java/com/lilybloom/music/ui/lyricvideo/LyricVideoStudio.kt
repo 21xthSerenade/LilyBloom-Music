@@ -1471,26 +1471,19 @@ private fun LyricVideoPreview(
                                 anchorStale = false
                             }
                             audio.isPlaying -> {
-                                val previous = displayedMs
-                                val candidate = previous + dtMs
-                                val error = sample - candidate
-                                displayedMs = when {
-                                    error > 240f || error < -240f ->
-                                        sample.toFloat()
-                                    // Advance at the frame's pace, pulled
-                                    // toward the sample, never backwards.
-                                    // Behind the audio the pull is strong,
-                                    // so a word's onset is never shown
-                                    // trailing the vocal while a gentle
-                                    // ease converges; ahead of it, the
-                                    // words slow until it catches up
-                                    // instead of jumping back.
-                                    else -> maxOf(
-                                        previous,
-                                        candidate + error *
-                                            if (error > 0f) 0.35f else 0.06f,
-                                    )
-                                }
+                                // The audio sample IS the clock.
+                                // Extrapolating the displayed time
+                                // and pulling it toward the sample
+                                // by a fraction each frame left the
+                                // words trailing the vocal while the
+                                // ease converged, and every onset
+                                // read late. The sample never steps
+                                // the words backwards: a sample the
+                                // display has already passed holds
+                                // the frame until the audio arrives.
+                                displayedMs = maxOf(
+                                    displayedMs, sample.toFloat(),
+                                )
                             }
                             else -> {
                                 // Buffering: hold with the audio.

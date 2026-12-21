@@ -102,7 +102,7 @@ private fun seg(
  * rather than one template stamped down the screen. Prefix, suffix
  * and indent read the same index, so they always agree.
  */
-private fun codeTemplate(lineIndex: Int): Int = ((lineIndex % 6) + 6) % 6
+private fun codeTemplate(lineIndex: Int): Int = ((lineIndex % 12) + 12) % 12
 
 /** The numbered name line [lineIndex] declares: line01, lyric02, verse03. */
 private fun codeName(prefix: String, lineIndex: Int): String =
@@ -116,13 +116,31 @@ private fun codeName(prefix: String, lineIndex: Int): String =
 internal fun codeIndentLevel(
     language: LyricCodeLanguage,
     lineIndex: Int,
-): Int = when (language) {
-    LyricCodeLanguage.JAVASCRIPT -> if (codeTemplate(lineIndex) == 1) 1 else 0
-    LyricCodeLanguage.PYTHON -> if (codeTemplate(lineIndex) == 1) 1 else 0
-    LyricCodeLanguage.CSS -> if (codeTemplate(lineIndex) == 3) 1 else 0
-    LyricCodeLanguage.RUST ->
-        if (codeTemplate(lineIndex) == 1 || codeTemplate(lineIndex) == 4) 1 else 0
+): Int = when (codeTemplate(lineIndex)) {
+    1, 4, 7, 10 -> 1
+    3, 8 -> if (language == LyricCodeLanguage.CSS) 1 else 0
+    11 -> 2
+    else -> 0
 }
+
+/** A lyric word as an identifier the generated code can declare. */
+internal fun codeIdentifier(word: String, fallback: String): String {
+    val cleaned = word.lowercase()
+        .replace(Regex("[^a-z0-9]+"), "_")
+        .trim('_')
+    return when {
+        cleaned.isEmpty() -> fallback
+        cleaned.first().isDigit() -> "line_$cleaned"
+        cleaned in CODE_RESERVED -> "${cleaned}_line"
+        else -> cleaned
+    }
+}
+
+private val CODE_RESERVED = setOf(
+    "if", "else", "for", "while", "return", "const", "let", "var",
+    "function", "class", "match", "async", "await", "def", "fn",
+    "mut", "use", "in", "is", "and", "or", "not", "true", "false",
+)
 
 /**
  * The syntax standing before the lyric words of line [lineIndex] in
@@ -143,7 +161,7 @@ internal fun codeIndentLevel(
  * `fn verse04() -> &'static str { "`, `match verse05 { _ => "`,
  * `const VERSE06: &str = "`.
  */
-internal fun codePrefix(
+private fun codePrefixBase(
     language: LyricCodeLanguage,
     lineIndex: Int,
 ): List<CodeSegment> {
@@ -325,13 +343,263 @@ internal fun codePrefix(
     }
 }
 
+
+/**
+ * The full prefix: twelve constructions per language cycle through
+ * the file, the second six written here so a long song never reads
+ * as one template stamped down the screen. Identifiers are borrowed
+ * from the lyric itself, the way the reference file declares
+ * `let and_i =` and `const AND: &str =` from the words it sings.
+ */
+internal fun codePrefix(
+    language: LyricCodeLanguage,
+    lineIndex: Int,
+    firstWord: String = "",
+): List<CodeSegment> {
+    val template = codeTemplate(lineIndex)
+    if (template < 6) return codePrefixBase(language, lineIndex)
+    val kw = CodeTokenKind.KEYWORD
+    val variable = CodeTokenKind.VARIABLE
+    val function = CodeTokenKind.FUNCTION
+    val punct = CodeTokenKind.PUNCTUATION
+    val property = CodeTokenKind.PROPERTY
+    val selector = CodeTokenKind.SELECTOR
+    val ident = codeIdentifier(firstWord, codeName("verse", lineIndex))
+    return when (language) {
+        LyricCodeLanguage.JAVASCRIPT -> when (template) {
+            6 -> listOf(
+                seg("const", kw, spaceBefore = false), seg(ident, variable),
+                seg("=", punct), seg("await", kw), seg("sing", function),
+                seg("(", punct, spaceBefore = false),
+            )
+            7 -> listOf(
+                seg("if", kw, spaceBefore = false),
+                seg("(", punct), seg(ident, variable, spaceBefore = false),
+                seg(")", punct, spaceBefore = false), seg("return", kw),
+            )
+            8 -> listOf(
+                seg("verses", variable, spaceBefore = false),
+                seg(".", punct, spaceBefore = false),
+                seg("push", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            9 -> listOf(
+                seg("export", kw, spaceBefore = false), seg("default", kw),
+                seg("()", punct), seg("=>", punct),
+            )
+            10 -> listOf(
+                seg("const", kw, spaceBefore = false), seg(ident, variable),
+                seg("=", punct), seg("heart", variable),
+                seg(".", punct, spaceBefore = false),
+                seg("when", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            else -> listOf(
+                seg("await", kw, spaceBefore = false),
+                seg("Promise", CodeTokenKind.TYPE),
+                seg(".", punct, spaceBefore = false),
+                seg("all", function, spaceBefore = false),
+                seg("([", punct, spaceBefore = false),
+                seg("sing", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+        }
+        LyricCodeLanguage.PYTHON -> when (template) {
+            6 -> listOf(
+                seg("async", kw, spaceBefore = false), seg("with", kw),
+                seg("sing", function), seg("(", punct, spaceBefore = false),
+            )
+            7 -> listOf(
+                seg("if", kw, spaceBefore = false), seg(ident, variable),
+                seg(":", punct, spaceBefore = false), seg("return", kw),
+            )
+            8 -> listOf(
+                seg("verses", variable, spaceBefore = false),
+                seg(".", punct, spaceBefore = false),
+                seg("append", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            9 -> listOf(
+                seg("return", kw, spaceBefore = false), seg("await", kw),
+                seg("sing", function), seg("(", punct, spaceBefore = false),
+            )
+            10 -> listOf(
+                seg("with", kw, spaceBefore = false),
+                seg("open", function),
+                seg("(", punct, spaceBefore = false),
+                seg("\"lyrics.txt\"", CodeTokenKind.STRING, spaceBefore = false),
+                seg(")", punct, spaceBefore = false), seg("as", kw),
+                seg("f", variable), seg(":", punct, spaceBefore = false),
+                seg("f", variable),
+                seg(".", punct, spaceBefore = false),
+                seg("write", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            else -> listOf(
+                seg("print", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+                seg("f", kw, spaceBefore = false),
+            )
+        }
+        LyricCodeLanguage.CSS -> when (template) {
+            6 -> listOf(
+                seg(codeName(".verse-", lineIndex) + ":hover", selector, spaceBefore = false),
+                seg("{", punct), seg("content", property),
+                seg(":", punct, spaceBefore = false),
+            )
+            7 -> listOf(
+                seg("@media", kw, spaceBefore = false),
+                seg("(min-width:", punct), seg("600px", CodeTokenKind.NUMBER),
+                seg(")", punct, spaceBefore = false), seg("{", punct),
+                seg(codeName(".line-", lineIndex), selector),
+                seg("{", punct), seg("content", property),
+                seg(":", punct, spaceBefore = false),
+            )
+            8 -> listOf(
+                seg(codeName(".line-", lineIndex), selector, spaceBefore = false),
+                seg("{", punct), seg("--verse", property),
+                seg(":", punct, spaceBefore = false),
+            )
+            9 -> listOf(
+                seg("body[data-verse]", selector, spaceBefore = false),
+                seg(codeName(".line-", lineIndex) + "::after", selector),
+                seg("{", punct), seg("content", property),
+                seg(":", punct, spaceBefore = false),
+            )
+            10 -> listOf(
+                seg(codeName(".verse-", lineIndex), selector, spaceBefore = false),
+                seg("{", punct), seg("font-family", property),
+                seg(":", punct, spaceBefore = false),
+            )
+            else -> listOf(
+                seg("@supports", kw, spaceBefore = false),
+                seg("(display:", punct), seg("grid", CodeTokenKind.TYPE),
+                seg(")", punct, spaceBefore = false), seg("{", punct),
+                seg(codeName(".verse-", lineIndex), selector),
+                seg("{", punct), seg("content", property),
+                seg(":", punct, spaceBefore = false),
+            )
+        }
+        LyricCodeLanguage.RUST -> when (template) {
+            6 -> listOf(
+                seg("let", kw, spaceBefore = false), seg(ident, variable),
+                seg("=", punct), seg("heart", variable),
+                seg(".", punct, spaceBefore = false),
+                seg("when", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            7 -> listOf(
+                seg("if", kw, spaceBefore = false), seg(ident, variable),
+                seg(".", punct, spaceBefore = false),
+                seg("is_open", function, spaceBefore = false),
+                seg("()", punct, spaceBefore = false), seg("{", punct),
+                seg("emit", CodeTokenKind.MACRO),
+                seg("!(", punct, spaceBefore = false),
+            )
+            8 -> listOf(
+                seg("verses", variable, spaceBefore = false),
+                seg(".", punct, spaceBefore = false),
+                seg("push", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            9 -> listOf(
+                seg("and", variable, spaceBefore = false),
+                seg(".", punct, spaceBefore = false),
+                seg("when", function, spaceBefore = false),
+                seg("(", punct, spaceBefore = false),
+            )
+            10 -> listOf(
+                seg("let", kw, spaceBefore = false), seg(ident, variable),
+                seg("=", punct), seg("sing", function),
+                seg("(", punct, spaceBefore = false),
+            )
+            else -> listOf(
+                seg("match", kw, spaceBefore = false),
+                seg("heart", variable), seg("{", punct),
+                seg("Heart::Open", CodeTokenKind.TYPE),
+                seg("=>", punct), seg("emit", CodeTokenKind.MACRO),
+                seg("!(", punct, spaceBefore = false),
+            )
+        }
+    }
+}
+
+/** The closing syntax for [codePrefix]'s twelve constructions. */
+internal fun codeSuffix(
+    language: LyricCodeLanguage,
+    lineIndex: Int,
+): List<CodeSegment> {
+    val template = codeTemplate(lineIndex)
+    if (template < 6) return codeSuffixBase(language, lineIndex)
+    val punct = CodeTokenKind.PUNCTUATION
+    fun close(vararg texts: String): List<CodeSegment> =
+        texts.mapIndexed { index, text ->
+            seg(text, punct, spaceBefore = index > 0 && text == "}")
+        }
+    return when (language) {
+        LyricCodeLanguage.JAVASCRIPT -> when (template) {
+            6, 8, 10 -> close(");")
+            7, 9 -> close(";")
+            else -> close(")])", ";")
+        }
+        LyricCodeLanguage.PYTHON -> when (template) {
+            6 -> listOf(
+                seg(")", punct, spaceBefore = false),
+                seg("as", CodeTokenKind.KEYWORD),
+                seg(codeName("verse", lineIndex), CodeTokenKind.VARIABLE),
+                seg(":", punct, spaceBefore = false),
+            )
+            8, 9, 10, 11 -> close(")")
+            else -> emptyList()
+        }
+        LyricCodeLanguage.CSS -> when (template) {
+            7, 11 -> close(";", "}", "}")
+            8 -> listOf(
+                seg(";", punct, spaceBefore = false),
+                seg("animation", CodeTokenKind.PROPERTY),
+                seg(":", punct, spaceBefore = false),
+                seg("bloom", CodeTokenKind.FUNCTION),
+                seg("3s", CodeTokenKind.NUMBER),
+                seg("ease", CodeTokenKind.TYPE),
+                seg(";", punct, spaceBefore = false),
+                seg("}", punct),
+            )
+            10 -> listOf(
+                seg(",", punct, spaceBefore = false),
+                seg("serif", CodeTokenKind.TYPE),
+                seg(";", punct, spaceBefore = false),
+                seg("}", punct),
+            )
+            else -> close(";", "}")
+        }
+        LyricCodeLanguage.RUST -> when (template) {
+            7 -> close(");", "}")
+            10 -> listOf(
+                seg(")", punct, spaceBefore = false),
+                seg(".", punct, spaceBefore = false),
+                seg("await", CodeTokenKind.KEYWORD, spaceBefore = false),
+                seg(";", punct, spaceBefore = false),
+            )
+            11 -> listOf(
+                seg(")", punct, spaceBefore = false),
+                seg(",", punct, spaceBefore = false),
+                seg("_", CodeTokenKind.VARIABLE),
+                seg("=>", punct),
+                seg("{}", punct),
+                seg("}", punct),
+            )
+            else -> close(");")
+        }
+    }
+}
+
 /**
  * The syntax closing line [lineIndex] after its lyric string's closing
  * quote, per [codePrefix]'s shape: `";`, `");`, `"; }`, `") { play(); }`
  * for the JavaScript condition, a bare `"` in Python, `": sing()` for
  * its condition, `"; } }` closing a keyframe, `",` closing a match arm.
  */
-internal fun codeSuffix(
+private fun codeSuffixBase(
     language: LyricCodeLanguage,
     lineIndex: Int,
 ): List<CodeSegment> {
