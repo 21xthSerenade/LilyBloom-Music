@@ -227,6 +227,7 @@ internal fun LyricVideoStudio(
                 motionStyle = AppSettings.lyricMotionStyle.value,
                 codeTiltPercent = AppSettings.lyricCodeTiltPercent.value,
                 codeDepthPercent = AppSettings.lyricCodeDepthPercent.value,
+                codeCamera = AppSettings.lyricCodeCamera.value,
             ),
         )
     }
@@ -687,6 +688,44 @@ internal fun LyricVideoStudio(
                                 options = options.copy(
                                     codeLanguage = languageChoices[index].first,
                                 )
+                                saved = false
+                            },
+                        )
+                        // How the code camera travels, under the
+                        // language: persisted, and the one value
+                        // preview and export both read.
+                        SectionLabel(
+                            stringResource(R.string.lyric_video_code_camera),
+                        )
+                        val cameraChoices = listOf(
+                            LyricCodeCamera.FLEXIBLE to stringResource(
+                                R.string.lyric_video_code_camera_flexible,
+                            ),
+                            LyricCodeCamera.HORIZONTAL to stringResource(
+                                R.string.lyric_video_code_camera_horizontal,
+                            ),
+                            LyricCodeCamera.STILL to stringResource(
+                                R.string.lyric_video_code_camera_still,
+                            ),
+                            LyricCodeCamera.ZOOM_CARET to stringResource(
+                                R.string.lyric_video_code_camera_zoom,
+                            ),
+                            LyricCodeCamera.CINEMATIC to stringResource(
+                                R.string.lyric_video_code_camera_cinematic,
+                            ),
+                        )
+                        StylePickerRow(
+                            title = stringResource(
+                                R.string.lyric_video_code_camera,
+                            ),
+                            choices = cameraChoices,
+                            selectedIndex = cameraChoices
+                                .indexOfFirst { it.first == options.codeCamera },
+                            onSelect = { index ->
+                                haptics.play(Haptic.Tap)
+                                val picked = cameraChoices[index].first
+                                options = options.copy(codeCamera = picked)
+                                AppSettings.setLyricCodeCamera(picked)
                                 saved = false
                             },
                         )

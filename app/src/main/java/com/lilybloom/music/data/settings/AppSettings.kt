@@ -696,6 +696,11 @@ object AppSettings {
      */
     val lyricCodeDepthPercent = MutableStateFlow(DEFAULT_LYRIC_CODE_DEPTH_PERCENT)
 
+    /** How the lyric video's code camera moves, persisted by name. */
+    val lyricCodeCamera = MutableStateFlow(
+        com.lilybloom.music.ui.lyricvideo.LyricCodeCamera.FLEXIBLE,
+    )
+
     /**
      * Which language the lyrics translate button translates *into*.
      *
@@ -1401,6 +1406,10 @@ object AppSettings {
         lyricCodeDepthPercent.value = prefs.getInt(
             KEY_LYRIC_CODE_DEPTH_PERCENT, DEFAULT_LYRIC_CODE_DEPTH_PERCENT,
         ).coerceIn(-100, 100)
+        lyricCodeCamera.value =
+            com.lilybloom.music.ui.lyricvideo.LyricCodeCamera.fromName(
+                prefs.getString(KEY_LYRIC_CODE_CAMERA, null),
+            )
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -2087,6 +2096,15 @@ object AppSettings {
         if (lyricCodeDepthPercent.value == normalized) return
         lyricCodeDepthPercent.value = normalized
         prefs.edit().putInt(KEY_LYRIC_CODE_DEPTH_PERCENT, normalized).apply()
+    }
+
+    /** The code camera style, persisted for the next studio visit. */
+    fun setLyricCodeCamera(
+        value: com.lilybloom.music.ui.lyricvideo.LyricCodeCamera,
+    ) {
+        if (lyricCodeCamera.value == value) return
+        lyricCodeCamera.value = value
+        prefs.edit().putString(KEY_LYRIC_CODE_CAMERA, value.name).apply()
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -2955,6 +2973,7 @@ object AppSettings {
     private const val KEY_LYRIC_MOTION_STYLE = "lyric_motion_style"
     private const val KEY_LYRIC_CODE_TILT_PERCENT = "lyric_code_tilt_percent"
     private const val KEY_LYRIC_CODE_DEPTH_PERCENT = "lyric_code_depth_percent"
+    private const val KEY_LYRIC_CODE_CAMERA = "lyric_code_camera"
 
     /** The code screen opens leaning this far, before any slider move. */
     const val DEFAULT_LYRIC_CODE_TILT_PERCENT = 55

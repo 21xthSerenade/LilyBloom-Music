@@ -2428,4 +2428,10 @@
     <string name="lyric_video_style_code">Codice</string>
     <string name="lyric_video_code_tilt">Inclinazione dello schermo del codice</string>
     <string name="lyric_video_code_depth">Codice 3D</string>
+    <string name="lyric_video_code_camera">Code camera</string>
+    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_horizontal">Horizontal</string>
+    <string name="lyric_video_code_camera_still">Still full screen</string>
+    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
+    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
 </resources>

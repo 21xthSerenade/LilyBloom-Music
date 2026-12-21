@@ -7,6 +7,8 @@ import com.lilybloom.music.ui.lyricvideo.codePrefix
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldAfter
 import com.lilybloom.music.ui.lyricvideo.codeScaffoldBefore
 import com.lilybloom.music.ui.lyricvideo.codeSuffix
+import com.lilybloom.music.ui.lyricvideo.codeTypescriptName
+import com.lilybloom.music.ui.lyricvideo.codeTypescriptWordText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,6 +70,35 @@ class CodeSyntaxVarietyTest {
                 shapes.toSet().size >= 6,
             )
         }
+    }
+
+    @Test fun typescriptWritesLyricsAsIdentifiers() {
+        // No string anywhere: words chain as identifiers with dot,
+        // call, assignment and comparison connectors, camelCase
+        // joins, and the last word closes the statement.
+        val words = listOf(
+            "jika", "dia", "cintaimu", "melebihi", "cintaku", "padamu",
+        )
+        for (line in 0 until 12) {
+            val text = words.mapIndexed { index, word ->
+                codeTypescriptWordText(
+                    word, index, last = index == words.lastIndex,
+                    lineIndex = line,
+                )
+            }.joinToString("")
+            assertTrue("$line quoted: $text", !text.contains('"'))
+            assertTrue("$line unclosed: $text", text.endsWith(";"))
+            assertEquals(
+                "$line parens: $text",
+                text.count { it == '(' }, text.count { it == ')' },
+            )
+        }
+        assertEquals("jadikanAku", codeTypescriptName("jadikan aku", "verse01"))
+        val opener = codeScaffoldBefore(
+            LyricCodeLanguage.TYPESCRIPT, 0, "jadikan aku",
+        ).single().segments.joinToString(" ") { it.text }
+        assertTrue(opener.contains("jadikanAku"))
+        assertTrue(opener.contains("export"))
     }
 
     @Test fun identifiersBorrowTheLyric() {

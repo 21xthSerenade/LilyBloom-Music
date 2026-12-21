@@ -57,9 +57,41 @@ internal enum class LyricVideoStyle {
  */
 internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
     JAVASCRIPT("JavaScript", "lyrics.js"),
+    TYPESCRIPT("TypeScript", "lyrics.ts"),
     PYTHON("Python", "lyrics.py"),
     CSS("CSS", "lyrics.css"),
     RUST("Rust", "lyrics.rs"),
+}
+
+
+/**
+ * How the code editor's camera moves, chosen in the studio's Kartu
+ * tab and persisted. Every style is deterministic from the sung
+ * line's own stamps, so preview and export move identically and the
+ * caret is never chased late; they differ only in how the shot
+ * travels while the typing lands on time.
+ */
+internal enum class LyricCodeCamera {
+    /** Two-direction diagonal drift with an eased push-in. Default. */
+    FLEXIBLE,
+
+    /** The final34 shot: horizontal follow, straight push-in. */
+    HORIZONTAL,
+
+    /** No camera at all: the full screen stands still. */
+    STILL,
+
+    /** A deeper push-in holding the caret near the centre. */
+    ZOOM_CARET,
+
+    /** A slow, shallow push with a wide gentle drift. */
+    CINEMATIC,
+    ;
+
+    companion object {
+        fun fromName(name: String?): LyricCodeCamera =
+            entries.firstOrNull { it.name == name } ?: FLEXIBLE
+    }
 }
 
 /** What one piece of generated code is, for syntax colouring. */
@@ -208,6 +240,48 @@ internal fun codeScaffoldBefore(
                         seg("{", punct),
                     )
                 }
+                LyricCodeLanguage.TYPESCRIPT -> if (block % 2 == 0) {
+                    scaffoldRow(
+                        0,
+                        seg("export", kw, spaceBefore = false),
+                        seg("function", kw),
+                        seg(
+                            codeTypescriptName(
+                                firstWord, codeName("verse", lineIndex),
+                            ),
+                            function,
+                        ),
+                        seg("(", punct, spaceBefore = false),
+                        seg("hati", variable, spaceBefore = false),
+                        seg(":", punct, spaceBefore = false),
+                        seg("Heart", type),
+                        seg("):", punct, spaceBefore = false),
+                        seg("void", type),
+                        seg("{", punct),
+                    )
+                } else {
+                    scaffoldRow(
+                        0,
+                        seg("const", kw, spaceBefore = false),
+                        seg(
+                            codeTypescriptName(
+                                firstWord, codeName("chorus", lineIndex),
+                            ),
+                            variable,
+                        ),
+                        seg("=", punct),
+                        seg("async", kw),
+                        seg("(", punct),
+                        seg("hati", variable, spaceBefore = false),
+                        seg(":", punct, spaceBefore = false),
+                        seg("Heart", type),
+                        seg("):", punct, spaceBefore = false),
+                        seg("Promise", type),
+                        seg("<void>", punct, spaceBefore = false),
+                        seg("=>", punct),
+                        seg("{", punct),
+                    )
+                }
                 LyricCodeLanguage.PYTHON -> if (block % 2 == 0) {
                     scaffoldRow(
                         0,
@@ -283,6 +357,42 @@ internal fun codeScaffoldBefore(
                         seg(".", punct, spaceBefore = false),
                         seg("isOpen", function, spaceBefore = false),
                         seg("())", punct, spaceBefore = false),
+                        seg("{", punct),
+                    )
+                } else {
+                    scaffoldRow(
+                        1,
+                        seg("for", kw, spaceBefore = false),
+                        seg("(", punct),
+                        seg("const", kw, spaceBefore = false),
+                        seg("line", variable),
+                        seg("of", kw),
+                        seg("verses", variable),
+                        seg(")", punct, spaceBefore = false),
+                        seg("{", punct),
+                    )
+                }
+                LyricCodeLanguage.TYPESCRIPT -> if (block % 2 == 0) {
+                    scaffoldRow(
+                        1,
+                        seg("if", kw, spaceBefore = false),
+                        seg("(", punct),
+                        seg(
+                            codeTypescriptName(
+                                firstWord, codeName("verse", lineIndex),
+                            ),
+                            variable, spaceBefore = false,
+                        ),
+                        seg(".", punct, spaceBefore = false),
+                        seg("isOpen", function, spaceBefore = false),
+                        seg("()", punct, spaceBefore = false),
+                        seg(">", punct),
+                        seg("melebihi", function),
+                        seg("(", punct, spaceBefore = false),
+                        seg("hati", variable, spaceBefore = false),
+                        seg(",", punct, spaceBefore = false),
+                        seg("cinta", variable),
+                        seg("))", punct, spaceBefore = false),
                         seg("{", punct),
                     )
                 } else {
@@ -471,6 +581,22 @@ internal fun codePrefix(
                 seg("(", punct, spaceBefore = false),
             )
         }
+        LyricCodeLanguage.TYPESCRIPT -> when (shape) {
+            // The lyric words themselves are the statement, chained
+            // as identifiers; the prefix only stages how it stands.
+            0 -> emptyList()
+            1 -> listOf(
+                seg("const", kw, spaceBefore = false),
+                seg(codeName("hasil", lineIndex), variable),
+                seg(":", punct, spaceBefore = false),
+                seg("boolean", type),
+                seg("=", punct),
+            )
+            2 -> listOf(seg("await", kw, spaceBefore = false))
+            3 -> listOf(seg("return", kw, spaceBefore = false))
+            4 -> emptyList()
+            else -> listOf(seg("void", kw, spaceBefore = false))
+        }
         LyricCodeLanguage.PYTHON -> when (shape) {
             0 -> listOf(
                 seg(ident, variable, spaceBefore = false),
@@ -613,6 +739,8 @@ internal fun codeSuffix(
             0 -> close(";")
             else -> close(");")
         }
+        // The last lyric word already closed the chain.
+        LyricCodeLanguage.TYPESCRIPT -> emptyList()
         LyricCodeLanguage.PYTHON -> when (shape) {
             0, 3 -> emptyList()
             else -> close(")")
@@ -652,6 +780,108 @@ internal fun codeLyricWordText(word: String, first: Boolean, last: Boolean): Str
     return (if (first) "\"" else "") + escaped + (if (last) "\"" else "")
 }
 
+
+/** Which statement shape line [lineIndex] takes, shared by prefix and words. */
+internal fun codeShape(lineIndex: Int): Int =
+    (codeBlockPosition(lineIndex) + codeBlockIndex(lineIndex) * 3) % 6
+
+/**
+ * One lyric word as a TypeScript identifier: letters only, first
+ * letter lowered, a reserved word capitalised out of the grammar's
+ * way. [capitalise] joins it onto the word before as camelCase.
+ */
+internal fun codeTypescriptIdentifier(word: String, capitalise: Boolean): String {
+    val cleaned = word.filter { it.isLetterOrDigit() }
+    if (cleaned.isEmpty()) return if (capitalise) "Line" else "line"
+    val base = if (cleaned.first().isDigit()) "line$cleaned" else cleaned
+    val lowered = base.replaceFirstChar { it.lowercase() }
+    val safe = if (lowered in CODE_RESERVED) {
+        lowered.replaceFirstChar { it.uppercase() }
+    } else {
+        lowered
+    }
+    return if (capitalise) safe.replaceFirstChar { it.uppercase() } else safe
+}
+
+/**
+ * The connectors standing after each lyric word in TypeScript, by
+ * statement shape: member chains, calls, assignments, comparisons
+ * and camelCase joins, the way the reference editor writes a lyric
+ * as identifiers instead of a string. An empty connector joins the
+ * next word on in camelCase. Past the listed connectors the chain
+ * keeps alternating argument and member until the line ends.
+ */
+private fun codeTypescriptConnectors(shape: Int): List<String> = when (shape) {
+    0 -> listOf(".", ".", "(", ", ", ").", "(", ", ", ").")
+    1 -> listOf(".", " = ", ".", "(", ", ", ").", "(")
+    2 -> listOf("(", ", ", ".", ", ", ").", "(", ", ")
+    3 -> listOf(".", "()", " > ", "(", ", ", ") && ", ".", "(")
+    4 -> listOf("", "", "(", ".", ", ", ").", "(")
+    else -> listOf(".", "(", ", ", ")?.", "(", ", ", ").")
+}
+
+/** The connector after word [index] of a TypeScript line, or its close. */
+private fun codeTypescriptConnector(
+    shape: Int,
+    index: Int,
+    last: Boolean,
+): String {
+    val listed = codeTypescriptConnectors(shape)
+    fun at(i: Int): String = listed.getOrElse(i) {
+        if ((i - listed.size) % 2 == 0) ", " else ")."
+    }
+    if (!last) return at(index)
+    var depth = 0
+    for (i in 0 until index) {
+        depth += at(i).count { it == '(' } - at(i).count { it == ')' }
+    }
+    return ")".repeat(depth.coerceAtLeast(0)) + ";"
+}
+
+/**
+ * Word [index] of a TypeScript lyric line as it is typed: the word
+ * itself an identifier, joined to its neighbours by the shape's
+ * connector, never quoted. The last word closes whatever the chain
+ * opened, so the statement always stands complete.
+ */
+internal fun codeTypescriptWordText(
+    word: String,
+    index: Int,
+    last: Boolean,
+    lineIndex: Int,
+): String {
+    val shape = codeShape(lineIndex)
+    val joined = index > 0 &&
+        codeTypescriptConnector(shape, index - 1, last = false).isEmpty()
+    return codeTypescriptIdentifier(word, capitalise = joined) +
+        codeTypescriptConnector(shape, index, last)
+}
+
+/** How word [index] of a TypeScript line is coloured: call, member, name. */
+internal fun codeTypescriptWordKind(index: Int, lineIndex: Int): CodeTokenKind {
+    val shape = codeShape(lineIndex)
+    val after = codeTypescriptConnector(shape, index, last = false)
+    val before = if (index == 0) {
+        ""
+    } else {
+        codeTypescriptConnector(shape, index - 1, last = false)
+    }
+    return when {
+        after == "(" || after == "()" -> CodeTokenKind.FUNCTION
+        before.endsWith(".") -> CodeTokenKind.PROPERTY
+        else -> CodeTokenKind.VARIABLE
+    }
+}
+
+/** The first two lyric words joined as one camelCase name. */
+internal fun codeTypescriptName(words: String, fallback: String): String {
+    val pieces = words.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (pieces.isEmpty()) return fallback
+    return pieces.take(2).mapIndexed { index, piece ->
+        codeTypescriptIdentifier(piece, capitalise = index > 0)
+    }.joinToString("")
+}
+
 /**
  * The syntax colour of [kind] in [language], ARGB on the editor's dark
  * ground. Each language keeps its own editor's accent habits: Python
@@ -672,6 +902,18 @@ internal fun codeTokenColor(language: LyricCodeLanguage, kind: CodeTokenKind): I
             CodeTokenKind.NUMBER -> 0xFFF78C6C.toInt()
             CodeTokenKind.MACRO -> 0xFFFFCB6B.toInt()
             CodeTokenKind.PUNCTUATION -> 0xFF89DDFF.toInt()
+        }
+        LyricCodeLanguage.TYPESCRIPT -> when (kind) {
+            CodeTokenKind.KEYWORD -> 0xFFC586C0.toInt()
+            CodeTokenKind.VARIABLE -> 0xFF9CDCFE.toInt()
+            CodeTokenKind.FUNCTION -> 0xFFF97583.toInt()
+            CodeTokenKind.STRING -> 0xFFCE9178.toInt()
+            CodeTokenKind.PROPERTY -> 0xFF4EC9B0.toInt()
+            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
+            CodeTokenKind.TYPE -> 0xFF4EC9B0.toInt()
+            CodeTokenKind.NUMBER -> 0xFFB5CEA8.toInt()
+            CodeTokenKind.MACRO -> 0xFFDCDCAA.toInt()
+            CodeTokenKind.PUNCTUATION -> 0xFFD4D4D4.toInt()
         }
         LyricCodeLanguage.PYTHON -> when (kind) {
             CodeTokenKind.KEYWORD -> 0xFFFF7B72.toInt()
@@ -994,6 +1236,9 @@ internal data class LyricVideoOptions(
      * builds from the same value.
      */
     val codeLanguage: LyricCodeLanguage = LyricCodeLanguage.JAVASCRIPT,
+
+    /** How the code camera moves; persisted, preview and export alike. */
+    val codeCamera: LyricCodeCamera = LyricCodeCamera.FLEXIBLE,
     /**
      * How strongly the effect stages the sung word, 0 to 2. The middle,
      * 1, is the strength the effects were tuned at; the slider shows it

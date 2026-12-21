@@ -2455,4 +2455,10 @@
     <string name="lyric_video_style_code">Kode</string>
     <string name="lyric_video_code_tilt">Kemiringan layar kode</string>
     <string name="lyric_video_code_depth">Kode 3D</string>
+    <string name="lyric_video_code_camera">Kamera kode</string>
+    <string name="lyric_video_code_camera_flexible">Fleksibel dua arah (default)</string>
+    <string name="lyric_video_code_camera_horizontal">Horizontal</string>
+    <string name="lyric_video_code_camera_still">Diam full selayar</string>
+    <string name="lyric_video_code_camera_zoom">Zoom fokus kursor</string>
+    <string name="lyric_video_code_camera_cinematic">Sinematik lambat</string>
 </resources>

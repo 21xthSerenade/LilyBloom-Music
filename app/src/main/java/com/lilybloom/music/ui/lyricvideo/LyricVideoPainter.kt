@@ -572,7 +572,11 @@ internal class LyricVideoPainter(
             // progressively, so nothing of this line shows before it.
             codeScaffoldBefore(
                 options.codeLanguage, lineIndex,
-                lyricWords.firstOrNull()?.text ?: "",
+                if (options.codeLanguage == LyricCodeLanguage.TYPESCRIPT) {
+                    lyricWords.take(2).joinToString(" ") { it.text }
+                } else {
+                    lyricWords.firstOrNull()?.text ?: ""
+                },
             ).forEach { row ->
                 addRow(
                     row.indent,
@@ -605,22 +609,44 @@ internal class LyricVideoPainter(
                 )
             }
             lyricWords.forEachIndexed { index, word ->
-                val text = codeLyricWordText(
-                    word.text,
-                    first = index == 0,
-                    last = index == lyricWords.lastIndex,
-                )
+                val typescript =
+                    options.codeLanguage == LyricCodeLanguage.TYPESCRIPT
+                val text = if (typescript) {
+                    codeTypescriptWordText(
+                        word.text, index,
+                        last = index == lyricWords.lastIndex,
+                        lineIndex = lineIndex,
+                    )
+                } else {
+                    codeLyricWordText(
+                        word.text,
+                        first = index == 0,
+                        last = index == lyricWords.lastIndex,
+                    )
+                }
                 lyricAtoms += CodeAtom(
                     CodeSegment(
-                        text, CodeTokenKind.STRING,
+                        text,
+                        if (typescript) {
+                            codeTypescriptWordKind(index, lineIndex)
+                        } else {
+                            CodeTokenKind.STRING
+                        },
                         // The string breathes after an operator or a
                         // colon (`= "..."`, `content: "..."`) and
                         // closes up inside a call (`sing("..."`,
                         // `print(f"..."`).
-                        spaceBefore = index > 0 ||
-                            (prefix.lastOrNull()?.let {
-                                !it.text.endsWith("(") && it.text != "f"
-                            } ?: false),
+                        // TypeScript connectors carry their own
+                        // spacing; only the first word may breathe
+                        // after a staging prefix.
+                        spaceBefore = if (typescript) {
+                            index == 0 && prefix.isNotEmpty()
+                        } else {
+                            index > 0 ||
+                                (prefix.lastOrNull()?.let {
+                                    !it.text.endsWith("(") && it.text != "f"
+                                } ?: false)
+                        },
                     ),
                     TimedWord(text, word.startMs, word.endMs),
                     lyricWordIndex = index,
@@ -1347,7 +1373,8 @@ internal class LyricVideoPainter(
      * horizontally after the caret, so the typing grows and the
      * caret stays in frame as the unwrapped statement runs off the
      * right edge. A new line cuts back to the wide shot at its own
-     * start: zoom out, pan home, push in again. Progress is read
+     * start: zoom out, pan home, push in again, drifting
+     * diagonally as it goes. Progress is read
      * off the lyric words' own stamps, never eased, so the camera
      * is at the caret in the same frame the character lands.
      */
@@ -1367,8 +1394,22 @@ internal class LyricVideoPainter(
                 .coerceIn(0f, 1f)
         }
         // A real push-in, not a nudge: the sung line ends about half
-        // again as large as it starts.
-        val scale = 1f + 0.48f * progress
+        // again as large as it starts. The push eases in and out and
+        // breathes a little on the way, the organic settle of a hand
+        // held shot rather than a ruler-straight ramp, all read off
+        // the line's own progress so preview and export agree frame
+        // for frame and the caret is never chased late.
+        val eased = progress * progress * (3f - 2f * progress)
+        val breath = kotlin.math.sin(progress * 6.2831855f) * 0.012f
+        val camera = options.codeCamera
+        val scale = when (camera) {
+            LyricCodeCamera.STILL -> 1f
+            LyricCodeCamera.HORIZONTAL -> 1f + 0.48f * progress
+            LyricCodeCamera.ZOOM_CARET -> 1f + 0.78f * eased
+            LyricCodeCamera.CINEMATIC -> 1f + 0.22f * eased
+            LyricCodeCamera.FLEXIBLE ->
+                1f + 0.48f * eased + breath * progress
+        }
         val activeCentreY = activeTop +
             (codeLyricRowIndex.getOrElse(active) { 0 } + 0.5f) *
             codeSize * LINE_HEIGHT
@@ -1400,11 +1441,45 @@ internal class LyricVideoPainter(
         // Pan only once the caret would leave the shot: early in the
         // line the frame rests at the statement's start, then the
         // camera follows with the caret held near three fifths of
-        // the width. Never pan right past the line's own start.
-        val panX = minOf(0f, width * 0.62f - caretX * scale)
+        // the width. Never pan right past the line's own start. A
+        // slow diagonal drift rides on the follow, sideways and
+        // vertical together and out of phase with each other, so
+        // the shot travels the way the reference camera does, in
+        // two directions at once, instead of sliding along one
+        // rail. The drift is bounded well inside a row's height,
+        // so the sung line and its neighbours never leave frame.
+        val driftPhase = progress * 4.2f + active * 1.7f
+        val driftX = when (camera) {
+            LyricCodeCamera.FLEXIBLE ->
+                kotlin.math.sin(driftPhase) * codeSize * 0.35f
+            LyricCodeCamera.CINEMATIC ->
+                kotlin.math.sin(progress * 2.1f + active * 1.7f) *
+                    codeSize * 0.55f
+            else -> 0f
+        }
+        val caretHold = if (camera == LyricCodeCamera.ZOOM_CARET) {
+            0.50f
+        } else {
+            0.62f
+        }
+        val panX = if (camera == LyricCodeCamera.STILL) {
+            0f
+        } else {
+            minOf(0f, width * caretHold - caretX * scale) + driftX
+        }
         // The sung line drifts gently up the frame as it is typed,
-        // the file scrolling under the camera.
-        val panY = -progress * codeSize * 0.55f
+        // the file scrolling under the camera, with the diagonal's
+        // vertical half breathing against the horizontal.
+        val panY = when (camera) {
+            LyricCodeCamera.STILL -> 0f
+            LyricCodeCamera.HORIZONTAL -> -progress * codeSize * 0.55f
+            LyricCodeCamera.ZOOM_CARET -> -eased * codeSize * 0.45f
+            LyricCodeCamera.CINEMATIC -> -eased * codeSize * 0.40f +
+                kotlin.math.cos(progress * 1.7f + active) *
+                codeSize * 0.45f
+            LyricCodeCamera.FLEXIBLE -> -eased * codeSize * 0.85f +
+                kotlin.math.cos(driftPhase * 0.8f) * codeSize * 0.30f
+        }
         codeCameraMatrix.reset()
         codeCameraMatrix.postScale(scale, scale, 0f, activeCentreY)
         codeCameraMatrix.postTranslate(panX, panY)

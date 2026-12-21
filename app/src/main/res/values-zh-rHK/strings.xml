@@ -2455,4 +2455,10 @@
     <string name="lyric_video_style_code">程式碼</string>
     <string name="lyric_video_code_tilt">程式碼畫面傾斜</string>
     <string name="lyric_video_code_depth">程式碼 3D</string>
+    <string name="lyric_video_code_camera">Code camera</string>
+    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_horizontal">Horizontal</string>
+    <string name="lyric_video_code_camera_still">Still full screen</string>
+    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
+    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
 </resources>
