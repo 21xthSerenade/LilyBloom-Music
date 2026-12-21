@@ -49,7 +49,7 @@ const translations = {
     'faq.6q':'Kenapa lirik melayang dan Dynamic Island butuh izin overlay?','faq.6a':'Android mewajibkan izin “tampil di atas aplikasi lain” sebelum LilyBloom bisa menggambar lirik atau island di atas aplikasi lain. Fitur dan izinnya bisa dimatikan kapan saja.',
     'faq.7q':'Ada fitur yang dikunci di balik pembayaran?','faq.7a':'Tidak. LilyBloom tidak punya feature gate. Build publik adalah build penuh.',
     'contact.eyebrow':'KONTAK & KREDIT','contact.title1':'Dibuat oleh manusia,','contact.title2':'diuji dengan hati-hati.','contact.developer':'DEVELOPER','contact.bio':'Developer Android dan peneliti keamanan. Maintainer open source.','contact.issues':'Laporkan bug atau minta fitur',
-    'thanks.eyebrow':'TERIMA KASIH KHUSUS','thanks.title':'Untuk keponakanku, tester-ku.','thanks.body':'Terima kasih sudah menguji LilyBloom di HP-mu, melaporkan bagian yang masih kasar, dan membawa ide yang membuat aplikasinya lebih baik.',
+    'thanks.eyebrow':'TERIMA KASIH KHUSUS','thanks.title':'Untuk tester kami.','thanks.body':'Terima kasih telah menguji LilyBloom di perangkat nyata, melaporkan kendala dengan teliti, dan memberikan ide yang membantu membentuk aplikasi ini.',
     'upstream.eyebrow':'KREDIT UPSTREAM','upstream.body':'LilyBloom Music adalah fork open source dalam garis BitChord dan Mornye, dibagikan dengan GPL-3.0 dan kredit upstream yang tetap terlihat.',
     'closing.body':'Unduh build publiknya, ikuti liriknya, dan jadikan lagu berikutnya milikmu.','footer.line':'Pemutar musik Android open source · GPL-3.0',
     'mock.track':'Taman Tengah Malam','mock.artist':'Sesi LilyBloom','mock.lyric1':'tinggallah di tempat bunga tenang tumbuh','mock.lyric2':'suaramu sedang pulang','mock.lyric3':'dalam setiap warna malam','mock.lyric4':'dan setiap kelopak mengenal namamu','mock.homeSub':'Selamat malam','mock.search':'Cari lagu, artis, album','mock.continue':'LANJUTKAN MENDENGARKAN','mock.island':'Sedang diputar','mock.translate':'Terjemahkan','mock.romanize':'Romanisasi','mock.photo':'Foto','mock.song':'Lagu','mock.card':'Kartu','mock.effect':'Efek','mock.library':'Library','mock.version':'Versi','mock.license':'Lisensi','mock.upstream':'Upstream','mock.build':'Build','mock.source':'Sumber','mock.open':'Buka'
@@ -83,7 +83,7 @@ const translations = {
     'faq.6q':'なぜフローティング歌詞とDynamic Islandにオーバーレイ権限が必要ですか？','faq.6a':'Androidでは、他のアプリの上に歌詞やIslandを描画する前に「他のアプリの上に表示」権限が必要です。機能と権限はいつでもオフにできます。',
     'faq.7q':'支払いでロックされる機能はありますか？','faq.7a':'ありません。LilyBloomに機能制限はありません。公開ビルドがフルビルドです。',
     'contact.eyebrow':'連絡先＆クレジット','contact.title1':'人が作り、','contact.title2':'丁寧にテスト。','contact.developer':'開発者','contact.bio':'Android開発者、セキュリティ研究者。オープンソースメンテナー。','contact.issues':'バグ報告・機能リクエスト',
-    'thanks.eyebrow':'特別な感謝','thanks.title':'甥へ、私のテスターへ。','thanks.body':'自分のスマホでLilyBloomをテストし、荒い部分を報告し、アプリを良くするアイデアを持ってきてくれてありがとう。',
+    'thanks.eyebrow':'特別な感謝','thanks.title':'テスターへ。','thanks.body':'実機でLilyBloomをテストし、問題を丁寧に報告し、アプリを形作るアイデアを届けてくださりありがとうございます。',
     'upstream.eyebrow':'アップストリームクレジット','upstream.body':'LilyBloom MusicはBitChordとMornyeの流れを受け継ぐオープンソースフォークで、GPL-3.0のもと、アップストリームのクレジットを明記して配布されます。',
     'closing.body':'公開ビルドをダウンロードし、歌詞を追い、次の曲をあなたのものに。','footer.line':'オープンソースAndroid音楽プレイヤー · GPL-3.0',
     'mock.track':'真夜中の庭','mock.artist':'LilyBloomセッション','mock.lyric1':'静かな花が育つ場所にいて','mock.lyric2':'あなたの音が帰ってくる','mock.lyric3':'夜のすべての色の中で','mock.lyric4':'すべての花びらがあなたの名前を知っている','mock.homeSub':'こんばんは','mock.search':'曲、アーティスト、アルバムを検索','mock.continue':'続きを聴く','mock.island':'再生中','mock.translate':'翻訳','mock.romanize':'ローマ字','mock.photo':'写真','mock.song':'曲','mock.card':'カード','mock.effect':'効果','mock.library':'ライブラリ','mock.version':'バージョン','mock.license':'ライセンス','mock.upstream':'アップストリーム','mock.build':'ビルド','mock.source':'配布元','mock.open':'開く'
@@ -177,10 +177,11 @@ function updateChrome() {
   const heroBottom = hero.getBoundingClientRect().bottom;
   const downloadRect = downloadSection.getBoundingClientRect();
   const footerRect = footer.getBoundingClientRect();
-  const blocked = (downloadRect.top < innerHeight * .72 && downloadRect.bottom > 0) || footerRect.top < innerHeight;
-  pillAllowed = innerWidth <= 680 && heroBottom < innerHeight * .35 && !blocked;
+  const blocked = downloadRect.top < innerHeight * .9 || footerRect.top < innerHeight;
+  pillAllowed = innerWidth <= 680 && heroBottom <= 0 && !blocked;
   mobilePill.classList.toggle('is-visible', pillAllowed);
   mobilePill.setAttribute('aria-hidden', String(!pillAllowed));
+  mobilePill.inert = !pillAllowed;
 }
 addEventListener('scroll', updateChrome, { passive: true });
 addEventListener('resize', updateChrome);
