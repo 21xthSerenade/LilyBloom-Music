@@ -1,11 +1,19 @@
 package com.lilybloom.music.ui.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.lyrics.LyricLine
@@ -190,6 +198,37 @@ interface PlayerHost {
      */
     @Composable
     fun rememberPlayerFrost(): PlayerFrost? = null
+
+    /**
+     * The app's base liquid-glass material for a floating player surface —
+     * the transport dock's bubbles and centre pill and the top-right action
+     * pill. Supplied by the platform because the material itself is the
+     * app's own (on the phone, `Modifier.lightweightLiquidGlass`, the same
+     * base the poster and lyric-video studios' pill bars wear, reading the
+     * Appearance liquid-glass switch): glass on, a translucent tint with a
+     * bright rim; off, [fallbackColor] flat. The player draws no glass of
+     * its own. Where the platform has no such material, the flat fallback
+     * with the base material's hairline edge.
+     */
+    @Composable
+    fun Modifier.liquidGlassSurface(
+        shape: CornerBasedShape,
+        fallbackColor: Color,
+        glassAlpha: Float,
+    ): Modifier {
+        val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        return clip(shape)
+            .background(fallbackColor, shape)
+            .border(
+                width = 0.5.dp,
+                color = if (light) {
+                    Color.Black.copy(alpha = 0.10f)
+                } else {
+                    Color.White.copy(alpha = 0.10f)
+                },
+                shape = shape,
+            )
+    }
 
     /**
      * Whether lines can be put on a share card here. False hides the pick mode

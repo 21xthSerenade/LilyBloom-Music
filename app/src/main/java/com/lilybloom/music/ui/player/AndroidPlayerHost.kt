@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.menuBackdropFrost
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.globalFontFamily
@@ -288,6 +290,21 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             onDismiss = onDismiss,
             isPlaying = isPlaying,
         )
+
+    // The player's floating surfaces wear the app's base liquid glass —
+    // the same Modifier.lightweightLiquidGlass the poster and lyric-video
+    // studios' pill bars wear, reading the Appearance switch through
+    // LocalLiquidGlassEnabled. No player-only material.
+    @Composable
+    override fun Modifier.liquidGlassSurface(
+        shape: CornerBasedShape,
+        fallbackColor: Color,
+        glassAlpha: Float,
+    ): Modifier = lightweightLiquidGlass(
+        shape = shape,
+        fallbackColor = fallbackColor,
+        glassAlpha = glassAlpha,
+    )
 
     // The ⋯ menu's own material: a still of the player, blurred under each
     // panel exactly as [menuBackdropFrost] blurs it under the menu. Below

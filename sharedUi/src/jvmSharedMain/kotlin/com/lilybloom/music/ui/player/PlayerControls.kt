@@ -101,7 +101,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shadow
@@ -774,94 +773,25 @@ private val DOCK_MODE_HIGHLIGHT_SIZE = 40.dp
 private val DOCK_PRESS_CIRCLE_DIAMETER = 52.dp
 
 /**
- * The player's liquid-glass material, shared by the split transport dock's
- * three surfaces and the top-right [PlayerActionPill] so all four read as
- * one material.
- *
- * This is the lightweight form the app's other glass wears
- * (`Modifier.lightweightLiquidGlass` in the Android app module, which this
- * shared player cannot import): while the Appearance liquid-glass switch is
- * on, a translucent theme tint (0xFFFAFAFA light / 0xFF121212 dark, firmer
- * than a settings card's because artwork plays unblurred beneath these
- * surfaces and the glyphs need their ground), a top sheen, a bright rim
- * catching the light along the top edge and settling to a hairline at the
- * foot, and a soft shadow lifting the surface off the artwork. Off — or
- * while dynamic blur is reduced, which promises flat surfaces everywhere —
- * a plain flat theme surface with a 0.5dp hairline edge and no rim, sheen
- * or shadow. No backdrop is sampled either way: these surfaces float over
- * the player's own blurred artwork, and the tint and rim already read as
- * glass over it without paying for a second live blur above a Canvas.
+ * The split dock's and the top-right pill's surface: the app's base
+ * liquid-glass material, supplied by the platform through
+ * [PlayerHost.liquidGlassSurface] — on the phone the same
+ * `Modifier.lightweightLiquidGlass` the poster and lyric-video studios'
+ * pill bars wear, with the poster shuffle circle's own parameters.
+ * Appearance liquid glass on: a translucent tint the artwork shows
+ * through, edged with the base material's bright rim. Off, or while
+ * dynamic blur is reduced: the flat surfaceVariant fill, clean. The
+ * player keeps no glass material of its own.
  */
 @Composable
-private fun Modifier.playerLiquidGlass(glass: Boolean, light: Boolean): Modifier {
-    // Animated so flipping the Appearance switch while the player is open
-    // settles the material instead of snapping it.
-    val fill by animateColorAsState(
-        targetValue = if (glass) {
-            if (light) Color(0xFFFAFAFA).copy(alpha = 0.72f) else Color(0xFF121212).copy(alpha = 0.58f)
-        } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        },
-        label = "playerGlassFill",
-    )
-    return this
-        .then(
-            if (glass) {
-                Modifier.shadow(elevation = 8.dp, shape = CircleShape, clip = false)
-            } else {
-                Modifier
-            },
+private fun Modifier.playerGlassSurface(): Modifier =
+    with(PlayerPlatform.host) {
+        liquidGlassSurface(
+            shape = CircleShape,
+            fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+            glassAlpha = 0.50f,
         )
-        .clip(CircleShape)
-        .background(fill, CircleShape)
-        .then(
-            if (glass) {
-                // The sheen: light pooling along the top of the glass,
-                // gone by the middle, over the translucent tint.
-                Modifier.background(
-                    brush = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = if (light) 0.35f else 0.16f),
-                        0.55f to Color.Transparent,
-                    ),
-                    shape = CircleShape,
-                )
-            } else {
-                Modifier
-            },
-        )
-        .then(
-            if (glass) {
-                // The glass rim: brighter along the top where the light
-                // would catch it, settling to the hairline at the foot.
-                Modifier.border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        0f to if (light) {
-                            Color.White.copy(alpha = 0.65f)
-                        } else {
-                            Color.White.copy(alpha = 0.42f)
-                        },
-                        1f to if (light) {
-                            Color.Black.copy(alpha = 0.08f)
-                        } else {
-                            Color.White.copy(alpha = 0.14f)
-                        },
-                    ),
-                    shape = CircleShape,
-                )
-            } else {
-                Modifier.border(
-                    width = 0.5.dp,
-                    color = if (light) {
-                        Color.Black.copy(alpha = 0.10f)
-                    } else {
-                        Color.White.copy(alpha = 0.10f)
-                    },
-                    shape = CircleShape,
-                )
-            },
-        )
-}
+    }
 
 /** The gap between the split dock's shuffle bubble, centre pill and repeat bubble. */
 private val DOCK_SPLIT_GAP = 10.dp
@@ -876,9 +806,9 @@ private val DOCK_SPLIT_GAP = 10.dp
  * the old single capsule's height and width, so the sleeve, the vinyl and
  * the three-line lyrics preview above it keep their places.
  *
- * All three surfaces wear [playerLiquidGlass]: real liquid glass while the
- * Appearance switch is on, flat with a hairline while it is off. Light and
- * dark follow the theme the way the app's other glass does: a light
+ * All three surfaces wear [playerGlassSurface]: the app's base liquid
+ * glass while the Appearance switch is on, flat while it is off. Light
+ * and dark follow the theme the way the app's other glass does: a light
  * surface with black glyphs, a dark one with white.
  */
 @Composable
@@ -938,7 +868,7 @@ internal fun TransportDock(
         Box(
             modifier = Modifier
                 .size(DOCK_HEIGHT)
-                .playerLiquidGlass(glass, light),
+                .playerGlassSurface(),
             contentAlignment = Alignment.Center,
         ) {
             DockModeGlyph(
@@ -965,7 +895,7 @@ internal fun TransportDock(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .playerLiquidGlass(glass, light)
+                .playerGlassSurface()
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -986,35 +916,18 @@ internal fun TransportDock(
                 )
             }
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                // The play disc: brighter glass inside the glass pill, a
-                // plain tonal lift inside the flat one. The glyph and its
+                // The play disc: a plain tonal lift inside the pill,
+                // glass or flat. The glyph and its
                 // press circle ride on it; the disc itself takes no taps.
                 Box(
                     modifier = Modifier
                         .size(DOCK_PLAY_DISC_SIZE)
                         .clip(CircleShape)
                         .background(playDiscFill, CircleShape)
-                        .then(
-                            if (glass) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    brush = Brush.verticalGradient(
-                                        0f to Color.White.copy(alpha = if (light) 0.80f else 0.55f),
-                                        1f to if (light) {
-                                            Color.Black.copy(alpha = 0.08f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.18f)
-                                        },
-                                    ),
-                                    shape = CircleShape,
-                                )
-                            } else {
-                                Modifier.border(
-                                    width = 0.5.dp,
-                                    color = ink.copy(alpha = 0.12f),
-                                    shape = CircleShape,
-                                )
-                            },
+                        .border(
+                            width = 0.5.dp,
+                            color = ink.copy(alpha = 0.12f),
+                            shape = CircleShape,
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1062,7 +975,7 @@ internal fun TransportDock(
         Box(
             modifier = Modifier
                 .size(DOCK_HEIGHT)
-                .playerLiquidGlass(glass, light),
+                .playerGlassSurface(),
             contentAlignment = Alignment.Center,
         ) {
             DockModeGlyph(
@@ -1643,36 +1556,29 @@ private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
  * and the ⋯ menu — as one capsule on the "Playing from" caption's line,
  * where the two used to sit as separate discs.
  *
- * Its material is [playerLiquidGlass], the split transport dock's own:
- * on, a translucent theme tint with sheen, bright rim and shadow; off —
- * or while dynamic blur is reduced, which promises flat surfaces
- * everywhere — the plain theme surface with a hairline edge and no shadow. No backdrop is
- * sampled either way: the pill floats over the player's own artwork, and
- * the tint and rim already read as glass over it without paying for a
- * second live blur above a playing Canvas.
- *
- * Light and dark follow the theme the way the app's other glass does: a
- * light surface with black glyphs, a dark one with white. The glyph ink is
- * handed to [content] so the buttons inside never have to guess which
- * surface they are standing on. The buttons keep their own hit targets;
- * the pill only lends them its ground, with a small inset so the capsule
- * breathes around them instead of hugging their edges.
+ * Its material is [playerGlassSurface], the split transport dock's own:
+ * the app's base liquid glass while the Appearance switch is on — a
+ * translucent tint with the base rim — and the flat surfaceVariant fill
+ * while it is off or dynamic blur is reduced. Light and dark follow the
+ * theme the way the app's other glass does: a light surface with black
+ * glyphs, a dark one with white. The glyph ink is handed to [content]
+ * so the buttons inside never have to guess which surface they are
+ * standing on. The buttons keep their own hit targets; the pill only
+ * lends them its ground, with a small inset so the capsule breathes
+ * around them instead of hugging their edges.
  */
 @Composable
 internal fun PlayerActionPill(
     modifier: Modifier = Modifier,
     content: @Composable (contentColor: Color) -> Unit,
 ) {
-    val liquidGlass by PlayerSettings.liquidGlass.collectAsStateWithLifecycle()
-    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val glass = liquidGlass && !reduceDynamicBlur
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     Box(
         modifier = modifier
             // The dock's own material, so the pill and the split dock read
-            // as one glass while the switch is on, and both go flat with a
-            // hairline — no shadow, no rim — while it is off.
-            .playerLiquidGlass(glass, light)
+            // as one glass while the switch is on, and both go flat while
+            // it is off.
+            .playerGlassSurface()
             .padding(horizontal = 4.dp, vertical = 3.dp),
     ) {
         content(if (light) Color.Black else Color.White)
