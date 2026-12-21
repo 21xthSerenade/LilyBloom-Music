@@ -1,0 +1,34 @@
+{
+  "name": "lilybloom-landing",
+  "version": "0.1.0",
+  "description": "Private staging repository for the LilyBloom Music landing page.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/21xthSerenade/LilyBloom-Landing.git"
+  },
+  "license": "GPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/21xthSerenade/LilyBloom-Landing/issues"
+  },
+  "homepage": "https://github.com/21xthSerenade/LilyBloom-Landing#readme",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/noto-sans-jp": "^5.3.2",
+    "@fontsource/shippori-mincho": "^5.3.1",
+    "gsap": "^3.15.1",
+    "lenis": "^1.3.32",
+    "motion": "^15.0.3"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}
