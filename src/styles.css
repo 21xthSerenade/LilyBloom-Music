@@ -520,3 +520,9 @@ html[data-theme="dark"] .screenshot-dark{display:block}
 .phone-hero .phone-frame,.phone-showcase .phone-frame,.phone-medium .phone-frame{border-radius:46px;padding:10px}
 .phone-hero .phone-screen,.phone-showcase .phone-screen,.phone-medium .phone-screen{border-radius:37px}
 .phone-frame::after{height:64px;top:22%}
+
+.social-label{display:inline-flex;align-items:center;gap:.5rem}
+.social-icon{width:18px;height:18px;flex:0 0 auto}
+.social-icon-lg{width:22px;height:22px}
+.social-pills a{display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
+.social-pills a span{overflow:hidden;text-overflow:ellipsis}
