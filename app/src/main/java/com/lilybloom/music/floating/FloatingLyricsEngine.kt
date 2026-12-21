@@ -290,6 +290,19 @@ internal class FloatingLyricsEngine(appContext: Context) {
         refresh()
     }
     private var lyricLineAnimator: ValueAnimator? = null
+    // The next word onset under a motion style, armed on its own
+    // timestamp the way the line boundary is. The karaoke poll
+    // alone quantises an onset to its fifty-millisecond interval,
+    // so the staging landed up to a poll after the word however
+    // exact the lyric clock was; this timer paints the onset pose
+    // when the word lands and the poll carries the release from
+    // there. One timer, re-armed per word, never a frame clock.
+    private var motionOnsetKey: String? = null
+    private var motionOnsetUptimeMs = 0L
+    private val motionWordOnset = Runnable {
+        motionOnsetKey = null
+        refresh()
+    }
     // The lyric clock, ambient's shape: one anchored sample
     // extrapolated by the wall clock, the way the lock screen's
     // snapshot positionAt runs, instead of a fresh playhead
