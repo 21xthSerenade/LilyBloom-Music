@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">Söylenen satırın, sözlerin gösterildiği her yerde nasıl hareket ettiği.</string>
     <string name="lyric_motion_done">Bitti</string>
     <string name="lyric_motion_preview_text">Sesin çiçek açıyor</string>
-    <string name="lyric_motion_karaoke_sweep">Karaoke taraması</string>
+    <string name="lyric_motion_karaoke_sweep">Varsayılan · Karaoke taraması</string>
     <string name="lyric_motion_word_rise">Yükselen kelimeler</string>
     <string name="lyric_motion_wave">Dalga</string>
     <string name="lyric_motion_zoom">Yakınlaştırma</string>

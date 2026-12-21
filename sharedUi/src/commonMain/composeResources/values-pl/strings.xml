@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">Jak porusza się śpiewana linijka, wszędzie tam, gdzie wyświetlany jest tekst.</string>
     <string name="lyric_motion_done">Gotowe</string>
     <string name="lyric_motion_preview_text">Twój dźwięk w rozkwicie</string>
-    <string name="lyric_motion_karaoke_sweep">Przesunięcie karaoke</string>
+    <string name="lyric_motion_karaoke_sweep">Domyślna · Przesunięcie karaoke</string>
     <string name="lyric_motion_word_rise">Wznoszące się słowa</string>
     <string name="lyric_motion_wave">Fala</string>
     <string name="lyric_motion_zoom">Powiększenie</string>

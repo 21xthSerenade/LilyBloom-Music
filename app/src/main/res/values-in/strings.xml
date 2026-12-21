@@ -2434,7 +2434,7 @@
     <string name="lyric_motion_style_subtitle">Cara baris yang dinyanyikan bergerak, di semua tempat lirik ditampilkan.</string>
     <string name="lyric_motion_done">Selesai</string>
     <string name="lyric_motion_preview_text">Suaramu merekah</string>
-    <string name="lyric_motion_karaoke_sweep">Sapuan karaoke</string>
+    <string name="lyric_motion_karaoke_sweep">Default · Sapuan karaoke</string>
     <string name="lyric_motion_word_rise">Kata naik</string>
     <string name="lyric_motion_wave">Gelombang</string>
     <string name="lyric_motion_zoom">Zoom</string>

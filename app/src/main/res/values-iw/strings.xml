@@ -2473,7 +2473,7 @@
     <string name="lyric_motion_style_subtitle">אופן תנועת השורה המושרת, בכל מקום שבו מוצגות מילים.</string>
     <string name="lyric_motion_done">סיום</string>
     <string name="lyric_motion_preview_text">הצליל שלך פורח</string>
-    <string name="lyric_motion_karaoke_sweep">סחיפת קריוקי</string>
+    <string name="lyric_motion_karaoke_sweep">ברירת מחדל · סחיפת קריוקי</string>
     <string name="lyric_motion_word_rise">מילים עולות</string>
     <string name="lyric_motion_wave">גל</string>
     <string name="lyric_motion_zoom">זום</string>

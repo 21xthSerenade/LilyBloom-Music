@@ -2341,7 +2341,7 @@
     <string name="lyric_motion_style_subtitle">How the sung line moves, everywhere lyrics are shown.</string>
     <string name="lyric_motion_done">Done</string>
     <string name="lyric_motion_preview_text">Your sound in bloom</string>
-    <string name="lyric_motion_karaoke_sweep">Karaoke sweep</string>
+    <string name="lyric_motion_karaoke_sweep">Default · Karaoke sweep</string>
     <string name="lyric_motion_word_rise">Rising words</string>
     <string name="lyric_motion_wave">Wave</string>
     <string name="lyric_motion_zoom">Zoom</string>

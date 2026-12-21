@@ -2507,7 +2507,7 @@
     <string name="lyric_motion_style_subtitle">Как движется исполняемая строка везде, где отображается текст.</string>
     <string name="lyric_motion_done">Готово</string>
     <string name="lyric_motion_preview_text">Ваш звук в цвету</string>
-    <string name="lyric_motion_karaoke_sweep">Караоке-сдвиг</string>
+    <string name="lyric_motion_karaoke_sweep">По умолчанию · Караоке-сдвиг</string>
     <string name="lyric_motion_word_rise">Поднимающиеся слова</string>
     <string name="lyric_motion_wave">Волна</string>
     <string name="lyric_motion_zoom">Масштаб</string>

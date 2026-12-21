@@ -2440,7 +2440,7 @@
     <string name="lyric_motion_style_subtitle">Cómo se mueve la línea cantada, en todos los lugares donde se muestra la letra.</string>
     <string name="lyric_motion_done">Listo</string>
     <string name="lyric_motion_preview_text">Tu sonido en flor</string>
-    <string name="lyric_motion_karaoke_sweep">Barrido de karaoke</string>
+    <string name="lyric_motion_karaoke_sweep">Predeterminada · Barrido de karaoke</string>
     <string name="lyric_motion_word_rise">Palabras ascendentes</string>
     <string name="lyric_motion_wave">Onda</string>
     <string name="lyric_motion_zoom">Zoom</string>

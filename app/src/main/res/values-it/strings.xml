@@ -2407,7 +2407,7 @@
     <string name="lyric_motion_style_subtitle">Come si muove la riga cantata, ovunque il testo venga mostrato.</string>
     <string name="lyric_motion_done">Fine</string>
     <string name="lyric_motion_preview_text">Il tuo suono in fiore</string>
-    <string name="lyric_motion_karaoke_sweep">Scorrimento karaoke</string>
+    <string name="lyric_motion_karaoke_sweep">Predefinito · Scorrimento karaoke</string>
     <string name="lyric_motion_word_rise">Parole che salgono</string>
     <string name="lyric_motion_wave">Onda</string>
     <string name="lyric_motion_zoom">Zoom</string>

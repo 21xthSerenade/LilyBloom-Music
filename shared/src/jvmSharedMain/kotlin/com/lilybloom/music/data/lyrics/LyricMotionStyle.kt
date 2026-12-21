@@ -154,12 +154,12 @@ fun lyricMotionWordColor(index: Int): Int =
  * style read as late however exact the clock underneath it was. The
  * fix is in the envelope's shape, not in the timing: nothing here
  * moves a word earlier or touches the sweep, the effect simply lands
- * with the word. A floor at the onset, a fast attack to the peak
- * within the first fraction of the word, then a release across the
- * rest of it, so the peak sits near the onset where the ear puts the
- * word and the tail still ends with it.
+ * with the word. Full strength in the onset frame itself, the same
+ * frame the sweep lights the word, then a release across the rest
+ * of it: a partial floor with an attack after it still read as the
+ * effect arriving behind the singing, however exact the clock was.
  */
-private const val ONSET_FLOOR = 0.55f
+private const val ONSET_FLOOR = 1f
 
 /** The attack's length: quick in absolute terms, quicker on a short word. */
 private fun attackMs(spanMs: Float, capMs: Float): Float =
@@ -574,6 +574,25 @@ fun lyricMotionParticles(
         )
     }
 }
+
+
+/**
+ * Where a line the provider only stamped as a whole is taken to end,
+ * for sharing its span out into synthetic words. One estimate for
+ * every surface: the player and the floating popup used to guess
+ * differently, the popup spreading the same line over up to eight
+ * seconds where the player used six, so its word onsets trailed the
+ * singing and the two surfaces disagreed about the same line. A
+ * stated end always wins; the guess scales with length at a sung
+ * pace, capped well inside a line's slot, so the last synthetic
+ * onset lands while the line is still being sung rather than after
+ * it. The sweep without a style lights the whole line at its stamp;
+ * this keeps a styled line's staging as close to that moment as
+ * invented word timings can.
+ */
+fun syntheticLyricLineEndMs(text: String, startMs: Long, knownEndMs: Long?): Long =
+    knownEndMs?.takeIf { it > startMs }
+        ?: (startMs + (text.length * 160L).coerceIn(1_200L, 4_500L))
 
 /**
  * Word timings for a line the provider only stamped as a whole: the span

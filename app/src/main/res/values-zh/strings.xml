@@ -2434,7 +2434,7 @@
     <string name="lyric_motion_style_subtitle">正在演唱的歌词行如何移动，适用于所有显示歌词的位置。</string>
     <string name="lyric_motion_done">完成</string>
     <string name="lyric_motion_preview_text">你的声音绽放</string>
-    <string name="lyric_motion_karaoke_sweep">卡拉OK扫光</string>
+    <string name="lyric_motion_karaoke_sweep">默认 · 卡拉OK扫光</string>
     <string name="lyric_motion_word_rise">词语上升</string>
     <string name="lyric_motion_wave">波浪</string>
     <string name="lyric_motion_zoom">缩放</string>

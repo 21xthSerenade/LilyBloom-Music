@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">La façon dont la ligne chantée bouge, partout où les paroles s’affichent.</string>
     <string name="lyric_motion_done">Terminé</string>
     <string name="lyric_motion_preview_text">Votre son en fleurs</string>
-    <string name="lyric_motion_karaoke_sweep">Balayage karaoké</string>
+    <string name="lyric_motion_karaoke_sweep">Par défaut · Balayage karaoké</string>
     <string name="lyric_motion_word_rise">Mots qui montent</string>
     <string name="lyric_motion_wave">Vague</string>
     <string name="lyric_motion_zoom">Zoom</string>

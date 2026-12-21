@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">歌われている行の動き方。歌詞が表示されるすべての場所に適用されます。</string>
     <string name="lyric_motion_done">完了</string>
     <string name="lyric_motion_preview_text">あなたの音が咲く</string>
-    <string name="lyric_motion_karaoke_sweep">カラオケスイープ</string>
+    <string name="lyric_motion_karaoke_sweep">デフォルト · カラオケスイープ</string>
     <string name="lyric_motion_word_rise">言葉の上昇</string>
     <string name="lyric_motion_wave">ウェーブ</string>
     <string name="lyric_motion_zoom">ズーム</string>

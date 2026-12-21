@@ -120,19 +120,21 @@ class LyricMotionStyleTest {
         fun zoomAt(positionMs: Float) = sampleLyricMotion(
             LyricMotionStyle.Zoom, 0, 1_000L, 2_000L, 1_000L, 2_000L, positionMs,
         ).scaleX
-        // Peak inside the attack, already releasing by mid-word.
-        assertTrue(zoomAt(1_090f) > zoomAt(1_000f))
-        assertTrue(zoomAt(1_090f) > zoomAt(1_500f))
+        // Full strength in the onset frame itself, the frame the
+        // sweep lights the word, already releasing after it: an
+        // attack after the onset read as the effect arriving late.
+        assertTrue(zoomAt(1_000f) >= zoomAt(1_090f))
+        assertTrue(zoomAt(1_000f) > zoomAt(1_500f))
         fun bounceAt(positionMs: Float) = abs(
             sampleLyricMotion(
                 LyricMotionStyle.Bounce, 0, 1_000L, 2_000L, 1_000L, 2_000L, positionMs,
             ).dyEm,
         )
         assertTrue(bounceAt(1_090f) > bounceAt(1_500f))
-        // The blur has cleared inside its attack, while the word is
-        // still being sung, and the flip has landed upright.
+        // The blur clears in the onset frame itself, and the flip
+        // has landed upright well inside the word.
         val sharp = sampleLyricMotion(
-            LyricMotionStyle.Blur, 0, 1_000L, 2_000L, 1_000L, 2_000L, 1_100f,
+            LyricMotionStyle.Blur, 0, 1_000L, 2_000L, 1_000L, 2_000L, 1_000f,
         )
         assertTrue(sharp.blurEm < 0.001f && sharp.alpha > 0.999f)
         val landed = sampleLyricMotion(

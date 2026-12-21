@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">正在演唱的歌詞行如何移動，適用於所有顯示歌詞的位置。</string>
     <string name="lyric_motion_done">完成</string>
     <string name="lyric_motion_preview_text">你的聲音綻放</string>
-    <string name="lyric_motion_karaoke_sweep">卡拉OK掃光</string>
+    <string name="lyric_motion_karaoke_sweep">預設 · 卡拉OK掃光</string>
     <string name="lyric_motion_word_rise">詞語上升</string>
     <string name="lyric_motion_wave">波浪</string>
     <string name="lyric_motion_zoom">縮放</string>

@@ -148,6 +148,7 @@ import com.lilybloom.music.data.lyrics.rustTokenColor
 import com.lilybloom.music.data.lyrics.rustTokens
 import com.lilybloom.music.data.lyrics.sampleLyricMotion
 import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
+import com.lilybloom.music.data.lyrics.syntheticLyricLineEndMs
 import com.lilybloom.music.data.lyrics.syntheticLyricWords
 import com.lilybloom.music.data.lyrics.translationLanguageName
 import com.lilybloom.music.ui.haptics.Haptic
@@ -1035,10 +1036,10 @@ internal fun SweptLyricLine(
             // seconds: a short line shared over four seconds put
             // every word after the first behind the singing, which
             // read as the staging lagging the song.
-            val end = line.sungUntilMs?.takeIf { it > line.timeMs }
-                ?: line.endMs.takeIf { it > line.timeMs }
-                ?: (line.timeMs +
-                    (line.text.length * 220L).coerceIn(1_800L, 6_000L))
+            val end = syntheticLyricLineEndMs(
+                line.text, line.timeMs,
+                line.sungUntilMs ?: line.endMs.takeIf { it > line.timeMs },
+            )
             line.copy(words = syntheticLyricWords(line.text, line.timeMs, end))
         }
     }

@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">Hur den sjungna raden rör sig, överallt där låttext visas.</string>
     <string name="lyric_motion_done">Klar</string>
     <string name="lyric_motion_preview_text">Ditt ljud i blom</string>
-    <string name="lyric_motion_karaoke_sweep">Karaokesvep</string>
+    <string name="lyric_motion_karaoke_sweep">Standard · Karaokesvep</string>
     <string name="lyric_motion_word_rise">Stigande ord</string>
     <string name="lyric_motion_wave">Våg</string>
     <string name="lyric_motion_zoom">Zoom</string>

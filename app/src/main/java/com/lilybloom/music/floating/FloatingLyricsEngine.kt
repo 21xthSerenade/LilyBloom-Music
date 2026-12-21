@@ -70,6 +70,7 @@ import com.lilybloom.music.data.lyrics.rustTokenColor
 import com.lilybloom.music.data.lyrics.rustTokens
 import com.lilybloom.music.data.lyrics.sampleLyricMotion
 import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
+import com.lilybloom.music.data.lyrics.syntheticLyricLineEndMs
 import com.lilybloom.music.data.lyrics.syntheticLyricWords
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -4100,8 +4101,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 ?: (sung.timeMs + 4_000L)
             val end = statedEnd ?: minOf(
                 inferredEnd,
-                sung.timeMs +
-                    (sung.text.length * 300L).coerceIn(2_000L, 8_000L),
+                syntheticLyricLineEndMs(sung.text, sung.timeMs, null),
             )
             sung.copy(words = syntheticLyricWords(sung.text, sung.timeMs, end))
         } else {

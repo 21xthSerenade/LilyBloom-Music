@@ -336,7 +336,7 @@
     <string name="lyric_motion_style_subtitle">ลักษณะการเคลื่อนไหวของบรรทัดที่กำลังร้อง ในทุกที่ที่แสดงเนื้อเพลง</string>
     <string name="lyric_motion_done">เสร็จสิ้น</string>
     <string name="lyric_motion_preview_text">เสียงของคุณเบ่งบาน</string>
-    <string name="lyric_motion_karaoke_sweep">คาราโอเกะกวาด</string>
+    <string name="lyric_motion_karaoke_sweep">ค่าเริ่มต้น · คาราโอเกะกวาด</string>
     <string name="lyric_motion_word_rise">คำลอยขึ้น</string>
     <string name="lyric_motion_wave">คลื่น</string>
     <string name="lyric_motion_zoom">ซูม</string>

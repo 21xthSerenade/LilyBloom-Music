@@ -2463,7 +2463,7 @@
     <string name="lyric_motion_style_subtitle">गाई जाने वाली पंक्ति कैसे चलती है, जहाँ भी गीत दिखाए जाते हैं।</string>
     <string name="lyric_motion_done">हो गया</string>
     <string name="lyric_motion_preview_text">आपकी ध्वनि खिली हुई</string>
-    <string name="lyric_motion_karaoke_sweep">कराओके स्वीप</string>
+    <string name="lyric_motion_karaoke_sweep">डिफ़ॉल्ट · कराओके स्वीप</string>
     <string name="lyric_motion_word_rise">उठते शब्द</string>
     <string name="lyric_motion_wave">लहर</string>
     <string name="lyric_motion_zoom">ज़ूम</string>

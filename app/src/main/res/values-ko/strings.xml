@@ -2310,7 +2310,7 @@
     <string name="lyric_motion_style_subtitle">노래하는 줄이 움직이는 방식이며, 가사가 표시되는 모든 곳에 적용됩니다.</string>
     <string name="lyric_motion_done">완료</string>
     <string name="lyric_motion_preview_text">피어나는 당신의 소리</string>
-    <string name="lyric_motion_karaoke_sweep">노래방 스윕</string>
+    <string name="lyric_motion_karaoke_sweep">기본 · 노래방 스윕</string>
     <string name="lyric_motion_word_rise">떠오르는 단어</string>
     <string name="lyric_motion_wave">웨이브</string>
     <string name="lyric_motion_zoom">줌</string>

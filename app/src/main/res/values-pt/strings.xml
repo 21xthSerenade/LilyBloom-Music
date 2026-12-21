@@ -2473,7 +2473,7 @@
     <string name="lyric_motion_style_subtitle">Como a linha cantada se move, em todos os lugares onde a letra é exibida.</string>
     <string name="lyric_motion_done">Concluído</string>
     <string name="lyric_motion_preview_text">O seu som em flor</string>
-    <string name="lyric_motion_karaoke_sweep">Varredura de karaokê</string>
+    <string name="lyric_motion_karaoke_sweep">Padrão · Varredura de karaokê</string>
     <string name="lyric_motion_word_rise">Palavras que sobem</string>
     <string name="lyric_motion_wave">Onda</string>
     <string name="lyric_motion_zoom">Zoom</string>

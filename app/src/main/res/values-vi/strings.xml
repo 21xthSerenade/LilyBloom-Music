@@ -2374,7 +2374,7 @@
     <string name="lyric_motion_style_subtitle">Cách dòng đang hát chuyển động, ở mọi nơi lời bài hát được hiển thị.</string>
     <string name="lyric_motion_done">Xong</string>
     <string name="lyric_motion_preview_text">Âm thanh của bạn nở rộ</string>
-    <string name="lyric_motion_karaoke_sweep">Quét karaoke</string>
+    <string name="lyric_motion_karaoke_sweep">Mặc định · Quét karaoke</string>
     <string name="lyric_motion_word_rise">Từ bay lên</string>
     <string name="lyric_motion_wave">Sóng</string>
     <string name="lyric_motion_zoom">Thu phóng</string>

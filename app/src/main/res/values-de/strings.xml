@@ -2463,7 +2463,7 @@
     <string name="lyric_motion_style_subtitle">Wie sich die gesungene Zeile bewegt, überall, wo Liedtexte erscheinen.</string>
     <string name="lyric_motion_done">Fertig</string>
     <string name="lyric_motion_preview_text">Dein Klang in Blüte</string>
-    <string name="lyric_motion_karaoke_sweep">Karaoke-Wisch</string>
+    <string name="lyric_motion_karaoke_sweep">Standard · Karaoke-Wisch</string>
     <string name="lyric_motion_word_rise">Aufsteigende Wörter</string>
     <string name="lyric_motion_wave">Welle</string>
     <string name="lyric_motion_zoom">Zoom</string>
