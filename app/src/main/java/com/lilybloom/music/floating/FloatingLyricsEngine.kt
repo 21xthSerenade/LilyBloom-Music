@@ -1837,7 +1837,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         resizeHandle?.apply {
             dotColor = ColorUtils.setAlphaComponent(palette.onBackground, 150)
             activeDotColor = palette.onBackground
-            glass = AppSettings.liquidGlass.value
+            glassDisc = AppSettings.liquidGlass.value
             invalidate()
         }
         updateLyricButtons()
@@ -2372,7 +2372,7 @@ private class FloatingResizeHandleView(context: Context) : View(context) {
 
     var dotColor: Int = Color.WHITE
     var activeDotColor: Int = Color.WHITE
-    var glass: Boolean = false
+    var glassDisc: Boolean = false
 
     var dragging: Boolean = false
         set(value) {
@@ -2387,7 +2387,7 @@ private class FloatingResizeHandleView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val density = resources.displayMetrics.density
-        if (glass || dragging) {
+        if (glassDisc || dragging) {
             val radius = minOf(width, height) / 2f - 2f * density
             paint.style = Paint.Style.FILL
             paint.color = ColorUtils.setAlphaComponent(
