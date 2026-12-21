@@ -227,6 +227,8 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .phone-card .phone-screen{aspect-ratio:9/19.2}
 .feature-large .phone-card{width:min(300px,76vw);margin-bottom:-190px}
 .phone-landscape-card{width:min(330px,82vw)}
+.audio-phones{display:flex;justify-content:center;gap:1rem;margin-top:auto}
+.audio-phones .phone-card{width:min(250px,42vw);margin-inline:0}
 
 /* Showcase */
 .showcase{background:var(--bg-soft);border-block:1px solid var(--border);overflow:hidden;padding-block:clamp(72px,8vw,104px)}
