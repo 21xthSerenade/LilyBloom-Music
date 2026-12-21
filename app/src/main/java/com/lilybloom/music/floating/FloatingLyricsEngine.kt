@@ -75,6 +75,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -235,6 +236,21 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lyricScrollOffsetLines = 0f
     private var lyricScrollAnimator: ValueAnimator? = null
     private val lyricScrollReturn = Runnable { animateLyricScrollHome() }
+    // The line change itself: the last sung line painted, by ask
+    // and index, so a natural step to the next line can roll the
+    // window up into place while a seek, a track change, a fresh
+    // lookup or a browsed window never does. The boundary timer
+    // wakes the refresh at the next line's own timestamp instead
+    // of leaving the change to whenever the karaoke poll next
+    // lands, which read as the words arriving a beat late.
+    private var lyricLineAnimator: ValueAnimator? = null
+    private var lastSungAskKey: String? = null
+    private var lastSungIndex = -1
+    private var lyricBoundaryKey: String? = null
+    private val lyricBoundary = Runnable {
+        lyricBoundaryKey = null
+        refresh()
+    }
 
     // Lyrics are kept by the whole ask, never by track alone: the
     // track and the settings that chose its answer, exactly the
@@ -332,6 +348,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
     fun destroy() {
         destroyed = true
         handler.removeCallbacks(poll)
+        handler.removeCallbacks(lyricBoundary)
+        cancelLyricLineTransition()
         popupTransition++
         cancelPopupAnimator()
         resetLyricScroll()
@@ -1057,6 +1075,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     handler.removeCallbacks(lyricScrollReturn)
+                    cancelLyricLineTransition()
                     lyricScrollAnimator?.cancel()
                     lyricScrollAnimator = null
                     downY = event.rawY
@@ -1885,6 +1904,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         popupResizing = false
         resizeHandle?.dragging = false
         cancelPopupAnimator()
+        cancelLyricLineTransition()
         // No transform or panel reset around the removal, for the
         // same reason as the fold's end: the next open resets
         // everything before the window is added again. Immediate,
@@ -3246,6 +3266,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
             ?.filter { it.value.text.isNotBlank() }
             .orEmpty()
         if (lines.isEmpty() || lines.none { it.value.timeMs > 0L }) {
+            cancelLyricBoundary()
+            lastSungAskKey = null
+            lastSungIndex = -1
             val snapshotLine = MediaWidgetSnapshot.load(context)
                 .takeIf { it.mediaId == id }
                 ?.lyricLine
@@ -3288,6 +3311,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         var current = lines.indexOfLast { it.value.timeMs <= sungAtMs }
         if (current < 0) current = 0
         val sung = lines[current].value
+        scheduleLyricBoundary(askKey, lines, current, sungAtMs)
         val subLines = when (lyricMode) {
             AmbientLyricMode.ORIGINAL -> null
             AmbientLyricMode.ROMANIZED ->
@@ -3370,6 +3394,127 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 lines.getOrNull(centre + 1 + index)?.value?.text.orEmpty(),
             )
         }
+        // A natural step to the next line rolls the window up
+        // into its resting rows; anything else (a seek, a track
+        // change, a fresh lookup, browsing by hand) lands plain,
+        // exactly where it should be, with no motion invented
+        // for a jump the listener made. The new line is already
+        // painted above, at its own timestamp: the roll starts
+        // from that frame, it never holds the words back.
+        val naturalStep = playing && !scrubbing && popupOpen &&
+            centre == current && lyricScrollOffsetLines == 0f &&
+            sungAtMs >= sung.timeMs &&
+            lastSungAskKey == askKey && current == lastSungIndex + 1
+        lastSungAskKey = askKey
+        lastSungIndex = if (sungAtMs < lines.first().value.timeMs) {
+            -1
+        } else {
+            current
+        }
+        if (naturalStep) animateLyricLineChange()
+    }
+
+    /**
+     * Wakes the refresh at the next line's own timestamp. The
+     * karaoke poll alone quantises every line change to its
+     * interval plus however long the last refresh took, so the
+     * words landed up to a poll late against the player, whose
+     * frame clock changes them on the timestamp. The poll stays
+     * as the fallback for seeks, pauses and speed changes; this
+     * timer only ever asks for the same refresh sooner, at the
+     * exact boundary, never before it.
+     */
+    private fun scheduleLyricBoundary(
+        askKey: String?,
+        lines: List<IndexedValue<LyricLine>>,
+        current: Int,
+        sungAtMs: Long,
+    ) {
+        val nextIndex = if (sungAtMs < lines.first().value.timeMs) {
+            0
+        } else {
+            current + 1
+        }
+        val next = lines.getOrNull(nextIndex)?.value
+        if (!playing || !popupOpen || scrubbing || next == null) {
+            cancelLyricBoundary()
+            return
+        }
+        val key = "$askKey|$nextIndex|${next.timeMs}"
+        if (key == lyricBoundaryKey) return
+        val speed = controller?.playbackParameters?.speed
+            ?.takeIf { it > 0f } ?: 1f
+        val delayMs = ((next.timeMs - sungAtMs) / speed).roundToLong()
+        if (delayMs <= 0L) {
+            cancelLyricBoundary()
+            return
+        }
+        handler.removeCallbacks(lyricBoundary)
+        lyricBoundaryKey = key
+        // Wake a breath early so the refresh's own work is done
+        // before the boundary; that wake re-arms for the exact
+        // remaining delay, and only the second wake, on the
+        // timestamp itself, paints the new line.
+        val wakeMs = if (delayMs > LYRIC_BOUNDARY_LEAD_MS * 2) {
+            delayMs - LYRIC_BOUNDARY_LEAD_MS
+        } else {
+            delayMs
+        }
+        handler.postDelayed(lyricBoundary, wakeMs)
+    }
+
+    private fun cancelLyricBoundary() {
+        handler.removeCallbacks(lyricBoundary)
+        lyricBoundaryKey = null
+    }
+
+    /**
+     * The line change as a short roll: the whole window starts a
+     * little below its resting rows and eases up into them while
+     * the sung line fades to full strength, so the words travel
+     * instead of swapping in place. Layout never moves, only
+     * translation and alpha, and the resting rows, the font
+     * sizes and the manual scroll are exactly as they were once
+     * it lands.
+     */
+    private fun animateLyricLineChange() {
+        val container = lyricContainer ?: return
+        lyricLineAnimator?.cancel()
+        val shift = dp(lyricRowHeightDp() * 0.7f).toFloat()
+        container.translationY = shift
+        lyricView?.alpha = 0.4f
+        subLyricView?.alpha = 0.4f
+        lyricLineAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = LYRIC_LINE_CHANGE_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                container.translationY = shift * (1f - fraction)
+                val alpha = 0.4f + 0.6f * fraction
+                lyricView?.alpha = alpha
+                subLyricView?.alpha = alpha
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    container.translationY = 0f
+                    lyricView?.alpha = 1f
+                    subLyricView?.alpha = 1f
+                    if (lyricLineAnimator === animation) {
+                        lyricLineAnimator = null
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    /** Stops a line roll and leaves the window at rest. */
+    private fun cancelLyricLineTransition() {
+        lyricLineAnimator?.cancel()
+        lyricLineAnimator = null
+        lyricContainer?.translationY = 0f
+        lyricView?.alpha = 1f
+        subLyricView?.alpha = 1f
     }
 
     /**
@@ -3436,6 +3581,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val LONG_PRESS_MS = 450L
         private const val TAP_MAX_MS = 400L
         private const val KARAOKE_POLL_MS = 50L
+        private const val LYRIC_LINE_CHANGE_MS = 280L
+        private const val LYRIC_BOUNDARY_LEAD_MS = 8L
         private const val LYRIC_SCROLL_IDLE_MS = 2_500L
         private const val POPUP_POLL_MS = 250L
         private const val IDLE_POLL_MS = 600L
