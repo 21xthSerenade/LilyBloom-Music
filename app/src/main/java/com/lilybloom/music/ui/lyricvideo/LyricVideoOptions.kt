@@ -351,7 +351,16 @@ internal data class TimedWord(val text: String, val startMs: Long, val endMs: Lo
 internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
     val synced = line.timing?.words.orEmpty().filter { it.text.isNotBlank() }
     if (synced.isNotEmpty()) {
-        return synced.map { TimedWord(it.text, it.startMs, maxOf(it.endMs, it.startMs + 1)) }
+        // Word-sync providers carry the separator inside the word
+        // ("word "), and the painter lays its own single space
+        // between words: kept, the two stack into a double space.
+        return synced.map {
+            TimedWord(
+                it.text.trim().replace(Regex("\\s+"), " "),
+                it.startMs,
+                maxOf(it.endMs, it.startMs + 1),
+            )
+        }
     }
     val words = line.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return emptyList()

@@ -268,6 +268,12 @@ internal class LyricVideoPainter(
     private val cardRows by lazy {
         lines.indices.map { wrap(it, cardSize, contentWidth * 0.86f) }
     }
+    // The player card's next line is drawn smaller than the sung
+    // one, so it wraps at its own size: rows measured at the sung
+    // size and drawn smaller leave every word gap too wide.
+    private val cardNextRows by lazy {
+        lines.indices.map { wrap(it, cardSize * 0.82f, contentWidth * 0.86f) }
+    }
     private val fullCardRows by lazy {
         lines.indices.map { wrap(it, fullCardSize, cardLyricsWidth) }
     }
@@ -542,9 +548,9 @@ internal class LyricVideoPainter(
         // The next line waiting underneath the sung one.
         lines.getOrNull(active + 1)?.let {
             val nextTop = lyricsTop + cardRows[active].size * cardSize * LINE_HEIGHT + cardSize * 0.55f
-            val nextBottom = nextTop + cardRows[active + 1].size * cardSize * 0.82f * LINE_HEIGHT
+            val nextBottom = nextTop + cardNextRows[active + 1].size * cardSize * 0.82f * LINE_HEIGHT
             if (nextBottom > top + cardHeight - pad * 0.5f) return@let
-            drawLineRows(canvas, active + 1, cardRows[active + 1], cardSize * 0.82f,
+            drawLineRows(canvas, active + 1, cardNextRows[active + 1], cardSize * 0.82f,
                 centreX = width / 2f, bottomY = nextTop, positionMs = null,
                 alphaScale = 0.76f, anchorBottom = false, colourOverride = cardInk)
         }
@@ -1296,7 +1302,15 @@ internal class LyricVideoPainter(
         val label = "LilyBloom Music"
         val textW = plainPaint.measureText(label)
         val logoH = textSize * 1.28f
-        val logoW = logoH * 1.5f
+        // The mark keeps its own aspect (512x440): a guessed wider
+        // box stretched the lily flat.
+        val logoW = logoH * (footerLogo?.let {
+            if (it.intrinsicHeight > 0) {
+                it.intrinsicWidth.toFloat() / it.intrinsicHeight
+            } else {
+                null
+            }
+        } ?: (512f / 440f))
         val gap = textSize * 0.42f
         val baseline = baselineOverride ?: (height - height * 0.032f)
         val left = (width - logoW - gap - textW) / 2f
