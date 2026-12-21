@@ -28,7 +28,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -87,12 +86,19 @@ import kotlinx.coroutines.withContext
  * onto the dismiss target at the foot of the screen switches floating
  * lyrics off completely; Settings, the player menu, the Dynamic
  * Island card and the widget button all switch it back on through
- * [FloatingLyricsController]. A tap opens the popup: artwork, title
- * and artist with previous, play or pause and next at the far right,
- * a seek bar under the header, the karaoke window with the translated
- * or romanized line swept underneath the original, and Translate,
- * Romanization and Settings in that order at the bottom-right corner.
- * Settings opens inside the same popup, back at the top-left.
+ * [FloatingLyricsController]. A tap opens the popup and the bubble
+ * travels to sit attached on the popup's top-left corner, outside
+ * the card, the way Musixmatch rests its icon there; while the popup
+ * is open the two move as one and a tap on the bubble folds the card
+ * back into it. The popup holds artwork, title and artist with
+ * previous, play or pause and next at the far right, a seek bar
+ * under the header, and the karaoke window with the translated or
+ * romanized line swept underneath the original. A small card shows
+ * three lines; a wider or taller card shows more of the lines to
+ * come. The cross at the bottom-left switches floating lyrics off
+ * completely, and Translate, Romanization, Settings and the resize
+ * handle share one aligned row at the bottom-right corner. Settings
+ * opens inside the same popup, back at the top-left.
  *
  * Everything musical is the app's own machinery, shared rather than
  * copied: the media session for transport and position,
@@ -138,6 +144,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
     // was reversed can never remove the reopened window.
     private var popupTransition = 0
     private var popupResizing = false
+    // A style, font or artwork change that landed while a collapse
+    // was in flight. It is applied on the next open, before the card
+    // is seen or, on a mid-collapse reopen, in one repaint, instead
+    // of relayouting the fading card.
+    private var popupStyleDirty = false
+    // Travels the bubble window to the popup's top-left corner on
+    // open, and finishes that travel if a tap folds the card again
+    // before the bubble has arrived.
+    private var bubbleAnimator: ValueAnimator? = null
     private var settingsOpen = false
 
     private var dismissRoot: FrameLayout? = null
@@ -159,7 +174,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var previousLyricView: TextView? = null
     private var lyricView: TextView? = null
     private var subLyricView: TextView? = null
-    private var nextLyricView: TextView? = null
+    // The lines to come, pooled: a small card shows the first, a
+    // wider or taller card reveals more of them below the sung line.
+    private val nextLyricViews = mutableListOf<TextView>()
+    private var closeButton: ImageButton? = null
     private var translateButton: ImageButton? = null
     private var romanizeButton: ImageButton? = null
     private var settingsButton: ImageButton? = null
@@ -184,6 +202,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lyricMode: AmbientLyricMode = AmbientLyricMode.ORIGINAL
     private var modeLoading = false
     private var lyricRenderKey = ""
+    private var lyricButtonsKey = ""
+    private var lastLyricLineCount = 3
 
     private val linesByTrack = boundedCache<List<LyricLine>?>()
     private val translatedByTrack = boundedCache<List<LyricLine>>()
@@ -248,6 +268,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             animate().withEndAction(null)
             animate().cancel()
         }
+        bubbleAnimator?.cancel()
         snapAnimator?.cancel()
         lyricsJob?.cancel()
         modeJob?.cancel()
@@ -401,6 +422,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         var downRawY = 0f
         var startX = 0
         var startY = 0
+        var startPopupX = 0
+        var startPopupY = 0
         var downAtMs = 0L
         var dragging = false
         var longPressed = false
@@ -423,10 +446,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     snapAnimator?.cancel()
+                    // The finger owns the bubble from here; a travel
+                    // to the popup corner still in flight stops
+                    // where it is rather than fighting the drag.
+                    bubbleAnimator?.cancel()
+                    bubbleAnimator = null
                     downRawX = event.rawX
                     downRawY = event.rawY
                     startX = params.x
                     startY = params.y
+                    startPopupX = popupParams?.x ?: params.x
+                    startPopupY = popupParams?.y ?: params.y
                     downAtMs = SystemClock.elapsedRealtime()
                     dragging = false
                     longPressed = false
@@ -439,9 +469,25 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     if (!dragging && abs(dx) + abs(dy) > touchSlop) {
                         dragging = true
                         handler.removeCallbacks(longPress)
-                        showDismissTarget()
+                        // Attached to the open popup, the bubble is
+                        // the card's handle, not a free chat head:
+                        // no dismiss target, no edge snap, the two
+                        // move as one.
+                        if (!popupAdded) showDismissTarget()
                     }
-                    if (dragging) {
+                    if (dragging && popupAdded) {
+                        val popup = popupParams
+                        if (popup != null) {
+                            popup.x = (startPopupX + dx).roundToInt()
+                            popup.y = (startPopupY + dy).roundToInt()
+                            clampPopupOnScreen(popup)
+                            updateWindow(popupRoot, popup, popupAdded)
+                            // The bubble rests exactly on the corner
+                            // the clamped card ended at, so it can
+                            // never detach at a screen edge.
+                            placeBubbleAtPopupCorner()
+                        }
+                    } else if (dragging) {
                         params.x = (startX + dx).roundToInt()
                             .coerceIn(0, (screenWidthPx() - params.width).coerceAtLeast(0))
                         params.y = (startY + dy).roundToInt()
@@ -457,6 +503,24 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     dragging = false
                     hideDismissTarget()
                     when {
+                        wasDragging && popupAdded -> {
+                            // The card and its corner bubble rest
+                            // where they were dropped, remembered
+                            // together.
+                            val popup = popupParams
+                            if (popup != null) {
+                                val (xFraction, yFraction) = centreFraction(popup)
+                                val (bubbleX, bubbleY) = centreFraction(params)
+                                FloatingLyricsPreferences.updateStyle(context) {
+                                    it.copy(
+                                        popupXFraction = xFraction,
+                                        popupYFraction = yFraction,
+                                        bubbleXFraction = bubbleX,
+                                        bubbleYFraction = bubbleY,
+                                    )
+                                }
+                            }
+                        }
                         wasDragging && dismissHot -> {
                             // Dropped on the target: floating lyrics off,
                             // completely, until an entry point asks again.
@@ -616,22 +680,29 @@ internal class FloatingLyricsEngine(appContext: Context) {
         settings.visibility = View.GONE
         content.addView(settings)
 
-        // The corner resize handle floats over the card's foot,
-        // clear of the corner buttons, which keep a margin for it.
+        // The resize handle closes the bottom row: the same 40dp
+        // square on the same baseline as Translate, Romanization
+        // and Settings, whose row keeps a margin for it. It floats
+        // over the card's foot so it stays reachable from the
+        // settings panel too. Its margins are the content padding,
+        // which is what puts its centre level with the buttons'.
         val handle = FloatingResizeHandleView(context).apply {
             contentDescription = context.getString(R.string.floating_resize)
             layoutParams = FrameLayout.LayoutParams(
-                dp(38f), dp(38f), Gravity.BOTTOM or Gravity.END,
+                dp(40f), dp(40f), Gravity.BOTTOM or Gravity.END,
             ).apply {
-                marginEnd = dp(3f)
-                bottomMargin = dp(3f)
+                marginEnd = dp(16f)
+                bottomMargin = dp(12f)
             }
         }
         resizeHandle = handle
         attachResizeHandle(handle)
 
         val root = FrameLayout(context).apply {
-            elevation = dp(10f).toFloat()
+            // No elevation: the window is exactly the card, so the
+            // shadow was clipped away at rest and only showed up as
+            // an edge that did not fade or shrink with the card
+            // while it collapsed.
             clipToOutline = true
             outlineProvider = roundedOutline(dp(26f).toFloat())
             addView(art)
@@ -652,8 +723,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * The player half of the popup, in the order the listener laid
      * out: header with artwork left, title and artist beside it and
      * the transport at the far right; the seek bar centred under it;
-     * the karaoke window; and Translate, Romanization, Settings in
-     * that order at the bottom-right corner.
+     * the karaoke window; the cross alone at the bottom-left; and
+     * Translate, Romanization, Settings and the resize handle in
+     * that order, one aligned row, at the bottom-right corner.
      */
     private fun buildPlayerPanel(palette: FloatingPalette): LinearLayout {
         val panel = LinearLayout(context).apply {
@@ -765,11 +837,22 @@ internal class FloatingLyricsEngine(appContext: Context) {
         subLyricView = lyricText(palette, 13f, muted = true).apply {
             visibility = View.GONE
         }
-        nextLyricView = lyricText(palette, 14f, muted = true)
+        // One line before the sung line, however large the card
+        // grows, so the sung line never jumps while resizing; the
+        // extra room a wider or taller card earns goes to the
+        // lines to come underneath it. The pool is built once and
+        // revealed or hidden by the size, never rebuilt mid-drag.
+        nextLyricViews.clear()
+        repeat(MAX_NEXT_LYRIC_LINES) { index ->
+            val view = lyricText(palette, 14f, muted = true).apply {
+                if (index > 0) visibility = View.GONE
+            }
+            nextLyricViews += view
+        }
         panel.addView(previousLyricView)
         panel.addView(lyricView)
         panel.addView(subLyricView)
-        panel.addView(nextLyricView)
+        for (view in nextLyricViews) panel.addView(view)
 
         // Absorbs the extra room when the card has been resized
         // taller than its words, holding the corner row at the foot.
@@ -782,8 +865,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         panel.addView(lyricSpacer)
 
-        // Bottom-right corner, in order: Translate, Romanization,
-        // Settings. The spacer holds them in the corner at any width.
+        // One row along the foot, every control the same 40dp
+        // square on the same baseline: the cross alone at the
+        // bottom-left, then the spacer, then Translate,
+        // Romanization and Settings at the bottom-right, with the
+        // resize handle closing the row in the extreme corner.
         val corner = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -792,10 +878,20 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 topMargin = dp(8f)
-                // Room for the resize handle in the extreme corner.
-                marginEnd = dp(34f)
+                // Room for the resize handle, the row's last
+                // square, clear of Settings by a small gap.
+                marginEnd = dp(44f)
             }
         }
+        closeButton = iconButton(
+            R.drawable.ic_island_close, palette, 40f,
+            R.string.floating_turn_off,
+        ) {
+            // Off completely, bubble and all, until an entry point
+            // switches floating lyrics back on.
+            FloatingLyricsController.setEnabled(context, false)
+        }
+        corner.addView(closeButton)
         corner.addView(
             View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(
@@ -882,20 +978,28 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     if (!dragging && abs(dx) + abs(dy) > touchSlop) dragging = true
                     if (dragging) {
                         params.x = (startX + dx).roundToInt()
-                            .coerceIn(0, (screenWidthPx() - params.width).coerceAtLeast(0))
                         params.y = (startY + dy).roundToInt()
-                            .coerceIn(0, (screenHeightPx() - dp(120f)).coerceAtLeast(0))
+                        clampPopupOnScreen(params)
                         updateWindow(popupRoot, params, popupAdded)
+                        placeBubbleAtPopupCorner()
                     }
                     dragging
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (dragging) {
                         val (xFraction, yFraction) = centreFraction(params)
+                        val bubble = bubbleParams
+                        val (bubbleX, bubbleY) = if (bubble != null) {
+                            centreFraction(bubble)
+                        } else {
+                            xFraction to yFraction
+                        }
                         FloatingLyricsPreferences.updateStyle(context) {
                             it.copy(
                                 popupXFraction = xFraction,
                                 popupYFraction = yFraction,
+                                bubbleXFraction = bubbleX,
+                                bubbleYFraction = bubbleY,
                             )
                         }
                     }
@@ -916,11 +1020,21 @@ internal class FloatingLyricsEngine(appContext: Context) {
      */
     private fun applyPopupSize(style: FloatingStyle): Boolean {
         val params = popupParams ?: return false
-        val maxWidthPx = (screenWidthPx() - dp(16f)).coerceAtLeast(dp(200f))
+        // Room on the left and top for the bubble resting on the
+        // corner outside the card, and a small margin beyond the
+        // card's far edges.
+        val maxWidthPx = (screenWidthPx() - dp(38f)).coerceAtLeast(dp(200f))
         val widthPx = dp(style.widthDp.toFloat()).coerceAtMost(maxWidthPx)
         val heightPx = if (style.heightDp > 0) {
-            dp(style.heightDp.toFloat())
-                .coerceAtMost((screenHeightPx() - dp(24f)).coerceAtLeast(dp(200f)))
+            // A wider card earns more lines, and the lines need
+            // room: the window grows to fit them rather than
+            // clipping the bottom row. Derived, never persisted,
+            // so narrowing the card lets the height fall back to
+            // the saved one.
+            val widthDp = pxToDp(widthPx)
+            val neededDp = neededHeightDp(lyricLinesForWidth(widthDp))
+            dp(maxOf(style.heightDp, neededDp).toFloat())
+                .coerceAtMost((screenHeightPx() - dp(38f)).coerceAtLeast(dp(200f)))
         } else {
             WRAP
         }
@@ -1040,34 +1154,49 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 MotionEvent.ACTION_MOVE -> {
                     if (!popupResizing) return@setOnTouchListener false
                     val margin = dp(6f)
+                    // The bubble's half on the corner outside the
+                    // card is the closest the card's left and top
+                    // edges may come to the screen's.
+                    val cornerRoom = dp(BUBBLE_SIZE_DP / 2f)
                     val maxWidth = minOf(
                         dp(FloatingStyle.MAX_WIDTH_DP.toFloat()),
-                        (screenWidthPx() - margin * 2).coerceAtLeast(dp(200f)),
+                        (screenWidthPx() - cornerRoom - margin)
+                            .coerceAtLeast(dp(200f)),
                     )
                     val minWidth = dp(FloatingStyle.MIN_WIDTH_DP.toFloat())
                         .coerceAtMost(maxWidth)
                     val maxHeight = minOf(
                         dp(FloatingStyle.MAX_HEIGHT_DP.toFloat()),
-                        (screenHeightPx() - margin * 2).coerceAtLeast(dp(200f)),
+                        (screenHeightPx() - cornerRoom - margin)
+                            .coerceAtLeast(dp(200f)),
                     )
-                    val minHeight = dp(FloatingStyle.MIN_HEIGHT_DP.toFloat())
-                        .coerceAtMost(maxHeight)
                     val targetRight = startX + startWidth +
                         (event.rawX - downRawX)
                     val width = (targetRight - startX).roundToInt()
                         .coerceIn(minWidth, maxWidth)
                     val x = (targetRight - width).roundToInt().coerceIn(
-                        margin,
-                        (screenWidthPx() - margin - width).coerceAtLeast(margin),
+                        cornerRoom,
+                        (screenWidthPx() - margin - width)
+                            .coerceAtLeast(cornerRoom),
                     )
+                    // Wider earns more lines and taller earns more
+                    // lines; either way the card is at least tall
+                    // enough to hold them, so dragging wide grows
+                    // the card down instead of clipping its foot.
+                    val minHeight = maxOf(
+                        dp(FloatingStyle.MIN_HEIGHT_DP.toFloat()),
+                        dp(neededHeightDp(
+                            lyricLinesForWidth(pxToDp(width)),
+                        ).toFloat()),
+                    ).coerceAtMost(maxHeight)
                     val targetBottom = startY + startHeight +
                         (event.rawY - downRawY)
                     val height = (targetBottom - startY).roundToInt()
                         .coerceIn(minHeight, maxHeight)
                     val y = (targetBottom - height).roundToInt().coerceIn(
-                        margin,
+                        cornerRoom,
                         (screenHeightPx() - margin - height)
-                            .coerceAtLeast(margin),
+                            .coerceAtLeast(cornerRoom),
                     )
                     if (x != params.x || y != params.y ||
                         width != params.width || height != params.height
@@ -1084,6 +1213,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
                         params.width = width
                         params.height = height
                         updateWindow(root, params, popupAdded)
+                        placeBubbleAtPopupCorner()
+                        // The lyric window answers the new size in
+                        // the same drag, not on release.
+                        refreshLyricsForSize()
                     }
                     true
                 }
@@ -1096,12 +1229,20 @@ internal class FloatingLyricsEngine(appContext: Context) {
                         // a cancelled drag keeps the size already on
                         // screen rather than snapping back.
                         val (xFraction, yFraction) = centreFraction(params)
+                        val bubble = bubbleParams
+                        val (bubbleX, bubbleY) = if (bubble != null) {
+                            centreFraction(bubble)
+                        } else {
+                            xFraction to yFraction
+                        }
                         FloatingLyricsPreferences.updateStyle(context) {
                             it.copy(
                                 widthDp = pxToDp(params.width),
                                 heightDp = pxToDp(params.height),
                                 popupXFraction = xFraction,
                                 popupYFraction = yFraction,
+                                bubbleXFraction = bubbleX,
+                                bubbleYFraction = bubbleY,
                             )
                         }
                     }
@@ -1117,10 +1258,89 @@ internal class FloatingLyricsEngine(appContext: Context) {
         if (popupOpen && !popupClosing) closePopup() else openPopup()
     }
 
+    /**
+     * Keeps the card where its corner bubble stays whole on screen:
+     * the bubble's centre rests on the card's top-left corner, half
+     * of it outside the card, so the card's left and top edges keep
+     * half a bubble from the screen's edges.
+     */
+    private fun clampPopupOnScreen(params: WindowManager.LayoutParams) {
+        val cornerRoom = dp(BUBBLE_SIZE_DP / 2f)
+        val maxX = (screenWidthPx() - params.width - dp(6f))
+            .coerceAtLeast(cornerRoom)
+        params.x = params.x.coerceIn(cornerRoom, maxX)
+        val maxY = (screenHeightPx() - dp(120f)).coerceAtLeast(cornerRoom)
+        params.y = params.y.coerceIn(cornerRoom, maxY)
+    }
+
+    /** Rests the bubble with its centre on the popup's top-left corner. */
+    private fun placeBubbleAtPopupCorner() {
+        val bubble = bubbleParams ?: return
+        val popup = popupParams ?: return
+        val targetX = (popup.x - bubble.width / 2).coerceIn(
+            0, (screenWidthPx() - bubble.width).coerceAtLeast(0),
+        )
+        val targetY = (popup.y - bubble.height / 2).coerceIn(
+            0, (screenHeightPx() - bubble.height).coerceAtLeast(0),
+        )
+        if (bubble.x == targetX && bubble.y == targetY) return
+        bubble.x = targetX
+        bubble.y = targetY
+        updateWindow(bubbleRoot, bubble, bubbleAdded)
+    }
+
+    /**
+     * Travels the bubble window to the popup corner over the same
+     * span the card grows or folds, so the two read as one motion.
+     * Already there is a no-op: a reopen after a fold, or a fold
+     * from rest, never moves the bubble at all.
+     */
+    private fun animateBubbleToPopupCorner(durationMs: Long) {
+        val bubble = bubbleParams ?: return
+        val popup = popupParams ?: return
+        if (!bubbleAdded) return
+        val targetX = (popup.x - bubble.width / 2).coerceIn(
+            0, (screenWidthPx() - bubble.width).coerceAtLeast(0),
+        )
+        val targetY = (popup.y - bubble.height / 2).coerceIn(
+            0, (screenHeightPx() - bubble.height).coerceAtLeast(0),
+        )
+        bubbleAnimator?.cancel()
+        bubbleAnimator = null
+        if (bubble.x == targetX && bubble.y == targetY) return
+        val fromX = bubble.x
+        val fromY = bubble.y
+        bubbleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                bubble.x = (fromX + (targetX - fromX) * fraction).roundToInt()
+                bubble.y = (fromY + (targetY - fromY) * fraction).roundToInt()
+                updateWindow(bubbleRoot, bubble, bubbleAdded)
+            }
+            start()
+        }
+    }
+
+    /**
+     * Overlay windows stack in the order they were added, and the
+     * bubble was added first, so without this the card would cover
+     * the half of the bubble that overlaps its corner and swallow
+     * its taps. Removed and re-added in the same frame the card is
+     * added, before either is presented, so nothing blinks.
+     */
+    private fun raiseBubbleAbovePopup() {
+        if (!bubbleAdded) return
+        removeWindow(bubbleRoot, bubbleAdded)
+        bubbleAdded = addWindow(bubbleRoot, bubbleParams)
+    }
+
     private fun openPopup() {
         val root = popupRoot ?: return
         val params = popupParams ?: return
-        val generation = ++popupTransition
+        popupTransition++
+        val reopening = popupAdded
         popupClosing = false
         // Clear the previous end action before cancelling: cancelling
         // fires it, and a stale collapse must never remove the window
@@ -1128,56 +1348,67 @@ internal class FloatingLyricsEngine(appContext: Context) {
         root.animate().withEndAction(null)
         root.animate().cancel()
         val style = FloatingLyricsPreferences.style.value
-        // Anything skipped while a collapse was in flight lands now,
-        // before the card is seen.
-        applyPopupBackground()
-        applyFonts()
-        applyTouchThrough()
-        val reopening = popupAdded
         if (reopening) {
-            // Reversed mid-collapse: the window never left and its
-            // geometry is already right. Grow back from exactly
-            // where the fade had reached, with no reset to blink.
-            // applyTouchThrough above already refreshed the window.
+            // Reversed mid-collapse: the window never left, and its
+            // geometry, pivot, panel, alpha and scale are exactly
+            // where the fold had reached. Grow back from there.
+            // Nothing is reset and nothing repaints unless a change
+            // was deferred during the fold, which lands in one
+            // repaint now rather than mid-fade.
+            if (popupStyleDirty) {
+                popupStyleDirty = false
+                if (applyPopupSize(style)) {
+                    clampPopupOnScreen(params)
+                    updateWindow(root, params, popupAdded)
+                    placeBubbleAtPopupCorner()
+                }
+                artworkBitmap?.let { coverView?.setImageBitmap(it) }
+                applyPopupBackground()
+                applyFonts()
+                lyricRenderKey = ""
+            }
+            applyTouchThrough()
         } else {
+            // Everything the last fold left behind is reset here,
+            // before the window is added, where none of it can be
+            // seen: the player panel, the saved size and place, the
+            // background and fonts, and the starting transform.
+            settingsOpen = false
+            playerPanel?.visibility = View.VISIBLE
+            settingsPanel?.visibility = View.GONE
             applyPopupSize(style)
             placeByCentre(params, style.popupXFraction, style.popupYFraction)
-            // Grow out of the bubble's side, so the popup reads as
-            // the bubble opening rather than a card appearing from
-            // nowhere. Set before the window is added, so its first
-            // frame is already the start of the animation.
-            val bubble = bubbleParams
-            root.pivotX = if (bubble != null && bubble.x < params.x) {
-                0f
-            } else {
-                params.width.toFloat()
-            }
-            root.pivotY = dp(40f).toFloat()
+            clampPopupOnScreen(params)
+            popupStyleDirty = false
+            artworkBitmap?.let { coverView?.setImageBitmap(it) }
+            applyPopupBackground()
+            applyFonts()
+            applyTouchThrough()
+            // Grow out of the top-left corner, where the bubble
+            // rests. The pivot is set once here and never retargeted
+            // again, so the fold back is the same motion reversed.
+            root.pivotX = 0f
+            root.pivotY = 0f
             root.alpha = 0f
             root.scaleX = 0.86f
             root.scaleY = 0.86f
             popupAdded = addWindow(root, params)
+            if (popupAdded) raiseBubbleAbovePopup()
         }
         popupOpen = popupAdded
-        if (!popupOpen) {
-            root.alpha = 1f
-            root.scaleX = 1f
-            root.scaleY = 1f
-            root.setLayerType(View.LAYER_TYPE_NONE, null)
-            return
-        }
-        // One hardware layer for the whole card: alpha and scale
-        // composite a single texture instead of redrawing every
-        // child, shadow and blurred artwork frame by frame.
-        root.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (!popupOpen) return
+        // Alpha and scale are render-node properties: the compositor
+        // moves the card as it stands, with no child redraw. No
+        // layer type is toggled around the animation; forcing a
+        // hardware layer at its start and dropping it at its end
+        // reallocates the card's surface and changes how its
+        // outline and shadow present, which is a one-frame blink
+        // at exactly the moment the motion begins.
         root.animate().alpha(1f).scaleX(1f).scaleY(1f)
             .setDuration(220L).setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                if (generation == popupTransition) {
-                    root.setLayerType(View.LAYER_TYPE_NONE, null)
-                }
-            }.start()
-        lyricRenderKey = ""
+            .setStartDelay(0L).withEndAction(null).start()
+        animateBubbleToPopupCorner(220L)
+        if (!reopening) lyricRenderKey = ""
         refresh()
     }
 
@@ -1195,38 +1426,33 @@ internal class FloatingLyricsEngine(appContext: Context) {
         resizeHandle?.dragging = false
         root.animate().withEndAction(null)
         root.animate().cancel()
-        // Nothing about the card changes while it fades: no panel
-        // swap (the wrapped window would jump to the other panel's
-        // height in one frame), no layout-params update, no lyric
-        // repaint, since refresh stops at popupOpen. The panel swap
-        // and transform reset happen after removal, unseen.
-        val params = popupParams
-        val bubble = bubbleParams
-        if (root.scaleX == 1f && params != null && bubble != null) {
-            // Fully open, so retargeting the pivot cannot jump:
-            // fold back toward the bubble's side.
-            root.pivotX = if (bubble.x < params.x) {
-                0f
-            } else {
-                params.width.toFloat()
-            }
-            root.pivotY = dp(40f).toFloat()
-        }
-        root.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        root.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f)
-            .setDuration(180L).setInterpolator(AccelerateInterpolator())
+        // One smooth motion and nothing else. While the card folds:
+        // no window-layout update, no panel swap, no pivot
+        // retarget, no layer-type toggle, no lyric or style
+        // repaint, since refresh stops at popupOpen and the style,
+        // font, artwork and lyric-button paths defer to the next
+        // open. The bubble, a separate window already resting on
+        // the corner, does not move; if a tap interrupted its
+        // travel there, it finishes travelling as the card folds
+        // into it. The fold eases out, so alpha settles to zero
+        // instead of accelerating into the removal.
+        animateBubbleToPopupCorner(200L)
+        root.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f)
+            .setDuration(200L).setInterpolator(DecelerateInterpolator())
+            .setStartDelay(0L)
             .withEndAction {
                 if (generation != popupTransition) return@withEndAction
                 removeWindow(popupRoot, popupAdded)
                 popupAdded = false
                 popupClosing = false
-                root.alpha = 1f
-                root.scaleX = 1f
-                root.scaleY = 1f
-                root.setLayerType(View.LAYER_TYPE_NONE, null)
-                settingsOpen = false
-                playerPanel?.visibility = View.VISIBLE
-                settingsPanel?.visibility = View.GONE
+                // Deliberately no reset here. Window removal is
+                // handed to the window manager, and resetting alpha
+                // and scale back to full in this same frame can
+                // present one last full-opacity, full-size frame
+                // before the surface goes: the blink at the end of
+                // the fold. The card stays folded and invisible
+                // until the next open resets it before re-adding
+                // the window, unseen.
             }.start()
     }
 
@@ -1237,17 +1463,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
         popupClosing = false
         popupResizing = false
         resizeHandle?.dragging = false
+        bubbleAnimator?.cancel()
+        bubbleAnimator = null
         popupRoot?.apply {
             animate().withEndAction(null)
             animate().cancel()
-            alpha = 1f
-            scaleX = 1f
-            scaleY = 1f
-            setLayerType(View.LAYER_TYPE_NONE, null)
         }
-        settingsOpen = false
-        playerPanel?.visibility = View.VISIBLE
-        settingsPanel?.visibility = View.GONE
+        // No transform or panel reset around the removal, for the
+        // same reason as the fold's end: the next open resets
+        // everything before the window is added again.
         removeWindow(popupRoot, popupAdded)
         popupAdded = false
     }
@@ -1263,11 +1487,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private fun applyTouchThrough() {
         val params = popupParams ?: return
         val locked = FloatingLyricsPreferences.style.value.lockTouchThrough
-        params.flags = if (locked) {
+        val target = if (locked) {
             params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
             params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         }
+        // An unchanged flag set still relayouts the window if it is
+        // pushed through updateViewLayout, and a relayout in the
+        // first frame of an open or a mid-collapse reopen is a
+        // visible hitch. Only a real change is pushed.
+        if (target == params.flags) return
+        params.flags = target
         updateWindow(popupRoot, params, popupAdded)
     }
 
@@ -1318,7 +1548,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 orientation = LinearLayout.VERTICAL
                 tag = SETTINGS_BODY_TAG
                 // The last row scrolls clear of the resize handle.
-                setPadding(0, 0, 0, dp(44f))
+                setPadding(0, 0, 0, dp(60f))
             },
         )
         panel.addView(scroll)
@@ -1715,19 +1945,22 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // fonts frozen; openPopup applies whatever changed before
         // the card is seen again. Relayouting here is what made the
         // fold blink.
-        if (popupClosing) return
+        if (popupClosing) {
+            popupStyleDirty = true
+            return
+        }
         val params = popupParams
         // While the handle is being dragged the window already
         // follows the finger; the saved size lands on release.
         if (params != null && !popupResizing && applyPopupSize(style)) {
             if (!popupOpen) {
                 placeByCentre(params, style.popupXFraction, style.popupYFraction)
+                clampPopupOnScreen(params)
             } else {
-                params.x = params.x.coerceIn(
-                    0, (screenWidthPx() - params.width).coerceAtLeast(0),
-                )
+                clampPopupOnScreen(params)
             }
             updateWindow(popupRoot, params, popupAdded)
+            if (popupOpen) placeBubbleAtPopupCorner()
         }
         applyPopupBackground()
         applyTouchThrough()
@@ -1739,7 +1972,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private fun applyPopupBackground() {
         // Frozen during a collapse; openPopup reapplies before the
         // card is seen again.
-        if (popupClosing) return
+        if (popupClosing) {
+            popupStyleDirty = true
+            return
+        }
         val root = popupRoot ?: return
         val style = FloatingLyricsPreferences.style.value
         val palette = palette(style)
@@ -1819,7 +2055,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         titleView?.setTextColor(palette.onBackground)
         artistView?.setTextColor(palette.muted)
         previousLyricView?.setTextColor(palette.muted)
-        nextLyricView?.setTextColor(palette.muted)
+        for (view in nextLyricViews) view.setTextColor(palette.muted)
         elapsedView?.setTextColor(palette.muted)
         remainingView?.setTextColor(palette.muted)
         seekView?.apply {
@@ -1829,7 +2065,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         for (button in listOf(
             previousButton, playPauseButton, nextButton,
-            settingsButton, settingsBackButton,
+            closeButton, settingsButton, settingsBackButton,
         )) {
             button?.setColorFilter(palette.onBackground)
         }
@@ -1845,7 +2081,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /** The global lyric face, shared with the player and the studios. */
     private fun applyFonts() {
-        if (destroyed || popupClosing) return
+        if (destroyed) return
+        if (popupClosing) {
+            popupStyleDirty = true
+            return
+        }
         val (lyricFace, lyricFakeBold) =
             ImportedFonts.globalTypeface(context, 600)
         val (titleFace, _) = ImportedFonts.globalTypeface(context, 700)
@@ -1855,7 +2095,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             paint.isFakeBoldText = lyricFakeBold
         }
         previousLyricView?.typeface = bodyFace
-        nextLyricView?.typeface = bodyFace
+        for (view in nextLyricViews) view.typeface = bodyFace
         subLyricView?.typeface = bodyFace
         titleView?.typeface = titleFace
         artistView?.typeface = bodyFace
@@ -1988,6 +2228,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
             artworkBitmap = bitmap
             artworkForMediaId = id
             artworkDominant = dominantColour(bitmap)
+            if (popupClosing) {
+                // Stored, not shown: swapping the cover inside a
+                // fading card is a visible content change mid-fold.
+                // The next open puts it on before the card is seen.
+                popupStyleDirty = true
+                return@launch
+            }
             coverView?.setImageBitmap(bitmap)
             applyPopupBackground()
         }
@@ -2067,6 +2314,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // may succeed now.
         modeAttempted.removeAll { it.endsWith("|${song?.videoId}") }
         lyricRenderKey = ""
+        // The converted line under the sung line needs its room
+        // back: an explicitly sized card grows to hold it and the
+        // lines its width earns, instead of clipping its foot.
+        val params = popupParams
+        if (popupOpen && params != null &&
+            applyPopupSize(FloatingLyricsPreferences.style.value)
+        ) {
+            clampPopupOnScreen(params)
+            updateWindow(popupRoot, params, popupAdded)
+            placeBubbleAtPopupCorner()
+        }
         updateLyricButtons()
         ensureModeLines()
         refresh()
@@ -2155,7 +2413,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /** Both lyric buttons' lit state and spoken labels follow the mode. */
     private fun updateLyricButtons() {
+        if (popupClosing) {
+            // A conversion landing mid-fold must not repaint the
+            // buttons inside the fading card.
+            popupStyleDirty = true
+            return
+        }
         val palette = palette(FloatingLyricsPreferences.style.value)
+        val key = "$lyricMode|$modeLoading|" +
+            "${palette.onBackground}|${palette.muted}"
+        if (key == lyricButtonsKey) return
+        lyricButtonsKey = key
         translateButton?.apply {
             setColorFilter(
                 if (lyricMode == AmbientLyricMode.TRANSLATED) {
@@ -2208,14 +2476,101 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
     }
 
+    /** Lines a card of this width earns: small rests at three. */
+    private fun lyricLinesForWidth(widthDp: Int): Int = when {
+        widthDp >= 400 -> 7
+        widthDp >= 365 -> 5
+        else -> 3
+    }
+
+    /**
+     * Card height that holds [totalLines] original lines plus the
+     * header, seek bar and bottom row, reserving room for the
+     * converted line while a conversion mode is on. The resting
+     * three-line card is the measure; each further line is one
+     * context row, both scaled by the system font size.
+     */
+    private fun neededHeightDp(totalLines: Int): Int {
+        val metrics = context.resources.displayMetrics
+        val fontScale = if (metrics.density > 0f) {
+            (metrics.scaledDensity / metrics.density).coerceIn(0.85f, 1.6f)
+        } else {
+            1f
+        }
+        val restingDp = if (lyricMode == AmbientLyricMode.ORIGINAL) {
+            252f
+        } else {
+            272f
+        }
+        val baseDp = 210f + (restingDp - 210f) * fontScale
+        val rowDp = (19f * fontScale).coerceAtLeast(16f)
+        return (baseDp + (totalLines - 3).coerceAtLeast(0) * rowDp)
+            .roundToInt()
+    }
+
+    /**
+     * How many original lines the card shows at its current size:
+     * the line before, the sung line, and the rest to come below
+     * it. A narrow, small card rests at three. Wider earns more
+     * by width, taller earns more by the rows that fit its height,
+     * and shrinking takes the lines below the sung line away
+     * first, so the sung line and its converted line never move.
+     * The resize drag and the saved-size path both keep the window
+     * at least as tall as the width's lines need, so the wider
+     * count always fits.
+     */
+    private fun lyricLineCount(): Int {
+        val params = popupParams
+        val style = FloatingLyricsPreferences.style.value
+        val widthDp = if (params != null && params.width > 0) {
+            pxToDp(params.width)
+        } else {
+            style.widthDp
+        }
+        val heightDp = if (params != null && params.height > 0) {
+            pxToDp(params.height)
+        } else {
+            style.heightDp
+        }
+        val byWidth = lyricLinesForWidth(widthDp)
+        if (heightDp <= 0) return byWidth
+        var byHeight = 3
+        while (byHeight < MAX_LYRIC_LINES &&
+            neededHeightDp(byHeight + 1) <= heightDp
+        ) {
+            byHeight++
+        }
+        return maxOf(byHeight, byWidth).coerceIn(3, MAX_LYRIC_LINES)
+    }
+
+    /** Repaints the lyric window for the size the drag just set. */
+    private fun refreshLyricsForSize() {
+        if (!popupOpen || popupClosing) return
+        // Only a count change repaints; repainting every lyric row
+        // on every move of the drag would thrash the layout the
+        // finger is resizing.
+        val count = lyricLineCount()
+        if (count == lastLyricLineCount) return
+        lastLyricLineCount = count
+        lyricRenderKey = ""
+        val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        updateLyricWindow(
+            positionMs,
+            palette(FloatingLyricsPreferences.style.value),
+        )
+    }
+
     /**
      * The karaoke window: the line before, the sung line lit word by
      * word where the provider timed the words, the converted line
-     * swept underneath it in proportion, and the line to come. Without
-     * synced lines the session's own current line stands alone, and
-     * without that the popup says so plainly.
+     * swept underneath it in proportion, and as many lines to come
+     * as the card's size earns. Without synced lines the session's
+     * own current line stands alone, and without that the popup
+     * says so plainly.
      */
     private fun updateLyricWindow(positionMs: Long, palette: FloatingPalette) {
+        // Frozen while folding; the next open repaints.
+        if (popupClosing) return
         val id = song?.videoId
         val lines = id?.let { linesByTrack[it] }
             ?.withIndex()
@@ -2244,7 +2599,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 this.text = text
             }
             subLyricView?.visibility = View.GONE
-            nextLyricView?.text = ""
+            for ((index, view) in nextLyricViews.withIndex()) {
+                view.visibility = if (index == 0) View.VISIBLE else View.GONE
+                view.text = ""
+            }
             return
         }
         val sungAtMs = positionMs + AppSettings.lyricsOffsetMs.value
@@ -2266,7 +2624,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
         } else {
             -1f
         }
-        val key = "window|$id|$lyricMode|$current|${sung.text}|" +
+        val totalLines = lyricLineCount()
+        lastLyricLineCount = totalLines
+        val key = "window|$id|$lyricMode|$current|$totalLines|${sung.text}|" +
             "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
             "${sub?.text}|${subRevealed.toInt()}|" +
             "${((subRevealed % 1f) * 4f).toInt()}"
@@ -2288,7 +2648,16 @@ internal class FloatingLyricsEngine(appContext: Context) {
             }
             setTextColor(palette.muted)
         }
-        nextLyricView?.text = lines.getOrNull(current + 1)?.value?.text.orEmpty()
+        // Below the sung line and its conversion, in order. Views
+        // past the size's count hide; views inside it keep their
+        // row even past the song's end, so the card's height never
+        // breathes as lines come and go.
+        val nextCount = (totalLines - 2).coerceAtLeast(1)
+        for ((index, view) in nextLyricViews.withIndex()) {
+            view.visibility = if (index < nextCount) View.VISIBLE else View.GONE
+            view.text = lines.getOrNull(current + 1 + index)
+                ?.value?.text.orEmpty()
+        }
     }
 
     /**
@@ -2350,6 +2719,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val BUBBLE_SIZE_DP = 56f
         private const val DISMISS_SIZE_DP = 72f
         private const val WIDE_WIDTH_DP = 400
+        private const val MAX_LYRIC_LINES = 11
+        private const val MAX_NEXT_LYRIC_LINES = MAX_LYRIC_LINES - 2
         private const val ARTWORK_PX = 384
         private const val MAX_CACHED_TRACKS = 8
         private const val LONG_PRESS_MS = 450L

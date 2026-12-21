@@ -87,7 +87,7 @@ data class FloatingStyle(
         const val MIN_WIDTH_DP = 260
         const val MAX_WIDTH_DP = 440
         const val DEFAULT_WIDTH_DP = 340
-        const val MIN_HEIGHT_DP = 320
+        const val MIN_HEIGHT_DP = 264
         const val MAX_HEIGHT_DP = 760
         const val MIN_OPACITY_PERCENT = 35
 
