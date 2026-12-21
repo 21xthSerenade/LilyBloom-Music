@@ -303,6 +303,18 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .install-steps li{display:flex;gap:.8rem}
 .install-steps li>span{width:34px;height:34px;flex:0 0 auto;border-radius:50%;background:var(--inverse);color:var(--inverse-text);display:grid;place-items:center;font-weight:750}
 .install-steps p{color:var(--muted);font-size:.92rem}
+.download-info{margin:2rem 0 1.4rem;border-top:1px solid var(--border-strong);padding-top:1.6rem}
+.download-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.download-stats div{border-left:1px solid var(--border);padding-left:1rem}
+.download-stats div:first-child{border-left:0;padding-left:0}
+.download-stats strong{display:block;font-size:clamp(1.7rem,3.4vw,2.6rem);letter-spacing:-.04em;line-height:1.05;font-weight:680}
+.download-stats span{display:block;margin-top:.35rem;color:var(--faint);font-family:"IBM Plex Mono",monospace;font-size:.65rem;letter-spacing:.08em;text-transform:uppercase}
+.download-rows{margin:1.8rem 0 0}
+.download-rows div{display:grid;grid-template-columns:minmax(110px,.35fr) 1fr;gap:1rem;padding:.95rem 0;border-top:1px solid var(--border)}
+.download-rows dt{color:var(--faint);font-family:"IBM Plex Mono",monospace;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;padding-top:.25rem}
+.download-rows dd{margin:0;font-weight:600}
+.download-rows dd.mono{font-weight:500;font-size:.92rem}
+@media(max-width:560px){.download-stats{grid-template-columns:1fr 1fr}.download-stats div:nth-child(3){border-left:0;padding-left:0}}
 .release-links{display:flex;gap:.6rem;color:var(--muted)}
 .release-links a{text-decoration:underline;text-underline-offset:4px}
 .download-phone{position:sticky;top:120px}

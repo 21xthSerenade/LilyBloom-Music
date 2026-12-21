@@ -24,7 +24,7 @@ const translations = {
     'skip':'Lewati ke konten','nav.features':'Fitur','nav.showcase':'Showcase','nav.gallery':'Galeri','nav.download':'Unduh','nav.faq':'FAQ','nav.contact':'Kontak',
     'language.label':'Bahasa','theme.system':'Sistem','theme.light':'Terang','theme.dark':'Gelap',
     'hero.badge':'OPEN SOURCE · PEMUTAR MUSIK ANDROID','hero.sub':'LilyBloom Music adalah tempat yang tenang untuk lagu-lagu kesayanganmu, dengan library, lirik, dan video dalam satu player.','hero.meta':'Gratis dan open source','hero.island':'Musik dan lirik, tepat di bagian atas.',
-    'download.64':'Unduh 64-bit','download.32':'Unduh 32-bit','download.get':'Unduh','download.eyebrow':'UNDUH','download.title1':'Pilih build','download.title2':'untuk HP-mu.','download.body':'Kebanyakan HP Android sekarang sebaiknya memakai 64-bit. HP lama mungkin membutuhkan 32-bit.','download.recommended':'Direkomendasikan','download.64body':'Untuk hampir semua HP Android sekarang.','download.32body':'Untuk HP Android lama yang tidak bisa memasang build 64-bit.','download.other':'Build lainnya','download.x86body':'Untuk perangkat dan emulator tertentu.','download.universalBody':'Build fallback lebih besar untuk arsitektur campuran.','download.notes':'Catatan rilis','download.all':'Semua rilis',
+    'download.64':'Unduh 64-bit','download.32':'Unduh 32-bit','download.get':'Unduh','download.eyebrow':'UNDUH','download.title1':'Pilih build','download.title2':'untuk HP-mu.','download.body':'Kebanyakan HP Android sekarang sebaiknya memakai 64-bit. HP lama mungkin membutuhkan 32-bit.','download.recommended':'Direkomendasikan','download.64body':'Untuk hampir semua HP Android sekarang.','download.32body':'Untuk HP Android lama yang tidak bisa memasang build 64-bit.','download.other':'Build lainnya','download.x86body':'Untuk perangkat dan emulator tertentu.','download.universalBody':'Build fallback lebih besar untuk arsitektur campuran.','download.notes':'Catatan rilis','download.all':'Semua rilis','info.downloads':'Unduhan','info.size':'Ukuran APK, 64-bit','info.version':'Versi','info.system':'Sistem','info.systemValue':'Android 8.0 atau yang lebih baru','info.languages':'Bahasa','info.languagesValue':'21 bahasa','info.package':'Paket','info.status':'Status',
     'trust.eyebrow':'DIBANGUN TERBUKA','trust.title1':'Tanpa pintu terkunci.','trust.title2':'Hanya musik.','trust.body':'Kode, rilis, dan keputusannya tetap terlihat. Unduh APK langsung dari GitHub Release resmi.','trust.gpl':'Lisensi open source','trust.noGate':'Tanpa feature gate','trust.noGateSub':'Tidak ada yang dikunci di balik pembayaran','trust.release':'Unduhan resmi langsung','trust.latest':'Versi publik saat ini',
     'features.eyebrow':'FITUR','features.title1':'Semua di sekitar lagu,','features.title2':'tetap dekat.','features.body':'Lirik yang bisa diikuti, kontrol yang selalu terjangkau, dan alat untuk mengubah baris favorit menjadi sesuatu yang layak dibagikan.',
     'feature.lyrics.title':'Lirik sinkron, baris demi baris','feature.lyrics.body':'Ikuti timing karaoke dengan terjemahan dan romanisasi saat kata-katanya butuh bantuan.',
@@ -58,7 +58,7 @@ const translations = {
     'skip':'コンテンツへ移動','nav.features':'機能','nav.showcase':'ショーケース','nav.gallery':'ギャラリー','nav.download':'ダウンロード','nav.faq':'FAQ','nav.contact':'連絡先',
     'language.label':'言語','theme.system':'システム','theme.light':'ライト','theme.dark':'ダーク',
     'hero.badge':'オープンソース · Android音楽プレイヤー','hero.sub':'LilyBloom Musicは、大切な曲のための静かな場所。ライブラリ、歌詞、動画をひとつのプレイヤーに。','hero.meta':'無料・オープンソース','hero.island':'音楽と歌詞を画面上部に。',
-    'download.64':'64-bitをダウンロード','download.32':'32-bitをダウンロード','download.get':'ダウンロード','download.eyebrow':'ダウンロード','download.title1':'あなたのスマホに合う','download.title2':'ビルドを選ぶ。','download.body':'現在のAndroidスマホの多くは64-bitがおすすめです。古いスマホでは32-bitが必要な場合があります。','download.recommended':'おすすめ','download.64body':'現在のAndroidスマホのほぼすべてに対応します。','download.32body':'64-bitビルドをインストールできない古いAndroidスマホ向けです。','download.other':'その他のビルド','download.x86body':'特定のデバイスやエミュレーター向けです。','download.universalBody':'複数アーキテクチャ向けの大きなフォールバックビルドです。','download.notes':'リリースノート','download.all':'すべてのリリース',
+    'download.64':'64-bitをダウンロード','download.32':'32-bitをダウンロード','download.get':'ダウンロード','download.eyebrow':'ダウンロード','download.title1':'あなたのスマホに合う','download.title2':'ビルドを選ぶ。','download.body':'現在のAndroidスマホの多くは64-bitがおすすめです。古いスマホでは32-bitが必要な場合があります。','download.recommended':'おすすめ','download.64body':'現在のAndroidスマホのほぼすべてに対応します。','download.32body':'64-bitビルドをインストールできない古いAndroidスマホ向けです。','download.other':'その他のビルド','download.x86body':'特定のデバイスやエミュレーター向けです。','download.universalBody':'複数アーキテクチャ向けの大きなフォールバックビルドです。','download.notes':'リリースノート','download.all':'すべてのリリース','info.downloads':'ダウンロード数','info.size':'APKサイズ、64-bit','info.version':'バージョン','info.system':'システム','info.systemValue':'Android 8.0以降','info.languages':'言語','info.languagesValue':'21言語','info.package':'パッケージ','info.status':'ステータス',
     'trust.eyebrow':'オープンに開発','trust.title1':'閉ざされた扉なし。','trust.title2':'音楽だけ。','trust.body':'コード、リリース、決定は公開されています。APKは公式GitHub Releaseから直接ダウンロードできます。','trust.gpl':'オープンソースライセンス','trust.noGate':'機能制限なし','trust.noGateSub':'支払いの向こうに隠されたものはありません','trust.release':'公式直接ダウンロード','trust.latest':'現在の公開バージョン',
     'features.eyebrow':'機能','features.title1':'曲のまわりのすべてを、','features.title2':'近くに。','features.body':'追いやすい歌詞、手の届く操作、お気に入りの一行を共有できる形にするための道具。',
     'feature.lyrics.title':'一行ずつ同期する歌詞','feature.lyrics.body':'翻訳とローマ字表示で、カラオケのタイミングを追えます。',
@@ -388,6 +388,19 @@ function renderReleaseMeta() {
     const date = new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : language === 'id' ? 'id-ID' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(releaseData.published_at));
     el.textContent = `· ${date}`;
   });
+  document.querySelectorAll('[data-total-downloads]').forEach((el) => {
+    el.textContent = typeof releaseData?.totalDownloads === 'number'
+      ? new Intl.NumberFormat(language === 'ja' ? 'ja-JP' : language === 'id' ? 'id-ID' : 'en-US').format(releaseData.totalDownloads)
+      : '·';
+  });
+  document.querySelectorAll('[data-release-status]').forEach((el) => {
+    if (!releaseData?.tag_name) { el.textContent = latestLabel; return; }
+    const date = releaseData.published_at
+      ? new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : language === 'id' ? 'id-ID' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(releaseData.published_at))
+      : '';
+    const released = language === 'id' ? 'rilis' : language === 'ja' ? 'リリース' : 'released';
+    el.textContent = date ? `${releaseData.tag_name}, ${released} ${date}` : releaseData.tag_name;
+  });
   if (releaseData?.assetsByKind) {
     Object.entries(releaseData.assetsByKind).forEach(([kind, asset]) => {
       document.querySelectorAll(`[data-size="${kind}"]`).forEach((el) => { el.textContent = formatBytes(asset.size, language); });
@@ -406,7 +419,24 @@ async function loadRelease() {
       const kind = classifyAsset(asset);
       if (kind && !assetsByKind[kind]) assetsByKind[kind] = asset;
     }
-    releaseData = { ...data, assetsByKind };
+    let totalDownloads = null;
+    try {
+      let total = 0; let page = 1; let seen = false;
+      while (page <= 10) {
+        const listResponse = await fetch(`https://api.github.com/repos/21xthSerenade/LilyBloom-Music/releases?per_page=100&page=${page}`, {
+          headers: { Accept: 'application/vnd.github+json' }
+        });
+        if (!listResponse.ok) break;
+        const releases = await listResponse.json();
+        if (!Array.isArray(releases) || releases.length === 0) break;
+        seen = true;
+        for (const release of releases) for (const asset of release.assets || []) total += asset.download_count || 0;
+        if (releases.length < 100) break;
+        page++;
+      }
+      if (seen) totalDownloads = total;
+    } catch {}
+    releaseData = { ...data, assetsByKind, totalDownloads };
     Object.entries(assetsByKind).forEach(([kind, asset]) => {
       document.querySelectorAll(`[data-download="${kind}"]`).forEach((link) => { link.href = asset.browser_download_url; });
     });
