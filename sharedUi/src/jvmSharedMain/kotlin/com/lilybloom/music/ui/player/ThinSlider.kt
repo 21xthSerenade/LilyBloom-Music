@@ -128,7 +128,11 @@ fun ThinSlider(
         label = "sliderHeight",
     )
     // One travelling phase for the wave, composed only while it is both
-    // asked for and playing: a paused or plain bar costs no frames.
+    // asked for and playing: a paused or plain bar costs no frames. Held
+    // as a State and read only inside the canvas below: read by value
+    // here, the phase recomposed the whole bar — box, canvas, sheen
+    // visibility — on every frame of playback for a change only the
+    // wave's path can see.
     val wavePhase = if (wavy && wavyPlaying && !dragging) {
         rememberInfiniteTransition(label = "seekWave").animateFloat(
             initialValue = 0f,
@@ -137,10 +141,13 @@ fun ThinSlider(
                 animation = tween(durationMillis = WAVE_PERIOD_MS, easing = LinearEasing),
             ),
             label = "seekWavePhase",
-        ).value
+        )
     } else {
-        0f
+        null
     }
+    // The wave's path, rewound and rebuilt each draw rather than
+    // allocated fresh per frame.
+    val wavePath = remember { Path() }
     val waveAmplitude by animateFloatAsState(
         targetValue = if (wavyPlaying && !dragging) 1f else 0.45f,
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
@@ -306,12 +313,14 @@ fun ThinSlider(
                     val wavelength = WAVE_LENGTH.toPx()
                     val centreY = size.height / 2f
                     val endX = played.coerceAtLeast(stroke)
-                    val path = Path()
+                    val phase = wavePhase?.value ?: 0f
+                    val path = wavePath
+                    path.reset()
                     var x = stroke / 2f
-                    path.moveTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - wavePhase))
+                    path.moveTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - phase))
                     while (x < endX) {
                         x = (x + WAVE_STEP_PX).coerceAtMost(endX)
-                        path.lineTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - wavePhase))
+                        path.lineTo(x, centreY + amplitude * sin((x / wavelength) * 2f * PI.toFloat() - phase))
                     }
                     drawPath(
                         path = path,

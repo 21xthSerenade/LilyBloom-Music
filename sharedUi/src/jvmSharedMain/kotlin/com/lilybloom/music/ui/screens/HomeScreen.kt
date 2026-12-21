@@ -424,6 +424,26 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 private val ChipShape = RoundedCornerShape(999.dp)
+
+/**
+ * The feed's card shapes and constant scrims, built once. Allocated in
+ * composition they were new objects on every recomposition of every
+ * card — and a fresh brush is a fresh shader for the card to draw with.
+ */
+private val ShelfCardShape = RoundedCornerShape(24.dp)
+private val CompactRowArtShape = RoundedCornerShape(18.dp)
+private val ChartsArtShape = RoundedCornerShape(12.dp)
+private val HeroShape = RoundedCornerShape(32.dp)
+
+private val HeroScrimBrush = Brush.verticalGradient(
+    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+)
+
+private val PyramidScrimBrush = Brush.verticalGradient(
+    0.55f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.72f),
+)
+
 private val CHIP_SPACING = 8.dp
 /** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
 private const val CHIP_FILL_ALPHA = 0.1f
@@ -737,8 +757,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(18.dp))
-                    .thumbnailBorder(RoundedCornerShape(18.dp))
+                    .clip(CompactRowArtShape)
+                    .thumbnailBorder(CompactRowArtShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -786,7 +806,7 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
             .aspectRatio(4f / 3f)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(HeroShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
     ) {
@@ -797,11 +817,7 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
             modifier = Modifier.matchParentSize(),
         )
         Box(
-            Modifier.matchParentSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
-                ),
-            ),
+            Modifier.matchParentSize().background(HeroScrimBrush),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
             Text(
@@ -809,7 +825,7 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.Black,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(ChipShape)
                     .background(Color.White)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -934,7 +950,7 @@ internal fun SectionHeader(
         Box(
             Modifier
                 .size(width = 4.dp, height = 22.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .clip(ChipShape)
                 .background(MaterialTheme.colorScheme.onBackground),
         )
         Spacer(Modifier.width(10.dp))
@@ -1266,8 +1282,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(24.dp))
-                .thumbnailBorder(RoundedCornerShape(24.dp))
+                .clip(ShelfCardShape)
+                .thumbnailBorder(ShelfCardShape)
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1329,7 +1345,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(ShelfCardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1381,7 +1397,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(24.dp)),
+            .clip(ShelfCardShape),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1423,7 +1439,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp)),
+                        .clip(ShelfCardShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1465,8 +1481,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .thumbnailBorder(RoundedCornerShape(24.dp))
+                        .clip(ShelfCardShape)
+                        .thumbnailBorder(ShelfCardShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
@@ -1666,8 +1682,8 @@ internal fun PyramidCarousel(
                                 translationX = o * pullPx
                                 translationY = minOf(d, 2.5f) * dropPx
                             }
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                            .clip(ShelfCardShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), ShelfCardShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item) },
@@ -1693,12 +1709,7 @@ internal fun PyramidCarousel(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.55f to Color.Transparent,
-                                        1f to Color.Black.copy(alpha = 0.72f),
-                                    ),
-                                ),
+                                .background(PyramidScrimBrush),
                         )
                         if (isCurrentItem(item) && isPlaying) {
                             SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -1807,8 +1818,8 @@ private fun ChartsList(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .thumbnailBorder(RoundedCornerShape(12.dp))
+                            .clip(ChartsArtShape)
+                            .thumbnailBorder(ChartsArtShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                     if (isCurrentItem(item) && isPlaying) {

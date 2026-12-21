@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -211,6 +212,16 @@ internal fun MeshGradientBackground(
         }
     }
 
+    // One cached radial brush per blob slot, keyed by the colour it was
+    // built for. The blobs' centres move on every step of the drift, but
+    // a brush is only its stops: drawn as a unit circle under a
+    // translate-and-scale, the same shader serves every centre and
+    // radius, so a drift frame allocates no gradient and creates no
+    // shader. The colours are quantized above, so the cache only misses
+    // on a colour step, never per frame.
+    val blobBrushes = remember { arrayOfNulls<Brush>(4) }
+    val blobBrushColors = remember { arrayOfNulls<Color>(4) }
+
     // Scale up slightly so the blur's clamped edges never show, then blur the
     // whole layer (RenderEffect, API 31+; a no-op below — the radial falloff
     // already reads soft there).
@@ -267,32 +278,38 @@ internal fun MeshGradientBackground(
                 y = (anchor.y + 0.16f * sin(drift * speeds[index] * 0.9f + index * 2.3f)) * size.height,
             )
             val radius = size.maxDimension * 0.62f
-            drawCircle(
-                // Along smootherstep rather than a straight falloff: a straight one
-                // stops dead at the rim, and that corner showed as a ring where each
-                // blob ended, even through the blur.
-                brush = Brush.radialGradient(
+            // Along smootherstep rather than a straight falloff: a straight one
+            // stops dead at the rim, and that corner showed as a ring where each
+            // blob ended, even through the blur. Unit circle, unit brush:
+            // the transform carries centre and radius, so the stops land
+            // exactly where a centred gradient's would.
+            val brush = if (index in blobBrushColors.indices && blobBrushColors[index] == color) {
+                blobBrushes[index]!!
+            } else {
+                Brush.radialGradient(
                     colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
                         val t = i / FADE_CURVE_STOPS.toFloat()
                         t to color.copy(alpha = BLOB_ALPHA * (1f - smootherStep(t)))
                     },
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
+                    center = Offset.Zero,
+                    radius = 1f,
+                ).also {
+                    if (index in blobBrushes.indices) {
+                        blobBrushes[index] = it
+                        blobBrushColors[index] = color
+                    }
+                }
+            }
+            withTransform({
+                translate(center.x, center.y)
+                scale(radius, radius, pivot = Offset.Zero)
+            }) {
+                drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
+            }
         }
 
         // Gentle scrim so white text stays legible over bright art.
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Black.copy(alpha = 0.10f),
-                    Color.Black.copy(alpha = 0.38f),
-                ),
-            ),
-        )
+        drawRect(brush = MeshScrimBrush)
     }
 }
 
@@ -333,6 +350,14 @@ private fun ambientColor(from: Color, to: Color?, e: Float): Color = when {
 
 /** A blob's opacity at its centre. */
 private const val BLOB_ALPHA = 0.85f
+
+/** The legibility scrim over the blobs; constant, so built once. */
+private val MeshScrimBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color.Black.copy(alpha = 0.10f),
+        Color.Black.copy(alpha = 0.38f),
+    ),
+)
 
 /**
  * How long each palette in a [cyclingMeshPalette] is held, which is also how

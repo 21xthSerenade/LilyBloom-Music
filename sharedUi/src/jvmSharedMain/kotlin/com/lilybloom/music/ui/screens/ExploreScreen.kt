@@ -72,6 +72,18 @@ fun ExploreScreen(
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
 ) {
+    // Moods and genres as large editorial text rows, in the server's own
+    // grouping; a category listed under two headings appears under the
+    // first only. Worked out once per feed rather than on every
+    // recomposition of the page.
+    val sections = remember(state) {
+        val loaded = (state as? UiState.Success)?.data ?: return@remember emptyList()
+        val seen = mutableSetOf<Pair<String, String?>>()
+        loaded.mapNotNull { section ->
+            val categories = section.items.filter { seen.add(it.browseId to it.params) }
+            if (categories.isEmpty()) null else section to categories
+        }
+    }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -118,13 +130,7 @@ fun ExploreScreen(
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
-                        // Moods and genres as large editorial text rows, in
-                        // the server's own grouping; a category listed under
-                        // two headings appears under the first only.
-                        val seen = mutableSetOf<Pair<String, String?>>()
-                        state.data.forEach { section ->
-                            val categories = section.items.filter { seen.add(it.browseId to it.params) }
-                            if (categories.isEmpty()) return@forEach
+                        sections.forEach { (section, categories) ->
                             item(key = "explore-section:${section.title}") {
                                 Text(
                                     text = section.title.uppercase(),

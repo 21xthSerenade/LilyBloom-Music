@@ -616,6 +616,17 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
 
 private val NEXT_GLYPH_SIZE = 25.dp
 
+/** The vinyl's glossy groove ring; constant, so built once. */
+private val VinylGrooveBrush = Brush.sweepGradient(
+    listOf(
+        Color.Black,
+        Color(0xFF3A3A3A),
+        Color.Black,
+        Color(0xFF222222),
+        Color.Black,
+    ),
+)
+
 /**
  * The mini player's cover as a vinyl record: solid black centre (10% of
  * the diameter), artwork ring out to 70%, glossy black outer ring (30%),
@@ -667,15 +678,7 @@ internal fun MiniPlayerVinylArt(
                 val diameter = size.minDimension
                 val radius = diameter / 2f
                 drawCircle(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            Color.Black,
-                            Color(0xFF3A3A3A),
-                            Color.Black,
-                            Color(0xFF222222),
-                            Color.Black,
-                        ),
-                    ),
+                    brush = VinylGrooveBrush,
                     radius = radius * 0.85f,
                     style = Stroke(width = diameter * 0.15f),
                 )

@@ -205,6 +205,24 @@ fun SearchScreen(
     // up: the results are for whatever was searched before this edit began,
     // and so are the filter tabs above them.
     val suggesting = suggestions.isNotEmpty() && !searchingLibrary && !searchingAddons
+    // The result page's shape — playable tracks, the promoted card, the
+    // sections — worked out once per result set. In the list's own DSL
+    // it was re-filtered five ways on every recomposition of the page,
+    // which while typing is every keystroke.
+    val searchPage = remember(results, filter) {
+        val rows = (results as? UiState.Success)?.data ?: return@remember null
+        SearchPageData(
+            tracks = rows.mapNotNull { row ->
+                when (row) {
+                    is SearchResult.TopTrack -> row.song
+                    is SearchResult.Track -> row.song
+                    is SearchResult.Browse -> null
+                }
+            },
+            topResult = rows.filterIsInstance<SearchResult.TopTrack>().firstOrNull(),
+            sections = searchSections(rows, filter),
+        )
+    }
     // Live media results arrive from the parallel typeahead pipeline; show
     // them only while the user is still typing (suggestions visible), so they
     // appear as a dropdown beneath the text completions rather than floating
@@ -317,7 +335,7 @@ fun SearchScreen(
             // one carries a white underline, the rest sit quiet.
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
                 SearchFilterTabs(
-                    options = SearchFilter.entries.map { it.label },
+                    options = SearchFilterLabels,
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 10.dp),
@@ -395,15 +413,9 @@ fun SearchScreen(
                     )
                 }
                 results is UiState.Success -> {
-                    val tracks = results.data
-                        .mapNotNull { row -> when (row) {
-                            is SearchResult.TopTrack -> row.song
-                            is SearchResult.Track -> row.song
-                            is SearchResult.Browse -> null
-                            else -> null
-                        } }
+                    val tracks = searchPage?.tracks.orEmpty()
                     val isCurrentRow = playingRowMatcher(tracks, currentSong)
-                    val topResult = results.data.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
+                    val topResult = searchPage?.topResult
                     if (filter == SearchFilter.ALL && topResult != null) {
                         item(key = "search:top-result:${topResult.song.videoId}") {
                             SwipeToQueueBox(
@@ -419,7 +431,7 @@ fun SearchScreen(
                             }
                         }
                     }
-                    searchSections(results.data, filter).forEach { section ->
+                    searchPage?.sections.orEmpty().forEach { section ->
                         section.title?.let { title ->
                             item(key = "search-section:${title.key}") {
                                 Row(
@@ -566,6 +578,13 @@ private fun TrendingList(onClick: (String) -> Unit) {
 }
 
 private data class SearchSection(val title: org.jetbrains.compose.resources.StringResource?, val rows: List<SearchResult>)
+
+/** One result set's page shape, derived once per set — see [SearchScreen]. */
+private class SearchPageData(
+    val tracks: List<Song>,
+    val topResult: SearchResult.TopTrack?,
+    val sections: List<SearchSection>,
+)
 
 /** The unfiltered page is useful only when its mixed result types are readable at a glance. */
 private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
@@ -1286,3 +1305,6 @@ private fun SearchFilterTabs(
 
 /** How far an addon row the quality setting won't play is dimmed; Material's disabled level. */
 private const val BLOCKED_ROW_ALPHA = 0.38f
+
+/** The filter tabs' labels; the same list on every recomposition. */
+private val SearchFilterLabels = SearchFilter.entries.map { it.label }

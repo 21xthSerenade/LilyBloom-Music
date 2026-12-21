@@ -476,13 +476,17 @@ private fun FeatureCard(
 @Composable
 private fun glassCardBrush(): Brush {
     val scheme = MaterialTheme.colorScheme
-    return Brush.verticalGradient(
-        listOf(
-            scheme.onBackground.copy(alpha = 0.10f),
-            scheme.surfaceVariant.copy(alpha = 0.42f),
-            scheme.surfaceVariant.copy(alpha = 0.30f),
-        ),
-    )
+    // Held against the two colours it is cut from: a fresh brush per
+    // tile recomposition is a fresh shader per tile.
+    return remember(scheme.onBackground, scheme.surfaceVariant) {
+        Brush.verticalGradient(
+            listOf(
+                scheme.onBackground.copy(alpha = 0.10f),
+                scheme.surfaceVariant.copy(alpha = 0.42f),
+                scheme.surfaceVariant.copy(alpha = 0.30f),
+            ),
+        )
+    }
 }
 
 /**

@@ -28,6 +28,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
@@ -289,6 +290,13 @@ fun Modifier.lilyGradientBackground(
             grainBuckets[bucket].add(Offset(grain[g] * size.width, grain[g + 1] * size.height))
             g += 3
         }
+        // One cached unit radial brush per blob, keyed by its quantized
+        // colour and the theme alpha. The drift moves centres a few
+        // times a second and every move re-records the page; the brush
+        // itself only changes on a colour step, so it is built then and
+        // carried by the transform the rest of the time.
+        val blobBrushes = arrayOfNulls<Brush>(DRIFT_BLOBS.size / 5)
+        val blobBrushKeys = arrayOfNulls<Pair<Color, Float>>(DRIFT_BLOBS.size / 5)
         onDrawBehind {
             drawRect(if (darkTheme) Color.Black else Color.White)
             val baseAlpha = if (darkTheme) 0.26f else 0.22f
@@ -301,16 +309,27 @@ fun Modifier.lilyGradientBackground(
                     y = (DRIFT_BLOBS[i + 1] + kotlin.math.sin(angle) * DRIFT_BLOBS[i + 4]) * size.height,
                 )
                 val radius = DRIFT_BLOBS[i + 2] * size.minDimension
-                val color = blobColors[(i / 5) % blobColors.size].value
-                drawCircle(
-                    brush = Brush.radialGradient(
+                val blob = i / 5
+                val color = blobColors[blob % blobColors.size].value
+                val key = color to baseAlpha
+                val brush = if (blobBrushKeys[blob] == key) {
+                    blobBrushes[blob]!!
+                } else {
+                    Brush.radialGradient(
                         colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
-                        center = center,
-                        radius = radius,
-                    ),
-                    radius = radius,
-                    center = center,
-                )
+                        center = Offset.Zero,
+                        radius = 1f,
+                    ).also {
+                        blobBrushes[blob] = it
+                        blobBrushKeys[blob] = key
+                    }
+                }
+                withTransform({
+                    translate(center.x, center.y)
+                    scale(radius, radius, pivot = Offset.Zero)
+                }) {
+                    drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
+                }
                 i += 5
             }
             // Very fine static grain over the plain base for depth.

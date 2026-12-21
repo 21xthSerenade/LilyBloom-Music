@@ -93,6 +93,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
@@ -932,7 +933,12 @@ fun DetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
                             ) {
-                                items(top.chunked(SONGS_PER_COLUMN)) { column ->
+                                itemsIndexed(
+                                    top.chunked(SONGS_PER_COLUMN),
+                                    key = { index, column ->
+                                        "${column.firstOrNull()?.videoId}#$index"
+                                    },
+                                ) { _, column ->
                                     Column(Modifier.width(columnWidth)) {
                                         column.forEach { song ->
                                             CompactSongRow(
@@ -995,13 +1001,20 @@ fun DetailScreen(
                                     modifier = Modifier.padding(start = 8.dp),
                                 )
                             }
-                            SongRow(
-                                modifier = Modifier.weight(1f),
-                                song = if (numbered) {
+                            // The page's sleeve stands in for a row with none
+                            // of its own. Remembered: a fresh copy on every
+                            // recomposition is a new Song to the row, which
+                            // defeats its skipping and re-keys its artwork.
+                            val rowSong = remember(song, numbered, page.thumbnailUrl) {
+                                if (numbered || song.thumbnailUrl != null) {
                                     song
                                 } else {
-                                    song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)
-                                },
+                                    song.copy(thumbnailUrl = page.thumbnailUrl)
+                                }
+                            }
+                            SongRow(
+                                modifier = Modifier.weight(1f),
+                                song = rowSong,
                                 onClick = {
                                     if (picking) toggleShortcutSong(song) else onSongClick(queue, position)
                                 },
@@ -1066,7 +1079,10 @@ fun DetailScreen(
             }
 
             // Albums / Singles & EPs carousels (artist pages).
-            items(page.sections) { shelf ->
+            itemsIndexed(
+                page.sections,
+                key = { index, shelf -> "section:${shelf.title}#$index" },
+            ) { _, shelf ->
                 val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
@@ -1085,7 +1101,12 @@ fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
                     ) {
-                        items(displayItems) { item ->
+                        itemsIndexed(
+                            displayItems,
+                            key = { index, item ->
+                                "${item.browseId ?: item.videoId ?: item.title}#$index"
+                            },
+                        ) { _, item ->
                             SectionCard(
                                 item = item,
                                 palette = palette,
@@ -1291,21 +1312,24 @@ private fun ReleaseHeader(
                             // page colour, not the still sleeve underneath.
                             alpha = 1f - canvasCover
                         }
-                        .drawWithContent {
-                            drawContent()
-                            // The player banner's dissolve, along smootherstep so
-                            // neither end of it shows as a line.
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
-                                        val t = i / FADE_CURVE_STOPS.toFloat()
-                                        t to Color.Black.copy(alpha = 1f - smootherStep(t))
-                                    },
-                                    startY = size.height * (1f - FULL_BLEED_FADE_FRACTION),
-                                    endY = size.height,
-                                ),
-                                blendMode = BlendMode.DstIn,
+                        // The player banner's dissolve, along smootherstep so
+                        // neither end of it shows as a line. Cached per size:
+                        // built in the draw, its stops array and shader were
+                        // remade on every frame the header scrolled through
+                        // the backdrop recording.
+                        .drawWithCache {
+                            val dissolve = Brush.verticalGradient(
+                                colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
+                                    val t = i / FADE_CURVE_STOPS.toFloat()
+                                    t to Color.Black.copy(alpha = 1f - smootherStep(t))
+                                },
+                                startY = size.height * (1f - FULL_BLEED_FADE_FRACTION),
+                                endY = size.height,
                             )
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(brush = dissolve, blendMode = BlendMode.DstIn)
+                            }
                         }
                         .background(palette.elevated),
                 )
@@ -2029,18 +2053,19 @@ private fun PageBackground(
             // left where the artwork stops. Eased rather than run straight: a
             // gradient that changes slope at a stop shows a line at that stop,
             // however close the colours either side of it are.
+            val scrim = remember(palette.wash) {
+                Brush.verticalGradient(
+                    0.45f to Color.Transparent,
+                    0.65f to palette.wash.copy(alpha = 0.30f),
+                    0.82f to palette.wash.copy(alpha = 0.72f),
+                    0.94f to palette.wash.copy(alpha = 0.95f),
+                    1.00f to palette.wash,
+                )
+            }
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            0.65f to palette.wash.copy(alpha = 0.30f),
-                            0.82f to palette.wash.copy(alpha = 0.72f),
-                            0.94f to palette.wash.copy(alpha = 0.95f),
-                            1.00f to palette.wash,
-                        ),
-                    ),
+                    .background(scrim),
             )
         }
     }

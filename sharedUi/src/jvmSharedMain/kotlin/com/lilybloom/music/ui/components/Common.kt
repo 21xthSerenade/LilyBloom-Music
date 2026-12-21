@@ -117,6 +117,12 @@ import androidx.compose.foundation.border
  */
 val PAGE_GUTTER = 16.dp
 
+/** Shared row/card shapes, built once rather than per recomposition. */
+private val RowArtShape = RoundedCornerShape(8.dp)
+private val PlayingBarsShape = RoundedCornerShape(6.dp)
+private val SignInBannerShape = RoundedCornerShape(22.dp)
+private val PillFieldShape = RoundedCornerShape(11.dp)
+
 /**
  * The inset the floating chrome sits at: the mini player, the tab bar and the
  * top bar's controls. The same as [PAGE_GUTTER], so the bars' edges line up
@@ -558,8 +564,8 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .clip(RowArtShape)
+                        .thumbnailBorder(RowArtShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -578,11 +584,20 @@ private fun SongRowContent(
                 color = titleColor,
             )
             Spacer(Modifier.height(2.dp))
-            val subtitle = listOfNotNull(
-                song.artist.takeIf { it.isNotBlank() },
-                song.downloadFormat,
-            ).joinToString(" · ")
-            val quality = if (showSourceQuality) song.sourceQualityBadge() else null
+            // Held against the fields they read: built plain, the list,
+            // the join and the badge lookup ran on every recomposition
+            // of every row.
+            val subtitle = remember(song.artist, song.downloadFormat) {
+                listOfNotNull(
+                    song.artist.takeIf { it.isNotBlank() },
+                    song.downloadFormat,
+                ).joinToString(" · ")
+            }
+            val quality = if (showSourceQuality) {
+                remember(song.sourceQuality, song.sourceHiRes) { song.sourceQualityBadge() }
+            } else {
+                null
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (quality != null) {
                     SourceQualityBadge(
@@ -764,7 +779,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(24.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(PlayingBarsShape)
             .background(Color.Black.copy(alpha = 0.52f)),
         contentAlignment = Alignment.Center,
     ) {
@@ -874,7 +889,7 @@ fun SignInBanner(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SignInBannerShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
         // A card is a few hundred dp the reader is looking straight at, which
@@ -983,7 +998,7 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp))
+            .background(container, PillFieldShape)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
