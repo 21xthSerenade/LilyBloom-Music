@@ -50,7 +50,7 @@
         android:orientation="horizontal"
         android:paddingLeft="14dp"
         android:paddingRight="4dp"
-        android:paddingBottom="5dp">
+        android:paddingBottom="10dp">
 
         <LinearLayout
             android:id="@+id/widget_text"

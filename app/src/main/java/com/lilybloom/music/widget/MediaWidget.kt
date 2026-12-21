@@ -1208,10 +1208,10 @@ abstract class MediaWidget : AppWidgetProvider() {
         // Size buckets. Band and button heights mirror the dimens
         // the layouts ship with; the short variants are what an
         // intermediate resize height gets instead of a clipped band.
-        private const val BAND_DP = 78
-        private const val BAND_SHORT_DP = 62
-        private const val BAND_LARGE_DP = 122
-        private const val BAND_LARGE_SHORT_DP = 108
+        private const val BAND_DP = 86
+        private const val BAND_SHORT_DP = 68
+        private const val BAND_LARGE_DP = 144
+        private const val BAND_LARGE_SHORT_DP = 118
         private const val SHORT_HEIGHT_DP = 100
         private const val LARGE_FULL_HEIGHT_DP = 250
         private const val ARTIST_MIN_HEIGHT_DP = 120

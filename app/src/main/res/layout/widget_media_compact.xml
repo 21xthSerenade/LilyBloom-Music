@@ -78,7 +78,7 @@
         android:orientation="vertical"
         android:paddingLeft="@dimen/widget_band_padding"
         android:paddingRight="@dimen/widget_band_padding"
-        android:paddingBottom="7dp">
+        android:paddingBottom="10dp">
 
         <TextView
             android:id="@+id/widget_title"

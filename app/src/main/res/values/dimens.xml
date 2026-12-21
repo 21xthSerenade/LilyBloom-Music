@@ -21,11 +21,11 @@
       it stacks the title over the buttons, where the wide one has the room to
       set them side by side.
     -->
-    <dimen name="widget_band_compact">78dp</dimen>
-    <dimen name="widget_band_wide">78dp</dimen>
+    <dimen name="widget_band_compact">86dp</dimen>
+    <dimen name="widget_band_wide">86dp</dimen>
     <!-- The 4×4 band: title, artist and lyric stacked over progress, times
          and a five-button row, under the vinyl disc. -->
-    <dimen name="widget_band_large">122dp</dimen>
+    <dimen name="widget_band_large">144dp</dimen>
     <!-- The large widget's vinyl disc. -->
     <dimen name="widget_vinyl_large">124dp</dimen>
 
