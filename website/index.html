@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-theme-mode="system" data-language-mode="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="LilyBloom Music is an open-source Android music player. Your sound in bloom." />
+  <meta name="theme-color" content="#f7f7f5" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/png" href="/assets/lily-black.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="/assets/lily-white.png" media="(prefers-color-scheme: dark)" />
+  <title>LilyBloom Music · Your sound in bloom</title>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      let themeMode = 'system';
+      let languageMode = 'auto';
+      try {
+        themeMode = localStorage.getItem('lilybloom-theme') || 'system';
+        languageMode = localStorage.getItem('lilybloom-language') || 'auto';
+      } catch {}
+      if (!['system','light','dark'].includes(themeMode)) themeMode = 'system';
+      if (!['auto','id','en','ja'].includes(languageMode)) languageMode = 'auto';
+      const systemDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+      const preferred = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
+      let language = languageMode;
+      if (languageMode === 'auto') {
+        language = 'en';
+        for (const item of preferred) {
+          const code = String(item).toLowerCase().split('-')[0];
+          if (['id','en','ja'].includes(code)) { language = code; break; }
+        }
+      }
+      root.dataset.themeMode = themeMode;
+      root.dataset.theme = theme;
+      root.dataset.languageMode = languageMode;
+      root.dataset.language = language;
+      root.lang = language;
+      root.style.colorScheme = theme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#000000' : '#f7f7f5');
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <header class="site-header" data-header>
+    <nav class="nav-shell" aria-label="Primary">
+      <a class="brand" href="#top" aria-label="LilyBloom Music home">
+        <span class="lily-mark" aria-hidden="true"><img class="lily-logo lily-logo-light" src="/assets/lily-black.png" alt="" /><img class="lily-logo lily-logo-dark" src="/assets/lily-white.png" alt="" /></span>
+        <span class="brand-name">LilyBloom</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#showcase" data-i18n="nav.showcase">Showcase</a>
+        <a href="#gallery" data-i18n="nav.gallery">Gallery</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
+      </div>
+      <div class="nav-actions">
+        <label class="select-control">
+          <span class="sr-only" data-i18n="language.label">Language</span>
+          <select data-language-select aria-label="Language">
+            <option value="auto">Auto</option>
+            <option value="id">ID</option>
+            <option value="en">EN</option>
+            <option value="ja">日本語</option>
+          </select>
+        </label>
+        <div class="segmented theme-control" role="group" aria-label="Theme">
+          <button type="button" data-theme-option="system" data-i18n="theme.system">System</button>
+          <button type="button" data-theme-option="light" data-i18n="theme.light">Light</button>
+          <button type="button" data-theme-option="dark" data-i18n="theme.dark">Dark</button>
+        </div>
+        <a class="icon-button" href="https://github.com/21xthSerenade/LilyBloom-Music" target="_blank" rel="noreferrer" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34a2.65 2.65 0 0 0-1.11-1.46c-.91-.62.07-.61.07-.61a2.1 2.1 0 0 1 1.53 1 2.14 2.14 0 0 0 2.92.83 2.15 2.15 0 0 1 .64-1.33c-2.22-.25-4.56-1.11-4.56-4.94a3.86 3.86 0 0 1 1.02-2.68 3.6 3.6 0 0 1 .1-2.64s.83-.27 2.72 1a9.44 9.44 0 0 1 4.96 0c1.89-1.27 2.72-1 2.72-1a3.6 3.6 0 0 1 .1 2.64 3.86 3.86 0 0 1 1.02 2.68c0 3.84-2.34 4.68-4.57 4.93a2.4 2.4 0 0 1 .68 1.86V21c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+        </a>
+        <a class="button button-secondary button-small nav-wiki" href="/wiki">Wiki</a>
+        <a class="button button-primary button-small" href="#download" data-i18n="nav.download">Download</a>
+        <button class="icon-button menu-button" type="button" data-menu-button aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </nav>
+    <div class="mobile-menu" id="mobile-menu" data-mobile-menu hidden>
+      <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#showcase" data-i18n="nav.showcase">Showcase</a>
+      <a href="#gallery" data-i18n="nav.gallery">Gallery</a>
+      <a href="#download" data-i18n="nav.download">Download</a>
+      <a href="#faq" data-i18n="nav.faq">FAQ</a>
+      <a href="#contact" data-i18n="nav.contact">Contact</a>
+      <div class="mobile-controls">
+        <label class="select-control wide">
+          <span data-i18n="language.label">Language</span>
+          <select data-language-select aria-label="Language">
+            <option value="auto">Auto</option><option value="id">Indonesia</option><option value="en">English</option><option value="ja">日本語</option>
+          </select>
+        </label>
+        <div class="segmented" role="group" aria-label="Theme">
+          <button type="button" data-theme-option="system" data-i18n="theme.system">System</button>
+          <button type="button" data-theme-option="light" data-i18n="theme.light">Light</button>
+          <button type="button" data-theme-option="dark" data-i18n="theme.dark">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero section" id="top">
+      <div class="hero-copy container">
+        <p class="eyebrow" data-reveal><span class="status-dot"></span><span data-i18n="hero.badge">OPEN SOURCE · ANDROID MUSIC PLAYER</span></p>
+        <h1 class="hero-title" aria-label="Your sound in bloom">
+          <span class="word-mask"><span class="word">Your</span></span>
+          <span class="word-mask"><span class="word">sound</span></span>
+          <span class="word-mask"><span class="word">in</span></span>
+          <span class="word-mask"><span class="word serif-italic">bloom</span></span><span class="hero-period">.</span>
+        </h1>
+        <p class="hero-sub" data-reveal data-i18n="hero.sub">LilyBloom Music is a quiet place for the songs you love, with your library, lyrics, and videos together in one player.</p>
+        <div class="hero-actions" data-reveal>
+          <a class="button button-primary" data-download="arm64" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest"><span data-i18n="download.64">Download 64-bit</span><span aria-hidden="true">↓</span></a>
+          <a class="button button-secondary" data-download="arm32" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest"><span data-i18n="download.32">Download 32-bit</span><span aria-hidden="true">↓</span></a>
+        </div>
+        <p class="hero-meta mono" data-reveal><span data-release-version>Latest release</span><span aria-hidden="true">·</span><span data-i18n="hero.meta">Free and open source</span><span aria-hidden="true">·</span><span>Android</span></p>
+      </div>
+
+      <div class="hero-stage container" data-parallax-section>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <figure class="phone phone-hero" data-showcase="hero-player" data-asset-slot="public/showcase/hero-player-{theme}.webp" data-reveal><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/hero-player-light.webp" alt="LilyBloom Music player with synced lyrics in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/hero-player-dark.webp" alt="LilyBloom Music player with synced lyrics in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+        <aside class="floating-card island-card" data-float-card>
+          <span class="island-pill"><i></i><b data-i18n="mock.island">Now playing</b><span><svg class="media-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>
+          <strong data-i18n="feature.island.title">Dynamic Island</strong>
+          <span data-i18n="hero.island">Music and lyrics, right at the top.</span>
+        </aside>
+        <aside class="floating-card lyrics-card" data-float-card>
+          <span class="mini-label mono" data-i18n="feature.floating.title">Floating lyrics</span>
+          <strong data-i18n="mock.lyric2">your sound is coming home</strong>
+          <span class="mini-progress"><i></i></span>
+        </aside>
+      </div>
+    </section>
+
+    <section class="trust section-tight" aria-label="Open source facts">
+      <div class="container trust-layout">
+        <div class="trust-copy" data-reveal>
+          <p class="eyebrow mono" data-i18n="trust.eyebrow">BUILT IN THE OPEN</p>
+          <h2><span data-i18n="trust.title1">No locked doors.</span> <em data-i18n="trust.title2">Just music.</em></h2>
+          <p data-i18n="trust.body">The code, releases, and decisions stay visible. Download the APK directly from the official GitHub Release.</p>
+        </div>
+        <figure class="phone phone-small phone-tilt" data-showcase="trust-home" data-asset-slot="public/showcase/trust-home-{theme}.webp" data-reveal><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/trust-home-light.webp" alt="LilyBloom Music home screen in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/trust-home-dark.webp" alt="LilyBloom Music home screen in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+        <div class="trust-grid" data-reveal-group>
+          <a href="#open-source" data-reveal-item><span class="mono">01</span><strong>GPL-3.0</strong><small data-i18n="trust.gpl">Open-source license</small></a>
+          <a href="#open-source" data-reveal-item><span class="mono">02</span><strong data-i18n="trust.noGate">No feature gate</strong><small data-i18n="trust.noGateSub">Nothing held behind payment</small></a>
+          <a href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest" target="_blank" rel="noreferrer" data-reveal-item><span class="mono">03</span><strong>GitHub Release</strong><small data-i18n="trust.release">Direct official download</small></a>
+          <a href="#download" data-reveal-item><span class="mono">04</span><strong data-release-version>Latest release</strong><small data-i18n="trust.latest">Current public version</small></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow mono" data-i18n="features.eyebrow">FEATURES</p>
+          <h2><span data-i18n="features.title1">Everything around the song,</span> <em data-i18n="features.title2">kept close.</em></h2>
+          <p data-i18n="features.body">Lyrics you can follow, controls that stay within reach, and tools for turning a favorite line into something worth sharing.</p>
+        </div>
+        <div class="bento" data-reveal-group>
+          <article class="feature-card feature-large" data-reveal-item data-hover-card>
+            <div class="feature-copy"><span class="mono">01</span><h3 data-i18n="feature.lyrics.title">Synced lyrics, line by line</h3><p data-i18n="feature.lyrics.body">Follow karaoke timing with translation and romanization when the words need a little help.</p></div>
+            <figure class="phone phone-card" data-showcase="feature-lyrics" data-asset-slot="public/showcase/feature-lyrics-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-lyrics-light.webp" alt="LilyBloom Music synced lyrics in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-lyrics-dark.webp" alt="LilyBloom Music synced lyrics in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+          </article>
+
+          <article class="feature-card" data-reveal-item data-hover-card>
+            <div class="feature-copy"><span class="mono">02</span><h3 data-i18n="feature.floating.title">Floating lyrics</h3><p data-i18n="feature.floating.body">Keep the current line visible while you use other apps.</p></div>
+            <figure class="phone phone-card" data-showcase="feature-floating-lyrics" data-asset-slot="public/showcase/feature-floating-lyrics-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-floating-lyrics-light.webp" alt="LilyBloom Music floating lyrics over the home screen" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-floating-lyrics-dark.webp" alt="LilyBloom Music floating lyrics over the home screen" loading="lazy" decoding="async" /></div></div></figure>
+          </article>
+
+          <article class="feature-card feature-wide" data-reveal-item data-hover-card>
+            <div class="feature-copy"><span class="mono">03</span><h3 data-i18n="feature.island.title">Dynamic Island & ambient</h3><p data-i18n="feature.island.body">A quiet pill at the top, a full lyric card when you need it.</p></div>
+            <div class="dual-phones">
+              <figure class="phone phone-card" data-showcase="feature-dynamic-island-ambient" data-asset-slot="public/showcase/feature-dynamic-island-ambient-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-dynamic-island-ambient-light.webp" alt="LilyBloom Music Dynamic Island expanded over the home screen" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-dynamic-island-ambient-dark.webp" alt="LilyBloom Music Dynamic Island expanded over the home screen" loading="lazy" decoding="async" /></div></div></figure>
+              <figure class="phone phone-card" data-showcase="feature-ambient" data-asset-slot="public/showcase/feature-ambient-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-ambient-light.webp" alt="LilyBloom Music ambient lock screen with karaoke lyrics" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-ambient-dark.webp" alt="LilyBloom Music ambient lock screen with karaoke lyrics" loading="lazy" decoding="async" /></div></div></figure>
+            </div>
+          </article>
+
+          <article class="feature-card" data-reveal-item data-hover-card>
+            <div class="feature-copy"><span class="mono">04</span><h3 data-i18n="feature.poster.title">Poster & lyric-video studio</h3><p data-i18n="feature.poster.body">Turn artwork, photos, and favorite lines into posters, GIFs, motion photos, and lyric videos.</p></div>
+            <div class="dual-phones studio-phones">
+              <figure class="phone phone-card" data-showcase="feature-poster-studio"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" data-localized-screen="poster-studio" data-theme-variant="light" src="/showcase/poster-studio-en-light.webp" alt="LilyBloom Music song poster studio in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" data-localized-screen="poster-studio" data-theme-variant="dark" src="/showcase/poster-studio-en-dark.webp" alt="LilyBloom Music song poster studio in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+              <figure class="phone phone-card" data-showcase="feature-lyric-video-studio"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" data-localized-screen="lyric-video-code" data-theme-variant="light" src="/showcase/lyric-video-code-en-light.webp" alt="LilyBloom Music lyric video Code studio in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" data-localized-screen="lyric-video-code" data-theme-variant="dark" src="/showcase/lyric-video-code-en-dark.webp" alt="LilyBloom Music lyric video Code studio in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+            </div>
+          </article>
+
+          <article class="feature-card" data-reveal-item data-hover-card>
+            <div class="feature-copy"><span class="mono">05</span><h3 data-i18n="feature.library.title">Library without the clutter</h3><p data-i18n="feature.library.body">Playlists, favorites, downloads, and imports stay organized.</p></div>
+            <figure class="phone phone-card" data-showcase="feature-library" data-asset-slot="public/showcase/feature-library-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-library-light.webp" alt="LilyBloom Music library screen in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-library-dark.webp" alt="LilyBloom Music library screen in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+          </article>
+
+          <article class="feature-card feature-wide" data-reveal-item data-hover-card>
+            <div class="feature-copy"><span class="mono">06</span><h3 data-i18n="feature.audio.title">Equalizer, widget & honest audio info</h3><p data-i18n="feature.audio.body">Shape the sound, pin the vinyl widget, and see format details without inflated claims.</p></div>
+            <div class="audio-phones">
+              <figure class="phone phone-card" data-showcase="feature-equalizer-widget" data-asset-slot="public/showcase/feature-equalizer-widget-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-equalizer-widget-light.webp" alt="LilyBloom Music manual equalizer in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-equalizer-widget-dark.webp" alt="LilyBloom Music manual equalizer in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+              <figure class="phone phone-card" data-showcase="feature-widget" data-asset-slot="public/showcase/feature-widget-{theme}.webp"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/feature-widget-light.webp" alt="LilyBloom Music widget on the home screen" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/feature-widget-dark.webp" alt="LilyBloom Music widget on the home screen" loading="lazy" decoding="async" /></div></div></figure>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="showcase section" id="showcase" data-showcase-section>
+      <div class="container showcase-shell">
+        <div class="showcase-copy">
+          <p class="eyebrow mono" data-i18n="showcase.eyebrow">SHOWCASE</p>
+          <div class="scene-panels">
+            <article class="scene-panel is-active" data-scene-panel="0"><span class="mono">01 / 04</span><h2><span data-i18n="showcase.1.title1">The player,</span> <em data-i18n="showcase.1.title2">in bloom.</em></h2><p data-i18n="showcase.1.body">Artwork, synced lyrics, translation, and transport controls share one calm screen.</p></article>
+            <article class="scene-panel" data-scene-panel="1"><span class="mono">02 / 04</span><h2><span data-i18n="showcase.2.title1">Lyrics that</span> <em data-i18n="showcase.2.title2">follow you.</em></h2><p data-i18n="showcase.2.body">Floating lyrics stay readable above other apps, then tuck back into a small bubble.</p></article>
+            <article class="scene-panel" data-scene-panel="2"><span class="mono">03 / 04</span><h2><span data-i18n="showcase.3.title1">A pill, a card,</span> <em data-i18n="showcase.3.title2">a lock screen.</em></h2><p data-i18n="showcase.3.body">Dynamic Island and ambient lyrics keep the song present without taking over the phone.</p></article>
+            <article class="scene-panel" data-scene-panel="3"><span class="mono">04 / 04</span><h2><span data-i18n="showcase.4.title1">Make the line</span> <em data-i18n="showcase.4.title2">yours.</em></h2><p data-i18n="showcase.4.body">Build song posters and lyric videos from the moments you want to keep.</p></article>
+          </div>
+          <div class="scene-controls" role="tablist" aria-label="Showcase scenes">
+            <button type="button" class="is-active" data-scene-button="0"><span>01</span><b data-i18n="showcase.1.tab">Player</b></button>
+            <button type="button" data-scene-button="1"><span>02</span><b data-i18n="showcase.2.tab">Floating</b></button>
+            <button type="button" data-scene-button="2"><span>03</span><b data-i18n="showcase.3.tab">Island</b></button>
+            <button type="button" data-scene-button="3"><span>04</span><b data-i18n="showcase.4.tab">Studio</b></button>
+          </div>
+        </div>
+        <div class="showcase-stage" data-showcase-stage>
+          <div class="showcase-glow" data-showcase-glow aria-hidden="true"></div>
+          <figure class="phone phone-showcase is-active" data-showcase="showcase-player-lyrics" data-asset-slot="public/showcase/showcase-player-lyrics-{theme}.webp" data-scene-screen="0"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/showcase-player-lyrics-light.webp" alt="LilyBloom Music player and synced lyrics in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/showcase-player-lyrics-dark.webp" alt="LilyBloom Music player and synced lyrics in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+          <figure class="phone phone-showcase" data-showcase="showcase-floating-lyrics" data-asset-slot="public/showcase/showcase-floating-lyrics-{theme}.webp" data-scene-screen="1"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/showcase-floating-lyrics-light.webp" alt="LilyBloom Music floating lyrics over the home screen" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/showcase-floating-lyrics-dark.webp" alt="LilyBloom Music floating lyrics over the home screen" loading="lazy" decoding="async" /></div></div></figure>
+          <figure class="phone phone-showcase" data-showcase="showcase-dynamic-island-ambient" data-asset-slot="public/showcase/showcase-dynamic-island-ambient-{theme}.webp" data-scene-screen="2"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/showcase-dynamic-island-ambient-light.webp" alt="LilyBloom Music Dynamic Island expanded over the home screen" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/showcase-dynamic-island-ambient-dark.webp" alt="LilyBloom Music Dynamic Island expanded over the home screen" loading="lazy" decoding="async" /></div></div></figure>
+          <figure class="phone phone-showcase" data-showcase="showcase-poster-studio" data-asset-slot="public/showcase/showcase-poster-studio-{theme}.webp" data-scene-screen="3"><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" data-localized-screen="poster-studio" data-theme-variant="light" src="/showcase/poster-studio-en-light.webp" alt="LilyBloom Music poster studio in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" data-localized-screen="poster-studio" data-theme-variant="dark" src="/showcase/poster-studio-en-dark.webp" alt="LilyBloom Music poster studio in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="gallery">
+      <div class="container">
+        <div class="section-head split-head" data-reveal>
+          <div><p class="eyebrow mono" data-i18n="gallery.eyebrow">CREATIVE GALLERY</p><h2><span data-i18n="gallery.title1">Songs become</span> <em data-i18n="gallery.title2">keepsakes.</em></h2></div>
+          <p data-i18n="gallery.body">Posters, motion photos, GIFs, and lyric videos made from the lines that stay with you.</p>
+        </div>
+        <div class="gallery-track" data-gallery-track data-reveal-group>
+          <figure class="poster-card poster-tall" data-reveal-item data-showcase="gallery-song-poster" data-asset-slot="public/showcase/gallery-song-poster.webp"><div class="poster-media"><img class="gallery-output" src="/showcase/gallery-song-poster.webp" alt="LilyBloom song poster with five song cards" loading="lazy" /></div><figcaption><strong data-i18n="gallery.poster">Song poster</strong><span class="mono">LILYBLOOM · GALLERY / POSTER</span></figcaption></figure>
+          <figure class="poster-card" data-reveal-item data-showcase="gallery-motion-photo" data-asset-slot="public/showcase/gallery-motion-photo.webp"><div class="poster-media"><video class="gallery-output gallery-video" src="/showcase/gallery-motion-photo.mp4" poster="/showcase/gallery-motion-photo.webp" autoplay muted loop playsinline preload="metadata" aria-label="LilyBloom motion photo preview"></video><button class="sound-toggle" type="button" data-sound-toggle aria-label="Turn sound on">Sound off</button></div><figcaption><strong data-i18n="gallery.motion">Motion photo</strong><span class="mono">LILYBLOOM · GALLERY / MOTION</span></figcaption></figure>
+          <figure class="poster-card poster-wide" data-reveal-item data-showcase="gallery-lyric-video" data-asset-slot="public/showcase/gallery-lyric-video.webp"><div class="poster-media"><video class="gallery-output gallery-video" src="/showcase/gallery-lyric-video.mp4" poster="/showcase/gallery-lyric-video.webp" autoplay muted loop playsinline preload="metadata" aria-label="LilyBloom Code lyric video preview"></video><button class="sound-toggle" type="button" data-sound-toggle aria-label="Turn sound on">Sound off</button></div><figcaption><strong data-i18n="gallery.video">Lyric video</strong><span class="mono">LILYBLOOM · GALLERY / VIDEO</span></figcaption></figure>
+          <figure class="poster-card" data-reveal-item data-showcase="gallery-gif" data-asset-slot="public/showcase/gallery-gif.webp"><div class="poster-media"><img class="gallery-output" src="/showcase/gallery-gif.webp" alt="Animated LilyBloom GIF poster preview" loading="lazy" /></div><figcaption><strong>GIF</strong><span class="mono">LILYBLOOM · GALLERY / GIF</span></figcaption></figure>
+          <figure class="poster-card poster-tall" data-reveal-item data-showcase="gallery-photo-poster" data-asset-slot="public/showcase/gallery-photo-poster.webp"><div class="poster-media"><img class="gallery-output" src="/showcase/gallery-photo-poster.webp" alt="LilyBloom photo poster with High Hopes song card" loading="lazy" /></div><figcaption><strong data-i18n="gallery.photo">Photo poster</strong><span class="mono">LILYBLOOM · GALLERY / PHOTO</span></figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section open-source" id="open-source">
+      <div class="container open-layout">
+        <div class="open-copy" data-reveal>
+          <p class="eyebrow mono" data-i18n="open.eyebrow">OPEN SOURCE</p>
+          <h2><span data-i18n="open.title1">Open code.</span> <em data-i18n="open.title2">Honest credit.</em></h2>
+          <p data-i18n="open.body">LilyBloom Music is developed in public under GPL-3.0. Features are not locked behind a paywall, and every APK comes from the official GitHub Release.</p>
+          <ul class="check-list">
+            <li data-i18n="open.item1">Public source code and release history</li>
+            <li data-i18n="open.item2">No feature gate or paid unlock</li>
+            <li data-i18n="open.item3">Direct APK downloads from GitHub</li>
+            <li data-i18n="open.item4">BitChord and Mornye credited as upstream projects</li>
+          </ul>
+          <div class="inline-actions">
+            <a class="button button-primary" href="https://github.com/21xthSerenade/LilyBloom-Music" target="_blank" rel="noreferrer" data-i18n="open.source">View source</a>
+            <a class="button button-secondary" href="https://github.com/21xthSerenade/LilyBloom-Music/blob/main/LICENSE" target="_blank" rel="noreferrer" data-i18n="open.license">Read license</a>
+          </div>
+        </div>
+        <figure class="phone phone-medium" data-showcase="open-source-about-settings" data-asset-slot="public/showcase/open-source-about-settings-{theme}.webp" data-reveal><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/open-source-about-settings-light.webp" alt="LilyBloom Music about screen in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/open-source-about-settings-dark.webp" alt="LilyBloom Music about screen in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+      </div>
+    </section>
+
+    <section class="section download-section" id="download">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow mono" data-i18n="download.eyebrow">DOWNLOAD</p>
+          <h2><span data-i18n="download.title1">Choose the build</span> <em data-i18n="download.title2">for your phone.</em></h2>
+          <p><span data-i18n="download.body">Most current Android phones should use 64-bit. Older phones may need 32-bit.</span> <span class="mono release-line"><span data-release-version>Latest release</span><span data-release-date></span></span></p>
+        </div>
+        <div class="download-layout">
+          <div class="download-main">
+            <div class="download-grid" data-reveal-group>
+              <article class="download-card recommended" data-reveal-item data-hover-card>
+                <span class="recommend-badge" data-i18n="download.recommended">Recommended</span>
+                <span class="mono">ARM64-V8A</span><h3>64-bit</h3>
+                <p data-i18n="download.64body">For almost all current Android phones.</p>
+                <div class="file-meta mono"><span data-size="arm64">APK</span><span>Android</span></div>
+                <a class="button button-primary full" data-download="arm64" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest"><span data-i18n="download.64">Download 64-bit</span><span>↓</span></a>
+              </article>
+              <article class="download-card" data-reveal-item data-hover-card>
+                <span class="mono">ARMEABI-V7A</span><h3>32-bit</h3>
+                <p data-i18n="download.32body">For older Android phones that cannot install 64-bit builds.</p>
+                <div class="file-meta mono"><span data-size="arm32">APK</span><span>Android</span></div>
+                <a class="button button-secondary full" data-download="arm32" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest"><span data-i18n="download.32">Download 32-bit</span><span>↓</span></a>
+              </article>
+            </div>
+            <div class="other-builds" data-reveal>
+              <button type="button" data-other-toggle aria-expanded="false"><span data-i18n="download.other">Other builds</span><span aria-hidden="true">＋</span></button>
+              <div class="other-panel" data-other-panel hidden>
+                <article><div><strong>x86_64</strong><p data-i18n="download.x86body">For specific devices and emulators.</p><span class="mono" data-size="x86">APK</span></div><a class="button button-secondary" data-download="x86" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest" data-i18n="download.get">Download</a></article>
+                <article><div><strong>Universal</strong><p data-i18n="download.universalBody">Larger fallback build for mixed architectures.</p><span class="mono" data-size="universal">APK</span></div><a class="button button-secondary" data-download="universal" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest" data-i18n="download.get">Download</a></article>
+              </div>
+            </div>
+            <ol class="install-steps" data-reveal-group>
+              <li data-reveal-item><span>1</span><div><strong data-i18n="install.1title">Download the APK</strong><p data-i18n="install.1body">Pick 64-bit unless your phone is older.</p></div></li>
+              <li data-reveal-item><span>2</span><div><strong data-i18n="install.2title">Allow installation</strong><p data-i18n="install.2body">If Android asks, allow installs from your browser.</p></div></li>
+              <li data-reveal-item><span>3</span><div><strong data-i18n="install.3title">Open LilyBloom</strong><p data-i18n="install.3body">Sign in if you want, or start listening right away.</p></div></li>
+            </ol>
+            <div class="download-info" data-reveal>
+              <div class="download-stats">
+                <div><strong data-total-downloads>·</strong><span data-i18n="info.downloads">Downloads</span></div>
+                <div><strong data-size="arm64">APK</strong><span data-i18n="info.size">APK size, 64-bit</span></div>
+                <div><strong data-release-version>Latest release</strong><span data-i18n="info.version">Version</span></div>
+              </div>
+              <dl class="download-rows">
+                <div><dt data-i18n="info.system">System</dt><dd data-i18n="info.systemValue">Android 8.0 or newer</dd></div>
+                <div><dt data-i18n="info.languages">Languages</dt><dd data-i18n="info.languagesValue">21 languages</dd></div>
+                <div><dt data-i18n="info.package">Package</dt><dd class="mono">com.lilybloom.music</dd></div>
+                <div><dt data-i18n="info.status">Status</dt><dd data-release-status>Latest release</dd></div>
+              </dl>
+            </div>
+            <p class="release-links"><a href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest" target="_blank" rel="noreferrer" data-i18n="download.notes">Release notes</a><span>·</span><a href="https://github.com/21xthSerenade/LilyBloom-Music/releases" target="_blank" rel="noreferrer" data-i18n="download.all">All releases</a></p>
+          </div>
+          <figure class="phone phone-medium download-phone" data-showcase="download-home-install" data-asset-slot="public/showcase/download-home-install-{theme}.webp" data-reveal><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/download-home-install-light.webp" alt="LilyBloom Music home screen in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/download-home-install-dark.webp" alt="LilyBloom Music home screen in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq-section" id="faq">
+      <div class="container faq-layout">
+        <div class="section-head sticky-head" data-reveal>
+          <p class="eyebrow mono">FAQ</p>
+          <h2><span data-i18n="faq.title1">Questions,</span> <em data-i18n="faq.title2">answered plainly.</em></h2>
+          <p data-i18n="faq.body">Still stuck? Open an issue on GitHub and include your phone model and Android version.</p>
+          <a class="text-link" href="https://github.com/21xthSerenade/LilyBloom-Music/issues" target="_blank" rel="noreferrer"><span data-i18n="contact.issues">Report a bug or request a feature</span><span>↗</span></a>
+        </div>
+        <div class="faq-list" data-faq-list>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.1q">Which APK should I download?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.1a">Choose 64-bit for almost all current Android phones. Use 32-bit only for older phones. x86_64 is for specific devices or emulators, and Universal is a larger fallback.</p></div></article>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.2q">What Android version do I need?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.2a">Check the latest GitHub Release notes for the current minimum Android version before installing.</p></div></article>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.3q">Why is LilyBloom not on the Play Store?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.3a">LilyBloom is distributed directly through GitHub Releases so builds stay open, inspectable, and available without a store gate.</p></div></article>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.4q">Is it really open source?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.4a">Yes. LilyBloom Music is GPL-3.0, with BitChord and Mornye credited as upstream projects.</p></div></article>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.5q">How do updates work?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.5a">New public builds are published on GitHub Releases. Download the same architecture build and install it over the previous version.</p></div></article>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.6q">Why do floating lyrics and Dynamic Island need overlay permission?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.6a">Android requires “display over other apps” permission before LilyBloom can draw lyrics or the island above another app. You can turn the features and permission off at any time.</p></div></article>
+          <article class="faq-item"><button type="button" aria-expanded="false"><span data-i18n="faq.7q">Are any features locked behind payment?</span><b>＋</b></button><div class="faq-answer" hidden><p data-i18n="faq.7a">No. LilyBloom has no feature gate. The public build is the full build.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section contact-section" id="contact">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow mono" data-i18n="contact.eyebrow">CONTACT & CREDITS</p>
+          <h2><span data-i18n="contact.title1">Made by a person,</span> <em data-i18n="contact.title2">tested with care.</em></h2>
+        </div>
+        <div class="contact-grid">
+          <article class="profile-card" data-reveal data-hover-card>
+            <img class="avatar" src="https://github.com/21xthSerenade.png?size=256" alt="Takayuki GitHub profile photo" loading="lazy" referrerpolicy="no-referrer" />
+            <p class="mono" data-i18n="contact.developer">DEVELOPER</p>
+            <h3>Takayuki</h3>
+            <p class="handle">@21xthSerenade</p>
+            <p data-i18n="contact.bio">Android developer and security researcher. Open-source maintainer.</p>
+            <a class="button button-primary" href="https://github.com/21xthSerenade/LilyBloom-Music/issues" target="_blank" rel="noreferrer" data-i18n="contact.issues">Report a bug or request a feature</a>
+          </article>
+          <div class="social-area" data-reveal>
+            <div class="primary-socials">
+              <a href="https://github.com/21xthSerenade" target="_blank" rel="noreferrer" data-hover-card><span class="social-label"><svg class="social-icon social-icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="currentColor"/></svg>GitHub</span><strong>21xthSerenade</strong><b>↗</b></a>
+              <a href="mailto:ariefrhmns02@gmail.com" data-hover-card><span class="social-label"><svg class="social-icon social-icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" fill="currentColor"/></svg>Email</span><strong>ariefrhmns02@gmail.com</strong><b>↗</b></a>
+              <a href="https://discord.com/users/789863859330351124" target="_blank" rel="noreferrer" data-hover-card><span class="social-label"><svg class="social-icon social-icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" fill="currentColor"/></svg>Discord</span><strong>21xth_Serenade</strong><b>↗</b></a>
+            </div>
+            <div class="social-pills" aria-label="More social accounts">
+              <a href="https://x.com/21xth_Serenade" target="_blank" rel="noreferrer" aria-label="X · @21xth_Serenade"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z" fill="currentColor"/></svg><span>@21xth_Serenade</span></a>
+              <a href="https://www.facebook.com/21xthSerenade" target="_blank" rel="noreferrer" aria-label="Facebook · 21xthSerenade"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z" fill="currentColor"/></svg><span>21xthSerenade</span></a>
+              <a href="https://t.me/S1xthSerenade" target="_blank" rel="noreferrer" aria-label="Telegram · @S1xthSerenade"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" fill="currentColor"/></svg><span>@S1xthSerenade</span></a>
+              <a href="https://line.me/ti/p/hoshilily.yuki" target="_blank" rel="noreferrer" aria-label="LINE · hoshilily.yuki"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" fill="currentColor"/></svg><span>hoshilily.yuki</span></a>
+              <a href="https://www.linkedin.com/in/0xyuki" target="_blank" rel="noreferrer" aria-label="LinkedIn · 0xyuki"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="currentColor"/><text x="12" y="17" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="var(--surface)">in</text></svg><span>0xyuki</span></a>
+              <a href="https://www.instagram.com/takayuki_404" target="_blank" rel="noreferrer" aria-label="Instagram · @takayuki_404"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077" fill="currentColor"/></svg><span>@takayuki_404</span></a>
+              <a href="https://www.tiktok.com/@sixth.serenade" target="_blank" rel="noreferrer" aria-label="TikTok · @sixth.serenade"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" fill="currentColor"/></svg><span>@sixth.serenade</span></a>
+              <a href="https://www.threads.net/@takayuki_404" target="_blank" rel="noreferrer" aria-label="Threads · @takayuki_404"><svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z" fill="currentColor"/></svg><span>@takayuki_404</span></a>
+            </div>
+          </div>
+          <article class="thanks-card" data-reveal data-hover-card>
+            <p class="mono" data-i18n="thanks.eyebrow">SPECIAL THANKS</p>
+            <h3 data-i18n="thanks.title">To our tester.</h3>
+            <p data-i18n="thanks.body">Thank you for testing LilyBloom on real devices, reporting issues with care, and contributing ideas that helped shape the app.</p>
+            <span class="thanks-lily" aria-hidden="true"><img class="iconic-lily iconic-normal-light" src="/assets/lily-black.png" alt="" aria-hidden="true" /><img class="iconic-lily iconic-normal-dark" src="/assets/lily-white.png" alt="" aria-hidden="true" /></span>
+          </article>
+          <article class="upstream-card" data-reveal>
+            <p class="mono" data-i18n="upstream.eyebrow">UPSTREAM CREDIT</p>
+            <p data-i18n="upstream.body">LilyBloom Music is an open-source fork in the BitChord and Mornye lineage, distributed under GPL-3.0 with upstream credit kept visible.</p>
+          </article>
+          <article class="support-card" data-reveal>
+            <p class="mono" data-i18n="support.eyebrow">SUPPORT</p>
+            <h3 data-i18n="support.title">Keep LilyBloom blooming.</h3>
+            <p data-i18n="support.body">LilyBloom is free and open source, with no gated features. If it keeps your songs close, you can support development with a coffee. Every contribution buys time for fixes and new features.</p>
+            <div class="support-links">
+              <a href="https://trakteer.id/21xthserenade" target="_blank" rel="noreferrer" data-hover-card><span class="social-label"><svg class="social-icon social-icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="currentColor"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="var(--surface)">T</text></svg>Trakteer</span><strong data-i18n="support.trakteer">Indonesia, QRIS and e-wallet</strong><b>↗</b></a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing section">
+      <div class="container closing-layout">
+        <div data-reveal>
+          <p class="eyebrow mono">LILYBLOOM MUSIC</p>
+          <h2>Your sound in <em>bloom</em>.</h2>
+          <p data-i18n="closing.body">Download the public build, follow the lyrics, and make the next song yours.</p>
+          <div class="hero-actions left">
+            <a class="button button-primary" data-download="arm64" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest"><span data-i18n="download.64">Download 64-bit</span><span>↓</span></a>
+            <a class="button button-secondary" data-download="arm32" href="https://github.com/21xthSerenade/LilyBloom-Music/releases/latest"><span data-i18n="download.32">Download 32-bit</span><span>↓</span></a>
+          </div>
+        </div>
+        <figure class="phone phone-medium closing-phone" data-showcase="closing-home-player" data-asset-slot="public/showcase/closing-home-player-{theme}.webp" data-reveal><div class="phone-frame"><div class="phone-screen real-screen"><img class="screenshot-light" src="/showcase/closing-home-player-light.webp" alt="LilyBloom Music home screen with mini player in light mode" loading="lazy" decoding="async" /><img class="screenshot-dark" src="/showcase/closing-home-player-dark.webp" alt="LilyBloom Music home screen with mini player in dark mode" loading="lazy" decoding="async" /></div></div></figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand" href="#top"><span class="lily-mark" aria-hidden="true"><img class="lily-logo lily-logo-light" src="/assets/lily-black.png" alt="" /><img class="lily-logo lily-logo-dark" src="/assets/lily-white.png" alt="" /></span><span class="brand-name">LilyBloom Music</span></a>
+      <p data-i18n="footer.line">Open-source Android music player · GPL-3.0</p>
+      <div><a href="https://github.com/21xthSerenade/LilyBloom-Music" target="_blank" rel="noreferrer">GitHub</a><a href="#download" data-i18n="nav.download">Download</a><a href="#contact" data-i18n="nav.contact">Contact</a></div>
+    </div>
+  </footer>
+
+  <div class="mobile-download-pill" data-mobile-pill aria-hidden="true">
+    <a href="#download" data-i18n="nav.download">Download</a>
+    <a href="https://github.com/21xthSerenade/LilyBloom-Music" target="_blank" rel="noreferrer">GitHub</a>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
