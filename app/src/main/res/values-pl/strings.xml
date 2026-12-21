@@ -104,6 +104,14 @@
     <string name="testing">Testowanie…</string>
     <string name="connected">Połączono</string>
     <string name="account_integrations">Konto i integracje</string>
+    <string name="profile_title">Profil</string>
+    <string name="profile_liked">Polubione</string>
+    <string name="profile_streak">Seria</string>
+    <string name="profile_account">Konto</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music połączono</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music nie połączono</string>
+    <string name="profile_spotify_import">Importuj playlisty</string>
     <string name="youtube_premium_audio">Dźwięk YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Mam Premium: odtwarzaj Opus wyższej jakości ~256 kb/s zamiast standardowych 160 kb/s</string>
     <string name="account_scrobbling">Konto i scrobbling</string>
@@ -2454,6 +2462,7 @@
     <string name="floating_permission_row">Wyświetlanie nad innymi aplikacjami</string>
     <string name="floating_permission_row_subtitle">Jedyne uprawnienie, którego potrzebuje bąbelek. Nic innego w aplikacji od niego nie zależy.</string>
     <string name="floating_width">Szerokość okna</string>
+    <string name="floating_resize">Zmień rozmiar pływających tekstów</string>
     <string name="floating_wide">Szerokie okno</string>
     <string name="floating_background">Tło</string>
     <string name="floating_background_amoled">Czerń AMOLED</string>

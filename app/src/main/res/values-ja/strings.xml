@@ -96,6 +96,14 @@
     <string name="testing">テスト中…</string>
     <string name="connected">接続済み</string>
     <string name="account_integrations">アカウントと連携</string>
+    <string name="profile_title">プロフィール</string>
+    <string name="profile_liked">高評価</string>
+    <string name="profile_streak">ストリーク</string>
+    <string name="profile_account">アカウント</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music 接続済み</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music 未接続</string>
+    <string name="profile_spotify_import">プレイリストをインポート</string>
     <string name="youtube_premium_audio">YouTube Premium オーディオ</string>
     <string name="youtube_premium_audio_subtitle">Premium に加入済み：標準の 160 kbps ではなく、高音質の約 256 kbps Opus で再生します</string>
     <string name="account_scrobbling">アカウントとスクロブリング</string>
@@ -2391,6 +2399,7 @@
     <string name="floating_permission_row">他のアプリの上に表示</string>
     <string name="floating_permission_row_subtitle">バブルに必要な唯一の許可です。アプリの他の機能はこの許可に依存しません。</string>
     <string name="floating_width">ポップアップの幅</string>
+    <string name="floating_resize">フローティング歌詞のサイズを変更</string>
     <string name="floating_wide">ワイドポップアップ</string>
     <string name="floating_background">背景</string>
     <string name="floating_background_amoled">AMOLED ブラック</string>

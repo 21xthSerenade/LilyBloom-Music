@@ -132,6 +132,14 @@
     <string name="testing">Testar…</string>
     <string name="connected">Ansluten</string>
     <string name="account_integrations">Konto &amp; integrationer</string>
+    <string name="profile_title">Profil</string>
+    <string name="profile_liked">Gillade</string>
+    <string name="profile_streak">Serie</string>
+    <string name="profile_account">Konto</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music ansluten</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music inte ansluten</string>
+    <string name="profile_spotify_import">Importera spellistor</string>
     <string name="spotify">Spotify</string>
     <string name="spotify_connect_subtitle">Logga in för att ladda dina spellistor. Uppspelning sker via YouTube Music.</string>
     <string name="spotify_sign_in">Logga in med Spotify</string>
@@ -2267,6 +2275,7 @@
     <string name="floating_permission_row">Visning över andra appar</string>
     <string name="floating_permission_row_subtitle">Den enda behörighet bubblan behöver. Inget annat i appen är beroende av den.</string>
     <string name="floating_width">Popup-bredd</string>
+    <string name="floating_resize">Ändra storlek på flytande låttext</string>
     <string name="floating_wide">Bred popup</string>
     <string name="floating_background">Bakgrund</string>
     <string name="floating_background_amoled">AMOLED-svart</string>

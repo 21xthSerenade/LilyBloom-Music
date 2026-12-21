@@ -102,6 +102,14 @@
     <string name="testing">Đang kiểm tra…</string>
     <string name="connected">Đã kết nối</string>
     <string name="account_integrations">Tài khoản &amp; tích hợp</string>
+    <string name="profile_title">Hồ sơ</string>
+    <string name="profile_liked">Đã thích</string>
+    <string name="profile_streak">Chuỗi</string>
+    <string name="profile_account">Tài khoản</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music đã kết nối</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music chưa kết nối</string>
+    <string name="profile_spotify_import">Nhập danh sách phát</string>
     <string name="youtube_premium_audio">Âm thanh YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Tôi có Premium: phát Opus chất lượng cao hơn ~256 kbps thay vì 160 kbps tiêu chuẩn</string>
     <string name="account_scrobbling">Tài khoản &amp; scrobbling</string>
@@ -2313,6 +2321,7 @@
     <string name="floating_permission_row">Hiển thị trên các ứng dụng khác</string>
     <string name="floating_permission_row_subtitle">Quyền duy nhất bong bóng cần. Không có gì khác trong ứng dụng phụ thuộc vào nó.</string>
     <string name="floating_width">Chiều rộng cửa sổ nổi</string>
+    <string name="floating_resize">Thay đổi kích thước lời bài hát nổi</string>
     <string name="floating_wide">Cửa sổ nổi rộng</string>
     <string name="floating_background">Nền</string>
     <string name="floating_background_amoled">Đen AMOLED</string>

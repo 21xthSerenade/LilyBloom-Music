@@ -562,7 +562,7 @@ internal fun FloatingPermissionPopup(
                         .clip(CircleShape)
                         .background(
                             if (permissionGranted) {
-                                Color(0xFF1F9D66)
+                                colors.label
                             } else {
                                 if (dark) {
                                     Color.White.copy(alpha = 0.12f)
@@ -576,7 +576,7 @@ internal fun FloatingPermissionPopup(
                     Text(
                         text = if (permissionGranted) "✓" else "1",
                         color = if (permissionGranted) {
-                            Color.White
+                            MaterialTheme.colorScheme.background
                         } else {
                             colors.label
                         },

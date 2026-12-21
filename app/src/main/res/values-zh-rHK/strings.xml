@@ -96,6 +96,14 @@
     <string name="testing">測試中…</string>
     <string name="connected">已連線</string>
     <string name="account_integrations">賬號與整合</string>
+    <string name="profile_title">個人資料</string>
+    <string name="profile_liked">喜歡</string>
+    <string name="profile_streak">連續紀錄</string>
+    <string name="profile_account">賬號</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music 已連線</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music 未連線</string>
+    <string name="profile_spotify_import">匯入播放列表</string>
     <string name="youtube_premium_audio">YouTube Premium 音訊</string>
     <string name="youtube_premium_audio_subtitle">我有 Premium：串流更高音質的約 256 kbps Opus，而非標準的 160 kbps</string>
     <string name="account_scrobbling">賬號與Scrobbling</string>
@@ -2373,6 +2381,7 @@
     <string name="floating_permission_row">顯示在其他應用程式上方</string>
     <string name="floating_permission_row_subtitle">這是氣泡唯一需要的權限。應用程式中的其他任何功能都不依賴它。</string>
     <string name="floating_width">彈出視窗寬度</string>
+    <string name="floating_resize">調整浮動歌詞大小</string>
     <string name="floating_wide">寬彈出視窗</string>
     <string name="floating_background">背景</string>
     <string name="floating_background_amoled">AMOLED 純黑</string>

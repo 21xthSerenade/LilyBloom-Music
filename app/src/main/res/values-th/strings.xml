@@ -99,6 +99,14 @@
     <string name="testing">กำลังทดสอบ…</string>
     <string name="connected">เชื่อมต่อแล้ว</string>
     <string name="account_integrations">บัญชีและการเชื่อมต่อ</string>
+    <string name="profile_title">โปรไฟล์</string>
+    <string name="profile_liked">ที่ชอบ</string>
+    <string name="profile_streak">ต่อเนื่อง</string>
+    <string name="profile_account">บัญชี</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music เชื่อมต่อแล้ว</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music ยังไม่ได้เชื่อมต่อ</string>
+    <string name="profile_spotify_import">นำเข้าเพลย์ลิสต์</string>
     <string name="youtube_premium_audio">เสียง YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">ฉันมี Premium: สตรีม Opus คุณภาพสูงกว่า ~256 kbps แทน 160 kbps มาตรฐาน</string>
     <string name="account_scrobbling">บัญชีและการสโครบเบิล</string>
@@ -2379,6 +2387,7 @@
     <string name="floating_permission_row">การแสดงเหนือแอปอื่น</string>
     <string name="floating_permission_row_subtitle">สิทธิ์เพียงอย่างเดียวที่ฟองต้องการ ไม่มีสิ่งอื่นในแอปที่ขึ้นอยู่กับสิทธิ์นี้</string>
     <string name="floating_width">ความกว้างของป๊อปอัป</string>
+    <string name="floating_resize">ปรับขนาดเนื้อเพลงลอย</string>
     <string name="floating_wide">ป๊อปอัปกว้าง</string>
     <string name="floating_background">พื้นหลัง</string>
     <string name="floating_background_amoled">สีดำ AMOLED</string>

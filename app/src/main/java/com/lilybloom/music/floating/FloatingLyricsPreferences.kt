@@ -38,11 +38,17 @@ enum class FloatingBackground {
 data class FloatingStyle(
     /** Popup width in dp; the widen toggle in settings flips the ends. */
     val widthDp: Int = DEFAULT_WIDTH_DP,
+    /**
+     * Popup height in dp, set by dragging the corner handle. Zero
+     * keeps the resting behaviour: the card wraps its content, so a
+     * listener who never resizes sees exactly the shipped card.
+     */
+    val heightDp: Int = 0,
     val background: FloatingBackground = FloatingBackground.AMOLED,
     /** The chosen preset's colour, when [background] is PRESET. */
     val presetColorArgb: Int = PRESETS.first(),
     /** The listener's own colour, when [background] is CUSTOM. */
-    val customColorArgb: Int = 0xFF14342B.toInt(),
+    val customColorArgb: Int = 0xFF1C1E24.toInt(),
     /** Popup opacity, percent. The bubble always stays fully opaque. */
     val opacityPercent: Int = 100,
     /** Artwork blur strength, percent, for ARTWORK_BLUR. */
@@ -64,6 +70,11 @@ data class FloatingStyle(
 ) {
     fun sanitized(): FloatingStyle = copy(
         widthDp = widthDp.coerceIn(MIN_WIDTH_DP, MAX_WIDTH_DP),
+        heightDp = if (heightDp <= 0) {
+            0
+        } else {
+            heightDp.coerceIn(MIN_HEIGHT_DP, MAX_HEIGHT_DP)
+        },
         opacityPercent = opacityPercent.coerceIn(MIN_OPACITY_PERCENT, 100),
         blurPercent = blurPercent.coerceIn(0, 100),
         bubbleXFraction = bubbleXFraction.coerceIn(0f, 1f),
@@ -76,6 +87,8 @@ data class FloatingStyle(
         const val MIN_WIDTH_DP = 260
         const val MAX_WIDTH_DP = 440
         const val DEFAULT_WIDTH_DP = 340
+        const val MIN_HEIGHT_DP = 320
+        const val MAX_HEIGHT_DP = 760
         const val MIN_OPACITY_PERCENT = 35
 
         /**
@@ -146,6 +159,7 @@ object FloatingLyricsPreferences {
         val fallback = FloatingStyle()
         val loaded = FloatingStyle(
             widthDp = prefs.getInt("style_width_dp", fallback.widthDp),
+            heightDp = prefs.getInt("style_height_dp", fallback.heightDp),
             background = runCatching {
                 FloatingBackground.valueOf(
                     prefs.getString("style_background", null)
@@ -190,6 +204,7 @@ object FloatingLyricsPreferences {
         val kept = style.sanitized()
         prefs(context).edit()
             .putInt("style_width_dp", kept.widthDp)
+            .putInt("style_height_dp", kept.heightDp)
             .putString("style_background", kept.background.name)
             .putInt("style_preset_color", kept.presetColorArgb)
             .putInt("style_custom_color", kept.customColorArgb)

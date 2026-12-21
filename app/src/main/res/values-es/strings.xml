@@ -102,6 +102,14 @@
     <string name="testing">Probando…</string>
     <string name="connected">Conectado</string>
     <string name="account_integrations">Cuenta e integraciones</string>
+    <string name="profile_title">Perfil</string>
+    <string name="profile_liked">Me gusta</string>
+    <string name="profile_streak">Racha</string>
+    <string name="profile_account">Cuenta</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music conectado</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music no conectado</string>
+    <string name="profile_spotify_import">Importar listas de reproducción</string>
     <string name="youtube_premium_audio">Audio de YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Tengo Premium: reproducir el Opus de mayor calidad a ~256 kbps en lugar de los 160 kbps habituales</string>
     <string name="account_scrobbling">Cuenta y registro de reproducciones</string>
@@ -2379,6 +2387,7 @@
     <string name="floating_permission_row">Mostrar sobre otras aplicaciones</string>
     <string name="floating_permission_row_subtitle">El único permiso que necesita la burbuja. Nada más en la aplicación depende de él.</string>
     <string name="floating_width">Ancho de la ventana emergente</string>
+    <string name="floating_resize">Cambiar el tamaño de la letra flotante</string>
     <string name="floating_wide">Ventana emergente ancha</string>
     <string name="floating_background">Fondo</string>
     <string name="floating_background_amoled">Negro AMOLED</string>

@@ -102,6 +102,14 @@
     <string name="testing">Test en cours…</string>
     <string name="connected">Connecté</string>
     <string name="account_integrations">Compte et intégrations</string>
+    <string name="profile_title">Profil</string>
+    <string name="profile_liked">Aimés</string>
+    <string name="profile_streak">Série</string>
+    <string name="profile_account">Compte</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music connecté</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music non connecté</string>
+    <string name="profile_spotify_import">Importer des playlists</string>
     <string name="youtube_premium_audio">Audio YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">J\'ai Premium : diffuser l\'Opus de meilleure qualité à ~256 kbps au lieu des 160 kbps standard</string>
     <string name="account_scrobbling">Compte et scrobbling</string>
@@ -2408,6 +2416,7 @@
     <string name="floating_permission_row">Affichage au-dessus des autres applications</string>
     <string name="floating_permission_row_subtitle">La seule autorisation dont la bulle a besoin. Rien d\'autre dans l\'application n\'en dépend.</string>
     <string name="floating_width">Largeur de la fenêtre</string>
+    <string name="floating_resize">Redimensionner les paroles flottantes</string>
     <string name="floating_wide">Fenêtre large</string>
     <string name="floating_background">Arrière-plan</string>
     <string name="floating_background_amoled">Noir AMOLED</string>

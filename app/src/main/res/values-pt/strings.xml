@@ -103,6 +103,14 @@
     <string name="testing">Testando…</string>
     <string name="connected">Conectado</string>
     <string name="account_integrations">Conta e integrações</string>
+    <string name="profile_title">Perfil</string>
+    <string name="profile_liked">Curtidas</string>
+    <string name="profile_streak">Sequência</string>
+    <string name="profile_account">Conta</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music conectado</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music não conectado</string>
+    <string name="profile_spotify_import">Importar playlists</string>
     <string name="youtube_premium_audio">Áudio do YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">Tenho Premium: transmitir o Opus de maior qualidade a ~256 kbps em vez dos 160 kbps padrão</string>
     <string name="account_scrobbling">Conta e scrobbling</string>
@@ -2412,6 +2420,7 @@
     <string name="floating_permission_row">Apresentação sobre outras aplicações</string>
     <string name="floating_permission_row_subtitle">A única permissão de que a bolha precisa. Nada mais na aplicação depende dela.</string>
     <string name="floating_width">Largura da janela</string>
+    <string name="floating_resize">Redimensionar a letra flutuante</string>
     <string name="floating_wide">Janela larga</string>
     <string name="floating_background">Fundo</string>
     <string name="floating_background_amoled">Preto AMOLED</string>

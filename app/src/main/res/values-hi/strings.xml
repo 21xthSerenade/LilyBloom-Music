@@ -101,6 +101,14 @@
     <string name="testing">जांच हो रही है…</string>
     <string name="connected">कनेक्टेड</string>
     <string name="account_integrations">खाता और एकीकरण</string>
+    <string name="profile_title">प्रोफ़ाइल</string>
+    <string name="profile_liked">पसंद किए गए</string>
+    <string name="profile_streak">श्रृंखला</string>
+    <string name="profile_account">खाता</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music कनेक्टेड</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music कनेक्टेड नहीं</string>
+    <string name="profile_spotify_import">प्लेलिस्ट आयात करें</string>
     <string name="youtube_premium_audio">YouTube Premium ऑडियो</string>
     <string name="youtube_premium_audio_subtitle">मेरे पास Premium है: सामान्य 160 kbps के बजाय उच्च गुणवत्ता वाला ~256 kbps Opus स्ट्रीम करें</string>
     <string name="account_scrobbling">खाता और स्क्रॉबलिंग</string>
@@ -2402,6 +2410,7 @@
     <string name="floating_permission_row">अन्य ऐप्स के ऊपर दिखना</string>
     <string name="floating_permission_row_subtitle">वह एकमात्र अनुमति जिसकी बबल को ज़रूरत है। ऐप में और कुछ उस पर निर्भर नहीं है।</string>
     <string name="floating_width">पॉपअप की चौड़ाई</string>
+    <string name="floating_resize">फ़्लोटिंग लिरिक्स का आकार बदलें</string>
     <string name="floating_wide">चौड़ा पॉपअप</string>
     <string name="floating_background">पृष्ठभूमि</string>
     <string name="floating_background_amoled">AMOLED काला</string>

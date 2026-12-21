@@ -103,6 +103,14 @@
     <string name="testing">בודק…</string>
     <string name="connected">מחובר</string>
     <string name="account_integrations">חשבון &amp; אינטגרציות</string>
+    <string name="profile_title">פרופיל</string>
+    <string name="profile_liked">אהבתי</string>
+    <string name="profile_streak">רצף</string>
+    <string name="profile_account">חשבון</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="profile_youtube_music_connected">YouTube Music מחובר</string>
+    <string name="profile_youtube_music_not_connected">YouTube Music לא מחובר</string>
+    <string name="profile_spotify_import">ייבוא פלייליסטים</string>
     <string name="youtube_premium_audio">אודיו של YouTube Premium</string>
     <string name="youtube_premium_audio_subtitle">יש לי Premium: הזרמת Opus באיכות גבוהה יותר של ~256 kbps במקום 160 kbps הרגילים</string>
     <string name="account_scrobbling">חשבון &amp; סקרובלינג</string>
@@ -2412,6 +2420,7 @@
     <string name="floating_permission_row">הצגה מעל אפליקציות אחרות</string>
     <string name="floating_permission_row_subtitle">ההרשאה היחידה שהבועה זקוקה לה. שום דבר אחר באפליקציה אינו תלוי בה.</string>
     <string name="floating_width">רוחב החלון הקופץ</string>
+    <string name="floating_resize">שינוי גודל המילים הצפות</string>
     <string name="floating_wide">חלון קופץ רחב</string>
     <string name="floating_background">רקע</string>
     <string name="floating_background_amoled">שחור AMOLED</string>
