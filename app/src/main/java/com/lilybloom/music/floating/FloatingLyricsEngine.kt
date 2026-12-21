@@ -997,14 +997,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
             // against the card's edge on a full-width line.
             setPadding(dp(8f), 0, dp(8f), 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val radius = dp(3f).toFloat()
+                // A thin blur only: the lines around the sung one
+                // stay faintly readable, softened rather than
+                // smeared out. The heavier radius read as fog.
+                val radius = dp(1.2f).toFloat()
                 setRenderEffect(
                     RenderEffect.createBlurEffect(
                         radius, radius, Shader.TileMode.CLAMP,
                     ),
                 )
             } else {
-                alpha = 0.38f
+                alpha = 0.55f
             }
         }
 
