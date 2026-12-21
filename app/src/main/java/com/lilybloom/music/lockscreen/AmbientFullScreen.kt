@@ -26,13 +26,11 @@ import com.lilybloom.music.R
  * system launches the intent instead of merely posting the
  * notification.
  *
- * This is the fallback door. The primary one is
- * [AmbientLockWatcher]: the shared accessibility service sees the
- * keyguard while music plays and launches the player directly,
- * which lands on phones whose lock screen never honours the
- * full-screen intent even with every allowance granted. This
- * notification still covers play pressed with the screen off and
- * phones where the accessibility service is not enabled.
+ * This is the only automatic door while the accessibility and
+ * notification-listener services stay undeclared in the manifest
+ * (the Play Protect trial): nothing else may launch the player
+ * over the keyguard, so this notification, its channel and the
+ * full-screen allowance below have to be right on their own.
  *
  * That intent rides on its own notification, never on the media
  * notification. The media card is the ongoing playback surface and
@@ -113,8 +111,25 @@ object AmbientFullScreen {
     var lastBlocked: Blocked = Blocked.NONE
         private set
 
-    /** The ambient channel: high importance, silent. See [ensureChannel]. */
-    const val CHANNEL_ID = "lilybloom_ambient_v1"
+    /**
+     * The ambient channel: high importance, silent. See
+     * [ensureChannel].
+     *
+     * v2, not v1: a channel whose importance was set to none
+     * keeps that state when the same id is created again, and
+     * creating it at High cannot raise it back — the listener's
+     * (or a restored) block wins over the importance asked for.
+     * That is how a fresh install could arrive with the ambient
+     * category already blocked and its system toggle off, with
+     * nothing the app created ever able to turn it on. A new id
+     * starts from the importance it is created with, so v2 is
+     * born at High; [ensureChannel] removes v1 so Settings does
+     * not carry the dead, blocked row beside the live one.
+     */
+    const val CHANNEL_ID = "lilybloom_ambient_v2"
+
+    /** The blocked predecessor [ensureChannel] removes. */
+    private const val LEGACY_CHANNEL_ID = "lilybloom_ambient_v1"
 
     /** The ambient notification's own id, never the media card's. */
     const val NOTIFICATION_ID = 0xA11C
@@ -155,11 +170,15 @@ object AmbientFullScreen {
     }
 
     /**
-     * Creates the ambient channel at IMPORTANCE_HIGH and silent.
-     * Creating a channel that already exists changes nothing the
-     * listener set in system settings — importance included — so
-     * calling this on every post is safe and never raises a channel
-     * the listener deliberately lowered.
+     * Creates the ambient channel at IMPORTANCE_HIGH and silent,
+     * and removes the legacy v1 channel. Creating a channel that
+     * already exists changes nothing the listener set in system
+     * settings — importance included — so calling this on every
+     * enable and every post is safe and never raises a channel
+     * the listener deliberately lowered. It is also the migration:
+     * the first call after the v2 bump creates the fresh High
+     * channel and deletes the remembered-blocked v1, so no
+     * separate upgrade step has to run before ambient can alert.
      */
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -176,6 +195,7 @@ object AmbientFullScreen {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         runCatching { manager.createNotificationChannel(channel) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
     }
 
     /**
@@ -223,14 +243,31 @@ object AmbientFullScreen {
     }
 
     /**
-     * The system screen for this channel: notifications on or off,
-     * and its importance, in one place.
+     * The system screen that can fix the current notification
+     * state. App notifications off entirely is fixed on the app's
+     * notification screen — the channel page cannot grant what
+     * the app-level switch (or the Android 13 permission behind
+     * it) has not, and sending the listener there left them
+     * staring at a category toggle that stayed off. A blocked or
+     * quiet channel, with app notifications on, is fixed on the
+     * channel's own page. The channel is ensured first so that
+     * page is the live v2 channel at High, never a missing or
+     * legacy row. Every guide and status row routes through
+     * here, so they all land on the screen that matches the
+     * state [blocked] just named.
      */
-    fun channelSettingsIntent(context: Context): Intent =
-        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+    fun channelSettingsIntent(context: Context): Intent {
+        ensureChannel(context)
+        if (channelBlocked(context) == Blocked.NOTIFICATIONS_OFF) {
+            return Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        }
+        return Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
         }
+    }
 
     /** Whether the panel is awake; screen off launches ambient too. */
     fun isScreenOn(context: Context): Boolean =

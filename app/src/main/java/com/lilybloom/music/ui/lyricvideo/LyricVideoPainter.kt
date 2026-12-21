@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -14,7 +15,6 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -141,6 +141,9 @@ internal class LyricVideoPainter(
     }
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val footerLogoPaint = Paint(
+        Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG,
+    )
 
     private val coverBitmap: Bitmap? = cover
 
@@ -152,12 +155,65 @@ internal class LyricVideoPainter(
     private val scratchSrc = Rect()
     private val scratchPath = Path()
 
-    /** The footer mark, inflated once rather than on every frame. */
-    private val footerLogo by lazy {
+    // The watermark's type and mark sizes, settled once: the mark is
+    // pre-rendered for exactly this painter's frame (the 720p preview
+    // painter and the export painter each build their own), so the
+    // geometry below and the bitmap can never disagree.
+    private val footerTextSize = unit * 0.037f
+    private val footerLogoH = footerTextSize * 1.28f
+    private val footerLogoW = footerLogoH * FOOTER_LOGO_ASPECT
+
+    /**
+     * The footer mark, pre-rendered once at [FOOTER_LOGO_SUPERSAMPLE]
+     * times its drawn size rather than on every frame.
+     *
+     * The source is a 512x440 line drawing whose strokes are a few
+     * pixels wide; drawn straight into the pill it shrinks roughly
+     * thirteenfold in the preview and ninefold at 1080p, and a single
+     * bilinear step over that range samples a handful of source pixels
+     * per output pixel, so the fine lines broke up into grey mush and
+     * moire (burik/pecah) however correct the bounds were. Stepping
+     * down by halves to a 4x supersample averages every stroke's true
+     * coverage, and mipmaps carry that averaging into the final draw.
+     */
+    private val footerLogo: Bitmap? by lazy {
         runCatching {
-            ResourcesCompat.getDrawable(
-                context.resources, R.drawable.ic_lily_white, null,
-            )
+            val source = BitmapFactory.decodeResource(
+                context.resources,
+                R.drawable.ic_lily_white,
+                BitmapFactory.Options().apply {
+                    // The drawable is nodpi; say so outright, so no
+                    // density scaling ever reshapes the mark.
+                    inScaled = false
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                },
+            ) ?: return@runCatching null
+            val targetW = (footerLogoW * FOOTER_LOGO_SUPERSAMPLE)
+                .roundToInt().coerceAtLeast(1)
+            val targetH = (footerLogoH * FOOTER_LOGO_SUPERSAMPLE)
+                .roundToInt().coerceAtLeast(1)
+            var current = source
+            // Halve until within twice the supersampled size, then land
+            // exactly on it, the same stepped downscale the blurred
+            // ground uses: each filtered step averages its
+            // neighbourhood, so no aliasing survives into the pill.
+            while (current.width > targetW * 2 || current.height > targetH * 2) {
+                val next = Bitmap.createScaledBitmap(
+                    current,
+                    (current.width / 2).coerceAtLeast(targetW),
+                    (current.height / 2).coerceAtLeast(targetH),
+                    true,
+                )
+                if (current !== source) current.recycle()
+                current = next
+            }
+            if (current.width != targetW || current.height != targetH) {
+                val next = Bitmap.createScaledBitmap(current, targetW, targetH, true)
+                if (current !== source) current.recycle()
+                current = next
+            }
+            if (current !== source) source.recycle()
+            current.apply { setHasMipMap(true) }
         }.getOrNull()
     }
 
@@ -1292,55 +1348,66 @@ internal class LyricVideoPainter(
         inkOverride: Int? = null,
         baselineOverride: Float? = null,
     ) {
-        val pill = true
         // The pill is dark on every ground, so the mark on it is white.
         val footerInk = Color.WHITE
-        val textSize = unit * 0.037f
+        val textSize = footerTextSize
         plainPaint.textSize = textSize
         plainPaint.isFakeBoldText = true
         plainPaint.textAlign = Paint.Align.LEFT
         val label = "LilyBloom Music"
         val textW = plainPaint.measureText(label)
-        val logoH = textSize * 1.28f
-        // The mark keeps its own aspect (512x440): a guessed wider
-        // box stretched the lily flat.
-        val logoW = logoH * (footerLogo?.let {
-            if (it.intrinsicHeight > 0) {
-                it.intrinsicWidth.toFloat() / it.intrinsicHeight
-            } else {
-                null
-            }
-        } ?: (512f / 440f))
+        // The mark keeps its own aspect (512x440, in [footerLogoW]): a
+        // guessed wider box stretched the lily flat (gepeng).
+        val logoW = footerLogoW
+        val logoH = footerLogoH
         val gap = textSize * 0.42f
-        val baseline = baselineOverride ?: (height - height * 0.032f)
+        val padX = textSize * 0.78f
+        val padY = textSize * 0.48f
         val left = (width - logoW - gap - textW) / 2f
-        if (pill) {
-            val padX = textSize * 0.78f
-            val padY = textSize * 0.48f
-            shapePaint.style = Paint.Style.FILL
-            shapePaint.color = 0x8C0B0B12.toInt()
-            scratchRect2.set(
-                left - padX, baseline - logoH - padY + textSize * 0.36f,
-                left + logoW + gap + textW + padX, baseline + padY,
+        // Everything hangs off the pill's own centre. The old geometry
+        // hung off the text baseline instead: the mark's box ended
+        // 0.36 text sizes below the baseline, but the pill's bottom
+        // was only padY below it, leaving 0.48 of padding over the
+        // mark and 0.12 under it. The true-aspect box from the
+        // previous fix therefore still sat sunk against the pill's
+        // foot, its lower petals riding the pill's curve. Here the
+        // pill is logoH + 2*padY tall and the mark and the words are
+        // both centred in it, so the padding matches top and bottom.
+        // The pill's bottom edge stays where it always sat (padY
+        // below the caller's baseline); the pill grows upward by the
+        // missing 0.36, never down out of the card or frame.
+        val pillBottom = (baselineOverride ?: (height - height * 0.032f)) + padY
+        val pillTop = pillBottom - (logoH + padY * 2f)
+        val centreY = (pillTop + pillBottom) / 2f
+        shapePaint.style = Paint.Style.FILL
+        shapePaint.color = 0x8C0B0B12.toInt()
+        scratchRect2.set(
+            left - padX, pillTop,
+            left + logoW + gap + textW + padX, pillBottom,
+        )
+        val pillRadius = scratchRect2.height() / 2f
+        canvas.drawRoundRect(scratchRect2, pillRadius, pillRadius, shapePaint)
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
+        shapePaint.color = 0x40FFFFFF
+        canvas.drawRoundRect(scratchRect2, pillRadius, pillRadius, shapePaint)
+        shapePaint.style = Paint.Style.FILL
+        footerLogo?.let { logo ->
+            // A float destination rect at the mark's true aspect, not
+            // integer drawable bounds: rounding each edge on its own
+            // could shave a pixel off one side of a ~40px-wide mark.
+            scratchRect.set(
+                left, centreY - logoH / 2f,
+                left + logoW, centreY + logoH / 2f,
             )
-            val pillRadius = scratchRect2.height() / 2f
-            canvas.drawRoundRect(scratchRect2, pillRadius, pillRadius, shapePaint)
-            shapePaint.style = Paint.Style.STROKE
-            shapePaint.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
-            shapePaint.color = 0x40FFFFFF
-            canvas.drawRoundRect(scratchRect2, pillRadius, pillRadius, shapePaint)
-            shapePaint.style = Paint.Style.FILL
-        }
-        footerLogo?.let {
-            it.alpha = 255
-            it.setBounds(
-                left.roundToInt(), (baseline - logoH + textSize * 0.36f).roundToInt(),
-                (left + logoW).roundToInt(), (baseline + textSize * 0.36f).roundToInt(),
-            )
-            it.draw(canvas)
+            canvas.drawBitmap(logo, null, scratchRect, footerLogoPaint)
         }
         plainPaint.color = ColorUtils.setAlphaComponent(footerInk, 242)
-        if (pill) plainPaint.clearShadowLayer()
+        plainPaint.clearShadowLayer()
+        // The words centred on the same line as the mark, by the
+        // face's own ascent and descent rather than a guessed offset.
+        val metrics = plainPaint.fontMetrics
+        val baseline = centreY - (metrics.ascent + metrics.descent) / 2f
         canvas.drawText(label, left + logoW + gap, baseline, plainPaint)
         plainPaint.isFakeBoldText = false
     }
@@ -1761,6 +1828,12 @@ internal class LyricVideoPainter(
         const val DIM_ALPHA = 0.62f
         const val SPOTLIGHT_DIM_ALPHA = 0.30f
         const val LYRICS_WINDOW_LINES = 7
+
+        /** The lily mark's own aspect: ic_lily_white is 512x440. */
+        const val FOOTER_LOGO_ASPECT = 512f / 440f
+
+        /** How far above its drawn size the watermark mark is rendered. */
+        const val FOOTER_LOGO_SUPERSAMPLE = 4
     }
 }
 

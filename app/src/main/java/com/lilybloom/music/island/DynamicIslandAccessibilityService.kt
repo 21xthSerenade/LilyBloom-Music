@@ -57,7 +57,9 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
         DynamicIslandPreferences.load(this)
         DynamicIslandController.ensureStarted(this)
         scope.launch {
-            DynamicIslandPreferences.settings.collect { syncEngine() }
+            DynamicIslandPreferences.settings.collect {
+                runCatching { syncEngine() }
+            }
         }
         syncEngine()
         // Ambient's keyguard watcher, independent of the island's own
@@ -76,15 +78,27 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
             DynamicIslandHost.resolve(this, settings.hostMode) ==
             DynamicIslandResolvedHost.ACCESSIBILITY
         if (wantsAccessibility && engine == null) {
-            engine = DynamicIslandEngine(this, openShade = {
-                // A long pull down on the island is a pull on the status
-                // bar: open the shade the way the system would, and the
-                // engine hides itself until the shade closes.
-                performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-            }).also { it.start() }
+            val created = runCatching {
+                DynamicIslandEngine(this, openShade = {
+                    // A long pull down on the island is a pull on the status
+                    // bar: open the shade the way the system would, and the
+                    // engine hides itself until the shade closes.
+                    performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+                })
+            }.getOrNull() ?: return
+            // Publish before start, as the overlay controller does, so
+            // nothing start triggers can create a second engine, and a
+            // failed start is dropped instead of force-closing.
+            engine = created
+            val started = runCatching { created.start() }.getOrDefault(false)
+            if (!started && engine === created) {
+                engine = null
+                runCatching { created.destroy() }
+            }
         } else if (!wantsAccessibility && engine != null) {
-            engine?.destroy()
+            val running = engine
             engine = null
+            if (running != null) runCatching { running.destroy() }
         }
     }
 

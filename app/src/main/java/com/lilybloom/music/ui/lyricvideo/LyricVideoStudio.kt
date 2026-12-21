@@ -1146,7 +1146,10 @@ private fun LyricVideoPreview(
             drawImage(
                 image = stillImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.Low,
+                // Bilinear with mipmaps, as the poster preview
+                // draws: Low alone aliases the downscale to the
+                // canvas and the watermark mark goes burik.
+                filterQuality = FilterQuality.Medium,
             )
         }
         return
@@ -1294,7 +1297,10 @@ private fun LyricVideoPreview(
             drawImage(
                 image = previewImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.Low,
+                // Bilinear with mipmaps, as the poster preview
+                // draws: Low alone aliases the downscale to the
+                // canvas and the watermark mark goes burik.
+                filterQuality = FilterQuality.Medium,
             )
         }
         PreviewTransport(

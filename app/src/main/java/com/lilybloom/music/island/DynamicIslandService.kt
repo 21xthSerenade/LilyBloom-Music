@@ -79,6 +79,7 @@ import com.lilybloom.music.floating.FloatingToggleResult
 import com.lilybloom.music.playback.PlaybackService
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.widget.MediaWidgetSnapshot
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,16 +117,16 @@ object DynamicIslandController {
     private var watchingForeground = false
 
     /** Whether the listener has enabled the island's accessibility service. */
-    fun isAccessibilityEnabled(context: Context): Boolean {
+    fun isAccessibilityEnabled(context: Context): Boolean = runCatching {
         val expected = ComponentName(context, DynamicIslandAccessibilityService::class.java)
         val enabled = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        return enabled.split(':').any { entry ->
+        ) ?: return@runCatching false
+        enabled.split(':').any { entry ->
             ComponentName.unflattenFromString(entry) == expected
         }
-    }
+    }.getOrDefault(false)
 
     /** The system screen where accessibility services are enabled or disabled. */
     fun accessibilitySettingsIntent(): Intent =
@@ -141,7 +142,16 @@ object DynamicIslandController {
     @Volatile
     private var syncingHost = false
 
-    private val hostScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val permissionRetryToken = Any()
+
+    @Volatile
+    private var permissionRetryPending = false
+
+    private val hostScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, _ -> },
+    )
 
     /**
      * Prepares the island on app launch: loads its preferences, starts
@@ -150,13 +160,42 @@ object DynamicIslandController {
      * service, if that is the resolved host and the listener enabled it,
      * is already running under the system's care. A no-op when the island
      * is off or its permission is missing, and never a gate.
+     *
+     * Safe to call from any thread and safe to re-enter: window work is
+     * moved to the main thread, and a failed step leaves the next call
+     * (app launch, Settings resume, a settings change) free to retry
+     * instead of taking the process down.
      */
     fun ensureStarted(context: Context) {
         val app = context.applicationContext
-        DynamicIslandPreferences.load(app)
-        watchForeground(app)
-        watchHost(app)
-        syncOverlayEngine(app)
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { ensureStarted(app) }
+            return
+        }
+        prepare(app)
+        runCatching { syncOverlayEngine(app) }
+    }
+
+    /**
+     * The preparation an engine may ask for from its own start: load the
+     * preferences and start the foreground and host watchers, without
+     * synchronising the overlay engine. That split is load-bearing. The
+     * overlay engine is created by [syncOverlayEngine], so an engine
+     * start that called back into [ensureStarted] used to re-enter the
+     * sync before the new engine had been published, create another
+     * engine, and recurse until the stack overflowed. That path was
+     * unreachable while Motorola took the accessibility host; resolving
+     * every host to the system overlay exposed it on the first grant.
+     */
+    internal fun prepare(context: Context) {
+        val app = context.applicationContext
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { prepare(app) }
+            return
+        }
+        runCatching { DynamicIslandPreferences.load(app) }
+        runCatching { watchForeground(app) }
+        runCatching { watchHost(app) }
     }
 
     /**
@@ -166,8 +205,13 @@ object DynamicIslandController {
      * engine is stopped here.
      */
     fun stop(context: Context) {
-        DynamicIslandPreferences.load(context.applicationContext)
-        syncOverlayEngine(context.applicationContext)
+        val app = context.applicationContext
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { stop(app) }
+            return
+        }
+        runCatching { DynamicIslandPreferences.load(app) }
+        runCatching { syncOverlayEngine(app) }
     }
 
     /** Reacts to host-mode and enabled changes while the process lives. */
@@ -176,29 +220,95 @@ object DynamicIslandController {
         synchronized(this) {
             if (syncingHost) return
             syncingHost = true
-            hostScope.launch {
-                DynamicIslandPreferences.settings.collect { syncOverlayEngine(app) }
-            }
+            val launched = runCatching {
+                hostScope.launch {
+                    try {
+                        DynamicIslandPreferences.settings.collect {
+                            runCatching { syncOverlayEngine(app) }
+                        }
+                    } finally {
+                        synchronized(this@DynamicIslandController) {
+                            syncingHost = false
+                        }
+                    }
+                }
+            }.isSuccess
+            if (!launched) syncingHost = false
         }
     }
 
-    private fun syncOverlayEngine(app: Context) {
+    private fun syncOverlayEngine(app: Context, permissionRetryAttempt: Int = 0) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { syncOverlayEngine(app, permissionRetryAttempt) }
+            return
+        }
         val settings = DynamicIslandPreferences.settings.value
+        val resolvedHost = DynamicIslandHost.resolve(app, settings.hostMode)
+        val overlayPermission = DynamicIslandHost.canDrawSystemOverlay(app)
         val wantsOverlay = settings.enabled &&
-            DynamicIslandHost.resolve(app, settings.hostMode) ==
-            DynamicIslandResolvedHost.SYSTEM_OVERLAY &&
-            DynamicIslandHost.canDrawSystemOverlay(app)
+            resolvedHost == DynamicIslandResolvedHost.SYSTEM_OVERLAY &&
+            overlayPermission
         if (wantsOverlay && overlayEngine == null) {
-            overlayEngine = DynamicIslandEngine(
-                app,
-                windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                shadeSupported = false,
-            ).also { it.start() }
+            val engine = runCatching {
+                DynamicIslandEngine(
+                    app,
+                    windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    shadeSupported = false,
+                )
+            }.getOrNull() ?: return
+            // Publish before start, never `engine.also { it.start() }`
+            // assigned afterwards: anything start triggers that looks
+            // back at the controller must see this engine already
+            // claimed, or it will try to create a second one.
+            overlayEngine = engine
+            val started = runCatching { engine.start() }.getOrDefault(false)
+            if (!started && overlayEngine === engine) {
+                overlayEngine = null
+                runCatching { engine.destroy() }
+            }
         } else if (!wantsOverlay && overlayEngine != null) {
-            overlayEngine?.destroy()
+            val engine = overlayEngine
             overlayEngine = null
+            if (engine != null) runCatching { engine.destroy() }
+        }
+        if (!settings.enabled ||
+            resolvedHost != DynamicIslandResolvedHost.SYSTEM_OVERLAY ||
+            overlayPermission
+        ) {
+            mainHandler.removeCallbacksAndMessages(permissionRetryToken)
+            permissionRetryPending = false
+        } else if (permissionRetryAttempt < PERMISSION_RETRY_ATTEMPTS) {
+            // Returning from the system overlay screen is normally the
+            // moment canDrawOverlays flips, and Settings resumes into
+            // ensureStarted then. Some builds report the old app-op for
+            // a beat after the grant, so re-check briefly instead of
+            // leaving an enabled island waiting for the next launch.
+            // Bounded: a genuinely refused permission is not polled.
+            schedulePermissionRetry(app, permissionRetryAttempt + 1)
         }
     }
+
+    private fun schedulePermissionRetry(app: Context, attempt: Int) {
+        // A fresh ensureStarted (the Settings resume) restarts the
+        // bounded chain from now, rather than inheriting whatever is
+        // left of a chain started when the toggle was flipped.
+        if (permissionRetryPending) {
+            mainHandler.removeCallbacksAndMessages(permissionRetryToken)
+        }
+        permissionRetryPending = true
+        val posted = mainHandler.postDelayed(
+            {
+                permissionRetryPending = false
+                runCatching { syncOverlayEngine(app, attempt) }
+            },
+            permissionRetryToken,
+            PERMISSION_RETRY_MS,
+        )
+        if (!posted) permissionRetryPending = false
+    }
+
+    private const val PERMISSION_RETRY_ATTEMPTS = 2
+    private const val PERMISSION_RETRY_MS = 500L
 
     private fun watchForeground(app: Context) {
         if (watchingForeground) return
@@ -207,25 +317,28 @@ object DynamicIslandController {
             if (watchingForeground) return
             watchingForeground = true
             var started = 0
-            application.registerActivityLifecycleCallbacks(
-                object : Application.ActivityLifecycleCallbacks {
-                    override fun onActivityStarted(activity: Activity) {
-                        started++
-                        _appForeground.value = true
-                    }
+            val registered = runCatching {
+                application.registerActivityLifecycleCallbacks(
+                    object : Application.ActivityLifecycleCallbacks {
+                        override fun onActivityStarted(activity: Activity) {
+                            started++
+                            _appForeground.value = true
+                        }
 
-                    override fun onActivityStopped(activity: Activity) {
-                        started = (started - 1).coerceAtLeast(0)
-                        _appForeground.value = started > 0
-                    }
+                        override fun onActivityStopped(activity: Activity) {
+                            started = (started - 1).coerceAtLeast(0)
+                            _appForeground.value = started > 0
+                        }
 
-                    override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-                    override fun onActivityResumed(activity: Activity) = Unit
-                    override fun onActivityPaused(activity: Activity) = Unit
-                    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
-                    override fun onActivityDestroyed(activity: Activity) = Unit
-                },
-            )
+                        override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+                        override fun onActivityResumed(activity: Activity) = Unit
+                        override fun onActivityPaused(activity: Activity) = Unit
+                        override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+                        override fun onActivityDestroyed(activity: Activity) = Unit
+                    },
+                )
+            }.isSuccess
+            if (!registered) watchingForeground = false
         }
     }
 }
@@ -288,8 +401,20 @@ internal class DynamicIslandEngine(
     private val shadeSupported: Boolean = true,
 ) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // The exception handler is part of start hardening: a collector
+    // failing on its first emission (a rebuild against a window the
+    // system has just refused, say) must not become an uncaught
+    // exception that force-closes the app. The poll keeps retrying the
+    // visible state, and the next ensureStarted can replace a dead
+    // engine outright.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, _ -> },
+    )
     private val handler = Handler(Looper.getMainLooper())
+
+    private var started = false
+    private var destroyed = false
     private val windowManager: WindowManager =
         context.getSystemService(WindowManager::class.java)
 
@@ -431,7 +556,12 @@ internal class DynamicIslandEngine(
 
     private val poll = object : Runnable {
         override fun run() {
-            refresh()
+            if (destroyed) return
+            // A refresh that fails (permission revoked between the
+            // check and the window add, a dead window token) retries
+            // on the next tick instead of crashing and killing the
+            // poll with it.
+            runCatching { refresh() }
             // The open card's karaoke and seek bar follow the song closely;
             // the capsule only needs to notice track and state changes.
             val interval = when {
@@ -445,13 +575,13 @@ internal class DynamicIslandEngine(
                     CAPSULE_LYRIC_POLL_MS
                 else -> POLL_MS
             }
-            handler.postDelayed(this, interval)
+            if (!destroyed) handler.postDelayed(this, interval)
         }
     }
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            refresh()
+            if (!destroyed) runCatching { refresh() }
         }
     }
 
@@ -460,54 +590,103 @@ internal class DynamicIslandEngine(
     // invoked when the optional notification access has been granted.
     private val notificationCallback: () -> Unit = { collapse() }
 
-    fun start() {
-        DynamicIslandPreferences.load(context)
-        DynamicIslandController.ensureStarted(context)
-        DynamicIslandNotificationSignal.onNotificationPosted = notificationCallback
-        connectController()
-        scope.launch {
-            DynamicIslandPreferences.settings.collect { settings ->
-                if (!settings.enabled) {
-                    expanded = false
-                    progress = 0f
-                    idleHidden = false
-                    idleSinceMs = null
-                    removeWindows()
-                } else if (isGeometryOnlyChange(settings)) {
-                    lastBuiltSettings = settings
-                    applyProgress()
-                    refresh()
-                } else {
-                    rebuild()
-                    refresh()
+    /**
+     * Starts the engine once. Returns false when the start failed, so
+     * the host (the controller on the overlay path, the accessibility
+     * service on the fallback path) can drop this engine and let the
+     * next ensureStarted build a fresh one, instead of the failure
+     * surfacing as a force close or a permanently claimed dead engine.
+     */
+    fun start(): Boolean {
+        if (started) return true
+        if (destroyed) return false
+        // Claimed before anything that could re-enter, so a second
+        // start can never double the collectors, poll or controller.
+        started = true
+        return runCatching {
+            DynamicIslandPreferences.load(context)
+            // Prepare only, never ensureStarted: this engine may have
+            // been created by the controller's own sync, and asking the
+            // controller to sync again from here is what recursed.
+            DynamicIslandController.prepare(context)
+            DynamicIslandNotificationSignal.onNotificationPosted = notificationCallback
+            connectController()
+            scope.launch {
+                DynamicIslandPreferences.settings.collect { settings ->
+                    runCatching {
+                        if (!settings.enabled) {
+                            expanded = false
+                            progress = 0f
+                            idleHidden = false
+                            idleSinceMs = null
+                            removeWindows()
+                        } else if (isGeometryOnlyChange(settings)) {
+                            lastBuiltSettings = settings
+                            applyProgress()
+                            refresh()
+                        } else {
+                            rebuild()
+                            refresh()
+                        }
+                    }
                 }
             }
-        }
-        scope.launch { DynamicIslandController.appForeground.collect { refresh() } }
-        scope.launch { AppSettings.themeMode.collect { rebuild(); refresh() } }
-        handler.post(poll)
+            scope.launch {
+                DynamicIslandController.appForeground.collect {
+                    runCatching { refresh() }
+                }
+            }
+            scope.launch {
+                AppSettings.themeMode.collect {
+                    runCatching {
+                        rebuild()
+                        refresh()
+                    }
+                }
+            }
+            handler.post(poll)
+        }.onFailure {
+            // A partial start leaves nothing behind: no collectors, no
+            // windows, no controller future.
+            destroy()
+        }.isSuccess
     }
 
     fun destroy() {
-        if (DynamicIslandNotificationSignal.onNotificationPosted === notificationCallback) {
-            DynamicIslandNotificationSignal.onNotificationPosted = null
+        if (destroyed) return
+        destroyed = true
+        started = false
+        runCatching {
+            if (DynamicIslandNotificationSignal.onNotificationPosted === notificationCallback) {
+                DynamicIslandNotificationSignal.onNotificationPosted = null
+            }
         }
-        handler.removeCallbacks(poll)
-        handler.removeCallbacksAndMessages(settleToken)
-        stopAurora()
-        cancelAnimation()
-        lyricsJobs.values.forEach { it.cancel() }
-        lyricsJobs.clear()
-        scope.cancel()
-        removeWindows()
-        controller?.removeListener(playerListener)
-        controllerFuture?.let { MediaController.releaseFuture(it) }
+        runCatching {
+            handler.removeCallbacks(poll)
+            handler.removeCallbacksAndMessages(settleToken)
+        }
+        runCatching { stopAurora() }
+        runCatching { cancelAnimation() }
+        runCatching {
+            lyricsJobs.values.forEach { it.cancel() }
+            lyricsJobs.clear()
+        }
+        runCatching { scope.cancel() }
+        runCatching { removeWindows() }
+        runCatching { controller?.removeListener(playerListener) }
+        runCatching { controllerFuture?.let { MediaController.releaseFuture(it) } }
         controller = null
+        controllerFuture = null
     }
 
     fun onConfigurationChanged() {
-        rebuild()
-        refresh()
+        if (destroyed) return
+        runCatching {
+            rebuild()
+            refresh()
+        }.onFailure {
+            runCatching { removeWindows() }
+        }
     }
 
     /**
@@ -599,20 +778,29 @@ internal class DynamicIslandEngine(
     }
 
     private fun connectController() {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
-        controllerFuture = future
-        future.addListener(
-            {
-                val connected = runCatching { future.get() }.getOrNull()
-                if (connected != null) {
-                    controller = connected
-                    connected.addListener(playerListener)
-                    refresh()
-                }
-            },
-            ContextCompat.getMainExecutor(context),
-        )
+        // A media session that is not up yet on a fresh install must
+        // not fail the engine start; the poll simply sees no track
+        // until a later start connects.
+        runCatching {
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            val future = MediaController.Builder(context, token).buildAsync()
+            controllerFuture = future
+            future.addListener(
+                {
+                    if (!destroyed) {
+                        runCatching {
+                            val connected = runCatching { future.get() }.getOrNull()
+                            if (connected != null) {
+                                controller = connected
+                                connected.addListener(playerListener)
+                                refresh()
+                            }
+                        }
+                    }
+                },
+                ContextCompat.getMainExecutor(context),
+            )
+        }
     }
 
     /**
@@ -1679,33 +1867,50 @@ internal class DynamicIslandEngine(
     }
 
     private fun addWindows() {
-        if (drawAdded) return
-        val settings = DynamicIslandPreferences.settings.value
-        val root = drawRoot ?: run { rebuild(); drawRoot } ?: return
-        val touch = touchView ?: return
-        val drawOk = runCatching {
-            windowManager.addView(root, drawWindowParams(settings))
-        }.isSuccess
-        if (!drawOk) return
-        drawAdded = true
-        val params = touchWindowParams(settings)
-        touchParams = params
-        touchAdded = runCatching { windowManager.addView(touch, params) }.isSuccess
-        if (!touchAdded) {
-            // Without its touch window the island would be a picture the
-            // listener cannot fold; take both down rather than strand it.
-            removeWindows()
+        if (drawAdded || destroyed) return
+        // Re-check at the window itself, not only in the controller's
+        // sync: the grant can be revoked, or still be propagating,
+        // between that check and this add. TYPE_APPLICATION_OVERLAY
+        // without the grant is refused by the system; not asking is
+        // cleaner than asking and being refused.
+        if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
+            !DynamicIslandHost.canDrawSystemOverlay(context)
+        ) {
             return
         }
-        applyProgress()
+        try {
+            val settings = DynamicIslandPreferences.settings.value
+            val root = drawRoot ?: run { rebuild(); drawRoot } ?: return
+            val touch = touchView ?: return
+            val drawOk = runCatching {
+                windowManager.addView(root, drawWindowParams(settings))
+            }.isSuccess
+            if (!drawOk) return
+            drawAdded = true
+            val params = touchWindowParams(settings)
+            touchParams = params
+            touchAdded = runCatching { windowManager.addView(touch, params) }.isSuccess
+            if (!touchAdded) {
+                // Without its touch window the island would be a picture the
+                // listener cannot fold; take both down rather than strand it.
+                removeWindows()
+                return
+            }
+            applyProgress()
+        } catch (_: Exception) {
+            // A failed rebuild, a dead window token, a refused add:
+            // leave no half-added window behind and let the next poll
+            // or ensureStarted try again from a clean state.
+            runCatching { removeWindows() }
+        }
     }
 
     private fun removeWindows() {
-        stopAurora()
+        runCatching { stopAurora() }
         // Windows leaving mid-morph settle to the target state, so the
         // island never returns drawn at a stale mid-collapse size.
         if (animator != null) {
-            cancelAnimation()
+            runCatching { cancelAnimation() }
             progress = if (expanded) 1f else 0f
             if (!expanded) cachedExpandedHeightPx = null
         }

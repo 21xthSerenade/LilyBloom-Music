@@ -30,7 +30,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -1221,7 +1222,14 @@ class AmbientActivity : Activity() {
         } else {
             current
         }
-        if (naturalStep) animateLyricLineChange()
+        if (naturalStep) {
+            // How long this line has before the next one, so a
+            // fast passage settles faster instead of trailing
+            // into the line after it.
+            val nextGapMs = lines.getOrNull(current + 1)?.value?.timeMs
+                ?.minus(positionMs)
+            animateLyricLineChange(nextGapMs)
+        }
     }
 
     /**
@@ -1270,37 +1278,173 @@ class AmbientActivity : Activity() {
     }
 
     /**
-     * The line change as a short roll, the floating card's own:
-     * the window starts a little below its resting rows and
-     * eases up into them while the sung line fades to full
-     * strength. The new line is already painted at its own
-     * timestamp; the roll starts from that frame and never
-     * holds the words back. Layout never moves.
+     * The line change as one continuous roll, precise rather than
+     * approximate. The old block roll shifted the whole window by
+     * a fixed 26dp, but the slots are not one pitch apart — the
+     * centre slot is taller than its neighbours — so every line
+     * jumped to a new row and then slid as a rigid block, centre
+     * fading from an arbitrary 0.4. Here each slot starts exactly
+     * where its line was drawn in the previous frame: the slot
+     * above the centre starts at the centre's own position, the
+     * centre starts where the incoming line sat below it, and so
+     * on up the window, measured from the laid-out slot geometry
+     * rather than a guessed shift. Scale and alpha start from the
+     * size and strength the line already had in its old slot, so
+     * the incoming line grows from neighbour size to sung size
+     * instead of swapping sizes in one frame, and the outgoing
+     * line shrinks back the same way. The entering line at the
+     * foot starts one pitch below its slot, transparent.
+     *
+     * All of it rides the player's own lyric curve
+     * (CubicBezier 0.41, 0, 0.12, 0.99 over a 400ms settle), so
+     * ambient hands a line over with the same movement as the
+     * player, and rows fan out from the centre by a short stagger
+     * the way the player's rows do — spacing opens as the window
+     * leaves and closes as it arrives, instead of a rigid block.
+     * A short gap to the next line shortens the settle, so fast
+     * lines never trail into their successor; and a step that
+     * lands mid-roll captures the rows where they actually are,
+     * translation, scale and alpha, and rolls on from there with
+     * no snap back. Layout never moves, only transforms, and the
+     * resting rows are exactly as they were once it lands. The
+     * new line is already painted at its own timestamp; the roll
+     * starts from that frame and never holds the words back.
      */
-    private fun animateLyricLineChange() {
-        if (!::lyricWindow.isInitialized) return
-        lyricLineAnimator?.cancel()
-        val shift = dp((26f * style.scale(style.lyricSizePercent)).toInt())
-            .toFloat()
-        lyricWindow.translationY = shift
-        val centre = lyricViews.getOrNull(lyricViews.size / 2)
-        centre?.alpha = 0.4f
-        subLyricView.alpha = 0.4f
+    private fun animateLyricLineChange(nextGapMs: Long?) {
+        if (!::lyricWindow.isInitialized || lyricViews.isEmpty()) return
+        val containers = (0 until lyricWindow.childCount)
+            .map { lyricWindow.getChildAt(it) }
+        if (containers.size != lyricViews.size) return
+        val centre = lyricViews.size / 2
+
+        // Each slot's text centre, from the real layout when it
+        // has run, from the slot heights when it has not.
+        val laidOut = containers.all { it.height > 0 } &&
+            lyricViews.all { it.height > 0 }
+        val centres = if (laidOut) {
+            containers.mapIndexed { slot, container ->
+                container.top + lyricViews[slot].top +
+                    lyricViews[slot].height / 2f
+            }
+        } else {
+            var top = 0f
+            containers.map { container ->
+                val height = container.layoutParams?.height
+                    ?.takeIf { it > 0 }?.toFloat() ?: dp(38).toFloat()
+                (top + height / 2f).also { top += height }
+            }
+        }
+
+        // Where every row actually is right now, captured before
+        // the previous roll is stopped — stopping it must not
+        // snap the rows to rest on the way into the next roll.
+        val prevTranslation = containers.map { it.translationY }
+        val prevScale = containers.map { it.scaleX }
+        val prevAlpha = containers.map { it.alpha }
+        lyricLineAnimator?.let { previous ->
+            previous.removeAllUpdateListeners()
+            previous.removeAllListeners()
+            previous.cancel()
+        }
+        lyricLineAnimator = null
+        lyricWindow.translationY = 0f
+
+        fun colourAlpha(slot: Int): Float =
+            when (kotlin.math.abs(slot - centre)) {
+                0 -> 1f
+                1 -> 0.70f
+                else -> 0.45f
+            }
+
+        val count = containers.size
+        val startY = FloatArray(count)
+        val startScale = FloatArray(count)
+        val startAlpha = FloatArray(count)
+        val delays = LongArray(count)
+        for (slot in 0 until count) {
+            // The line now in this slot sat one slot below it a
+            // frame ago; the foot slot's line is entering.
+            val source = slot + 1
+            if (source < count) {
+                startY[slot] = centres[source] +
+                    prevTranslation[source] - centres[slot]
+                startScale[slot] = (
+                    lyricViews[source].textSize * prevScale[source] /
+                        lyricViews[slot].textSize
+                    ).coerceIn(0.55f, 1.55f)
+                startAlpha[slot] = (
+                    colourAlpha(source) * prevAlpha[source] /
+                        colourAlpha(slot)
+                    ).coerceIn(0f, 1f)
+            } else {
+                val pitch = if (count > 1) {
+                    centres[count - 1] - centres[count - 2]
+                } else {
+                    // A single slot: the new line rises into it
+                    // from just below, not a full slot away.
+                    (containers[slot].height.takeIf { it > 0 }
+                        ?: dp(72)) * 0.55f
+                }
+                startY[slot] = pitch + prevTranslation[slot]
+                startScale[slot] = 1f
+                startAlpha[slot] = 0f
+            }
+            delays[slot] = kotlin.math.abs(slot - centre) *
+                LYRIC_FAN_STEP_MS
+            val container = containers[slot]
+            container.pivotX = container.width / 2f
+            container.pivotY = if (laidOut) {
+                lyricViews[slot].top + lyricViews[slot].height / 2f
+            } else {
+                container.height / 2f
+            }
+            container.translationY = startY[slot]
+            container.scaleX = startScale[slot]
+            container.scaleY = startScale[slot]
+            container.alpha = startAlpha[slot]
+        }
+        // Alpha and scale live on the slot containers now; the
+        // centre text and its small line ride inside theirs.
+        lyricViews.getOrNull(centre)?.alpha = 1f
+        if (::subLyricView.isInitialized) subLyricView.alpha = 1f
+
+        val settleMs = if (nextGapMs == null) {
+            LYRIC_LINE_CHANGE_MS
+        } else {
+            (nextGapMs * 0.45f).toLong().coerceIn(
+                LYRIC_LINE_CHANGE_MIN_MS,
+                LYRIC_LINE_CHANGE_MS,
+            )
+        }
+        val totalMs = settleMs + (delays.maxOrNull() ?: 0L)
+        // The player's lyric curve, so the handover reads as the
+        // same movement on both screens.
+        val easing = PathInterpolator(0.41f, 0f, 0.12f, 0.99f)
         lyricLineAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = LYRIC_LINE_CHANGE_MS
-            interpolator = DecelerateInterpolator()
+            duration = totalMs
+            // Time itself runs straight; each row applies the
+            // curve to its own staggered share of it.
+            interpolator = LinearInterpolator()
             addUpdateListener { animator ->
-                val fraction = animator.animatedValue as Float
-                lyricWindow.translationY = shift * (1f - fraction)
-                val alpha = 0.4f + 0.6f * fraction
-                centre?.alpha = alpha
-                subLyricView.alpha = alpha
+                val elapsedMs = animator.currentPlayTime.toFloat()
+                for (slot in 0 until count) {
+                    val local = (
+                        (elapsedMs - delays[slot]) / settleMs
+                        ).coerceIn(0f, 1f)
+                    val fraction = easing.getInterpolation(local)
+                    val container = containers[slot]
+                    container.translationY = startY[slot] * (1f - fraction)
+                    val scale = startScale[slot] +
+                        (1f - startScale[slot]) * fraction
+                    container.scaleX = scale
+                    container.scaleY = scale
+                    container.alpha = startAlpha[slot] +
+                        (1f - startAlpha[slot]) * fraction
+                }
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    lyricWindow.translationY = 0f
-                    centre?.alpha = 1f
-                    subLyricView.alpha = 1f
+                    resetLyricSlotTransforms()
                     if (lyricLineAnimator === animation) {
                         lyricLineAnimator = null
                     }
@@ -1310,15 +1454,30 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /** Stops a line roll and leaves the window at rest. */
-    private fun cancelLyricLineTransition() {
-        lyricLineAnimator?.cancel()
-        lyricLineAnimator = null
-        if (::lyricWindow.isInitialized) lyricWindow.translationY = 0f
+    /** Every lyric slot back at rest: no offset, scale or fade. */
+    private fun resetLyricSlotTransforms() {
+        if (::lyricWindow.isInitialized) {
+            lyricWindow.translationY = 0f
+            for (slot in 0 until lyricWindow.childCount) {
+                lyricWindow.getChildAt(slot).apply {
+                    translationY = 0f
+                    scaleX = 1f
+                    scaleY = 1f
+                    alpha = 1f
+                }
+            }
+        }
         if (::lyricViews.isInitialized) {
             lyricViews.getOrNull(lyricViews.size / 2)?.alpha = 1f
         }
         if (::subLyricView.isInitialized) subLyricView.alpha = 1f
+    }
+
+    /** Stops a line roll and leaves the window at rest. */
+    private fun cancelLyricLineTransition() {
+        lyricLineAnimator?.cancel()
+        lyricLineAnimator = null
+        resetLyricSlotTransforms()
     }
 
     /**
@@ -1656,7 +1815,14 @@ class AmbientActivity : Activity() {
         /** The karaoke sweep's pace while a word-timed line is sung. */
         const val KARAOKE_TICK_MS = 50L
 
-        const val LYRIC_LINE_CHANGE_MS = 280L
+        /** The player's lyric settle, shared by the ambient roll. */
+        const val LYRIC_LINE_CHANGE_MS = 400L
+
+        /** Fastest settle, for lines that follow each other closely. */
+        const val LYRIC_LINE_CHANGE_MIN_MS = 240L
+
+        /** How far each row from the centre trails the roll. */
+        const val LYRIC_FAN_STEP_MS = 16L
         const val LYRIC_BOUNDARY_LEAD_MS = 8L
 
         /** How long a paused ambient screen holds the display awake. */

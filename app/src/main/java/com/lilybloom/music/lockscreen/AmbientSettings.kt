@@ -43,7 +43,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
-import com.lilybloom.music.island.DynamicIslandNotificationListener
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.components.iosMenuColors
 import com.lilybloom.music.ui.components.iosMenuPanel
@@ -78,39 +77,31 @@ import kotlin.math.roundToInt
 
 /**
  * Ambient lock-screen player switch on the Appearance page, beside
- * Dynamic Island, with the full-screen allowance and the optional
- * notification access under it.
+ * Dynamic Island, with the full-screen allowance under it.
  *
  * The toggle is the whole feature switch: on, the widgets carry the
  * ambient button and the player opens over the lock screen — by
  * itself while music plays locked, where Android allows it; off,
  * the button goes and the player will not open. Nothing else is
- * gated by it. Under the switch, the routes the automatic
- * appearance rides on carry their live status: the shared
- * accessibility service, which sees the keyguard and opens the
- * player directly and is the route that lands on phones whose lock
- * screen ignores full-screen intents, then the fallback pair, the
- * Android 14 full-screen allowance and notifications with the
- * ambient channel still at High. Turning ambient on with any step
- * unfinished opens the guide popup and walks the steps in one go:
- * each system screen returns to the popup, which re-reads every
- * allowance and offers the next unfinished step, until all of them
- * are done or the listener chooses Later. The switch still turns
- * on either way: refusing a step costs only the automatic
- * appearance. Notification access is the guide's last, optional
- * step — it only adds other apps' notification icons at the foot
- * of the player, and refusing it changes nothing else. The footer
- * names the extra lock-screen switch this phone's maker is known
- * to hide, where there is one.
+ * gated by it. The automatic appearance rides on the full-screen
+ * intent alone while the accessibility and notification-listener
+ * services stay undeclared, so under the switch its two halves
+ * carry their live status: notifications with the ambient channel
+ * still at High, and the Android 14 full-screen allowance.
+ * Turning ambient on creates the channel first, then, with any
+ * step unfinished, opens the guide popup and walks the steps in
+ * one go: each system screen returns to the popup, which re-reads
+ * every allowance and offers the next unfinished step, until all
+ * of them are done or the listener chooses Later. The switch
+ * still turns on either way: refusing a step costs only the
+ * automatic appearance. The footer names the extra lock-screen
+ * switch this phone's maker is known to hide, where there is one.
  */
 @Composable
 internal fun AmbientSettingsSection() {
     val context = LocalContext.current
     remember(context) { AmbientPreferences.isEnabled(context) }
     val enabled by AmbientPreferences.enabled.collectAsStateWithLifecycle()
-    var notificationsGranted by remember {
-        mutableStateOf(AmbientNotifications.isAccessEnabled(context))
-    }
     // The exact blocked state, not a pair of booleans: notifications
     // off, a blocked or quiet channel, and the full-screen allowance
     // are different fixes, and the rows and popup name the real one.
@@ -126,9 +117,6 @@ internal fun AmbientSettingsSection() {
         AmbientFullScreen.canUse(context)
     val alertsGranted = blocked == AmbientFullScreen.Blocked.NONE ||
         blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
-    var accessibilityGranted by remember {
-        mutableStateOf(AmbientLockWatcher.isServiceEnabled(context))
-    }
     var showGuide by rememberSaveable { mutableStateOf(false) }
     // The one-go authorization walk: while it is active, returning
     // from a system screen reopens the guide on the next unfinished
@@ -142,8 +130,6 @@ internal fun AmbientSettingsSection() {
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                notificationsGranted = AmbientNotifications.isAccessEnabled(context)
-                accessibilityGranted = AmbientLockWatcher.isServiceEnabled(context)
                 if (AmbientPreferences.isEnabled(context)) {
                     AmbientFullScreen.ensureChannel(context)
                 }
@@ -172,7 +158,6 @@ internal fun AmbientSettingsSection() {
             // its status row and its system screen are real.
             AmbientFullScreen.ensureChannel(context)
             blocked = AmbientFullScreen.blocked(context)
-            accessibilityGranted = AmbientLockWatcher.isServiceEnabled(context)
             // Never a silent fail: with any step unfinished the
             // automatic appearance is not whole, so the guide opens
             // at once and walks every unfinished step in one go.
@@ -181,7 +166,6 @@ internal fun AmbientSettingsSection() {
             val fullScreenNow =
                 blocked != AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
                     AmbientFullScreen.canUse(context)
-            notificationsGranted = AmbientNotifications.isAccessEnabled(context)
             showGuide = !alertsNow || !fullScreenNow
         } else {
             AmbientFullScreen.cancel(context)
@@ -276,13 +260,14 @@ internal fun AmbientSettingsSection() {
             fullScreenGranted = fullScreenGranted,
             onOpenSettings = {
                 // The first unfinished step's own system screen, in
-                // the popup's order: accessibility, then the
-                // notification channel, then the Android 14
-                // full-screen allowance, then the optional
-                // notification access for the icon row. Returning
-                // reopens this popup on the next unfinished step, so
-                // the whole authorization is one walk, not four
-                // separate hunts through Settings.
+                // the popup's order: notifications (the app screen
+                // when they are off entirely, the channel page when
+                // the channel itself is blocked or quiet — routed
+                // inside channelSettingsIntent), then the Android
+                // 14 full-screen allowance. Returning reopens this
+                // popup on the next unfinished step, so the whole
+                // authorization is one walk, not separate hunts
+                // through Settings.
                 val intent = when {
                     !alertsGranted ->
                         AmbientFullScreen.channelSettingsIntent(context)
@@ -415,11 +400,8 @@ internal fun AmbientPermissionPopup(
             }
             Spacer(Modifier.height(16.dp))
             // The steps in fix order, each with its live state: the
-            // accessibility service first, since it alone opens
-            // ambient over the keyguard, then the fallback pair, the
-            // notification channel and the full-screen allowance,
-            // then the optional notification access, and the maker's
-            // own switch below.
+            // notification channel first, then the full-screen
+            // allowance, and the maker's own switch below.
             AmbientGuideStep(
                 text = if (
                     blocked == AmbientFullScreen.Blocked.NONE ||

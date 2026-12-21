@@ -1,5 +1,6 @@
 package com.lilybloom.music.island
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -139,9 +140,18 @@ internal fun DynamicIslandSettingsSection() {
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                accessibilityEnabled = DynamicIslandController.isAccessibilityEnabled(context)
+                // Each read is guarded on its own so one failing can
+                // never stop the overlay re-read and engine start that
+                // returning from the grant screen exists to trigger.
+                runCatching {
+                    accessibilityEnabled =
+                        DynamicIslandController.isAccessibilityEnabled(context)
+                }
                 overlayGranted = DynamicIslandHost.canDrawSystemOverlay(context)
-                notificationsGranted = DynamicIslandNotificationListener.isEnabled(context)
+                runCatching {
+                    notificationsGranted =
+                        DynamicIslandNotificationListener.isEnabled(context)
+                }
                 DynamicIslandController.ensureStarted(context)
             }
         }
@@ -225,14 +235,26 @@ internal fun DynamicIslandSettingsSection() {
                 emphasised = true,
                 onClick = {
                     showPermissionDialog = false
-                    runCatching {
-                        context.startActivity(
-                            if (systemHost) {
-                                DynamicIslandHost.systemOverlaySettingsIntent(context)
-                            } else {
-                                DynamicIslandController.accessibilitySettingsIntent()
-                            },
-                        )
+                    val intent = if (systemHost) {
+                        DynamicIslandHost.systemOverlaySettingsIntent(context)
+                    } else {
+                        DynamicIslandController.accessibilitySettingsIntent()
+                    }
+                    // Normally the composition context is the activity
+                    // and this opens in its task, so Back returns here
+                    // and ON_RESUME starts the engine. If a wrapped or
+                    // non-activity context ever refuses that, retry in
+                    // a new task rather than silently doing nothing.
+                    val launched = runCatching {
+                        context.startActivity(intent)
+                    }.isSuccess
+                    if (!launched) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(intent)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
                     }
                 },
             )

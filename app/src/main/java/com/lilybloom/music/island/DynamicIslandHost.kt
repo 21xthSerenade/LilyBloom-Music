@@ -93,7 +93,7 @@ object DynamicIslandHost {
 
     /** Whether the plain system overlay path may draw right now. */
     fun canDrawSystemOverlay(context: Context): Boolean =
-        Settings.canDrawOverlays(context)
+        runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
     /** The system screen where draw-over-other-apps is granted. */
     fun systemOverlaySettingsIntent(context: Context): Intent =

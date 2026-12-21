@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.poster
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,7 +16,6 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.replay.Fonts
@@ -198,8 +198,17 @@ internal class PosterRenderer(
     private var faceKey: Pair<PosterFont, String?>? = null
     private var faceRegular: Typeface? = null
     private var faceBold: Typeface? = null
-    private var watermarkLogo: android.graphics.drawable.Drawable? = null
-    private var watermarkLogoLoaded = false
+    // The watermark mark pre-rendered at four times its drawn size,
+    // held against that supersampled size: this renderer serves the
+    // preview and, through a snapshot, the export, so the mark is
+    // rebuilt when the frame size it was rendered for changes, the
+    // same single slot the pill cache above keeps.
+    private var watermarkLogo: Bitmap? = null
+    private var watermarkLogoW: Int = -1
+    private var watermarkLogoH: Int = -1
+    private val watermarkLogoPaint = Paint(
+        Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG,
+    )
     // Paints and paths the per frame drawing reuses instead of
     // allocating sixty times a second. Each is only ever touched under
     // [lock], and none is held across a nested draw that reuses it.
@@ -2768,7 +2777,9 @@ internal class PosterRenderer(
         val cacheH = h.roundToInt().coerceAtLeast(1)
         val cached = watermarkCache
         if (cached != null && watermarkCacheW == cacheW && watermarkCacheH == cacheH) {
-            canvas.drawBitmap(cached, watermarkCacheLeft, watermarkCacheTop, null)
+            // Filtered, not a null paint: the pill lands on a
+            // fractional offset, and nearest sampling there shimmers.
+            canvas.drawBitmap(cached, watermarkCacheLeft, watermarkCacheTop, blitPaint)
             return
         }
         val textSize = minOf(w * 0.037f, h * 0.052f).coerceAtLeast(10f)
@@ -2776,7 +2787,10 @@ internal class PosterRenderer(
         val label = "LilyBloom Music"
         val textW = paint.measureText(label)
         val logoH = textSize * 1.28f
-        val logoW = logoH * 1.5f
+        // The mark keeps its own aspect (ic_lily_white is 512x440):
+        // the guessed 1.5 box stretched the lily flat (gepeng), the
+        // same fault the lyric video's footer carried.
+        val logoW = logoH * (512f / 440f)
         val gap = textSize * 0.42f
         val padX = textSize * 0.78f
         val padY = textSize * 0.48f
@@ -2800,7 +2814,7 @@ internal class PosterRenderer(
         watermarkCacheH = cacheH
         watermarkCacheLeft = left - margin
         watermarkCacheTop = top - margin
-        canvas.drawBitmap(pill, watermarkCacheLeft, watermarkCacheTop, null)
+        canvas.drawBitmap(pill, watermarkCacheLeft, watermarkCacheTop, blitPaint)
     }
 
     private fun drawWatermarkPill(
@@ -2826,30 +2840,86 @@ internal class PosterRenderer(
         fill.strokeWidth = (textSize * 0.045f).coerceAtLeast(1f)
         fill.color = 0x40FFFFFF
         canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, fill)
-        // Loaded once per renderer, not once per frame.
-        if (!watermarkLogoLoaded) {
-            watermarkLogoLoaded = true
-            watermarkLogo = runCatching {
-                ResourcesCompat.getDrawable(context.resources, R.drawable.ic_lily_white, null)
-            }.getOrNull()
-        }
-        val logo = watermarkLogo
         val logoLeft = pill.left + padX
-        val logoTop = pill.centerY() - logoH / 2f
-        logo?.let {
-            it.alpha = 255
-            it.setBounds(
-                logoLeft.roundToInt(), logoTop.roundToInt(),
-                (logoLeft + logoW).roundToInt(), (logoTop + logoH).roundToInt(),
+        watermarkLogoBitmap(logoW, logoH)?.let { logo ->
+            // A float destination rect at the mark's true aspect,
+            // centred in the pill, not integer drawable bounds:
+            // rounding each edge on its own could shave a pixel off
+            // one side of a mark only a few dozen pixels wide.
+            canvas.drawBitmap(
+                logo, null,
+                RectF(
+                    logoLeft, pill.centerY() - logoH / 2f,
+                    logoLeft + logoW, pill.centerY() + logoH / 2f,
+                ),
+                watermarkLogoPaint,
             )
-            it.draw(canvas)
         }
+        // The words centred on the same line as the mark, by the
+        // face's own ascent and descent rather than a guessed offset.
+        val metrics = paint.fontMetrics
         canvas.drawText(
             label,
             logoLeft + logoW + gap,
-            pill.centerY() + textSize * 0.36f,
+            pill.centerY() - (metrics.ascent + metrics.descent) / 2f,
             paint,
         )
+    }
+
+    /**
+     * The watermark mark, pre-rendered once at four times its drawn
+     * size for exactly this frame, the same fix the lyric video's
+     * footer took. The source is a 512x440 line drawing whose strokes
+     * are a few pixels wide; drawn straight into the pill as a
+     * drawable it shrank roughly tenfold in one bilinear step, which
+     * samples a handful of source pixels per output pixel, so the
+     * fine lines broke up into grey mush and moire (burik/pecah)
+     * however correct the bounds were. Stepping down by halves to a
+     * 4x supersample averages every stroke's true coverage, and
+     * mipmaps carry that averaging into the final draw.
+     */
+    private fun watermarkLogoBitmap(logoW: Float, logoH: Float): Bitmap? {
+        val targetW = (logoW * 4f).roundToInt().coerceAtLeast(1)
+        val targetH = (logoH * 4f).roundToInt().coerceAtLeast(1)
+        if (watermarkLogoW == targetW && watermarkLogoH == targetH) {
+            return watermarkLogo
+        }
+        watermarkLogoW = targetW
+        watermarkLogoH = targetH
+        watermarkLogo = runCatching {
+            val source = BitmapFactory.decodeResource(
+                context.resources,
+                R.drawable.ic_lily_white,
+                BitmapFactory.Options().apply {
+                    // The drawable is nodpi; say so outright, so no
+                    // density scaling ever reshapes the mark.
+                    inScaled = false
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                },
+            ) ?: return@runCatching null
+            var current = source
+            // Halve until within twice the supersampled size, then
+            // land exactly on it: each filtered step averages its
+            // neighbourhood, so no aliasing survives into the pill.
+            while (current.width > targetW * 2 || current.height > targetH * 2) {
+                val next = Bitmap.createScaledBitmap(
+                    current,
+                    (current.width / 2).coerceAtLeast(targetW),
+                    (current.height / 2).coerceAtLeast(targetH),
+                    true,
+                )
+                if (current !== source) current.recycle()
+                current = next
+            }
+            if (current.width != targetW || current.height != targetH) {
+                val next = Bitmap.createScaledBitmap(current, targetW, targetH, true)
+                if (current !== source) current.recycle()
+                current = next
+            }
+            if (current !== source) source.recycle()
+            current.apply { setHasMipMap(true) }
+        }.getOrNull()
+        return watermarkLogo
     }
 
     /**
