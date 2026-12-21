@@ -2077,6 +2077,8 @@
     <string name="poster_choose_video">選擇影片</string>
     <string name="poster_current">目前</string>
     <string name="poster_cutout">自動移除背景</string>
+    <string name="poster_split_layers">分離圖層</string>
+    <string name="poster_split_layers_note">照片保持完整，卡片位於背景與主體之間。設為靠前的卡片仍在主體上方。</string>
     <string name="poster_cutout_failed">無法移除背景，將改用原始照片。</string>
     <string name="poster_cutting_out">正在移除背景…</string>
     <string name="poster_drag_hint">拖曳卡片或人物即可移動。雙指捏合可調整大小和旋轉。</string>

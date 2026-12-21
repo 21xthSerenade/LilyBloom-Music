@@ -2050,6 +2050,8 @@
     <string name="poster_choose_video">Scegli un video</string>
     <string name="poster_current">Corrente</string>
     <string name="poster_cutout">Rimuovi sfondo automaticamente</string>
+    <string name="poster_split_layers">Separa i livelli</string>
+    <string name="poster_split_layers_note">La foto resta intera, con le carte tra sfondo e soggetto. Le carte in primo piano restano sopra il soggetto.</string>
     <string name="poster_cutout_failed">Non è stato possibile rimuovere lo sfondo. Viene usata la foto originale.</string>
     <string name="poster_cutting_out">Rimozione dello sfondo…</string>
     <string name="poster_drag_hint">Trascina una scheda o la persona per spostarla. Pizzica per ridimensionarla e ruotarla.</string>

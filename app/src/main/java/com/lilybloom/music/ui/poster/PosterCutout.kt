@@ -208,16 +208,142 @@ internal suspend fun loadPosterVideo(context: Context, uri: Uri): PosterVideoInf
     }
 
 /**
+ * One separated subject: the cut-out [person], trimmed to their bounds,
+ * and [bounds], where those bounds stand inside the original photo.
+ * The bounds are what let the split-layer poster draw the subject back
+ * into the photo at exactly its own place; without them the trimmed
+ * cut-out could only stand wherever the editor put it.
+ */
+internal data class PosterSubjectCutout(
+    val person: Bitmap,
+    val bounds: PosterSubjectBounds,
+)
+
+/**
  * The person in [photo] with the background removed, trimmed to their bounds,
  * or null when no subject could be separated. ML Kit first, flood-fill second.
  */
-internal suspend fun cutOutPerson(photo: Bitmap): Bitmap? {
+internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
     val fromModel = runCatching { mlKitCutout(photo) }.getOrNull()
-    if (fromModel != null && hasSubject(fromModel)) return trimTransparent(fromModel)
-    val fromFlood = withContext(Dispatchers.Default) {
-        runCatching { floodFillCutout(photo) }.getOrNull()
+    val separated = when {
+        fromModel != null && hasSubject(fromModel) -> fromModel
+        else -> withContext(Dispatchers.Default) {
+            runCatching { floodFillCutout(photo) }.getOrNull()
+        }?.takeIf { hasSubject(it) }
+    } ?: return null
+    // The subject's colours are the photo's own, taken back from it
+    // under the separation's alpha, so laying the subject over the
+    // photo again rebuilds the photo exactly, feathered edge and all,
+    // instead of showing whatever the model's foreground bitmap did
+    // to the edge colours on its way through. The walk is a full frame
+    // of pixels, so it runs off the caller's thread.
+    return withContext(Dispatchers.Default) {
+        val exact = runCatching {
+            subjectColoursFromPhoto(photo, separated)
+        }.getOrDefault(separated)
+        trimToSubject(exact)
     }
-    return if (fromFlood != null && hasSubject(fromFlood)) trimTransparent(fromFlood) else null
+}
+
+/**
+ * [separated] with its colours replaced by [photo]'s under the same
+ * alpha, pixel for pixel. Only when the separation stands at the
+ * photo's own size, as both the model and the flood-fill leave it; a
+ * separation at any other size is returned as it came, since its
+ * colours cannot be matched to the photo's without resampling one of
+ * them and inventing the very edge this exists to keep exact.
+ */
+private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
+    if (separated.width != photo.width || separated.height != photo.height) {
+        return separated
+    }
+    val width = photo.width
+    val height = photo.height
+    val exact = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    // In strips of rows, never whole-frame pixel arrays: at the held
+    // photo's largest size one such array is tens of megabytes, and
+    // the photo and the separation are already standing beside it.
+    val stripRows = 256
+    val photoPixels = IntArray(width * stripRows)
+    val subjectPixels = IntArray(width * stripRows)
+    var top = 0
+    while (top < height) {
+        val rows = minOf(stripRows, height - top)
+        photo.getPixels(photoPixels, 0, width, 0, top, width, rows)
+        separated.getPixels(subjectPixels, 0, width, 0, top, width, rows)
+        for (i in 0 until width * rows) {
+            val alpha = Color.alpha(subjectPixels[i])
+            subjectPixels[i] = if (alpha == 0) {
+                Color.TRANSPARENT
+            } else {
+                Color.argb(
+                    alpha,
+                    Color.red(photoPixels[i]),
+                    Color.green(photoPixels[i]),
+                    Color.blue(photoPixels[i]),
+                )
+            }
+        }
+        exact.setPixels(subjectPixels, 0, width, 0, top, width, rows)
+        top += rows
+    }
+    return exact
+}
+
+/**
+ * Trims fully transparent borders, so the person fills their own frame,
+ * and reports where that frame stands inside the untrimmed separation
+ * as shares of its size. The pad keeps a breath of feathered edge
+ * inside the frame instead of clipping it at the trim.
+ */
+private fun trimToSubject(source: Bitmap): PosterSubjectCutout {
+    val width = source.width
+    val height = source.height
+    var left = width
+    var right = -1
+    var top = height
+    var bottom = -1
+    // In strips of rows, for the same reason as the colour walk above.
+    val stripRows = 256
+    val pixels = IntArray(width * stripRows)
+    var stripTop = 0
+    while (stripTop < height) {
+        val rows = minOf(stripRows, height - stripTop)
+        source.getPixels(pixels, 0, width, 0, stripTop, width, rows)
+        for (y in 0 until rows) {
+            for (x in 0 until width) {
+                if (Color.alpha(pixels[y * width + x]) > 12) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (stripTop + y < top) top = stripTop + y
+                    if (stripTop + y > bottom) bottom = stripTop + y
+                }
+            }
+        }
+        stripTop += rows
+    }
+    if (right < left || bottom < top) {
+        return PosterSubjectCutout(
+            source,
+            PosterSubjectBounds(0f, 0f, 1f, 1f),
+        )
+    }
+    val pad = 4
+    left = (left - pad).coerceAtLeast(0)
+    top = (top - pad).coerceAtLeast(0)
+    right = (right + pad).coerceAtMost(width - 1)
+    bottom = (bottom + pad).coerceAtMost(height - 1)
+    return PosterSubjectCutout(
+        person = Bitmap.createBitmap(
+            source, left, top, right - left + 1, bottom - top + 1,
+        ),
+        bounds = PosterSubjectBounds(
+            left = left.toFloat() / width,
+            top = top.toFloat() / height,
+            right = (right + 1).toFloat() / width,
+            bottom = (bottom + 1).toFloat() / height,
+        ),
+    )
 }
 
 /** A cut-out counts only if a real share of the frame survived as subject. */

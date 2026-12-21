@@ -2083,6 +2083,8 @@
     <string name="poster_choose_video">เลือกวิดีโอ</string>
     <string name="poster_current">ปัจจุบัน</string>
     <string name="poster_cutout">ลบพื้นหลังอัตโนมัติ</string>
+    <string name="poster_split_layers">แยกเลเยอร์</string>
+    <string name="poster_split_layers_note">ภาพยังคงสมบูรณ์ โดยการ์ดอยู่ระหว่างพื้นหลังกับตัวแบบ การ์ดที่ตั้งไว้ด้านหน้ายังคงอยู่เหนือตัวแบบ</string>
     <string name="poster_cutout_failed">ไม่สามารถลบพื้นหลังได้ จะใช้รูปภาพต้นฉบับแทน</string>
     <string name="poster_cutting_out">กำลังลบพื้นหลัง…</string>
     <string name="poster_drag_hint">ลากการ์ดหรือบุคคลเพื่อย้าย บีบนิ้วเพื่อปรับขนาดและหมุน</string>

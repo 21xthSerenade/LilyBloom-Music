@@ -2150,6 +2150,8 @@
     <string name="poster_choose_video">Выбрать видео</string>
     <string name="poster_current">Текущая</string>
     <string name="poster_cutout">Автоматически удалить фон</string>
+    <string name="poster_split_layers">Разделить слои</string>
+    <string name="poster_split_layers_note">Фото остаётся целым, а карточки находятся между фоном и объектом. Карточки спереди по-прежнему поверх объекта.</string>
     <string name="poster_cutout_failed">Не удалось удалить фон. Вместо этого используется исходное фото.</string>
     <string name="poster_cutting_out">Удаление фона…</string>
     <string name="poster_drag_hint">Перетащите карточку или человека, чтобы переместить. Сведите пальцы, чтобы изменить размер и повернуть.</string>

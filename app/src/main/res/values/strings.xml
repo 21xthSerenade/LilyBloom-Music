@@ -2012,6 +2012,8 @@
     <string name="poster_choose_video">Choose a video</string>
     <string name="poster_current">Current</string>
     <string name="poster_cutout">Remove background automatically</string>
+    <string name="poster_split_layers">Split layers</string>
+    <string name="poster_split_layers_note">The photo stays whole, with the cards between its background and the subject. Cards set to the front still stand over the subject.</string>
     <string name="poster_cutout_failed">The background could not be removed. The original photo is used instead.</string>
     <string name="poster_cutting_out">Removing the background…</string>
     <string name="poster_drag_hint">Drag a card or the person to move it. Pinch to resize and turn it.</string>

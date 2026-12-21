@@ -254,6 +254,14 @@ internal fun PosterScreen(
     // (cut-out off, the picked photo whole) and cut-out (person in
     // front). It starts original and only a successful cut moves it.
     var cutoutOn by remember { mutableStateOf(false) }
+    // Split layers stand as the third resting state beside original
+    // and cut-out, never on top of either: switching it on puts the
+    // cut-out choice away, and switching it off, or asking for the
+    // cut-out again, returns to the subject standing in front. The
+    // bounds are where the subject stands in the photo, held from the
+    // separation so the subject layer can lock back into the photo.
+    var splitLayers by remember { mutableStateOf(false) }
+    var subjectBounds by remember { mutableStateOf<PosterSubjectBounds?>(null) }
     var cutting by remember { mutableStateOf(false) }
     var cutoutFailed by remember { mutableStateOf(false) }
     var enhance by remember { mutableStateOf(PosterEnhance.OFF) }
@@ -454,6 +462,8 @@ internal fun PosterScreen(
         // Rest in the original state from the first frame: the picked
         // photo whole, until a cut-out actually exists to stand in front.
         cutoutOn = false
+        splitLayers = false
+        subjectBounds = null
         person = null
         personSize = 1f
         personShift = 0f
@@ -470,7 +480,8 @@ internal fun PosterScreen(
             }
             val cut = cutOutPerson(loaded)
             if (token != mediaToken) return@launch
-            person = cut
+            person = cut?.person
+            subjectBounds = cut?.bounds
             cutoutOn = cut != null
             cutoutFailed = cut == null
             cutting = false
@@ -484,6 +495,8 @@ internal fun PosterScreen(
         photoUri = null
         photo = null
         person = null
+        subjectBounds = null
+        splitLayers = false
         cutoutOn = false
         cutting = false
         cutoutFailed = false
@@ -538,6 +551,8 @@ internal fun PosterScreen(
             person = if (videoUri == null) shownPerson else null,
             photo = shownPhoto,
             cutout = cutoutOn && videoUri == null,
+            splitLayers = splitLayers && videoUri == null,
+            subjectBounds = if (videoUri == null) subjectBounds else null,
             personSize = personSize,
             personShift = personShift,
             backgroundPhoto = backgroundPhoto,
@@ -674,6 +689,7 @@ internal fun PosterScreen(
                         val videoScene = if (videoUri != null) {
                             scene.copy(
                                 person = null, photo = null, cutout = false,
+                                splitLayers = false, subjectBounds = null,
                                 overlayBrightness = true,
                             )
                         } else {
@@ -701,6 +717,7 @@ internal fun PosterScreen(
                         val videoScene = if (videoUri != null) {
                             scene.copy(
                                 person = null, photo = null, cutout = false,
+                                splitLayers = false, subjectBounds = null,
                                 overlayBrightness = true,
                             )
                         } else {
@@ -956,6 +973,7 @@ internal fun PosterScreen(
                 hasPhoto = photoUri != null,
                 hasVideo = videoUri != null,
                 cutoutOn = cutoutOn,
+                splitLayers = splitLayers,
                 cutoutAvailable = person != null,
                 cutoutFailed = cutoutFailed,
                 cutting = cutting,
@@ -977,6 +995,8 @@ internal fun PosterScreen(
                     photoUri = null
                     photo = null
                     person = null
+                    subjectBounds = null
+                    splitLayers = false
                     cutoutOn = false
                     cutting = false
                     personSize = 1f
@@ -987,8 +1007,18 @@ internal fun PosterScreen(
                 },
                 // Removing the background is only ever offered from a
                 // cut-out that exists; restoring always returns to the
-                // original photo object, untouched.
-                onCutoutChange = { wanted -> cutoutOn = wanted && person != null },
+                // original photo object, untouched. Asking for the
+                // cut-out while the layers are split leaves the split
+                // behind, and splitting puts the cut-out away: the
+                // three states are one choice, never stacked.
+                onCutoutChange = { wanted ->
+                    if (wanted) splitLayers = false
+                    cutoutOn = wanted && person != null
+                },
+                onSplitLayersChange = { wanted ->
+                    splitLayers = wanted && person != null && subjectBounds != null
+                    cutoutOn = !splitLayers && person != null
+                },
                 onRestoreBackground = { cutoutOn = false },
                 design = designState,
                 onDesignChange = remember { { design = it } },
@@ -1063,7 +1093,7 @@ internal fun PosterScreen(
                     // jitter and tilt out from under the offsets.
                     design = design.copy(scatter = 0f)
                     val wide = ratio.widthRatio > ratio.heightRatio * 1.05f
-                    val personInFront = cutoutOn && person != null && videoUri == null
+                    val personInFront = !splitLayers && cutoutOn && person != null && videoUri == null
                     val hasBackdrop = photo != null || backgroundPhoto != null ||
                         videoInfo?.frame != null
                     animateCardTransforms(picked.applyTo(
@@ -1830,6 +1860,7 @@ private fun PhotoTab(
     hasPhoto: Boolean,
     hasVideo: Boolean,
     cutoutOn: Boolean,
+    splitLayers: Boolean,
     cutoutAvailable: Boolean,
     cutoutFailed: Boolean,
     cutting: Boolean,
@@ -1840,6 +1871,7 @@ private fun PhotoTab(
     onChooseVideo: () -> Unit,
     onRemoveMedia: () -> Unit,
     onCutoutChange: (Boolean) -> Unit,
+    onSplitLayersChange: (Boolean) -> Unit,
     onRestoreBackground: () -> Unit,
     design: State<PosterDesign>,
     onDesignChange: (PosterDesign) -> Unit,
@@ -1892,6 +1924,26 @@ private fun PhotoTab(
                 enabled = cutoutAvailable && !cutting,
                 onCheckedChange = onCutoutChange,
             )
+            // The photo split into its background and subject layers,
+            // cards between them, the picture itself left whole. The
+            // same iOS switch row as the cut-out above it, glass and
+            // all, and only ever offered once a subject exists to
+            // separate. While it stands, the cut-out switch above
+            // rests off and the blend below rests with it; asking for
+            // either again leaves the split behind.
+            SwitchRow(
+                label = stringResource(R.string.poster_split_layers),
+                checked = splitLayers,
+                enabled = cutoutAvailable && !cutting,
+                onCheckedChange = onSplitLayersChange,
+            )
+            if (splitLayers) {
+                Text(
+                    stringResource(R.string.poster_split_layers_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (cutoutFailed) {
                 Text(
                     stringResource(R.string.poster_cutout_failed),

@@ -2116,6 +2116,8 @@
     <string name="poster_choose_video">Escolher um vídeo</string>
     <string name="poster_current">Atual</string>
     <string name="poster_cutout">Remover fundo automaticamente</string>
+    <string name="poster_split_layers">Separar camadas</string>
+    <string name="poster_split_layers_note">A foto fica inteira, com os cartões entre o fundo e o sujeito. Os cartões na frente continuam sobre o sujeito.</string>
     <string name="poster_cutout_failed">Não foi possível remover o fundo. A foto original é usada em vez disso.</string>
     <string name="poster_cutting_out">A remover o fundo…</string>
     <string name="poster_drag_hint">Arraste um cartão ou a pessoa para mover. Faça o gesto de pinça para redimensionar e girar.</string>

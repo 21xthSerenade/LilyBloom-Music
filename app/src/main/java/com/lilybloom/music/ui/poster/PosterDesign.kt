@@ -296,6 +296,79 @@ internal data class PosterDesign(
 }
 
 /**
+ * Where the cut-out subject stands inside the original photo, as shares
+ * of the photo's own width and height: [left] and [top] inclusive,
+ * [right] and [bottom] exclusive, each 0 to 1. Shares rather than pixels
+ * so the bounds stay true whatever copy of the photo or the subject is
+ * being drawn: the enhanced copies may stand at another size, and the
+ * preview and export frames certainly do. Mapped through the very cover
+ * frame the photo itself is drawn into, these shares put the subject
+ * back at exactly the place it occupies in the photo, which is what
+ * lets the split-layer poster keep the photo whole with cards between
+ * its background and its subject.
+ */
+internal data class PosterSubjectBounds(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
+
+/**
+ * The rectangle a [bitmapWidth] by [bitmapHeight] picture covers in a
+ * [frameWidth] by [frameHeight] frame: cover, never letterboxed, the
+ * framing [scale] only ever cropping closer (never below 1, so no gap
+ * opens at an edge) and [shiftX], a share of the frame width, sliding
+ * the crop across the picture within the overflow. Returns
+ * left, top, right, bottom. One function for the photo and for the
+ * subject layer mapped into it, so the two can never drift apart.
+ */
+internal fun posterCoverFrame(
+    frameWidth: Float,
+    frameHeight: Float,
+    bitmapWidth: Int,
+    bitmapHeight: Int,
+    scale: Float = 1f,
+    shiftX: Float = 0f,
+): FloatArray {
+    val cover = maxOf(
+        frameWidth / bitmapWidth.coerceAtLeast(1),
+        frameHeight / bitmapHeight.coerceAtLeast(1),
+    ) * scale.coerceAtLeast(1f)
+    val drawnWidth = bitmapWidth * cover
+    val drawnHeight = bitmapHeight * cover
+    val maxShift = ((drawnWidth - frameWidth) / 2f).coerceAtLeast(0f)
+    val shift = (shiftX * frameWidth).coerceIn(-maxShift, maxShift)
+    return floatArrayOf(
+        (frameWidth - drawnWidth) / 2f + shift,
+        (frameHeight - drawnHeight) / 2f,
+        (frameWidth + drawnWidth) / 2f + shift,
+        (frameHeight + drawnHeight) / 2f,
+    )
+}
+
+/**
+ * The subject's rectangle inside the photo's cover [coverFrame] (left,
+ * top, right, bottom, from [posterCoverFrame]): the bounds shares laid
+ * over that frame, so the subject lands pixel for pixel where it stands
+ * in the photo however the photo is framed. Returns left, top, right,
+ * bottom.
+ */
+internal fun posterSubjectFrame(
+    coverFrame: FloatArray,
+    bounds: PosterSubjectBounds,
+): FloatArray {
+    val width = coverFrame[2] - coverFrame[0]
+    val height = coverFrame[3] - coverFrame[1]
+    return floatArrayOf(
+        coverFrame[0] + bounds.left * width,
+        coverFrame[1] + bounds.top * height,
+        coverFrame[0] + bounds.right * width,
+        coverFrame[1] + bounds.bottom * height,
+    )
+}
+
+/**
  * Everything the renderer needs for one poster. Bitmaps are attached by the
  * editor once loaded; the renderer itself never fetches anything.
  */
@@ -315,6 +388,20 @@ internal data class PosterScene(
     val backgroundPhoto: android.graphics.Bitmap? = null,
     /** True while the cut-out is in front of the cards; false restores the photo. */
     val cutout: Boolean = true,
+    /**
+     * True while the photo is split into its two layers: the original
+     * photo whole as the background layer and the cut-out subject as a
+     * layer of its own locked to the place it occupies in that photo,
+     * with the song cards drawn between the two. A card the user put in
+     * front still stands over the subject; a card behind, or one that
+     * never chose, slips behind the subject while the photo around it
+     * stays whole, because nothing was removed. Split stands apart from
+     * [cutout] rather than replacing it: switching split off returns to
+     * whichever resting state, removed or restored, was chosen before.
+     */
+    val splitLayers: Boolean = false,
+    /** Where the subject stands in the photo; null without a cut-out. */
+    val subjectBounds: PosterSubjectBounds? = null,
     /** Person scale, 0.6 to 1.4. */
     val personSize: Float = 1f,
     /** Person horizontal shift as a share of the width, -0.3 to 0.3. */
@@ -336,8 +423,24 @@ internal data class PosterScene(
      */
     val importedFontPath: String? = null,
 ) {
-    /** The person is drawn in front only when a cut-out exists and is switched on. */
-    val personInFront: Boolean get() = cutout && person != null
+    /**
+     * True while the split layers can actually stand: the choice is on
+     * and the photo, its cut-out subject and the subject's place in the
+     * photo are all held. Anything missing, a video behind the cards
+     * included, and the poster falls back to the resting states below
+     * exactly as they were, never to a half-split frame.
+     */
+    val splitActive: Boolean
+        get() = splitLayers && photo != null && person != null && subjectBounds != null
+
+    /**
+     * The person is drawn standing alone in front only when a cut-out
+     * exists, is switched on, and the photo is not split: while split,
+     * the subject is drawn locked into the photo instead, and the deck
+     * anchors and the photo drag follow the restored photo, not the
+     * standing cut-out.
+     */
+    val personInFront: Boolean get() = !splitActive && cutout && person != null
 
     /**
      * Which picture, if any, fills the frame behind everything. The photo
@@ -357,9 +460,16 @@ internal data class PosterScene(
      * Between the two — cut-out asked for but not ready or not possible —
      * the original photo fills the frame whole. The frame is never left
      * with its background vanished while a photo is held.
+     *
+     * Split layers stand over both resting states: the original photo
+     * itself is the background layer, ahead of any design background or
+     * separate background photo, and the subject layer is drawn back
+     * into it over the cards. The chosen background returns untouched
+     * the moment split is switched off.
      */
     val backdrop: android.graphics.Bitmap?
         get() = when {
+            splitActive -> photo
             !cutout -> photo ?: backgroundPhoto
             person == null -> photo
                 ?: backgroundPhoto?.takeIf { design.background == PosterBackground.PHOTO }

@@ -2106,6 +2106,8 @@
     <string name="poster_choose_video">Video auswählen</string>
     <string name="poster_current">Aktuell</string>
     <string name="poster_cutout">Hintergrund automatisch entfernen</string>
+    <string name="poster_split_layers">Ebenen trennen</string>
+    <string name="poster_split_layers_note">Das Foto bleibt ganz, die Karten liegen zwischen Hintergrund und Motiv. Karten im Vordergrund bleiben über dem Motiv.</string>
     <string name="poster_cutout_failed">Der Hintergrund konnte nicht entfernt werden. Stattdessen wird das Originalfoto verwendet.</string>
     <string name="poster_cutting_out">Hintergrund wird entfernt…</string>
     <string name="poster_drag_hint">Ziehen Sie eine Karte oder die Person, um sie zu verschieben. Zum Skalieren und Drehen kneifen.</string>

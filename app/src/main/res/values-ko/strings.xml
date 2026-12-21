@@ -1953,6 +1953,8 @@
     <string name="poster_choose_video">동영상 선택</string>
     <string name="poster_current">현재</string>
     <string name="poster_cutout">배경 자동 제거</string>
+    <string name="poster_split_layers">레이어 분리</string>
+    <string name="poster_split_layers_note">사진은 그대로 유지되고 카드가 배경과 피사체 사이에 들어갑니다. 앞에 둔 카드는 피사체 위에 그대로 있습니다.</string>
     <string name="poster_cutout_failed">배경을 제거할 수 없습니다. 대신 원본 사진을 사용합니다.</string>
     <string name="poster_cutting_out">배경 제거 중…</string>
     <string name="poster_drag_hint">카드나 인물을 드래그해 이동하세요. 핀치로 크기를 조절하고 회전할 수 있습니다.</string>

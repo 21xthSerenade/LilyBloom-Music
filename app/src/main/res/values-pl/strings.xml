@@ -2158,6 +2158,8 @@
     <string name="poster_choose_video">Wybierz wideo</string>
     <string name="poster_current">Bieżący</string>
     <string name="poster_cutout">Usuń tło automatycznie</string>
+    <string name="poster_split_layers">Rozdziel warstwy</string>
+    <string name="poster_split_layers_note">Zdjęcie pozostaje w całości, a karty znajdują się między tłem a motywem. Karty ustawione z przodu nadal są nad motywem.</string>
     <string name="poster_cutout_failed">Nie udało się usunąć tła. Zamiast tego użyto oryginalnego zdjęcia.</string>
     <string name="poster_cutting_out">Usuwanie tła…</string>
     <string name="poster_drag_hint">Przeciągnij kartę lub osobę, aby ją przenieść. Uszczypnij, aby zmienić rozmiar i obrócić.</string>

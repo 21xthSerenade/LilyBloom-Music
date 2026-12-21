@@ -1971,6 +1971,8 @@
     <string name="poster_choose_video">Välj en video</string>
     <string name="poster_current">Aktuell</string>
     <string name="poster_cutout">Ta bort bakgrund automatiskt</string>
+    <string name="poster_split_layers">Dela upp lager</string>
+    <string name="poster_split_layers_note">Fotot förblir helt, med korten mellan bakgrunden och motivet. Kort längst fram ligger kvar över motivet.</string>
     <string name="poster_cutout_failed">Bakgrunden kunde inte tas bort. Originalfotot används i stället.</string>
     <string name="poster_cutting_out">Tar bort bakgrunden…</string>
     <string name="poster_drag_hint">Dra ett kort eller personen för att flytta. Nyp för att ändra storlek och vrida.</string>

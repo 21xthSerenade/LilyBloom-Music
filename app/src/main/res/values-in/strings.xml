@@ -2077,6 +2077,8 @@
     <string name="poster_choose_video">Pilih video</string>
     <string name="poster_current">Saat ini</string>
     <string name="poster_cutout">Hapus latar otomatis</string>
+    <string name="poster_split_layers">Pisah layer</string>
+    <string name="poster_split_layers_note">Foto tetap utuh, kartu berada di antara latar dan subjeknya. Kartu yang diatur ke depan tetap berada di atas subjek.</string>
     <string name="poster_cutout_failed">Latar tidak dapat dihapus. Foto asli digunakan sebagai gantinya.</string>
     <string name="poster_cutting_out">Menghapus latar…</string>
     <string name="poster_drag_hint">Seret kartu atau orangnya untuk memindahkannya. Cubit untuk mengubah ukuran dan memutarnya.</string>

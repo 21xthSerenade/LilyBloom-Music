@@ -2112,6 +2112,8 @@
     <string name="poster_choose_video">Choisir une vidéo</string>
     <string name="poster_current">En cours</string>
     <string name="poster_cutout">Supprimer l’arrière-plan automatiquement</string>
+    <string name="poster_split_layers">Séparer les calques</string>
+    <string name="poster_split_layers_note">La photo reste entière, les cartes entre l’arrière-plan et le sujet. Les cartes au premier plan restent devant le sujet.</string>
     <string name="poster_cutout_failed">L’arrière-plan n’a pas pu être supprimé. La photo d’origine est utilisée à la place.</string>
     <string name="poster_cutting_out">Suppression de l’arrière-plan…</string>
     <string name="poster_drag_hint">Faites glisser une carte ou la personne pour la déplacer. Pincez pour la redimensionner et la tourner.</string>

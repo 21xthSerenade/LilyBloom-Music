@@ -2083,6 +2083,8 @@
     <string name="poster_choose_video">Elegir un video</string>
     <string name="poster_current">Actual</string>
     <string name="poster_cutout">Eliminar fondo automáticamente</string>
+    <string name="poster_split_layers">Separar capas</string>
+    <string name="poster_split_layers_note">La foto se mantiene completa, con las tarjetas entre el fondo y el sujeto. Las tarjetas al frente siguen sobre el sujeto.</string>
     <string name="poster_cutout_failed">No se pudo eliminar el fondo. Se usa la foto original en su lugar.</string>
     <string name="poster_cutting_out">Eliminando el fondo…</string>
     <string name="poster_drag_hint">Arrastra una tarjeta o a la persona para moverla. Pellizca para cambiar su tamaño y girarla.</string>

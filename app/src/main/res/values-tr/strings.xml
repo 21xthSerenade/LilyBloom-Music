@@ -2063,6 +2063,8 @@
     <string name="poster_choose_video">Video seç</string>
     <string name="poster_current">Geçerli</string>
     <string name="poster_cutout">Arka planı otomatik kaldır</string>
+    <string name="poster_split_layers">Katmanları ayır</string>
+    <string name="poster_split_layers_note">Fotoğraf bütün kalır, kartlar arka plan ile özne arasında durur. Öne alınan kartlar öznenin üzerinde kalmaya devam eder.</string>
     <string name="poster_cutout_failed">Arka plan kaldırılamadı. Bunun yerine orijinal fotoğraf kullanılıyor.</string>
     <string name="poster_cutting_out">Arka plan kaldırılıyor…</string>
     <string name="poster_drag_hint">Taşımak için bir kartı veya kişiyi sürükleyin. Boyutlandırmak ve döndürmek için kıstırın.</string>

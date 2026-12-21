@@ -2106,6 +2106,8 @@
     <string name="poster_choose_video">वीडियो चुनें</string>
     <string name="poster_current">वर्तमान</string>
     <string name="poster_cutout">पृष्ठभूमि स्वचालित रूप से हटाएँ</string>
+    <string name="poster_split_layers">परतें अलग करें</string>
+    <string name="poster_split_layers_note">फ़ोटो पूरी रहती है, कार्ड उसकी पृष्ठभूमि और विषय के बीच रहते हैं। आगे रखे कार्ड विषय के ऊपर ही रहते हैं।</string>
     <string name="poster_cutout_failed">पृष्ठभूमि हटाई नहीं जा सकी। इसके बजाय मूल फ़ोटो का उपयोग किया गया है।</string>
     <string name="poster_cutting_out">पृष्ठभूमि हटाई जा रही है…</string>
     <string name="poster_drag_hint">कार्ड या व्यक्ति को खींचकर ले जाएँ। आकार बदलने और घुमाने के लिए पिंच करें।</string>

@@ -155,6 +155,17 @@ internal class PosterRenderer(
     private var personScaled: Bitmap? = null
     private var personScaledFor: Bitmap? = null
     private var personScaledHeight: Int = -1
+    // The split photo's subject at the size it stands on screen, held
+    // per cut-out and size bucket: the layer blits over the moving
+    // cards every frame, and resampling the full held cut-out in
+    // software for each of those frames was the standing person's
+    // cost all over again. The copy is held at a size rounded to
+    // sixteen pixels, so a drag that only reframes the photo reuses
+    // it while the exact rectangle it lands in follows the finger.
+    private var splitSubjectScaled: Bitmap? = null
+    private var splitSubjectScaledFor: Bitmap? = null
+    private var splitSubjectScaledWidth: Int = -1
+    private var splitSubjectScaledHeight: Int = -1
     // The subject blended into the background, held against the cut-out
     // it was made from, the blend amount in twentieths and the tint it
     // borrowed: feathering walks every pixel, so it runs once per
@@ -268,6 +279,10 @@ internal class PosterRenderer(
         val lead: Bitmap?,
         val personSizeStep: Int,
         val personShiftStep: Int,
+        // Split layers draw the photo without the foot gradient the
+        // restored photo wears, so the same photo at the same framing
+        // is still two different backgrounds.
+        val splitActive: Boolean,
     )
 
     private data class PersonLayerKey(
@@ -346,7 +361,11 @@ internal class PosterRenderer(
         /** Background, cards, person, effect and watermark: the finished poster. */
         FULL,
 
-        /** Only the background, as the still base under a video overlay. */
+        /**
+         * Only the background, as the still base under a video overlay.
+         * Split layers leave the whole photo here as the background
+         * layer, ready for the overlay's cards and subject over it.
+         */
         BACKGROUND,
 
         /** Cards, person, effect and watermark on transparency, over a video. */
@@ -395,9 +414,22 @@ internal class PosterRenderer(
         // One frame list for both layer passes, so the deck is placed once.
         val frames = cardFrames(w, h)
         // Only an explicit in-front layer choice puts a card over the
-        // subject; behind and never-chosen both draw under them.
+        // subject; behind and never-chosen both draw under them. That
+        // one order serves every state: split layers put the whole
+        // photo behind these cards and the subject, locked into the
+        // photo, over them; the cut-out puts the chosen background
+        // behind and the standing subject over; restored, the photo
+        // itself is the ground and both card passes stand over it.
+        // The background-only mode above returned with just the ground,
+        // and the overlay mode reaches here with no ground at all, so
+        // a video export decomposed into backdrop still plus overlay
+        // stacks the same layers in the same order as the full frame.
         drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = false)
-        if (scene.personInFront) scene.person?.let { drawPerson(canvas, it, w, h) }
+        if (scene.splitActive) {
+            scene.person?.let { drawSplitSubject(canvas, it, w, h) }
+        } else if (scene.personInFront) {
+            scene.person?.let { drawPerson(canvas, it, w, h) }
+        }
         drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = true)
         drawEffect(canvas, w, h, timeSeconds)
         // The LilyBloom Music mark is mandatory on every finished poster.
@@ -424,6 +456,7 @@ internal class PosterRenderer(
             } else {
                 0
             },
+            scene.splitActive,
         )
         var cached = backgroundCache
         if (cached == null || backgroundCacheKey != key ||
@@ -465,6 +498,25 @@ internal class PosterRenderer(
                 blurred(backdrop, scene.design.backgroundBlur)
             } else {
                 backdropDrawSource(backdrop, w, h)
+            }
+            if (scene.splitActive) {
+                // The background layer of the split photo, drawn into
+                // the cover frame the photo's own size names rather
+                // than the ground copy's: the ground may be a capped
+                // or blurred copy a rounding step off the photo's
+                // aspect, and the subject layer maps into this same
+                // frame, so the two layers stand locked to each other
+                // exactly, whatever copy the ground was drawn from.
+                // Blur and brightness still belong to this layer alone,
+                // as the background choices they are; at their defaults
+                // the layer is the photo untouched. No foot gradient:
+                // it would darken the ground under the subject while
+                // the subject stood un-darkened over it, and the photo
+                // would stop reading as one whole picture at its foot.
+                photoCoverFrame(w, h)?.let { frame ->
+                    drawCoverInto(canvas, ground, frame)
+                }
+                return
             }
             if (scene.backdropIsOriginalPhoto) {
                 // The same quantised framing the cache key names, so
@@ -889,21 +941,44 @@ internal class PosterRenderer(
         // Cover, never letterboxed: the user's framing scale only ever
         // crops closer, and the shift slides the crop across the photo
         // without opening a gap at either edge.
-        val cover = maxOf(w / bitmap.width, h / bitmap.height) * scale.coerceAtLeast(1f)
-        val dw = bitmap.width * cover
-        val dh = bitmap.height * cover
-        val maxShift = ((dw - w) / 2f).coerceAtLeast(0f)
-        val shift = (shiftX * w).coerceIn(-maxShift, maxShift)
-        val dst = RectF(
-            (w - dw) / 2f + shift, (h - dh) / 2f,
-            (w + dw) / 2f + shift, (h + dh) / 2f,
-        )
+        val frame = posterCoverFrame(w, h, bitmap.width, bitmap.height, scale, shiftX)
+        drawCoverInto(canvas, bitmap, frame, colorFilter)
+    }
+
+    /** [bitmap] blitted into a cover [frame] of left, top, right, bottom. */
+    private fun drawCoverInto(
+        canvas: Canvas,
+        bitmap: Bitmap,
+        frame: FloatArray,
+        colorFilter: ColorMatrixColorFilter? = null,
+    ) {
         // Filtered at full colour depth. No dither: the blit lands in
         // an ARGB_8888 frame at the same depth it left, so dithering
         // only bought a per pixel noise pass in software.
         facePaint.colorFilter = colorFilter
-        canvas.drawBitmap(bitmap, null, dst, facePaint)
+        canvas.drawBitmap(
+            bitmap, null,
+            RectF(frame[0], frame[1], frame[2], frame[3]),
+            facePaint,
+        )
         facePaint.colorFilter = null
+    }
+
+    /**
+     * The cover frame the main photo stands in at [w] by [h], under the
+     * photo tab's size and shift at the same quantised steps the
+     * background cache key names. The split photo's two layers both map
+     * through this one frame, the background drawn into it whole and
+     * the subject laid into its bounds inside it, so reframing the
+     * photo moves both layers together and they can never separate.
+     */
+    private fun photoCoverFrame(w: Float, h: Float): FloatArray? {
+        val photo = scene.photo ?: return null
+        return posterCoverFrame(
+            w, h, photo.width, photo.height,
+            scale = (scene.personSize * 100f).roundToInt() / 100f,
+            shiftX = (scene.personShift * 200f).roundToInt() / 200f,
+        )
     }
 
     // ---- Cards ------------------------------------------------------------
@@ -2001,8 +2076,11 @@ internal class PosterRenderer(
         val scene = this.scene
         // In the restored state the original photo fills the frame and is
         // itself the thing the photo tab drags, so its frame is the whole
-        // poster. The tab locking in the editor decides whether a finger
-        // may take it; the renderer only says where it stands.
+        // poster. Split layers stand the same way: the subject is locked
+        // into the photo, so the drag reframes the whole photo and both
+        // layers travel together, never the subject alone. The tab
+        // locking in the editor decides whether a finger may take it;
+        // the renderer only says where it stands.
         if (!scene.personInFront) {
             return if (scene.backdropIsOriginalPhoto) RectF(0f, 0f, w, h) else null
         }
@@ -2018,6 +2096,50 @@ internal class PosterRenderer(
         val centerX = w / 2f + scene.personShift * w + if (wide) w * 0.17f else 0f
         val top = h - personH + h * 0.012f
         return RectF(centerX - personW / 2f, top, centerX + personW / 2f, top + personH)
+    }
+
+    /**
+     * The split photo's subject layer: the cut-out laid back into the
+     * photo at exactly the place it occupies there, over the cards
+     * behind it and under the cards in front. Nothing is added to the
+     * subject, no halo, no foot shadow and no blend feather, because
+     * anything added would stand between the subject and its own photo
+     * and the picture would stop reading as whole where no card passes
+     * behind it. The subject's colours are the photo's own under the
+     * separation's alpha, so even the feathered edge rebuilds the
+     * photo over the background layer.
+     */
+    private fun drawSplitSubject(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
+        val bounds = scene.subjectBounds ?: return
+        val cover = photoCoverFrame(w, h) ?: return
+        val frame = posterSubjectFrame(cover, bounds)
+        val targetWidth = (frame[2] - frame[0]).roundToInt().coerceAtLeast(1)
+        val targetHeight = (frame[3] - frame[1]).roundToInt().coerceAtLeast(1)
+        val shown = if (targetWidth >= person.width && targetHeight >= person.height) {
+            person
+        } else {
+            val bucketWidth = ((targetWidth / 16f).roundToInt() * 16).coerceAtLeast(16)
+            val bucketHeight = ((targetHeight / 16f).roundToInt() * 16).coerceAtLeast(16)
+            val cached = splitSubjectScaled
+            if (cached != null && splitSubjectScaledFor === person &&
+                splitSubjectScaledWidth == bucketWidth &&
+                splitSubjectScaledHeight == bucketHeight
+            ) {
+                cached
+            } else {
+                Bitmap.createScaledBitmap(person, bucketWidth, bucketHeight, true).also {
+                    splitSubjectScaled = it
+                    splitSubjectScaledFor = person
+                    splitSubjectScaledWidth = bucketWidth
+                    splitSubjectScaledHeight = bucketHeight
+                }
+            }
+        }
+        canvas.drawBitmap(
+            shown, null,
+            RectF(frame[0], frame[1], frame[2], frame[3]),
+            facePaint,
+        )
     }
 
     private fun drawPerson(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
@@ -2704,33 +2826,4 @@ private fun liftColour(source: Bitmap): Bitmap {
     val paint = Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(matrix) }
     Canvas(result).drawBitmap(source, 0f, 0f, paint)
     return result
-}
-
-/** Trims fully transparent borders, so the person fills their own frame. */
-internal fun trimTransparent(source: Bitmap): Bitmap {
-    val width = source.width
-    val height = source.height
-    val pixels = IntArray(width * height)
-    source.getPixels(pixels, 0, width, 0, 0, width, height)
-    var left = width
-    var right = -1
-    var top = height
-    var bottom = -1
-    for (y in 0 until height) {
-        for (x in 0 until width) {
-            if (Color.alpha(pixels[y * width + x]) > 12) {
-                if (x < left) left = x
-                if (x > right) right = x
-                if (y < top) top = y
-                if (y > bottom) bottom = y
-            }
-        }
-    }
-    if (right < left || bottom < top) return source
-    val pad = 4
-    left = (left - pad).coerceAtLeast(0)
-    top = (top - pad).coerceAtLeast(0)
-    right = (right + pad).coerceAtMost(width - 1)
-    bottom = (bottom + pad).coerceAtMost(height - 1)
-    return Bitmap.createBitmap(source, left, top, right - left + 1, bottom - top + 1)
 }

@@ -2095,6 +2095,8 @@
     <string name="poster_choose_video">動画を選択</string>
     <string name="poster_current">再生中</string>
     <string name="poster_cutout">背景を自動で削除</string>
+    <string name="poster_split_layers">レイヤーを分ける</string>
+    <string name="poster_split_layers_note">写真はそのままに、カードが背景と被写体の間に入ります。前面に設定したカードは被写体の上に残ります。</string>
     <string name="poster_cutout_failed">背景を削除できませんでした。代わりに元の写真を使用します。</string>
     <string name="poster_cutting_out">背景を削除中…</string>
     <string name="poster_drag_hint">カードや人物をドラッグして移動できます。ピンチでサイズ変更と回転ができます。</string>

@@ -2116,6 +2116,8 @@
     <string name="poster_choose_video">בחירת סרטון</string>
     <string name="poster_current">נוכחי</string>
     <string name="poster_cutout">הסרת רקע אוטומטית</string>
+    <string name="poster_split_layers">הפרדת שכבות</string>
+    <string name="poster_split_layers_note">התמונה נשארת שלמה, והכרטיסים בין הרקע לנושא. כרטיסים שהוגדרו לחזית נשארים מעל הנושא.</string>
     <string name="poster_cutout_failed">לא ניתן היה להסיר את הרקע. התמונה המקורית משמשת במקום זאת.</string>
     <string name="poster_cutting_out">מסירים את הרקע…</string>
     <string name="poster_drag_hint">גררו כרטיס או את האדם כדי להזיזם. צבטו כדי לשנות גודל ולסובב.</string>

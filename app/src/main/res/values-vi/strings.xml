@@ -2017,6 +2017,8 @@
     <string name="poster_choose_video">Chọn video</string>
     <string name="poster_current">Hiện tại</string>
     <string name="poster_cutout">Tự động xóa nền</string>
+    <string name="poster_split_layers">Tách lớp</string>
+    <string name="poster_split_layers_note">Ảnh vẫn nguyên vẹn, các thẻ nằm giữa nền và chủ thể. Thẻ đặt ở phía trước vẫn nằm trên chủ thể.</string>
     <string name="poster_cutout_failed">Không thể xóa nền. Ảnh gốc sẽ được sử dụng thay thế.</string>
     <string name="poster_cutting_out">Đang xóa nền…</string>
     <string name="poster_drag_hint">Kéo thẻ hoặc người để di chuyển. Chụm để thay đổi kích thước và xoay.</string>
