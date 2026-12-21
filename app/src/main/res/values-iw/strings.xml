@@ -1862,7 +1862,10 @@
     <string name="download_recovery_description">חידוש הורדות שנקטעו בגלל הפעלה מחדש</string>
     <string name="welcome_faq_body">LilyBloom Music הוא לקוח לא רשמי של YouTube Music. הספרייה, המילים והסרטונים שלכם נמצאים בנגן אחד רגוע.\n\nהכניסה עם Google היא אופציונלית. אפשר לדלג ולהמשיך להאזין; הכניסה מביאה את הספרייה, רשימות ההשמעה והמיקסים שלכם.\n\nהשם, ההגדרות וההורדות נשארים במכשיר זה. הקריוקי מפריד את השירה בטלפון, ולכן במכשירים מסוימים ייתכן שלא יתחיל; המוזיקה תמשיך להתנגן.\n\nהעדכונים נבדקים ממהדורות GitHub של הפרויקט וניתן להתקין אותם מתוך האפליקציה.</string>
     <string name="streak_days_in_a_row">ימים ברצף</string>
-    <string name="streak_days_count">%1$d ימים ברצף</string>
+    <plurals name="streak_days_count">
+        <item quantity="one">%1$d יום ברצף</item>
+        <item quantity="other">%1$d ימים ברצף</item>
+    </plurals>
     <string name="streak_keep_blooming">הפרח שלך פתוח היום. המשיכו כך.</string>
     <string name="streak_listen_today">האזינו לשיר אחד היום כדי שהפרח יישאר פתוח.</string>
     <string name="streak_title">רצף האזנה</string>

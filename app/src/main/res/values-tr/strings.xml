@@ -1809,7 +1809,10 @@
     <string name="download_recovery_description">Yeniden başlatmayla kesintiye uğrayan indirmeleri sürdürme</string>
     <string name="welcome_faq_body">LilyBloom Music, resmi olmayan bir YouTube Music istemcisidir. Kitaplığınız, şarkı sözleri ve videolar sakin bir oynatıcıdadır.\n\nGoogle ile giriş isteğe bağlıdır. Girişi atlayıp dinlemeye devam edebilirsiniz; giriş, kitaplığınızı, çalma listelerinizi ve karışımlarınızı getirir.\n\nAdınız, ayarlarınız ve indirmeleriniz bu cihazda kalır. Karaoke vokali telefonunuzda ayırır, bu nedenle bazı cihazlarda başlamayabilir; müziğiniz çalmaya devam eder.\n\nGüncellemeler projenin GitHub sürümlerinden denetlenir ve uygulama içinden kurulabilir.</string>
     <string name="streak_days_in_a_row">gün üst üste</string>
-    <string name="streak_days_count">%1$d gün üst üste</string>
+    <plurals name="streak_days_count">
+        <item quantity="one">%1$d gün üst üste</item>
+        <item quantity="other">%1$d gün üst üste</item>
+    </plurals>
     <string name="streak_keep_blooming">Çiçeğiniz bugün açık. Böyle devam edin.</string>
     <string name="streak_listen_today">Çiçeğinizin açık kalması için bugün bir şarkı dinleyin.</string>
     <string name="streak_title">Dinleme serisi</string>

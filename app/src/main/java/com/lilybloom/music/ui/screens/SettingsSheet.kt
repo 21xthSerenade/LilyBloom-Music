@@ -2799,7 +2799,7 @@ fun SettingsScreen(
                 // Discord and Website are placeholders for now: plain text,
                 // no navigation and no popup when tapped.
                 append("  Discord  Website")
-                append("\nYour sound, in bloom · Based on BitChord (GPL-3.0)")
+                append("\nYour sound in bloom · Based on BitChord (GPL-3.0)")
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -806,8 +806,11 @@ private fun Modifier.playerGlassSurface(): Modifier =
  * same callbacks and state the queue's playback pills drive, so the
  * two never disagree. The row keeps the old dock's height, so the
  * sleeve, the vinyl and the three-line lyrics preview above it keep
- * their places. Glyph ink follows the theme the way the player's
- * other chrome does: black on a light surface, white on a dark one.
+ * their places. Glyph ink is white in both themes: the row stands
+ * on the artwork gradient, which stays dark in light mode too, and
+ * every other player foreground over it (lyrics, title, progress,
+ * action icons) is already white. Theme-black glyphs here were the
+ * one dark row on a dark ground.
  */
 @Composable
 internal fun TransportDock(
@@ -831,8 +834,7 @@ internal fun TransportDock(
     animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val ink = if (light) Color.Black else Color.White
+    val ink = Color.White
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)

@@ -1896,7 +1896,11 @@
     <string name="download_recovery_description">Возобновление загрузок, прерванных перезапуском</string>
     <string name="welcome_faq_body">LilyBloom Music — неофициальный клиент YouTube Music. Библиотека, тексты и видео собраны в одном спокойном плеере.\n\nВход через Google необязателен. Можно пропустить его и слушать дальше; вход переносит библиотеку, плейлисты и миксы.\n\nИмя, настройки и загрузки остаются на этом устройстве. Караоке отделяет вокал на телефоне и на некоторых устройствах может не запуститься; музыка продолжит играть.\n\nОбновления проверяются в релизах проекта на GitHub и устанавливаются внутри приложения.</string>
     <string name="streak_days_in_a_row">дней подряд</string>
-    <string name="streak_days_count">%1$d дней подряд</string>
+    <plurals name="streak_days_count">
+        <item quantity="one">%1$d день подряд</item>
+        <item quantity="few">%1$d дня подряд</item>
+        <item quantity="other">%1$d дней подряд</item>
+    </plurals>
     <string name="streak_keep_blooming">Ваш цветок сегодня раскрыт. Так держать.</string>
     <string name="streak_listen_today">Послушайте сегодня одну песню, чтобы цветок оставался раскрытым.</string>
     <string name="streak_title">Серия прослушивания</string>

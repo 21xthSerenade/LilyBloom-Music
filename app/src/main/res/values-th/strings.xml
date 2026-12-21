@@ -1829,7 +1829,10 @@
     <string name="download_recovery_description">ดำเนินการดาวน์โหลดที่ถูกขัดจังหวะจากการเริ่มใหม่ต่อ</string>
     <string name="welcome_faq_body">LilyBloom Music เป็นไคลเอนต์ YouTube Music อย่างไม่เป็นทางการ คลังเพลง เนื้อเพลง และวิดีโอของคุณอยู่ในเครื่องเล่นเดียวที่สงบ\n\nการลงชื่อเข้าใช้ด้วย Google เป็นทางเลือก คุณสามารถข้ามและฟังต่อได้ การลงชื่อเข้าใช้จะนำคลังเพลง เพลย์ลิสต์ และมิกซ์ของคุณมาด้วย\n\nชื่อ การตั้งค่า และการดาวน์โหลดของคุณอยู่บนอุปกรณ์นี้ คาราโอเกะแยกเสียงร้องบนโทรศัพท์ จึงอาจเริ่มไม่ได้ในบางอุปกรณ์ แต่เพลงของคุณจะเล่นต่อไป\n\nการอัปเดตจะตรวจสอบจากรุ่น GitHub ของโครงการและติดตั้งได้ภายในแอป</string>
     <string name="streak_days_in_a_row">วันติดต่อกัน</string>
-    <string name="streak_days_count">%1$d วันติดต่อกัน</string>
+    <plurals name="streak_days_count">
+        <item quantity="one">%1$d วันติดต่อกัน</item>
+        <item quantity="other">%1$d วันติดต่อกัน</item>
+    </plurals>
     <string name="streak_keep_blooming">ดอกไม้ของคุณบานวันนี้ ทำต่อไป</string>
     <string name="streak_listen_today">ฟังเพลงหนึ่งเพลงวันนี้เพื่อให้ดอกไม้ยังบานอยู่</string>
     <string name="streak_title">สถิติการฟังต่อเนื่อง</string>

@@ -1862,7 +1862,10 @@
     <string name="download_recovery_description">Retomar downloads interrompidos por uma reinicialização</string>
     <string name="welcome_faq_body">O LilyBloom Music é um cliente não oficial do YouTube Music. Sua biblioteca, letras e vídeos estão em um reprodutor tranquilo.\n\nEntrar com o Google é opcional. Você pode pular e continuar ouvindo; ao entrar, traz sua biblioteca, playlists e mixes.\n\nSeu nome, configurações e downloads ficam neste dispositivo. O karaokê separa a voz no telefone e pode não iniciar em alguns dispositivos; sua música continuará tocando.\n\nAs atualizações são verificadas nas versões do GitHub do projeto e podem ser instaladas no aplicativo.</string>
     <string name="streak_days_in_a_row">dias seguidos</string>
-    <string name="streak_days_count">%1$d dias seguidos</string>
+    <plurals name="streak_days_count">
+        <item quantity="one">%1$d dia seguido</item>
+        <item quantity="other">%1$d dias seguidos</item>
+    </plurals>
     <string name="streak_keep_blooming">Sua flor está aberta hoje. Continue assim.</string>
     <string name="streak_listen_today">Ouça uma música hoje para manter sua flor aberta.</string>
     <string name="streak_title">Sequência de escuta</string>
