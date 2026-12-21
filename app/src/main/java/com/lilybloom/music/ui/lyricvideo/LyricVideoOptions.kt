@@ -71,7 +71,7 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
  * caret is never chased late; they differ only in how the shot
  * travels while the typing lands on time.
  */
-internal enum class LyricCodeCamera {
+enum class LyricCodeCamera {
     /** Two-direction diagonal drift with an eased push-in. Default. */
     FLEXIBLE,
 
