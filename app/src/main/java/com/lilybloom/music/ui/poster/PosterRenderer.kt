@@ -184,6 +184,13 @@ internal class PosterRenderer(
     private var blurredBackdrop: Bitmap? = null
     private var blurredBackdropFor: Bitmap? = null
     private var blurredBackdropAmount: Float = -1f
+    // The split photo's blurred background layer in a slot of its
+    // own: in split mode the chosen ground and the photo's
+    // background layer blur in the same pass, and one shared slot
+    // would evict the other at every slider step.
+    private var blurredSplitPhoto: Bitmap? = null
+    private var blurredSplitPhotoFor: Bitmap? = null
+    private var blurredSplitPhotoAmount: Float = -1f
     private var grainTile: Bitmap? = null
     // The chosen face, resolved once per choice: building a typeface from
     // an imported file on every frame would stall the preview, and the
@@ -543,31 +550,39 @@ internal class PosterRenderer(
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
         if (scene.splitActive) {
             // The ground the background tab chose, governed by that tab
-            // alone: its preset, its photograph or artwork, its blur
-            // and its brightness all land here, behind the photo, and
-            // none of them touches the photo itself. Enabling the split
-            // can therefore never blur or tint the picture, whatever
-            // the background choices were left at.
+            // alone: its preset, its photograph or artwork and its
+            // brightness land here, behind the photo. Its blur lands
+            // here and on the photo's background layer below, so the
+            // slider the listener moves in that tab is the one that
+            // softens the picture behind the subject.
             drawDesignBackground(canvas, w, h)
             drawBrightness(canvas, w, h)
             // The split photo's background layer: the original photo
-            // whole, sharp and in its own shape, at the free size and
-            // place its transform gives it. At rest that is the cover
-            // framing it has always filled the frame with; shrunk, the
-            // whole rectangle stands inside the frame over the chosen
-            // ground. No blur, no brightness wash and no foot gradient
-            // over it: any of those would treat this layer apart from
-            // the subject standing in it, and the photo would stop
-            // reading as one whole picture. The subject layer maps
-            // into this same rectangle over the cards, so the two
-            // layers travel and resize locked together. The capped
-            // copy grows a bucket once the photo is zoomed well past
-            // the frame, so a deep pinch does not soften this layer
-            // under a subject still drawn from the held cut-out.
+            // whole and in its own shape, at the free size and place
+            // its transform gives it. At rest that is the cover
+            // framing it has always filled the frame with; shrunk,
+            // the whole rectangle stands inside the frame over the
+            // chosen ground. The background tab's blur lands on this
+            // layer, governed by that tab alone: at zero the photo
+            // stands sharp in its original shape, and as the slider
+            // rises this layer softens while the subject layer over
+            // the cards stays sharp, which is the depth the split
+            // exists for. No brightness wash and no foot gradient
+            // over it. The subject layer maps into this same
+            // rectangle over the cards, so the two layers travel and
+            // resize locked together. The capped copy grows a bucket
+            // once the photo is zoomed well past the frame, so a deep
+            // pinch does not soften this layer under a subject still
+            // drawn from the held cut-out.
             val photo = scene.photo ?: return
             val frame = splitPhotoFrame(w, h) ?: return
             val capMultiplier = if (splitScaleStep() > 300) 3f else 1.5f
-            drawCoverInto(canvas, splitPhotoDrawSource(photo, w, h, capMultiplier), frame)
+            val photoSource = if (quantisedBlur(scene.design.backgroundBlur) > 0.01f) {
+                blurred(photo, scene.design.backgroundBlur, splitPhoto = true)
+            } else {
+                splitPhotoDrawSource(photo, w, h, capMultiplier)
+            }
+            drawCoverInto(canvas, photoSource, frame)
             return
         }
         val backdrop = scene.backdrop
@@ -1024,12 +1039,22 @@ internal class PosterRenderer(
      * steps from the held photo itself, back up in doubling steps, so
      * the blur is smooth instead of a blocky thumbnail stretched wide.
      */
-    private fun blurred(source: Bitmap, amount: Float): Bitmap {
+    private fun blurred(
+        source: Bitmap,
+        amount: Float,
+        splitPhoto: Boolean = false,
+    ): Bitmap {
         val quantised = quantisedBlur(amount)
         if (quantised <= 0.01f) return source
-        val cached = blurredBackdrop
-        if (cached != null && blurredBackdropFor === source &&
-            blurredBackdropAmount == quantised
+        val cached = if (splitPhoto) blurredSplitPhoto else blurredBackdrop
+        val cachedFor = if (splitPhoto) blurredSplitPhotoFor else blurredBackdropFor
+        val cachedAmount = if (splitPhoto) {
+            blurredSplitPhotoAmount
+        } else {
+            blurredBackdropAmount
+        }
+        if (cached != null && cachedFor === source &&
+            cachedAmount == quantised
         ) {
             return cached
         }
@@ -1061,9 +1086,15 @@ internal class PosterRenderer(
         val outW = (capped.width * upScale).roundToInt().coerceAtLeast(1)
         val outH = (capped.height * upScale).roundToInt().coerceAtLeast(1)
         val result = steppedScale(steppedScale(capped, smallW, smallH), outW, outH)
-        blurredBackdrop = result
-        blurredBackdropFor = source
-        blurredBackdropAmount = quantised
+        if (splitPhoto) {
+            blurredSplitPhoto = result
+            blurredSplitPhotoFor = source
+            blurredSplitPhotoAmount = quantised
+        } else {
+            blurredBackdrop = result
+            blurredBackdropFor = source
+            blurredBackdropAmount = quantised
+        }
         return result
     }
 
