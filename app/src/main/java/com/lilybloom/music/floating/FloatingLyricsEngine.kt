@@ -868,9 +868,21 @@ internal class FloatingLyricsEngine(appContext: Context) {
             ).apply { topMargin = dp(10f) }
         }
         lyricContainer = lyrics
-        lyricView = lyricText(palette, 19f, muted = false)
+        // The sung line's row is fixed at two lines tall whether the
+        // line wraps or not, and the conversion row at one, so the
+        // sung line's centre never moves as lines come and go.
+        lyricView = lyricText(palette, 19f, muted = false).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(activeRowHeightDp()),
+            )
+        }
         subLyricView = lyricText(palette, 13f, muted = true, maxLines = 1).apply {
             visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(subRowHeightDp()),
+            )
         }
         lyrics.addView(lyricView)
         lyrics.addView(subLyricView)
@@ -947,7 +959,12 @@ internal class FloatingLyricsEngine(appContext: Context) {
     ): TextView = TextView(context).apply {
         setTextColor(if (muted) palette.muted else palette.onBackground)
         textSize = sizeSp
-        gravity = Gravity.CENTER_HORIZONTAL
+        // Rows are fixed-height (see layoutLyricRows); the glyphs
+        // centre in the row instead of the row growing around the
+        // font's own padding, which is what used to make every row
+        // taller than the line count had budgeted for.
+        includeFontPadding = false
+        gravity = Gravity.CENTER
         minLines = 1
         this.maxLines = maxLines
         ellipsize = TextUtils.TruncateAt.END
@@ -969,6 +986,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
      */
     private fun contextLyricText(palette: FloatingPalette): TextView =
         lyricText(palette, 14f, muted = true, maxLines = 1).apply {
+            // Exactly the row height the line count divides by, so
+            // the block of lines can never overflow the lyric area
+            // and shove the sung line below its centre.
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(lyricRowHeightDp()),
+            )
             // Room at the ends so the blur is not clipped flat
             // against the card's edge on a full-width line.
             setPadding(dp(8f), 0, dp(8f), 0)
@@ -1017,8 +1041,12 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * before and after counts for the caller to fill.
      */
     private fun layoutLyricRows(totalLines: Int): Pair<Int, Int> {
-        val before = (totalLines - 1) / 2
-        val after = totalLines - 1 - before
+        // Equal context on both sides, always: an even total used
+        // to hand the spare row to the after side and sit the sung
+        // line half a row off centre.
+        val context = ((totalLines - 1) / 2).coerceAtLeast(1)
+        val before = context
+        val after = context
         ensureLyricPools(before, after)
         val firstShown = previousLyricViews.size - before
         for ((index, view) in previousLyricViews.withIndex()) {
@@ -1423,7 +1451,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /**
      * The one smooth motion, opening or folding: the card's alpha
-     * and scale and the bubble's travel to the popup corner are
+     * alone and the bubble's travel to the popup corner are
      * all driven by this single animator, one clock, one
      * ease-in-out curve, starting from exactly the alpha, scale
      * and bubble place the card is in now. That is the whole
@@ -1443,13 +1471,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * the card is dragged while it folds.
      *
      * While the card folds nothing else touches it: no window
-     * layout update for the popup, no panel swap, no pivot
-     * retarget, no layer-type toggle, no elevation change (the
-     * card has none), and no lyric or style repaint, since
-     * refresh stops at popupOpen and the style, font, artwork
-     * and lyric-button paths defer to the next open. Alpha and
-     * scale are render-node properties, so the compositor moves
-     * the card as it stands with no child redraw. The window is
+     * layout update for the popup, no panel swap, no layer-type
+     * toggle, no elevation change (the card has none), and no
+     * lyric or style repaint, since refresh stops at popupOpen
+     * and the style, font, artwork and lyric-button paths defer
+     * to the next open. The fade carries no scale: shrinking a
+     * tall card full of blurred rows re-rasterised every row on
+     * every frame and the edges juddered, which is the jitter
+     * that survived the single-animator fix. Alpha alone is a
+     * render-node property, so the compositor fades the card as
+     * it stands, geometry untouched, with no child redraw. The
+     * window is
      * removed only in the end listener, after the final frame
      * has set alpha to exactly zero, and nothing is reset around
      * the removal: resetting alpha and scale in that same frame
@@ -1462,9 +1494,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val bubble = bubbleParams
         val popup = popupParams
         val startAlpha = root.alpha
-        val startScale = root.scaleX
         val targetAlpha = if (opening) 1f else 0f
-        val targetScale = if (opening) 1f else 0.82f
         // The bubble's offset from the corner it must rest on;
         // zero at rest, so a fold from rest never moves it.
         val cornerX = if (bubble != null && popup != null) {
@@ -1484,10 +1514,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val offsetX = if (bubble != null) bubble.x - cornerX else 0
         val offsetY = if (bubble != null) bubble.y - cornerY else 0
         val baseDurationMs = if (opening) 220L else 200L
-        val distance = maxOf(
-            abs(targetAlpha - startAlpha),
-            abs(targetScale - startScale) / 0.18f,
-        ).coerceIn(0f, 1f)
+        val distance = abs(targetAlpha - startAlpha).coerceIn(0f, 1f)
         cancelPopupAnimator()
         popupAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = (baseDurationMs * distance).roundToInt()
@@ -1497,9 +1524,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 if (generation != popupTransition) return@addUpdateListener
                 val fraction = animator.animatedValue as Float
                 root.alpha = startAlpha + (targetAlpha - startAlpha) * fraction
-                val scale = startScale + (targetScale - startScale) * fraction
-                root.scaleX = scale
-                root.scaleY = scale
                 if (bubble != null && popup != null && bubbleAdded &&
                     (offsetX != 0 || offsetY != 0)
                 ) {
@@ -1529,8 +1553,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
                     if (generation != popupTransition) return
                     popupAnimator = null
                     root.alpha = targetAlpha
-                    root.scaleX = targetScale
-                    root.scaleY = targetScale
                     if (bubbleAdded) placeBubbleAtPopupCorner()
                     if (!opening) {
                         removeWindow(popupRoot, popupAdded)
@@ -1606,14 +1628,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
             applyPopupBackground()
             applyFonts()
             applyTouchThrough()
-            // Grow out of the top-left corner, where the bubble
-            // rests. The pivot is set once here and never retargeted
-            // again, so the fold back is the same motion reversed.
-            root.pivotX = 0f
-            root.pivotY = 0f
+            // Fade in where it stands; the fold back is the same
+            // motion reversed, geometry never moving either way.
             root.alpha = 0f
-            root.scaleX = 0.86f
-            root.scaleY = 0.86f
+            root.scaleX = 1f
+            root.scaleY = 1f
             popupAdded = addWindow(root, params)
             if (popupAdded) raiseBubbleAbovePopup()
         }
@@ -2665,36 +2684,48 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private fun lyricRowHeightDp(): Float =
         (19f * lyricFontScale()).coerceAtLeast(16f)
 
+    /** The sung line's fixed row: two lines of 19sp, font-scaled. */
+    private fun activeRowHeightDp(): Float = 44f * lyricFontScale()
+
+    /** The conversion line's fixed row under the sung line. */
+    private fun subRowHeightDp(): Float = 18f * lyricFontScale()
+
     /**
-     * Everything in the card that is not a context row, in dp:
-     * padding, header, seek bar and times, the sung line itself,
-     * the converted line's reserved room while a conversion mode
-     * is on, and the bottom row. Measured from the resting
-     * three-line card, which is 252dp tall in the original and
-     * 272dp with a conversion, less its two context rows and the
-     * sung line's share of a row, both font-scaled.
+     * Everything in the card that is not a context row, in dp,
+     * measured from the layout itself: content padding 14 + 12,
+     * header 52, seek bar 28 with its 8 top margin, the times row
+     * about 15, the lyric column's 10 top margin, the bottom row
+     * 40 with its 8 top margin, then the sung line's fixed row and,
+     * while a conversion mode is on, the conversion row and the
+     * matching top padding that keeps the sung line centred with
+     * the conversion hanging under it. The context rows are
+     * fixed-height at exactly [lyricRowHeightDp], so this division
+     * is the layout's own arithmetic, not an estimate: the block
+     * of lines always fits the lyric area, and with equal rows
+     * before and after, the sung line sits in the middle of it at
+     * the start, middle and end of the song.
      */
     private fun lyricChromeHeightDp(): Float {
-        val fontScale = lyricFontScale()
-        val restingDp = if (lyricMode == AmbientLyricMode.ORIGINAL) {
-            252f
+        val conversion = if (lyricMode == AmbientLyricMode.ORIGINAL) {
+            0f
         } else {
-            272f
+            2f * subRowHeightDp()
         }
-        val baseDp = 210f + (restingDp - 210f) * fontScale
-        return baseDp - 3f * lyricRowHeightDp()
+        return 197f + activeRowHeightDp() + conversion
     }
 
     /**
      * How many original lines the card shows at its current
-     * height: the height available to lyrics, which is the
-     * popup's height less the chrome around them, divided by
-     * one row's height. There is no cap; the rows keep coming
-     * for as tall as the card is dragged, and the pools grow to
-     * hold them. A small or wrapping card, one that has never
-     * been resized taller, rests at three. Width earns nothing:
-     * dragging wider alone does not add lines or force the card
-     * taller behind the listener's back.
+     * height: the height available to context rows, which is the
+     * popup's height less the chrome around them, divided by one
+     * fixed row's height, rounded down to an even count so the
+     * sung line keeps equal context above and below. There is no
+     * cap; the rows keep coming for as tall as the card is
+     * dragged, and the pools grow to hold them. A small or
+     * wrapping card, one that has never been resized taller,
+     * rests at three. Width earns nothing: dragging wider alone
+     * does not add lines or force the card taller behind the
+     * listener's back.
      */
     private fun lyricLineCount(): Int {
         val params = popupParams
@@ -2705,8 +2736,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         if (heightDp <= 0) return 3
         val availableDp = heightDp - lyricChromeHeightDp()
-        return floor(availableDp / lyricRowHeightDp()).toInt()
-            .coerceAtLeast(3)
+        val contextRows = floor(availableDp / lyricRowHeightDp()).toInt()
+        val evenContext = (contextRows / 2) * 2
+        return (evenContext + 1).coerceAtLeast(3)
     }
 
     /** Repaints the lyric window for the size the drag just set. */
@@ -2724,6 +2756,24 @@ internal class FloatingLyricsEngine(appContext: Context) {
             positionMs,
             palette(FloatingLyricsPreferences.style.value),
         )
+    }
+
+    /**
+     * While a conversion hangs under the sung line, the lyric
+     * column takes the same height as top padding, so the sung
+     * line itself, not the pair, sits in the middle of the area.
+     */
+    private fun applyLyricCentrePadding() {
+        val top = if (lyricMode == AmbientLyricMode.ORIGINAL) {
+            0
+        } else {
+            dp(subRowHeightDp())
+        }
+        lyricContainer?.let { container ->
+            if (container.paddingTop != top) {
+                container.setPadding(0, top, 0, 0)
+            }
+        }
     }
 
     /**
@@ -2769,7 +2819,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 setTextColor(palette.onBackground)
                 this.text = text
             }
-            subLyricView?.visibility = View.GONE
+            subLyricView?.visibility = if (
+                lyricMode == AmbientLyricMode.ORIGINAL
+            ) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
+            if (lyricMode != AmbientLyricMode.ORIGINAL) {
+                subLyricView?.text = ""
+            }
+            applyLyricCentrePadding()
             for (view in nextLyricViews) view.setContextText("")
             return
         }
@@ -2818,8 +2878,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
             sung.text
         }
         lyricView?.setTextColor(palette.onBackground)
+        applyLyricCentrePadding()
         subLyricView?.apply {
-            visibility = if (sub != null) View.VISIBLE else View.GONE
+            // Reserved while a conversion mode is on, empty or not,
+            // so the sung line never shifts as conversions land.
+            visibility = if (lyricMode == AmbientLyricMode.ORIGINAL) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
             text = when {
                 sub == null -> ""
                 sweep -> karaokeText(sub, subRevealed, palette)
