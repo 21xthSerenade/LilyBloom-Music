@@ -1222,8 +1222,10 @@ internal class DynamicIslandEngine(
 
         if (style.showProgress) {
             seekView = SeekView(context).apply {
-                trackColor = Color.argb(51, 128, 128, 128)
-                progressColor = palette.accent
+                // Neutral theme ink, never the artwork's colour: a
+                // pink cover must not turn the progress pink.
+                trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
+                progressColor = palette.onBackground
                 this.style = style.progressStyle
                 contentDescription = context.getString(R.string.dynamic_island_seek)
                 layoutParams = LinearLayout.LayoutParams(
@@ -2440,6 +2442,7 @@ internal class DynamicIslandEngine(
             } else {
                 0f
             }
+            seekView?.playing = playing
             seekView?.fraction = fraction
             elapsedView?.text = formatTime(positionMs)
             remainingView?.text = if (durationMs > 0L) {
@@ -2485,7 +2488,6 @@ internal class DynamicIslandEngine(
                 applyProgress()
                 waveformView?.barColor = artworkColor
                 expandedWaveformView?.barColor = artworkColor
-                seekView?.progressColor = artworkColor
             }
             return
         }
@@ -2527,7 +2529,6 @@ internal class DynamicIslandEngine(
                         applyProgress()
                         waveformView?.barColor = colour
                         expandedWaveformView?.barColor = colour
-                        seekView?.progressColor = colour
                     }
                 }
             } finally {
@@ -2969,6 +2970,15 @@ private class SeekView(context: Context) : View(context) {
             invalidate()
         }
 
+    /** The wave travels while playing and rests flatter paused. */
+    var playing: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -2979,28 +2989,63 @@ private class SeekView(context: Context) : View(context) {
         val centreY = height / 2f
         when (style) {
             IslandProgressStyle.THIN, IslandProgressStyle.THICK -> {
-                val trackHeight = (if (style == IslandProgressStyle.THICK) 8f else 4f) * density
-                val thumbRadius = (if (style == IslandProgressStyle.THICK) 9f else 7f) * density
-                val left = thumbRadius
-                val right = width - thumbRadius
+                // The system media notification's bar, kept clean:
+                // a smooth white sine over the played stretch, a
+                // straight dim line for the rest, and one slim
+                // vertical thumb at the playhead. Nothing else.
+                val stroke = (if (style == IslandProgressStyle.THICK) 4f else 3f) * density
+                val thumbWidth = 3.5f * density
+                val thumbHeight = minOf(height.toFloat(), 16f * density)
+                val left = thumbWidth / 2f
+                val right = width - thumbWidth / 2f
+                val thumbX = left + (right - left) * fraction
+                paint.style = Paint.Style.STROKE
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeWidth = stroke
                 paint.color = trackColor
+                if (thumbX < right) {
+                    canvas.drawLine(thumbX, centreY, right, centreY, paint)
+                }
+                if (thumbX > left) {
+                    val amplitude = 2.4f * density * if (playing) 1f else 0.45f
+                    val wavelength = 34f * density
+                    val phase = if (playing) {
+                        (android.os.SystemClock.uptimeMillis() % 1600L) /
+                            1600f * 2f * PI.toFloat()
+                    } else {
+                        0f
+                    }
+                    val path = Path()
+                    var x = left
+                    path.moveTo(
+                        x,
+                        centreY + amplitude *
+                            sin((x / wavelength) * 2f * PI.toFloat() - phase),
+                    )
+                    while (x < thumbX) {
+                        x = (x + 4f * density).coerceAtMost(thumbX)
+                        path.lineTo(
+                            x,
+                            centreY + amplitude *
+                                sin((x / wavelength) * 2f * PI.toFloat() - phase),
+                        )
+                    }
+                    paint.color = progressColor
+                    canvas.drawPath(path, paint)
+                }
+                paint.style = Paint.Style.FILL
+                paint.color = progressColor
                 canvas.drawRoundRect(
-                    RectF(left, centreY - trackHeight / 2f, right, centreY + trackHeight / 2f),
-                    trackHeight / 2f,
-                    trackHeight / 2f,
+                    RectF(
+                        thumbX - thumbWidth / 2f,
+                        centreY - thumbHeight / 2f,
+                        thumbX + thumbWidth / 2f,
+                        centreY + thumbHeight / 2f,
+                    ),
+                    thumbWidth / 2f,
+                    thumbWidth / 2f,
                     paint,
                 )
-                val thumbX = left + (right - left) * fraction
-                paint.color = progressColor
-                if (thumbX > left) {
-                    canvas.drawRoundRect(
-                        RectF(left, centreY - trackHeight / 2f, thumbX, centreY + trackHeight / 2f),
-                        trackHeight / 2f,
-                        trackHeight / 2f,
-                        paint,
-                    )
-                }
-                canvas.drawCircle(thumbX, centreY, thumbRadius, paint)
             }
             IslandProgressStyle.DOTS -> {
                 val dots = 24

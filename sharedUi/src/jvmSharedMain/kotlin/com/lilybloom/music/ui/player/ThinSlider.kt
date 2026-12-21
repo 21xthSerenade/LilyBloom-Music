@@ -36,6 +36,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -224,7 +225,20 @@ fun ThinSlider(
                 .vibrantChrome(vibrant),
         ) {
             val radius = CornerRadius(size.height / 2f)
-            drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            if (wavy) {
+                // The unplayed rest stays one straight dim line; the
+                // wave and thumb are the only shapes on the bar.
+                val track = 3.2.dp.toPx()
+                drawLine(
+                    color = inactiveColor,
+                    start = Offset(track / 2f, size.height / 2f),
+                    end = Offset(size.width - track / 2f, size.height / 2f),
+                    strokeWidth = track,
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            }
             // Between the two track colours, and drawn *under* the played fill:
             // once the playhead reaches the window the transition is no longer
             // upcoming, and the ordinary progress colour taking it over is what
@@ -282,10 +296,13 @@ fun ThinSlider(
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
                 if (wavy) {
-                    // A stroked sine over the straight track, sampled every
-                    // few pixels: one small path a frame, no blur, no layer.
-                    val stroke = size.height * 0.52f
-                    val amplitude = ((size.height - stroke) / 2f) * waveAmplitude
+                    // A clean stroked sine over the straight track,
+                    // sampled every few pixels: one small path a
+                    // frame, no blur, no layer, and one slim vertical
+                    // thumb at the playhead, as the system media
+                    // notification draws it.
+                    val stroke = 3.2.dp.toPx()
+                    val amplitude = 2.4.dp.toPx() * waveAmplitude
                     val wavelength = WAVE_LENGTH.toPx()
                     val centreY = size.height / 2f
                     val endX = played.coerceAtLeast(stroke)
@@ -300,6 +317,21 @@ fun ThinSlider(
                         path = path,
                         color = activeColor.copy(alpha = alpha),
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    )
+                    val thumbWidth = 3.5.dp.toPx()
+                    val thumbHeight = minOf(size.height, 16.dp.toPx())
+                    val thumbX = endX.coerceIn(
+                        thumbWidth / 2f,
+                        size.width - thumbWidth / 2f,
+                    )
+                    drawRoundRect(
+                        color = activeColor.copy(alpha = alpha),
+                        topLeft = Offset(
+                            thumbX - thumbWidth / 2f,
+                            centreY - thumbHeight / 2f,
+                        ),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = CornerRadius(thumbWidth / 2f),
                     )
                 } else {
                     drawRoundRect(
@@ -336,8 +368,8 @@ fun ThinSlider(
 private const val SHEEN_BAND_FRACTION = 0.34f
 
 /** One full travel of the seek wave, and the wave's length along the bar. */
-private const val WAVE_PERIOD_MS = 1_400
-private val WAVE_LENGTH = 30.dp
+private const val WAVE_PERIOD_MS = 1_600
+private val WAVE_LENGTH = 34.dp
 
 /** Sampling step for the wave path, in pixels: smooth at any density, still a short path. */
 private const val WAVE_STEP_PX = 6f

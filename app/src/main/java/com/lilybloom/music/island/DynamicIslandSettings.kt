@@ -1039,7 +1039,8 @@ private fun ExpandedPreview(style: IslandStateStyle) {
             }
             if (style.showProgress) {
                 Spacer(Modifier.height(12.dp))
-                ProgressPreview(style.progressStyle, accent, onBackground)
+                // Neutral theme ink, as the card itself draws it.
+                ProgressPreview(style.progressStyle, onBackground, onBackground)
             }
             if (style.showTransport) {
                 Spacer(Modifier.height(10.dp))

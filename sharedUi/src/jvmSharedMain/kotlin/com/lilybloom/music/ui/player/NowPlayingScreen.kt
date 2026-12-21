@@ -2440,6 +2440,8 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+                            wavy = true,
+                            isPlaying = isPlaying,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2723,7 +2725,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
-                                    wavy = false,
+                                    wavy = true,
                                     isPlaying = isPlaying,
                                 ) {
                                     PlaybackQualityLabel(
@@ -5046,7 +5048,7 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
-                        wavy = false,
+                        wavy = true,
                         isPlaying = isPlaying,
                     ) {
                         PlaybackQualityLabel(

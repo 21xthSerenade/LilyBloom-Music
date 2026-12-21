@@ -263,8 +263,8 @@ internal fun PlayerScrubber(
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
-            idleHeight = if (wavy) 11.dp else 7.dp,
-            activeHeight = if (wavy) 14.dp else 12.dp,
+            idleHeight = if (wavy) 16.dp else 7.dp,
+            activeHeight = if (wavy) 18.dp else 12.dp,
             wavy = wavy,
             wavyPlaying = isPlaying,
         )
