@@ -418,4 +418,32 @@ async function loadRelease() {
 }
 loadRelease();
 
-document.querySelectorAll('[data-sound-toggle]').forEach((button)=>{button.addEventListener('click',()=>{const video=button.parentElement.querySelector('video');if(!video)return;video.muted=!video.muted;button.textContent=video.muted?'Sound off':'Sound on';button.setAttribute('aria-label',video.muted?'Turn sound on':'Turn sound off');if(!video.muted)video.play().catch(()=>{});});});
+/* Gallery media: muted loop while visible, one unmuted at a time. */
+const galleryVideos = [...document.querySelectorAll('video.gallery-video')];
+function syncSoundButton(video) {
+  const button = video.parentElement?.querySelector('[data-sound-toggle]');
+  if (!button) return;
+  button.textContent = video.muted ? 'Sound off' : 'Sound on';
+  button.setAttribute('aria-label', video.muted ? 'Turn sound on' : 'Turn sound off');
+}
+document.querySelectorAll('[data-sound-toggle]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const video = button.parentElement.querySelector('video');
+    if (!video) return;
+    const unmuting = video.muted;
+    if (unmuting) galleryVideos.forEach((other) => { if (other !== video) { other.muted = true; syncSoundButton(other); } });
+    video.muted = !unmuting;
+    syncSoundButton(video);
+    if (unmuting) video.play().catch(() => {});
+  });
+});
+if (galleryVideos.length && !reduceMotion.matches && 'IntersectionObserver' in window) {
+  const galleryObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      const video = entry.target;
+      if (entry.isIntersecting) video.play().catch(() => {});
+      else video.pause();
+    });
+  }, { threshold: .35 });
+  galleryVideos.forEach((video) => galleryObserver.observe(video));
+}
