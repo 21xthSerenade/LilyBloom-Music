@@ -132,7 +132,7 @@ function applyLanguage(mode, save = true) {
     el.textContent = language === 'en' ? (englishCopy[key] || el.textContent) : (translations[language]?.[key] || englishCopy[key] || el.textContent);
   });
   document.querySelectorAll('[data-localized-screen]').forEach((img) => { img.src = `/showcase/${img.dataset.localizedScreen}-${language}-${img.dataset.themeVariant}.webp`; });
-  document.title = language === 'ja' ? 'LilyBloom Music — Your sound in bloom' : 'LilyBloom Music — Your sound in bloom';
+  document.title = language === 'ja' ? 'LilyBloom Music · Your sound in bloom' : 'LilyBloom Music · Your sound in bloom';
   if (save) { try { localStorage.setItem('lilybloom-language', mode); } catch {} }
   renderReleaseMeta();
   requestAnimationFrame(() => ScrollTrigger.refresh());
