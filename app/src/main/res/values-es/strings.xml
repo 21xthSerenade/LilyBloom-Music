@@ -1875,7 +1875,7 @@
     <string name="dynamic_island_no_lyrics">Sin letra para esta pista</string>
     <string name="dynamic_island_notifications">Contraer ante notificaciones</string>
     <string name="dynamic_island_notifications_subtitle">El acceso opcional a las notificaciones permite que la isla expandida se pliegue de nuevo en su forma de píldora cuando otra aplicación publica una notificación, para que ambas no colisionen. Todo funciona sin él.</string>
-    <string name="dynamic_island_accessibility_description">Dibuja la cápsula musical de Dynamic Island sobre la cámara mientras suena la música, la repliega cuando toca en otro lugar y abre el reproductor ambiental sobre la pantalla de bloqueo mientras la música suena en el teléfono bloqueado. No puede leer lo que hay en su pantalla.</string>
+    <string name="dynamic_island_accessibility_description">Dibuja la cápsula musical de Dynamic Island sobre la cámara mientras suena la música y la repliega cuando toca en otro lugar. No puede leer lo que hay en su pantalla.</string>
     <string name="dynamic_island_calibration">Calibración</string>
     <string name="dynamic_island_calibration_subtitle">La cápsula se coloca automáticamente sobre la cámara. Úselo solo para corregirla; un toque mueve 0,1 dp, una pulsación larga 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Desplazamiento horizontal</string>

@@ -1898,7 +1898,7 @@
     <string name="dynamic_island_no_lyrics">इस ट्रैक के लिए कोई बोल नहीं</string>
     <string name="dynamic_island_notifications">सूचनाओं के लिए संकुचित करें</string>
     <string name="dynamic_island_notifications_subtitle">वैकल्पिक सूचना पहुँच से विस्तारित आइलैंड, किसी अन्य ऐप द्वारा सूचना भेजे जाने पर, अपने पिल आकार में वापस सिमट सकता है, ताकि दोनों आपस में न टकराएँ। इसके बिना भी सब कुछ काम करता है।</string>
-    <string name="dynamic_island_accessibility_description">संगीत बजते समय कैमरे के ऊपर Dynamic Island म्यूज़िक कैप्सूल बनाता है, कहीं और टैप करने पर उसे समेट देता है, और लॉक किए गए फ़ोन पर संगीत बजते समय लॉक स्क्रीन के ऊपर एम्बिएंट प्लेयर खोलता है। यह आपकी स्क्रीन पर मौजूद सामग्री नहीं पढ़ सकता।</string>
+    <string name="dynamic_island_accessibility_description">संगीत बजते समय कैमरे के ऊपर Dynamic Island म्यूज़िक कैप्सूल बनाता है और कहीं और टैप करने पर उसे समेट देता है। यह आपकी स्क्रीन पर मौजूद सामग्री नहीं पढ़ सकता।</string>
     <string name="dynamic_island_calibration">अंशांकन</string>
     <string name="dynamic_island_calibration_subtitle">कैप्सूल कैमरे पर स्वतः रखा जाता है। केवल सुधार के लिए उपयोग करें; टैप 0.1 dp, लंबा दबाव 1.0 dp।</string>
     <string name="dynamic_island_offset_x">क्षैतिज विस्थापन</string>

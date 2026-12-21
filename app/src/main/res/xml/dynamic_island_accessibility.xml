@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Minimal by design. The island needs an accessibility overlay window so the
-    capsule can rest on the status bar line over the camera cutout and still
-    receive touches there, and the ambient lock-screen player uses the same
-    service to notice the keyguard while music plays and open over it. Two
-    event types are requested, window state changes and view clicks, only so
-    the expanded island can fold back into its capsule when the listener taps
-    elsewhere or opens the notification shade, and so ambient can tell the
-    keyguard is up. Window content cannot be retrieved, and no event text or
-    source node is ever read: only the event type and the package it came from.
+    Minimal by design, and for the Dynamic Island alone. The island needs an
+    accessibility overlay window so the capsule can rest on the status bar
+    line over the camera cutout and still receive touches there. Two event
+    types are requested, window state changes and view clicks, only so the
+    expanded island can fold back into its capsule when the listener taps
+    elsewhere or opens the notification shade. Window content cannot be
+    retrieved, and no event text or source node is ever read: only the event
+    type and the package it came from. Ambient does not use this service.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeViewClicked"

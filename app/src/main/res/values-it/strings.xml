@@ -1842,7 +1842,7 @@
     <string name="dynamic_island_no_lyrics">Nessun testo per questo brano</string>
     <string name="dynamic_island_notifications">Comprimi per le notifiche</string>
     <string name="dynamic_island_notifications_subtitle">L\'accesso facoltativo alle notifiche consente all\'isola espansa di ripiegarsi nella sua forma a pillola quando un\'altra app pubblica una notifica, in modo che le due non si sovrappongano. Tutto funziona anche senza di esso.</string>
-    <string name="dynamic_island_accessibility_description">Disegna la capsula musicale Dynamic Island sopra la fotocamera mentre la musica è in riproduzione, la richiude quando tocca altrove e apre il lettore ambientale sopra la schermata di blocco mentre la musica è in riproduzione sul telefono bloccato. Non può leggere ciò che è presente sul Suo schermo.</string>
+    <string name="dynamic_island_accessibility_description">Disegna la capsula musicale Dynamic Island sopra la fotocamera mentre la musica è in riproduzione e la richiude quando tocca altrove. Non può leggere ciò che è presente sul Suo schermo.</string>
     <string name="dynamic_island_calibration">Calibrazione</string>
     <string name="dynamic_island_calibration_subtitle">La capsula è posizionata automaticamente sulla fotocamera. Usare solo per correggerla; un tocco sposta 0,1 dp, una pressione lunga 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Spostamento orizzontale</string>

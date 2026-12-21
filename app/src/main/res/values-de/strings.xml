@@ -1898,7 +1898,7 @@
     <string name="dynamic_island_no_lyrics">Kein Liedtext für diesen Titel</string>
     <string name="dynamic_island_notifications">Bei Benachrichtigungen einklappen</string>
     <string name="dynamic_island_notifications_subtitle">Der optionale Zugriff auf Benachrichtigungen ermöglicht es der erweiterten Insel, sich wieder in ihre Pill-Form zurückzufalten, wenn eine andere App eine Benachrichtigung sendet, damit die beiden nicht miteinander kollidieren. Alles funktioniert auch ohne ihn.</string>
-    <string name="dynamic_island_accessibility_description">Zeichnet die Musikkapsel der Dynamic Island über der Kamera, während Musik spielt, klappt sie ein, wenn Sie woanders tippen, und öffnet den Ambient-Player über dem Sperrbildschirm, während Musik auf dem gesperrten Handy spielt. Er kann nicht lesen, was auf Ihrem Bildschirm steht.</string>
+    <string name="dynamic_island_accessibility_description">Zeichnet die Musikkapsel der Dynamic Island über der Kamera, während Musik spielt, und klappt sie ein, wenn Sie woanders tippen. Er kann nicht lesen, was auf Ihrem Bildschirm steht.</string>
     <string name="dynamic_island_calibration">Kalibrierung</string>
     <string name="dynamic_island_calibration_subtitle">Die Kapsel wird automatisch über der Kamera platziert. Nur zur Korrektur; Tippen bewegt 0,1 dp, langes Drücken 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Horizontale Verschiebung</string>

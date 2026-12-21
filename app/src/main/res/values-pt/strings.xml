@@ -1908,7 +1908,7 @@
     <string name="dynamic_island_no_lyrics">Sem letra para esta faixa</string>
     <string name="dynamic_island_notifications">Recolher para notificações</string>
     <string name="dynamic_island_notifications_subtitle">O acesso opcional às notificações permite que a ilha expandida se recolha novamente em seu formato de cápsula quando outro aplicativo publica uma notificação, para que os dois não colidam. Tudo funciona sem ele.</string>
-    <string name="dynamic_island_accessibility_description">Desenha a cápsula musical Dynamic Island sobre a câmara enquanto a música toca, recolhe-a quando toca noutro local e abre o reprodutor ambiente sobre o ecrã de bloqueio enquanto a música toca no telemóvel bloqueado. Não consegue ler o que está no seu ecrã.</string>
+    <string name="dynamic_island_accessibility_description">Desenha a cápsula musical Dynamic Island sobre a câmara enquanto a música toca e recolhe-a quando toca noutro local. Não consegue ler o que está no seu ecrã.</string>
     <string name="dynamic_island_calibration">Calibração</string>
     <string name="dynamic_island_calibration_subtitle">A cápsula é colocada automaticamente sobre a câmara. Use apenas para corrigir; um toque move 0,1 dp, uma pressão longa 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Deslocamento horizontal</string>

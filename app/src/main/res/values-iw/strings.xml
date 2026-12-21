@@ -1908,7 +1908,7 @@
     <string name="dynamic_island_no_lyrics">אין מילים לרצועה זו</string>
     <string name="dynamic_island_notifications">כיווץ עבור התראות</string>
     <string name="dynamic_island_notifications_subtitle">גישה אופציונלית להתראות מאפשרת לאי המורחב להתקפל בחזרה לצורת הגלולה שלו כאשר אפליקציה אחרת מפרסמת התראה, כדי שהשניים לא יתנגשו. הכול פועל גם בלעדיה.</string>
-    <string name="dynamic_island_accessibility_description">מצייר את קפסולת המוזיקה של Dynamic Island מעל המצלמה בזמן ניגון מוזיקה, מקפל אותה בעת הקשה במקום אחר, ופותח את נגן האווירה מעל מסך הנעילה בזמן ניגון מוזיקה בטלפון הנעול. אין באפשרותו לקרוא את המוצג על המסך.</string>
+    <string name="dynamic_island_accessibility_description">מצייר את קפסולת המוזיקה של Dynamic Island מעל המצלמה בזמן ניגון מוזיקה ומקפל אותה בעת הקשה במקום אחר. אין באפשרותו לקרוא את המוצג על המסך.</string>
     <string name="dynamic_island_calibration">כיול</string>
     <string name="dynamic_island_calibration_subtitle">הקפסולה ממוקמת אוטומטית מעל המצלמה. להשתמש רק לתיקון; הקשה מזיזה 0.1 dp, לחיצה ארוכה 1.0 dp.</string>
     <string name="dynamic_island_offset_x">הזזה אופקית</string>

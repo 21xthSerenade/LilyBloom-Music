@@ -267,6 +267,30 @@ internal fun DynamicIslandSettingsSection() {
         }
     }
 
+    if (showHostPopup) {
+        ChoicePopup(
+            title = stringResource(R.string.dynamic_island_host),
+            subtitle = stringResource(
+                if (detection.builtInIslandLikely) {
+                    R.string.dynamic_island_host_detected_system
+                } else {
+                    R.string.dynamic_island_host_detected_accessibility
+                },
+                detection.manufacturer.ifBlank { "Android" },
+            ),
+            options = DynamicIslandHostMode.entries.map { stringResource(it.labelRes()) },
+            selectedIndex = DynamicIslandHostMode.entries.indexOf(settings.hostMode),
+            onSelect = { index ->
+                showHostPopup = false
+                DynamicIslandPreferences.update(context) {
+                    it.copy(hostMode = DynamicIslandHostMode.entries[index])
+                }
+                DynamicIslandController.ensureStarted(context)
+            },
+            onDismiss = { showHostPopup = false },
+        )
+    }
+
     if (showIdlePopup) {
         ChoicePopup(
             title = stringResource(R.string.island_idle_hide),
@@ -349,6 +373,21 @@ internal fun DynamicIslandSettingsSection() {
             )
         }
         if (settings.enabled) {
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Appearance,
+                title = stringResource(R.string.dynamic_island_host),
+                subtitle = stringResource(
+                    if (detection.builtInIslandLikely) {
+                        R.string.dynamic_island_host_detected_system
+                    } else {
+                        R.string.dynamic_island_host_detected_accessibility
+                    },
+                    detection.manufacturer.ifBlank { "Android" },
+                ),
+                value = stringResource(settings.hostMode.labelRes()),
+                onClick = { showHostPopup = true },
+            )
             RowDivider()
             SettingsRow(
                 icon = SfIcons.Appearance,

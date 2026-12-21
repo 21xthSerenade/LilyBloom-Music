@@ -1776,7 +1776,7 @@
     <string name="dynamic_island_no_lyrics">No lyrics for this track</string>
     <string name="dynamic_island_notifications">Collapse for notifications</string>
     <string name="dynamic_island_notifications_subtitle">Optional notification access lets the expanded island fold back into its pill when another app posts a notification, so the two do not collide. Everything works without it.</string>
-    <string name="dynamic_island_accessibility_description">Draws the Dynamic Island music capsule over the camera while music plays, folds it back when you tap elsewhere, and opens the ambient player over the lock screen while music plays on the locked phone. It cannot read what is on your screen.</string>
+    <string name="dynamic_island_accessibility_description">Draws the Dynamic Island music capsule over the camera while music plays and folds it back when you tap elsewhere. It cannot read what is on your screen.</string>
     <string name="dynamic_island_calibration">Calibration</string>
     <string name="dynamic_island_calibration_subtitle">The capsule is placed automatically over the camera. Use these only to correct its position; a tap moves 0.1 dp, a long press 1.0 dp.</string>
     <string name="dynamic_island_offset_x">Horizontal shift</string>

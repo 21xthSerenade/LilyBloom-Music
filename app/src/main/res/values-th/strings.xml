@@ -1875,7 +1875,7 @@
     <string name="dynamic_island_no_lyrics">ไม่มีเนื้อเพลงสำหรับแทร็กนี้</string>
     <string name="dynamic_island_notifications">ย่อเมื่อมีการแจ้งเตือน</string>
     <string name="dynamic_island_notifications_subtitle">การเข้าถึงการแจ้งเตือนซึ่งเป็นตัวเลือกเสริมช่วยให้เกาะที่ขยายอยู่พับกลับเป็นรูปแคปซูลได้เมื่อแอปอื่นส่งการแจ้งเตือน เพื่อไม่ให้ทั้งสองทับซ้อนกัน ทุกอย่างยังใช้งานได้โดยไม่ต้องเปิดสิทธิ์นี้</string>
-    <string name="dynamic_island_accessibility_description">วาดแคปซูลเพลง Dynamic Island เหนือกล้องขณะเล่นเพลง พับเก็บเมื่อคุณแตะที่อื่น และเปิดเครื่องเล่นแอมเบียนต์เหนือหน้าจอล็อกขณะเล่นเพลงบนโทรศัพท์ที่ล็อกอยู่ บริการนี้ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้</string>
+    <string name="dynamic_island_accessibility_description">วาดแคปซูลเพลง Dynamic Island เหนือกล้องขณะเล่นเพลง และพับเก็บเมื่อคุณแตะที่อื่น บริการนี้ไม่สามารถอ่านสิ่งที่อยู่บนหน้าจอของคุณได้</string>
     <string name="dynamic_island_calibration">การปรับเทียบ</string>
     <string name="dynamic_island_calibration_subtitle">แคปซูลวางเหนือกล้องโดยอัตโนมัติ ใช้เพื่อแก้ไขเท่านั้น แตะเลื่อน 0.1 dp กดค้างเลื่อน 1.0 dp</string>
     <string name="dynamic_island_offset_x">เลื่อนแนวนอน</string>

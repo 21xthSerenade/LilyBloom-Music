@@ -7,7 +7,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import com.lilybloom.music.lockscreen.AmbientLockWatcher
 import kotlinx.coroutines.launch
 
 /**
@@ -23,13 +22,9 @@ import kotlinx.coroutines.launch
  * receive its touches there; a plain application overlay sits below the
  * status bar and reads as dead exactly where the capsule rests.
  *
- * The same service also hosts [AmbientLockWatcher], the ambient
- * lock-screen player's primary way onto a locked phone: it watches
- * for the keyguard while music plays and opens the player directly,
- * because some lock screens never honour the full-screen intent
- * fallback. The watcher runs whenever the service is enabled, even
- * with the island off or hosted in the system overlay, and does
- * nothing while ambient itself is off.
+ * This service exists for the Dynamic Island alone. Ambient is not served
+ * by it and keeps running on its full-screen intent, and no notification
+ * listener is declared.
  *
  * It is deliberately minimal and privacy-respecting. The configuration in
  * `res/xml/dynamic_island_accessibility.xml` asks for two event types only,
@@ -41,15 +36,13 @@ import kotlinx.coroutines.launch
  * notification shade, which the touch window over the island cannot see.
  *
  * Nothing depends on it. The service is off until the listener enables
- * it on the system screen, from the Dynamic Island or the ambient
- * settings; with it off, refused, or later disabled, the island never
- * appears, ambient falls back to its full-screen intent and widget
- * button, and every other part of LilyBloom Music works as before.
+ * it on the system screen, from the Dynamic Island settings; with it off,
+ * refused, or later disabled, the island never appears on this host and
+ * every other part of LilyBloom Music works as before.
  */
 class DynamicIslandAccessibilityService : AccessibilityService() {
 
     private var engine: DynamicIslandEngine? = null
-    private var ambientWatcher: AmbientLockWatcher? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onServiceConnected() {
@@ -62,13 +55,6 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
             }
         }
         syncEngine()
-        // Ambient's keyguard watcher, independent of the island's own
-        // switch and host: enabling this service for either feature
-        // serves both, and each feature's own toggle still decides
-        // whether it does anything.
-        if (ambientWatcher == null) {
-            ambientWatcher = AmbientLockWatcher(this).also { it.start() }
-        }
     }
 
     /** Starts or stops the engine to match the resolved host. */
@@ -108,7 +94,6 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
         val type = event?.eventType ?: return
         val sourcePackage = event.packageName?.toString()
         engine?.onAccessibilitySignal(type, sourcePackage)
-        ambientWatcher?.onAccessibilitySignal(type)
     }
 
     override fun onInterrupt() {
@@ -121,8 +106,6 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        ambientWatcher?.stop()
-        ambientWatcher = null
         scope.cancel()
         engine?.destroy()
         engine = null

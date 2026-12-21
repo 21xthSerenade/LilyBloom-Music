@@ -1942,7 +1942,7 @@
     <string name="dynamic_island_no_lyrics">Для этого трека нет текста</string>
     <string name="dynamic_island_notifications">Сворачивать при уведомлениях</string>
     <string name="dynamic_island_notifications_subtitle">Необязательный доступ к уведомлениям позволяет развёрнутому острову снова свернуться в форму капсулы, когда другое приложение публикует уведомление, чтобы они не перекрывались. Всё работает и без него.</string>
-    <string name="dynamic_island_accessibility_description">Рисует музыкальную капсулу Dynamic Island над камерой во время воспроизведения музыки, сворачивает её при касании в другом месте и открывает фоновый проигрыватель поверх экрана блокировки, пока музыка играет на заблокированном телефоне. Он не может читать содержимое Вашего экрана.</string>
+    <string name="dynamic_island_accessibility_description">Рисует музыкальную капсулу Dynamic Island над камерой во время воспроизведения музыки и сворачивает её при касании в другом месте. Он не может читать содержимое Вашего экрана.</string>
     <string name="dynamic_island_calibration">Калибровка</string>
     <string name="dynamic_island_calibration_subtitle">Капсула размещается автоматически над камерой. Используйте только для исправления; касание сдвигает на 0,1 dp, долгое нажатие на 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Сдвиг по горизонтали</string>

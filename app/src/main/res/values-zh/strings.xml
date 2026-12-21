@@ -1869,7 +1869,7 @@
     <string name="dynamic_island_no_lyrics">此歌曲没有歌词</string>
     <string name="dynamic_island_notifications">收到通知时收起</string>
     <string name="dynamic_island_notifications_subtitle">可选的通知访问权限可让展开的岛在其他应用发布通知时折回胶囊形状，以免两者发生冲突。没有此权限，一切功能也都能正常使用。</string>
-    <string name="dynamic_island_accessibility_description">音乐播放时在摄像头上方绘制 Dynamic Island 音乐胶囊，在您点按其他位置时将其折叠，并在锁定的手机播放音乐时在锁屏上方打开环境播放器。它无法读取您屏幕上的内容。</string>
+    <string name="dynamic_island_accessibility_description">音乐播放时在摄像头上方绘制 Dynamic Island 音乐胶囊，并在您点按其他位置时将其折叠。它无法读取您屏幕上的内容。</string>
     <string name="dynamic_island_calibration">校准</string>
     <string name="dynamic_island_calibration_subtitle">胶囊会自动放置在摄像头上方。仅用于校正；轻点移动0.1dp，长按移动1.0dp。</string>
     <string name="dynamic_island_offset_x">水平偏移</string>

@@ -1763,7 +1763,7 @@
     <string name="dynamic_island_no_lyrics">Ingen text för detta spår</string>
     <string name="dynamic_island_notifications">Fäll ihop vid aviseringar</string>
     <string name="dynamic_island_notifications_subtitle">Valfri åtkomst till aviseringar gör att den expanderade ön kan fällas tillbaka till sin pillerform när en annan app publicerar en avisering, så att de två inte kolliderar. Allt fungerar även utan den.</string>
-    <string name="dynamic_island_accessibility_description">Ritar Dynamic Island-musikkapseln över kameran medan musik spelas, fäller in den när du trycker någon annanstans och öppnar ambient-spelaren över låsskärmen medan musik spelas på den låsta telefonen. Den kan inte läsa vad som finns på din skärm.</string>
+    <string name="dynamic_island_accessibility_description">Ritar Dynamic Island-musikkapseln över kameran medan musik spelas och fäller in den när du trycker någon annanstans. Den kan inte läsa vad som finns på din skärm.</string>
     <string name="dynamic_island_calibration">Kalibrering</string>
     <string name="dynamic_island_calibration_subtitle">Kapseln placeras automatiskt över kameran. Använd endast för korrigering; tryck flyttar 0,1 dp, långtryck 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Horisontell förskjutning</string>

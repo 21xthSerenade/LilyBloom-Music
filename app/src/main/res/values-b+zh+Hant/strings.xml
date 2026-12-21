@@ -1869,7 +1869,7 @@
     <string name="dynamic_island_no_lyrics">此歌曲沒有歌詞</string>
     <string name="dynamic_island_notifications">有通知時收起</string>
     <string name="dynamic_island_notifications_subtitle">可選的通知存取權限能讓展開的島在其他應用程式發布通知時摺回膠囊形狀，避免兩者互相干擾。沒有這項權限時，所有功能仍可正常使用。</string>
-    <string name="dynamic_island_accessibility_description">音樂播放時在攝影機上方繪製 Dynamic Island 音樂膠囊，在您點按其他位置時將其摺疊，並在鎖定的手機播放音樂時在鎖定畫面上方開啟環境播放器。它無法讀取您螢幕上的內容。</string>
+    <string name="dynamic_island_accessibility_description">音樂播放時在攝影機上方繪製 Dynamic Island 音樂膠囊，並在您點按其他位置時將其摺疊。它無法讀取您螢幕上的內容。</string>
     <string name="dynamic_island_calibration">校準</string>
     <string name="dynamic_island_calibration_subtitle">膠囊會自動放置在鏡頭上方。僅用於校正；輕點移動0.1dp，長按移動1.0dp。</string>
     <string name="dynamic_island_offset_x">水平偏移</string>

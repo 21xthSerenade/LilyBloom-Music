@@ -1950,7 +1950,7 @@
     <string name="dynamic_island_no_lyrics">Brak tekstu dla tego utworu</string>
     <string name="dynamic_island_notifications">Zwiń przy powiadomieniach</string>
     <string name="dynamic_island_notifications_subtitle">Opcjonalny dostęp do powiadomień umożliwia zwinięcie rozwiniętej wyspy z powrotem do kształtu pigułki, gdy inna aplikacja opublikuje powiadomienie, aby oba elementy się nie nakładały. Wszystko działa również bez niego.</string>
-    <string name="dynamic_island_accessibility_description">Rysuje kapsułę muzyczną Dynamic Island nad aparatem podczas odtwarzania muzyki, zwija ją po dotknięciu innego miejsca i otwiera odtwarzacz ambient nad ekranem blokady, gdy muzyka gra na zablokowanym telefonie. Nie może odczytać zawartości ekranu.</string>
+    <string name="dynamic_island_accessibility_description">Rysuje kapsułę muzyczną Dynamic Island nad aparatem podczas odtwarzania muzyki i zwija ją po dotknięciu innego miejsca. Nie może odczytać zawartości ekranu.</string>
     <string name="dynamic_island_calibration">Kalibracja</string>
     <string name="dynamic_island_calibration_subtitle">Kapsuła jest umieszczana automatycznie nad aparatem. Używaj tylko do korekty; dotknięcie przesuwa o 0,1 dp, długie naciśnięcie o 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Przesunięcie poziome</string>

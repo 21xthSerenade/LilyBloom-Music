@@ -1745,7 +1745,7 @@
     <string name="dynamic_island_no_lyrics">이 트랙의 가사가 없습니다</string>
     <string name="dynamic_island_notifications">알림 시 축소</string>
     <string name="dynamic_island_notifications_subtitle">선택 사항인 알림 접근 권한을 허용하면 다른 앱이 알림을 게시할 때 확장된 아일랜드가 알약 모양으로 다시 접혀 두 요소가 충돌하지 않습니다. 이 권한이 없어도 모든 기능이 작동합니다.</string>
-    <string name="dynamic_island_accessibility_description">음악 재생 중 카메라 위에 Dynamic Island 음악 캡슐을 그리고, 다른 곳을 탭하면 접으며, 잠긴 휴대폰에서 음악이 재생되는 동안 잠금 화면 위에 앰비언트 플레이어를 엽니다. 화면에 표시된 내용을 읽을 수 없습니다.</string>
+    <string name="dynamic_island_accessibility_description">음악 재생 중 카메라 위에 Dynamic Island 음악 캡슐을 그리고, 다른 곳을 탭하면 접습니다. 화면에 표시된 내용을 읽을 수 없습니다.</string>
     <string name="dynamic_island_calibration">보정</string>
     <string name="dynamic_island_calibration_subtitle">캡슐은 카메라 위에 자동으로 배치됩니다. 보정할 때만 사용하세요. 탭하면 0.1dp, 길게 누르면 1.0dp 이동합니다.</string>
     <string name="dynamic_island_offset_x">가로 이동</string>
