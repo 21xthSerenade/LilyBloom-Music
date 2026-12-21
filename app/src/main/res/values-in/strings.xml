@@ -1871,7 +1871,7 @@
     <string name="dynamic_island_notifications_subtitle">Akses notifikasi opsional memungkinkan pulau yang diperluas melipat kembali ke bentuk pilnya ketika aplikasi lain mengirimkan notifikasi, sehingga keduanya tidak bertabrakan. Semuanya tetap berfungsi tanpa akses tersebut.</string>
     <string name="dynamic_island_accessibility_description">Menggambar kapsul musik Dynamic Island di atas kamera saat musik diputar, melipatnya saat Anda mengetuk di tempat lain, dan membuka pemutar ambient di atas layar kunci saat musik diputar di ponsel yang terkunci. Layanan ini tidak dapat membaca isi layar Anda.</string>
     <string name="dynamic_island_calibration">Kalibrasi</string>
-    <string name="dynamic_island_calibration_subtitle">Kapsul ditempatkan otomatis di atas kamera. Gunakan ini hanya untuk mengoreksi posisinya; ketukan menggeser 0,1 dp, tekan lama 1,0 dp.</string>
+    <string name="dynamic_island_calibration_subtitle">Kapsul duduk di atas kamera bila sistem mengizinkan, selain itu rapat di bawah status bar. Gunakan ini hanya untuk mengoreksi posisinya; ketukan menggeser 0,1 dp, tekan lama 1,0 dp.</string>
     <string name="dynamic_island_offset_x">Geser horizontal</string>
     <string name="dynamic_island_offset_y">Geser vertikal</string>
     <string name="dynamic_island_width">Lebar kapsul</string>

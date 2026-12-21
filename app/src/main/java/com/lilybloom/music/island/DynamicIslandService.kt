@@ -364,8 +364,11 @@ private data class IslandPalette(
  * Arusaky's Dynamic Island for Android; see NOTICE.md for the credit.
  *
  * The capsule is AMOLED black in light and dark mode alike, resting on the
- * status bar's own line over the camera cutout. Its place and size are
- * calibrated automatically from the display cutout's bounding rect and the
+ * status bar's own line over the camera cutout where the window type may
+ * sit there, and flush below the status bar on the plain overlay, whose
+ * layer is under the status bar and shade (see islandTopFloorPx). Its
+ * place and size are calibrated automatically from the display cutout's
+ * bounding rect and the
  * status bar height; Settings holds only a small manual offset correction
  * for a phone that reports its cutout imprecisely. The cover sits left of
  * the camera and a waveform coloured from the cover sits right of it, and
@@ -991,7 +994,34 @@ internal class DynamicIslandEngine(
         val capsuleWidthDp: Float,
         val capsuleHeightDp: Float,
         val statusBarHeightPx: Int,
+        /**
+         * Bottom of the shade's full-width touchable region, in screen
+         * px: the larger of the reported status bar inset and the
+         * framework status_bar_height the shade sizes that region from,
+         * so an OEM where the two disagree cannot leave the capsule's
+         * top edge inside the shade.
+         */
+        val shadeTouchBottomPx: Int,
+        /**
+         * Bottom of the shade's extra touchable column around the
+         * camera cutout, in screen px. SystemUI unions the cutout
+         * bounds, offset down by display_cutout_touchable_region_size
+         * (12dp in AOSP), into the shade's touchable region to catch
+         * shade pulls that start just below the notch, so that column
+         * keeps eating touches a little way below the status bar.
+         * Equals [shadeTouchBottomPx] when there is no camera cutout.
+         */
+        val notchTouchBottomPx: Int,
     )
+
+    /** A framework dimen in px, or [fallbackPx] when the OEM has none. */
+    private fun androidDimenPx(name: String, fallbackPx: Int = 0): Int {
+        val resId = context.resources.getIdentifier(name, "dimen", "android")
+        if (resId == 0) return fallbackPx
+        return runCatching {
+            context.resources.getDimensionPixelSize(resId)
+        }.getOrDefault(fallbackPx)
+    }
 
     private fun autoGeometry(): AutoGeometry =
         autoGeometryCache ?: readAutoGeometry().also { autoGeometryCache = it }
@@ -1009,14 +1039,7 @@ internal class DynamicIslandEngine(
                     ?.minByOrNull { it.top }
             }
         }
-        if (statusBarPx <= 0) {
-            val resId = context.resources.getIdentifier(
-                "status_bar_height", "dimen", "android",
-            )
-            if (resId != 0) {
-                statusBarPx = context.resources.getDimensionPixelSize(resId)
-            }
-        }
+        if (statusBarPx <= 0) statusBarPx = androidDimenPx("status_bar_height")
         if (statusBarPx <= 0) statusBarPx = dp(24f)
         return geometryFrom(statusBarPx, cutout)
     }
@@ -1045,12 +1068,29 @@ internal class DynamicIslandEngine(
         } else {
             ((statusBarPx - heightPx) / 2).coerceAtLeast(0)
         }
+        val shadeTouchBottomPx = maxOf(
+            statusBarPx,
+            androidDimenPx("status_bar_height"),
+        )
+        val notchTouchBottomPx = if (camera == null) {
+            shadeTouchBottomPx
+        } else {
+            // The AOSP default when an OEM drops the dimen; a dimen
+            // that is present and zero is respected as zero.
+            val extensionPx = androidDimenPx(
+                "display_cutout_touchable_region_size",
+                fallbackPx = dp(12f),
+            )
+            maxOf(shadeTouchBottomPx, camera.bottom) + extensionPx
+        }
         return AutoGeometry(
             centerXPx = camera?.centerX() ?: screenWidthPx() / 2,
             topPx = topPx,
             capsuleWidthDp = widthDp,
             capsuleHeightDp = heightDp,
             statusBarHeightPx = statusBarPx,
+            shadeTouchBottomPx = shadeTouchBottomPx,
+            notchTouchBottomPx = notchTouchBottomPx,
         )
     }
 
@@ -1810,25 +1850,53 @@ internal class DynamicIslandEngine(
     // ---- Windows ----------------------------------------------------------
 
     /**
-     * The highest top the island may rest at, in screen px. The
-     * accessibility overlay may rest exactly on the status bar's line,
-     * wrapping the camera, and takes its touches there. The plain
-     * application overlay sits below the status bar window, so a pill
-     * drawn on that line shows through the transparent bar but every
-     * touch on it lands on the shade instead of the touch window: the
-     * island looks alive and cannot be touched at all. On that path the
-     * whole island therefore seats just below the status bar, draw and
-     * touch windows together, where its gestures reach it. The legacy
-     * bottom position never meets the status bar and keeps its place.
+     * The highest top the island may rest at, in screen px.
+     *
+     * The accessibility overlay may rest exactly on the status bar's
+     * line, wrapping the camera, and takes its touches there. The plain
+     * application overlay cannot, and no flag changes that: AOSP's
+     * WindowManagerPolicy.getWindowLayerFromTypeLw layers
+     * TYPE_APPLICATION_OVERLAY at 12, below TYPE_STATUS_BAR (17) and
+     * TYPE_NOTIFICATION_SHADE (19), while TYPE_ACCESSIBILITY_OVERLAY
+     * sits at 31; the LayoutParams contract says the same in words,
+     * "below critical system windows like the status bar or IME". A
+     * pill drawn on the camera line on the plain path therefore shows
+     * through the transparent bar while every touch on it lands on the
+     * shade. FLAG_WATCH_OUTSIDE_TOUCH cannot rescue it either: the
+     * input dispatcher scans windows front to back, adds outside
+     * targets only for windows it passes before the touched one, and
+     * returns at the shade, so a sentinel under the shade never hears
+     * a status bar tap at all, and ACTION_OUTSIDE carries coordinates
+     * only for touches on a window of the same process anyway.
+     *
+     * So on the plain path the island seats as close to the camera as
+     * touch allows: its top flush with the bottom of the shade's
+     * touchable region, with no extra gap, draw and touch windows
+     * together. The one refinement is the shade's notch column (see
+     * [AutoGeometry.notchTouchBottomPx]): a short capsule centred on
+     * the camera is lowered just enough that its centre, where the
+     * tap lands, clears that column; a capsule of ordinary height
+     * already clears it flush. Manual calibration is unchanged: the
+     * caller still takes max(auto top + calibration, this floor), so
+     * a negative offset can never push the pill back into the shade
+     * and a positive one still moves it down once it passes the
+     * floor. The legacy bottom position never meets the status bar
+     * and keeps its place.
      */
-    private fun islandTopFloorPx(settings: DynamicIslandSettings): Int =
-        if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
-            settings.position != DynamicIslandPosition.BOTTOM_CENTER
+    private fun islandTopFloorPx(settings: DynamicIslandSettings): Int {
+        if (windowType != WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY ||
+            settings.position == DynamicIslandPosition.BOTTOM_CENTER
         ) {
-            autoGeometry().statusBarHeightPx + dp(4f)
-        } else {
-            0
+            return 0
         }
+        val auto = autoGeometry()
+        if (settings.position != DynamicIslandPosition.TOP_CENTER) {
+            return auto.shadeTouchBottomPx
+        }
+        val capsuleHeightPx = dp(capsuleSizeDp(settings).second)
+        val centreSafeTopPx = auto.notchTouchBottomPx - capsuleHeightPx / 2 + 1
+        return maxOf(auto.shadeTouchBottomPx, centreSafeTopPx)
+    }
 
     /**
      * Fixed height of the draw window: tall enough for the open card at its
