@@ -1,5 +1,8 @@
 package com.lilybloom.music.lockscreen
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -27,6 +30,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -202,6 +206,19 @@ class AmbientActivity : Activity() {
     private var lyricMode: AmbientLyricMode = AmbientLyricMode.ORIGINAL
     private var modeLoading = false
     private var lyricWindowKey: String? = null
+    // The line change itself, as on the floating card: the last
+    // sung line painted, so a natural step rolls the window up
+    // into place, and a timer that wakes the window at the next
+    // line's own timestamp instead of the tick's next landing
+    // (half a second late off the karaoke pace).
+    private var lyricLineAnimator: ValueAnimator? = null
+    private var lastSungMediaId: String? = null
+    private var lastSungIndex = -1
+    private var lyricBoundaryKey: String? = null
+    private val lyricBoundary = Runnable {
+        lyricBoundaryKey = null
+        if (!isFinishing && !isDestroyed) updateLyricWindow()
+    }
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         // The listener runs on whichever thread published the snapshot —
@@ -344,6 +361,9 @@ class AmbientActivity : Activity() {
     override fun onPause() {
         AmbientFullScreen.isShowing = false
         handler.removeCallbacks(ticker)
+        handler.removeCallbacks(lyricBoundary)
+        lyricBoundaryKey = null
+        cancelLyricLineTransition()
         super.onPause()
     }
 
@@ -365,6 +385,8 @@ class AmbientActivity : Activity() {
 
     override fun onDestroy() {
         AmbientFullScreen.isShowing = false
+        handler.removeCallbacks(lyricBoundary)
+        cancelLyricLineTransition()
         MediaWidgetSnapshot.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         AmbientNotifications.prefs(this)
             .unregisterOnSharedPreferenceChangeListener(notificationsListener)
@@ -918,6 +940,7 @@ class AmbientActivity : Activity() {
         val count = style.lineCount
         val centre = count / 2
         val scale = style.scale(style.lyricSizePercent)
+        cancelLyricLineTransition()
         lyricWindow.removeAllViews()
         subLyricShown = false
         lyricViews = (0 until count).map { slot ->
@@ -1126,6 +1149,9 @@ class AmbientActivity : Activity() {
             ?.filter { it.value.text.isNotBlank() }
             .orEmpty()
         if (lines.isEmpty() || lines.none { it.value.timeMs > 0L }) {
+            cancelLyricBoundary()
+            lastSungMediaId = null
+            lastSungIndex = -1
             karaokeActive = false
             val line = if (displayedMediaId == snapshot.mediaId) {
                 snapshot.lyricLine
@@ -1147,6 +1173,7 @@ class AmbientActivity : Activity() {
         var current = lines.indexOfLast { it.value.timeMs <= positionMs }
         if (current < 0) current = 0
         val sung = lines[current].value
+        scheduleLyricBoundary(lines, current, positionMs)
         // A converted line the service handed back unchanged gets
         // no second copy of itself in small type, the player's own
         // rule for its sub-lines.
@@ -1184,6 +1211,114 @@ class AmbientActivity : Activity() {
             }
         }
         setSubLyric(sub, sweep, subRevealed)
+        val naturalStep = displayed.isPlaying &&
+            positionMs >= sung.timeMs &&
+            lastSungMediaId == displayedMediaId &&
+            current == lastSungIndex + 1
+        lastSungMediaId = displayedMediaId
+        lastSungIndex = if (positionMs < lines.first().value.timeMs) {
+            -1
+        } else {
+            current
+        }
+        if (naturalStep) animateLyricLineChange()
+    }
+
+    /**
+     * Wakes the lyric window at the next line's own timestamp.
+     * The tick alone quantises a line change to its interval,
+     * half a second off the karaoke pace, so the words landed
+     * late against the player. The tick stays the fallback for
+     * seeks and pauses; this only asks sooner, at the exact
+     * boundary, never before it.
+     */
+    private fun scheduleLyricBoundary(
+        lines: List<IndexedValue<LyricLine>>,
+        current: Int,
+        positionMs: Long,
+    ) {
+        val nextIndex = if (positionMs < lines.first().value.timeMs) {
+            0
+        } else {
+            current + 1
+        }
+        val next = lines.getOrNull(nextIndex)?.value
+        if (!displayed.isPlaying || next == null) {
+            cancelLyricBoundary()
+            return
+        }
+        val key = "$displayedMediaId|$nextIndex|${next.timeMs}"
+        if (key == lyricBoundaryKey) return
+        val delayMs = next.timeMs - positionMs
+        if (delayMs <= 0L) {
+            cancelLyricBoundary()
+            return
+        }
+        handler.removeCallbacks(lyricBoundary)
+        lyricBoundaryKey = key
+        val wakeMs = if (delayMs > LYRIC_BOUNDARY_LEAD_MS * 2) {
+            delayMs - LYRIC_BOUNDARY_LEAD_MS
+        } else {
+            delayMs
+        }
+        handler.postDelayed(lyricBoundary, wakeMs)
+    }
+
+    private fun cancelLyricBoundary() {
+        handler.removeCallbacks(lyricBoundary)
+        lyricBoundaryKey = null
+    }
+
+    /**
+     * The line change as a short roll, the floating card's own:
+     * the window starts a little below its resting rows and
+     * eases up into them while the sung line fades to full
+     * strength. The new line is already painted at its own
+     * timestamp; the roll starts from that frame and never
+     * holds the words back. Layout never moves.
+     */
+    private fun animateLyricLineChange() {
+        if (!::lyricWindow.isInitialized) return
+        lyricLineAnimator?.cancel()
+        val shift = dp((26f * style.scale(style.lyricSizePercent)).toInt())
+            .toFloat()
+        lyricWindow.translationY = shift
+        val centre = lyricViews.getOrNull(lyricViews.size / 2)
+        centre?.alpha = 0.4f
+        subLyricView.alpha = 0.4f
+        lyricLineAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = LYRIC_LINE_CHANGE_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                lyricWindow.translationY = shift * (1f - fraction)
+                val alpha = 0.4f + 0.6f * fraction
+                centre?.alpha = alpha
+                subLyricView.alpha = alpha
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    lyricWindow.translationY = 0f
+                    centre?.alpha = 1f
+                    subLyricView.alpha = 1f
+                    if (lyricLineAnimator === animation) {
+                        lyricLineAnimator = null
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    /** Stops a line roll and leaves the window at rest. */
+    private fun cancelLyricLineTransition() {
+        lyricLineAnimator?.cancel()
+        lyricLineAnimator = null
+        if (::lyricWindow.isInitialized) lyricWindow.translationY = 0f
+        if (::lyricViews.isInitialized) {
+            lyricViews.getOrNull(lyricViews.size / 2)?.alpha = 1f
+        }
+        if (::subLyricView.isInitialized) subLyricView.alpha = 1f
     }
 
     /**
@@ -1520,6 +1655,9 @@ class AmbientActivity : Activity() {
 
         /** The karaoke sweep's pace while a word-timed line is sung. */
         const val KARAOKE_TICK_MS = 50L
+
+        const val LYRIC_LINE_CHANGE_MS = 280L
+        const val LYRIC_BOUNDARY_LEAD_MS = 8L
 
         /** How long a paused ambient screen holds the display awake. */
         const val PAUSED_TIMEOUT_MS = 60_000L
