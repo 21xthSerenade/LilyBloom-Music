@@ -2062,8 +2062,9 @@ internal class DynamicIslandEngine(
     /**
      * Gestures, all on the touch window: a tap opens the capsule; a drag
      * down opens it following the finger and a drag up folds it the same
-     * way; a horizontal flick changes track; a tap outside, heard through
-     * the accessibility service, or the close mark folds it back. Folding
+     * way; a horizontal flick changes track; a tap outside, heard through the touch
+     * window's FLAG_WATCH_OUTSIDE_TOUCH on the plain overlay (no
+     * accessibility service needed), or the close mark folds it back. Folding
      * never dismisses the island. On the open card, taps are forwarded to
      * the drawn controls by position and the seek bar scrubs under the
      * finger.
