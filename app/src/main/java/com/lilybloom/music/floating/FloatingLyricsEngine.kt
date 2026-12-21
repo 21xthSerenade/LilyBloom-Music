@@ -75,6 +75,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -295,6 +296,40 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var lyricAnchorUptimeMs = 0L
     private var lyricAnchorMediaId: String? = null
 
+    // The karaoke sweep's own frame clock. The poll only samples
+    // the playhead every KARAOKE_POLL_MS, so a sweep painted from
+    // the poll alone steps at 20fps in uneven handler-sized hops
+    // and its render key quantised the lit fraction to a quarter
+    // of a character on top of that: that pair is the jitter. The
+    // sweep instead runs on Choreographer frames between samples,
+    // interpolating the anchored playhead to each frame, while
+    // the poll stays the authority that re-anchors it, swaps the
+    // line on its timestamp and starts or stops the clock. Only
+    // the sung line and its conversion are repainted per frame,
+    // by moving spans inside the text already laid out, so no
+    // frame relayouts the card or redraws a blurred context row.
+    private var karaokeLine: LyricLine? = null
+    private var karaokeSubLine: LyricLine? = null
+    private var karaokePalette: FloatingPalette? = null
+    // Where the sweep believes the song is, in sung time (the
+    // playhead plus the lyric offset). It advances by the real
+    // frame delta and is eased toward the anchored playhead, so
+    // a sample that lands a few milliseconds off the trajectory
+    // bends the sweep's pace instead of stepping it, and it never
+    // runs backwards or past the anchored playhead: a stall or a
+    // sample pulled back holds the light where it stands until
+    // the song catches up, rather than un-singing a character.
+    private var karaokeDisplayedSungAtMs = Double.NaN
+    private var karaokeLastFrameNanos = 0L
+    private var karaokeFramePosted = false
+    private var karaokePaintedLine: LyricLine? = null
+    private var karaokePaintedSubLine: LyricLine? = null
+    private var karaokePaintedRevealed = -1f
+    private var karaokePaintedSubRevealed = -1f
+    private val karaokeFrame = Choreographer.FrameCallback { frameTimeNanos ->
+        onKaraokeFrame(frameTimeNanos)
+    }
+
     // Lyrics are kept by the whole ask, never by track alone: the
     // track and the settings that chose its answer, exactly the
     // player's lookup key. Keyed by track alone, a fetch made
@@ -392,6 +427,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         destroyed = true
         handler.removeCallbacks(poll)
         handler.removeCallbacks(lyricBoundary)
+        stopKaraokeSweep()
         cancelLyricLineTransition()
         popupTransition++
         cancelPopupAnimator()
@@ -1934,6 +1970,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val generation = ++popupTransition
         popupOpen = false
         popupClosing = true
+        stopKaraokeSweep()
         resetLyricScroll()
         scrubbing = false
         popupResizing = false
@@ -1953,6 +1990,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         popupResizing = false
         resizeHandle?.dragging = false
         cancelPopupAnimator()
+        stopKaraokeSweep()
         cancelLyricLineTransition()
         // No transform or panel reset around the removal, for the
         // same reason as the fold's end: the next open resets
@@ -3350,6 +3388,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             ?.filter { it.value.text.isNotBlank() }
             .orEmpty()
         if (lines.isEmpty() || lines.none { it.value.timeMs > 0L }) {
+            stopKaraokeSweep()
             cancelLyricLineTransition()
             lastSungAskKey = null
             lastSungIndex = -1
@@ -3431,10 +3470,38 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val centre = (current + lyricScrollOffsetLines.roundToInt())
             .coerceIn(0, lines.lastIndex)
         val centreLine = lines[centre].value
-        val key = "window|$askKey|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
-            "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
-            "${sub?.text}|${subRevealed.toInt()}|" +
-            "${((subRevealed % 1f) * 4f).toInt()}"
+        // The frame clock owns the sweep while the sung line rests
+        // in its row and the song is playing. Synced here, before
+        // the render key can return early, so closing the settings
+        // panel or coming home from a browse restarts it on the
+        // next poll even when nothing else about the window moved.
+        val sweepOnFrameClock = sweep && playing && popupOpen &&
+            !popupClosing && !scrubbing && !settingsOpen &&
+            centre == current && lyricScrollOffsetLines == 0f
+        syncKaraokeSweep(
+            line = if (sweepOnFrameClock) sung else null,
+            subLine = if (sweepOnFrameClock) sub else null,
+            palette = palette,
+            sungAtMs = sungAtMs,
+        )
+        // While the frame clock sweeps, the lit fraction stays out
+        // of the key: the poll repainting it at sample precision
+        // would step the light back to the sample between frames,
+        // which is the jitter itself. The key still carries the
+        // line, the centre, the row count and the conversion, so
+        // every structural change repaints here exactly as before,
+        // and off the frame clock (paused, scrubbing, browsed,
+        // settings open) the fraction returns to the key so those
+        // paints still track the playhead at poll precision.
+        val key = if (sweepOnFrameClock) {
+            "window|$askKey|$lyricMode|$current|$centre|$totalLines|" +
+                "${sung.text}|${sub?.text}"
+        } else {
+            "window|$askKey|$lyricMode|$current|$centre|$totalLines|${sung.text}|" +
+                "${revealed.toInt()}|${((revealed % 1f) * 4f).toInt()}|" +
+                "${sub?.text}|${subRevealed.toInt()}|" +
+                "${((subRevealed % 1f) * 4f).toInt()}"
+        }
         if (key == lyricRenderKey) return
         lyricRenderKey = key
         val (beforeCount, afterCount) = layoutLyricRows(totalLines)
@@ -3453,9 +3520,28 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // The resting row carries the karaoke sweep only while it
         // is the sung line; browsed away, it shows the line the
         // finger brought there, plain, until the window comes home.
+        // On the frame clock this structural repaint paints where
+        // the sweep already stands, not back at the poll's sample,
+        // so a resize or a conversion landing mid-line cannot step
+        // the light backwards for a frame.
+        val paintedSungAtMs = if (sweepOnFrameClock &&
+            !karaokeDisplayedSungAtMs.isNaN()
+        ) {
+            karaokeDisplayedSungAtMs.roundToLong()
+        } else {
+            sungAtMs
+        }
         lyricView?.text = when {
             centre != current -> centreLine.text
-            sweep -> karaokeText(sung, revealed, palette)
+            sweep -> karaokeText(
+                sung,
+                if (sweepOnFrameClock) {
+                    sung.revealedChars(paintedSungAtMs)
+                } else {
+                    revealed
+                },
+                palette,
+            )
             else -> sung.text
         }
         lyricView?.setTextColor(palette.onBackground)
@@ -3470,7 +3556,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
             }
             text = when {
                 sub == null -> ""
-                sweep -> karaokeText(sub, subRevealed, palette)
+                sweep -> karaokeText(
+                    sub,
+                    if (sweepOnFrameClock) {
+                        sub.revealedChars(paintedSungAtMs)
+                    } else {
+                        subRevealed
+                    },
+                    palette,
+                )
                 else -> sub.text
             }
             setTextColor(palette.muted)
@@ -3947,6 +4041,201 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /**
+     * Hands the sweep to the frame clock, or takes it back. Called
+     * from every lyric-window paint with the line that should be
+     * sweeping, or null when the sweep belongs to the poll: paused,
+     * scrubbing, browsed away from the sung line, settings open,
+     * or a line with no word timing to sweep. A displayed position
+     * far from the fresh sample is a seek, a skip, a resume or a
+     * return from browsing, and snaps to the sample; a natural
+     * line step keeps the displayed position, so the light crosses
+     * the boundary on the same trajectory the roll settles on.
+     */
+    private fun syncKaraokeSweep(
+        line: LyricLine?,
+        subLine: LyricLine?,
+        palette: FloatingPalette,
+        sungAtMs: Long,
+    ) {
+        if (line == null) {
+            stopKaraokeSweep()
+            return
+        }
+        karaokeLine = line
+        karaokeSubLine = subLine
+        karaokePalette = palette
+        if (karaokeDisplayedSungAtMs.isNaN() ||
+            abs(karaokeDisplayedSungAtMs - sungAtMs) >
+            KARAOKE_SNAP_MS
+        ) {
+            karaokeDisplayedSungAtMs = sungAtMs.toDouble()
+            karaokeLastFrameNanos = 0L
+        }
+        if (!karaokeFramePosted) {
+            karaokeFramePosted = true
+            Choreographer.getInstance().postFrameCallback(karaokeFrame)
+        }
+    }
+
+    /** Stops the sweep's frame clock; the next sync restarts it. */
+    private fun stopKaraokeSweep() {
+        if (karaokeFramePosted) {
+            Choreographer.getInstance().removeFrameCallback(karaokeFrame)
+            karaokeFramePosted = false
+        }
+        karaokeLastFrameNanos = 0L
+    }
+
+    /**
+     * One frame of the sweep. The target is the anchored playhead
+     * extrapolated to now, the same anchor the line boundary is
+     * armed from, re-anchored by every poll; the displayed
+     * position advances by the frame's real delta at the playback
+     * speed and eases the remaining error out over
+     * [KARAOKE_CORRECTION_MS], so it tracks the word timestamps
+     * with no steady lag (the feed-forward advance carries the
+     * pace, the correction only absorbs sample error) and no
+     * step when a sample lands off the trajectory. It is clamped
+     * monotonic and never past the target, so the light cannot
+     * un-sing a character or run past a word's end ahead of the
+     * song: [LyricLine.revealedChars] already caps the lit
+     * fraction inside the word being sung at the position it is
+     * handed, and the position handed to it never exceeds the
+     * anchored playhead. The roll is untouched by all of this:
+     * it owns translation and alpha, the sweep owns spans.
+     */
+    private fun onKaraokeFrame(frameTimeNanos: Long) {
+        karaokeFramePosted = false
+        val line = karaokeLine ?: return
+        val palette = karaokePalette ?: return
+        if (destroyed || !popupOpen || popupClosing || !playing ||
+            scrubbing || settingsOpen
+        ) {
+            // The poll's next sync restarts the clock when the
+            // sweep is wanted again, snapping if the song moved on.
+            karaokeLastFrameNanos = 0L
+            return
+        }
+        val speed = playbackSpeed().toDouble()
+        val target = karaokeTargetSungAtMs(speed)
+        val rawDeltaMs = if (karaokeLastFrameNanos == 0L) {
+            0.0
+        } else {
+            (frameTimeNanos - karaokeLastFrameNanos) / 1_000_000.0
+        }
+        karaokeLastFrameNanos = frameTimeNanos
+        val displayed = karaokeDisplayedSungAtMs
+        karaokeDisplayedSungAtMs = when {
+            displayed.isNaN() || rawDeltaMs > KARAOKE_SNAP_MS ||
+                target - displayed < -KARAOKE_SNAP_MS ||
+                target - displayed > KARAOKE_SNAP_FORWARD_MS ->
+                target
+            else -> {
+                val deltaMs = rawDeltaMs.coerceIn(0.0, 50.0)
+                val advanced = displayed + deltaMs * speed
+                val correction = 1.0 - exp(-deltaMs / KARAOKE_CORRECTION_MS)
+                val corrected = advanced + (target - advanced) * correction
+                when {
+                    corrected <= displayed -> displayed
+                    target > displayed -> minOf(corrected, target)
+                    else -> displayed
+                }
+            }
+        }
+        paintKaraokeFrame(line, palette)
+        if (!destroyed && karaokeLine === line) {
+            karaokeFramePosted = true
+            Choreographer.getInstance().postFrameCallback(karaokeFrame)
+        }
+    }
+
+    /**
+     * The anchored playhead extrapolated to now in sung time, at
+     * sub-millisecond precision so the frame delta is not
+     * quantised back to whole milliseconds. An anchor gone stale
+     * or belonging to another track falls back to a live sample,
+     * which the correction in [onKaraokeFrame] still smooths.
+     */
+    private fun karaokeTargetSungAtMs(speed: Double): Double {
+        val now = SystemClock.uptimeMillis()
+        val ageMs = now - lyricAnchorUptimeMs
+        if (lyricAnchorPositionMs < 0L ||
+            lyricAnchorMediaId != song?.videoId ||
+            ageMs < 0L || ageMs > 1_500L
+        ) {
+            return (livePositionMs() +
+                AppSettings.lyricsOffsetMs.value).toDouble()
+        }
+        return lyricAnchorPositionMs + AppSettings.lyricsOffsetMs.value +
+            ageMs * speed
+    }
+
+    /**
+     * Paints the sweep at the displayed position, only when the
+     * lit fraction has moved enough to change a character's alpha
+     * (the partial character spans 148 alpha steps, so half a step
+     * is the smallest move worth a redraw) or the line itself
+     * changed under the clock.
+     */
+    private fun paintKaraokeFrame(line: LyricLine, palette: FloatingPalette) {
+        val atMs = karaokeDisplayedSungAtMs.roundToLong()
+        val revealed = line.revealedChars(atMs)
+        val subLine = karaokeSubLine
+        val subRevealed = subLine?.revealedChars(atMs) ?: -1f
+        if (karaokePaintedLine === line &&
+            karaokePaintedSubLine === subLine &&
+            abs(revealed - karaokePaintedRevealed) <
+            KARAOKE_PAINT_EPSILON_CHARS &&
+            abs(subRevealed - karaokePaintedSubRevealed) <
+            KARAOKE_PAINT_EPSILON_CHARS
+        ) {
+            return
+        }
+        karaokePaintedLine = line
+        karaokePaintedSubLine = subLine
+        karaokePaintedRevealed = revealed
+        karaokePaintedSubRevealed = subRevealed
+        lyricView?.let { paintKaraokeSpans(it, line, revealed, palette) }
+        if (subLine != null) {
+            subLyricView?.let {
+                paintKaraokeSpans(it, subLine, subRevealed, palette)
+            }
+        }
+    }
+
+    /**
+     * Moves the sweep spans inside the text the row already shows.
+     * Re-setting the text every frame would relayout the row and
+     * invalidate its neighbours; span changes on the laid-out
+     * text invalidate only this row's glyphs, so the blurred
+     * context rows and the card's hardware layer are never
+     * redrawn by the sweep. A row showing anything else (a fresh
+     * line the poll has not painted yet, a plain browsed line)
+     * takes the full text once and is span-painted from there.
+     */
+    private fun paintKaraokeSpans(
+        view: TextView,
+        line: LyricLine,
+        revealed: Float,
+        palette: FloatingPalette,
+    ) {
+        val current = view.text
+        if (current !is Spannable || current.toString() != line.text) {
+            view.text = karaokeText(line, revealed, palette)
+            return
+        }
+        for (span in current.getSpans(
+            0,
+            current.length,
+            ForegroundColorSpan::class.java,
+        )) {
+            current.removeSpan(span)
+        }
+        applyKaraokeSpans(current, line.text.length, revealed, palette)
+        view.invalidate()
+    }
+
+    /**
      * A line mid-sweep: sung characters in full white, the rest held
      * back, the character being sung between the two, so the light
      * travels through the line instead of jumping word to word.
@@ -3956,16 +4245,26 @@ internal class FloatingLyricsEngine(appContext: Context) {
         revealed: Float,
         palette: FloatingPalette,
     ): CharSequence {
-        val text = line.text
-        val sung = revealed.coerceIn(0f, text.length.toFloat())
+        val spannable = SpannableString(line.text)
+        applyKaraokeSpans(spannable, line.text.length, revealed, palette)
+        return spannable
+    }
+
+    /** The sweep's three spans, shared by the poll and frame paints. */
+    private fun applyKaraokeSpans(
+        spannable: Spannable,
+        textLength: Int,
+        revealed: Float,
+        palette: FloatingPalette,
+    ) {
+        val sung = revealed.coerceIn(0f, textLength.toFloat())
         val whole = sung.toInt()
-        val spannable = SpannableString(text)
         spannable.setSpan(
             ForegroundColorSpan(
                 ColorUtils.setAlphaComponent(palette.onBackground, 107),
             ),
             0,
-            text.length,
+            textLength,
             SpannedFlag,
         )
         if (whole > 0) {
@@ -3977,7 +4276,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             )
         }
         val partial = sung - whole
-        if (partial > 0f && whole < text.length) {
+        if (partial > 0f && whole < textLength) {
             val alpha = (107 + (255 - 107) * partial).roundToInt()
             spannable.setSpan(
                 ForegroundColorSpan(
@@ -3988,7 +4287,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 SpannedFlag,
             )
         }
-        return spannable
     }
 
     private fun String.differsFrom(original: String): Boolean =
@@ -4010,6 +4308,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val LONG_PRESS_MS = 450L
         private const val TAP_MAX_MS = 400L
         private const val KARAOKE_POLL_MS = 50L
+        // The sweep's frame clock: sample error is eased out over
+        // this span, a displayed position further than the snap
+        // span from the sample is a seek or a resume and lands on
+        // the sample at once (forward errors get the wider span,
+        // so a stall recovering does not jump the light), and a
+        // frame paints only once the lit fraction has moved half
+        // an alpha step of the character being sung.
+        private const val KARAOKE_CORRECTION_MS = 110.0
+        private const val KARAOKE_SNAP_MS = 180.0
+        private const val KARAOKE_SNAP_FORWARD_MS = 450.0
+        private const val KARAOKE_PAINT_EPSILON_CHARS = 0.0035f
         // The roll centred on a line timestamp: anticipation
         // before it, settle after it. The travel is split in
         // the same ratio as the spans, so the cubic ease in
