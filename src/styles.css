@@ -334,7 +334,7 @@ html[data-theme="dark"] .lily-logo-dark{display:block}
 .primary-socials span{color:var(--muted)}
 .primary-socials strong{font-size:1.25rem;letter-spacing:-.03em;margin-top:auto;overflow-wrap:anywhere}
 .primary-socials b{align-self:flex-end;font-size:1.3rem}
-.social-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.55rem}
+.social-pills{display:grid;grid-template-columns:repeat(4,1fr);gap:.55rem}
 .social-pills a{border:1px solid var(--border);border-radius:999px;padding:.65rem .9rem;background:var(--surface);font-size:.86rem;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .social-pills a:hover{border-color:var(--border-strong)}
 .thanks-card{min-height:320px}
@@ -478,6 +478,7 @@ html[data-theme="dark"] .iconic-normal-dark{display:block}
   .poster-wide{flex-basis:88vw}
   .primary-socials{grid-template-columns:1fr}
   .primary-socials a,.primary-social-card{min-height:105px}
+  .social-pills{grid-template-columns:repeat(2,1fr)}
   .closing-layout{text-align:left}
   .closing-phone{width:min(330px,88vw)}
 }
