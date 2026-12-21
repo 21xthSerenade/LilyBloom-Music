@@ -232,17 +232,40 @@ fun ThinSlider(
                 .vibrantChrome(vibrant),
         ) {
             val radius = CornerRadius(size.height / 2f)
+            // While a blend runs the whole bar is the fill, outgoing song and
+            // incoming alike, and it is the fill's opacity that carries the mix:
+            // brightest on each beat, easing down between them over the unplayed
+            // track colour. A drag in progress always shows the finger.
+            val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
+            val base = value.coerceIn(0f, 1f)
+            val fraction = base + (1f - base) * cover
+            // Scaled by [fillFactor]: retracted to nothing while the sheen
+            // runs (two white signals on one bar would read as progress
+            // fighting the wait) and slid back in when the switch lands. The
+            // capsule's minimum width rides the same factor, so the nub at
+            // zero progress retires with the fill instead of sitting as a
+            // dot under the sheen.
+            val filled = size.width * fraction * fillFactor
             if (wavy) {
-                // The unplayed rest stays one straight dim line; the
-                // wave and thumb are the only shapes on the bar.
+                // Only the unplayed rest ahead of the playhead stays
+                // one straight dim line. Behind the wave there is no
+                // straight track: the full-width line used to show
+                // through under the sine as a second, dead bar.
                 val track = 3.2.dp.toPx()
-                drawLine(
-                    color = inactiveColor,
-                    start = Offset(track / 2f, size.height / 2f),
-                    end = Offset(size.width - track / 2f, size.height / 2f),
-                    strokeWidth = track,
-                    cap = StrokeCap.Round,
-                )
+                val playedEnd = filled.coerceAtLeast(size.height * fillFactor)
+                    .coerceAtMost(size.width)
+                if (playedEnd < size.width - track / 2f) {
+                    drawLine(
+                        color = inactiveColor,
+                        start = Offset(
+                            maxOf(track / 2f, playedEnd),
+                            size.height / 2f,
+                        ),
+                        end = Offset(size.width - track / 2f, size.height / 2f),
+                        strokeWidth = track,
+                        cap = StrokeCap.Round,
+                    )
+                }
             } else {
                 drawRoundRect(color = inactiveColor, cornerRadius = radius)
             }
@@ -285,25 +308,11 @@ fun ThinSlider(
                     )
                 }
             }
-            // While a blend runs the whole bar is the fill, outgoing song and
-            // incoming alike, and it is the fill's opacity that carries the mix:
-            // brightest on each beat, easing down between them over the unplayed
-            // track colour. A drag in progress always shows the finger.
-            val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
-            val base = value.coerceIn(0f, 1f)
-            val fraction = base + (1f - base) * cover
-            // Scaled by [fillFactor]: retracted to nothing while the sheen
-            // runs (two white signals on one bar would read as progress
-            // fighting the wait) and slid back in when the switch lands. The
-            // capsule's minimum width rides the same factor, so the nub at
-            // zero progress retires with the fill instead of sitting as a
-            // dot under the sheen.
-            val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
                 if (wavy) {
-                    // A clean stroked sine over the straight track,
+                    // A clean stroked sine, no straight track under it,
                     // sampled every few pixels: one small path a
                     // frame, no blur, no layer, and one slim vertical
                     // thumb at the playhead, as the system media
