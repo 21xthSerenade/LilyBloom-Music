@@ -1690,11 +1690,12 @@ internal class LyricVideoPainter(
     }
 
     /**
-     * The upright glass pill over the staged screen: sleeve, title,
-     * artist, and the timer and progress under them, in white on dark
-     * glass whatever the ground or theme, so it reads over the editor
-     * and over wherever the screen's staging reaches. Drawn per frame
-     * over the code, never transformed.
+     * The upright header over the staged screen: sleeve, title,
+     * artist, and the timer and thin progress under them, floating
+     * transparent with no card behind them, so the code runs
+     * straight behind the words. White with a soft shadow whatever
+     * the ground or theme, so it reads over the editor. Drawn per
+     * frame over the code, never transformed.
      */
     private fun drawCodeHeaderPill(canvas: Canvas, positionMs: Float?) {
         val pill = codePillRect
@@ -1709,50 +1710,23 @@ internal class LyricVideoPainter(
             codeHeaderLayer = bitmap
         }
         canvas.drawBitmap(layer, pill.left, pill.top, bitmapPaint)
-        drawCardProgress(
-            canvas, codeProgressX, codeProgressY, codeProgressWidth,
-            positionMs, 1f, Layer.CHROME, ink = Color.WHITE,
+        plainPaint.setShadowLayer(
+            unit * 0.006f, 0f, unit * 0.002f, 0x99000000.toInt(),
         )
         drawCardProgress(
             canvas, codeProgressX, codeProgressY, codeProgressWidth,
-            positionMs, 1f, Layer.DYNAMIC, ink = Color.WHITE,
+            positionMs, 0.75f, Layer.CHROME, ink = Color.WHITE,
         )
+        drawCardProgress(
+            canvas, codeProgressX, codeProgressY, codeProgressWidth,
+            positionMs, 0.75f, Layer.DYNAMIC, ink = Color.WHITE,
+        )
+        plainPaint.clearShadowLayer()
     }
 
-    /** The header pill without its progress: glass, sleeve, words. */
+    /** The header without its progress: rounded sleeve and words, no card. */
     private fun drawCodeHeaderPillStill(canvas: Canvas) {
         val pill = codePillRect
-        val radius = pill.height() * 0.32f
-        shapePaint.style = Paint.Style.FILL
-        shapePaint.color = 0x59000000
-        scratchRect.set(
-            pill.left, pill.top + unit * 0.012f,
-            pill.right, pill.bottom + unit * 0.012f,
-        )
-        canvas.drawRoundRect(scratchRect, radius, radius, shapePaint)
-        // Liquid glass: mostly transparent, a pale wash and the lit
-        // edge doing the work, so the code running behind the pill
-        // stays visible through it instead of a solid slab.
-        shapePaint.shader = LinearGradient(
-            0f, pill.top, 0f, pill.bottom,
-            0x59FFFFFF, 0x260B0F14, Shader.TileMode.CLAMP,
-        )
-        canvas.drawRoundRect(pill, radius, radius, shapePaint)
-        shapePaint.shader = null
-        shapePaint.color = 0x2E0B0F14.toInt()
-        canvas.drawRoundRect(pill, radius, radius, shapePaint)
-        // The lit top edge liquid glass catches.
-        shapePaint.color = 0x8CFFFFFF.toInt()
-        canvas.drawRect(
-            pill.left + radius * 0.7f, pill.top,
-            pill.right - radius * 0.7f,
-            pill.top + (unit * 0.0028f).coerceAtLeast(1.5f), shapePaint,
-        )
-        shapePaint.style = Paint.Style.STROKE
-        shapePaint.strokeWidth = (unit * 0.0022f).coerceAtLeast(1f)
-        shapePaint.color = 0x59FFFFFF
-        canvas.drawRoundRect(pill, radius, radius, shapePaint)
-        shapePaint.style = Paint.Style.FILL
         drawCoverArtwork(
             canvas,
             pill.left + codePillPad,
@@ -1761,6 +1735,11 @@ internal class LyricVideoPainter(
         )
         plainPaint.typeface = face
         plainPaint.textAlign = Paint.Align.LEFT
+        // No card behind the words now, so a soft shadow alone keeps
+        // them readable over whatever code runs behind the header.
+        plainPaint.setShadowLayer(
+            unit * 0.006f, 0f, unit * 0.002f, 0x99000000.toInt(),
+        )
         plainPaint.isFakeBoldText = true
         plainPaint.textSize = codePillTitleSize
         plainPaint.color = Color.WHITE
@@ -1779,6 +1758,7 @@ internal class LyricVideoPainter(
                 codePillArtistSize * 1.35f,
             plainPaint,
         )
+        plainPaint.clearShadowLayer()
     }
 
     /**
