@@ -710,6 +710,15 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+/** The floating popup's gear reveals Settings; its composition opens the Floating sub-page. */
+@Composable
+private fun FloatingSettingsReveal(onReveal: () -> Unit) {
+    val requested by FloatingSettingsRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) {
+        if (requested) onReveal()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LilyBloomApp(
@@ -1145,19 +1154,12 @@ private fun LilyBloomApp(
         navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
         JamInviteLink.handled()
     }
-    // The floating popup's gear: Settings is where floating style
-    // is edited now, so the request reveals that page and the
-    // Settings composition opens its Floating lyrics sub-page.
-    val floatingSettingsRequested by
-        FloatingSettingsRequest.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(floatingSettingsRequested) {
-        if (floatingSettingsRequested) {
-            dismissPlayer()
-            replayStory = null
-            showReplayShare = false
-            webSession = null
-            navigator.reset(AppRoute.Settings)
-        }
+    FloatingSettingsReveal {
+        dismissPlayer()
+        replayStory = null
+        showReplayShare = false
+        webSession = null
+        navigator.reset(AppRoute.Settings)
     }
     LaunchedEffect(signedIn, activeJamInviteCode) {
         if (signedIn && activeJamInviteCode != null) {
