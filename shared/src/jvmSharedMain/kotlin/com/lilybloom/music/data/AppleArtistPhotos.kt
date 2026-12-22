@@ -88,7 +88,7 @@ object AppleArtistPhotos {
      * somebody else and is never counted against [MATCHES_TRIED].
      */
     private fun lookup(artistName: String, key: String, titles: Set<String>): String? {
-        val url = "https:
+        val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
             "&entity=musicArtist&limit=5"
         val body = client.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build())
             .execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return null
