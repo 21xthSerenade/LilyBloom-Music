@@ -469,6 +469,28 @@ internal class DynamicIslandEngine(
     private var morphZeta = 1f
     private var lastMorphFrameNanos = 0L
 
+    /**
+     * Horizontal morph fraction: width, centre and appearance follow
+     * this, latched monotonic toward the target, so the spring's
+     * overshoot can bounce the height but never the sides. Only the
+     * vertical bounds follow the raw spring [progress].
+     */
+    private var horizontalProgress = 0f
+
+    /**
+     * Frozen union window for a running morph or drag. The overlay
+     * window is resized once to cover both resting states and then
+     * left alone; the island moves inside it by translation, so no
+     * per-frame WindowManager resize can shake it sideways. At rest
+     * the window is exactly the island bounds again.
+     */
+    private var morphWindowActive = false
+    private var morphWindowLeft = 0
+    private var morphWindowTop = 0
+    private var morphWindowWidthPx = 0
+    private var morphWindowHeightPx = 0
+    private var frozenMorphGeometry: MorphGeometry? = null
+
     /** When the running morph was asked for, on the frame clock. */
     private var morphStartNanos = 0L
 
@@ -1273,6 +1295,7 @@ internal class DynamicIslandEngine(
 
         cachedExpandedHeightPx = null
         morphGeometryCache = null
+        deactivateMorphWindow()
         capsuleBox = buildCapsule(settings)
         expandedBox = buildExpanded(settings, palette)
         // Both content boxes carry their exact resting size for the
@@ -1289,13 +1312,18 @@ internal class DynamicIslandEngine(
             clipToPadding = true
             clipToOutline = true
             outlineProvider = islandOutlineProvider
-            elevation = dp(10f).toFloat()
+            // No elevation: at rest the window clips any shadow, so it
+            // would only pop in inside the morph's union window.
+            elevation = 0f
+            // START-anchored: layout never re-centres the boxes as the
+            // island resizes; applyProgress anchors them by translation
+            // to their resting screen position instead.
             addView(
                 capsuleBox,
                 FrameLayout.LayoutParams(
                     geometry.capsuleWidthPx,
                     geometry.capsuleHeightPx,
-                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                    Gravity.TOP or Gravity.START,
                 ),
             )
             addView(
@@ -1303,19 +1331,44 @@ internal class DynamicIslandEngine(
                 FrameLayout.LayoutParams(
                     geometry.expandedWidthPx,
                     geometry.expandedContentHeightPx,
-                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                    Gravity.TOP or Gravity.START,
                 ),
             )
         }
         islandBox = island
-        // The island itself is the window: it draws and it is touched.
-        // Its controls are not clickable, so every gesture lands here and
-        // is forwarded to the drawn controls by position.
+        // The island draws and is touched; its controls are not
+        // clickable, so gestures land here and are forwarded to the
+        // drawn controls by position. The plain container is the
+        // window root: at rest it is exactly the island, during a
+        // morph it is the frozen union bounds the island moves in.
         island.isClickable = true
         island.contentDescription = context.getString(R.string.dynamic_island_expand)
         attachTouch(island)
         attachAccessibility(island)
-        windowRoot = island
+        windowRoot = FrameLayout(context).apply {
+            clipChildren = true
+            clipToPadding = true
+            addView(
+                island,
+                FrameLayout.LayoutParams(
+                    geometry.capsuleWidthPx,
+                    geometry.capsuleHeightPx,
+                    Gravity.TOP or Gravity.START,
+                ),
+            )
+            // Outside touches land on the window root, and during a
+            // morph so do taps in the union margin beside the drawn
+            // island; both fold the card, as an outside tap always did.
+            setOnTouchListener { _, event ->
+                if ((event.actionMasked == MotionEvent.ACTION_OUTSIDE ||
+                        event.actionMasked == MotionEvent.ACTION_DOWN) &&
+                    (expanded || progress > 0.001f)
+                ) {
+                    animateTo(0f)
+                }
+                true
+            }
+        }
         // The probe's insets are the second source of automatic
         // calibration: if the window reports a cutout or status bar the
         // display metrics did not, the capsule re-seats itself on them.
@@ -1723,6 +1776,11 @@ internal class DynamicIslandEngine(
     )
 
     private fun morphGeometry(settings: DynamicIslandSettings): MorphGeometry {
+        // Endpoints freeze for a running morph or drag: a probe
+        // re-seat, palette landing or settings edit mid-morph must
+        // not move the centre or width target under the spring. The
+        // new values apply at the settle.
+        if (morphWindowActive) frozenMorphGeometry?.let { return it }
         val auto = autoGeometry()
         val metrics = context.resources.displayMetrics
         morphGeometryCache?.let { cached ->
@@ -1939,18 +1997,19 @@ internal class DynamicIslandEngine(
      * tap outside and the close mark all travel one continuous curve
      * in either direction.
      *
-     * The window itself is resized per frame, because a fixed
-     * full-card window would swallow touches meant for the status bar
-     * and break the outside-touch fold. What makes the resize smooth
-     * instead of jumpy: the bounds are float interpolations between
-     * the two resting states (the spring's small overshoot
-     * extrapolates past them rather than clamping into a plateau),
-     * the drawn centre is derived from the continuous centre and the
-     * rounded width so rounding never shifts it sideways, the content
-     * boxes keep their exact resting size and stay anchored to their
-     * resting screen position while the island's clip reveals them,
-     * and nothing is measured, allocated or re-read from settings on
-     * this path.
+     * The axes are split. Vertical bounds follow the raw spring,
+     * overshoot included, so the card rises and settles like a
+     * built-in island. Horizontal bounds and appearance follow
+     * [horizontalProgress], latched monotonic toward the target:
+     * width and centre travel one way only, never overshoot, never
+     * reverse, so the sides cannot wobble while it rises or folds.
+     * During the morph the window itself is frozen at the union of
+     * both resting states (see [activateMorphWindow]) and the island
+     * moves inside it; only at rest does the window shrink back to
+     * the exact island bounds, so the status bar and outside-touch
+     * fold behave as before. Content boxes keep their resting size
+     * and screen position while the island's clip reveals them, and
+     * nothing is measured or allocated on this path.
      */
     private fun applyProgress() {
         val settings = DynamicIslandPreferences.settings.value
@@ -1994,33 +2053,51 @@ internal class DynamicIslandEngine(
             }
         }
 
-        // Geometry follows the spring past either end; alpha, colour
-        // and radii saturate at the resting states.
+        // Latch the horizontal fraction monotonic toward the morph
+        // target. A reversal keeps the drawn width and centre until
+        // the spring comes back past them, then follows it down: no
+        // jump, no sideways reversal from carried velocity. At rest
+        // and under the finger it simply tracks progress.
+        val candidate = progress.coerceIn(0f, 1f)
+        horizontalProgress = when {
+            !morphRunning -> candidate
+            morphTarget > 0.5f -> maxOf(horizontalProgress, candidate)
+            else -> minOf(horizontalProgress, candidate)
+        }
+        // Vertical follows the spring past either end; horizontal
+        // and appearance follow the latched fraction only.
         val p = progress.coerceIn(-0.08f, 1.08f)
-        val q = progress.coerceIn(0f, 1f)
-        val widthPx = lerp(
-            geometry.capsuleWidthPx.toFloat(), geometry.expandedWidthPx.toFloat(), p,
-        ).roundToInt().coerceAtLeast(1)
-        val heightPx = lerp(
-            geometry.capsuleHeightPx.toFloat(), geometry.expandedHeightPx.toFloat(), p,
-        ).roundToInt().coerceAtLeast(1)
+        val q = horizontalProgress
+        val widthFloat = lerp(
+            geometry.capsuleWidthPx.toFloat(), geometry.expandedWidthPx.toFloat(), q,
+        )
         val centreX = lerp(
             geometry.capsuleLeft + geometry.capsuleWidthPx / 2f,
             geometry.expandedLeft + geometry.expandedWidthPx / 2f,
-            p,
+            q,
         )
-        val left = (centreX - widthPx / 2f).roundToInt()
-        val top = if (geometry.bottom) {
-            val bottomEdge = lerp(
+        // Round the two edges, not width then left: each edge is a
+        // linear function of q, so rounding keeps both monotonic and
+        // the drawn centre within half a pixel, with no parity step
+        // alternating sides in the slow tail.
+        val left = (centreX - widthFloat / 2f).roundToInt()
+        val right = (centreX + widthFloat / 2f).roundToInt()
+        val widthPx = (right - left).coerceAtLeast(1)
+        val heightFloat = lerp(
+            geometry.capsuleHeightPx.toFloat(), geometry.expandedHeightPx.toFloat(), p,
+        )
+        val topFloat = if (geometry.bottom) {
+            lerp(
                 (geometry.capsuleTop + geometry.capsuleHeightPx).toFloat(),
                 (geometry.expandedTop + geometry.expandedHeightPx).toFloat(),
                 p,
-            )
-            (bottomEdge - heightPx).roundToInt()
+            ) - heightFloat
         } else {
             lerp(geometry.capsuleTop.toFloat(), geometry.expandedTop.toFloat(), p)
-                .roundToInt()
-        }.coerceAtLeast(0)
+        }
+        val top = topFloat.roundToInt().coerceAtLeast(0)
+        val heightPx = ((topFloat + heightFloat).roundToInt() - top)
+            .coerceAtLeast(1)
 
         islandLeft = left
         islandTop = top
@@ -2029,9 +2106,22 @@ internal class DynamicIslandEngine(
 
         // The bounds themselves carry the spring, overshoot included,
         // so the island view is never scaled: a scaled root only
-        // clipped its own edges against the window surface.
+        // clipped its own edges against the window surface. Inside
+        // the frozen morph window it moves by translation; at rest
+        // the window is the island and the translation is zero.
         island.scaleX = 1f
         island.scaleY = 1f
+        (island.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            if (params.width != widthPx || params.height != heightPx) {
+                params.width = widthPx
+                params.height = heightPx
+                island.layoutParams = params
+            }
+        }
+        island.translationX =
+            (left - if (morphWindowActive) morphWindowLeft else left).toFloat()
+        island.translationY =
+            (top - if (morphWindowActive) morphWindowTop else top).toFloat()
 
         islandBackground.fillColor = ColorUtils.blendARGB(
             geometry.miniPalette.background, geometry.expandedPalette.background, q,
@@ -2084,32 +2174,28 @@ internal class DynamicIslandEngine(
         // Each box is anchored to its resting screen position, so
         // neither slides sideways while it fades; scale rides the
         // same eased fraction as its alpha.
+        // Vertical scale only: a horizontal content scale slid the
+        // cover and controls sideways while they faded.
         val capsuleFade = smoothstep(q / 0.26f)
         capsuleBox?.apply {
             alpha = 1f - capsuleFade
             visibility = if (alpha > 0.001f) View.VISIBLE else View.GONE
-            val scale = 1f - 0.05f * capsuleFade
-            scaleX = scale
-            scaleY = scale
+            scaleX = 1f
+            scaleY = 1f - 0.05f * capsuleFade
             pivotX = geometry.capsuleWidthPx / 2f
             pivotY = geometry.capsuleHeightPx / 2f
-            translationX =
-                (geometry.capsuleLeft - left -
-                    (widthPx - geometry.capsuleWidthPx) / 2).toFloat()
+            translationX = (geometry.capsuleLeft - left).toFloat()
             translationY = (geometry.capsuleTop - top).toFloat()
         }
         val expandedFade = smoothstep((q - 0.14f) / 0.54f)
         expandedBox?.apply {
             alpha = expandedFade
             visibility = if (alpha > 0.001f) View.VISIBLE else View.GONE
-            val scale = 0.95f + 0.05f * expandedFade
-            scaleX = scale
-            scaleY = scale
+            scaleX = 1f
+            scaleY = 0.95f + 0.05f * expandedFade
             pivotX = geometry.expandedWidthPx / 2f
             pivotY = 0f
-            translationX =
-                (geometry.expandedLeft - left -
-                    (widthPx - geometry.expandedWidthPx) / 2).toFloat()
+            translationX = (geometry.expandedLeft - left).toFloat()
             translationY = (geometry.expandedTop - top).toFloat()
         }
         if (expanded != lastAppliedExpanded) {
@@ -2164,6 +2250,10 @@ internal class DynamicIslandEngine(
         // system setting each time was main-thread work for nothing.
         val systemScale = animatorScale()
         val shouldRun = windowAdded &&
+            // Never start the drift mid-morph; it invalidates the
+            // background every frame against the spring. A drift
+            // already running may finish the fold.
+            (!morphRunning || auroraAnimator != null) &&
             progress > 0.02f &&
             !shadeHidden &&
             !idleHidden &&
@@ -2262,6 +2352,7 @@ internal class DynamicIslandEngine(
             morphRunning = false
             progress = target
             progressVelocity = 0f
+            deactivateMorphWindow()
             setMorphLayers(false)
             applyProgress()
             refresh()
@@ -2283,7 +2374,10 @@ internal class DynamicIslandEngine(
         val durationSec = (targetStyle.animationDurationMs * systemScale / 1000f)
             .coerceAtLeast(0.05f)
         morphOmega = (MORPH_OMEGA_FACTOR / durationSec).coerceAtMost(160f)
-        morphZeta = 1f - 0.24f * targetStyle.animationElasticity.coerceIn(0f, 1f)
+        // Near-critical at zero elasticity: a critically damped
+        // spring creeps through a long dead tail, which read as the
+        // island crawling sideways a pixel at a time.
+        morphZeta = 0.96f - 0.20f * targetStyle.animationElasticity.coerceIn(0f, 1f)
         morphTarget = target
         if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
             abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
@@ -2291,6 +2385,7 @@ internal class DynamicIslandEngine(
             morphRunning = false
             progress = target
             progressVelocity = 0f
+            deactivateMorphWindow()
             setMorphLayers(false)
             applyProgress()
             refresh()
@@ -2299,6 +2394,9 @@ internal class DynamicIslandEngine(
         morphRunning = true
         lastMorphFrameNanos = 0L
         morphStartNanos = System.nanoTime()
+        // Freeze the window at the union bounds before the first
+        // frame; a reversal or drag release keeps the frozen window.
+        activateMorphWindow(settings)
         setMorphLayers(true)
         Choreographer.getInstance().postFrameCallback(morphFrameCallback)
         handler.postAtTime(
@@ -2322,6 +2420,9 @@ internal class DynamicIslandEngine(
         handler.removeCallbacksAndMessages(settleToken)
         progress = morphTarget
         progressVelocity = 0f
+        // Window back to the exact resting bounds in the same frame
+        // the island lands there: no visual step, touches exact.
+        deactivateMorphWindow()
         setMorphLayers(false)
         applyProgress()
         // The refresh the morph deferred: karaoke, seek bar and
@@ -2351,6 +2452,68 @@ internal class DynamicIslandEngine(
         }
         capsuleBox?.setLayerType(type, null)
         expandedBox?.setLayerType(type, null)
+    }
+
+    /**
+     * Freezes the overlay window at the union of both resting
+     * states, vertical overshoot included, and freezes the geometry
+     * endpoints with it. Resizing the window every frame was the
+     * sideways shake: each WindowManager resize landed a frame
+     * apart from the content translations compensating for it, so
+     * the drawn island lagged, stretched and corrected left-right
+     * while it rose. Inside a frozen window the island's size and
+     * translation change in one traversal, compositor-synced.
+     * A reversal or drag release keeps the frozen window as is.
+     */
+    private fun activateMorphWindow(settings: DynamicIslandSettings) {
+        if (morphWindowActive) return
+        val geometry = morphGeometry(settings)
+        frozenMorphGeometry = geometry
+        val left = minOf(geometry.capsuleLeft, geometry.expandedLeft)
+        val right = maxOf(
+            geometry.capsuleLeft + geometry.capsuleWidthPx,
+            geometry.expandedLeft + geometry.expandedWidthPx,
+        )
+        var top = Int.MAX_VALUE
+        var bottom = Int.MIN_VALUE
+        for (pv in floatArrayOf(-0.08f, 0f, 1f, 1.08f)) {
+            val height = lerp(
+                geometry.capsuleHeightPx.toFloat(),
+                geometry.expandedHeightPx.toFloat(),
+                pv,
+            )
+            val rectTop = if (geometry.bottom) {
+                lerp(
+                    (geometry.capsuleTop + geometry.capsuleHeightPx).toFloat(),
+                    (geometry.expandedTop + geometry.expandedHeightPx).toFloat(),
+                    pv,
+                ) - height
+            } else {
+                lerp(
+                    geometry.capsuleTop.toFloat(),
+                    geometry.expandedTop.toFloat(),
+                    pv,
+                )
+            }
+            top = minOf(top, rectTop.roundToInt())
+            bottom = maxOf(bottom, (rectTop + height).roundToInt())
+        }
+        morphWindowLeft = left.coerceAtLeast(0)
+        morphWindowTop = top.coerceAtLeast(0)
+        morphWindowWidthPx = (right - morphWindowLeft).coerceAtLeast(1)
+        morphWindowHeightPx = (bottom - morphWindowTop).coerceAtLeast(1)
+        morphWindowActive = true
+        // Force the next applyProgress to sync the window even if
+        // progress itself has not moved yet (drag start).
+        lastAppliedProgress = Float.NaN
+    }
+
+    /** Hands the window back to the exact island bounds. */
+    private fun deactivateMorphWindow() {
+        if (!morphWindowActive && frozenMorphGeometry == null) return
+        morphWindowActive = false
+        frozenMorphGeometry = null
+        lastAppliedProgress = Float.NaN
     }
 
     /**
@@ -2397,7 +2560,7 @@ internal class DynamicIslandEngine(
             v += h / 6f * (k1v + 2f * k2v + 2f * k3v + k4v)
         }
         progress = x
-        progressVelocity = v.coerceIn(-12f, 12f)
+        progressVelocity = v.coerceIn(-16f, 16f)
         if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
             abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
         ) {
@@ -2438,8 +2601,10 @@ internal class DynamicIslandEngine(
      */
     private fun islandWindowParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
-            islandWidthPx.coerceAtLeast(1),
-            islandHeightPx.coerceAtLeast(1),
+            (if (morphWindowActive) morphWindowWidthPx else islandWidthPx)
+                .coerceAtLeast(1),
+            (if (morphWindowActive) morphWindowHeightPx else islandHeightPx)
+                .coerceAtLeast(1),
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
@@ -2450,8 +2615,8 @@ internal class DynamicIslandEngine(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = islandLeft
-            y = islandTop
+            x = if (morphWindowActive) morphWindowLeft else islandLeft
+            y = if (morphWindowActive) morphWindowTop else islandTop
             title = "LilyBloom island"
             applyCutoutMode()
         }
@@ -2524,6 +2689,7 @@ internal class DynamicIslandEngine(
             progress = if (expanded) 1f else 0f
             progressVelocity = 0f
         }
+        deactivateMorphWindow()
         setMorphLayers(false)
         Choreographer.getInstance().removeFrameCallback(dragApplyCallback)
         dragApplyPending = false
@@ -2537,22 +2703,29 @@ internal class DynamicIslandEngine(
     }
 
     /**
-     * Moves and resizes the one island window to the island's current
-     * bounds. This runs on every animation frame of the morph.
+     * Syncs the window to its target bounds: the frozen union
+     * during a morph or drag (so this is a no-op on morph frames),
+     * the exact island bounds at rest.
      */
     private fun syncIslandWindow() {
         if (!windowAdded) return
         val root = windowRoot ?: return
         val params = windowParams ?: return
-        if (params.x == islandLeft && params.y == islandTop &&
-            params.width == islandWidthPx && params.height == islandHeightPx
+        val targetX = if (morphWindowActive) morphWindowLeft else islandLeft
+        val targetY = if (morphWindowActive) morphWindowTop else islandTop
+        val targetWidth =
+            if (morphWindowActive) morphWindowWidthPx else islandWidthPx
+        val targetHeight =
+            if (morphWindowActive) morphWindowHeightPx else islandHeightPx
+        if (params.x == targetX && params.y == targetY &&
+            params.width == targetWidth && params.height == targetHeight
         ) {
             return
         }
-        params.x = islandLeft
-        params.y = islandTop
-        params.width = islandWidthPx
-        params.height = islandHeightPx
+        params.x = targetX
+        params.y = targetY
+        params.width = targetWidth
+        params.height = targetHeight
         runCatching { windowManager.updateViewLayout(root, params) }
     }
 
@@ -2802,6 +2975,12 @@ internal class DynamicIslandEngine(
                         IslandDragAction.EXPAND_COLLAPSE
                     ) {
                         dragging = true
+                        // Freeze the union window before the finger
+                        // moves the island, same as a spring morph.
+                        activateMorphWindow(
+                            DynamicIslandPreferences.settings.value,
+                        )
+                        applyProgress()
                         setMorphLayers(true)
                         // Anchor at the threshold crossing, so the
                         // touch slop is not added to the morph in one
@@ -2921,6 +3100,18 @@ internal class DynamicIslandEngine(
         }
     }
 
+    /**
+     * A tap that grabbed a running morph but started no new one
+     * (play/pause, next, open app) hands the frozen union window
+     * back to the drawn bounds, so it cannot swallow touches.
+     */
+    private fun endMorphWindowIfIdle() {
+        if (morphRunning) return
+        deactivateMorphWindow()
+        applyProgress()
+        refresh()
+    }
+
     /** The configured tap action, from the capsule. */
     private fun performTapAction() {
         when (DynamicIslandPreferences.settings.value.tapAction) {
@@ -2939,7 +3130,7 @@ internal class DynamicIslandEngine(
         }
         // A morph this tap started refreshes at its settle; painting
         // synchronously here only delayed its first frame.
-        if (!morphRunning) refresh()
+        endMorphWindowIfIdle()
     }
 
     /** Forwards a tap on the open card to the control drawn under it. */
@@ -2970,7 +3161,7 @@ internal class DynamicIslandEngine(
                 IslandTapAction.EXPAND_COLLAPSE -> animateTo(0f)
             else -> performTapAction()
         }
-        if (!morphRunning) refresh()
+        endMorphWindowIfIdle()
     }
 
     private fun openApp() {
@@ -3768,25 +3959,26 @@ internal class DynamicIslandEngine(
         const val SETTLE_WATCHDOG_MS = 180L
 
         /**
-         * Spring natural frequency per second of configured duration:
-         * at the 420ms default the travel is about a third done at
-         * 100ms, five sixths at 250ms and whole near the duration,
-         * with the small overshoot peaking just after it and the
-         * settle tail following without a plateau. The previous
-         * factor finished the travel in the duration's first three
-         * fifths, which read as a snap at the default however clean
-         * each frame was.
+         * Spring natural frequency per second of configured duration.
+         * At the 420ms default the vertical travel is nine tenths
+         * done near 250ms and settled near the duration, with no
+         * slow pixel-creep tail after it.
          */
-        const val MORPH_OMEGA_FACTOR = 4.9f
+        const val MORPH_OMEGA_FACTOR = 5.4f
 
-        /** Fastest velocity a drag release may hand the spring. */
-        const val MORPH_MAX_VELOCITY = 7f
+        /**
+         * Fastest velocity a drag or flick may hand the spring.
+         * Higher leaked the finger's horizontal flick speed into a
+         * wide overshoot bounce; the spring's own peak at the
+         * default duration is about this.
+         */
+        const val MORPH_MAX_VELOCITY = 4.5f
 
-        /** Settle when this close to the target (sub-pixel) ... */
-        const val MORPH_SETTLE_EPSILON = 0.0015f
+        /** Settle when this close to the target (about a pixel) ... */
+        const val MORPH_SETTLE_EPSILON = 0.0025f
 
         /** ... and this still, in progress per second. */
-        const val MORPH_SETTLE_VELOCITY = 0.08f
+        const val MORPH_SETTLE_VELOCITY = 0.14f
         /** Minimum gap between cover fetch attempts for one track. */
         const val COVER_RETRY_MS = 8_000L
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
