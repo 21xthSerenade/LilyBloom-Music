@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -12,8 +13,6 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -45,6 +44,11 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionToken
 import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.ArtworkSharpen
@@ -53,6 +57,7 @@ import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
+import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -60,6 +65,9 @@ import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.playback.ACTION_TOGGLE_FAVORITE
+import com.lilybloom.music.playback.ACTION_TOGGLE_SHUFFLE
+import com.lilybloom.music.playback.PlaybackService
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.builtInTypeface
@@ -78,6 +86,9 @@ import java.util.Locale
 /** Which small line, if any, hangs under the ambient window's sung line. */
 enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
 
+/** One transport tap on the ambient row. */
+private enum class AmbientTransport { TOGGLE, PREVIOUS, NEXT, LIKE, SHUFFLE, REPEAT }
+
 /**
  * The ambient lock screen: the whole display becomes a compact music
  * player over the artwork, full-bleed.
@@ -92,7 +103,7 @@ enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
  * sung always in the middle slot and lit, title and artist, progress
  * with times, and one transport row in the player's order: translate
  * and favourite on the left, previous, play-pause and next in the
- * centre, shuffle and the romanization globe on the right. Translate
+ * centre, shuffle, repeat and the romanization globe on the right. Translate
  * and the globe work the way the player's do: the original words
  * always stay, and the translation or romanization (romaji, pinyin,
  * hangul romanization and the rest) hangs under the sung line in
@@ -137,8 +148,12 @@ enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
  * read, watched for changes — the playback service already publishes
  * every track change, lyric line and play/pause there, so this screen
  * needs no media controller of its own to stay current. Transport taps
- * go through [MediaWidgetActions]' PendingIntents, the same
- * bind-the-session path the widget buttons use.
+ * run on a controller bound for this screen's lifetime, the island and
+ * floating popup's own path: the widget PendingIntent round trip left
+ * every button rippling over a command that could arrive late or not
+ * at all from over the keyguard, with no state coming back to show for
+ * the tap. The PendingIntent stays only as the fallback for a session
+ * that never connects.
  */
 class AmbientActivity : Activity() {
 
@@ -167,6 +182,7 @@ class AmbientActivity : Activity() {
     private lateinit var toggle: ImageButton
     private lateinit var like: ImageButton
     private lateinit var shuffle: ImageButton
+    private lateinit var repeat: ImageButton
     private lateinit var translate: ImageButton
     private lateinit var globe: ImageButton
     private lateinit var notificationRow: LinearLayout
@@ -176,6 +192,11 @@ class AmbientActivity : Activity() {
 
     /** The cover as loaded, before any blur the style asks for. */
     private var artworkBitmap: Bitmap? = null
+
+    /** The precomputed blurred cover, and the blur it was made at. */
+    private var blurredArtwork: Bitmap? = null
+    private var blurredArtworkFor: Bitmap? = null
+    private var blurredArtworkPercent: Int = Int.MIN_VALUE
 
     /** Whether the centre line is mid-sweep, for the tick's pace. */
     private var karaokeActive = false
@@ -200,6 +221,29 @@ class AmbientActivity : Activity() {
     private var pendingLyricsSettled = false
 
     private var pausedSinceMs: Long = 0L
+
+    // The session, bound while this screen is up. Commands tapped
+    // before it connects queue in order and run on connect, so a tap
+    // in the first frame is never dropped.
+    private var controller: MediaController? = null
+    private var controllerFuture:
+        com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    private val pendingTransport = mutableListOf<AmbientTransport>()
+    private var controllerFailed = false
+
+    // What a tap just asked for, held over the snapshot until the
+    // service publishes it back (or it expires unconfirmed), so a
+    // lyric-line publish racing the command cannot repaint the
+    // pre-tap glyph and make the button read as dead.
+    private var optimisticAtMs: Long = 0L
+    private var optimisticMediaId: String? = null
+    private var optimisticPlaying: Boolean? = null
+    private var optimisticShuffle: Boolean? = null
+    private var optimisticRepeat: Int? = null
+    private var optimisticLiked: Boolean? = null
+
+    /** When a button last took a tap, so it cannot count toward leaving. */
+    private var lastButtonTapMs: Long = 0L
     private var notificationKey: List<String> = emptyList()
 
     /** Synced lines per track; a null value is a settled no-lyrics. */
@@ -207,6 +251,8 @@ class AmbientActivity : Activity() {
     private val romanizedByTrack = LinkedHashMap<String, List<LyricLine>>()
     private val translatedByTrack = LinkedHashMap<String, List<LyricLine>>()
     private val lyricsInFlight = mutableSetOf<String>()
+    /** Duration each track's lookup last missed under; a new length re-asks. */
+    private val lyricsMissedUnder = mutableMapOf<String, Long>()
     private val modeAttempted = mutableSetOf<String>()
 
     private var lyricMode: AmbientLyricMode = AmbientLyricMode.ORIGINAL
@@ -295,6 +341,13 @@ class AmbientActivity : Activity() {
                 override fun onDown(event: MotionEvent): Boolean = true
 
                 override fun onDoubleTap(event: MotionEvent): Boolean {
+                    // A button tap is never half of the way out: two
+                    // quick skips must skip twice, not leave.
+                    if (SystemClock.elapsedRealtime() - lastButtonTapMs <
+                        DOUBLE_TAP_BUTTON_GUARD_MS
+                    ) {
+                        return false
+                    }
                     closeCleanly()
                     return true
                 }
@@ -345,8 +398,27 @@ class AmbientActivity : Activity() {
             IntentFilter(Intent.ACTION_USER_PRESENT),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        connectController()
         refresh()
         refreshNotifications()
+    }
+
+    /**
+     * Every touch is offered to the double-tap detector here, and
+     * nothing in the layout intercepts or consumes touches on its
+     * way to a button: the frame and column listeners this replaced
+     * sat over the whole screen returning true, one OEM dispatch
+     * quirk away from eating the buttons' own taps. Buttons mark
+     * their taps (see [noteButtonTap]) so the detector can tell a
+     * double skip from a double tap on empty screen.
+     */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        doubleTapDetector.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun noteButtonTap() {
+        lastButtonTapMs = SystemClock.elapsedRealtime()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -362,6 +434,13 @@ class AmbientActivity : Activity() {
         AmbientFullScreen.cancel(this)
         handler.removeCallbacks(ticker)
         handler.post(ticker)
+        // Back on screen is a fresh ask for a track whose lookup
+        // missed: the player or a neighbour prefetch may have found
+        // the words since, and the shared cache then answers at once.
+        if (::title.isInitialized && snapshot.mediaId != null) {
+            snapshot.mediaId?.let { lyricsMissedUnder.remove(it) }
+            fetchLyricsIfNeeded(snapshot, forceRetry = true)
+        }
     }
 
     override fun onPause() {
@@ -399,6 +478,9 @@ class AmbientActivity : Activity() {
         AmbientPreferences.prefs(this)
             .unregisterOnSharedPreferenceChangeListener(ambientPrefsListener)
         runCatching { unregisterReceiver(unlockReceiver) }
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        controller = null
         scope.cancel()
         super.onDestroy()
     }
@@ -524,30 +606,40 @@ class AmbientActivity : Activity() {
 
         // One row, in the player's own order: translate and
         // favourite grouped on the left, previous, play-pause and
-        // next centred, shuffle and the romanization globe grouped
-        // on the right. The weighted spaces keep the transport
-        // centred whatever side buttons the listener has hidden.
-        translate = ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-            setImageResource(R.drawable.ic_widget_translate)
-            setBackgroundResource(R.drawable.widget_transport_button)
-            val pad = dp(11)
-            setPadding(pad, pad, pad, pad)
-            setOnClickListener { toggleLyricMode(AmbientLyricMode.TRANSLATED) }
-        }
-        like = transportButton(R.drawable.ic_widget_star, R.string.like, MediaWidgetActions.ACTION_LIKE, 44)
-        shuffle = transportButton(
-            R.drawable.ic_widget_shuffle, R.string.shuffle_off, MediaWidgetActions.ACTION_SHUFFLE, 44,
+        // next centred, shuffle, repeat and the romanization globe
+        // grouped on the right. The weighted spaces keep the
+        // transport centred whatever side buttons the listener has
+        // hidden. Sizes come off the screen width: eight fixed
+        // buttons at the shipped sizes summed wider than a narrow
+        // phone inside the column padding, so the row laid out past
+        // its bounds and the end buttons were clipped where they
+        // could ripple but never take a whole tap.
+        val widthDp = resources.displayMetrics.widthPixels /
+            resources.displayMetrics.density
+        val sideDp = ((widthDp - 56f) / 9.2f).coerceIn(32f, 44f)
+        val skipDp = sideDp * 1.18f
+        val toggleDp = sideDp * 1.45f
+        translate = lyricModeButton(
+            R.drawable.ic_widget_translate, sideDp, AmbientLyricMode.TRANSLATED,
         )
-        toggle = transportButton(R.drawable.ic_widget_play, R.string.widget_play, MediaWidgetActions.ACTION_TOGGLE, 64)
-        globe = ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-            setImageResource(R.drawable.ic_widget_globe)
-            setBackgroundResource(R.drawable.widget_transport_button)
-            val pad = dp(11)
-            setPadding(pad, pad, pad, pad)
-            setOnClickListener { toggleLyricMode(AmbientLyricMode.ROMANIZED) }
-        }
+        like = transportButton(
+            R.drawable.ic_widget_star, R.string.like, AmbientTransport.LIKE, sideDp,
+        )
+        shuffle = transportButton(
+            R.drawable.ic_widget_shuffle, R.string.shuffle_off,
+            AmbientTransport.SHUFFLE, sideDp,
+        )
+        repeat = transportButton(
+            R.drawable.ic_widget_repeat, R.string.repeat_off,
+            AmbientTransport.REPEAT, sideDp,
+        )
+        toggle = transportButton(
+            R.drawable.ic_widget_play, R.string.widget_play,
+            AmbientTransport.TOGGLE, toggleDp,
+        )
+        globe = lyricModeButton(
+            R.drawable.ic_widget_globe, sideDp, AmbientLyricMode.ROMANIZED,
+        )
         val transport = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -558,11 +650,22 @@ class AmbientActivity : Activity() {
             addView(translate)
             addView(like)
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(transportButton(R.drawable.ic_widget_previous, R.string.widget_previous, MediaWidgetActions.ACTION_PREVIOUS, 52))
+            addView(
+                transportButton(
+                    R.drawable.ic_widget_previous, R.string.widget_previous,
+                    AmbientTransport.PREVIOUS, skipDp,
+                ),
+            )
             addView(toggle)
-            addView(transportButton(R.drawable.ic_widget_next, R.string.widget_next, MediaWidgetActions.ACTION_NEXT, 52))
+            addView(
+                transportButton(
+                    R.drawable.ic_widget_next, R.string.widget_next,
+                    AmbientTransport.NEXT, skipDp,
+                ),
+            )
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(shuffle)
+            addView(repeat)
             addView(globe)
         }
 
@@ -605,7 +708,7 @@ class AmbientActivity : Activity() {
             }
             val pad = dp(14)
             setPadding(pad, pad, pad, pad)
-            setOnClickListener { closeCleanly() }
+            setOnClickListener { noteButtonTap(); closeCleanly() }
         }
 
         return FrameLayout(this).apply {
@@ -620,17 +723,8 @@ class AmbientActivity : Activity() {
                 ),
             )
             addView(close)
-            // Double tap leaves, single tap does nothing. The column
-            // gets the listener too: it covers the frame, and on some
-            // OEM builds its children swallow the touch before the
-            // frame ever sees it. Buttons consume their own touches,
-            // so only empty screen reaches the detector.
-            val doubleTap = View.OnTouchListener { _, event ->
-                doubleTapDetector.onTouchEvent(event)
-                true
-            }
-            setOnTouchListener(doubleTap)
-            column.setOnTouchListener(doubleTap)
+            // Double tap leaves, single tap does nothing, fed from
+            // dispatchTouchEvent: no listener sits over the buttons.
         }
     }
 
@@ -641,21 +735,267 @@ class AmbientActivity : Activity() {
         includeFontPadding = false
     }
 
-    private fun transportButton(icon: Int, description: Int, action: String, sizeDp: Int): ImageButton =
-        ImageButton(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
-            setImageResource(icon)
-            setBackgroundResource(R.drawable.widget_transport_button)
-            contentDescription = getString(description)
-            val pad = dp(sizeDp / 4)
-            setPadding(pad, pad, pad, pad)
-            setOnClickListener {
-                // The widget buttons' own PendingIntent: binds the
-                // session and sends the command, without this activity
-                // needing a controller connection of its own.
-                runCatching { MediaWidgetActions.pendingIntent(this@AmbientActivity, action).send() }
+    private fun dp(value: Float): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun transportButton(
+        icon: Int,
+        description: Int,
+        action: AmbientTransport,
+        sizeDp: Float,
+    ): ImageButton = ImageButton(this).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        setImageResource(icon)
+        setBackgroundResource(R.drawable.widget_transport_button)
+        contentDescription = getString(description)
+        val pad = dp(sizeDp / 4f)
+        setPadding(pad, pad, pad, pad)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            noteButtonTap()
+            executeTransport(action)
+        }
+    }
+
+    private fun lyricModeButton(
+        icon: Int,
+        sizeDp: Float,
+        mode: AmbientLyricMode,
+    ): ImageButton = ImageButton(this).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        setImageResource(icon)
+        setBackgroundResource(R.drawable.widget_transport_button)
+        val pad = dp(sizeDp / 4f)
+        setPadding(pad, pad, pad, pad)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            noteButtonTap()
+            toggleLyricMode(mode)
+        }
+    }
+
+    // ---- transport ----
+
+    /**
+     * Binds the session for this screen's lifetime and runs whatever
+     * was tapped while it connected. A session that never comes up
+     * hands the queued taps to the widget PendingIntents instead, so
+     * a tap is answered by one path or the other, never neither.
+     */
+    private fun connectController() {
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        val future = MediaController.Builder(this, token).buildAsync()
+        controllerFuture = future
+        future.addListener(
+            {
+                if (isFinishing || isDestroyed) return@addListener
+                val connected = runCatching { future.get() }.getOrNull()
+                if (connected == null) {
+                    controllerFailed = true
+                    val queued = pendingTransport.toList()
+                    pendingTransport.clear()
+                    queued.forEach(::sendFallback)
+                } else {
+                    controller = connected
+                    connected.addListener(object : Player.Listener {
+                        override fun onPlayWhenReadyChanged(
+                            playWhenReady: Boolean,
+                            reason: Int,
+                        ) {
+                            handler.post {
+                                if (!isFinishing && !isDestroyed) refresh()
+                            }
+                        }
+
+                        override fun onRepeatModeChanged(repeatMode: Int) {
+                            handler.post {
+                                if (!isFinishing && !isDestroyed) refresh()
+                            }
+                        }
+
+                        override fun onMediaItemTransition(
+                            mediaItem: androidx.media3.common.MediaItem?,
+                            reason: Int,
+                        ) {
+                            handler.post {
+                                if (!isFinishing && !isDestroyed) refresh()
+                            }
+                        }
+                    })
+                    val queued = pendingTransport.toList()
+                    pendingTransport.clear()
+                    queued.forEach { runTransport(connected, it) }
+                    refresh()
+                }
+            },
+            ContextCompat.getMainExecutor(this),
+        )
+    }
+
+    /**
+     * One transport tap: the glyph answers in this frame, then the
+     * command runs on the bound session (or queues for it). Shuffle
+     * and favourite are the session commands the notification sends;
+     * repeat cycles off, all, one and persists, the player's own
+     * button exactly.
+     */
+    private fun executeTransport(action: AmbientTransport) {
+        if (!snapshot.hasTrack) return
+        optimisticMediaId = snapshot.mediaId
+        optimisticAtMs = SystemClock.elapsedRealtime()
+        when (action) {
+            AmbientTransport.TOGGLE ->
+                optimisticPlaying = !(optimisticPlaying ?: snapshot.isPlaying)
+            AmbientTransport.SHUFFLE ->
+                optimisticShuffle = !(optimisticShuffle ?: snapshot.shuffleEnabled)
+            AmbientTransport.LIKE ->
+                optimisticLiked = !(optimisticLiked ?: snapshot.isLiked)
+            AmbientTransport.REPEAT -> optimisticRepeat = nextRepeatMode(
+                optimisticRepeat ?: controller?.repeatMode ?: snapshot.repeatMode,
+            )
+            AmbientTransport.PREVIOUS, AmbientTransport.NEXT -> Unit
+        }
+        applyTransportState()
+        val connected = controller
+        when {
+            connected != null -> runTransport(connected, action)
+            controllerFailed -> sendFallback(action)
+            else -> pendingTransport += action
+        }
+    }
+
+    private fun nextRepeatMode(current: Int): Int = when (current) {
+        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
+    }
+
+    private fun runTransport(player: MediaController, action: AmbientTransport) {
+        runCatching {
+            if (player.mediaItemCount == 0) return@runCatching
+            when (action) {
+                AmbientTransport.TOGGLE -> if (player.playWhenReady) {
+                    player.pause()
+                } else {
+                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                    player.play()
+                }
+                AmbientTransport.NEXT -> {
+                    player.seekToNextMediaItem()
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                }
+                AmbientTransport.PREVIOUS -> {
+                    player.seekToPreviousMediaItem()
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                }
+                AmbientTransport.LIKE -> player.sendCustomCommand(
+                    SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY),
+                    Bundle.EMPTY,
+                )
+                AmbientTransport.SHUFFLE -> player.sendCustomCommand(
+                    SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY),
+                    Bundle.EMPTY,
+                )
+                AmbientTransport.REPEAT -> {
+                    val next = optimisticRepeat ?: nextRepeatMode(player.repeatMode)
+                    AppSettings.setRepeatMode(next)
+                    player.repeatMode = next
+                }
             }
         }
+    }
+
+    /** The widget path, only where the session never connected. */
+    private fun sendFallback(action: AmbientTransport) {
+        val widgetAction = when (action) {
+            AmbientTransport.TOGGLE -> MediaWidgetActions.ACTION_TOGGLE
+            AmbientTransport.PREVIOUS -> MediaWidgetActions.ACTION_PREVIOUS
+            AmbientTransport.NEXT -> MediaWidgetActions.ACTION_NEXT
+            AmbientTransport.LIKE -> MediaWidgetActions.ACTION_LIKE
+            AmbientTransport.SHUFFLE -> MediaWidgetActions.ACTION_SHUFFLE
+            AmbientTransport.REPEAT -> {
+                // No widget repeat exists; persisting the cycle is
+                // still the listener's answer, taken up when the
+                // service next reads it.
+                optimisticRepeat?.let { AppSettings.setRepeatMode(it) }
+                return
+            }
+        }
+        runCatching { MediaWidgetActions.pendingIntent(this, widgetAction).send() }
+    }
+
+    /**
+     * The transport row as the listener last asked for it: the
+     * snapshot, with a just-tapped state held over it until the
+     * service publishes that state back or the hold expires.
+     */
+    private fun applyTransportState() {
+        if (!::toggle.isInitialized) return
+        val fresh = optimisticMediaId == snapshot.mediaId &&
+            SystemClock.elapsedRealtime() - optimisticAtMs < OPTIMISTIC_HOLD_MS
+        if (!fresh) {
+            optimisticPlaying = null
+            optimisticShuffle = null
+            optimisticRepeat = null
+            optimisticLiked = null
+        } else {
+            // Confirmed halves let go; unconfirmed ones keep holding.
+            if (optimisticPlaying == snapshot.isPlaying) optimisticPlaying = null
+            if (optimisticShuffle == snapshot.shuffleEnabled) optimisticShuffle = null
+            if (optimisticRepeat == snapshot.repeatMode) optimisticRepeat = null
+            if (optimisticLiked == snapshot.isLiked) optimisticLiked = null
+        }
+        val playing = optimisticPlaying ?: snapshot.isPlaying
+        toggle.setImageResource(MediaWidgetSnapshot.toggleIconRes(playing))
+        toggle.contentDescription = getString(
+            MediaWidgetSnapshot.toggleLabelRes(playing),
+        )
+        like.visibility = when {
+            !style.showFavoriteButton -> View.GONE
+            snapshot.canLike -> View.VISIBLE
+            else -> View.INVISIBLE
+        }
+        val liked = optimisticLiked ?: snapshot.isLiked
+        like.setImageResource(
+            if (liked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
+        )
+        like.contentDescription = getString(
+            if (liked) R.string.remove_from_liked else R.string.like,
+        )
+        val shuffleOn = optimisticShuffle ?: snapshot.shuffleEnabled
+        shuffle.setBackgroundResource(
+            if (shuffleOn) R.drawable.widget_toggle_on
+            else R.drawable.widget_transport_button,
+        )
+        shuffle.contentDescription = getString(
+            if (shuffleOn) R.string.shuffle_on else R.string.shuffle_off,
+        )
+        val repeatMode = optimisticRepeat ?: snapshot.repeatMode
+        repeat.setImageResource(
+            if (repeatMode == Player.REPEAT_MODE_ONE) {
+                R.drawable.ic_widget_repeat_one
+            } else {
+                R.drawable.ic_widget_repeat
+            },
+        )
+        repeat.setBackgroundResource(
+            if (repeatMode != Player.REPEAT_MODE_OFF) {
+                R.drawable.widget_toggle_on
+            } else {
+                R.drawable.widget_transport_button
+            },
+        )
+        repeat.contentDescription = getString(
+            when (repeatMode) {
+                Player.REPEAT_MODE_ALL -> R.string.repeat_all
+                Player.REPEAT_MODE_ONE -> R.string.repeat_one
+                else -> R.string.repeat_off
+            },
+        )
+    }
 
     // ---- state ----
 
@@ -665,27 +1005,7 @@ class AmbientActivity : Activity() {
         // Transport follows the live snapshot at once; the drawn
         // track (artwork, title, artist, lyrics, progress) moves
         // only as one piece.
-        toggle.setImageResource(MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying))
-        toggle.contentDescription = getString(
-            MediaWidgetSnapshot.toggleLabelRes(snapshot.isPlaying),
-        )
-        like.visibility = when {
-            !style.showFavoriteButton -> View.GONE
-            snapshot.canLike -> View.VISIBLE
-            else -> View.INVISIBLE
-        }
-        like.setImageResource(
-            if (snapshot.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star,
-        )
-        like.contentDescription = getString(
-            if (snapshot.isLiked) R.string.remove_from_liked else R.string.like,
-        )
-        shuffle.setBackgroundResource(
-            if (snapshot.shuffleEnabled) R.drawable.widget_toggle_on else R.drawable.widget_transport_button,
-        )
-        shuffle.contentDescription = getString(
-            if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off,
-        )
+        applyTransportState()
         if (snapshot.isPlaying) {
             pausedSinceMs = 0L
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -736,10 +1056,13 @@ class AmbientActivity : Activity() {
         val url = incoming.artworkUrl?.takeIf { it.isNotBlank() }
         pendingArtworkSettled = url == null
         val id = incoming.mediaId
+        // A shared-cache hit settles here, in this frame, before the
+        // swap is even considered: no coroutine round trip stands
+        // between a prefetched track and its words.
         pendingLyricsSettled = id == null ||
-            linesByTrack.containsKey(id) ||
+            primeCachedLyrics(incoming) ||
             !AppSettings.syncedLyrics.value ||
-            incoming.durationMs <= 0L
+            AppSettings.lyricsSources.value.isEmpty()
         if (url != null) {
             val sized = url.artworkAt(PLAYER_ART_PX) ?: url
             ArtworkPrefetch.enqueue(this, listOf(sized), PLAYER_ART_PX)
@@ -844,45 +1167,142 @@ class AmbientActivity : Activity() {
     }
 
     /**
-     * The drawn (or incoming) track's synced lines, from the shared
-     * repository cache neighbour prefetch warms. A track whose
-     * duration is not known yet is asked again once it is, rather
-     * than matching lyrics against a stated length of zero.
+     * The shared cache's settled answer for this track, taken
+     * synchronously where a neighbour prefetch, the player or the
+     * island already found the words. True where timed lines are in
+     * hand for the track, from here or from before.
      */
-    private fun fetchLyricsIfNeeded(forSnapshot: MediaWidgetSnapshot) {
+    private fun primeCachedLyrics(forSnapshot: MediaWidgetSnapshot): Boolean {
+        val id = forSnapshot.mediaId ?: return false
+        if (!AppSettings.syncedLyrics.value) return false
+        linesByTrack[id]?.let { return it.any { line -> line.timeMs > 0L } }
+        val cached = LyricsRepository.cached(
+            videoId = id,
+            sources = AppSettings.lyricsSources.value,
+            order = AppSettings.lyricsSourceOrder.value,
+            prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+        )?.lines?.takeIf { lines ->
+            lines.any { it.text.isNotBlank() && it.timeMs > 0L }
+        } ?: return false
+        trimCache(linesByTrack)
+        linesByTrack[id] = cached
+        lyricsMissedUnder.remove(id)
+        return true
+    }
+
+    /** Lyrics for [id] settled one way or another: swap and redraw. */
+    private fun onLyricsSettled(id: String) {
+        if (pendingMediaId == id) {
+            pendingLyricsSettled = true
+            maybeSwapTrack()
+        }
+        if (displayedMediaId == id) {
+            lyricWindowKey = null
+            updateLyricWindow()
+            ensureModeLines()
+        }
+    }
+
+    /**
+     * The drawn (or incoming) track's synced lines, asked exactly
+     * as the player asks: the file's own embedded words first, then
+     * the shared repository with the whole song — title, artist,
+     * album, and the catalogue length until the player reports its
+     * own, so the race starts at the track change rather than
+     * whenever a duration lands. Asking with less was a different
+     * question: no album matched a recording by title alone, no
+     * file meant local tracks waited on the network for words they
+     * already carried, and a zero duration was never asked at all.
+     *
+     * A miss is not settled for the screen's lifetime. It is kept
+     * against the length it was asked under and re-asked when that
+     * length changes, when the screen returns, or when a lyric
+     * button is tapped — and every refresh first re-reads the
+     * shared cache, so words the player lands meanwhile join in the
+     * frame they are noticed.
+     */
+    private fun fetchLyricsIfNeeded(
+        forSnapshot: MediaWidgetSnapshot,
+        forceRetry: Boolean = false,
+    ) {
         val id = forSnapshot.mediaId ?: return
-        if (!AppSettings.syncedLyrics.value) return
-        if (linesByTrack.containsKey(id) || id in lyricsInFlight) return
-        if (forSnapshot.durationMs <= 0L) return
+        if (!AppSettings.syncedLyrics.value ||
+            AppSettings.lyricsSources.value.isEmpty()
+        ) {
+            return
+        }
+        if (primeCachedLyrics(forSnapshot)) {
+            onLyricsSettled(id)
+            return
+        }
+        if (id in lyricsInFlight) return
+        val durationMs = forSnapshot.lyricsDurationMs
+        val localUri = forSnapshot.localUri
+        if (durationMs <= 0L && localUri == null) return
+        if (!forceRetry && lyricsMissedUnder[id] == durationMs &&
+            linesByTrack[id] == null
+        ) {
+            return
+        }
         lyricsInFlight += id
         scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                runCatching {
-                    LyricsRepository.lyrics(
-                        videoId = id,
-                        title = forSnapshot.title,
-                        artist = forSnapshot.artist,
-                        durationMs = forSnapshot.durationMs,
-                        sources = AppSettings.lyricsSources.value,
-                        order = AppSettings.lyricsSourceOrder.value,
-                        prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
-                    )?.lines
+            var embeddedPlain: List<LyricLine>? = null
+            if (localUri != null) {
+                val embedded = runCatching {
+                    EmbeddedLyrics.forUri(this@AmbientActivity, localUri)
                 }.getOrNull()
+                if (embedded != null && EmbeddedLyrics.isSynced(embedded)) {
+                    lyricsInFlight -= id
+                    trimCache(linesByTrack)
+                    linesByTrack[id] = embedded
+                    lyricsMissedUnder.remove(id)
+                    onLyricsSettled(id)
+                    return@launch
+                }
+                embeddedPlain = embedded
+            }
+            val found = if (durationMs > 0L) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        LyricsRepository.lyrics(
+                            videoId = id,
+                            title = forSnapshot.title,
+                            artist = forSnapshot.artist,
+                            durationMs = durationMs,
+                            album = forSnapshot.albumName,
+                            sources = AppSettings.lyricsSources.value,
+                            order = AppSettings.lyricsSourceOrder.value,
+                            prioritizeSyllableSync =
+                                AppSettings.prioritizeSyllableSync.value,
+                        )?.lines
+                    }.getOrNull()
+                }
+            } else {
+                null
             }
             lyricsInFlight -= id
-            trimCache(linesByTrack)
-            linesByTrack[id] = found?.takeIf { lines ->
+            // Only timing displaces the file's own plain words, the
+            // player's rule; plain words alone stand in but stay
+            // re-askable, so a timed answer can still land.
+            val timed = found?.takeIf { lines ->
                 lines.any { it.text.isNotBlank() && it.timeMs > 0L }
             }
-            if (pendingMediaId == id) {
-                pendingLyricsSettled = true
-                maybeSwapTrack()
+            trimCache(linesByTrack)
+            when {
+                timed != null -> {
+                    linesByTrack[id] = timed
+                    lyricsMissedUnder.remove(id)
+                }
+                embeddedPlain != null -> {
+                    linesByTrack[id] = embeddedPlain
+                    lyricsMissedUnder[id] = durationMs
+                }
+                else -> {
+                    linesByTrack.remove(id)
+                    lyricsMissedUnder[id] = durationMs
+                }
             }
-            if (displayedMediaId == id) {
-                lyricWindowKey = null
-                updateLyricWindow()
-                ensureModeLines()
-            }
+            onLyricsSettled(id)
         }
     }
 
@@ -1050,11 +1470,12 @@ class AmbientActivity : Activity() {
     }
 
     /**
-     * The cover on screen, full or blurred as the style asks. Blur
-     * is a render effect where Android has one; below that, a small
-     * copy of the cover stretched back over the screen, which is
-     * the same softness by cheaper means. The sharp bitmap is kept
-     * either way, so switching back costs no refetch.
+     * The cover on screen, full or blurred as the style asks. The
+     * blur is precomputed once per cover and blur setting — a small
+     * copy stretched back over the screen — rather than a
+     * full-screen RenderEffect the compositor re-ran over every
+     * karaoke frame for a picture that never changes. The sharp
+     * bitmap is kept either way, so switching back costs no refetch.
      */
     private fun setArtwork(bitmap: Bitmap?) {
         artworkBitmap = bitmap
@@ -1063,31 +1484,30 @@ class AmbientActivity : Activity() {
             background.setImageDrawable(null)
             return
         }
-        val blurred = style.artworkStyle == AmbientArtworkStyle.BLUR
-        if (blurred && android.os.Build.VERSION.SDK_INT >= 31) {
-            val radius = (28f * style.scale(style.blurPercent)).coerceIn(4f, 64f)
-            background.setRenderEffect(
-                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
-            )
-            background.setImageBitmap(bitmap)
-        } else {
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                background.setRenderEffect(null)
-            }
-            background.setImageBitmap(
-                if (blurred) softened(bitmap) else bitmap,
-            )
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            background.setRenderEffect(null)
         }
+        val blurred = style.artworkStyle == AmbientArtworkStyle.BLUR
+        background.setImageBitmap(if (blurred) softened(bitmap) else bitmap)
     }
 
-    /** A cover shrunk until its detail is gone, for the blur fallback. */
+    /** A cover shrunk until its detail is gone, cached per cover. */
     private fun softened(bitmap: Bitmap): Bitmap {
+        if (blurredArtworkFor === bitmap &&
+            blurredArtworkPercent == style.blurPercent
+        ) {
+            blurredArtwork?.let { return it }
+        }
         val divisor = (24f * style.scale(style.blurPercent)).toInt().coerceIn(6, 48)
         val width = (bitmap.width / divisor).coerceAtLeast(8)
         val height = (bitmap.height / divisor).coerceAtLeast(8)
-        return runCatching {
+        val softened = runCatching {
             Bitmap.createScaledBitmap(bitmap, width, height, true)
         }.getOrDefault(bitmap)
+        blurredArtwork = softened
+        blurredArtworkFor = bitmap
+        blurredArtworkPercent = style.blurPercent
+        return softened
     }
 
     private fun withAlpha(argb: Int, alpha: Float): Int =
@@ -1646,7 +2066,7 @@ class AmbientActivity : Activity() {
         if (original.isNullOrEmpty()) {
             // No synced lines to convert; the snapshot line stands.
             modeLoading = false
-            fetchLyricsIfNeeded(displayed)
+            fetchLyricsIfNeeded(displayed, forceRetry = true)
             updateLyricButtons()
             return
         }
@@ -1856,6 +2276,12 @@ class AmbientActivity : Activity() {
 
         /** Tracks whose lines are kept while ambient is up. */
         const val MAX_CACHED_TRACKS = 6
+
+        /** A button tap this recent is never half of a double tap out. */
+        const val DOUBLE_TAP_BUTTON_GUARD_MS = 450L
+
+        /** How long a tapped transport state holds over the snapshot. */
+        const val OPTIMISTIC_HOLD_MS = 3_000L
     }
 }
 

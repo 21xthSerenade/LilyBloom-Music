@@ -217,7 +217,14 @@ private class DrawBackdropElement(
         node.onDrawSurface = onDrawSurface
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
-        if (effectsChanged) node.invalidateDrawCache()
+        // An effects change is a new RenderEffect chain over the
+        // same captured pixels, never a reason to re-capture them:
+        // the chain is reapplied to the recorded layer, and a
+        // padding or scale change still re-records through the
+        // recorded-size check. Forcing a record here made every
+        // animated glass parameter (the pill's lens, a menu's
+        // fresh lambdas) re-capture its backdrop every frame.
+        if (effectsChanged) node.refreshEffects()
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -359,10 +366,17 @@ private class DrawBackdropNode(
                 ?.let { runCatching { it.positionInWindowCompat() }.getOrNull() }
             val movedFar = position != null && recordedPosition != null &&
                 (position - recordedPosition!!).getDistance() > CACHE_MOVE_PX
+            // Surfaces share one frame budget: a static surface
+            // whose cadence lands in the same frame as another
+            // surface's record waits for its scheduled refresh
+            // instead of stacking captures into one frame. A moved
+            // or resized surface is never held back.
+            val cadenceDue = elapsedMs >= CACHE_REFRESH_MS &&
+                now - lastAnyRecordNanos >= CACHE_STAGGER_NS
             val shouldRecord = forceRecord ||
                 recordedSize != targetSize ||
                 lastRecordNanos == 0L ||
-                elapsedMs >= CACHE_REFRESH_MS ||
+                cadenceDue ||
                 (movedFar && elapsedMs >= CACHE_MOVE_REFRESH_MS)
             recordedThisDraw = shouldRecord
             if (shouldRecord) {
@@ -373,6 +387,7 @@ private class DrawBackdropNode(
                     block = recordBackdropBlock
                 )
                 lastRecordNanos = now
+                lastAnyRecordNanos = now
                 recordedSize = targetSize
                 recordedPosition = position
                 forceRecord = false
@@ -462,11 +477,13 @@ private class DrawBackdropNode(
     }
 
     override fun onObservedReadsChanged() {
-        invalidateDrawCache()
+        // A state the effects read moved (an animated lens amount):
+        // reapply the chain to the cached capture. The capture
+        // itself refreshes on its own cadence below.
+        refreshEffects()
     }
 
-    fun invalidateDrawCache() {
-        forceRecord = true
+    fun refreshEffects() {
         observeEffects()
     }
 
@@ -508,5 +525,12 @@ private const val CACHE_REFRESH_MS = 280L
 /** A surface that moved this far may refresh sooner, still not per frame. */
 private const val CACHE_MOVE_PX = 240f
 private const val CACHE_MOVE_REFRESH_MS = 120L
+
+/** Least gap between two surfaces' cadence records, so they stagger. */
+private const val CACHE_STAGGER_NS = 40_000_000L
+
+/** When any glass surface last re-recorded, for [CACHE_STAGGER_NS]. */
+@Volatile
+private var lastAnyRecordNanos = 0L
 
 private fun LayoutCoordinates.positionInWindowCompat(): Offset = positionInWindow()

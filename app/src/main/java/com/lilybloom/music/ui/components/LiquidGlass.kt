@@ -72,21 +72,23 @@ private const val SURFACE_OPACITY = 0.4f
 /**
  * Resolution fraction the glass surface records and processes its backdrop at.
  *
- * A quarter: sixteen times fewer pixels than full resolution through the
- * colour matrix, the blur and the lens shader, on as many as six surfaces at
- * once in the middle of a fold. The blur radius is pre-multiplied by the same
- * factor, so the on-screen blur is unchanged and hides the upscale.
+ * About an eighth: some seventy times fewer pixels than full resolution
+ * through the colour matrix, the blur and the lens shader, on as many as
+ * six surfaces at once in the middle of a fold. The blur radius is
+ * pre-multiplied by the same factor, so the on-screen blur is unchanged
+ * and hides the upscale; what is sampled was only ever going to be
+ * blurred past legibility anyway.
  */
-private const val GLASS_RESOLUTION_SCALE = 0.18f
+private const val GLASS_RESOLUTION_SCALE = 0.12f
 
 /**
  * The blur and resolution under [AppSettings.glassPerformance]. With no lens to
  * bend what is behind it, the frost alone has to break up a page's text, so it
  * is twice the radius — and that wider blur hides a smaller recording, which
- * takes the surface from about 11% of its pixels to about 6%.
+ * takes the surface to about 1% of its pixels.
  */
 private const val FROST_BLUR_RADIUS_DP = 16f
-private const val FROST_RESOLUTION_SCALE = 0.15f
+private const val FROST_RESOLUTION_SCALE = 0.10f
 
 /**
  * The hairline along a bar's edge, and what stands in for the glass rim

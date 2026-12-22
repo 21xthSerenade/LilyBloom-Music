@@ -4,6 +4,7 @@ import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.wear.WatchInstaller
 import com.lilybloom.music.floating.FloatingLyricsSettingsSection
+import com.lilybloom.music.floating.FloatingSettingsRequest
 import com.lilybloom.music.island.DynamicIslandSettingsSection
 import com.lilybloom.music.lockscreen.AmbientSettingsSection
 import android.content.Context
@@ -531,7 +532,6 @@ fun SettingsScreen(
     // by side as their own entries. Back from there returns to the
     // main Settings page, never into Appearance.
     var subPageFromMain by rememberSaveable(section) { mutableStateOf(false) }
-    var appearanceListScroll by rememberSaveable(section) { mutableStateOf(0) }
     val search = SettingsSearch(
         if (section == null && appearanceSubPage == null) searchQuery else "",
         inPage = section != null || appearanceSubPage != null,
@@ -558,18 +558,17 @@ fun SettingsScreen(
         }
     }
 
-    // A sub-page starts at its own top; back restores the Appearance
-    // list at the offset it was left, rather than at its foot.
-    var subPageScrollPending by remember { mutableStateOf(false) }
-    LaunchedEffect(appearanceSubPage) {
-        if (appearanceSubPage != null) {
-            subPageScrollPending = true
-            scrollState.scrollTo(0)
-        } else if (subPageScrollPending) {
-            subPageScrollPending = false
-            scrollState.scrollTo(appearanceListScroll)
-        }
-    }
+    // A sub-page starts at its own top; back restores the list at
+    // the offset it was left, rather than at its foot. Each keeps
+    // its own scroll state, so both land in the first frame: the
+    // shared state this replaced drew the sub-page once at the
+    // list's offset, clamped into its shorter content, and only
+    // then scrolled to the top from an effect — the entry blink
+    // and jitter the three setup pages had and no category page,
+    // with its fresh route and scroll, ever did.
+    val subPageScrollState = remember(appearanceSubPage) { ScrollState(0) }
+    val activeScrollState =
+        if (appearanceSubPage != null) subPageScrollState else scrollState
     // The one step back out of a sub-page, shared by every surface
     // that offers it: the system back gesture and button through
     // the BackHandler below, the in-page pill, and the shell's top
@@ -610,15 +609,26 @@ fun SettingsScreen(
         page: AppearanceSubPage,
         fromMain: Boolean = false,
     ) {
-        appearanceListScroll = scrollState.value
         subPageFromMain = fromMain
         appearanceSubPage = page
+    }
+
+    // The floating popup's gear lands here: its settings live on
+    // this page alone now, and the request opens that page the way
+    // its entry row does, back returning to the main list.
+    val floatingSettingsRequested by
+        FloatingSettingsRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(floatingSettingsRequested, section) {
+        if (floatingSettingsRequested && section == null) {
+            openAppearanceSubPage(AppearanceSubPage.FLOATING, fromMain = true)
+            FloatingSettingsRequest.handled()
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(scrollState)
+            .verticalScroll(activeScrollState)
             .padding(contentPadding),
     ) {
         SettingsPageTitle(

@@ -106,9 +106,7 @@ object LyricsRepository {
         /** Lets callers turn a cancelled race loser back into "not fetched". */
         onSourceCancelled: ((LyricsSource) -> Unit)? = null,
     ): Result? = coroutineScope {
-        val sequence = (order + LyricsSource.offered)
-            .distinct()
-            .filter { it in sources && !it.hidden }
+        val sequence = sequence(sources, order)
 
         // One cache for every surface: the island prefetches the queue
         // neighbours while a track plays, and the player, lock screen and
@@ -119,11 +117,7 @@ object LyricsRepository {
         // never served back from memory. Hits only: a miss may be a
         // stated-duration mismatch on a prefetch and must not block the
         // real fetch when the track arrives.
-        val cacheKey = if (videoId.isEmpty()) {
-            null
-        } else {
-            "$videoId|${sequence.joinToString(",") { it.name }}|$prioritizeSyllableSync"
-        }
+        val cacheKey = cacheKey(videoId, sequence, prioritizeSyllableSync)
         if (cacheKey != null) {
             results[cacheKey]?.let { cached ->
                 onSourceStarted?.invoke(cached.source)
@@ -203,6 +197,40 @@ object LyricsRepository {
             documents.cancel()
         }
     }
+
+    /** The sources one ask actually contacts, in the order it takes them. */
+    private fun sequence(
+        sources: Set<LyricsSource>,
+        order: List<LyricsSource>,
+    ): List<LyricsSource> = (order + LyricsSource.offered)
+        .distinct()
+        .filter { it in sources && !it.hidden }
+
+    private fun cacheKey(
+        videoId: String,
+        sequence: List<LyricsSource>,
+        prioritizeSyllableSync: Boolean,
+    ): String? = if (videoId.isEmpty()) {
+        null
+    } else {
+        "$videoId|${sequence.joinToString(",") { it.name }}|$prioritizeSyllableSync"
+    }
+
+    /**
+     * The settled answer for this exact ask, if one is already in
+     * hand, without starting a lookup: the lock screen swaps a track
+     * in the frame it is asked for when a neighbour prefetch or the
+     * player already found the words, instead of holding the old
+     * song while a coroutine round trip re-reads this same map.
+     * A miss here says nothing; [lyrics] is still the way to ask.
+     */
+    fun cached(
+        videoId: String,
+        sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
+        order: List<LyricsSource> = LyricsSource.entries,
+        prioritizeSyllableSync: Boolean = false,
+    ): Result? = cacheKey(videoId, sequence(sources, order), prioritizeSyllableSync)
+        ?.let { results[it] }
 
     /**
      * The first word-synced result in [racing] order; failing that, the first

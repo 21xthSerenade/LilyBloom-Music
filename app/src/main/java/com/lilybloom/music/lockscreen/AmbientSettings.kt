@@ -56,6 +56,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1242,21 +1243,22 @@ private fun AmbientPreview(style: AmbientStyle) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (style.showTranslateButton) {
-                    AmbientPreviewButton(SfIcons.Translate, textColor)
+                    AmbientPreviewButton(SfIcons.Translate, textColor, size = 30.dp)
                 }
                 if (style.showFavoriteButton) {
-                    AmbientPreviewButton(SfIcons.Star, textColor)
+                    AmbientPreviewButton(SfIcons.Star, textColor, size = 30.dp)
                 }
                 Spacer(Modifier.weight(1f))
-                AmbientPreviewButton(Icons.Rounded.SkipPrevious, textColor, size = 40.dp)
-                AmbientPreviewButton(Icons.Rounded.PlayArrow, textColor, size = 48.dp)
-                AmbientPreviewButton(Icons.Rounded.SkipNext, textColor, size = 40.dp)
+                AmbientPreviewButton(Icons.Rounded.SkipPrevious, textColor, size = 36.dp)
+                AmbientPreviewButton(Icons.Rounded.PlayArrow, textColor, size = 44.dp)
+                AmbientPreviewButton(Icons.Rounded.SkipNext, textColor, size = 36.dp)
                 Spacer(Modifier.weight(1f))
                 if (style.showShuffleButton) {
-                    AmbientPreviewButton(SfIcons.Shuffle, textColor)
+                    AmbientPreviewButton(SfIcons.Shuffle, textColor, size = 30.dp)
                 }
+                AmbientPreviewButton(Icons.Rounded.Repeat, textColor, size = 30.dp)
                 if (style.showRomanizationButton) {
-                    AmbientPreviewButton(SfIcons.Language, textColor)
+                    AmbientPreviewButton(SfIcons.Language, textColor, size = 30.dp)
                 }
             }
         }

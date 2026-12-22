@@ -72,6 +72,45 @@ object FloatingGuideRequest {
 }
 
 /**
+ * A request, from the floating popup's gear, to open the Floating
+ * lyrics page in Settings. That page is the one place floating
+ * style is edited; the popup carried a second copy of every control
+ * and the two drifted in reach and look. The gear raises this and
+ * brings the app forward, the shell navigates to Settings, and the
+ * Settings page opens its Floating lyrics sub-page and clears it.
+ */
+object FloatingSettingsRequest {
+
+    /** Set on the gear's intent so a cold start lands the same way. */
+    const val EXTRA_OPEN_SETTINGS = "lilybloom.floatingSettings"
+
+    fun consume(intent: Intent?): Boolean {
+        if (intent == null ||
+            !intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)
+        ) {
+            return false
+        }
+        intent.removeExtra(EXTRA_OPEN_SETTINGS)
+        request()
+        return true
+    }
+
+    private val _pending = MutableStateFlow(false)
+
+    /** Whether a settings request is outstanding. Cleared by [handled]. */
+    val pending: StateFlow<Boolean> = _pending.asStateFlow()
+
+    fun request() {
+        _pending.value = true
+    }
+
+    /** Called once the Floating lyrics page has actually opened. */
+    fun handled() {
+        _pending.value = false
+    }
+}
+
+/**
  * The one door every entry point uses: Settings, the player menu, the
  * Dynamic Island card, the widget button and the drag-to-dismiss
  * target all land here, so the saved switch, the overlay engine and

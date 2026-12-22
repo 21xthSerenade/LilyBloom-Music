@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.backdrop.Backdrop
+import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.lens
@@ -538,33 +539,57 @@ internal fun GlassSelectionPill(
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
         }
     }
-    Box(
-        modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    // Remembered lambdas, and the backdrop sampled at half
+    // resolution with the lens geometry scaled to match: the pill
+    // was the one glass surface recording at full resolution, with
+    // fresh lambdas each recomposition re-capturing it through its
+    // whole travel. The lens still bends the same picture; the
+    // capture underneath it is a quarter of the pixels.
+    val shapeLambda = remember(shape) { { shape } }
+    val effects: BackdropEffectScope.() -> Unit =
+        remember(glassPerformance) {
+            {
+                if (!glassPerformance &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
                     lens(
-                        refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
-                        refractionAmount = LENS_AMOUNT.toPx() * motion.material,
+                        refractionHeight = LENS_HEIGHT.toPx() *
+                            motion.glassPresence * PILL_BACKDROP_SCALE,
+                        refractionAmount = LENS_AMOUNT.toPx() *
+                            motion.material * PILL_BACKDROP_SCALE,
                         chromaticAberration = true,
                     )
                 }
-            },
-            highlight = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
-                if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
-            },
-            shadow = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
-                if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
-            },
+            }
+        }
+    val highlight = remember {
+        {
+            val alpha = motion.material * rimOf(motion.glassPresence)
+            if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
+        }
+    }
+    val shadow = remember {
+        {
+            val alpha = motion.material * rimOf(motion.glassPresence)
+            if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
+        }
+    }
+    Box(
+        modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = shapeLambda,
+            effects = effects,
+            highlight = highlight,
+            shadow = shadow,
+            backdropScale = PILL_BACKDROP_SCALE,
         ),
     )
 }
 
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
+
+private const val PILL_BACKDROP_SCALE = 0.5f
 
 private val LENS_HEIGHT = 12.dp
 private val LENS_AMOUNT = 14.dp

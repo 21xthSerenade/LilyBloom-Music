@@ -149,6 +149,7 @@ import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.floating.FloatingGuideRequest
+import com.lilybloom.music.floating.FloatingSettingsRequest
 import com.lilybloom.music.floating.FloatingLyricsController
 import com.lilybloom.music.floating.FloatingLyricsPreferences
 import com.lilybloom.music.floating.FloatingPermissionPopup
@@ -524,6 +525,7 @@ class MainActivity : AppCompatActivity() {
         if (FloatingGuideRequest.consume(intent)) {
             FloatingLyricsController.setEnabled(this, true)
         }
+        FloatingSettingsRequest.consume(intent)
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
@@ -702,6 +704,7 @@ class MainActivity : AppCompatActivity() {
         if (FloatingGuideRequest.consume(intent)) {
             FloatingLyricsController.setEnabled(this, true)
         }
+        FloatingSettingsRequest.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
     }
@@ -1141,6 +1144,20 @@ private fun LilyBloomApp(
         webSession = null
         navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
         JamInviteLink.handled()
+    }
+    // The floating popup's gear: Settings is where floating style
+    // is edited now, so the request reveals that page and the
+    // Settings composition opens its Floating lyrics sub-page.
+    val floatingSettingsRequested by
+        FloatingSettingsRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(floatingSettingsRequested) {
+        if (floatingSettingsRequested) {
+            dismissPlayer()
+            replayStory = null
+            showReplayShare = false
+            webSession = null
+            navigator.reset(AppRoute.Settings)
+        }
     }
     LaunchedEffect(signedIn, activeJamInviteCode) {
         if (signedIn && activeJamInviteCode != null) {

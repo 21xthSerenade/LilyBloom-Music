@@ -7754,6 +7754,16 @@ class PlaybackService : MediaLibraryService() {
             positionMs = reported.currentPosition.coerceAtLeast(0L),
             positionAtElapsedMs = SystemClock.elapsedRealtime(),
             durationMs = reported.duration.takeIf { it > 0L } ?: 0L,
+            // The whole song for ambient's lyrics lookup, as the
+            // player asks it: album, file and catalogue length, so
+            // the lock screen neither waits on the player's duration
+            // nor matches a recording by title alone. Repeat rides
+            // along for its button, through the session player like
+            // the play state above.
+            albumName = song.albumName,
+            localUri = song.localUri,
+            catalogueDurationMs = song.durationMillis(),
+            repeatMode = reported.repeatMode,
         )
         MediaWidgetSnapshot.save(this, snapshot)
         MediaWidget.refresh(this)

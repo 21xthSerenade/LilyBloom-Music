@@ -42,12 +42,9 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -61,6 +58,8 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.AppIcon
 import com.lilybloom.music.AppLocale
+import android.content.Intent
+import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
@@ -135,8 +134,9 @@ import kotlinx.coroutines.withContext
  * off completely stays with the drag-to-dismiss target and the
  * settings and entry points. Translate, Romanization, Settings
  * and the resize handle share one aligned row at the bottom-right
- * corner. Settings opens inside the same popup, back at the
- * top-left.
+ * corner. Settings opens the Floating lyrics page in the app,
+ * the one place its style is edited; the popup carries no second
+ * copy of those controls.
  *
  * Everything musical is the app's own machinery, shared rather than
  * copied: the media session for transport and position, and for
@@ -196,12 +196,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
     // single clock, so the two windows can never start a frame
     // apart or ease on different curves and read as a jitter.
     private var popupAnimator: ValueAnimator? = null
-    private var settingsOpen = false
-    // Whether the in-popup lyric motion dropdown stands open. The
-    // settings body is rebuilt wholesale on every edit, so the
-    // open state lives here rather than in the views and survives
-    // a rebuild; closing the panel folds it away with the panel.
-    private var motionStyleDropdownExpanded = false
 
     private var dismissRoot: FrameLayout? = null
     private var dismissParams: WindowManager.LayoutParams? = null
@@ -233,12 +227,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var translateButton: ImageButton? = null
     private var romanizeButton: ImageButton? = null
     private var settingsButton: ImageButton? = null
-    private var settingsBackButton: ImageButton? = null
-    private var settingsTitleView: TextView? = null
     private var playerPanel: LinearLayout? = null
-    private var settingsPanel: LinearLayout? = null
     private var popupContent: LinearLayout? = null
-    private var settingsScroll: ScrollView? = null
     private var resizeHandle: FloatingResizeHandleView? = null
 
     // Playback and lyric state.
@@ -248,6 +238,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
     private var scrubbing = false
     private var scrubFraction = 0f
     private var artworkBitmap: Bitmap? = null
+    /** The precomputed blurred cover, and what it was made from. */
+    private var blurredArtwork: Bitmap? = null
+    private var blurredArtworkFor: Bitmap? = null
+    private var blurredArtworkPercent: Int = Int.MIN_VALUE
     private var artworkForMediaId: String? = null
     private var artworkDominant = Color.BLACK
     private var lyricMode: AmbientLyricMode = AmbientLyricMode.ORIGINAL
@@ -977,16 +971,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         playerPanel = player
         content.addView(player)
 
-        val settings = buildSettingsPanel(palette)
-        settingsPanel = settings
-        settings.visibility = View.GONE
-        content.addView(settings)
-
         // The resize handle closes the bottom row: the same 40dp
         // square on the same baseline as Translate, Romanization
         // and Settings, whose row keeps a margin for it. It floats
-        // over the card's foot so it stays reachable from the
-        // settings panel too. Its margins are exactly the content
+        // over the card's foot. Its margins are exactly the content
         // padding (16dp end, 12dp bottom), which is what puts its
         // box level with the buttons' boxes in the row beneath,
         // and its dots are centred in that box like their glyphs,
@@ -1263,7 +1251,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         settingsButton = iconButton(
             R.drawable.ic_floating_settings, palette, 40f,
             R.string.floating_settings,
-        ) { showSettingsPanel(true) }
+        ) { openFloatingSettings() }
         corner.addView(translateButton)
         corner.addView(romanizeButton)
         corner.addView(settingsButton)
@@ -1643,12 +1631,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /**
-     * Explicit height: content and panels fill the window, the
-     * lyric column and the settings scroll absorb the slack, so
-     * the lines centre in whatever height the card was given.
-     * Wrapped: the shipped card, lyric column wrapping its three
-     * lines, settings at its resting height. Only real changes
-     * request a layout.
+     * Explicit height: content and panel fill the window and the
+     * lyric column absorbs the slack, so the lines centre in
+     * whatever height the card was given. Wrapped: the shipped
+     * card, lyric column wrapping its three lines. Only real
+     * changes request a layout.
      */
     private fun applyPopupLayoutMode(explicitHeight: Boolean) {
         popupContent?.let { content ->
@@ -1663,7 +1650,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 content.requestLayout()
             }
         }
-        for (panel in listOf(playerPanel, settingsPanel)) {
+        for (panel in listOf(playerPanel)) {
             val params = panel?.layoutParams as? LinearLayout.LayoutParams
                 ?: continue
             val target = if (explicitHeight) {
@@ -1690,18 +1677,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
                 params.height = targetHeight
                 params.weight = weight
                 lyrics.requestLayout()
-            }
-        }
-        settingsScroll?.let { scroll ->
-            val params = scroll.layoutParams as? LinearLayout.LayoutParams
-            val targetHeight = if (explicitHeight) 0 else dp(380f)
-            val weight = if (explicitHeight) 1f else 0f
-            if (params != null &&
-                (params.height != targetHeight || params.weight != weight)
-            ) {
-                params.height = targetHeight
-                params.weight = weight
-                scroll.requestLayout()
             }
         }
     }
@@ -2100,10 +2075,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             // lyric roll the fold interrupted is put back to rest
             // here too, while nothing of it can be seen.
             cancelLyricLineTransition()
-            settingsOpen = false
-            motionStyleDropdownExpanded = false
             playerPanel?.visibility = View.VISIBLE
-            settingsPanel?.visibility = View.GONE
             applyPopupSize(style)
             placeByCentre(params, style.popupXFraction, style.popupYFraction)
             clampPopupOnScreen(params)
@@ -2176,12 +2148,26 @@ internal class FloatingLyricsEngine(appContext: Context) {
         popupRoot?.setLayerType(View.LAYER_TYPE_NONE, null)
     }
 
-    private fun showSettingsPanel(show: Boolean) {
-        settingsOpen = show
-        if (!show) motionStyleDropdownExpanded = false
-        playerPanel?.visibility = if (show) View.GONE else View.VISIBLE
-        settingsPanel?.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) rebuildSettingsPanel()
+    /**
+     * The gear: Floating lyrics settings live in the app's Settings
+     * page alone, so this folds the card back to its bubble and
+     * brings that page forward. Editing there restyles the live
+     * popup through the same style collector, and the bubble
+     * reopens the card when the listener returns.
+     */
+    private fun openFloatingSettings() {
+        FloatingSettingsRequest.request()
+        closePopup()
+        runCatching {
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    )
+                    .putExtra(FloatingSettingsRequest.EXTRA_OPEN_SETTINGS, true),
+            )
+        }
     }
 
     /** Touch-through lock rides the window flags, nothing else moves. */
@@ -2201,616 +2187,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
         params.flags = target
         updateWindow(popupRoot, params, popupAdded)
     }
-
-    // ---- In-popup settings ------------------------------------------------
-
-    /**
-     * Settings inside the same floating popup: back at the top-left
-     * returns to the lyrics, and every control edits the one saved
-     * style the Settings sub-page edits, live on the popup itself.
-     */
-    private fun buildSettingsPanel(palette: FloatingPalette): LinearLayout {
-        val panel = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val back = iconButton(
-            R.drawable.ic_floating_back, palette, 40f,
-            R.string.floating_back_to_lyrics,
-        ) { showSettingsPanel(false) }
-        settingsBackButton = back
-        header.addView(back)
-        header.addView(
-            TextView(context).apply {
-                settingsTitleView = this
-                text = context.getString(R.string.floating_settings)
-                setTextColor(palette.onBackground)
-                textSize = 17f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
-                )
-            },
-        )
-        attachPopupDrag(header)
-        panel.addView(header)
-        val scroll = ScrollView(context).apply {
-            isVerticalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(380f),
-            )
-        }
-        settingsScroll = scroll
-        scroll.addView(
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                tag = SETTINGS_BODY_TAG
-                // The last row scrolls clear of the resize handle.
-                setPadding(0, 0, 0, dp(60f))
-            },
-        )
-        panel.addView(scroll)
-        return panel
-    }
-
-    private fun settingsBody(): LinearLayout? =
-        settingsPanel?.findViewWithTag(SETTINGS_BODY_TAG)
-
-    /** Rebuilds the settings rows from the saved style. */
-    private fun rebuildSettingsPanel() {
-        val body = settingsBody() ?: return
-        val style = FloatingLyricsPreferences.style.value
-        val palette = palette(style)
-        body.removeAllViews()
-
-        // Width: a slider for the exact size, a toggle for the two
-        // resting widths either side of it.
-        body.addView(settingsLabel(palette, R.string.floating_width))
-        body.addView(
-            settingsSlider(
-                palette = palette,
-                value = style.widthDp.toFloat(),
-                min = FloatingStyle.MIN_WIDTH_DP.toFloat(),
-                max = FloatingStyle.MAX_WIDTH_DP.toFloat(),
-            ) { value ->
-                FloatingLyricsPreferences.updateStyle(context) {
-                    it.copy(widthDp = value.roundToInt())
-                }
-            },
-        )
-        body.addView(
-            settingsToggle(
-                palette = palette,
-                labelRes = R.string.floating_wide,
-                checked = style.widthDp >= WIDE_WIDTH_DP,
-            ) { wide ->
-                FloatingLyricsPreferences.updateStyle(context) {
-                    it.copy(
-                        widthDp = if (wide) {
-                            FloatingStyle.MAX_WIDTH_DP
-                        } else {
-                            FloatingStyle.DEFAULT_WIDTH_DP
-                        },
-                    )
-                }
-                rebuildSettingsPanel()
-            },
-        )
-
-        // Background: the five fills, presets and custom under them.
-        body.addView(settingsLabel(palette, R.string.floating_background))
-        val backgrounds = listOf(
-            FloatingBackground.AMOLED to R.string.floating_background_amoled,
-            FloatingBackground.AUTOMATIC_ARTWORK to
-                R.string.floating_background_automatic,
-            FloatingBackground.ARTWORK_BLUR to R.string.floating_background_blur,
-            FloatingBackground.PRESET to R.string.floating_background_preset,
-            FloatingBackground.CUSTOM to R.string.floating_background_custom,
-        )
-        for ((background, labelRes) in backgrounds) {
-            body.addView(
-                settingsChoice(
-                    palette = palette,
-                    labelRes = labelRes,
-                    selected = style.background == background,
-                ) {
-                    FloatingLyricsPreferences.updateStyle(context) {
-                        it.copy(background = background)
-                    }
-                    rebuildSettingsPanel()
-                },
-            )
-        }
-        if (style.background == FloatingBackground.PRESET) {
-            body.addView(presetSwatches(palette, style))
-        }
-        if (style.background == FloatingBackground.CUSTOM) {
-            body.addView(customColorSliders(palette, style))
-        }
-
-        body.addView(settingsLabel(palette, R.string.floating_opacity))
-        body.addView(
-            settingsSlider(
-                palette = palette,
-                value = style.opacityPercent.toFloat(),
-                min = FloatingStyle.MIN_OPACITY_PERCENT.toFloat(),
-                max = 100f,
-            ) { value ->
-                FloatingLyricsPreferences.updateStyle(context) {
-                    it.copy(opacityPercent = value.roundToInt())
-                }
-            },
-        )
-        if (style.background == FloatingBackground.ARTWORK_BLUR) {
-            body.addView(settingsLabel(palette, R.string.floating_blur))
-            body.addView(
-                settingsSlider(
-                    palette = palette,
-                    value = style.blurPercent.toFloat(),
-                    min = 0f,
-                    max = 100f,
-                ) { value ->
-                    FloatingLyricsPreferences.updateStyle(context) {
-                        it.copy(blurPercent = value.roundToInt())
-                    }
-                },
-            )
-        }
-
-        // Lyric motion: the shared style, picked from a dropdown
-        // that opens its list inline in this scroll. The choice is
-        // the one every lyric surface reads, so it restyles the
-        // popup behind this panel the moment it lands.
-        body.addView(settingsLabel(palette, R.string.lyric_motion_style))
-        body.addView(settingsNote(palette, R.string.lyric_motion_style_subtitle))
-        body.addView(motionStyleDropdown(palette))
-        if (motionStyleDropdownExpanded) {
-            body.addView(motionStyleDropdownList(palette))
-        }
-
-        body.addView(
-            settingsToggle(
-                palette = palette,
-                labelRes = R.string.floating_lock_touch_through,
-                checked = style.lockTouchThrough,
-            ) { locked ->
-                FloatingLyricsPreferences.updateStyle(context) {
-                    it.copy(lockTouchThrough = locked)
-                }
-                rebuildSettingsPanel()
-            },
-        )
-        body.addView(
-            settingsNote(palette, R.string.floating_lock_touch_through_subtitle),
-        )
-        body.addView(
-            settingsToggle(
-                palette = palette,
-                labelRes = R.string.floating_hide_when_paused,
-                checked = style.hideWhenPaused,
-            ) { hide ->
-                FloatingLyricsPreferences.updateStyle(context) {
-                    it.copy(hideWhenPaused = hide)
-                }
-                rebuildSettingsPanel()
-            },
-        )
-        body.addView(
-            settingsChoice(
-                palette = palette,
-                labelRes = R.string.floating_reset_style,
-                selected = false,
-            ) {
-                FloatingLyricsPreferences.resetStyle(context)
-                rebuildSettingsPanel()
-            },
-        )
-    }
-
-    private fun settingsLabel(palette: FloatingPalette, labelRes: Int): TextView =
-        TextView(context).apply {
-            text = context.getString(labelRes)
-            setTextColor(palette.muted)
-            textSize = 12f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(14f); bottomMargin = dp(4f) }
-        }
-
-    private fun settingsNote(palette: FloatingPalette, labelRes: Int): TextView =
-        TextView(context).apply {
-            text = context.getString(labelRes)
-            setTextColor(palette.muted)
-            textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(6f) }
-        }
-
-    private fun settingsSlider(
-        palette: FloatingPalette,
-        value: Float,
-        min: Float,
-        max: Float,
-        onValue: (Float) -> Unit,
-    ): SeekBar = SeekBar(context).apply {
-        this.max = 100
-        progress = ((value - min) / (max - min) * 100f).roundToInt().coerceIn(0, 100)
-        progressTintList = android.content.res.ColorStateList.valueOf(palette.onBackground)
-        // The unfilled track too: left unset it wore the platform accent,
-        // green in light theme, unlike every other slider in the app.
-        progressBackgroundTintList =
-            android.content.res.ColorStateList.valueOf(palette.muted)
-        thumbTintList = android.content.res.ColorStateList.valueOf(palette.onBackground)
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(36f),
-        )
-        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) onValue(min + (max - min) * progress / 100f)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-    }
-
-    private fun settingsToggle(
-        palette: FloatingPalette,
-        labelRes: Int,
-        checked: Boolean,
-        onChecked: (Boolean) -> Unit,
-    ): LinearLayout {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48f),
-            )
-        }
-        row.addView(
-            TextView(context).apply {
-                text = context.getString(labelRes)
-                setTextColor(palette.onBackground)
-                textSize = 15f
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
-                )
-            },
-        )
-        row.addView(FloatingToggleView(context, palette.onBackground, palette.background).apply {
-            isChecked = checked
-            contentDescription = context.getString(labelRes)
-            layoutParams = LinearLayout.LayoutParams(dp(52f), dp(32f))
-            onToggle = onChecked
-        })
-        return row
-    }
-
-    private fun settingsChoice(
-        palette: FloatingPalette,
-        labelRes: Int,
-        selected: Boolean,
-        onClick: () -> Unit,
-    ): TextView = TextView(context).apply {
-        text = context.getString(labelRes)
-        setTextColor(palette.onBackground)
-        textSize = 15f
-        typeface = Typeface.create(
-            Typeface.DEFAULT,
-            if (selected) Typeface.BOLD else Typeface.NORMAL,
-        )
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12f), 0, dp(12f), 0)
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14f).toFloat()
-            setColor(
-                if (selected) {
-                    ColorUtils.setAlphaComponent(palette.onBackground, 36)
-                } else {
-                    ColorUtils.setAlphaComponent(palette.onBackground, 14)
-                },
-            )
-        }
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(44f),
-        ).apply { bottomMargin = dp(6f) }
-        setOnClickListener { onClick() }
-    }
-
-    /**
-     * The lyric motion dropdown's head: a rounded row naming the
-     * standing style, chevron at its right, opening the inline
-     * list under it. It wears the panel's own choice fill with a
-     * rim, brighter while open and under liquid glass, the way
-     * the card itself takes its rim.
-     */
-    private fun motionStyleDropdown(palette: FloatingPalette): LinearLayout {
-        val current = AppSettings.lyricMotionStyle.value
-        val expanded = motionStyleDropdownExpanded
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            tag = MOTION_DROPDOWN_TAG
-            setPadding(dp(12f), 0, dp(12f), 0)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(14f).toFloat()
-                setColor(
-                    ColorUtils.setAlphaComponent(palette.onBackground, 28),
-                )
-                setStroke(
-                    dp(1f),
-                    ColorUtils.setAlphaComponent(
-                        palette.onBackground,
-                        if (expanded || AppSettings.liquidGlass.value) 90 else 36,
-                    ),
-                )
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48f),
-            ).apply { bottomMargin = dp(6f) }
-            contentDescription = context.getString(R.string.lyric_motion_style) +
-                ": " + context.getString(current.motionStyleLabelRes())
-            setOnClickListener {
-                motionStyleDropdownExpanded = !motionStyleDropdownExpanded
-                rebuildSettingsPanel()
-                if (motionStyleDropdownExpanded) {
-                    scrollMotionDropdownIntoView()
-                }
-            }
-        }
-        row.addView(
-            TextView(context).apply {
-                text = context.getString(current.motionStyleLabelRes())
-                setTextColor(palette.onBackground)
-                textSize = 15f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
-                )
-            },
-        )
-        row.addView(
-            TextView(context).apply {
-                text = if (expanded) "▴" else "▾"
-                setTextColor(palette.muted)
-                textSize = 15f
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(
-                    dp(24f), ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-            },
-        )
-        return row
-    }
-
-    /**
-     * Every motion style, opened inline under the dropdown head
-     * inside the settings scroll: one rounded sheet in the
-     * panel's quieter choice fill, the standing style held in
-     * the stronger fill with its check. A tap writes the shared
-     * setting, whose collector restyles the popup at once, then
-     * folds the list and rebuilds so the head names the pick.
-     */
-    private fun motionStyleDropdownList(palette: FloatingPalette): LinearLayout {
-        val current = AppSettings.lyricMotionStyle.value
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(14f).toFloat()
-                setColor(
-                    ColorUtils.setAlphaComponent(palette.onBackground, 14),
-                )
-                if (AppSettings.liquidGlass.value) {
-                    setStroke(
-                        dp(1f),
-                        ColorUtils.setAlphaComponent(palette.onBackground, 90),
-                    )
-                }
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(6f) }
-        }
-        for (style in LyricMotionStyle.entries) {
-            list.addView(
-                motionStyleDropdownRow(palette, style, style == current),
-            )
-        }
-        return list
-    }
-
-    private fun motionStyleDropdownRow(
-        palette: FloatingPalette,
-        style: LyricMotionStyle,
-        selected: Boolean,
-    ): LinearLayout {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10f), 0, dp(10f), 0)
-            if (selected) {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(10f).toFloat()
-                    setColor(
-                        ColorUtils.setAlphaComponent(palette.onBackground, 36),
-                    )
-                }
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(40f),
-            )
-            contentDescription = context.getString(style.motionStyleLabelRes())
-            setOnClickListener {
-                AppSettings.setLyricMotionStyle(style)
-                motionStyleDropdownExpanded = false
-                rebuildSettingsPanel()
-                scrollMotionDropdownIntoView()
-            }
-        }
-        row.addView(
-            TextView(context).apply {
-                text = context.getString(style.motionStyleLabelRes())
-                setTextColor(palette.onBackground)
-                textSize = 15f
-                typeface = Typeface.create(
-                    Typeface.DEFAULT,
-                    if (selected) Typeface.BOLD else Typeface.NORMAL,
-                )
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
-                )
-            },
-        )
-        // The check's seat is kept on every row, filled only on
-        // the standing style, so the names hold one left edge.
-        row.addView(
-            TextView(context).apply {
-                text = if (selected) "✓" else ""
-                setTextColor(palette.onBackground)
-                textSize = 15f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(
-                    dp(24f), ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-            },
-        )
-        return row
-    }
-
-    /**
-     * Brings the dropdown head to the top of the settings scroll
-     * after a rebuild, so the opened list, or the folded row
-     * naming the new style, is what the eye lands on instead of
-     * wherever the taller or shorter body clamped the scroll.
-     */
-    private fun scrollMotionDropdownIntoView() {
-        val scroll = settingsScroll ?: return
-        scroll.post {
-            val head = settingsBody()
-                ?.findViewWithTag<View>(MOTION_DROPDOWN_TAG)
-                ?: return@post
-            scroll.smoothScrollTo(0, (head.top - dp(8f)).coerceAtLeast(0))
-        }
-    }
-
-    /** The style's name, the same words the Settings page picker uses. */
-    private fun LyricMotionStyle.motionStyleLabelRes(): Int = when (this) {
-        LyricMotionStyle.KaraokeSweep -> R.string.lyric_motion_karaoke_sweep
-        LyricMotionStyle.WordRise -> R.string.lyric_motion_word_rise
-        LyricMotionStyle.Wave -> R.string.lyric_motion_wave
-        LyricMotionStyle.Zoom -> R.string.lyric_motion_zoom
-        LyricMotionStyle.Blur -> R.string.lyric_motion_blur
-        LyricMotionStyle.Glitch -> R.string.lyric_motion_glitch
-        LyricMotionStyle.Bounce -> R.string.lyric_motion_bounce
-        LyricMotionStyle.Typewriter -> R.string.lyric_motion_typewriter
-        LyricMotionStyle.Flip -> R.string.lyric_motion_flip
-        LyricMotionStyle.Rotate -> R.string.lyric_motion_rotate
-        LyricMotionStyle.WordScale -> R.string.lyric_motion_word_scale
-        LyricMotionStyle.WordColor -> R.string.lyric_motion_word_color
-        LyricMotionStyle.Underline -> R.string.lyric_motion_underline
-        LyricMotionStyle.Float -> R.string.lyric_motion_float
-        LyricMotionStyle.Particles -> R.string.lyric_motion_particles
-        LyricMotionStyle.BeatShake -> R.string.lyric_motion_beat_shake
-        LyricMotionStyle.SplitLetters -> R.string.lyric_motion_split_letters
-        LyricMotionStyle.CodeEditor -> R.string.lyric_motion_code_editor
-    }
-
-    private fun presetSwatches(
-        palette: FloatingPalette,
-        style: FloatingStyle,
-    ): HorizontalScrollView {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4f), 0, dp(8f))
-        }
-        for (color in FloatingStyle.PRESETS) {
-            val selected = style.presetColorArgb == color
-            row.addView(
-                View(context).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(color)
-                        setStroke(
-                            dp(if (selected) 3f else 1f),
-                            if (selected) palette.onBackground else 0x44FFFFFF,
-                        )
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
-                        .apply { marginEnd = dp(10f) }
-                    setOnClickListener {
-                        FloatingLyricsPreferences.updateStyle(context) {
-                            it.copy(presetColorArgb = color)
-                        }
-                        rebuildSettingsPanel()
-                    }
-                },
-            )
-        }
-        return HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row)
-        }
-    }
-
-    private fun customColorSliders(
-        palette: FloatingPalette,
-        style: FloatingStyle,
-    ): LinearLayout {
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        val channels = listOf(
-            R.string.floating_color_red to Color.red(style.customColorArgb),
-            R.string.floating_color_green to Color.green(style.customColorArgb),
-            R.string.floating_color_blue to Color.blue(style.customColorArgb),
-        )
-        channels.forEachIndexed { index, (labelRes, channelValue) ->
-            column.addView(settingsNote(palette, labelRes))
-            column.addView(
-                settingsSlider(
-                    palette = palette,
-                    value = channelValue.toFloat(),
-                    min = 0f,
-                    max = 255f,
-                ) { value ->
-                    val current = FloatingLyricsPreferences.style.value.customColorArgb
-                    val red = if (index == 0) value.roundToInt() else Color.red(current)
-                    val green = if (index == 1) value.roundToInt() else Color.green(current)
-                    val blue = if (index == 2) value.roundToInt() else Color.blue(current)
-                    FloatingLyricsPreferences.updateStyle(context) {
-                        it.copy(customColorArgb = Color.rgb(red, green, blue))
-                    }
-                },
-            )
-        }
-        return column
-    }
-
-    // ---- Appearance -------------------------------------------------------
-
-    private data class FloatingPalette(
-        val background: Int,
-        val onBackground: Int,
-        val muted: Int,
-    )
 
     private fun isDark(): Boolean = when (AppSettings.themeMode.value) {
         ThemeMode.DARK -> true
@@ -2924,6 +2300,26 @@ internal class FloatingLyricsEngine(appContext: Context) {
         refresh()
     }
 
+    /** The cover shrunk until its detail is gone, cached per cover. */
+    private fun blurredArtwork(blurPercent: Int): Bitmap? {
+        val source = artworkBitmap ?: return null
+        if (blurredArtworkFor === source &&
+            blurredArtworkPercent == blurPercent
+        ) {
+            blurredArtwork?.let { return it }
+        }
+        val divisor = (6f + blurPercent / 100f * 30f).toInt().coerceIn(4, 40)
+        val width = (source.width / divisor).coerceAtLeast(8)
+        val height = (source.height / divisor).coerceAtLeast(8)
+        val softened = runCatching {
+            Bitmap.createScaledBitmap(source, width, height, true)
+        }.getOrDefault(source)
+        blurredArtwork = softened
+        blurredArtworkFor = source
+        blurredArtworkPercent = blurPercent
+        return softened
+    }
+
     private fun applyPopupBackground() {
         // Frozen during a collapse; openPopup reapplies before the
         // card is seen again.
@@ -2954,19 +2350,16 @@ internal class FloatingLyricsEngine(appContext: Context) {
             artworkBitmap != null
         backgroundArt?.apply {
             visibility = if (blurred) View.VISIBLE else View.GONE
-            if (blurred) {
-                setImageBitmap(artworkBitmap)
-                alpha = opacity
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val radius = 4f + style.blurPercent / 100f * 44f
-                    setRenderEffect(
-                        RenderEffect.createBlurEffect(
-                            radius, radius, Shader.TileMode.CLAMP,
-                        ),
-                    )
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setRenderEffect(null)
+            }
+            if (blurred) {
+                // Precomputed once per cover and blur setting: a
+                // small copy stretched over the card, instead of a
+                // RenderEffect re-blurring the full cover under
+                // every karaoke repaint for a still picture.
+                setImageBitmap(blurredArtwork(style.blurPercent))
+                alpha = opacity
             }
         }
         root.background = GradientDrawable(
@@ -3020,11 +2413,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         for (button in listOf(
             previousButton, playPauseButton, nextButton,
-            closeButton, settingsButton, settingsBackButton,
+            closeButton, settingsButton,
         )) {
             button?.setColorFilter(palette.onBackground)
         }
-        settingsTitleView?.setTextColor(palette.onBackground)
         resizeHandle?.apply {
             dotColor = ColorUtils.setAlphaComponent(palette.onBackground, 150)
             activeDotColor = palette.onBackground
@@ -5102,8 +4494,6 @@ internal class FloatingLyricsEngine(appContext: Context) {
         private const val LYRIC_SCROLL_IDLE_MS = 2_500L
         private const val POPUP_POLL_MS = 250L
         private const val IDLE_POLL_MS = 600L
-        private const val SETTINGS_BODY_TAG = "floating-settings-body"
-        private const val MOTION_DROPDOWN_TAG = "floating-motion-dropdown"
         private const val WRAP = WindowManager.LayoutParams.WRAP_CONTENT
         private const val SpannedFlag = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
     }

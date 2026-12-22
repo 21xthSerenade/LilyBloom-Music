@@ -66,7 +66,23 @@ internal data class MediaWidgetSnapshot(
     val positionAtElapsedMs: Long = 0L,
     /** The track's length, or 0 while the player doesn't know it yet. */
     val durationMs: Long = 0L,
+    /**
+     * The rest of the song the ambient player asks lyrics with, the
+     * same fields the player, island and floating popup hand the
+     * shared lookup: album for the recording match, the file itself
+     * for embedded words, and the catalogue length so the lookup can
+     * start at the track change instead of waiting for the player to
+     * report a duration. Widgets draw none of it.
+     */
+    val albumName: String? = null,
+    val localUri: String? = null,
+    val catalogueDurationMs: Long = 0L,
+    /** Repeat as the session reports it; ambient draws and cycles it. */
+    val repeatMode: Int = 0,
 ) {
+    /** The length a lyrics lookup is matched under: player first, catalogue until then. */
+    val lyricsDurationMs: Long get() = maxOf(durationMs, catalogueDurationMs)
+
     /** Whether there is a track to draw at all. */
     val hasTrack: Boolean get() = mediaId != null
 
@@ -170,6 +186,10 @@ internal data class MediaWidgetSnapshot(
                 .putLong(KEY_POSITION, snapshot.positionMs)
                 .putLong(KEY_POSITION_AT, snapshot.positionAtElapsedMs)
                 .putLong(KEY_DURATION, snapshot.durationMs)
+                .putString(KEY_ALBUM, snapshot.albumName)
+                .putString(KEY_LOCAL_URI, snapshot.localUri)
+                .putLong(KEY_CATALOGUE_DURATION, snapshot.catalogueDurationMs)
+                .putInt(KEY_REPEAT_MODE, snapshot.repeatMode)
                 .apply()
         }
 
@@ -193,6 +213,10 @@ internal data class MediaWidgetSnapshot(
                     positionMs = prefs.getLong(KEY_POSITION, 0L),
                     positionAtElapsedMs = prefs.getLong(KEY_POSITION_AT, 0L),
                     durationMs = prefs.getLong(KEY_DURATION, 0L),
+                    albumName = prefs.getString(KEY_ALBUM, null),
+                    localUri = prefs.getString(KEY_LOCAL_URI, null),
+                    catalogueDurationMs = prefs.getLong(KEY_CATALOGUE_DURATION, 0L),
+                    repeatMode = prefs.getInt(KEY_REPEAT_MODE, 0),
                 )
             }
             return EMPTY
@@ -333,6 +357,10 @@ internal data class MediaWidgetSnapshot(
         private const val KEY_POSITION = "position"
         private const val KEY_POSITION_AT = "position_at"
         private const val KEY_DURATION = "duration"
+        private const val KEY_ALBUM = "album"
+        private const val KEY_LOCAL_URI = "local_uri"
+        private const val KEY_CATALOGUE_DURATION = "catalogue_duration"
+        private const val KEY_REPEAT_MODE = "repeat_mode"
         private const val KEY_OPTIMISTIC_MEDIA = "optimistic_media"
         private const val KEY_OPTIMISTIC_PLAYING = "optimistic_playing"
         private const val KEY_OPTIMISTIC_AT = "optimistic_at"

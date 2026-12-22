@@ -360,7 +360,7 @@ fun Modifier.menuBackdropFrost(backdrop: Backdrop, shape: Shape, fill: Color): M
 )
 
 private val MENU_BLUR = 24.dp
-private const val MENU_BACKDROP_SCALE = 0.25f
+private const val MENU_BACKDROP_SCALE = 0.16f
 
 /** The longest a menu waits for its frost's still before growing without it. */
 private const val STILL_WAIT_MS = 150L

@@ -16,7 +16,7 @@ import dev.chrisbanes.haze.hazeEffect
  * Haze 1.x otherwise processes every effect at full resolution, even when a
  * large blur makes those extra source pixels invisible.
  *
- * A third rather than [HazeInputScale.Auto]. Auto only steps the resolution down
+ * A fifth rather than [HazeInputScale.Auto]. Auto only steps the resolution down
  * once the blur radius is large enough for it to be confident, which left the
  * mini player and the nav bar sampling at full resolution on every frame of
  * every scroll. A third is what the liquid glass surfaces already sample at, and
@@ -30,7 +30,7 @@ fun Modifier.optimizedHazeEffect(
     style: HazeStyle = HazeStyle.Unspecified,
     block: (HazeEffectScope.() -> Unit)? = null,
 ): Modifier = hazeEffect(state, style) {
-    inputScale = HazeInputScale.Fixed(0.33f)
+    inputScale = HazeInputScale.Fixed(0.22f)
     block?.invoke(this)
 }
 

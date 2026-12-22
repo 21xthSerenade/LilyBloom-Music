@@ -27,7 +27,7 @@ enum class FloatingBackground {
 
 /**
  * Everything about how the floating lyrics look and behave, in one value
- * the in-popup settings and the Settings sub-page both edit and the
+ * the Settings sub-page edits and the
  * overlay engine reads live. Positions are fractions of the usable
  * screen (0 at the left or top edge, 1 at the right or bottom), so a
  * place chosen in portrait still means the same corner after a rotation
