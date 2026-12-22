@@ -4632,12 +4632,16 @@ fun NowPlayingScreen(
                                     .weight(1f)
                                     // The lyric style disc overlays the gap
                                     // above repeat, at this row's right
-                                    // end: the credits keep 64dp clear of
+                                    // end: the credits keep 72dp clear of
                                     // it, so a long title or artist line
                                     // marquees before it can run under
                                     // the disc. No height is reserved, so
                                     // the title block stays anchored.
-                                    .padding(end = 64.dp)
+                                    // Settled a touch lower, level with
+                                    // the style disc; the offset fades
+                                    // out as the header collapses.
+                                    .offset { IntOffset(0, (4.dp * (1f - p())).roundToPx()) }
+                                    .padding(end = 72.dp)
                                     // Scaling the already measured type is a draw-only
                                     // operation. Animating fontSize forced both marquee
                                     // texts through shaping and measurement every frame.
@@ -5030,6 +5034,7 @@ fun NowPlayingScreen(
                         onNext = onNext,
                         onToggleShuffle = onToggleShuffle,
                         onCycleRepeat = onCycleRepeat,
+                        showLyricStyleButton = !lyricsOpen,
                         animationsActive = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || queueControlsOpen) &&

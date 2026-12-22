@@ -52,6 +52,7 @@ import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -1197,9 +1198,15 @@ class AmbientActivity : Activity() {
         // line alone and redraws only when the line changes. The
         // small line's own revealed count rides in the key too, so
         // its proportional sweep redraws on the same ticks.
-        val revealed = if (sweep) sung.revealedChars(positionMs) else -1f
+        val sweepAtMs = lyricSweepPositionMs(
+            positionMs, sung.timeMs,
+            sung.words.lastOrNull()?.endMs ?: sung.endMs,
+            sung.words.lastOrNull()?.startMs ?: sung.timeMs,
+            lines.getOrNull(current + 1)?.value?.timeMs,
+        )
+        val revealed = if (sweep) sung.revealedChars(sweepAtMs) else -1f
         val subRevealed = if (sweep && sub != null) {
-            sub.revealedChars(positionMs)
+            sub.revealedChars(sweepAtMs)
         } else {
             -1f
         }

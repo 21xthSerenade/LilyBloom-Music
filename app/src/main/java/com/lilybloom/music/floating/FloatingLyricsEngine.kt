@@ -65,6 +65,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
@@ -1180,6 +1181,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // fixed row heights are budgeted for both in
         // activeRowHeightDp and lyricRowHeightDp.
         lyricView = lyricText(palette, 24f, muted = false).apply {
+            // Long lines shrink to fit two whole lines instead of
+            // ending in an ellipsis: the words are the point.
+            setAutoSizeTextTypeUniformWithConfiguration(
+                15, 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP,
+            )
             setLineSpacing(0f, 1.18f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1391,6 +1397,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
      */
     private fun contextLyricText(palette: FloatingPalette): TextView =
         lyricText(palette, 18f, muted = true, maxLines = 1).apply {
+            setAutoSizeTextTypeUniformWithConfiguration(
+                12, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP,
+            )
             // Exactly the row height the line count divides by, so
             // the block of lines can never overflow the lyric area
             // and shove the sung line out of its resting row.
@@ -3876,12 +3885,11 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /**
      * Height of one context row, scaled by the system font size:
-     * 31dp for the 18sp words, a pitch of about one and three
-     * quarter times the type size, roomy without drifting apart. The
+     * 36dp for the 18sp words, a pitch of twice the type size, roomy without drifting apart. The
      * glyphs centre in the row, so the pitch is the row height
      * itself and the line count divides by exactly this.
      */
-    private fun lyricRowHeightDp(): Float = 31f * lyricFontScale()
+    private fun lyricRowHeightDp(): Float = 36f * lyricFontScale()
 
     /**
      * The sung line's fixed row: two lines of 24sp at the 1.18
@@ -4106,13 +4114,20 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         scheduleMotionWordOnset(askKey, sungEffective, motionStyle, sungAtMs)
         val motionSweep = sweep || motionStyle != LyricMotionStyle.KaraokeSweep
+        val nextStartMs = lines.getOrNull(current + 1)?.value?.timeMs
+        val sweepAtMs = lyricSweepPositionMs(
+            sungAtMs, sungEffective.timeMs,
+            sungEffective.words.lastOrNull()?.endMs ?: sungEffective.endMs,
+            sungEffective.words.lastOrNull()?.startMs ?: sungEffective.timeMs,
+            nextStartMs,
+        )
         val revealed = if (motionSweep) {
-            sungEffective.revealedChars(sungAtMs)
+            sungEffective.revealedChars(sweepAtMs)
         } else {
             -1f
         }
         val subRevealed = if (sweep && sub != null) {
-            sub.revealedChars(sungAtMs)
+            sub.revealedChars(sweepAtMs)
         } else {
             -1f
         }

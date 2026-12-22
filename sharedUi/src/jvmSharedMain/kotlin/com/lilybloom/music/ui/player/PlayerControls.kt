@@ -832,6 +832,7 @@ internal fun TransportDock(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     animationsActive: Boolean = true,
+    showLyricStyleButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val ink = Color.White
@@ -950,10 +951,10 @@ internal fun TransportDock(
     // gap above the row instead of reserving a strip in the deck:
     // reserving 42dp there grew the deck, shrank the artwork box
     // above it and pulled the title and artist up with it.
-    LyricMotionStyleButton(
+    if (showLyricStyleButton) LyricMotionStyleButton(
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .offset(y = (-42).dp)
+            .offset(y = (-46).dp)
             .padding(end = 16.dp),
         discSize = 40.dp,
         iconSize = 23.dp,

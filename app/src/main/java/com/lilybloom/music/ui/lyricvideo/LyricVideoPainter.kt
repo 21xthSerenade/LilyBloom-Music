@@ -29,6 +29,7 @@ import com.lilybloom.music.data.lyrics.LyricMotionSample
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
 import com.lilybloom.music.data.lyrics.lyricMotionWordColor
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.rustTokenColor
 import com.lilybloom.music.data.lyrics.rustTokens
 import com.lilybloom.music.data.lyrics.sampleLyricMotion
@@ -684,6 +685,32 @@ internal class LyricVideoPainter(
                     segment.text, start, maxOf(end, start + 1L),
                 )
             }
+            // Later openers type in the breath before their line,
+            // faster the tighter the tempo, instead of standing
+            // whole the frame the line lands. The window ends flush
+            // on the first word and never reaches back into the
+            // previous line's singing.
+            val scaffoldChars = scaffoldRows.flatMap { it.segments }.sumOf {
+                it.text.length + if (it.spaceBefore) 1 else 0
+            }
+            val previousEnd = timed.getOrNull(lineIndex - 1)
+                ?.lastOrNull()?.endMs ?: lineStart
+            val scaffoldWindowStart = maxOf(
+                previousEnd, lineStart - 650L,
+            ).coerceAtMost(lineStart - 120L)
+            var scaffoldTyped = 0
+            fun scaffoldWord(segment: CodeSegment): TimedWord {
+                if (!timedLine) return TimedWord(segment.text, 0L, 0L)
+                val chars = segment.text.length +
+                    if (segment.spaceBefore) 1 else 0
+                val span = (lineStart - scaffoldWindowStart).coerceAtLeast(1L)
+                val start = scaffoldWindowStart +
+                    span * scaffoldTyped / scaffoldChars.coerceAtLeast(1)
+                scaffoldTyped += chars
+                val end = scaffoldWindowStart +
+                    span * scaffoldTyped / scaffoldChars.coerceAtLeast(1)
+                return TimedWord(segment.text, start, maxOf(end, start + 1L))
+            }
             scaffoldRows.forEach { row ->
                 addRow(
                     row.indent,
@@ -693,11 +720,7 @@ internal class LyricVideoPainter(
                             if (lineIndex == 0) {
                                 openingWord(segment)
                             } else {
-                                TimedWord(
-                                    segment.text,
-                                    if (timedLine) lineStart else 0L,
-                                    if (timedLine) lineStart + 1L else 0L,
-                                )
+                                scaffoldWord(segment)
                             },
                             lyricWordIndex = -1,
                         )
@@ -1004,6 +1027,23 @@ internal class LyricVideoPainter(
         val canvas = Canvas(bitmap)
         val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs)
         val still = positionMs == null
+        // The dynamic layer reads the sweep clock: the active line's
+        // tail compresses so its last word finishes before the next
+        // line takes over. Chrome, timer and progress keep the real
+        // position; only the sung words accelerate.
+        val sweepPositionMs = if (positionMs == null) null else {
+            val words = timed.getOrElse(active) { emptyList() }
+            val lyricWords = words.filter { it.startMs > 0L || it.endMs > 0L }
+            lyricSweepPositionMs(
+                positionMs,
+                lyricWords.firstOrNull()?.startMs ?: 0L,
+                lyricWords.lastOrNull()?.endMs ?: 0L,
+                lyricWords.lastOrNull()?.startMs ?: 0L,
+                lines.getOrNull(active + 1)?.let {
+                    it.startMs ?: it.timing?.timeMs
+                },
+            )
+        }
         if (options.style == LyricVideoStyle.CODE_EDITOR) {
             // The editor's ground — the picked background under its
             // translucent wash — is cached whole, the neighbours on
@@ -1015,7 +1055,7 @@ internal class LyricVideoPainter(
             // lag and the picked background never showing.
             canvas.drawBitmap(codeGroundLayer, 0f, 0f, bitmapPaint)
             drawStaging(canvas, active, positionMs, Layer.NEIGHBOURS)
-            drawStaging(canvas, active, positionMs, Layer.DYNAMIC)
+            drawStaging(canvas, active, sweepPositionMs, Layer.DYNAMIC)
             return bitmap
         }
         if (chromeLayer == null || chromeStill != still) {
@@ -1039,8 +1079,22 @@ internal class LyricVideoPainter(
             staticStill = still
         }
         canvas.drawBitmap(staticLayer!!, 0f, 0f, bitmapPaint)
-        drawStaging(canvas, active, positionMs, Layer.DYNAMIC)
+        drawStaging(canvas, active, sweepPositionMs, Layer.DYNAMIC)
         return bitmap
+    }
+
+    /**
+     * Only the Code header and watermark, transparent elsewhere, at
+     * this painter's full frame size. The lite playing preview skips
+     * its own chrome (its 0.8 frame upscales small type burik) and
+     * the studio lays this sharp chrome over it instead.
+     */
+    fun renderCodeChrome(positionMs: Float?, into: Bitmap): Bitmap {
+        into.eraseColor(android.graphics.Color.TRANSPARENT)
+        val canvas = Canvas(into)
+        drawCodeHeaderPill(canvas, positionMs)
+        drawFooter(canvas)
+        return into
     }
 
     private fun drawStaging(
@@ -1482,8 +1536,10 @@ internal class LyricVideoPainter(
                 }
                 // Upright, always, over wherever the staged screen
                 // reaches: the glass header pill and the watermark.
-                drawCodeHeaderPill(canvas, positionMs)
-                drawFooter(canvas)
+                if (!previewLite) {
+                    drawCodeHeaderPill(canvas, positionMs)
+                    drawFooter(canvas)
+                }
             }
         }
     }
@@ -1712,11 +1768,11 @@ internal class LyricVideoPainter(
         } else {
             0.62f
         }
-        val panX = minOf(0f, width * caretHold - caretX * scale) + driftX
+        var panX = minOf(0f, width * caretHold - caretX * scale) + driftX
         // The sung line drifts gently up the frame as it is typed,
         // the file scrolling under the camera, with the diagonal's
         // vertical half breathing against the horizontal.
-        val panY = when (camera) {
+        var panY = when (camera) {
             LyricCodeCamera.HORIZONTAL -> -progress * codeSize * 0.55f
             LyricCodeCamera.ZOOM_CARET -> -eased * codeSize * 0.45f
             LyricCodeCamera.CINEMATIC -> -eased * codeSize * 0.40f +
@@ -1729,8 +1785,32 @@ internal class LyricVideoPainter(
                         progress * flexDriftFreq * 0.8f + flexPhase,
                     ) * codeSize * flexDriftAmp * 0.7f
         }
+        // The zoom out to the next line eases across this line's
+        // last quarter instead of cutting: scale and pan settle
+        // toward the next line's opening shot, so the boundary is
+        // a pull-back the eye rides, not a snap.
+        var shotScale = scale
+        if (progress > 0.72f && active + 1 < lines.size) {
+            val t = ((progress - 0.72f) / 0.28f).coerceIn(0f, 1f)
+            val blend = t * t * (3f - 2f * t)
+            val nextStartScale = when (camera) {
+                LyricCodeCamera.FLEXIBLE -> {
+                    val nextWords = timed.getOrElse(active + 1) { emptyList() }
+                    val nextStart = nextWords.firstOrNull()?.startMs ?: 0L
+                    var h = (active + 2) * 0x9E3779B1.toInt() xor
+                        (nextStart.toInt() * 31) xor (2 * 0x85EBCA6B.toInt())
+                    h = h xor (h ushr 13); h *= 0xC2B2AE35.toInt()
+                    h = h xor (h ushr 16)
+                    1.02f + (h and 0xFFFF) / 65535f * 0.38f
+                }
+                else -> 1f
+            }
+            shotScale = scale + (nextStartScale - scale) * blend
+            panX += (0f - panX) * blend
+            panY += (0f - panY) * blend
+        }
         codeCameraMatrix.reset()
-        codeCameraMatrix.postScale(scale, scale, 0f, activeCentreY)
+        codeCameraMatrix.postScale(shotScale, shotScale, 0f, activeCentreY)
         codeCameraMatrix.postTranslate(panX, panY)
         return codeCameraMatrix
     }
@@ -2822,6 +2902,16 @@ internal class LyricVideoPainter(
         } else {
             timed.getOrElse(lineIndex) { emptyList() }
         }
+        // Code motion in another staging draws monospace at 0.82 of
+        // the measured size; the row offsets must shrink with it or
+        // every word gap stands double.
+        val rowScale = if (options.motionStyle == LyricMotionStyle.CodeEditor &&
+            codeAtoms == null
+        ) {
+            0.82f
+        } else {
+            1f
+        }
         // Code motion in another staging sets the words in monospace a
         // shade smaller, inside rows measured for the picked face, so a
         // line that fit its card still fits it as code. The code staging
@@ -2951,7 +3041,7 @@ internal class LyricVideoPainter(
         var caretX = Float.NaN
         var caretY = 0f
         rows.forEachIndexed { rowIndex, row ->
-            val startX = leftX ?: (centreX - row.width / 2f)
+            val startX = leftX ?: (centreX - row.width * rowScale / 2f)
             row.words.forEachIndexed { position, wordIndex ->
                 val word = words[wordIndex]
                 val atom = codeAtoms?.getOrNull(wordIndex)
@@ -3003,8 +3093,8 @@ internal class LyricVideoPainter(
                 // typewriter reveal it made every character read as
                 // arriving late, brightening across its whole word.
                 if (codeAtoms != null && motion.isReveal) alpha = 1f
-                val x = startX + row.offsets[position]
-                val wordWidth = row.widths[position]
+                val x = startX + row.offsets[position] * rowScale
+                val wordWidth = row.widths[position] * rowScale
                 var y = baseline - rise * size * 0.05f * strength
                 if (!scaffold && options.effect == LyricVideoEffect.WAVE && lineSung) {
                     y += sin(positionMs!! / 170f + wordIndex * 0.85f) *
@@ -3129,9 +3219,11 @@ internal class LyricVideoPainter(
                 // over a whole line at export size is the one motion
                 // cost that is not a handful of multiplies.
                 wordPaint.maskFilter = when {
-                    previewLite && sample.blurEm > 0.001f -> null
                     sample.blurEm > 0.001f -> blurFilterFor(
-                        (drawSize * sample.blurEm).coerceIn(1f, drawSize * 0.12f),
+                        (drawSize * sample.blurEm).coerceIn(
+                            1f,
+                            drawSize * if (previewLite) 0.07f else 0.12f,
+                        ),
                     )
                     codeBlurRadius > 0.001f -> blurFilterFor(
                         codeBlurRadius.coerceIn(1f, drawSize * 0.16f),

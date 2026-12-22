@@ -841,10 +841,45 @@ internal fun shareVideoIntent(context: Context, video: File): Intent? = runCatch
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }.getOrNull()
 
+
+/**
+ * The exported MP4 with its movie, track and media header creation
+ * and modification times restamped to [nowMs]. The muxer stamps the
+ * file with a fixed old date, and the gallery believes the file over
+ * the MediaStore row, filing a fresh export under that old month no
+ * matter what DATE_TAKEN says. Patching the boxes is what actually
+ * moves it to today. Times are seconds since 1904 in the file.
+ */
+internal fun mp4Restamped(bytes: ByteArray, nowMs: Long): ByteArray {
+    val out = bytes.copyOf()
+    val macSeconds = nowMs / 1000 + 2_082_844_800L
+    fun put32(at: Int, value: Long) {
+        for (i in 0..3) out[at + i] = (value shr (24 - 8 * i)).toByte()
+    }
+    fun put64(at: Int, value: Long) {
+        for (i in 0..7) out[at + i] = (value shr (56 - 8 * i)).toByte()
+    }
+    var i = 0
+    while (i + 8 < out.size) {
+        val type = String(out, i, 4, Charsets.US_ASCII)
+        if (type == "mvhd" || type == "tkhd" || type == "mdhd") {
+            when (out[i + 4].toInt()) {
+                0 -> { put32(i + 8, macSeconds); put32(i + 12, macSeconds) }
+                1 -> { put64(i + 8, macSeconds); put64(i + 16, macSeconds) }
+            }
+            i += 8
+        } else {
+            i++
+        }
+    }
+    return out
+}
+
 /** Copies [video] into the device's Movies/LilyBloom Music, where a gallery will find it. */
 internal suspend fun saveVideoToGallery(context: Context, video: File, label: String): Boolean =
     withContext(Dispatchers.IO) {
-        val name = "lilybloom-lyrics-${label.replace(' ', '-').lowercase(Locale.ROOT)}.mp4"
+        val stampMs = System.currentTimeMillis()
+        val name = "lilybloom-lyrics-${label.replace(' ', '-').lowercase(Locale.ROOT)}-$stampMs.mp4"
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = context.contentResolver
@@ -853,7 +888,7 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                 // Stamped now, explicitly: left to itself the gallery
                 // dated the export from the MP4's own metadata and
                 // filed a fresh clip under an old month.
-                val nowMs = System.currentTimeMillis()
+                val nowMs = stampMs
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, name)
                     put(MediaStore.Video.Media.MIME_TYPE, VIDEO_MIME)
@@ -867,7 +902,8 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                     ?: error("no row")
                 try {
                     val written = resolver.openOutputStream(uri)?.use { sink ->
-                        video.inputStream().use { it.copyTo(sink) }
+                        sink.write(mp4Restamped(video.readBytes(), nowMs))
+                        video.length()
                     } ?: error("no stream")
                     check(written == video.length()) { "short write" }
                     val published = resolver.update(
@@ -892,7 +928,10 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                 @Suppress("DEPRECATION")
                 val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "LilyBloom Music")
                 dir.mkdirs()
-                video.copyTo(File(dir, name), overwrite = true).setLastModified(System.currentTimeMillis())
+                File(dir, name).apply {
+                    writeBytes(mp4Restamped(video.readBytes(), stampMs))
+                    setLastModified(stampMs)
+                }
             }
             true
         }.getOrDefault(false)

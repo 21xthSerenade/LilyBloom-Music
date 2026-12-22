@@ -5,6 +5,7 @@ import com.lilybloom.music.data.lyrics.LyricSyllable
 import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.data.lyrics.adjustedLyricsPositionMs
 import com.lilybloom.music.data.lyrics.lyricLinePositionMs
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.ui.lyricvideo.activeLineIndex
 import com.lilybloom.music.ui.lyricvideo.shiftedLyricsShareLines
@@ -109,6 +110,19 @@ class LyricsOffsetSignTest {
         val roomy = shiftedLyricsShareLines(passage(), offsetMs = 0)
         assertEquals(0, activeLineIndex(roomy, 8_399L))
         assertEquals(1, activeLineIndex(roomy, 8_400L))
+    }
+
+    @Test fun sweepTailFinishesBeforeTakeover() {
+        // Line 4.0-6.0s, last word from 5.6s, next line at 6.2s
+        // activating at 5.8s on the word clock: the sweep runs true
+        // until the tail, then lands whole at the takeover instead
+        // of lighting two letters of the last word and jumping.
+        assertEquals(5_000L, lyricSweepPositionMs(5_000L, 4_000L, 6_000L, 5_600L, 6_200L))
+        assertEquals(6_000L, lyricSweepPositionMs(5_800L, 4_000L, 6_000L, 5_600L, 6_200L))
+        val midTail = lyricSweepPositionMs(5_650L, 4_000L, 6_000L, 5_600L, 6_200L)
+        assertEquals(true, midTail > 5_650L)
+        // Roomy lines keep the song's own clock untouched.
+        assertEquals(5_900L, lyricSweepPositionMs(5_900L, 4_000L, 6_000L, 5_600L, 9_000L))
     }
 
     @Test fun zeroOffsetStillCarriesTheWordLead() {

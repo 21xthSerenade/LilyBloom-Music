@@ -145,6 +145,7 @@ import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
 import com.lilybloom.music.data.lyrics.lyricMotionWordColor
@@ -803,6 +804,7 @@ internal fun ExpandedLyricsPreview(
                         SweptLyricLine(
                             line = currentLine,
                             clock = clock,
+                            nextLineStartMs = lines.getOrNull(next)?.timeMs,
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 26.sp,
                                 lineHeight = 32.sp,
@@ -1025,6 +1027,7 @@ internal fun SweptLyricLine(
      */
     motionStyleOverride: LyricMotionStyle? = null,
     motionEnabled: Boolean = true,
+    nextLineStartMs: Long? = null,
 ) {
     val chosenMotion by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -1134,6 +1137,18 @@ internal fun SweptLyricLine(
             else -> effectiveLine.animatesUntilMs + 1
         }
     }
+    // The sweep's own clock: the tail compresses so the last word
+    // finishes before the next line takes over, instead of lighting
+    // two letters and jumping on fast songs.
+    val sweepAt: () -> Long = {
+        lyricSweepPositionMs(
+            drawnAt(),
+            effectiveLine.timeMs,
+            effectiveLine.words.lastOrNull()?.endMs ?: effectiveLine.endMs,
+            effectiveLine.words.lastOrNull()?.startMs ?: effectiveLine.timeMs,
+            nextLineStartMs,
+        )
+    }
 
     // Carried by every copy: identical insets keep them laying out identically,
     // and the inset is what gives the blurred copy's layer somewhere to put the
@@ -1176,7 +1191,7 @@ internal fun SweptLyricLine(
                             layout = measured,
                             line = effectiveLine,
                             style = motionStyle,
-                            positionMs = drawnAt(),
+                            positionMs = sweepAt(),
                             inset = glowRoom.toPx(),
                         )
                     }
@@ -1192,7 +1207,7 @@ internal fun SweptLyricLine(
                         riseWith(
                             layout = measured,
                             line = line,
-                            positionMs = drawnAt(),
+                            positionMs = sweepAt(),
                             inset = glowRoom.toPx(),
                             peak = WORD_RISE.toPx(),
                             growth = growth,
@@ -1204,7 +1219,7 @@ internal fun SweptLyricLine(
     }
 
     val sweep = Modifier.drawWithContent {
-        val position = drawnAt()
+        val position = sweepAt()
         when {
             // Sung and done with: all of it is lit. Checked first so the lines
             // above and below the playing one — which are in this same state
@@ -1239,7 +1254,7 @@ internal fun SweptLyricLine(
     // blur style it is the blurred copy the sharp sweep lights over.
     val dimModifier = when {
         motionStyle.isReveal -> riseAgainst(room).drawWithContent {
-            val position = drawnAt()
+            val position = sweepAt()
             when {
                 position >= effectiveLine.endMs -> drawContent()
                 position <= effectiveLine.timeMs -> Unit
@@ -1255,7 +1270,7 @@ internal fun SweptLyricLine(
         }
         motionStyle == LyricMotionStyle.Blur && renderEffectBlurSupported ->
             riseAgainst(
-                room.blur(5.dp, BlurredEdgeTreatment.Unbounded),
+                room.blur(2.5.dp, BlurredEdgeTreatment.Unbounded),
             )
         else -> riseAgainst(room)
     }
@@ -1290,7 +1305,7 @@ internal fun SweptLyricLine(
                     layout = measured,
                     line = effectiveLine,
                     style = motionStyle,
-                    positionMs = drawnAt(),
+                    positionMs = sweepAt(),
                     inset = glowRoom.toPx(),
                     ink = color,
                 )
@@ -1348,7 +1363,7 @@ internal fun SweptLyricLine(
                         glowGrown(
                             layout = measured,
                             line = line,
-                            positionMs = drawnAt(),
+                            positionMs = sweepAt(),
                             inset = glowRoom.toPx(),
                             peak = WORD_RISE.toPx(),
                             growth = growth,
@@ -3129,6 +3144,8 @@ internal fun LyricsPanel(
                     PanelVoice(
                         line = line,
                         clock = clock,
+                        nextLineStartMs = lines.drop(index + 1)
+                            .firstOrNull { !it.isGap }?.timeMs,
                         style = voiceStyle(style, line.text, alignEnd, duet),
                         isActive = isActive,
                         sung = sung,
@@ -3147,6 +3164,8 @@ internal fun LyricsPanel(
                         PanelVoice(
                             line = subLine,
                             clock = clock,
+                            nextLineStartMs = lines.drop(index + 1)
+                                .firstOrNull { !it.isGap }?.timeMs,
                             style = voiceStyle(subStyle, subLine.text, alignEnd, laneLocked = true),
                             isActive = isActive,
                             sung = sung,
@@ -3277,6 +3296,7 @@ private fun PanelVoice(
      * movement competes with the line being read and makes the row look busy.
      */
     rise: Boolean = true,
+    nextLineStartMs: Long? = null,
     modifier: Modifier = Modifier,
 ) {
     // Vazirmatn for Persian/Arabic-script lines; Latin lines keep the player's font.
@@ -3316,6 +3336,7 @@ private fun PanelVoice(
             translationProgress = translationProgress,
             color = Color.White,
             motionEnabled = rise,
+            nextLineStartMs = nextLineStartMs,
         )
     } else if (line.isWordSynced || (motionLead && synced)) {
         // Browsing: keep the sweep so sung lines stay fully lit and unsung
@@ -3341,6 +3362,7 @@ private fun PanelVoice(
             translationProgress = translationProgress,
             color = Color.White,
             motionEnabled = rise,
+            nextLineStartMs = nextLineStartMs,
         )
     } else {
         // No word timings, so there is no sweep to light the words as they are
@@ -3771,6 +3793,8 @@ private fun CurrentLyricLine(
                 SweptLyricLine(
                     line = swept,
                     clock = clock,
+                    nextLineStartMs = lines.drop(itemIndex + 1)
+                        .firstOrNull { !it.isGap }?.timeMs,
                     style = voiceStyle(
                         stripStyle,
                         if (supportsLyricStripMarquee) lineText else text,

@@ -1576,6 +1576,12 @@ private fun LyricVideoPreview(
         }
     }
     val sharpImage = remember(sharpBitmap) { sharpBitmap?.asImageBitmap() }
+    val chromeBitmap = remember(sharpPainter) {
+        sharpPainter?.let {
+            Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888)
+        }
+    }
+    val chromeImage = remember(chromeBitmap) { chromeBitmap?.asImageBitmap() }
     val onTogglePlay = remember(audio, timeline) {
         {
             if (playingState.value) {
@@ -1642,6 +1648,24 @@ private fun LyricVideoPreview(
                 // canvas and the watermark mark goes burik.
                 filterQuality = FilterQuality.Medium,
             )
+            // Playing Code: the lite frame carries no header or
+            // watermark; the sharp painter's chrome lays over it at
+            // full frame size, so small type stays tajam in motion.
+            if (lite && sharpPainter != null && chromeBitmap != null &&
+                chromeImage != null
+            ) {
+                sharpPainter.renderCodeChrome(
+                    timeline.trackMsAtFloat((shownMs * 1000f).roundToLong()),
+                    chromeBitmap,
+                )
+                drawImage(
+                    image = chromeImage,
+                    dstSize = IntSize(
+                        size.width.roundToInt(), size.height.roundToInt(),
+                    ),
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
         }
         PreviewTransport(
             positionState = positionState,

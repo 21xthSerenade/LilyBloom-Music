@@ -64,6 +64,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
@@ -3485,7 +3486,14 @@ internal class DynamicIslandEngine(
         val at = lyricWordPositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
         val text = line.text
         val sungChars: Float = if (line.words.isNotEmpty()) {
-            line.revealedChars(at)
+            line.revealedChars(
+                lyricSweepPositionMs(
+                    at, line.timeMs,
+                    line.words.lastOrNull()?.endMs ?: line.endMs,
+                    line.words.lastOrNull()?.startMs ?: line.timeMs,
+                    nextLine?.timeMs,
+                ),
+            )
         } else {
             val start = line.timeMs
             val statedEnd = line.sungUntilMs ?: nextLine?.timeMs ?: (start + 4_000L)
