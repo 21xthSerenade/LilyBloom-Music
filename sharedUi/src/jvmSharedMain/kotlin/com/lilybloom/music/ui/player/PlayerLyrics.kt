@@ -1269,8 +1269,13 @@ internal fun SweptLyricLine(
             }
         }
         motionStyle == LyricMotionStyle.Blur && renderEffectBlurSupported ->
-            riseAgainst(
-                room.blur(2.5.dp, BlurredEdgeTreatment.Unbounded),
+            // No motion slice on the blurred copy: Blur words do not
+            // travel, and the slice's rectangular clip cut the halo
+            // flat at the line's edges, the square block. Radius
+            // scales with the type, as the sample's blurEm states.
+            room.blur(
+                (style.fontSize.value * 0.10f).dp,
+                BlurredEdgeTreatment.Unbounded,
             )
         else -> riseAgainst(room)
     }

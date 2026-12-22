@@ -300,7 +300,12 @@ fun sampleLyricMotion(
                 // word: most of the blur clears at the onset and the
                 // rest inside the attack, so the word is readable
                 // while it is sung instead of only once it is over.
-                val sharp = onsetAttack(stagedAgeMs, span, 70f)
+                // Gradual across the preroll, sharp at the onset:
+                // the shared onset attack is floored at full, which
+                // made Blur binary, blurred then suddenly sharp.
+                val t = ((ageMs + MOTION_PREROLL_MS) / MOTION_PREROLL_MS)
+                    .coerceIn(0f, 1f)
+                val sharp = 1f - (1f - t) * (1f - t)
                 LyricMotionSample(
                     blurEm = 0.10f * s * (1f - sharp),
                     alpha = 0.72f + 0.28f * sharp,

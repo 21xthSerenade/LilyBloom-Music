@@ -1181,6 +1181,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // fixed row heights are budgeted for both in
         // activeRowHeightDp and lyricRowHeightDp.
         lyricView = lyricText(palette, 24f, muted = false).apply {
+            setPadding(dp(8f), 0, dp(8f), 0)
             // Long lines shrink to fit two whole lines instead of
             // ending in an ellipsis: the words are the point.
             setAutoSizeTextTypeUniformWithConfiguration(
