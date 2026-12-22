@@ -1531,6 +1531,7 @@ private fun LilyBloomApp(
         detailListState,
         localFolderStates,
         pageStates,
+        pageKeysSeen,
         detailScrolled,
         homeLabel,
         playLabel,
@@ -5315,7 +5316,7 @@ private data class ShellState(
     val explorePull: PullToRefreshState,
     val libraryPull: PullToRefreshState,
     val mixesPull: PullToRefreshState,
-    val refreshing: Boolean,
+    val refreshing: Set<MainViewModel.Feed>,
     val currentFeed: MainViewModel.Feed?,
     val currentPull: PullToRefreshState?,
     val scrolled: Boolean,
@@ -5326,6 +5327,7 @@ private data class ShellState(
     val detailListState: LazyListState,
     val localFolderStates: MutableMap<String, LocalFolderState>,
     val pageStates: androidx.compose.runtime.saveable.SaveableStateHolder,
+    val pageKeysSeen: MutableSet<String>,
     val detailScrolled: Boolean,
     val homeLabel: String,
     val playLabel: String,
@@ -5342,6 +5344,7 @@ private data class ShellState(
     val scope: CoroutineScope,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun rememberShellState(
     viewModel: MainViewModel,
@@ -5531,6 +5534,7 @@ private fun rememberShellState(
         detailListState = detailListState,
         localFolderStates = localFolderStates,
         pageStates = pageStates,
+        pageKeysSeen = pageKeysSeen,
         detailScrolled = detailScrolled,
         homeLabel = homeLabel,
         playLabel = playLabel,
