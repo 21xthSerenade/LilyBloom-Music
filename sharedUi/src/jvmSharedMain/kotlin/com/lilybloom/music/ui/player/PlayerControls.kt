@@ -793,7 +793,7 @@ private fun Modifier.playerGlassSurface(): Modifier =
         liquidGlassSurface(
             shape = RoundedCornerShape(percent = 50),
             fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            glassAlpha = 0.80f,
+            glassAlpha = 0.40f,
         )
     }
 
@@ -1551,11 +1551,6 @@ internal fun PlayerActionPill(
             // player's dark backdrop.
             .shadow(elevation = 14.dp, shape = pillShape, clip = false)
             .playerGlassSurface()
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = pillShape,
-            )
             .padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         content(if (light) Color.Black else Color.White)
