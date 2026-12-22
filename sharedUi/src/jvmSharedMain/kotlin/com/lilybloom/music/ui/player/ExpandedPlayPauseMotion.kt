@@ -29,9 +29,7 @@ import androidx.compose.ui.unit.Dp
 import com.lilybloom.music.ui.rememberIsForeground
 import kotlin.math.abs
 
-/** Fits to consecutive frames of 60fps.design's Apple Music Play Pause Interaction, not published
- * Apple constants. The visible handoff shrinks and blurs the two silhouettes; it does not expose a
- * triangle split into two sharp polygons. */
+/** Fits to consecutive frames of 60fps.design's Apple Music Play Pause Interaction. */
 private object ExpandedPlayPauseSpec {
     const val Damping = 0.68f
     const val Stiffness = 170f
@@ -66,8 +64,6 @@ internal class ExpandedPlayPauseMotion(
         visibilityThreshold = ExpandedPlayPauseSpec.Threshold)
     internal var previousPlaying = playing.value
     internal var wasVisible = visible.value
-    // Animatable resets its velocity when a keyed effect is cancelled. Retain
-    // the last frame's velocity so rapid reversals continue instead of restarting.
     internal var carriedVelocity = 0f
     internal var taps by mutableIntStateOf(0)
 
@@ -109,8 +105,6 @@ internal fun rememberExpandedPlayPauseMotion(
                 motion.carriedVelocity = velocity
             }
         } else {
-            // Initial/reopened/hidden/loading/reduced-motion states never replay
-            // missed transitions. shownPhase also guards the pre-effect frame.
             motion.phase.snapTo(motion.target())
         }
         motion.carriedVelocity = 0f
@@ -118,9 +112,7 @@ internal fun rememberExpandedPlayPauseMotion(
     return motion
 }
 
-/** Original painters at every frame, including exact endpoints. Coordinated scale/blur/opacity
- * conceals replacement at reduced size, never two crisp full-size icons. One spring phase makes a
- * reversal continuous in both layers. */
+/** Original painters at every frame, including exact endpoints. */
 @Composable
 internal fun ExpandedPlayPauseGlyph(
     motion: ExpandedPlayPauseMotion,
@@ -158,8 +150,6 @@ internal fun ExpandedPlayPauseGlyph(
                         val weight = if (pause) p else 1f - p
                         alpha = expandedSymbolAlpha(weight)
                         val radius = size.width * expandedSymbolBlur(weight)
-                        // Blur the scaled silhouette, not the whole player or
-                        // its backdrop. Decal prevents edge-colour smearing.
                         renderEffect = if (alpha > 0f && radius > 0f) {
                             BlurEffect(radius, radius, TileMode.Decal)
                         } else null
@@ -192,6 +182,6 @@ internal fun Modifier.expandedPlayPausePressCircle(
     glyphSize = glyphSize,
     diameter = diameter,
     minimumHoldMs = ExpandedPlayPauseSpec.CircleHoldMs,
-    hasMotion = { false }, // External playback changes do not manufacture touch feedback.
+    hasMotion = { false },
     settled = { abs(motion.phase.value - motion.target()) <= ExpandedPlayPauseSpec.CircleRemaining },
 )

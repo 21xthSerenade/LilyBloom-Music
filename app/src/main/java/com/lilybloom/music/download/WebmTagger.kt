@@ -2,8 +2,7 @@ package com.lilybloom.music.download
 
 import com.lilybloom.music.data.lyrics.WORD_LYRICS_FIELD
 
-/** Appends Matroska `Tags` and `Attachments` elements — title, artist, album, lyrics, cover — to an
- * already-downloaded WebM file, in place. */
+/** Appends Matroska `Tags` and `Attachments` elements. */
 object WebmTagger {
 
     private val EBML_HEADER_ID = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
@@ -54,9 +53,6 @@ object WebmTagger {
             return out
         }
 
-        // A declared size only matches this shape when it accounts for every
-        // byte already in the file — anything else (trailing padding, more
-        // top-level elements after Segment) isn't a layout worth guessing at.
         val declaredEnd = segmentContentStart + segmentSize.value
         if (declaredEnd != bytes.size.toLong()) return bytes
 
@@ -85,16 +81,9 @@ object WebmTagger {
         if (title.isNotBlank()) simple += simpleTag("TITLE", title)
         if (artist.isNotBlank()) simple += simpleTag("ARTIST", artist)
         if (!album.isNullOrBlank()) simple += simpleTag("ALBUM", album)
-        // `LYRICS` is Matroska's own name for the field, and `TagString` is a
-        // UTF-8 element with an explicit length — so the LRC's newlines need no
-        // escaping and there is no ceiling worth worrying about here.
         if (!lyrics.isNullOrBlank()) simple += simpleTag("LYRICS", lyrics)
-        // Beside `LYRICS`, never instead of it: a SimpleTag with a name a
-        // player doesn't know is skipped, so the portable field is untouched.
         if (!wordLyrics.isNullOrBlank()) simple += simpleTag(WORD_LYRICS_FIELD, wordLyrics)
         if (simple.isNotEmpty()) {
-            // An empty Targets applies the tag to the whole file — there is no
-            // track/chapter to single out in a lone-audio-stream download.
             val targets = elem(ID_TARGETS, ByteArray(0))
             val tagPayload = simple.fold(targets) { acc, s -> acc + s }
             out += elem(ID_TAGS, elem(ID_TAG, tagPayload))
@@ -104,8 +93,6 @@ object WebmTagger {
             val fileName = elem(ID_FILENAME, "cover.jpg".toByteArray(Charsets.UTF_8))
             val description = elem(ID_FILEDESCRIPTION, "Cover (front)".toByteArray(Charsets.UTF_8))
             val fileMime = elem(ID_FILEMIMETYPE, coverMime.toByteArray(Charsets.US_ASCII))
-            // A fixed id is fine: one attachment, and nothing here needs to
-            // reference it back from a Tag.
             val fileUid = elem(ID_FILEUID, byteArrayOf(0, 0, 0, 0, 0, 0, 0, 1))
             val fileData = elem(ID_FILEDATA, cover)
             val attachedFile = elem(ID_ATTACHEDFILE, fileName + description + fileMime + fileUid + fileData)
@@ -126,8 +113,7 @@ object WebmTagger {
 
     private class Size(val value: Long, val width: Int, val isUnknown: Boolean)
 
-    /** An EBML variable-length integer: the position of the highest set bit in the first byte gives
-     * the width (1-8 bytes), and the remaining bits across all of them are the value. */
+    /** An EBML variable-length integer: the position of the highest set bit in the first byte. */
     private fun readSize(bytes: ByteArray, offset: Int): Size? {
         if (offset >= bytes.size) return null
         val first = bytes[offset].toInt() and 0xFF

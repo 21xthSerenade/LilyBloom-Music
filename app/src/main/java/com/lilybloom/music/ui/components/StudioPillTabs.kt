@@ -64,9 +64,7 @@ data class StudioPillTab<T>(
     val icon: ImageVector,
 )
 
-/** The editor studios' bottom bar, in the Home pill's own shape: a floating capsule with a white
- * selection pill that springs between tabs, stretching a little along its travel, tappable and
- * draggable sideways across the tabs. */
+/** The editor studios' bottom bar, in the Home pill's own shape. */
 @Composable
 fun <T> StudioPillTabs(
     tabs: List<StudioPillTab<T>>,
@@ -82,10 +80,6 @@ fun <T> StudioPillTabs(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentTabs by rememberUpdatedState(tabs)
 
-    // The same liquid bubble as the Home bar: pressing lifts the white
-    // pill under the finger, dragging carries it across the studio tabs
-    // with the nearest lit, release settles on that tab. NaN while no
-    // finger is down; a plain tap still lands through the tab's click.
     var dragTargetPx by remember { mutableFloatStateOf(Float.NaN) }
     var bubblePressed by remember { mutableStateOf(false) }
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
@@ -104,9 +98,6 @@ fun <T> StudioPillTabs(
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
     val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
 
-    // Travel on an Animatable fed by snapshotFlow: per-move drag targets
-    // retarget the spring without recomposing the bar, and the offset is
-    // read only inside the pill's graphicsLayer.
     val pillOffset = remember { Animatable(0f) }
     var pillPlaced by remember { mutableStateOf(false) }
     LaunchedEffect(tabStepPx, selectedIndex) {
@@ -115,9 +106,6 @@ fun <T> StudioPillTabs(
             pillOffset.snapTo(selectedIndex * tabStepPx)
             pillPlaced = true
         }
-        // Each new target cancels the run before it: collecting the
-        // animation inline would queue targets behind a spring that is
-        // already travelling somewhere the finger has left.
         var travel: kotlinx.coroutines.Job? = null
         snapshotFlow { dragTargetPx }.collect { target ->
             val destination = if (target.isNaN()) selectedIndex * tabStepPx else target

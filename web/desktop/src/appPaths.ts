@@ -2,7 +2,7 @@ import { app } from 'electron';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Dev builds (launched with --dev) get their own folder, so they never clobber a release install's data. */
+/** Dev builds (launched with --dev) get their own folder. */
 export const DEV = process.argv.includes('--dev');
 
 /** The app's own folder in the user's Music directory. */
@@ -13,7 +13,7 @@ export function appRoot(): string {
 /** The subfolders created inside it on first run. */
 export const APP_SUBFOLDERS = ['cache', 'config', 'thumbnails', 'downloads', 'lyrics'] as const;
 
-/** Creates the app folder and its subfolders. Returns the root path. */
+/** Creates the app folder and its subfolders. */
 export function ensureAppFolders(): string {
   const root = appRoot();
   mkdirSync(root, { recursive: true });

@@ -34,10 +34,6 @@ class CredentialBackupPolicyTest {
 
     @Test
     fun `settings stay in backup now that their credentials live in AuthStore`() {
-        // AppSettings moves every credential into the encrypted AuthStore
-        // (moveSecretsOutOfSettings), so the settings file itself is safe to
-        // back up — excluding it would cost every user their settings on a
-        // device transfer.
         listOf("backup_rules.xml", "data_extraction_rules.xml").forEach { file ->
             assertFalse("lilybloom_settings.xml must stay in $file", rules(file).contains("lilybloom_settings.xml"))
         }

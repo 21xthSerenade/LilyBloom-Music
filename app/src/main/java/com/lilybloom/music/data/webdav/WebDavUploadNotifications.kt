@@ -7,8 +7,7 @@ import androidx.core.app.NotificationCompat
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 
-/** The shade presence for uploads, shaped like the download one: an ongoing progress row while
- * bytes are moving, replaced by the batch summary when it lands. */
+/** The shade presence for uploads, shaped like the download one. */
 object WebDavUploadNotifications {
 
     fun postProgress(
@@ -40,7 +39,6 @@ object WebDavUploadNotifications {
             .setSmallIcon(R.drawable.ic_notification_logo)
             .setContentTitle(title)
             .setContentText(text)
-            // Indeterminate until something has a length to measure against.
             .setProgress(100, percent, fraction == null)
             .setOngoing(true)
             .setSilent(true)
@@ -96,6 +94,6 @@ object WebDavUploadNotifications {
 
     private const val CHANNEL_ID = "webdav_uploads"
 
-    /** Distinct from downloads', which [DownloadService][com.lilybloom.music.download.DownloadService] owns. */
+    /** Distinct from downloads', which. */
     private const val NOTIFICATION_ID = 0x8176
 }

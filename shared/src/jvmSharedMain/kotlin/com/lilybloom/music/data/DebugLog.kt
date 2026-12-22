@@ -1,7 +1,6 @@
 package com.lilybloom.music.data
 
-/** Debug logging for code both applications run. Silent until an application installs a [sink]: the
- * phone routes it to logcat on debug builds only, the desktop to its track log. */
+/** Debug logging for code both applications run. */
 object DebugLog {
     fun interface Sink {
         fun log(level: Char, tag: String, message: String, error: Throwable?)

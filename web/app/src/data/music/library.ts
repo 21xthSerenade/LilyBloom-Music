@@ -1,5 +1,4 @@
-/** The library sections, signed in (prompt §5.3), in Apple's sidebar order (report §1: Recently
- * Added · Artists · Albums · Songs · Made for You). */
+/** The library sections, signed in (prompt §5.3). */
 export const LIBRARY_SECTIONS = {
   recent: { title: 'Recently Played', browseId: 'FEmusic_history' },
   artists: { title: 'Artists', browseId: 'FEmusic_library_corpus_track_artists' },

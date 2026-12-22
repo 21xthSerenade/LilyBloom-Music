@@ -18,7 +18,7 @@ models = sys.argv[1:-1]
 out_dir = sys.argv[-1]
 os.makedirs(out_dir, exist_ok=True)
 
-ops = collections.defaultdict(set)  # (domain, opset) -> ops
+ops = collections.defaultdict(set)
 
 
 def collect(path, label):

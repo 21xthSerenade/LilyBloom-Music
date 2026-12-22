@@ -1,8 +1,6 @@
 package com.lilybloom.music.data.lyrics
 
-/** One stamped run of text as a provider wrote it, its spacing untouched: a word, or one syllable
- * of one. [raw] keeps whatever whitespace sat around it, because that whitespace is the only thing
- * saying where one word stops. */
+/** One stamped run of text as a provider wrote it, its spacing untouched: a word. */
 internal class TimedRun(val startMs: Long, val endMs: Long, val raw: String)
 
 /** Glues [runs] into words, each one keeping its runs as [LyricSyllable]s. */
@@ -50,8 +48,8 @@ internal fun wordsFromRuns(runs: List<TimedRun>, spacingIsExplicit: Boolean = fa
 
 /** Scripts written without spaces between words. */
 private fun Char.isUnspacedScript(): Boolean =
-    this in '\u3400'..'\u9FFF' || // Han
-        this in '\u3040'..'\u30FF' || // hiragana and katakana
-        this in '\u3000'..'\u303F' || // CJK punctuation
-        this in '\uFF00'..'\uFFEF' || // full-width forms
-        this in '\u0E00'..'\u0E7F' // Thai
+    this in '\u3400'..'\u9FFF' ||
+        this in '\u3040'..'\u30FF' ||
+        this in '\u3000'..'\u303F' ||
+        this in '\uFF00'..'\uFFEF' ||
+        this in '\u0E00'..'\u0E7F'

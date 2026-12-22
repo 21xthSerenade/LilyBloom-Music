@@ -25,27 +25,19 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-/** How far below the top bar's controls the blur runs out — enough that it reaches nothing with no
- * edge the eye can find, and no further. The blur belongs to the top of the screen, not to the
- * page under it. */
+/** How far below the top bar's controls the blur runs out. */
 private val FADE_RUN = 16.dp
 
-/**
- * The blur along the very top edge, where it is at its strongest: enough that
- * whatever scrolls under the status bar reads as frosted rather than legible.
- */
+/** The blur along the very top edge, where it is at its strongest. */
 private val BLUR_MAX = 24.dp
 
-/**
- * Where down the strip it starts handing over to the page beneath, as a
- * fraction of its height. By here the blur is under half strength.
- */
+/** Where down the strip it starts handing over to the page beneath. */
 private const val FOOT_FADE_START = 0.6f
 
 /** Enough stops that the eased fade does not band across a near-flat colour. */
 private const val FOOT_FADE_STOPS = 8
 
-/** The strip's opacity: whole down to [FOOT_FADE_START], then eased out to none at its foot. */
+/** The strip's opacity: whole down to [FOOT_FADE_START]. */
 private val FootFade = Brush.verticalGradient(
     colorStops = Array(FOOT_FADE_STOPS + 1) { i ->
         val t = i / FOOT_FADE_STOPS.toFloat()
@@ -54,9 +46,7 @@ private val FootFade = Brush.verticalGradient(
     },
 )
 
-/** Apple's scroll edge at the top of the screen: whatever scrolls up under the status bar and the
- * floating controls is blurred, hardest along the top edge and easing out to none just below the
- * controls. */
+/** Apple's scroll edge at the top of the screen. */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 fun TopFadeBlur(
@@ -64,16 +54,11 @@ fun TopFadeBlur(
     pageColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    // Weak tier samples less; the progressive blur hides the upscale either way.
     val samplingScale = if (rememberWeakGlassTier()) WEAK_HAZE_INPUT_SCALE else HAZE_INPUT_SCALE
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(topBarHeight() + FADE_RUN)
-            // The strip is a low-resolution copy of the page, softer than the
-            // page itself even where the blur has run out, so ending it outright
-            // left a line across whatever text it ended on. Its last stretch
-            // fades out instead, handing over to the page underneath.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
@@ -94,8 +79,7 @@ fun TopFadeBlur(
     )
 }
 
-/** The uniform glass used by ordinary top bars. Unlike [TopFadeBlur], this occupies only the
- * status-bar inset and the 52dp bar itself. */
+/** The uniform glass used by ordinary top bars. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TopBarBlur(
@@ -104,7 +88,6 @@ fun TopBarBlur(
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val samplingScale = if (rememberWeakGlassTier()) WEAK_HAZE_INPUT_SCALE else HAZE_INPUT_SCALE
-    // FrostedTopBar supplies the solid surface when dynamic blur is reduced.
     if (reduceDynamicBlur) return
 
     Box(

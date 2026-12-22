@@ -24,10 +24,7 @@ private class ActivityOrientation(private val activity: Activity) : ScreenOrient
         if (original == null) original = activity.requestedOrientation
         activity.requestedOrientation = orientation
         listener?.disable()
-        // With auto-rotate off the sensor would only turn it straight back:
-        // the request then holds until this is let go of.
         if (!autoRotate()) return
-        // Turned sideways, the screen stays sideways until the phone is held upright again.
         var turned = false
         listener = object : OrientationEventListener(activity) {
             override fun onOrientationChanged(degrees: Int) {
@@ -37,7 +34,6 @@ private class ActivityOrientation(private val activity: Activity) : ScreenOrient
                     if (degrees in 60..120 || degrees in 240..300) turned = true
                     turned && upright
                 } else {
-                    // Held the way it was turned: the sensor has it from here.
                     upright
                 }
                 if (release) {

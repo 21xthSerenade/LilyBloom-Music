@@ -18,8 +18,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** The whole of what this app knows about you, as one JSON file you own. Two errands, and they are
- * the same errand: moving to a new phone, and being able to see what is being kept. */
+/** The whole of what this app knows about you, as one JSON file you own. */
 object Backup {
 
     private val json = Json {
@@ -37,9 +36,7 @@ object Backup {
             Instant.now().atZone(ZoneId.systemDefault()),
         )}.json"
 
-    /** Writes a backup to [target], a document the user picked. Through the content resolver rather
-     * than a [java.io.File] because the destination is wherever they chose — Drive, a USB stick, a
-     * folder this app has no path to and no permission for. */
+    /** Writes a backup to [target], a document the user picked. */
     suspend fun exportTo(context: Context, target: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             context.contentResolver.openOutputStream(target, "wt")
@@ -48,8 +45,7 @@ object Backup {
         }
     }
 
-    /** Writes a backup into [out], returning how many months of listening it held. [out] is left
-     * open: the caller owns it. */
+    /** Writes a backup into [out], returning how many months of listening it held. */
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun writeTo(out: OutputStream, pretty: Boolean): Int = withContext(Dispatchers.IO) {
         val buckets = ListeningStats.exportAll()
@@ -66,9 +62,7 @@ object Backup {
         buckets.size
     }
 
-    /** Reads [source] and replaces this device's settings and listening with it. Validated before
-     * anything is written: a file that isn't one of ours, or is from a schema this build can't
-     * read, is refused whole. */
+    /** Reads [source] and replaces this device's settings and listening with it. */
     suspend fun importFrom(context: Context, source: Uri): Result<Summary> = withContext(Dispatchers.IO) {
         runCatching {
             context.contentResolver.openInputStream(source)
@@ -77,9 +71,7 @@ object Backup {
         }
     }
 
-    /** Reads a backup from [input] and applies it, under the same all-or-nothing rule as
-     * [importFrom]: everything is parsed and checked before anything on this device is touched.
-     * [input] is left open: the caller owns it. */
+    /** Reads a backup from [input] and applies it. */
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun readFrom(input: InputStream): Summary = withContext(Dispatchers.IO) {
         val file = runCatching { json.decodeFromStream(BackupFile.serializer(), input) }
@@ -91,8 +83,6 @@ object Backup {
 
         ListeningStats.importAll(file.listening)
         AppSettings.importPrefs(file.settings.mapValues { it.value.decoded() })
-        // Shares AppSettings' preference file, so it has already been
-        // overwritten by the line above — it just doesn't know yet.
         SearchHistory.reload()
         Summary(
             months = file.listening.size,
@@ -112,9 +102,7 @@ object Backup {
 
     private const val APP_TAG = "lilybloom"
 
-    /** Bump when the shape below stops being readable by an older build. A file from a *newer*
-     * schema is refused rather than partially read; one from an older schema is read as-is, since
-     * every field has a default. */
+    /** Bump when the shape below stops being readable by an older build. */
     private const val SCHEMA_VERSION = 1
 
     @Serializable
@@ -146,9 +134,7 @@ object Backup {
         }
 
         companion object {
-            /** Numbers go out as strings on purpose. JSON has one number type and every parser
-             * picks its own Kotlin type back off it, which is exactly the ambiguity this whole
-             * class exists to remove. */
+            /** Numbers go out as strings on purpose. */
             fun of(value: Any?): PrefValue? = when (value) {
                 is Boolean -> PrefValue(BOOLEAN, value.toString())
                 is Int -> PrefValue(INT, value.toString())

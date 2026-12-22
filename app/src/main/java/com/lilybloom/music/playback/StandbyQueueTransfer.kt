@@ -13,9 +13,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 
-/** Prepares the standby player for a transition. The retired standby often still holds the same
- * canonical queue as the active player. When every item matches, seeking the existing timeline
- * avoids a full queue copy and Media3 timeline rebuild. */
+/** Prepares the standby player for a transition. */
 internal object StandbyQueueTransfer {
 
     /** True when [into] already contains exactly the same ordered queue as [out]. */
@@ -29,18 +27,12 @@ internal object StandbyQueueTransfer {
             if (a.mediaId != b.mediaId) return false
             if (a.queueEntryId != b.queueEntryId) return false
             if (a.queueTier != b.queueTier) return false
-            // Same ids is not the same item: the active queue replaces rows in place (a
-            // direct-YouTube switch, a stream fallback, a version change) keeping mediaId and
-            // entry id.
             if (a != b) return false
         }
         return true
     }
 
-    /**
-     * Positions [into] at [nextIndex]/[cueMs]. Returns true when the existing
-     * standby timeline was reused; false when a full transfer was required.
-     */
+    /** Positions [into] at [nextIndex]/[cueMs]. */
     fun prepare(out: ExoPlayer, into: ExoPlayer, nextIndex: Int, cueMs: Long): Boolean {
         if (nextIndex !in 0 until out.mediaItemCount) return false
         if (canReuse(out, into)) {

@@ -46,12 +46,9 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
 
-/** Minimal Innertube (youtubei) client. WEB_REMIX against music.youtube.com for
- * browse/search/library. It returns the full YT Music shelf layout and honours the signed-in
- * session. Stream URLs are not fetched here; see [InnerTubeXResolver]. */
+/** Minimal Innertube (youtubei) client. */
 object Innertube {
-    /** The app's own language when the platform lets the listener pick one separately from the
-     * system's — the phone's per-app locale. Null means follow the JVM default. */
+    /** The app's own language when the platform lets the listener pick one separately from the. */
     @Volatile
     var appLanguage: () -> String? = { null }
 
@@ -68,7 +65,7 @@ object Innertube {
     val currentRegion: String
         get() = com.lilybloom.music.data.LocaleTags.ytGl(currentLocaleTag)
 
-    /** [currentRegion] for search, where null lets YouTube place us — see [LocaleTags.ytSearchGl]. */
+    /** [currentRegion] for search, where null lets YouTube place us. */
     private val searchRegion: String?
         get() = com.lilybloom.music.data.LocaleTags.ytSearchGl(currentLocaleTag)
 
@@ -79,21 +76,15 @@ object Innertube {
     private const val MUSIC_ORIGIN = "https://music.youtube.com"
     private const val YOUTUBE_ORIGIN = "https://www.youtube.com"
 
-    /** Fallback WEB_REMIX version, used until [SessionScope] reads the live one out of the
-     * music.youtube.com shell. Only a starting point: the real version moves every few days, and
-     * the one that matters is the one [webRemixVersion] reports. */
+    /** Fallback WEB_REMIX version, used until [SessionScope] reads the live one out of the. */
     private const val WEB_REMIX_VERSION = "1.20250101.01.00"
     private const val WEB_REMIX_CLIENT_ID = "67"
 
-    /**
-     * The plain youtube.com client, for [webNext] only. Kept in step with the
-     * WEB entry in [PlayerClient]; `next` is lenient about an old version.
-     */
+    /** The plain youtube.com client, for [webNext] only. */
     private const val WEB_CLIENT_VERSION = "2.20260708.00.00"
     private const val WEB_CLIENT_ID = "1"
 
-    /** The Android Music client, which is the only one YouTube serves its timed lyrics to — see
-     * [browseMobile]. Everything else in the app keeps asking as the web client. */
+    /** The Android Music client, which is the only one YouTube serves its timed lyrics to. */
     private const val ANDROID_MUSIC_CLIENT_ID = "21"
     private const val ANDROID_MUSIC_VERSION = "7.21.50"
 
@@ -103,27 +94,19 @@ object Innertube {
     var cookie: String? = null
         set(value) {
             if (field != value) {
-                // Both belong to the session that just left. A scope kept across
-                // a sign-in would credit the new account's plays to the old one,
-                // and a visitor id minted under the old session is not bound to
-                // the new one — see [SessionScope] and [visitorData].
                 scope = null
                 visitorData = null
                 visitorDataIsSessionBound = false
-                // The chosen channel belonged to the account that just left.
-                // A `dataSyncId` from one login sent under another's cookie is
-                // answered with 401 on every request, so it goes with it.
                 channelOverride = null
             }
             field = value
         }
 
-    /** Google's per-session visitor id. Far more load-bearing than "an id for stats". */
+    /** Google's per-session visitor id. */
     @Volatile
     private var visitorData: String? = null
 
-    /** Whether [visitorData] came from the signed-in shell rather than being minted anonymously. A
-     * session-bound id outranks an anonymous one and must not be replaced by it. */
+    /** Whether [visitorData] came from the signed-in shell rather than being minted. */
     @Volatile
     private var visitorDataIsSessionBound = false
 
@@ -142,8 +125,7 @@ object Innertube {
         return visitorData
     }
 
-    /** The service worker bootstrap the web player loads before anything else, which is where a
-     * fresh visitor id comes from without needing a page. */
+    /** The service worker bootstrap the web player loads before anything else. */
     private suspend fun fetchVisitorData(): String? {
         val body = client.get("https://www.youtube.com/sw.js_data") {
             header("User-Agent", WEB_USER_AGENT)
@@ -161,10 +143,7 @@ object Innertube {
     /** Protobuf-in-base64; always this shape, and nothing else in there is. */
     private val VISITOR_DATA = Regex("""Cg[A-Za-z0-9_%-]{40,}""")
 
-    // ---- Which account is this, exactly -------------------------------------
-
-    /** Who the session cookie actually acts as, and which client version it acts with — read out of
-     * the signed-in music.youtube.com shell. */
+    /** Who the session cookie actually acts as, and which client version it acts with. */
     private class SessionScope(
         val dataSyncId: String?,
         val pageId: String?,
@@ -185,21 +164,15 @@ object Innertube {
         val authUser: String? = null,
     )
 
-    /** The channel to act as, when the listener has said which. [fetchSessionScope] can only report
-     * the one music.youtube.com serves by default, and for an account whose music lives on a brand
-     * channel that is the wrong one — the library. */
+    /** The channel to act as, when the listener has said which. */
     @Volatile
     private var channelOverride: ChannelSelection? = null
 
-    /** Who requests are made as: the signed-in [cookie], plus the channel when one was chosen. Null
-     * exactly when [cookie] is. */
+    /** Who requests are made as: the signed-in [cookie], plus the channel when one was chosen. */
     val identity: String?
         get() = cookie?.let { c -> channelOverride?.let { "$c|${it.pageId}|${it.dataSyncId}" } ?: c }
 
-    /**
-     * Act as this channel from now on; both null goes back to the shell's
-     * default. Takes effect on the next request — nothing is cached from it.
-     */
+    /** Act as this channel from now on; both null goes back to the shell's default. */
     fun selectChannel(pageId: String?, dataSyncId: String?, authUser: String? = null) {
         channelOverride = if (pageId == null && dataSyncId == null) {
             null
@@ -213,8 +186,7 @@ object Innertube {
         )
     }
 
-    /** Takes the session scope from a page the listener was actually looking at, rather than
-     * working it out later from a fetch of our own. */
+    /** Takes the session scope from a page the listener was actually looking at. */
     fun adoptSessionScope(
         pageId: String?,
         dataSyncId: String?,
@@ -235,8 +207,6 @@ object Innertube {
             authUser = authUser?.takeIf { it.isNotBlank() } ?: "0",
             clientVersion = version,
         )
-        // The page's own visitor id, bound to this session — strictly better
-        // than the anonymous one [fetchVisitorData] mints. See [visitorData].
         visitorData?.takeIf { it.isNotBlank() }?.let {
             this.visitorData = it
             visitorDataIsSessionBound = true
@@ -248,8 +218,7 @@ object Innertube {
     private fun pageIdFor(session: SessionScope?): String? =
         (channelOverride ?: return session?.pageId).pageId
 
-    /** The account to send as `onBehalfOfUser`, chosen one first. No falling back to the shell's
-     * value once a channel has been chosen: the shell's id names the default identity. */
+    /** The account to send as `onBehalfOfUser`, chosen one first. */
     private fun dataSyncIdFor(session: SessionScope?): String? =
         (channelOverride ?: return session?.dataSyncId).dataSyncId
 
@@ -261,8 +230,7 @@ object Innertube {
     private val webRemixVersion: String
         get() = scope?.clientVersion ?: WEB_REMIX_VERSION
 
-    /** Reads the session scope, once per cookie, before anything that depends on being the right
-     * account. */
+    /** Reads the session scope, once per cookie, before anything that depends on being the. */
     suspend fun ensureSessionScope() {
         val session = cookie ?: return
         if (scope != null) return
@@ -272,10 +240,6 @@ object Innertube {
                 .onFailure { Log.w(TAG, "could not read the session scope: ${it.message}") }
                 .getOrNull()
                 ?.let { fresh ->
-                    // A login/profile switch can happen while the shell is in
-                    // flight. Never install the old cookie's answer under the
-                    // new one: that is a guaranteed 401 and, worse, can credit
-                    // a play to the profile that just left.
                     if (cookie != session) {
                         Log.d(TAG, "discarding a session scope from an account that is no longer active")
                         return@let
@@ -313,15 +277,10 @@ object Innertube {
             sapisidFrom(session)?.let { header("Authorization", sapisidHash(it)) }
         }.bodyAsText()
 
-        // The one value that must not be guessed. A shell that says it is
-        // signed out either has a dead cookie or was served to nobody in
-        // particular; either way its DATASYNC_ID belongs to no account, and
-        // sending it would 401 every request in the app.
         val signedIn = CONFIG_LOGGED_IN.find(html)?.groupValues?.get(1) == "true"
         val clientVersion = CONFIG_CLIENT_VERSION.find(html)?.groupValues?.get(1)
         if (!signedIn) {
             Log.w(TAG, "music.youtube.com served a signed-out shell; not scoping requests")
-            // Still worth the client version — that part is true either way.
             return clientVersion?.let { SessionScope(null, null, "0", it) }
         }
 
@@ -331,9 +290,6 @@ object Innertube {
         )
         val authUser = CONFIG_SESSION_INDEX.find(html)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
 
-        // The shell's own visitor id, which is bound to this session. Strictly better than the
-        // anonymous one [fetchVisitorData] mints: the stats pings are attributed against the
-        // visitor the player response was issued to.
         CONFIG_VISITOR_DATA.find(html)?.groupValues?.get(1)
             ?.takeIf { it.isNotBlank() }
             ?.let {
@@ -401,7 +357,6 @@ object Innertube {
         install(ContentNegotiation) { json(json) }
         // Without this the only bound is OkHttp's own read timeout, and the
         // failure it raises reads as "Socket timeout has expired […]
-        // socket_timeout=unknown" — Ktor reporting a limit it was never told.
         install(HttpTimeout) {
             requestTimeoutMillis = 30_000
             connectTimeoutMillis = 15_000
@@ -410,18 +365,13 @@ object Innertube {
         expectSuccess = true
     }
 
-    /** Runs [block], giving transport failures another go before letting them reach the caller. A
-     * connection reset on mobile data is weather, not information: the request was fine and asking
-     * again generally answers. */
+    /** Runs [block], giving transport failures another go before letting them reach the caller. */
     private suspend fun <T> withRetry(attempts: Int = 3, block: suspend () -> T): T {
         var backoff = 500L
         repeat(attempts - 1) {
             try {
                 return block()
             } catch (e: HttpRequestTimeoutException) {
-                // Not weather, and not worth repeating. A timeout is this app's own decision that
-                // the request had long enough — so trying it again cannot learn anything the first
-                // attempt didn't.
                 Log.d(TAG, "not retrying, request timed out: ${e.message}")
                 throw e
             } catch (e: IOException) {
@@ -433,13 +383,6 @@ object Innertube {
         return block()
     }
 
-    // ---- Public API ---------------------------------------------------------
-
-    /**
-     * @param language an `hl` to ask in instead of the app's own — for a caller
-     *   that needs YouTube's titles in one fixed language to read them, rather
-     *   than to show them.
-     */
     suspend fun browse(browseId: String, params: String? = null, language: String? = null): JsonObject =
         postMusic("browse", language = language) {
             put("browseId", browseId)
@@ -458,12 +401,9 @@ object Innertube {
             params?.let { put("params", it) }
         }
 
-    /** The next page of a paged browse response — playlists and library feeds come back roughly 100
-     * rows at a time. */
+    /** The next page of a paged browse response — playlists and library feeds come back. */
     suspend fun browseContinuation(token: String): JsonObject = postMusic(
         endpoint = "browse",
-        // The web client passes the token in the body and the older query-string
-        // form is still honoured; both are sent so either is enough.
         query = mapOf("ctoken" to token, "continuation" to token, "type" to "next"),
     ) {
         put("continuation", token)
@@ -472,8 +412,7 @@ object Innertube {
     /** Signed-in profile: display name, email/handle and avatar. */
     suspend fun accountMenu(): JsonObject = postMusic("account/account_menu") {}
 
-    /** Every channel this session can act as, as Innertube's account switcher lists them: the
-     * account's own channel first, then its brand channels. */
+    /** Every channel this session can act as, as Innertube's account switcher lists them. */
     suspend fun accountsList(): JsonObject = postMusic("account/accounts_list") {}
 
     /** The same list from youtube.com's own switcher, as a second route. */
@@ -500,18 +439,14 @@ object Innertube {
         return json.parseToJsonElement(body).jsonObject
     }
 
-    /**
-     * The watch queue that YouTube Music would play after [videoId] — the
-     * "RDAMVM" radio mix. Used to keep AutoPlay going past the last track.
-     */
+    /** The watch queue that YouTube Music would play after [videoId] — the "RDAMVM" radio mix. */
     suspend fun next(videoId: String): JsonObject = postMusic("next") {
         put("videoId", videoId)
         put("playlistId", "RDAMVM$videoId")
         put("isAudioOnly", true)
     }
 
-    /** youtube.com's own `next` answer for [videoId], asked as the plain WEB client rather than
-     * YouTube Music. */
+    /** youtube.com's own `next` answer for [videoId]. */
     suspend fun webNext(videoId: String): JsonObject = withRetry(attempts = 2) {
         client.post("$YOUTUBE_ORIGIN/youtubei/v1/next") {
             contentType(ContentType.Application.Json)
@@ -538,9 +473,7 @@ object Innertube {
         }.body<JsonObject>()
     }
 
-    /** A watch queue started from a playlist rather than a track: a mix such as My Supermix, a
-     * playlist radio (`RDAMPL…`), or an artist's Mix / Shuffle button, which also carry their own
-     * seed [videoId] and [params]. */
+    /** A watch queue started from a playlist rather than a track: a mix such as My Supermix. */
     suspend fun nextPlaylist(playlistId: String, videoId: String? = null, params: String? = null): JsonObject =
         postMusic("next") {
             videoId?.let { put("videoId", it) }
@@ -551,7 +484,6 @@ object Innertube {
 
     /** Timed caption transcript used as a last-resort lyrics source. */
     suspend fun transcript(videoId: String): JsonObject = postMusic("get_transcript") {
-        // get_transcript expects a tiny protobuf: field 1, length, video id.
         val bytes = byteArrayOf(10, videoId.toByteArray().size.toByte()) + videoId.toByteArray()
         put("params", Base64.getEncoder().encodeToString(bytes))
     }
@@ -578,16 +510,13 @@ object Innertube {
         put("continuation", token)
     }
 
-    /** The typeahead list YouTube Music's own search box shows for a half-typed query — query
-     * strings, not results. */
+    /** The typeahead list YouTube Music's own search box shows for a half-typed query. */
     suspend fun searchSuggestions(input: String): JsonObject =
         postMusic("music/get_search_suggestions", region = searchRegion) {
             put("input", input)
         }
 
-    /** Live media results for the typeahead phase — same shape as [search] but deliberately
-     * unauthenticated so YouTube Music does not log each debounced keystroke to the account's
-     * server-side search history. */
+    /** Live media results for the typeahead phase. */
     suspend fun searchTypeahead(query: String): JsonObject =
         postMusicAnonymous("search", region = searchRegion) {
             put("query", query)
@@ -603,9 +532,7 @@ object Innertube {
         val atrAfterSeconds: Long,
     )
 
-    /** Player response fetched *with* the session cookie, purely to read back `playbackTracking` —
-     * [player] deliberately skips auth so its device clients are answered at all, so it never sees
-     * this block. Null for guests: there's no account history to update. */
+    /** Player response fetched *with* the session cookie. */
     suspend fun playbackTracking(videoId: String, signatureTimestamp: Int?): PlaybackTracking? {
         if (cookie == null) return null
         ensureSessionScope()
@@ -613,8 +540,6 @@ object Innertube {
             put("videoId", videoId)
             put("contentCheckOk", true)
             put("racyCheckOk", true)
-            // Real clients always describe where playback is happening; the
-            // response's tracking block is scoped to it.
             putJsonObject("playbackContext") {
                 putJsonObject("contentPlaybackContext") {
                     put("html5Preference", "HTML5_PREF_WANTS")
@@ -652,8 +577,7 @@ object Innertube {
     private fun JsonObject.trackingUrl(key: String): String? =
         this[key]?.jsonObject?.get("baseUrl")?.jsonPrimitive?.content
 
-    /** The "playback started" ping real YouTube Music clients send once a track becomes audible.
-     * This is what creates the history entry the home feed feeds off. */
+    /** The "playback started" ping real YouTube Music clients send once a track becomes. */
     suspend fun pingPlayback(baseUrl: String, cpn: String) = pingStats(baseUrl, cpn) {}
 
     /** The follow-up ping reporting how much of the track was actually heard. */
@@ -661,20 +585,13 @@ object Innertube {
         pingStats(baseUrl, cpn) {
             parameter("st", "0")
             parameter("et", seconds.toString())
-            // Where the playhead is, as distinct from how much was watched.
-            // The web client sends both and they are not redundant: `et` bounds
-            // a segment, `cmt` is a position.
             parameter("cmt", seconds.toString())
             parameter("state", if (final) "paused" else "playing")
             if (final) parameter("final", "1")
         }
 
-    /** The `atr` ping, fired a few seconds into a play. Not analytics garnish. It is the third leg
-     * of the sequence a real client performs — playback, atr, watchtime — and the one that
-     * distinguishes a play that started from a play that happened. */
+    /** The `atr` ping, fired a few seconds into a play. */
     suspend fun pingAtr(baseUrl: String, cpn: String): Int {
-        // Playback can outlive the Activity that restored the session. Ensure
-        // the selected profile's headers exist before this first history ping.
         if (cookie != null) ensureSessionScope()
         val session = scope
         return client.get(baseUrl) {
@@ -696,8 +613,6 @@ object Innertube {
             parameter("c", "WEB_REMIX")
             parameter("cver", webRemixVersion)
             parameter("cpn", cpn)
-            // What the web client says about itself. Cheap, and the pings are
-            // weighted by how much they look like a real session.
             parameter("cplayer", "UNIPLAYER")
             parameter("cbr", "Chrome")
             parameter("cbrver", "141.0.0.0")
@@ -710,9 +625,7 @@ object Innertube {
         }.status.value
     }
 
-    /** The three headers the tracking block asks for by name — `USER_AUTH`, `VISITOR_ID` and
-     * `PLUS_PAGE_ID`. Google lists them per ping URL in the player response; sending fewer is what
-     * makes a ping land somewhere other than the listener's own history. */
+    /** The three headers the tracking block asks for by name. */
     private fun HttpRequestBuilder.statsHeaders(session: SessionScope?) {
         header("X-Origin", MUSIC_ORIGIN)
         header("Origin", MUSIC_ORIGIN)
@@ -727,10 +640,6 @@ object Innertube {
         }
     }
 
-    // ---- Writes ------------------------------------------------------------- Everything below
-    // changes something on the account, so all of it needs the session cookie [postMusic] already
-    // signs with.
-
     /** A write attempted without a session; the caller has a sign-in prompt to show. */
     class NotSignedInException : IllegalStateException("Sign in to YouTube Music to do that")
 
@@ -738,9 +647,7 @@ object Innertube {
         if (cookie == null) throw NotSignedInException()
     }
 
-    /** Thumbs up / down / neither, for [videoId]. The response is inspected rather than discarded.
-     * Innertube answers a refused write with HTTP 200 and an `error` object in the body, so the
-     * status line alone will happily report a rating that never happened. */
+    /** Thumbs up / down / neither, for [videoId]. */
     suspend fun rate(videoId: String, status: LikeStatus) {
         requireSession()
         val endpoint = when (status) {
@@ -755,10 +662,6 @@ object Innertube {
             val message = error.jsonObject["message"]?.jsonPrimitive?.contentOrNull
             error("YouTube Music refused the rating: ${message ?: error}")
         }
-        // YouTube states what it did in the toast it would have shown. Worth
-        // keeping: a rating it declines to act on still answers 200, and this
-        // one line is the difference between "the call was made" and "the
-        // call did something".
         Log.d(TAG, "$endpoint $videoId -> ${findString(response, "text") ?: "no confirmation"}")
     }
 
@@ -769,7 +672,6 @@ object Innertube {
         val response = postMusic(endpoint) {
             putJsonObject("target") { put("playlistId", playlistId) }
         }
-        // As in [rate]: a refusal arrives as HTTP 200 with an error in the body.
         response["error"]?.let { error ->
             val message = error.jsonObject["message"]?.jsonPrimitive?.contentOrNull
             error("YouTube Music refused the change: ${message ?: error}")
@@ -777,9 +679,7 @@ object Innertube {
         Log.d(TAG, "$endpoint $playlistId -> ${findString(response, "text") ?: "no confirmation"}")
     }
 
-    /** Subscribes to an artist's channel, or unsubscribes from it. Not one of the `like/…`
-     * endpoints: a subscription is a YouTube-wide relationship rather than a Music one, and it is
-     * addressed by channel id — the `UC…` the artist page is served under. */
+    /** Subscribes to an artist's channel, or unsubscribes from it. */
     suspend fun setSubscribed(channelId: String, subscribed: Boolean) {
         requireSession()
         val endpoint = if (subscribed) "subscription/subscribe" else "subscription/unsubscribe"
@@ -793,9 +693,7 @@ object Innertube {
         Log.d(TAG, "$endpoint $channelId -> ${findString(response, "text") ?: "no confirmation"}")
     }
 
-    /** Adds or removes a track from the library, using a token minted by YouTube for exactly that
-     * transition — see [com.lilybloom.music.data.model.SongMenu]. There is no video-id form of
-     * this call; the token *is* the request. */
+    /** Adds or removes a track from the library, using a token minted by YouTube for exactly. */
     suspend fun sendFeedback(token: String) {
         requireSession()
         postMusic("feedback") {
@@ -803,9 +701,7 @@ object Innertube {
         }
     }
 
-    /** Creates a playlist and returns its id. [videoIds] seeds it in the same request, which is
-     * what "add to a new playlist" is: one round trip rather than a create followed by an edit
-     * that could half-succeed. */
+    /** Creates a playlist and returns its id. */
     suspend fun createPlaylist(
         title: String,
         privacy: PlaylistPrivacy,
@@ -821,9 +717,6 @@ object Innertube {
                 putJsonArray("videoIds") { videoIds.forEach { add(it) } }
             }
         }
-        // Normally a bare top-level id; occasionally only inside the command
-        // that would navigate the web client to the new page, so fall back to
-        // finding it by name rather than by a path that would rot.
         return response["playlistId"]?.jsonPrimitive?.contentOrNull
             ?: findString(response, "playlistId")
             ?: error("playlist created but no id came back")
@@ -834,16 +727,13 @@ object Innertube {
         postMusic("playlist/delete") { put("playlistId", playlistId.removePrefix("VL")) }
     }
 
-    /** One or more edits to a playlist, applied together. The endpoint answers `STATUS_SUCCEEDED`
-     * rather than an HTTP error when it refuses — a playlist the account merely saved rather than
-     * owns is the usual reason. */
+    /** One or more edits to a playlist, applied together. */
     private suspend fun editPlaylist(
         playlistId: String,
         actions: JsonArrayBuilder.() -> Unit,
     ): JsonObject {
         requireSession()
         val response = postMusic("browse/edit_playlist") {
-            // The edit endpoint takes the raw id; `VL` is the browse prefix.
             put("playlistId", playlistId.removePrefix("VL"))
             putJsonArray("actions", actions)
         }
@@ -854,8 +744,7 @@ object Innertube {
         return response
     }
 
-    /** Adds tracks to a playlist, and reports the per-entry id each one landed under — video id to
-     * set-video-id, for the tracks the response named. */
+    /** Adds tracks to a playlist, and reports the per-entry id each one landed under. */
     suspend fun addToPlaylist(playlistId: String, videoIds: List<String>): Map<String, String> {
         val response = editPlaylist(playlistId) {
             videoIds.forEach { videoId ->
@@ -880,8 +769,7 @@ object Innertube {
             .toMap()
     }
 
-    /** Removes entries from a playlist. Keyed by set-video-id as well as video id: the same track
-     * added twice is two entries, and only the pair says which of them to drop. */
+    /** Removes entries from a playlist. */
     suspend fun removeFromPlaylist(playlistId: String, entries: List<Pair<String, String>>) {
         editPlaylist(playlistId) {
             entries.forEach { (setVideoId, videoId) ->
@@ -894,9 +782,7 @@ object Innertube {
         }
     }
 
-    /** Rearranges a playlist, one [PlaylistMove] after another in the order given — see
-     * [com.lilybloom.music.data.model.playlistMoves] for building them. A move with no successor
-     * goes to the end. */
+    /** Rearranges a playlist, one [PlaylistMove] after another in the order given. */
     suspend fun movePlaylistItems(playlistId: String, moves: List<PlaylistMove>) {
         if (moves.isEmpty()) return
         editPlaylist(playlistId) {
@@ -925,8 +811,6 @@ object Innertube {
     private const val CPN_ALPHABET =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
-    // ---- Request plumbing ---------------------------------------------------
-
     private suspend fun postMusic(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
@@ -937,10 +821,6 @@ object Innertube {
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         val hl = language ?: currentLanguage
-        // This is the common authenticated request path: Home, Library,
-        // likes, playlists, account menus and all their continuations pass
-        // through it. Waiting here makes restoration process-wide rather than
-        // a special case implemented by whichever screen happened to open.
         if (cookie != null) ensureSessionScope()
         val session = scope
         val clientVersion = webRemixVersion
@@ -954,17 +834,11 @@ object Innertube {
                 header("X-Origin", MUSIC_ORIGIN)
                 header("Origin", MUSIC_ORIGIN)
                 header("Referer", "$MUSIC_ORIGIN/")
-                // Stats pings are only honoured for a session Google recognises
-                // as a real client, so identify as one here too — the visitor
-                // id is minted on the first call and reused for the session.
                 header("X-YouTube-Client-Name", WEB_REMIX_CLIENT_ID)
                 header("X-YouTube-Client-Version", clientVersion)
                 visitorData?.let { header("X-Goog-Visitor-Id", it) }
                 cookie?.let { c ->
                     header("Cookie", c)
-                    // Which account in the jar, and which brand channel of it.
-                    // Both were fixed at "the first one" before — see
-                    // [SessionScope].
                     header("X-Goog-AuthUser", authUserFor(session))
                     pageIdFor(session)?.let { header("X-Goog-PageId", it) }
                     sapisidFrom(c)?.let { header("Authorization", sapisidHash(it)) }
@@ -981,9 +855,6 @@ object Innertube {
                             }
                             putJsonObject("user") {
                                 put("lockedSafetyMode", false)
-                                // Only ever a value read back from a shell that said it was signed
-                                // in: Google answers an `onBehalfOfUser` it cannot tie to the
-                                // cookie with 401, so a guess here would take the whole app down
                                 dataSyncIdFor(session)?.let { put("onBehalfOfUser", it) }
                             }
                             putJsonObject("request") { put("useSsl", true) }
@@ -1001,8 +872,7 @@ object Innertube {
         return response
     }
 
-    /** Like [postMusic] but deliberately strips the session cookie so YouTube Music does not record
-     * the call against any account. */
+    /** Like [postMusic] but deliberately strips the session cookie so YouTube Music does not. */
     private suspend fun postMusicAnonymous(
         endpoint: String,
         /** The context's `gl`; null sends none. */
@@ -1025,7 +895,6 @@ object Innertube {
                 header("Accept-Language", acceptLanguageHeader)
                 parameter("hl", currentLanguage)
                 visitorData?.let { header("X-Goog-Visitor-Id", it) }
-                // No Cookie / Authorization headers — anonymous request.
                 setBody(
                     buildJsonObject {
                         putJsonObject("context") {
@@ -1038,7 +907,6 @@ object Innertube {
                             }
                             putJsonObject("user") {
                                 put("lockedSafetyMode", false)
-                                // No onBehalfOfUser — no account context.
                             }
                             putJsonObject("request") { put("useSsl", true) }
                         }
@@ -1057,8 +925,7 @@ object Innertube {
         else -> null
     }
 
-    /** The API-signing secret out of a cookie header. Three names for one value, and all three have
-     * to be looked for. `SAPISID` is the one everybody documents. */
+    /** The API-signing secret out of a cookie header. */
     private fun sapisidFrom(cookieHeader: String): String? {
         val jar = cookieHeader.split(';')
             .mapNotNull { entry ->

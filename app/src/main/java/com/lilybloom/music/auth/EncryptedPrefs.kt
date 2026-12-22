@@ -6,13 +6,12 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.lilybloom.music.data.DebugLog as Log
 
-/** Encrypted preferences that repair themselves when their keyset stops matching the device's
- * Keystore. */
+/** Encrypted preferences that repair themselves when their keyset stops matching the. */
 internal object EncryptedPrefs {
 
     private const val TAG = "LilyBloom Music"
 
-    /** Tink's own entry inside the prefs file; its presence is what makes a failed open a stale keyset. */
+    /** Tink's own entry inside the prefs file; its presence is what makes a failed open a. */
     private const val KEYSET_ENTRY = "__androidx_security_crypto_encrypted_prefs_key_keyset__"
 
     /** One store per file per process; every failed open was a Keystore round trip. */
@@ -22,9 +21,7 @@ internal object EncryptedPrefs {
     fun open(context: Context, name: String, plainName: String): SharedPreferences =
         opened.getOrPut(name) { resolve(context.applicationContext, name, plainName) }
 
-    /** Encrypted-only store for secrets that must never have a plaintext fallback. Returns null
-     * when the Keystore/keyset cannot initialize or read; callers must fail closed rather than
-     * write a plaintext copy. */
+    /** Encrypted-only store for secrets that must never have a plaintext fallback. */
     fun openSecure(context: Context, name: String): SharedPreferences? =
         runCatching { create(context.applicationContext, name) }.getOrNull()
 
@@ -60,7 +57,7 @@ internal object EncryptedPrefs {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
 
-    /** Moves what an earlier fallback wrote into the encrypted store, then deletes the plain file. */
+    /** Moves what an earlier fallback wrote into the encrypted store. */
     private fun moveIn(context: Context, plainName: String, encrypted: SharedPreferences, name: String) {
         val entries = context.getSharedPreferences(plainName, Context.MODE_PRIVATE).all
         if (entries.isEmpty()) return
@@ -89,14 +86,10 @@ internal object EncryptedPrefs {
         Log.d(TAG, "moved ${entries.size} entries from $plainName into $name")
     }
 
-    /**
-     * Whether [e] says the stored keyset failed verification, which no retry
-     * can change, as opposed to a Keystore that is merely unavailable.
-     */
+    /** Whether [e] says the stored keyset failed verification, which no retry can change. */
     private fun isUnverifiable(e: Throwable): Boolean = causes(e).any {
         it is javax.crypto.AEADBadTagException ||
             it.javaClass.name.endsWith("InvalidProtocolBufferException") ||
-            // android.security.KeyStoreException is API 33+; matched by name so older devices never load it.
             (it.javaClass.name == "android.security.KeyStoreException" &&
                 it.message.orEmpty().contains("VERIFICATION_FAILED", ignoreCase = true))
     }

@@ -2,8 +2,7 @@ import { create } from 'zustand';
 import { getPlayhead, pauseForSleep, setSleepGain, setStopAfterTrack, usePlayer } from '@/state/player';
 import { trackLog } from '@/playback/trackLog';
 
-/** The phone's sleep timer (SleepTimer.kt): pause after so many minutes, or at the end of the
- * playing song, optionally fading the last 30 seconds out. */
+/** The phone's sleep timer (SleepTimer.kt): pause after so many minutes. */
 
 /** SleepTimer.FADE_OUT_DURATION_MS. */
 export const SLEEP_FADE_MS = 30_000;
@@ -86,7 +85,7 @@ function tick() {
   finish();
 }
 
-/** Clears the timer; the fade lifts once the pause has landed, so the next play is at full volume. */
+/** Clears the timer; the fade lifts once the pause has landed. */
 function finish() {
   if (ticker) clearInterval(ticker);
   ticker = null;

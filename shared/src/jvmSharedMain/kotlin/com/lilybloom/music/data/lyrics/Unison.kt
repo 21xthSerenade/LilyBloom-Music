@@ -5,8 +5,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** A community-submitted lyrics database, and the only source here whose contents are contributed
- * rather than licensed. */
+/** A community-submitted lyrics database, and the only source here whose contents are. */
 object Unison {
 
     private const val BASE = "https://unison.boidu.dev/lyrics"
@@ -40,18 +39,12 @@ object Unison {
         val lines = when {
             data.format.equals(TTML, ignoreCase = true) -> TtmlLyrics.parse(text)
             data.syncType.equals(PLAIN, ignoreCase = true) -> plain(text)
-            // Word stamps first: the format field says only "lrc", and an
-            // enhanced file is still one. [EnhancedLrc] comes back empty when
-            // there are no word stamps in it, which is the signal to fall
-            // through rather than a failure.
             else -> EnhancedLrc.parse(text).takeIf { it.isNotEmpty() } ?: LrcLib.parseLrc(text)
         }
         return lines.takeIf { it.isNotEmpty() }
     }
 
-    /** Lyrics with no timing: one line each, all stamped zero, which is how every unsynced source
-     * here states the same thing — the panel reads it as words to be scrolled by hand rather than
-     * followed. */
+    /** Lyrics with no timing: one line each, all stamped zero. */
     private fun plain(text: String): List<LyricLine> = text.lineSequence()
         .map { it.trim() }
         .filter { it.isNotEmpty() }

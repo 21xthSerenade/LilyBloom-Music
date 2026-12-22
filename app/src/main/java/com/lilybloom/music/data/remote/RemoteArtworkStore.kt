@@ -12,8 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Embedded covers for remote tracks, extracted lazily and cached. Listings never touch audio
- * bytes, so a track whose art lives inside the file arrives with no thumbnail. */
+/** Embedded covers for remote tracks, extracted lazily and cached. */
 object RemoteArtworkStore {
 
     private const val MAX_DIR_BYTES = 100L * 1024 * 1024
@@ -23,10 +22,7 @@ object RemoteArtworkStore {
     private val claimed = ConcurrentHashMap.newKeySet<String>()
     private val inFlightLock = Mutex()
 
-    /**
-     * A drawable art URI for [song]: its own thumbnail when it has one, else
-     * the extracted embedded picture, else null. Never throws.
-     */
+    /** A drawable art URI for [song]: its own thumbnail when it has one. */
     suspend fun resolveArt(context: Context, song: Song): String? {
         song.thumbnailUrl?.let { return it }
         val key = song.videoId
@@ -73,7 +69,6 @@ object RemoteArtworkStore {
     private fun diskHit(context: Context, key: String): String? {
         val dir = File(context.cacheDir, "remote_art")
         if (!dir.isDirectory) return null
-        // The extension depends on the sniffed mime, so match by stem.
         val match = dir.listFiles { _, name -> name.startsWith("${cacheKey(key)}.") }
             ?.filter { it.isFile && it.length() > 0 }
             ?.maxByOrNull { it.lastModified() }

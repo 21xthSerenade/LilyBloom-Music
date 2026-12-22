@@ -8,23 +8,18 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import java.util.Locale
 
-/** What this particular phone can actually decode, asked once and remembered. One question so far,
- * and it is the one the rest of the app is otherwise free to ignore all the way to silence: Dolby
- * Atmos. */
+/** What this particular phone can actually decode, asked once and remembered. */
 object DeviceCodecs {
 
     private const val TAG = "LilyBloom Music"
 
-    /** E-AC-3 JOC, and the plain E-AC-3 core it degrades to. Either decoder is enough to say yes —
-     * see the note on fallback above. */
+    /** E-AC-3 JOC, and the plain E-AC-3 core it degrades to. */
     private val DOLBY_MIMES = listOf("audio/eac3-joc", "audio/eac3")
 
     @Volatile
     private var probed: Boolean? = null
 
-    /** Test seam, and the field override of last resort. The decision that depends on this lives in
-     * [ModuleSource.unplayable] and is tested directly; this exists so a caller can stand in for a
-     * device without a decoder. */
+    /** Test seam, and the field override of last resort. */
     @Volatile
     internal var forced: Boolean? = null
 
@@ -32,8 +27,7 @@ object DeviceCodecs {
     val playsDolbyAtmos: Boolean
         get() = forced ?: probed ?: probe().also { probed = it }
 
-    /** Whether sources should be asked for Dolby Atmos at all: this phone can decode it, the
-     * listener has it on, and no bit-perfect output is ready to take the music. */
+    /** Whether sources should be asked for Dolby Atmos at all: this phone can decode it. */
     val atmosWanted: Boolean
         get() = playsDolbyAtmos && AppSettings.dolbyAtmos.value && !BitPerfectOutput.ready.value
 
@@ -44,9 +38,7 @@ object DeviceCodecs {
         else -> "which is switched off in Settings"
     }
 
-    /** Yes on anything that cannot be established. A probe that fails outright is exotic and an
-     * unsupported device is not, but the cost of the two mistakes is not symmetric: guessing "no"
-     * on a capable flagship silently drops it from the tier it is paying for. */
+    /** Yes on anything that cannot be established. */
     private fun probe(): Boolean {
         val viaMedia3 = media3Decoders()
         if (viaMedia3 != null) {
@@ -69,8 +61,7 @@ object DeviceCodecs {
         }
     }
 
-    /** The decoders Media3 itself would offer the renderer for an Atmos stream, by name, or null if
-     * the query failed and the caller should fall back to the platform's own list. */
+    /** The decoders Media3 itself would offer the renderer for an Atmos stream, by name. */
     @UnstableApi
     private fun media3Decoders(): List<String>? = runCatching {
         DOLBY_MIMES.flatMap { MediaCodecUtil.getDecoderInfos(it, false, false) }

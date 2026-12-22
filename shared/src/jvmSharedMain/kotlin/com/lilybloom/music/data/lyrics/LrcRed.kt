@@ -8,16 +8,12 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 
-/** lrc.red — Apple Music TTML, per-syllable, filed by ISRC. Every document lives at
- * `https://lrc.red/s/{ISRC}.ttml`, so a track whose recording is already known costs one request
- * and cannot come back as the wrong edit. */
+/** lrc.red — Apple Music TTML, per-syllable, filed by ISRC. */
 object LrcRed {
 
     private const val BASE = "https://lrc.red/"
 
-    /** How far a hit's length may be from the playing track's. YouTube reports whole seconds, and
-     * lrc.red lists the 2011 remaster of "Bohemian Rhapsody" at 356.5 s against 352.0 s for the
-     * live cut. */
+    /** How far a hit's length may be from the playing track's. */
     private const val DURATION_TOLERANCE_SECONDS = 3.0
 
     /** `CC-XXX-YY-NNNNN` without the dashes — and nothing else goes into a path. */
@@ -26,10 +22,7 @@ object LrcRed {
     fun documentUrl(isrc: String): String? =
         isrc.trim().uppercase(Locale.ROOT).takeIf { ISRC.matches(it) }?.let { "${BASE}s/$it.ttml" }
 
-    /**
-     * [get] is how the document is fetched; [LyricsRepository] passes one that
-     * shares the download with [BiniLyrics], which wants the very same file.
-     */
+    /** [get] is how the document is fetched; [LyricsRepository] passes one that shares the. */
     suspend fun lyrics(
         title: String,
         artist: String,
@@ -40,9 +33,6 @@ object LrcRed {
         val known = isrc?.let(::documentUrl)
         if (known != null) document(known, get)?.let { return@withContext it }
 
-        // A known recording lrc.red doesn't have — a local file's tag naming a
-        // release it never indexed — still gets a search: the same song is
-        // often catalogued under a sibling release's code.
         val hit = search(title, artist, durationMs) ?: return@withContext null
         val found = hit.isrc?.let(::documentUrl)?.takeIf { it != known } ?: return@withContext null
         document(found, get)
@@ -126,7 +116,7 @@ object LrcRed {
     @Serializable
     data class Response(
         val hits: List<Hit>? = null,
-        /** Paging cursor. The first page is all a match is looked for in. */
+        /** Paging cursor. */
         val next: String? = null,
     )
 

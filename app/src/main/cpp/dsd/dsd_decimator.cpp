@@ -1,7 +1,3 @@
-// DSD -> PCM decimation for DsdBlockDecoder. A 1-bit DSD stream is turned into 176.4 kHz float PCM
-// by one long FIR low-pass (the taps come from Kotlin, DsdFilter) evaluated once per `decimation`
-// input bits.
-
 #include <jni.h>
 #include <algorithm>
 #include <cstdint>
@@ -100,8 +96,6 @@ Java_com_lilybloom_music_playback_dsd_DsdBlockDecoder_decode(JNIEnv* env, jobjec
     const int count = size / d->channels;
     if (d->frame >= total) return 0;
     if ((bytes && (d->source + count) > (d->samples + 7) / 8) || (!bytes && d->source * 8 < d->samples)) return -1;
-    // No more input: flush the filter's tail with padding until the last
-    // output frame the track's length calls for has been produced.
     const int64_t endSource = bytes ? d->source + count : (total * d->decimation + d->groups * 4 + 7) / 8;
     const int64_t lastFrame = (endSource * 8 - d->groups * 4) / d->decimation;
     const int64_t needed = std::max<int64_t>(0, std::min(total, lastFrame + 1) - d->frame);

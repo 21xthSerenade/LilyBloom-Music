@@ -11,9 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** The app's popup rule, in one place: a new feature popup is the same elegant card as the updater
- * alert and the three-dot menu — centred, hairline rules, full-width [AlertAction] rows — never a
- * stock Android AlertDialog. */
+/** The app's popup rule, in one place: a new feature popup is the same elegant card as the. */
 @Composable
 fun IosAlertPopup(
     onDismiss: () -> Unit,

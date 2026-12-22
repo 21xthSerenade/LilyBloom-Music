@@ -5,10 +5,7 @@ import { queries, ranked } from '@/data/match/trackMatcher';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
 import { trackLog } from './trackLog';
 
-/** Convert to Audio / Convert to Video (the phone's version switch): the playing track swapped for
- * its other cut, the catalogue song for its music video or back, landing on the same moment. */
-
-// ── YouTube's time map (VersionTimeMap.kt) ──────────────────────────────────────────────
+/** Convert to Audio / Convert to Video (the phone's version switch). */
 
 export interface Segment {
   fromStartMs: number;
@@ -41,8 +38,6 @@ export class VersionTimeMap {
   }
 }
 
-// ── Reading the watch queue ──────────────────────────────────────────────────────────────
-
 type Raw = Record<string, unknown>;
 const ATV = 'MUSIC_VIDEO_TYPE_ATV';
 
@@ -61,7 +56,7 @@ const obj = (v: unknown): Raw | null => (v && typeof v === 'object' && !Array.is
 const runs = (v: unknown): string =>
   ((obj(v)?.runs as Raw[] | undefined) ?? []).map((r) => String(r.text ?? '')).join('') || String(obj(v)?.simpleText ?? '');
 
-/** The row's music-video type: ATV for the song, OMV or UGC for a video; null when YouTube left it out. */
+/** The row's music-video type: ATV for the song, OMV or UGC for a video. */
 function videoType(row: Raw): string | null {
   const config = obj(obj(obj(obj(row.navigationEndpoint)?.watchEndpoint)?.watchEndpointMusicSupportedConfigs)?.watchEndpointMusicConfig);
   return typeof config?.musicVideoType === 'string' ? config.musicVideoType : null;
@@ -78,7 +73,6 @@ function rowTrack(row: Raw): Track | null {
   const videoId = typeof row.videoId === 'string' ? row.videoId : null;
   const title = runs(row.title);
   if (!videoId || !title) return null;
-  // The byline is "Artist • Album • Year" for a song, "Artist • 417M views • 2.4M likes" for a video.
   const bylineRuns = (obj(row.longBylineText)?.runs as Raw[] | undefined) ?? [];
   const before = bylineRuns.slice(0, Math.max(0, bylineRuns.findIndex((r) => String(r.text).includes('•')))) as Raw[];
   const credits = (before.length ? before : bylineRuns.slice(0, 1)).filter((r) => !/^\s*[&,]\s*$/.test(String(r.text)));
@@ -101,7 +95,7 @@ function rowTrack(row: Raw): Track | null {
   };
 }
 
-/** A counterpart's `segmentMap`; int64s arrive as strings, so both forms are read (timeMapOf). */
+/** A counterpart's `segmentMap`; int64s arrive as strings. */
 function timeMapOf(counterpart: Raw): VersionTimeMap | null {
   const segments = ((obj(counterpart.segmentMap)?.segment as Raw[] | undefined) ?? []).flatMap((s) => {
     const from = Number(s.primaryVideoStartTimeMilliseconds);
@@ -115,15 +109,13 @@ function timeMapOf(counterpart: Raw): VersionTimeMap | null {
 export interface VersionInfo {
   /** Whether the track asked about is a music video (else the catalogue song). */
   isVideo: boolean;
-  /** The asked-about track as YouTube's own row has it: its credits, when the queue's row had none. */
+  /** The asked-about track as YouTube's own row has it: its credits. */
   self: Track | null;
-  /** YouTube's own other cut, with its time map from the asked-about side; null when it pairs none. */
+  /** YouTube's own other cut, with its time map from the asked-about side. */
   official: { track: Track; map: VersionTimeMap | null } | null;
 }
 
-/** What YouTube Music says about [videoId]: song or video, and its paired cut
- * (InnertubeParser.parseVersionPair). The pair may come back either way round, the asked-about
- * track as the primary or as the counterpart. */
+/** What YouTube Music says about [videoId]: song or video. */
 export function parseVersions(root: unknown, videoId: string): VersionInfo | null {
   for (const wrapper of collect(root, 'playlistPanelVideoWrapperRenderer')) {
     const primary = obj(obj(wrapper.primaryRenderer)?.playlistPanelVideoRenderer);
@@ -144,14 +136,13 @@ export function parseVersions(root: unknown, videoId: string): VersionInfo | nul
     if (!track) continue;
     return { isVideo: isVideoRow(self, primary), self: rowTrack(self), official: { track, map: timeMapOf(asCounterpart)?.inverted() ?? null } };
   }
-  // No pair: the track's own row still says what it is.
   const own = collect(root, 'playlistPanelVideoRenderer').find((row) => row.videoId === videoId);
   if (!own) return null;
   const type = videoType(own);
   return { isVideo: type ? type !== ATV : !rowTrack(own)?.album, self: rowTrack(own), official: null };
 }
 
-/** Which of a pair is the video: by type, or, where YouTube left the types out, by the other half's. */
+/** Which of a pair is the video: by type, or, where YouTube left the types out. */
 function isVideoRow(self: Raw, other: Raw): boolean {
   const mine = videoType(self);
   if (mine) return mine !== ATV;
@@ -159,17 +150,15 @@ function isVideoRow(self: Raw, other: Raw): boolean {
   return theirs ? theirs === ATV : !rowTrack(self)?.album;
 }
 
-// ── Asking, with memory ───────────────────────────────────────────────────────────────
-
 const known = new Map<string, VersionInfo>();
 
-/** Remembers [a]'s other cut as [b] both ways, so switching back lands on the row it came from. */
+/** Remembers [a]'s other cut as [b] both ways. */
 function rememberPair(a: Track, aIsVideo: boolean, b: Track, map: VersionTimeMap | null) {
   known.set(a.videoId, { isVideo: aIsVideo, self: a, official: { track: b, map } });
   known.set(b.videoId, { isVideo: !aIsVideo, self: b, official: { track: a, map: map?.inverted() ?? null } });
 }
 
-/** Song or video, and YouTube's own other cut if it pairs one. Throws when the watch queue can't be read. */
+/** Song or video, and YouTube's own other cut if it pairs one. */
 export async function versionsOf(track: Track): Promise<VersionInfo> {
   const held = known.get(track.videoId);
   if (held) return held;
@@ -186,21 +175,16 @@ export async function versionsOf(track: Track): Promise<VersionInfo> {
 
 const artistLine = (track: Track) => track.artists.map((a) => a.name).join(', ');
 
-/** The other cut of [track]: YouTube's pair, else the best search match (resolveAudio /
- * resolveVideo). Null when there is none. A searched pair has no time map: the switch keeps the
- * position. */
+/** The other cut of [track]: YouTube's pair, else the best search match (resolveAudio /. */
 export async function otherVersionOf(track: Track): Promise<{ track: Track; isVideo: boolean; map: VersionTimeMap | null } | null> {
   const info = await versionsOf(track);
   if (info.official) return { track: info.official.track, isVideo: !info.isVideo, map: info.official.map };
   const wantVideo = !info.isVideo;
-  // A queue row from a top-result card can carry no credits; YouTube's own row for it always does.
   const artist = artistLine(track) || (info.self ? artistLine(info.self) : '');
   if (!artist) {
-    // With no artist to hold a match to, a search lands on any song of the same name: no switch beats a wrong one.
     trackLog.w(`versions: no official pair, and no artist to search '${track.title}' by`, track.videoId);
     return null;
   }
-  // Video timing includes intros and outros the song doesn't have, so runtimes aren't held against each other.
   const target = { title: track.title, artist, durationSec: null, isVideo: info.isVideo };
   for (const query of queries(target)) {
     const found = await (wantVideo ? searchVideos(query) : searchSongs(query)).catch(() => [] as Track[]);
@@ -217,8 +201,6 @@ export async function otherVersionOf(track: Track): Promise<{ track: Track; isVi
   trackLog.w(`versions: no ${wantVideo ? 'video' : 'song'} version of '${track.title}'`, track.videoId);
   return null;
 }
-
-// ── State the menu reads ─────────────────────────────────────────────────────────────
 
 export const useVersionSwitch = create<{
   /** The track a switch is running for: its menu row says so and waits. */

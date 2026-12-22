@@ -24,9 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The final16 GIF rules: a hard size budget scaled by duration, a plan chosen from the poster's
- * measured motion inside that budget, one global palette for the whole stretch, ordered dithering
- * that stands still, diff frames that repaint only what moved. */
+/** The final16 GIF rules: a hard size budget scaled by duration. */
 class PosterFinal16GifTest {
 
     @Test
@@ -39,7 +37,6 @@ class PosterFinal16GifTest {
             posterGifBudgetBytes(it)
         }
         assertTrue(budgets.zipWithNext().all { (a, b) -> b >= a })
-        // Doubling the duration never doubles the budget.
         assertTrue(posterGifBudgetBytes(20) < posterGifBudgetBytes(10) * 2)
     }
 
@@ -55,7 +52,6 @@ class PosterFinal16GifTest {
         }
         assertTrue(plans.zipWithNext().all { (a, b) -> b.shortSide <= a.shortSide })
         assertTrue(plans.zipWithNext().all { (a, b) -> b.fps <= a.fps })
-        // Every typical plan models inside the hard budget.
         for (seconds in listOf(1, 3, 5, 10, 15, 20, 30)) {
             val plan = posterGifChoosePlan(seconds, PosterRatio.STORY)
             val (width, height) = PosterRatio.STORY.size(plan.shortSide)
@@ -69,12 +65,9 @@ class PosterFinal16GifTest {
 
     @Test
     fun measuredMotionMovesThePlan() {
-        // A quiet poster earns the rich rung even at ten seconds.
         val quiet = posterGifChoosePlan(10, PosterRatio.STORY, measuredDiffBpp = 0.04)
         assertEquals(540, quiet.shortSide)
         assertEquals(12, quiet.fps)
-        // A busy one steps down before a byte is written, and its
-        // modelled size at the measured cost fits the budget fill.
         val busy = posterGifChoosePlan(10, PosterRatio.STORY, measuredDiffBpp = 0.35)
         val typical = posterGifChoosePlan(10, PosterRatio.STORY)
         assertTrue(busy.shortSide < typical.shortSide || busy.fps < typical.fps)
@@ -84,8 +77,6 @@ class PosterFinal16GifTest {
             "busy model $model budget ${posterGifBudgetBytes(10)}",
             model <= posterGifBudgetBytes(10),
         )
-        // Even a pathological measurement still gets a plan; the
-        // guard, not a shortened duration, absorbs the rest.
         val wild = posterGifChoosePlan(30, PosterRatio.STORY, measuredDiffBpp = 0.80)
         assertTrue(wild.shortSide <= 320)
     }
@@ -109,8 +100,6 @@ class PosterFinal16GifTest {
 
     @Test
     fun globalPaletteCoversTheWholeStretch() {
-        // Two sample frames of disjoint hues: a palette cut from
-        // either alone would miss the other entirely.
         val reds = IntArray(64 * 64) { i ->
             ((120 + i % 64) shl 16) or (40 shl 8) or 40
         }
@@ -123,7 +112,6 @@ class PosterFinal16GifTest {
         assertTrue(palette.size <= 255)
         assertTrue(palette.any { ((it shr 16) and 0xFF) > 140 && (it and 0xFF) < 80 })
         assertTrue(palette.any { (it and 0xFF) > 140 && ((it shr 16) and 0xFF) < 80 })
-        // A leaner colour budget is honoured exactly.
         val lean = GifQuantizer(64).palette(
             listOf(reds, blues), maxColors = 63, stride = 1,
         )
@@ -144,11 +132,7 @@ class PosterFinal16GifTest {
         val palette = GifQuantizer(width).palette(gradient, maxColors = 63)
         val first = gifDitherFrame(gradient, width, height, palette, amplitude = 12)
         val second = gifDitherFrame(gradient, width, height, palette, amplitude = 12)
-        // Same frame in, same indices out: the pattern is fixed to
-        // the frame, so a held background diffs to nothing.
         assertTrue(first.contentEquals(second))
-        // A flat colour the palette holds exactly stays one index,
-        // with no dither grain for LZW to carry.
         val flat = IntArray(width * height) { palette[3] }
         val flatIndices = gifDitherFrame(flat, width, height, palette, amplitude = 14)
         assertTrue(flatIndices.all { it == flatIndices[0] })
@@ -175,16 +159,12 @@ class PosterFinal16GifTest {
             lzw = lzw, minCodeSize = 2, scratch = scratch,
             changedPositions = changed,
         )
-        // First frame paints everything.
         val first = encode(ByteArray(width * height), background, false)!!
         assertEquals(width, first.width)
         assertEquals(height, first.height)
         assertEquals(width * height, first.changedCount)
         gifApplyDiffFrame(ByteArray(width * height), displayed, changed, first.changedCount)
-        // An identical frame repaints nothing.
         assertNull(encode(ByteArray(width * height), background, true))
-        // A small square moves in: the rectangle hugs it, and the
-        // unchanged pixels inside the rectangle are transparency.
         val withSquare = background.copyOf()
         val squareIndices = ByteArray(width * height)
         for (y in 20 until 30) {
@@ -202,8 +182,6 @@ class PosterFinal16GifTest {
         val decoded = decodeLzw(diff.encoded, minCodeSize = 2)
         assertEquals(160, decoded.size)
         assertTrue(decoded.all { it == 1 })
-        // The displayed state only moves when the caller applies it:
-        // a held-back frame leaves the next diff honest.
         val again = encode(squareIndices, withSquare, true)!!
         assertEquals(160, again.changedCount)
         gifApplyDiffFrame(squareIndices, displayed, changed, again.changedCount)
@@ -218,8 +196,6 @@ class PosterFinal16GifTest {
         val displayed = ByteArray(width * height)
         val scratch = ByteArray(width * height)
         val changed = IntArray(width * height)
-        // Source drifted five units from the displayed colour and
-        // quantizes to the next index, but the tolerance holds it.
         val drifted = IntArray(width * height) { 0x696969 }
         val driftedIndices = ByteArray(width * height) { 1 }
         val held = gifEncodeDiffFrame(
@@ -229,7 +205,6 @@ class PosterFinal16GifTest {
             changedPositions = changed,
         )
         assertNull(held)
-        // Past the tolerance the repaint happens, bounded error kept.
         val jumped = IntArray(width * height) { 0x787878 }
         val repainted = gifEncodeDiffFrame(
             driftedIndices, displayed, true, jumped, palette,
@@ -260,7 +235,6 @@ class PosterFinal16GifTest {
                 indices.indices.all { (indices[it].toInt() and 0xFF) == decoded[it] },
             )
         }
-        // A single transparent pixel, the held frame's whole payload.
         val held = GifLzw().compress(byteArrayOf(255.toByte()), 1, 8)
         assertEquals(listOf(255), decodeLzw(held, 8).toList())
     }
@@ -278,15 +252,12 @@ class PosterFinal16GifTest {
         val bytes = out.toByteArray()
         assertEquals(writer.bytesWritten, bytes.size.toLong())
         assertEquals("GIF89a", String(bytes, 0, 6, Charsets.US_ASCII))
-        // Global table flag with a 256-entry table.
         assertEquals(0xF7, bytes[10].toInt() and 0xFF)
         val afterTable = 13 + 256 * 3
         assertEquals(
             "NETSCAPE2.0",
             String(bytes, afterTable + 3, 11, Charsets.US_ASCII),
         )
-        // Graphics control: disposal one plus transparency, the
-        // transparent index named, then a 1 by 1 descriptor.
         val gce = afterTable + 19
         assertEquals(0x21, bytes[gce].toInt() and 0xFF)
         assertEquals(0xF9, bytes[gce + 1].toInt() and 0xFF)
@@ -300,14 +271,10 @@ class PosterFinal16GifTest {
     @Test
     fun guardLeansOutAndNeverStepsBack() {
         val budget = posterGifBudgetBytes(10)
-        // On plan: no leaning.
         assertEquals(0, posterGifGuardLevel(0, budget / 4, 30, 120, budget))
-        // Projected just over: level one. Well over: level three.
         assertEquals(1, posterGifGuardLevel(0, budget / 2, 50, 120, budget))
         assertEquals(3, posterGifGuardLevel(0, budget / 2, 20, 120, budget))
-        // Once leaned, a calm stretch does not step back down.
         assertEquals(2, posterGifGuardLevel(2, budget / 4, 90, 120, budget))
-        // The frame check is the hard edge of the budget.
         val reserve = posterGifHeldReserveBytes(500)
         assertTrue(posterGifFrameFits(budget - reserve - 1000, 1000, reserve, budget))
         assertTrue(!posterGifFrameFits(budget - reserve - 999, 1000, reserve, budget))

@@ -14,16 +14,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The code staging writes a nested file in every language: a wrapping function, an inner block,
- * closers dedented level with their openers and a blank row between functions. */
+/** The code staging writes a nested file in every language: a wrapping function. */
 class CodeSyntaxVarietyTest {
 
     @Test fun everyLanguageNestsAndDedents() {
         for (language in LyricCodeLanguage.entries) {
-            // Indent walks right into the inner block and back left.
             val indents = (0 until 6).map { codeIndentLevel(language, it) }
             assertEquals("$language indent", listOf(1, 1, 2, 2, 2, 1), indents)
-            // Openers stand before the first and third lines only.
             assertEquals(1, codeScaffoldBefore(language, 0, "cause").size)
             assertEquals(0, codeScaffoldBefore(language, 1, "cause").size)
             assertEquals(1, codeScaffoldBefore(language, 2, "cause").size)
@@ -36,8 +33,6 @@ class CodeSyntaxVarietyTest {
                 "$language inner opener indent",
                 1, codeScaffoldBefore(language, 2, "cause").single().indent,
             )
-            // Closers dedent level with their openers; a blank row
-            // breathes between functions. Python closes by dedent.
             val innerClose = codeScaffoldAfter(language, 4, totalLines = 12)
             val functionClose = codeScaffoldAfter(language, 5, totalLines = 12)
             if (language == LyricCodeLanguage.PYTHON) {
@@ -49,7 +44,6 @@ class CodeSyntaxVarietyTest {
                 assertEquals(0, functionClose[functionClose.size - 2].indent)
                 assertTrue(functionClose.last().segments.isEmpty())
             }
-            // A song ending mid-function still closes what it opened.
             val tail = codeScaffoldAfter(language, 2, totalLines = 3)
             assertTrue("$language tail closes", tail.isNotEmpty())
         }
@@ -71,9 +65,6 @@ class CodeSyntaxVarietyTest {
     }
 
     @Test fun typescriptWritesLyricsAsIdentifiers() {
-        // No string anywhere: words chain as identifiers with dot,
-        // call, assignment and comparison connectors, camelCase
-        // joins, and the last word closes the statement.
         val words = listOf(
             "jika", "dia", "cintaimu", "melebihi", "cintaku", "padamu",
         )
@@ -100,8 +91,6 @@ class CodeSyntaxVarietyTest {
     }
 
     @Test fun openerTypesAcrossAnEmptyIntroOnly() {
-        // A two-second intro: the opener types across it and lands
-        // flush on the first word.
         val intro = codeOpeningTypingWindow(
             segmentStartMs = 10_000L,
             firstLyricMs = 12_000L,
@@ -109,8 +98,6 @@ class CodeSyntaxVarietyTest {
         )
         assertEquals(12_000L, intro?.second)
         assertEquals(10_000L, intro?.first)
-        // A long intro does not type in slow motion: the pace caps
-        // and the window starts later, still ending on the lyric.
         val longIntro = codeOpeningTypingWindow(
             segmentStartMs = 0L,
             firstLyricMs = 20_000L,
@@ -118,8 +105,6 @@ class CodeSyntaxVarietyTest {
         )
         assertEquals(20_000L, longIntro?.second)
         assertEquals(20_000L - 45L * 60L, longIntro?.first)
-        // No gap beyond the head pad: no window, the syntax stands
-        // whole with the first word instead of making it late.
         assertEquals(
             null,
             codeOpeningTypingWindow(10_000L, 10_150L, openingChars = 45),

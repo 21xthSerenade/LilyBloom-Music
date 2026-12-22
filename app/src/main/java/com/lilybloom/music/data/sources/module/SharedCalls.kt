@@ -16,16 +16,12 @@ internal class SharedCalls<T>(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
 
-    /** The work behind one key, and when it was started. Held as the running [Deferred] rather than
-     * as its result, which is what lets a caller arriving mid-flight wait on it instead of
-     * starting a second copy. */
+    /** The work behind one key, and when it was started. */
     private class Pending<T>(val work: Deferred<Result<T>>, val startedAtMs: Long)
 
     private val entries = ConcurrentHashMap<String, Pending<T>>()
 
-    /** Held across the lookup *and* the insert. Two coroutines missing together would otherwise
-     * each start their own call, which is the case this is most needed for — and it cannot be a
-     * bare `computeIfAbsent`. */
+    /** Held across the lookup *and* the insert. */
     private val lock = Mutex()
 
     suspend fun get(key: String, describe: () -> String, produce: suspend () -> Result<T>): Result<T> {
@@ -40,8 +36,6 @@ internal class SharedCalls<T>(
             }
         }
         return entry.work.await().also { result ->
-            // By identity, so a retry that has already replaced this entry is
-            // not thrown away along with the failure it replaced.
             if (result.isFailure) entries.remove(key, entry)
         }
     }
@@ -59,10 +53,6 @@ internal class SharedCalls<T>(
 
     private fun prune() {
         val at = now()
-        // Never an entry still running: something is waiting on it, and
-        // dropping it here would not cancel it, only hide it from the next
-        // caller — who would then start a second copy of work already in
-        // flight, which is the one thing this class exists to prevent.
         entries.entries.removeIf { !it.value.work.isActive && at - it.value.startedAtMs >= ttlMs }
         if (entries.size >= MAX_ENTRIES) {
             entries.entries
@@ -73,8 +63,7 @@ internal class SharedCalls<T>(
     }
 
     private companion object {
-        /** How many answers to hold. A queue's worth of tracks at two queries and a stream call
-         * each, several times over, with room to spare — the point is a bound, not a budget. */
+        /** How many answers to hold. */
         const val MAX_ENTRIES = 128
     }
 }

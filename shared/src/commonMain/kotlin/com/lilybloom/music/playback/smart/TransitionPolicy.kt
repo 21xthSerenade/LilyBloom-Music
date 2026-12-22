@@ -26,34 +26,23 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** The confidence-aware transition policy. Analysis happens ahead of playback (see
- * [TrackAnalyzer]), and the runtime only decides how ambitious a transition the stored evidence
- * can support. */
+/** The confidence-aware transition policy. */
 
-/** Below this the analyzer's beat grid is treated as a guess, and no renderer may stretch or
- * phase-align against it. Catalog tempo lookups merge in with `beatConfidence` 0, so a metadata
- * BPM alone can never authorize beat-matching. */
+/** Below this the analyzer's beat grid is treated as a guess. */
 const val MIN_BEATMATCH_CONFIDENCE = 0.55
 
-/**
- * Below this on both tracks, even the DJ-assisted crossfade (beat-quantized
- * anchors, EQ handoff) is off the table and the mix degrades to a plain fade.
- */
+/** Below this on both tracks, even the DJ-assisted crossfade (beat-quantized anchors. */
 const val MIN_DJ_CONFIDENCE = 0.2
 
 /** One octave either side of a typical dance tempo; outside this the analysis is noise. */
 const val MIN_BPM = 40.0
 const val MAX_BPM = 220.0
 
-/** The blend's stretch window: the incoming song may be slowed down by at most 10% and sped up by
- * at most 25% to meet the outgoing tempo. */
+/** The blend's stretch window: the incoming song may be slowed down by at most 10% and. */
 const val MIN_INCOMING_RATE = 0.9
 const val MAX_INCOMING_RATE = 1.25
 
-/**
- * The rate the incoming song plays at to meet [outgoingBpm] (its tempo folded
- * into the outgoing octave first): above 1 speeds it up.
- */
+/** The rate the incoming song plays at to meet [outgoingBpm] (its tempo folded into the. */
 fun incomingRateBetween(outgoingBpm: Double, incomingBpm: Double): Double {
     if (outgoingBpm <= 0 || incomingBpm <= 0) return Double.NaN
     return outgoingBpm / alignTempoOctave(outgoingBpm, incomingBpm)
@@ -65,14 +54,10 @@ fun stretchReachable(outgoingBpm: Double, incomingBpm: Double): Boolean {
     return rate.isFinite() && rate >= MIN_INCOMING_RATE - 1e-9 && rate <= MAX_INCOMING_RATE + 1e-9
 }
 
-/** A vocal-activity mask value at or above this counts as singing. Measured on the open-unmix mask
- * (Hymn for the Weekend, 2026-10-23): a clear chorus reads 0.57–0.71, a soft verse over the music
- * 0.2–0.4, an instrumental break 0.02–0.15. */
+/** A vocal-activity mask value at or above this counts as singing. */
 const val VOCAL_ACTIVE_THRESHOLD = 0.25
 
-/** The DSP heuristic's vocal value, moved onto the model's scale: its own decision boundary (0.6,
- * where it was tuned) lands on [VOCAL_ACTIVE_THRESHOLD], linearly on either side, so it decides
- * exactly what it used to. */
+/** The DSP heuristic's vocal value, moved onto the model's scale. */
 fun heuristicVocalOnModelScale(value: Double): Double {
     if (!value.isFinite()) return value
     val v = value.coerceIn(0.0, 1.0)
@@ -86,20 +71,13 @@ fun heuristicVocalOnModelScale(value: Double): Double {
 /** Where the DSP heuristic was tuned to call a frame sung. */
 private const val HEURISTIC_VOCAL_THRESHOLD = 0.6
 
-/** How much of the outgoing track's remaining *music* a transition may skip by ending before its
- * content does. A transition is allowed to leave a short tail unplayed; it is not allowed to cut
- * the song short. */
+/** How much of the outgoing track's remaining *music* a transition may skip by ending. */
 const val MAX_DISCARDED_MUSIC_SECONDS = 12.0
 
-/**
- * Fraction of a track's own loud-end reference below which a sample counts as
- * silence rather than music, so a genuine gap costs nothing against the budget.
- */
+/** Fraction of a track's own loud-end reference below which a sample counts as silence. */
 private const val AUDIBLE_ENERGY_FRACTION = 0.1
 
-/** How much each candidate type is trusted as an entry point before scoring. Drops are where an
- * arrangement arrives, so they dominate; a pickup is just "the file starts making sound" and a
- * phrase boundary is only a grid line. */
+/** How much each candidate type is trusted as an entry point before scoring. */
 private val MIX_IN_TYPE_WEIGHT = mapOf(
     "main_drop" to 0.5,
     "intro_drop" to 0.4,
@@ -107,10 +85,7 @@ private val MIX_IN_TYPE_WEIGHT = mapOf(
     "phrase" to 0.1,
 )
 
-/**
- * Mirrors the analyzer's own scoring of mix-out candidates, used when an
- * analysis carries the scalar fields but not the candidate list.
- */
+/** Mirrors the analyzer's own scoring of mix-out candidates. */
 private val MIX_OUT_TYPE_SCORE = mapOf(
     "energy_cliff" to 0.95,
     "interior_mix_out" to 0.95,
@@ -126,10 +101,7 @@ private val MIX_OUT_TYPE_SCORE = mapOf(
  fun clamp(value: Double, min: Double, max: Double): Double =
     if (value.isFinite()) max(min, min(max, value)) else min
 
-/**
- * Halves or doubles [incomingBpm] until it is as close as possible to
- * [outgoingBpm], the way a DJ counts a 63 BPM track against a 126 BPM one.
- */
+/** Halves or doubles [incomingBpm] until it is as close as possible to [outgoingBpm]. */
 fun alignTempoOctave(outgoingBpm: Double, incomingBpm: Double): Double {
     if (outgoingBpm <= 0 || incomingBpm <= 0) return incomingBpm
     var aligned = incomingBpm
@@ -138,8 +110,7 @@ fun alignTempoOctave(outgoingBpm: Double, incomingBpm: Double): Double {
     return aligned
 }
 
-/** Mean vocal activity over [start]..[end] on a track's own timeline, or null when the analysis
- * carries no usable mask there. The mask is indexed against [TrackAnalysis.energyCurve] times. */
+/** Mean vocal activity over [start]..[end] on a track's own timeline. */
 fun vocalActivityBetween(analysis: TrackAnalysis, start: Double, end: Double): Double? {
     val mask = analysis.vocalActivityMask
     val curve = analysis.energyCurve
@@ -157,17 +128,14 @@ fun vocalActivityBetween(analysis: TrackAnalysis, start: Double, end: Double): D
     return if (count > 0) sum / count else null
 }
 
-/** Both windows measurably singing at once. Null means "no evidence", which never blocks; absence
- * of a mask is not absence of a vocal, but acting on it would punish every track a fallback
- * analyzer handled. */
+/** Both windows measurably singing at once. */
 fun isVocalClash(outgoingActivity: Double?, incomingActivity: Double?): Boolean =
     outgoingActivity != null &&
         incomingActivity != null &&
         outgoingActivity >= VOCAL_ACTIVE_THRESHOLD &&
         incomingActivity >= VOCAL_ACTIVE_THRESHOLD
 
-/** How strongly two windows sing over each other: 0 for nothing worth acting on, 1 for two fully
- * vocal passages landing on one another. */
+/** How strongly two windows sing over each other: 0 for nothing worth acting on. */
 fun vocalOverlapAmount(outgoingActivity: Double?, incomingActivity: Double?): Double {
     if (outgoingActivity == null || incomingActivity == null) return 0.0
     val both = min(outgoingActivity, incomingActivity)
@@ -175,8 +143,7 @@ fun vocalOverlapAmount(outgoingActivity: Double?, incomingActivity: Double?): Do
     return ((both - VOCAL_ACTIVE_THRESHOLD) / (1.0 - VOCAL_ACTIVE_THRESHOLD)).coerceIn(0.0, 1.0)
 }
 
-/** The fraction of a planned overlap where both tracks are singing at the same instant, or null
- * when either side has no mask. */
+/** The fraction of a planned overlap where both tracks are singing at the same instant. */
 fun simultaneousVocalFraction(
     outgoing: TrackAnalysis,
     incoming: TrackAnalysis,
@@ -210,13 +177,10 @@ fun simultaneousVocalFraction(
     return if (total > 0) both.toDouble() / total else null
 }
 
-/** How much simultaneous vocal a transition may carry before it counts as a clash worth reshaping
- * the overlap for. */
+/** How much simultaneous vocal a transition may carry before it counts as a clash worth. */
 const val VOCAL_CLASH_TOLERANCE = 0.05
 
-/** Seconds of audible music in [start]..[end] on a track's own timeline, judged against the track's
- * own loud-end reference so the measure is independent of how the analyzer scales energy. Returns
- * null when there is no usable curve. */
+/** Seconds of audible music in [start]..[end] on a track's own timeline. */
 fun audibleSecondsBetween(analysis: TrackAnalysis, start: Double, end: Double): Double? {
     val curve = analysis.energyCurve
     if (curve.size < 2 || end <= start) return null
@@ -237,9 +201,7 @@ fun audibleSecondsBetween(analysis: TrackAnalysis, start: Double, end: Double): 
     return audible
 }
 
-/** The earliest point the analysis claims the track makes sound. [TrackAnalysis.firstBeat] is not
- * nullable the way the other two are, and the analyzer uses 0.0 as its "nothing was measured"
- * fallback. */
+/** The earliest point the analysis claims the track makes sound. */
  fun audibleStartOf(analysis: TrackAnalysis): Double {
     val firstBeat = analysis.firstBeat.takeIf { it.isFinite() && it > 0 }
     val candidates = listOfNotNull(analysis.audibleStartTime, analysis.pickupTime, firstBeat)
@@ -247,7 +209,7 @@ fun audibleSecondsBetween(analysis: TrackAnalysis, start: Double, end: Double): 
     return candidates.minOrNull() ?: 0.0
 }
 
-/** The value in [values] closest to [target] within [tolerance], or null when none qualifies. */
+/** The value in [values] closest to [target] within [tolerance]. */
  fun nearestValue(values: List<Double>, target: Double, tolerance: Double): Double? =
     values.filter { it.isFinite() && abs(it - target) <= tolerance }
         .minByOrNull { abs(it - target) }
@@ -263,11 +225,7 @@ fun rankMixInCandidates(analysis: TrackAnalysis): List<RankedMixCandidate> {
     return candidates.map { candidate ->
         var rankScore = candidate.score.orZero() + (MIX_IN_TYPE_WEIGHT[candidate.type] ?: 0.0)
         if (nearestValue(analysis.downbeats, candidate.time, beatSeconds / 2) != null) rankScore += 0.1
-        // A cold open: nothing before the point to play underneath the outgoing track, so entering
-        // here means starting the blend on the arrangement.
         if (candidate.time - audibleStart < beatSeconds * 4) rankScore -= 0.2
-        // Prefer entries whose run-up is instrumental; an intro that already sings will sing over
-        // the outgoing track for the whole pre-roll.
         val vocal = vocalActivityBetween(
             analysis,
             max(audibleStart, candidate.time - beatSeconds * 16),
@@ -299,21 +257,20 @@ private fun mixOutCandidatesOf(analysis: TrackAnalysis, contentEnd: Double): Lis
             candidates += MixCandidate(outroStart, 0.9, "outro_start")
         }
     }
-    // Vocals describe how the overlap should be shaped, not where the outgoing song stops.
     if (candidates.none { abs(it.time - contentEnd) < 0.05 }) {
         candidates += MixCandidate(contentEnd, 0.75, "content_end")
     }
     return candidates
 }
 
-/** Resolves the content end from the analysis and the caller's overrides, in priority order. */
+/** Resolves the content end from the analysis and the caller's overrides. */
 private fun resolveContentEnd(analysis: TrackAnalysis, contentEnd: Double, duration: Double): Double =
     contentEnd.orZero().takeIf { it != 0.0 }
         ?: analysis.contentEndTime.orZero().takeIf { it != 0.0 }
         ?: duration.orZero().takeIf { it != 0.0 }
         ?: analysis.duration.orZero()
 
-/** Ranks a track's analyzed mix-out candidates as places for a transition to end, best first. */
+/** Ranks a track's analyzed mix-out candidates as places for a transition to end. */
 fun rankMixOutCandidates(
     analysis: TrackAnalysis,
     contentEnd: Double = 0.0,
@@ -324,8 +281,6 @@ fun rankMixOutCandidates(
     return mixOutCandidatesOf(analysis, end)
         .map { candidate ->
             val measured = audibleSecondsBetween(analysis, candidate.time, end)
-            // With no energy curve there is no way to tell skipped music from skipped silence, so
-            // the raw gap is charged in full and the budget errs toward playing the track.
             RankedMixCandidate(
                 time = candidate.time,
                 score = candidate.score,
@@ -339,8 +294,7 @@ fun rankMixOutCandidates(
         .sortedWith(compareByDescending<RankedMixCandidate> { it.rankScore }.thenByDescending { it.time })
 }
 
-/** Where the outgoing track's transition ends: the best-ranked mix-out candidate that stays inside
- * the discarded-music budget, or the end of content when none does. */
+/** Where the outgoing track's transition ends. */
 fun resolveMixOutAnchor(
     analysis: TrackAnalysis,
     contentEnd: Double = 0.0,
@@ -355,12 +309,11 @@ fun resolveMixOutAnchor(
     )
 }
 
-/** Decides how ambitious a transition the stored analysis supports. Reasons are ordered
- * most-disqualifying first so callers can surface `reasons.first()` as the routing verdict. */
+/** Decides how ambitious a transition the stored analysis supports. */
 fun assessTransitionTier(
     analysis: TrackAnalysis,
     nextAnalysis: TrackAnalysis,
-    /** Advanced Automix: the same stretch window as classic ([stretchReachable]); kept for callers. */
+    /** Advanced Automix: the same stretch window as classic ([stretchReachable]). */
     advanced: Boolean = false,
 ): TransitionPolicyVerdict {
     val outgoingBpm = analysis.bpm.orZero()

@@ -10,8 +10,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
-/** Turns the player's ticking into the numbers [ListeningStats] keeps. Why it samples rather than
- * measures */
+/** Turns the player's ticking into the numbers [ListeningStats] keeps. */
 object ListeningRecorder {
 
     private var currentId: String? = null
@@ -20,15 +19,11 @@ object ListeningRecorder {
     private var playCounted = false
     private var samplesSinceFlush = 0
 
-    /** One tick of the player's sampler. [durationMs] is the decoder's figure when it has one; the
-     * row's stated runtime stands in until it does, and a track with neither simply has to clear
-     * the thirty-second floor to count as a play. */
+    /** One tick of the player's sampler. */
     @Synchronized
     fun onSample(song: Song, durationMs: Long) {
         val now = System.currentTimeMillis()
         if (song.videoId != currentId) {
-            // A new track anchors the clock and contributes nothing yet — see
-            // the class note on undercounting.
             currentId = song.videoId
             lastSampleAt = now
             playedThisTrack = 0L
@@ -57,8 +52,7 @@ object ListeningRecorder {
         }
     }
 
-    /** Playback stopped, paused, or moved on. Forgetting the current track is what makes the *next*
-     * tick anchor rather than contribute: without it. */
+    /** Playback stopped, paused, or moved on. */
     @Synchronized
     fun onStopped() {
         currentId = null
@@ -68,9 +62,7 @@ object ListeningRecorder {
         ListeningStats.flush()
     }
 
-    // ── Filling in what the queue didn't carry ──────────────────────────────
-
-    /** What a lookup found out about a track, by video id. Why a lookup is needed at all */
+    /** What a lookup found out about a track, by video id. */
     private val extras = ConcurrentHashMap<String, Song>()
 
     /** Ids already sent for, so a track on repeat is asked about once. */
@@ -78,25 +70,17 @@ object ListeningRecorder {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** [song] with whatever the lookup has found so far. Returns the song unchanged while the
-     * request is in flight rather than holding the sample back: a few seconds filed without an
-     * album is a few seconds missing from the album chart. */
+    /** [song] with whatever the lookup has found so far. */
     private fun enriched(song: Song): Song {
         extras[song.videoId]?.let { extra ->
             return song.copy(
                 artistId = song.artistId ?: extra.artistId,
                 albumId = song.albumId ?: extra.albumId,
                 albumName = song.albumName ?: extra.albumName,
-                // A queue rebuilt from storage can drop the flag; the track's
-                // own watch entry states it again. An episode has no album,
-                // so it always reaches this lookup.
                 isPodcast = song.isPodcast || extra.isPodcast,
             )
         }
         if (song.albumName != null && song.artistId != null) return song
-        // Only tracks YouTube can answer for. A file on the device and a
-        // source-module track both carry ids this endpoint has never heard of,
-        // and asking would be a failed request per play, forever.
         if (song.localUri != null || song.videoId.length != YOUTUBE_ID_LENGTH) return song
         if (asked.add(song.videoId)) {
             scope.launch {
@@ -108,9 +92,7 @@ object ListeningRecorder {
         return song
     }
 
-    /** The most a single tick may contribute. A shade over the sampler's interval, so an ordinary
-     * tick that arrived late — a busy main thread, a device coming out of doze — is still counted
-     * in full, while the unbounded gap across a pause is not. */
+    /** The most a single tick may contribute. */
     private const val MAX_STEP_MS = 8_000L
 
     /** Under half a minute is not a listen, however it ended. */

@@ -13,7 +13,7 @@ data class ParsedJamInvite(
     val serverUrl: String? = null,
 )
 
-/** Relays a LilyBloom Music web or scheme invite from [com.lilybloom.music.MainActivity] to Compose. */
+/** Relays a LilyBloom Music web or scheme invite from [com.lilybloom.music.MainActivity]. */
 object JamInviteLink {
 
     const val ORIGIN = "https://lilybloom.kushagrasingh.in"
@@ -47,8 +47,7 @@ object JamInviteLink {
     /** Returns the normalized party code only for the public invite URL shape. */
     fun parse(value: String?): String? = parseInvite(value)?.code
 
-    /** Parses an incoming invite: 1. lilybloom://party/<CODE>?server=<SERVER> 2.
-     * https://lilybloom.kushagrasingh.in/invite/<CODE>?server=<SERVER> */
+    /** Parses an incoming invite: 1. lilybloom://party/<CODE>?server=<SERVER> 2.. */
     fun parseInvite(value: String?): ParsedJamInvite? {
         val uri = runCatching { URI(value ?: return null) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
@@ -56,7 +55,6 @@ object JamInviteLink {
         val query = uri.rawQuery
         val server = extractQueryParam(query, "server")?.let { sanitizeServerUrl(it) }
 
-        // 1. Custom scheme: lilybloom://party/<CODE> or lilybloom://party?code=<CODE>
         if (scheme == CUSTOM_SCHEME && host == CUSTOM_HOST) {
             val pathPart = uri.path.orEmpty().trim('/').takeIf { it.isNotBlank() }
             val candidate = pathPart ?: extractQueryParam(query, "code") ?: return null
@@ -64,7 +62,6 @@ object JamInviteLink {
             return ParsedJamInvite(code = code, serverUrl = server)
         }
 
-        // 2. Official web domain: https://lilybloom.kushagrasingh.in/invite/<CODE>
         if (scheme == "https" && host == HOST) {
             val match = INVITE_PATH.matchEntire(uri.path.orEmpty()) ?: return null
             val code = match.groupValues[1].uppercase()

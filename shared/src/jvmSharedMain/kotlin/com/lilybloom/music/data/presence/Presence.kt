@@ -23,8 +23,7 @@ import kotlin.random.Random
 
 enum class PresencePlatform(val wire: String) { Android("android"), Pc("pc") }
 
-/** Tells the LilyBloom Music server this install is open, so it can publish how many apps are open
- * right now (`GET /api/stats/live`). */
+/** Tells the LilyBloom Music server this install is open. */
 class Presence(
     private val platform: PresencePlatform,
     private val installId: String,
@@ -38,9 +37,6 @@ class Presence(
     init {
         if (enabled) {
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                // collectLatest: a change of state cancels whatever the last one was
-                // still doing, so a close cancels the ping loop and a quick reopen
-                // cancels a pending close.
                 open.collectLatest { isOpen ->
                     if (isOpen) {
                         while (true) {
@@ -48,7 +44,6 @@ class Presence(
                             delay(nextDelayMs())
                         }
                     } else if (announced) {
-                        // A window flicker or an activity restart is not a close.
                         delay(CLOSE_DEBOUNCE_MS)
                         send(open = false)
                     }
@@ -61,10 +56,7 @@ class Presence(
         if (enabled) open.value = isOpen
     }
 
-    /**
-     * For process exit, where nothing launched would get to run: sends the close
-     * on the calling thread, giving up after two seconds.
-     */
+    /** For process exit, where nothing launched would get to run. */
     fun closeBlocking() {
         if (!enabled) return
         open.value = false
@@ -73,7 +65,6 @@ class Presence(
 
     private fun nextDelayMs(): Long {
         val base = intervalSec.coerceIn(MIN_INTERVAL_SEC, MAX_INTERVAL_SEC) * 1000L
-        // ±10%, so a release that starts thousands of apps at once spreads out.
         return base + Random.nextLong(-base / 10, base / 10 + 1)
     }
 
@@ -84,8 +75,6 @@ class Presence(
             put("open", open)
         }.toString().toRequestBody(JSON)
         val request = Request.Builder().url(endpoint).post(body).build()
-        // Set before sending: a ping that times out may still have been counted,
-        // so it still needs a close.
         if (open) announced = true
         try {
             val call = Http.client.newCall(request)
@@ -102,7 +91,6 @@ class Presence(
                     ?.let { intervalSec = it }
             }
         } catch (e: Exception) {
-            // Offline, or the server is down. The next ping is soon enough.
             DebugLog.d(TAG, "presence ping failed: ${e.message}")
         }
     }

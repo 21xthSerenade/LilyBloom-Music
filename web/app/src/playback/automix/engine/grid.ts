@@ -4,7 +4,7 @@
 import type { TrackAnalysis } from '../analysis/types';
 
 export const BEATS_PER_BAR = 4;
-export const BEATS_PER_PHRASE = 32; // 8 bars
+export const BEATS_PER_PHRASE = 32;
 
 export interface Grid {
   beatSec: number;
@@ -26,9 +26,7 @@ export function gridOf(a: TrackAnalysis): Grid | null {
   };
 }
 
-/** LilyBloom Music: the analysis as the outgoing side of a blend sees it, its grid fields swapped
- * for the tail grid (see TrackAnalysis). The scheduler and the mix loop read the outgoing track
- * through this, so they stay AutoMix's. */
+/** LilyBloom Music: the analysis as the outgoing side of a blend sees it. */
 export function asOutgoing(a: TrackAnalysis): TrackAnalysis {
   if (a.tailGrid === undefined) return a;
   const t = a.tailGrid;

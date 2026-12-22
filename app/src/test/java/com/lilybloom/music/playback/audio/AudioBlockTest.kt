@@ -6,15 +6,13 @@ import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Verification of the canonical Float32 AudioBlock and PcmBoundary format conversion engine.
- */
+/** Verification of the canonical Float32 AudioBlock and PcmBoundary format conversion. */
 class AudioBlockTest {
 
     @Test
     fun `pcm16 round trip preserves full scale, zero, and small amplitude values`() {
         val testValues = shortArrayOf(
-            Short.MIN_VALUE, // -32768
+            Short.MIN_VALUE,
             -32767,
             -1000,
             -1,
@@ -22,7 +20,7 @@ class AudioBlockTest {
             1,
             1000,
             32766,
-            Short.MAX_VALUE // 32767
+            Short.MAX_VALUE
         )
         val channels = 1
         val frames = testValues.size
@@ -55,7 +53,7 @@ class AudioBlockTest {
     @Test
     fun `pcm24 packed round trip preserves full scale, zero, and small amplitude values`() {
         val testValues = intArrayOf(
-            -8388608, // Negative full scale (-2^23)
+            -8388608,
             -8388607,
             -100000,
             -1,
@@ -63,7 +61,7 @@ class AudioBlockTest {
             1,
             100000,
             8388606,
-            8388607  // Positive full scale (2^23 - 1)
+            8388607
         )
         val channels = 1
         val frames = testValues.size
@@ -93,7 +91,7 @@ class AudioBlockTest {
         for (i in testValues.indices) {
             val b0 = outBuf.get().toInt() and 0xFF
             val b1 = outBuf.get().toInt() and 0xFF
-            val b2 = outBuf.get().toInt() // sign-extended
+            val b2 = outBuf.get().toInt()
             val result = (b2 shl 16) or (b1 shl 8) or b0
             assertEquals("Mismatch at index $i for 24-bit value ${testValues[i]}", testValues[i], result)
         }
@@ -102,11 +100,11 @@ class AudioBlockTest {
     @Test
     fun `pcm32 round trip preserves full scale, zero, and small amplitude values`() {
         val testValues = intArrayOf(
-            Int.MIN_VALUE, // -2147483648
+            Int.MIN_VALUE,
             -1000000,
             0,
             1000000,
-            Int.MAX_VALUE  // 2147483647
+            Int.MAX_VALUE
         )
         val channels = 1
         val frames = testValues.size
@@ -166,11 +164,10 @@ class AudioBlockTest {
         val channels = 2
         val inBuf = ByteBuffer.allocate(frames * channels * 2).order(ByteOrder.LITTLE_ENDIAN)
 
-        // Write stereo pairs: (L0, R0), (L1, R1), ...
-        inBuf.putShort(1000); inBuf.putShort(-1000) // Frame 0
-        inBuf.putShort(2000); inBuf.putShort(-2000) // Frame 1
-        inBuf.putShort(3000); inBuf.putShort(-3000) // Frame 2
-        inBuf.putShort(4000); inBuf.putShort(-4000) // Frame 3
+        inBuf.putShort(1000); inBuf.putShort(-1000)
+        inBuf.putShort(2000); inBuf.putShort(-2000)
+        inBuf.putShort(3000); inBuf.putShort(-3000)
+        inBuf.putShort(4000); inBuf.putShort(-4000)
         inBuf.flip()
 
         val block = AudioBlock(channelCount = channels, capacityFrames = frames)
@@ -180,14 +177,14 @@ class AudioBlockTest {
         assertEquals(frames * channels, block.sampleCount)
 
         // Verify interleaved order in samples array
-        assertEquals(1000.0f / 32768.0f, block.samples[0], 0.00001f) // L0
-        assertEquals(-1000.0f / 32768.0f, block.samples[1], 0.00001f) // R0
-        assertEquals(2000.0f / 32768.0f, block.samples[2], 0.00001f) // L1
-        assertEquals(-2000.0f / 32768.0f, block.samples[3], 0.00001f) // R1
-        assertEquals(3000.0f / 32768.0f, block.samples[4], 0.00001f) // L2
-        assertEquals(-3000.0f / 32768.0f, block.samples[5], 0.00001f) // R2
-        assertEquals(4000.0f / 32768.0f, block.samples[6], 0.00001f) // L3
-        assertEquals(-4000.0f / 32768.0f, block.samples[7], 0.00001f) // R3
+        assertEquals(1000.0f / 32768.0f, block.samples[0], 0.00001f)
+        assertEquals(-1000.0f / 32768.0f, block.samples[1], 0.00001f)
+        assertEquals(2000.0f / 32768.0f, block.samples[2], 0.00001f)
+        assertEquals(-2000.0f / 32768.0f, block.samples[3], 0.00001f)
+        assertEquals(3000.0f / 32768.0f, block.samples[4], 0.00001f)
+        assertEquals(-3000.0f / 32768.0f, block.samples[5], 0.00001f)
+        assertEquals(4000.0f / 32768.0f, block.samples[6], 0.00001f)
+        assertEquals(-4000.0f / 32768.0f, block.samples[7], 0.00001f)
 
         val outBuf = ByteBuffer.allocate(frames * channels * 2).order(ByteOrder.LITTLE_ENDIAN)
         PcmBoundary.encode(block, PcmEncoding.PCM_16BIT, outBuf)
@@ -232,11 +229,11 @@ class AudioBlockTest {
 
     @Test
     fun `incomplete trailing bytes are preserved in input buffer`() {
-        val channels = 2 // 4 bytes per frame for PCM16
+        val channels = 2
         val inBuf = ByteBuffer.allocate(7).order(ByteOrder.LITTLE_ENDIAN)
-        inBuf.putShort(100) // L0
-        inBuf.putShort(200) // R0 (4 bytes = 1 full frame)
-        inBuf.put(0xAA.toByte()) // Incomplete trailing bytes (3 bytes)
+        inBuf.putShort(100)
+        inBuf.putShort(200)
+        inBuf.put(0xAA.toByte())
         inBuf.put(0xBB.toByte())
         inBuf.put(0xCC.toByte())
         inBuf.flip()
@@ -246,7 +243,7 @@ class AudioBlockTest {
 
         assertEquals(1, decoded)
         assertEquals(1, block.frameCount)
-        assertEquals(3, inBuf.remaining()) // 3 trailing bytes unconsumed
+        assertEquals(3, inBuf.remaining())
         assertEquals(0xAA.toByte(), inBuf.get())
         assertEquals(0xBB.toByte(), inBuf.get())
         assertEquals(0xCC.toByte(), inBuf.get())
@@ -254,7 +251,7 @@ class AudioBlockTest {
 
     @Test
     fun `buffer with fewer bytes than one full frame decodes zero frames`() {
-        val channels = 2 // 4 bytes per frame for PCM16
+        val channels = 2
         val inBuf = ByteBuffer.allocate(3).order(ByteOrder.LITTLE_ENDIAN)
         inBuf.put(1); inBuf.put(2); inBuf.put(3)
         inBuf.flip()
@@ -264,7 +261,7 @@ class AudioBlockTest {
 
         assertEquals(0, decoded)
         assertEquals(0, block.frameCount)
-        assertEquals(3, inBuf.remaining()) // Untouched
+        assertEquals(3, inBuf.remaining())
     }
 
     @Test
@@ -273,8 +270,8 @@ class AudioBlockTest {
         block.samples[0] = Float.NaN
         block.samples[1] = Float.POSITIVE_INFINITY
         block.samples[2] = Float.NEGATIVE_INFINITY
-        block.samples[3] = 2.5f  // Exceeds +1.0f
-        block.samples[4] = -3.0f // Exceeds -1.0f
+        block.samples[3] = 2.5f
+        block.samples[4] = -3.0f
         block.samples[5] = 0.5f
         block.reset(6)
 
@@ -283,12 +280,12 @@ class AudioBlockTest {
         PcmBoundary.encode(block, PcmEncoding.PCM_16BIT, buf16)
         buf16.flip()
 
-        assertEquals(0.toShort(), buf16.short) // NaN -> 0
-        assertEquals(Short.MAX_VALUE, buf16.short) // +Inf -> 32767
-        assertEquals(Short.MIN_VALUE, buf16.short) // -Inf -> -32768
-        assertEquals(Short.MAX_VALUE, buf16.short) // +2.5 -> 32767
-        assertEquals(Short.MIN_VALUE, buf16.short) // -3.0 -> -32768
-        assertEquals(16384.toShort(), buf16.short) // 0.5 -> 16384
+        assertEquals(0.toShort(), buf16.short)
+        assertEquals(Short.MAX_VALUE, buf16.short)
+        assertEquals(Short.MIN_VALUE, buf16.short)
+        assertEquals(Short.MAX_VALUE, buf16.short)
+        assertEquals(Short.MIN_VALUE, buf16.short)
+        assertEquals(16384.toShort(), buf16.short)
 
         // 24-bit encoding clamp
         val buf24 = ByteBuffer.allocate(6 * 3).order(ByteOrder.LITTLE_ENDIAN)
@@ -302,21 +299,21 @@ class AudioBlockTest {
             return (b2 shl 16) or (b1 shl 8) or b0
         }
 
-        assertEquals(0, read24(buf24)) // NaN -> 0
-        assertEquals(8388607, read24(buf24)) // +Inf -> +8388607
-        assertEquals(-8388608, read24(buf24)) // -Inf -> -8388608
-        assertEquals(8388607, read24(buf24)) // +2.5 -> +8388607
-        assertEquals(-8388608, read24(buf24)) // -3.0 -> -8388608
+        assertEquals(0, read24(buf24))
+        assertEquals(8388607, read24(buf24))
+        assertEquals(-8388608, read24(buf24))
+        assertEquals(8388607, read24(buf24))
+        assertEquals(-8388608, read24(buf24))
 
         // Float encoding sanitization
         val bufFloat = ByteBuffer.allocate(6 * 4).order(ByteOrder.LITTLE_ENDIAN)
         PcmBoundary.encode(block, PcmEncoding.PCM_FLOAT, bufFloat)
         bufFloat.flip()
 
-        assertEquals(0.0f, bufFloat.float, 0.0f) // NaN -> 0.0f
-        assertEquals(1.0f, bufFloat.float, 0.0f) // +Inf -> 1.0f
-        assertEquals(-1.0f, bufFloat.float, 0.0f) // -Inf -> -1.0f
-        assertEquals(2.5f, bufFloat.float, 0.0f) // Finite preserves float headroom
+        assertEquals(0.0f, bufFloat.float, 0.0f)
+        assertEquals(1.0f, bufFloat.float, 0.0f)
+        assertEquals(-1.0f, bufFloat.float, 0.0f)
+        assertEquals(2.5f, bufFloat.float, 0.0f)
         assertEquals(-3.0f, bufFloat.float, 0.0f)
         assertEquals(0.5f, bufFloat.float, 0.0f)
     }
@@ -330,11 +327,10 @@ class AudioBlockTest {
         src.reset(10)
 
         val dst = AudioBlock(channelCount = 2, capacityFrames = 10)
-        // Copy frames 2..5 (4 frames) to dst starting at frame 1
         dst.copyFrom(src, sourceStartFrame = 2, destStartFrame = 1, frames = 4)
 
         assertEquals(5, dst.frameCount)
-        assertEquals(0.0f, dst.samples[0], 0.0f) // dst frame 0 untouched
+        assertEquals(0.0f, dst.samples[0], 0.0f)
         assertEquals(0.0f, dst.samples[1], 0.0f)
 
         // dst frame 1 receives src frame 2 (samples 4, 5)

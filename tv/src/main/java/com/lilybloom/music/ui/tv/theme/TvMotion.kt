@@ -8,10 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
 
-/**
- * Apple Design System Animation and Motion Tokens.
- * Derived from Apple macOS 26 / tvOS Design Specifications.
- */
+/** Apple Design System Animation and Motion Tokens. */
 enum class AppleDuration(val millis: Int) {
     Instant(0),
     Fast(100),
@@ -39,9 +36,7 @@ data class AppleMotionTokens(
     val reveal: Int = AppleDuration.Reveal.millis,
 )
 
-/**
- * Creates an Apple-spec spring animation spec.
- */
+/** Creates an Apple-spec spring animation spec. */
 fun <T> appleSpring(
     preset: AppleSpringPreset = AppleSpringPreset.Smooth,
     visibilityThreshold: T? = null,
@@ -51,9 +46,7 @@ fun <T> appleSpring(
     visibilityThreshold = visibilityThreshold,
 )
 
-/**
- * Creates an Apple-spec tween animation spec.
- */
+/** Creates an Apple-spec tween animation spec. */
 fun <T> appleTween(
     duration: AppleDuration = AppleDuration.Normal,
     easing: Easing = FastOutSlowInEasing,

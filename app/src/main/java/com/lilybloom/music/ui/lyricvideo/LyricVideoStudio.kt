@@ -127,40 +127,30 @@ import kotlinx.coroutines.launch
 /** The studio's pill entries, in the order they are worked through. */
 private enum class LyricVideoTab { LYRICS, CARD_STYLE, BACKGROUND, EFFECTS, EXPORT }
 
-/** The chosen state: white with near-black type in both themes, outlined so it still reads on a
- * light surface — the poster studio's own convention, kept so the two studios read as one place. */
+/** The chosen state: white with near-black type in both themes. */
 private val StudioSelectedBackground = Color.White
 private val StudioSelectedForeground = Color(0xFF111114)
 
-/** The lyric video studio itself: the picked lines, staged four ways, rendered as a short video of
- * the song segment with the words lighting word by word. */
+/** The lyric video studio itself: the picked lines, staged four ways. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LyricVideoStudio(
     request: LyricsShareRequest,
     modifier: Modifier = Modifier,
-    /** Which of the request's lines start picked, by index. Null picks them all, as the share
-     * flow's already-chosen passage wants; the player's menu hands over the whole song and
-     * preselects only the passage being sung. */
+    /** Which of the request's lines start picked, by index. */
     initialSelected: Set<Int>? = null,
     /** The sleeve, where the caller already loaded it behind the popup. */
     initialCover: Bitmap? = null,
-    /** Whether the preview's song segment starts on its own. The route pauses the playing track for
-     * the visit, so it does; the sheet over the player leaves the first play to the listener,
-     * whose track is still sounding underneath. */
+    /** Whether the preview's song segment starts on its own. */
     autoPlayAudio: Boolean = true,
     coverPreloaded: Boolean = false,
     onFirstFrameReady: () -> Unit = {},
-    /** The shell's padding on the full-screen route, so the preview can lift level with the back
-     * button the way the poster studio's does. Zero in the player sheet, whose own title row
-     * already sits above. */
+    /** The shell's padding on the full-screen route. */
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    // The video follows the app's theme as it is actually shown, which the
-    // colour scheme knows even when it differs from the system's.
     val videoDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val firstFrameReady by rememberUpdatedState(onFirstFrameReady)
 
@@ -174,17 +164,12 @@ internal fun LyricVideoStudio(
     val chosenLines = remember(sungLines, selected) {
         sungLines.filterIndexed { index, _ -> index in selected }
     }
-    // The studio opens in the global lyric font; its own dropdown can then override it for this
-    // video without rewriting the global one.
     var options by remember(request) {
         mutableStateOf(
             LyricVideoOptions(
                 font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
                 importedFontPath = ImportedFonts.refreshSelected(context),
                 watermarkPosition = WatermarkPreference.read(context),
-                // Every visit starts clean: the Default lyric style and every studio slider at 0%,
-                // never carried over from the player, the floating lyrics or the last visit. The
-                // choices made here stay in this studio and are not written back to the shared
                 motionStyle = LyricMotionStyle.KaraokeSweep,
                 codeTiltPercent = 0,
                 codeDepthPercent = 0,
@@ -198,9 +183,6 @@ internal fun LyricVideoStudio(
     // from the Export pill, so the setup below the preview is only
     // editing and Save/Share can never end up stuck under the pill bar.
     var exportSheetOpen by remember(request) { mutableStateOf(false) }
-    // The passage at the length asked for: trimmed, held, or as sung. The
-    // preview, the painter's progress and the exporter all run on this
-    // one timeline, so the length shown is the length rendered.
     val timeline = remember(chosenLines, options.duration, options.customDurationSeconds) {
         lyricVideoTimeline(
             chosenLines,
@@ -210,9 +192,6 @@ internal fun LyricVideoStudio(
     }
     val outputDurationMs = timeline?.durationMs ?: options.targetDurationMs ?: 10_000L
 
-    // The sleeve, loaded once off the interface thread; every option
-    // change repaints from it. The route loads it behind the popup and
-    // hands it over; the share flow lets it arrive here.
     var cover by remember(request) { mutableStateOf(initialCover) }
     var coverLoaded by remember(request) { mutableStateOf(coverPreloaded) }
     LaunchedEffect(request) {
@@ -228,8 +207,6 @@ internal fun LyricVideoStudio(
         options.copy(
             quality = LyricVideoQuality.P720,
             effectIntensity = 1f,
-            // The tilt and depth sliders ride the live painter like
-            // the effect slider, so dragging them never rebuilds it.
             codeTiltPercent = DEFAULT_CODE_TILT_PERCENT,
             codeDepthPercent = DEFAULT_CODE_DEPTH_PERCENT,
             duration = LyricVideoDuration.AUTO,
@@ -242,9 +219,6 @@ internal fun LyricVideoStudio(
     val codeTiltNow by rememberUpdatedState(options.codeTiltPercent)
     val codeDepthNow by rememberUpdatedState(options.codeDepthPercent)
     var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
-    // The Code staging's still painter: the same preview frame with the export's full treatment
-    // (render scale 1.0, full neighbours layer, baked blur, reflection), built beside the lite
-    // playing painter.
     var sharpPainter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
@@ -286,9 +260,6 @@ internal fun LyricVideoStudio(
                     segments = timeline?.segments.orEmpty(),
                     cover = cover,
                     coverLoaded = true,
-                    // Not a preview painter: full render scale, full
-                    // neighbours, baked blur and reflection, exactly
-                    // the export's treatment at the preview's 720p.
                     preview = false,
                 ).also {
                     it.effectIntensity = effectIntensityNow
@@ -312,8 +283,6 @@ internal fun LyricVideoStudio(
         }
     }
 
-    // A duration change re-cuts the timeline; the painter's progress
-    // follows it in place rather than through a rebuild.
     LaunchedEffect(timeline, painter, sharpPainter) {
         painter?.let {
             it.segments = timeline?.segments.orEmpty()
@@ -361,8 +330,6 @@ internal fun LyricVideoStudio(
                 frameRate = options.frameRate.fps,
                 timelineOverride = timeline,
                 lengthOverrideMs = options.targetDurationMs,
-                // The painter draws its own opaque background; the still
-                // underneath only sets the video's length.
                 backdropBitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888),
                 fileName = "lyric-video.mp4",
                 onAudioUsed = { audioUsed = it },
@@ -381,8 +348,6 @@ internal fun LyricVideoStudio(
         }
     }
 
-    // The setup scrolls under a preview that starts large and normal at the top, aligned under the
-    // back button, and settles into a mini preview stuck to the top as the choices move.
     val setupScroll = rememberScrollState()
     val configuration = LocalConfiguration.current
 
@@ -396,10 +361,6 @@ internal fun LyricVideoStudio(
                 end = contentPadding.calculateEndPadding(
                     LocalLayoutDirection.current,
                 ),
-                // The preview's top edge stands level with the back
-                // button, as in the poster studio: the shell reserves
-                // the whole top bar above, and lifting by its content
-                // height puts the frame's top on the button's top.
                 top = (contentPadding.calculateTopPadding() - TopBarContentHeight)
                     .coerceAtLeast(0.dp),
                 bottom = contentPadding.calculateBottomPadding(),
@@ -597,10 +558,6 @@ internal fun LyricVideoStudio(
 
                 LyricVideoTab.CARD_STYLE -> {
                     SectionLabel(stringResource(R.string.lyric_video_style))
-                    // The stagings in their order, code editor last, on
-                    // one row that never wraps: Code stands beside Card,
-                    // not dropped below Focus. The row shares its width
-                    // by label, Player card taking the wider share.
                     StyleChipRow(
                         labels = listOf(
                             stringResource(R.string.lyric_video_style_focus),
@@ -644,8 +601,6 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
-                    // The dropdown under the stagings: the card style for every staging but Code,
-                    // whose panel is an editor and takes a language instead.
                     if (options.style == LyricVideoStyle.CODE_EDITOR) {
                         val languageTitle = stringResource(
                             R.string.lyric_video_style_code,
@@ -723,8 +678,6 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
-                    // The lyric motion style, under that dropdown: how the sung line travels in
-                    // this video.
                     if (options.style != LyricVideoStyle.CODE_EDITOR) {
                         SectionLabel(stringResource(R.string.lyric_motion_style))
                         MotionStyleDropdown(
@@ -848,9 +801,6 @@ internal fun LyricVideoStudio(
                             label = stringResource(R.string.poster_effect_intensity),
                             value = options.effectIntensity,
                             valueRange = 0f..2f,
-                            // Live on the painter while dragging, so the preview answers the
-                            // finger; committed to the options (and the export) on release, so a
-                            // drag does not recompose the studio or rebuild anything per tick.
                             onValueChange = {
                                 painter?.effectIntensity = it
                                 sharpPainter?.effectIntensity = it
@@ -886,8 +836,6 @@ internal fun LyricVideoStudio(
         }
 
     }
-        // The tabs as a floating pill, in the Home pill's shape and the poster studio's: Lirik,
-        // Kartu, Latar, Efek, Ekspor.
         StudioPillTabs(
             tabs = listOf(
                 StudioPillTab(
@@ -940,9 +888,6 @@ internal fun LyricVideoStudio(
             onDismissRequest = { exportSheetOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            // Liquid Glass thins the sheet to a translucent tint over its
-            // scrim; the controls inside carry the rim. Off, the plain
-            // surface it always was.
             containerColor = MaterialTheme.colorScheme.surface.copy(
                 alpha = if (lyricGlassOn()) 0.86f else 1f,
             ),
@@ -1019,7 +964,6 @@ internal fun LyricVideoStudio(
                                 stringResource(R.string.lyric_video_duration_longer),
                             ) {
                                 haptics.play(Haptic.Tap)
-                                // No upper limit: the song itself is the only end.
                                 options = options.copy(
                                     customDurationSeconds = options.customDurationSeconds + 5,
                                 )
@@ -1177,8 +1121,7 @@ internal fun LyricVideoStudio(
     }
 }
 
-/** The sticky preview's frame: large at the top of the setup scroll, settling into a mini preview
- * stuck to the top as the choices move. */
+/** The sticky preview's frame: large at the top of the setup scroll. */
 @Composable
 private fun StickyPreviewFrame(
     scrollState: ScrollState,
@@ -1237,15 +1180,10 @@ private fun LyricVideoPreview(
         val stillImage = remember(still) { still.asImageBitmap() }
         Canvas(frameModifier) {
             previewTick.value
-            // Repaint in place: an effect-slider drag on the still frame
-            // answers at once instead of waiting for a rebuild.
             stillPainter.render(null, still)
             drawImage(
                 image = stillImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                // Bilinear with mipmaps, as the poster preview
-                // draws: Low alone aliases the downscale to the
-                // canvas and the watermark mark goes burik.
                 filterQuality = FilterQuality.Medium,
             )
         }
@@ -1255,9 +1193,6 @@ private fun LyricVideoPreview(
     val audio = remember(song.videoId) { LyricVideoAudio(context) }
     val playingState = remember(song.videoId) { mutableStateOf(autoPlayAudio) }
     val positionState = remember(timeline) { mutableLongStateOf(0L) }
-    // The frame clock's own position, sub-millisecond, read only in the
-    // canvas's draw phase. The transport keeps the whole-millisecond
-    // holder above; the words follow this one.
     val displayedState = remember(timeline) { mutableFloatStateOf(0f) }
     val dragState = remember(timeline) { mutableStateOf<Long?>(null) }
     val audioUnavailableState = remember(timeline) { mutableStateOf(false) }
@@ -1268,9 +1203,6 @@ private fun LyricVideoPreview(
     DisposableEffect(audio) {
         onDispose { audio.release() }
     }
-    // A new timeline is a new segment: load it from its start and play
-    // it if the preview was playing, so the heard start and end always
-    // match the picked lines. The old segment never sounds past this.
     LaunchedEffect(timeline) {
         positionState.longValue = 0L
         displayedState.floatValue = 0f
@@ -1287,8 +1219,6 @@ private fun LyricVideoPreview(
         audioReady = loaded
         audioUnavailableState.value = !loaded
     }
-    // The clock. The audio's reported position is the authority, but it arrives in whole
-    // milliseconds and, on many devices, in steps: the same value for several frames, then a jump.
     LaunchedEffect(timeline) {
         var displayedMs = 0f
         var lastFrame = 0L
@@ -1299,10 +1229,6 @@ private fun LyricVideoPreview(
         var restStartFrame: Long? = null
         var lastPublishFrame = 0L
         fun publish(force: Boolean = false, frame: Long = 0L) {
-            // Thirty frames a second while playing: the painter is
-            // software on the interface thread, and a 90 or 120 Hz
-            // phone asking it for every vsync was the preview lag.
-            // Pause, seek, rest and scrub publish at once.
             if (!force && frame != 0L && playingNow && !resting &&
                 lastPublishFrame != 0L &&
                 frame - lastPublishFrame < 33_333_333L
@@ -1322,7 +1248,6 @@ private fun LyricVideoPreview(
         }
         while (true) {
             if (!playingNow && !resting) {
-                // A seek while paused lands at once, not on resume.
                 if (positionState.longValue != lastWrittenMs) {
                     displayedMs = positionState.longValue.toFloat()
                     publish()
@@ -1339,10 +1264,6 @@ private fun LyricVideoPreview(
                     ((frame - lastFrame) / 1_000_000f).coerceIn(0f, 50f)
                 }
                 lastFrame = frame
-                // A seek or restart written from outside the clock:
-                // show the target now and let the audio catch up,
-                // rather than flashing the old position until the
-                // player's seek lands.
                 if (positionState.longValue != lastWrittenMs) {
                     displayedMs = positionState.longValue.toFloat()
                     seeking = true
@@ -1368,9 +1289,6 @@ private fun LyricVideoPreview(
                         }
                     }
                     !audioReady && !audioUnavailableState.value -> {
-                        // The segment is still loading: hold the frame
-                        // where it is rather than running a silent clock
-                        // the audio would then jump back.
                         publish()
                     }
                     audioReady -> {
@@ -1384,16 +1302,11 @@ private fun LyricVideoPreview(
                                 if (error in -240f..240f) {
                                     seeking = false
                                 } else if (seekWaitMs > 600f) {
-                                    // The seek never landed where it was
-                                    // sent; the audio is the authority.
                                     seeking = false
                                     displayedMs = sample.toFloat()
                                 }
                             }
                             anchorStale -> {
-                                // Resuming: never step the words back to a sample the
-                                // extrapolation had already passed; hold and let the audio catch
-                                // up. A sample far away is a seek the clock did not write.
                                 val error = sample - displayedMs
                                 displayedMs = if (error in -240f..240f) {
                                     maxOf(displayedMs, sample.toFloat())
@@ -1403,9 +1316,6 @@ private fun LyricVideoPreview(
                                 anchorStale = false
                             }
                             audio.isPlaying -> {
-                                // Extrapolate at the frame's pace and pull toward the sample: the
-                                // sample arrives stepped, and painting it raw held the words then
-                                // jumped them. A sample far ahead is a jump; a sample far behind
                                 val predicted = displayedMs + dtMs
                                 val error = sample - predicted
                                 displayedMs = when {
@@ -1418,15 +1328,12 @@ private fun LyricVideoPreview(
                                 }
                             }
                             else -> {
-                                // Buffering: hold with the audio.
                             }
                         }
                         publish(frame = frame)
                         if (sample >= lengthMs && !seeking) resting = true
                     }
                     else -> {
-                        // The silent clock: the same frame-paced
-                        // extrapolation, with no sample to answer to.
                         if (anchorStale) {
                             anchorStale = false
                         } else {
@@ -1492,15 +1399,9 @@ private fun LyricVideoPreview(
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(frameModifier) {
-            // Read in the draw phase only: a new position or an effect
-            // tick redraws this canvas, recomposing nothing.
             previewTick.value
             val shownMs = (dragState.value?.toFloat() ?: displayedState.floatValue)
                 .coerceIn(0f, lengthMs.toFloat())
-            // Playing runs the lite painter; pause, scrub and the rest
-            // at the end swap to the sharp painter where one stands
-            // (Code), so the still frame is full sharp, neighbours and
-            // all, while motion keeps its light 30fps frame.
             val lite = playingState.value && dragState.value == null && !resting
             val activePainter = if (lite) painter else sharpPainter ?: painter
             val activeBitmap = if (activePainter === painter) {
@@ -1521,14 +1422,8 @@ private fun LyricVideoPreview(
             drawImage(
                 image = activeImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                // Bilinear with mipmaps, as the poster preview
-                // draws: Low alone aliases the downscale to the
-                // canvas and the watermark mark goes burik.
                 filterQuality = FilterQuality.Medium,
             )
-            // Playing Code: the lite frame carries no header or
-            // watermark; the sharp painter's chrome lays over it at
-            // full frame size, so small type stays tajam in motion.
             if (lite && sharpPainter != null && chromeBitmap != null &&
                 chromeImage != null
             ) {
@@ -1558,9 +1453,7 @@ private fun LyricVideoPreview(
     }
 }
 
-/** The preview's play button, seek slider and timers. The position is read here quantized to a
- * tenth of a second, so this row recomposes ten times a second while the sung line above it still
- * moves every frame. */
+/** The preview's play button, seek slider and timers. */
 @Composable
 private fun PreviewTransport(
     positionState: State<Long>,
@@ -1575,7 +1468,6 @@ private fun PreviewTransport(
     val shownMs by remember(positionState, dragState, lengthMs) {
         derivedStateOf {
             val raw = (dragState.value ?: positionState.value).coerceIn(0L, lengthMs)
-            // The end itself is shown exactly, not rounded down from it.
             if (raw >= lengthMs) lengthMs else (raw / 100L) * 100L
         }
     }
@@ -1613,8 +1505,6 @@ private fun PreviewTransport(
             LiquidBubbleSlider(
                 value = shownMs.toFloat(),
                 onValueChange = { raw ->
-                    // The frame follows the finger to the millisecond;
-                    // only the timer row below quantizes its reading.
                     dragState.value = raw.roundToInt().toLong()
                 },
                 onValueChangeFinished = {
@@ -1639,9 +1529,6 @@ private fun PreviewTransport(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            // The stretch of the song itself the video carries, in
-            // song time, beside the elapsed timer. It moves with the
-            // picked lines, because the timeline does.
             val segmentStart = timeline.segments.firstOrNull()?.first
             val segmentEnd = timeline.segments.lastOrNull()?.second
             if (segmentStart != null && segmentEnd != null) {
@@ -1664,9 +1551,7 @@ private fun PreviewTransport(
     }
 }
 
-/** This mode's font dropdown: the current face named on a row, opening the shared elegant popup —
- * search, built-in and system faces with a lyric preview in each, imported files, and import right
- * in the popup. */
+/** This mode's font dropdown: the current face named on a row. */
 @Composable
 private fun FontPickerRow(
     options: LyricVideoOptions,
@@ -1743,8 +1628,7 @@ private fun formatClockMs(ms: Long): String {
     }
 }
 
-/** One non-time slider with its signed percent beside the label: the middle of the track is 0%, the
- * left end -100% and the right end +100%, so left always reads minus and right always reads plus. */
+/** One non-time slider with its signed percent beside the label. */
 @Composable
 private fun SignedPercentSliderRow(
     label: String,
@@ -1753,10 +1637,6 @@ private fun SignedPercentSliderRow(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = onValueChange,
 ) {
-    // The drag lives here until it is released: the label and thumb
-    // follow the finger from local state, [onValueChange] previews
-    // the value where it is shown, and only the release commits it
-    // to the caller's state.
     var local by remember(value) { mutableStateOf(value) }
     val centre = (valueRange.start + valueRange.endInclusive) / 2f
     val half = (valueRange.endInclusive - valueRange.start) / 2f
@@ -1827,8 +1707,7 @@ private fun Note(text: String) {
     )
 }
 
-/** The card styles on offer, in the order the picker lists them: the glass family first, then the
- * neutrals. */
+/** The card styles on offer, in the order the picker lists them: the glass family first. */
 @Composable
 private fun cardStyleChoices(): List<Pair<LyricVideoCardStyle, String>> = listOf(
     LyricVideoCardStyle.GLASS to stringResource(R.string.lyric_video_card_glass),
@@ -1897,9 +1776,7 @@ private fun motionStyleChoices(): List<Pair<LyricMotionStyle, String>> = listOf(
     LyricMotionStyle.CodeEditor to stringResource(R.string.lyric_motion_code_editor),
 )
 
-/** The shared lyric motion style as a dropdown, the one picker both the Kartu and Efek tabs show.
- * It only reports the pick; the caller writes it to the options and the shared setting, so the two
- * tabs can never disagree about what was chosen. */
+/** The shared lyric motion style as a dropdown. */
 @Composable
 private fun MotionStyleDropdown(
     selected: LyricMotionStyle,
@@ -1914,8 +1791,7 @@ private fun MotionStyleDropdown(
     )
 }
 
-/** One staging axis of the code screen as a signed percent: the middle of the track is 0 (upright
- * for the lean, flat for the depth), the ends stage it fully either way. */
+/** One staging axis of the code screen as a signed percent. */
 @Composable
 private fun CodePercentSliderRow(
     label: String,
@@ -1932,15 +1808,12 @@ private fun CodePercentSliderRow(
     )
 }
 
-/** The watermark template positions on offer, in the shared order both studios list them: bottom
- * centre first, the default. Every option still draws the mandatory mark; there is no off choice. */
+/** The watermark template positions on offer. */
 @Composable
 private fun watermarkChoices(): List<Pair<WatermarkPosition, String>> =
     WatermarkPosition.entries.map { it to stringResource(it.labelRes) }
 
-/** One style choice as a row that opens the app's elegant popup — the updater alert's card, wide
- * like the poster studio's song picker — with every variation listed and the chosen one in white
- * with its check. */
+/** One style choice as a row that opens the app's elegant popup. */
 @Composable
 private fun <T> StylePickerRow(
     title: String,
@@ -2073,8 +1946,6 @@ private fun StyleChipRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    // Shares by position, matching the staging order: Focus, Lyrics,
-    // Player card, Card, Code.
     val shares = listOf(1f, 1.05f, 1.55f, 0.85f, 0.85f)
     Row(
         modifier = Modifier.fillMaxWidth(),

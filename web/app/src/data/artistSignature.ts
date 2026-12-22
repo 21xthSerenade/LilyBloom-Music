@@ -7,7 +7,7 @@ import { lyricsGet } from '@/lyrics/http';
 import { normalized } from './apple/artistPage';
 
 export const MAX_SIGNATURE_API_URL_LENGTH = 500;
-const USER_AGENT = 'LilyBloomMusic/1.10.0 (Desktop; +https://github.com/21xthSerenade/LilyBloom-Music)';
+const USER_AGENT = 'LilyBloomMusic/1.10.0 (Desktop; +https:
 const PAPER_LUMINANCE = 0.92;
 const SCAN_WHITE_FRACTION = 0.55;
 
@@ -23,7 +23,7 @@ export function normalizeSignatureApiUrl(raw: string): string {
 
 export function isValidSignatureApiUrl(baseUrl: string): boolean {
   const base = normalizeSignatureApiUrl(baseUrl);
-  return base.startsWith('http://') || base.startsWith('https://');
+  return base.startsWith('http:
 }
 
 export function effectiveSignatureBaseUrl(enabled: boolean, baseUrl: string): string | null {
@@ -122,9 +122,7 @@ function rankSignature(sig: RawSignature, url: string): number {
   return license * 1000 + formatScore * 100 + verificationScore * 10 + panoramic;
 }
 
-/** Mirrors Android's ArtistSignatureRepository.parse(): ranks by license, SVG preference,
- * verification, and panoramic aspect ratio. Returns null on ambiguous `matches[]` responses
- * instead of guessing. */
+/** Mirrors Android's ArtistSignatureRepository.parse(): ranks by license, SVG preference. */
 export function parseArtistSignature(body: string): ArtistSignature | null {
   let root: { signatures?: unknown; matches?: unknown };
   try {
@@ -161,7 +159,7 @@ export function parseArtistSignature(body: string): ArtistSignature | null {
   return best;
 }
 
-/** `true` when `GET base/v1/health` responds 2xx. Never throws. */
+/** `true` when `GET base/v1/health` responds 2xx. */
 export async function checkSignatureHealth(rawUrl: string): Promise<boolean> {
   const base = normalizeSignatureApiUrl(rawUrl);
   if (!isValidSignatureApiUrl(base)) return false;
@@ -191,7 +189,6 @@ export function useArtistSignature(artistName: string | undefined): ArtistSignat
     enabled: Boolean(artistName && baseUrl && key),
     staleTime: Infinity,
     gcTime: 30 * 60_000,
-    // Bounded retries for self-hosted cold starts (e.g. Render free tier).
     retry: (count, error) => !(error instanceof Error && error.name === 'AbortError') && count < 3,
     retryDelay: (attempt) => [2000, 5000, 10000][attempt] ?? 10000,
   });
@@ -218,7 +215,6 @@ async function fetchSignatureBlob(url: string, format: string): Promise<Blob | n
         return new Blob([response.body], { type: format === 'svg' ? 'image/svg+xml' : 'text/plain' });
       }
     } catch {
-      // Fall through to direct fetch when bridge isn't permitted or unavailable.
     }
   }
 
@@ -231,10 +227,7 @@ async function fetchSignatureBlob(url: string, format: string): Promise<Blob | n
   }
 }
 
-/**
- * Ports Android's SignatureInkTransformation: turns dark ink on white paper
- * scans into transparent strokes (white on dark heroes, near-black on light).
- */
+/** Ports Android's SignatureInkTransformation. */
 async function transformRasterInk(blob: Blob, darkSurface: boolean): Promise<Blob> {
   const bitmap = await createImageBitmap(blob).catch(() => null);
   if (!bitmap) return blob;
@@ -285,7 +278,7 @@ async function transformRasterInk(blob: Blob, darkSurface: boolean): Promise<Blo
   }
 }
 
-/** Fetches the signature image cleanly (handling Wikimedia User-Agent + raster paper cleanup). */
+/** Fetches the signature image cleanly (handling Wikimedia User-Agent + raster paper. */
 export function usePreparedSignatureSrc(
   signature: ArtistSignature | null,
   darkSurface: boolean,
@@ -307,7 +300,6 @@ export function usePreparedSignatureSrc(
       const blob = await fetchSignatureBlob(signature.imageUrl, signature.format);
       if (cancelled) return;
       if (!blob) {
-        // Fallback to raw URL in case browser image tag can load it directly.
         setSrc(signature.imageUrl);
         return;
       }

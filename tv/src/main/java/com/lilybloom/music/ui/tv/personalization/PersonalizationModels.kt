@@ -131,9 +131,7 @@ object NicknamePolicy {
         return count
     }
 
-    /**
-     * Unicode-safe backspace that deletes exactly one grapheme cluster before cursor without splitting emoji.
-     */
+    /** Unicode-safe backspace that deletes exactly one grapheme cluster before cursor without. */
     fun deletePreviousGrapheme(text: String, cursorIndex: Int): Pair<String, Int> {
         if (text.isEmpty() || cursorIndex <= 0) return Pair(text, cursorIndex)
         val it = BreakIterator.getCharacterInstance()
@@ -144,9 +142,7 @@ object NicknamePolicy {
         return Pair(newText, prevBoundary)
     }
 
-    /**
-     * Unicode-safe cursor movement to the left by one grapheme cluster.
-     */
+    /** Unicode-safe cursor movement to the left by one grapheme cluster. */
     fun moveCursorLeft(text: String, cursorIndex: Int): Int {
         if (text.isEmpty() || cursorIndex <= 0) return 0
         val it = BreakIterator.getCharacterInstance()
@@ -155,9 +151,7 @@ object NicknamePolicy {
         return if (prev != BreakIterator.DONE) prev else 0
     }
 
-    /**
-     * Unicode-safe cursor movement to the right by one grapheme cluster.
-     */
+    /** Unicode-safe cursor movement to the right by one grapheme cluster. */
     fun moveCursorRight(text: String, cursorIndex: Int): Int {
         if (text.isEmpty() || cursorIndex >= text.length) return text.length
         val it = BreakIterator.getCharacterInstance()

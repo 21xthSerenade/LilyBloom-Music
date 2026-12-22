@@ -1,4 +1,3 @@
-// Registers <am-lyrics>.
 import '@uimaxbai/am-lyrics/am-lyrics.js';
 import { Check, ChevronDown, Languages, Minus, Settings2, Speech } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -36,11 +35,10 @@ type AmLyricsElement = HTMLElement & {
   updateComplete?: Promise<unknown>;
 };
 
-/** am-lyrics' own footer offers to fetch from its own providers; ours decide (prompt §10.2). */
+/** am-lyrics' own footer offers to fetch from its own providers. */
 const HIDE_FOOTER = '.lyrics-footer { visibility: hidden !important; pointer-events: none !important; }';
 
-/** The side panel and the full-screen player carry the pronounce and translate controls in their
- * own footer, so am-lyrics' header (and its download menu) is hidden there. */
+/** The side panel and the full-screen player carry the pronounce and translate controls in. */
 const HIDE_HEADER =
   '.lyrics-header { visibility: hidden !important; pointer-events: none !important; }';
 
@@ -62,9 +60,7 @@ function getLyricSheet(): CSSStyleSheet {
   return sharedLyricSheet;
 }
 
-/** Both weights, fetched once. am-lyrics measures its lines for the scroll and the wipe, so it's
- * only built once the face is in: built earlier, it laid out in the fallback and then jumped when
- * the font arrived. */
+/** Both weights, fetched once. am-lyrics measures its lines for the scroll and the wipe. */
 export function preloadLyricFont(): Promise<void> {
   lyricFont ??= Promise.race([
     Promise.all([document.fonts.load(`700 28px ${LYRIC_FONT}`), document.fonts.load(`400 28px ${LYRIC_FONT}`)]),
@@ -85,14 +81,12 @@ function useLyricFont(): boolean {
   return ready;
 }
 
-/** am-lyrics fades the four lines either side of the current one (0.7, 0.58, 0.46) and leaves every
- * line past them at its base 0.8, so the fifth line on came back brighter. Those stay at the
- * farthest step. */
+/** am-lyrics fades the four lines either side of the current one (0.7, 0.58. */
 const FAR_LINES =
   ':host(:not([data-light])) .lyrics-line:not(.active):not(.pre-active):not(.lyrics-activest):not(.post-active-line):not(.next-active-line)' +
   ':not(.prev-2):not(.prev-3):not(.next-2):not(.next-3):not(.lyrics-gap) { opacity: 0.46; }';
 
-/** Crisp light-mode palette (#222225 active, #B8B8BC / --lyrics-inactive inactive) for light panels. */
+/** Crisp light-mode palette (#222225 active, #B8B8BC / --lyrics-inactive inactive) for. */
 const LIGHT_THEME = `
   :host([data-light]) {
     --am-lyrics-highlight-color: #222225;
@@ -139,9 +133,7 @@ const LIGHT_THEME = `
   }
 `;
 
-/** The full-screen player's sizing (report §7): its line size, set on the host by breakpoint,
- * replaces all three of am-lyrics' container tiers, and the current line sits a third of the way
- * down. */
+/** The full-screen player's sizing (report §7): its line size. */
 const FULL_SIZE =
   ':host([data-full]) .lyrics-container { --lyplus-font-size-base: var(--lilybloom-lyric-size, 34px);' +
   ' --am-lyrics-line-height: 1.2; --am-lyrics-line-spacing: calc(var(--lilybloom-lyric-size, 34px) * 0.7);' +
@@ -177,12 +169,8 @@ function LyricsView({
   const [romanization, setRomanization] = useState(false);
   const [translation, setTranslation] = useState(false);
   const isDarkTheme = useIsDarkTheme();
-  // Keep light dark-text styling on the light frosted glass panel (`!isDarkTheme`) unless Canvas/fullscreen provides dark backing.
   const isLightPanel = !full && !hasCanvas && !darkSurface && !isDarkTheme;
 
-  // Created by hand, with its TTML set before it's attached: am-lyrics starts loading the moment
-  // it connects, and through React the properties arrive a beat later, so its first load went to
-  // its own providers with no title and finished after ours.
   useEffect(() => {
     const el = document.createElement('am-lyrics') as AmLyricsElement;
     const initialTtml = ttml;
@@ -196,7 +184,6 @@ function LyricsView({
     el.className = 'block min-h-0 flex-1 overflow-hidden';
     el.toggleAttribute('data-full', full);
     el.toggleAttribute('data-light', isLightPanel);
-    // Reveal after Lit's first render and sheet injection so the font size doesn't jump.
     if (full) {
       el.style.opacity = '0';
       el.style.transform = 'translate3d(18px, 0, 0)';
@@ -220,10 +207,6 @@ function LyricsView({
         if (!root.adoptedStyleSheets.includes(sheet)) {
           root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
         }
-        // The full-screen column fades its top edge, but am-lyrics' toolbar
-        // (romanize, translate, download) sits at the top of the same scroller
-        // until the lines push it away. The fade grows with the scroll instead,
-        // so the toolbar is never under it.
         const scroller = root.querySelector('.lyrics-container');
         const target = host.current;
         if (full && scroller && target) {
@@ -270,7 +253,6 @@ function LyricsView({
     if (!el || appliedTtml.current === ttml) return;
     appliedTtml.current = ttml;
     let cancelled = false;
-    // Pause time pushes while TTML updates so Lit never sees `ttml` and `currentTime` dirty together.
     setElReady(false);
     el.ttml = ttml;
     void (async () => {
@@ -278,7 +260,6 @@ function LyricsView({
       await Promise.resolve(el.updateComplete);
       if (cancelled || element.current !== el) return;
       const ms = Math.trunc((getPlayhead()?.sec ?? getAudio()?.currentTime ?? 0) * 1000);
-      // Force _onTimeChanged even when restarting at 0ms from a previous track at 0ms.
       if (el.currentTime === ms) el.currentTime = -1;
       el.currentTime = ms;
       setElReady(true);
@@ -309,9 +290,6 @@ function LyricsView({
       return;
     }
     if (mixing) {
-      // A loop mix plays the song from a deck while its element sits paused:
-      // follow the mix's playhead, which loops and moves at the ramped tempo.
-      // A loop's wrap (or the handover) is a jump on purpose, not drift to steer out.
       const start = getPlayhead()?.sec ?? audio.currentTime;
       const clock = new LyricClock(start * 1000);
       let discontinuity = 0;
@@ -328,14 +306,12 @@ function LyricsView({
       frame = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(frame);
     }
-    // What is heard, in ms: Karaoke's cut holds the sound back a fixed amount (getPlayhead does the same).
     const heardMs = () => Math.max(0, audio.currentTime - useKaraoke.getState().latencySec) * 1000;
     const clock = new LyricClock(heardMs());
     let discontinuity = 0;
     let frame = 0;
     const tick = () => {
       const now = performance.now();
-      // The reading and its stamp are taken together.
       el.currentTime = clock.frame(now, Math.trunc(heardMs()), now, discontinuity);
       frame = requestAnimationFrame(tick);
     };
@@ -369,8 +345,6 @@ function LyricsView({
     };
   }, [elReady, deck, videoId, ttml, mixing, paused, status]);
 
-  // The library toggles these on itself; read the property back after the call
-  // so the buttons stay in step with what the lyrics are actually showing.
   const toggleRomanization = () => {
     const el = element.current;
     if (!el) return;
@@ -384,7 +358,6 @@ function LyricsView({
     setTranslation(el.showTranslation);
   };
 
-  // am-lyrics renders and scrolls itself; it only needs the space. Full screen fades it out at the top and bottom.
   return (
     <div className="relative flex min-h-0 flex-1">
       <div
@@ -395,8 +368,6 @@ function LyricsView({
             : 'flex min-h-0 flex-1'
         }
       />
-      {/* A floating glass capsule over the lines, revealed with the provider
-          picker on hover; the same control in the side panel and full screen. */}
       <div className="liquid-glass pointer-events-none absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-pill p-1 opacity-0 scale-[0.98] transition-[opacity,scale] duration-200 ease-out group-hover/panel:pointer-events-auto group-hover/panel:opacity-100 group-hover/panel:scale-100 focus-within:pointer-events-auto focus-within:opacity-100 focus-within:scale-100">
         <button
           type="button"
@@ -435,10 +406,10 @@ function useUngranted(): string[] {
 
 const NO_STATES: Partial<Record<LyricsSourceId, SourceState>> = {};
 
-/** The desktop window controls take the top 44px on Windows and Linux; keep the picker clear of them. */
+/** The desktop window controls take the top 44px on Windows and Linux. */
 const PANEL_TOP = desktop?.windowControls && desktop.platform !== 'darwin' ? 'top-11' : 'top-0';
 
-/** The provider picker: which provider these lyrics are from, and the others' answers for this track. */
+/** The provider picker: which provider these lyrics are from. */
 function ProviderPicker({
   current,
   full,
@@ -463,8 +434,6 @@ function ProviderPicker({
   const label = current ? sourceById(current)?.label : 'Lyrics';
 
   return (
-    // Shown on hover: in full screen it sits quietly above the lines; in the
-    // side panel it takes the old toolbar's place over the top of the lyrics.
     <div
       className={
         full
@@ -543,7 +512,6 @@ function PermissionNotice({ origins }: { origins: string[] }) {
       </span>
       <button
         className="flex-none type-callout-emphasized text-key"
-        // The notice stays until the extension confirms the grant (checked when this tab comes back).
         onClick={() => void getBridge()?.call('lyrics.requestPermissions', { origins })}
       >
         Allow
@@ -552,8 +520,7 @@ function PermissionNotice({ origins }: { origins: string[] }) {
   );
 }
 
-/** The track's Spotify Canvas behind the lyrics, dimmed so they stay legible. Muted and looping, it
- * fades in once it can play and pauses with the music. */
+/** The track's Spotify Canvas behind the lyrics, dimmed so they stay legible. */
 function CanvasBackdrop({ url }: { url: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
@@ -584,7 +551,6 @@ function CanvasBackdrop({ url }: { url: string }) {
 }
 
 const panel = 'group/panel relative isolate flex min-h-0 flex-1 flex-col overflow-hidden';
-// The full-screen player's column (report §7): lines 26px, then 30px from 980px, 36px from 1320px and 42px from 1680px.
 const fullSizes =
   '[--lilybloom-lyric-size:26px] min-[980px]:[--lilybloom-lyric-size:30px] min-[1320px]:[--lilybloom-lyric-size:36px] min-[1680px]:[--lilybloom-lyric-size:42px]';
 
@@ -594,9 +560,7 @@ type CommittedLyrics = {
   picked: LyricsSourceId | undefined;
 };
 
-/** The lyrics, with their provider picker and empty states: the side panel (report §7), and the
- * right-hand column of the full-screen player, where the lines are larger and the player's mesh
- * stands in for the Canvas. */
+/** The lyrics, with their provider picker and empty states: the side panel (report §7). */
 export function LyricsPanel({
   variant = 'panel',
   deferMs = 0,
@@ -608,15 +572,13 @@ export function LyricsPanel({
   deferMs?: number;
   paused?: boolean;
   noBlur?: boolean;
-  /** Forces dark-glass styling inside the full-screen video overlay regardless of app light mode. */
+  /** Forces dark-glass styling inside the full-screen video overlay regardless of app light. */
   darkSurface?: boolean;
 }) {
   const lyrics = useLyrics();
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? '');
   const status = usePlayer((s) => s.status);
-  // A provider picked by hand that came back with nothing is named in the
-  // empty state: the lyrics didn't go missing, this one provider hasn't got them.
   const picked = useLyricsUi((s) => s.picked[videoId]);
   const ungranted = useUngranted();
   const canvas = useCanvas();
@@ -635,8 +597,6 @@ export function LyricsPanel({
       setCommitted(null);
       return;
     }
-    // Hold the previous song's lyrics while the next song is loading so the
-    // switch happens together when playback starts.
     if (status === 'loading') return;
     setCommitted((prev) =>
       prev && prev.videoId === videoId && prev.result === lyrics.data && prev.picked === picked
@@ -660,8 +620,6 @@ export function LyricsPanel({
       (lyrics.isFetching && !displayResult) ||
       (Boolean(displayResult) && !fontReady));
   const full = variant === 'full';
-  // Karaoke is offered, and cuts, only where the playing song's lyrics are timed word by
-  // word: not the previous song's, held on screen while this one loads.
   const singable = useMemo(
     () => !holdingPrevious && !!lyrics.data && parseTtml(lyrics.data.ttml).some(isWordSynced),
     [holdingPrevious, lyrics.data],
@@ -696,7 +654,6 @@ export function LyricsPanel({
         singable={singable}
       />
       <KaraokeNote singable={singable} />
-      {/* Only worth raising when nothing was found: then the hosts behind the extension might have it. */}
       {!holdingPrevious && ungranted.length > 0 && !displayResult && !lyrics.isFetching && (
         <PermissionNotice origins={ungranted} />
       )}

@@ -10,23 +10,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSupported
 import androidx.compose.ui.graphics.layer.drawLayer
 
-/** Whether the player's glyphs and secondary text are blended into the backdrop rather than laid
- * over it. Off wherever it isn't provided, and while a music video fills the landscape player: the
- * video is free to go bright under the controls. */
+/** Whether the player's glyphs and secondary text are blended into the backdrop rather. */
 internal val LocalPlayerChrome = compositionLocalOf { false }
 
-/** Whether the boosted chrome (the bottom row, the bars, the timestamps) is dodged a touch less:
- * over the mesh backdrops, which are already lit with the cover's own colours, the full boost read
- * as too bright. */
+/** Whether the boosted chrome (the bottom row, the bars. */
 internal val LocalChromeSoftened = compositionLocalOf { false }
 
-/**
- * How strong a control's "full" white is while the blend is on. Solid white comes
- * out of [additiveChrome] as solid white, with none of the backdrop in it.
- */
+/** How strong a control's "full" white is while the blend is on. */
 internal const val CHROME_FULL_ALPHA = 0.73f
 
-/** How far below its plain strength blended content is drawn, so more of the backdrop comes through. */
+/** How far below its plain strength blended content is drawn. */
 private const val CHROME_ALPHA_DROP = 0.15f
 
 /** White at [alpha], or that less [CHROME_ALPHA_DROP] while the blend is on. */
@@ -35,18 +28,13 @@ private const val CHROME_ALPHA_DROP = 0.15f
 internal fun chromeWhite(alpha: Float): Color =
     Color.White.copy(alpha = if (LocalPlayerChrome.current) alpha - CHROME_ALPHA_DROP else alpha)
 
-/** What [vibrantChrome] content is drawn in: a neutral ink, so the hue is all the backdrop's. Its
- * grey sets the dodge's gain, 1 / (1 - grey): 0x99 is about 2.5x. */
+/** What [vibrantChrome] content is drawn in: a neutral ink. */
 internal val VibrantChromeInk = Color(0xFF999999).copy(alpha = 1f - CHROME_ALPHA_DROP)
 
-/**
- * Dodge multiplies, and nothing times black is still black. Laid under the dodge
- * so a glyph on a pure black backdrop is lifted with it rather than vanishing.
- */
+/** Dodge multiplies, and nothing times black is still black. */
 private const val VIBRANT_CHROME_FLOOR = 0.12f
 
-/** Adds the content onto the backdrop, so the artwork's colour comes through the glyph as a tinted
- * white instead of the glyph covering it. */
+/** Adds the content onto the backdrop, so the artwork's colour comes through the glyph as. */
 fun Modifier.additiveChrome(enabled: Boolean): Modifier =
     if (!enabled) {
         this
@@ -60,9 +48,7 @@ fun Modifier.additiveChrome(enabled: Boolean): Modifier =
         }
     }
 
-/** Colour-dodges content drawn in [VibrantChromeInk], about 2.5x the backdrop, so the artwork's
- * colour comes back brighter and more saturated rather than paler. Where the platform has no dodge
- * the ink is added instead, as [additiveChrome]. */
+/** Colour-dodges content drawn in [VibrantChromeInk], about 2.5x the backdrop. */
 internal fun Modifier.vibrantChrome(enabled: Boolean): Modifier =
     if (!enabled || !BlendMode.ColorDodge.isSupported()) {
         additiveChrome(enabled)

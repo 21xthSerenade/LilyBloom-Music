@@ -3,10 +3,7 @@ import { ytAuthSnapshot } from '@/extension/useYtAuth';
 import { getInnertube, getSignedInnertube } from '@/playback/youtube/innertube';
 import { resolvePlayer, UnplayableError, usesWebPo } from '@/playback/youtube/resolver';
 
-/**
- * A picture wider than this is a music video; a square one is YouTube's art
- * track for a song (the player's own rule, YouTubeEngine.MIN_VIDEO_ASPECT).
- */
+/** A picture wider than this is a music video. */
 const MIN_VIDEO_ASPECT = 1.2;
 
 /** The track's audio, and whether YouTube serves it as a music video rather than a song. */
@@ -18,21 +15,19 @@ export interface TrackAudio {
 }
 
 export interface FetchAudioOptions {
-  /** Stops reading past this many bytes (analysis needs 40 MB at most; a download wants it all). */
+  /** Stops reading past this many bytes (analysis needs 40 MB at most. */
   maxBytes?: number;
   /** Bytes read so far, and the file's size when YouTube states it. */
   onProgress?: (read: number, total: number) => void;
-  /** Ask as the signed-in user first, for YouTube Premium's ~256 kbps Opus (downloads; analysis doesn't need it). */
+  /** Ask as the signed-in user first, for YouTube Premium's ~256 kbps Opus (downloads. */
   premium?: boolean;
 }
 
-/** googlevideo serves a direct URL in ranges; Android (vivi/InnerTubeX) asks for 512 KiB–1 MiB at a time. */
+/** googlevideo serves a direct URL in ranges. */
 const CHUNK_BYTES = 1024 * 1024;
 const MAX_BYTES = 40 * 1024 * 1024;
 
-/** The whole audio file of [videoId], for analysis: the same direct URL Shaka plays (VISIONOS),
- * fetched in ranges. Opus in WebM when there is one (every browser that runs the app decodes it in
- * decodeAudioData), else AAC. */
+/** The whole audio file of [videoId], for analysis. */
 export async function fetchTrackAudio(
   videoId: string,
   signal?: AbortSignal,
@@ -48,8 +43,6 @@ export async function fetchTrackAudio(
     url.searchParams.set('range', `${at}-${end}`);
     const response = await fetch(url, { signal, credentials: 'omit' });
     if (response.status === 403 && refusals < MAX_REFUSALS) {
-      // googlevideo sometimes refuses a URL part-way through; a fresh one
-      // (another player response) carries on from the same byte.
       refusals++;
       source = await resolveAudioUrl(videoId, source.itag, premium);
       continue;
@@ -100,15 +93,12 @@ async function resolveAudioUrl(
   return { url, total: format.content_length ?? 0, itag: format.itag, musicVideo, mime: format.mime_type };
 }
 
-/** The player's own walk (YouTubeEngine.load): anonymously first, and when YouTube calls that an
- * age gate (which is also how its "sign in to confirm you're not a bot" reads), again as the
- * signed-in user. */
+/** The player's own walk (YouTubeEngine.load): anonymously first. */
 async function resolveAsPlayerWould(videoId: string, premium = false) {
   if (premium && ytAuthSnapshot().signedIn) {
     try {
       return await resolvePlayer(await getSignedInnertube(), videoId, new Set(), true);
     } catch {
-      // The anonymous route below still has the track.
     }
   }
   try {

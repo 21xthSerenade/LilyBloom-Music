@@ -7,23 +7,19 @@ import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import java.util.TreeSet
 
-/** [androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor], except the ceiling is a `var`
- * rather than baked into the constructor. */
+/** [androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor]. */
 @UnstableApi
 class DynamicLruCacheEvictor(
     @Volatile var maxBytes: Long,
-    /** How far into a track counts as its "head" — the region the analyzer needs contiguously from
-     * zero. Sized for lossless, where twelve seconds of audio is a few megabytes; a compressed
-     * rendition's head fits many times over. */
+    /** How far into a track counts as its "head". */
     private val headBytes: Long = DEFAULT_HEAD_BYTES,
-    /** Ceiling on the total held back. See the class doc. */
+    /** Ceiling on the total held back. */
     private val headBudgetBytes: Long = DEFAULT_HEAD_BUDGET_BYTES,
 ) : CacheEvictor {
 
     private val leastRecentlyUsed = TreeSet<CacheSpan>(::compare)
 
-    /** Head spans exempt from eviction, oldest first. Ordered by the same clock as
-     * [leastRecentlyUsed] so that releasing one back to ordinary LRU picks the least useful. */
+    /** Head spans exempt from eviction, oldest first. */
     private val protectedHeads = TreeSet<CacheSpan>(::compare)
     private var protectedSize = 0L
     private var currentSize = 0L
@@ -66,9 +62,7 @@ class DynamicLruCacheEvictor(
         onSpanAdded(cache, newSpan)
     }
 
-    /** Reclaims space right away when [maxBytes] drops, rather than waiting for the next write to
-     * notice — otherwise a lowered limit only takes effect whenever the listener next happens to
-     * play something. */
+    /** Reclaims space right away when [maxBytes] drops. */
     fun applyNow(cache: Cache) = evictCache(cache, 0)
 
     private fun evictCache(cache: Cache, requiredSpace: Long) {
@@ -77,10 +71,6 @@ class DynamicLruCacheEvictor(
                 cache.removeSpan(leastRecentlyUsed.first())
                 continue
             }
-            // Nothing left but protected heads. Releasing the oldest back to
-            // ordinary LRU is what stops the exemption from becoming a way to
-            // wedge the cache above its own ceiling: the loop then evicts it on
-            // the next pass like any other span.
             val oldest = protectedHeads.pollFirst() ?: return
             protectedSize -= oldest.length
             leastRecentlyUsed.add(oldest)
@@ -91,9 +81,7 @@ class DynamicLruCacheEvictor(
         /** Twelve seconds of lossless, comfortably: what the head-only analysis pass reads. */
         const val DEFAULT_HEAD_BYTES = 4L * 1024 * 1024
 
-        /** Total held back from eviction. Roughly a hundred compressed openings, or a couple of
-         * dozen lossless ones — enough that a session's worth of tracks stay analysable without
-         * meaningfully denting the cache. */
+        /** Total held back from eviction. */
         const val DEFAULT_HEAD_BUDGET_BYTES = 96L * 1024 * 1024
 
         fun compare(lhs: CacheSpan, rhs: CacheSpan): Int {

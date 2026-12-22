@@ -23,12 +23,10 @@ import { warmMeshBackdrop } from './MeshBackdrop';
 import { fadeForVolume, VOLUME_LEAVE_GRACE_MS, VolumeControl } from './VolumeControl';
 
 const control = 'grid place-items-center rounded-[6px] transition-colors disabled:opacity-40';
-// Shuffle and repeat: secondary, and white/primary when active (never red key colour).
 const toggle = `${control} size-7 text-secondary hover:text-primary aria-pressed:bg-quinary aria-pressed:text-primary`;
 const transport = `${control} size-7 text-primary`;
 const action =
   'grid h-7 w-6 place-items-center rounded-[6px] text-secondary transition-colors hover:text-primary aria-pressed:bg-quinary aria-pressed:text-primary';
-// The actions the volume level slides in over: they fade out while it's open.
 const fading = `${action} ${fadeForVolume}`;
 
 /** The floating glass player pill (report ┬º1). */
@@ -40,7 +38,6 @@ export function PlayerBar() {
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? null);
   const artworkUrl = usePlayer((s) => s.nowPlaying?.artworkUrl ?? null);
-  // The queue's entry for what's playing: the track menu needs the full track.
   const track = usePlayer((s) => {
     const entry = s.queue[s.index]?.track;
     return entry && entry.videoId === s.nowPlaying?.videoId ? entry : null;
@@ -94,13 +91,11 @@ export function PlayerBar() {
     void img.decode().catch(() => undefined);
   };
 
-  // Defer heavy 1200px decode + WebGL shader pre-warm until full-screen is open/opening or the pill is hovered.
   useEffect(() => {
     if (!hasTrack || fullScreenPhase === 'closed') return;
     warmFullScreenAssets();
   }, [hasTrack, artworkUrl, fullScreenPhase]);
 
-  // Hide the pill while the full-screen overlay covers it, then reveal it as the close morph lands.
   useEffect(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -135,12 +130,10 @@ export function PlayerBar() {
   }, [fullScreenPhase]);
 
   return (
-    // The side panel overlays the page; shift the pill left via transform on wide screens.
     <div
       className="pointer-events-none absolute right-0 bottom-(--player-bottom-offset) left-(--web-navigation-width) z-[calc(var(--z-web-chrome)-1)] flex justify-center px-5 duration-(--duration-panel) ease-panel min-[1280px]:transition-transform min-[1280px]:will-change-transform min-[1280px]:data-[panel-open=true]:-translate-x-[calc(var(--side-panel-width)/2)] max-[1279px]:transition-[padding-inline-end] max-[1279px]:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+20px)] max-sm:hidden"
       data-panel-open={sidePanel !== null}
     >
-      {/* Untransformed wrapper so FullScreenPlayer always measures the resting pill bounds. */}
       <div data-player-pill className="relative h-(--player-pill-height) w-[min(668px,100%)] rounded-pill">
         <div
           data-pill-catching={catching || undefined}
@@ -225,8 +218,6 @@ export function PlayerBar() {
         <div
           className="group/actions relative flex items-center justify-end gap-[9px]"
           data-volume-open={volumeOpen || undefined}
-          // A moment's grace: the level sits a few pixels from the speaker, and the
-          // pointer crossing that gap (or overshooting the bar) shouldn't close it.
           onPointerEnter={() => {
             if (volumeHideTimerRef.current) {
               clearTimeout(volumeHideTimerRef.current);
@@ -246,7 +237,6 @@ export function PlayerBar() {
         >
           <FavoriteButton videoId={videoId} className={fading} />
           {track && <TrackMenu track={track} className={fading} placement="above-end" variant="now-playing" />}
-          {/* Always here: the panel itself says whether this track has lyrics, and from where. */}
           <button className={fading} aria-label="Lyrics" aria-pressed={sidePanel === 'lyrics'} onClick={() => toggleSidePanel('lyrics')}>
             {sidePanel === 'lyrics' ? <LyricsActiveIcon size={18} /> : <LyricsIcon size={18} />}
           </button>

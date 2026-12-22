@@ -12,8 +12,6 @@ class PlaylistOwnershipTest {
     private fun owned(json: String): Boolean? =
         InnertubeParser.parsePlaylistOwned(Json.parseToJsonElement(json))
 
-    // ---- Own playlists ------------------------------------------------------
-
     /** The renderer YouTube wraps a header in when it belongs to the caller. */
     @Test
     fun `editable header renderer means own playlist`() {
@@ -26,8 +24,6 @@ class PlaylistOwnershipTest {
           ]}}
         }}}
         """
-        // Decided before the buttons are read, so a stray bookmark inside an
-        // editable header cannot talk it back out of being the account's.
         assertEquals(true, owned(json))
     }
 
@@ -60,8 +56,6 @@ class PlaylistOwnershipTest {
         assertEquals(true, owned(json))
     }
 
-    // ---- Saved playlists ----------------------------------------------------
-
     /** The reported bug: a saved playlist offering Rename and Delete. */
     @Test
     fun `save bookmark means saved rather than own`() {
@@ -79,8 +73,7 @@ class PlaylistOwnershipTest {
         assertEquals(false, owned(json))
     }
 
-    /** A track row's own menu never answers for the playlist. Every row on a playlist page carries
-     * one, and on a page of anyone's playlist a row can be removed from a queue. */
+    /** A track row's own menu never answers for the playlist. */
     @Test
     fun `a track row's delete does not make the playlist own`() {
         val json = """
@@ -94,8 +87,6 @@ class PlaylistOwnershipTest {
         """
         assertEquals(false, owned(json))
     }
-
-    // ---- No answer ----------------------------------------------------------
 
     /** A continuation carries rows and nothing else, so it must not guess. */
     @Test

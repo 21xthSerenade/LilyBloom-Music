@@ -32,15 +32,11 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Everything the player takes from the application it is drawn in. The player itself — its layout,
- * its gestures, its animations, the lyric sheet and the queue — is one piece of code for the phone
- * and the desktop alike. */
+/** Everything the player takes from the application it is drawn in. */
 interface PlayerHost {
     val settings: PlayerSettingsSource
 
-    /** The global lyric font the listener chose, or null where the player's own typography stands.
-     * Re-read as it changes, so a font picked in Settings or a studio is the font the next line is
-     * set in. */
+    /** The global lyric font the listener chose, or null where the player's own typography. */
     @Composable
     fun rememberLyricsFontFamily(): FontFamily? = null
 
@@ -50,7 +46,7 @@ interface PlayerHost {
     /** Visual-only seek intent, before the scrubber dispatches its transport command. */
     fun onAutoMixScrubIntent() = Unit
 
-    /** Incoming layer only. [blur] is off for thumbnails, independently of the reveal. */
+    /** Incoming layer only. */
     @Composable
     fun autoMixIncomingReveal(
         eased: () -> Float,
@@ -68,27 +64,21 @@ interface PlayerHost {
     /** Looks a Canvas up for [song]; null is the normal answer. */
     suspend fun canvasFor(song: Song): CanvasArtwork?
 
-    /** Where [song]'s best part starts, in ms: the stretch listeners replay most, or failing that
-     * its chorus. Null when neither is known — a guess is not worth a button. */
+    /** Where [song]'s best part starts, in ms: the stretch listeners replay most. */
     suspend fun bestPartMs(song: Song): Long? = null
 
     /** The looping clip over the cover, decoded however this platform decodes video. */
     @Composable
     fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier)
 
-    /**
-     * Whether this platform shows a music video's picture over the playing
-     * audio. False keeps every video surface out of the player altogether.
-     */
+    /** Whether this platform shows a music video's picture over the playing audio. */
     val musicVideoSupported: Boolean get() = false
 
-    /** The playing music video's picture, fitted into these bounds ([fit]) or cropped to fill them.
-     * Draws nothing until a frame of [videoId] has landed, reported through [onRenderedChanged],
-     * so the caller keeps its still artwork under it until then. */
+    /** The playing music video's picture, fitted into these bounds ([fit]) or cropped to fill. */
     @Composable
     fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) = Unit
 
-    /** Whether [videoId] shows its picture, rather than playing as audio by the listener's choice. */
+    /** Whether [videoId] shows its picture, rather than playing as audio by the listener's. */
     fun showsMusicVideoPicture(videoId: String): Boolean = true
 
     /** The playing music video's width over its height. */
@@ -97,21 +87,16 @@ interface PlayerHost {
     /** The heights the playing music video offers, and which one is held. */
     val musicVideoQuality: StateFlow<MusicVideoQualityUi> get() = NoVideoQuality
 
-    /** The video whose picture was given up on (refused stream, no frame), so the player falls back
-     * to the still artwork instead of a black loading box forever. Null while nothing has been
-     * given up on. */
+    /** The video whose picture was given up on (refused stream, no frame). */
     val musicVideoUnavailable: StateFlow<Set<String>> get() = NoVideoUnavailable
 
     /** Last music-video loading verdict, drawn in the player so it can be screenshotted. */
     val musicVideoDiagnostics: StateFlow<MusicVideoDiagnosticsUi?> get() = NoVideoDiagnostics
 
-    /** Holds the picture at [height] from now on, or lets it choose with null. Remembered. */
+    /** Holds the picture at [height] from now on, or lets it choose with null. */
     fun setMusicVideoQuality(height: Int?) = Unit
 
-    /**
-     * Artwork for [song], resolving covers that live inside a remote file
-     * (WebDAV, SMB) where the platform can. Returns [Song.thumbnailUrl] otherwise.
-     */
+    /** Artwork for [song], resolving covers that live inside a remote file (WebDAV. */
     @Composable
     fun rememberRemoteArtworkUrl(song: Song?): String?
 
@@ -122,10 +107,7 @@ interface PlayerHost {
     @Composable
     fun rememberAudioOutputs(): List<AudioOutputDevice>
 
-    /**
-     * Wraps opening the output drawer in whatever it needs first — on Android,
-     * the Bluetooth permission that lets it name headphones.
-     */
+    /** Wraps opening the output drawer in whatever it needs first. */
     @Composable
     fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit
 
@@ -156,13 +138,10 @@ interface PlayerHost {
     @Composable
     fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit)
 
-    /** Casting to a network receiver. Absent, and so never drawn, where the platform has none. */
+    /** Casting to a network receiver. */
     val castState: StateFlow<CastUi> get() = NoCast
 
-    /**
-     * The LilyBloom Music watch app as an output: the watch plays the queue the way a
-     * Cast receiver does. Absent, and so never drawn, where there is no watch.
-     */
+    /** The LilyBloom Music watch app as an output. */
     val watchOutput: StateFlow<WatchOutputUi> get() = NoWatch
 
     /** The output drawer opening: look for a watch in reach again. */
@@ -175,13 +154,11 @@ interface PlayerHost {
     @Composable
     fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) = Unit
 
-    /** The ⋯ menu's frost for the player's drawers and popups — see [PlayerFrost]. Null where the
-     * platform can't draw it, and the drawers fall back to the player's haze. */
+    /** The ⋯ menu's frost for the player's drawers and popups — see [PlayerFrost]. */
     @Composable
     fun rememberPlayerFrost(): PlayerFrost? = null
 
-    /** The app's base liquid-glass material for a floating player surface — the transport dock's
-     * bubbles and centre pill and the top-right action pill. */
+    /** The app's base liquid-glass material for a floating player surface. */
     @Composable
     fun Modifier.liquidGlassSurface(
         shape: CornerBasedShape,
@@ -202,16 +179,10 @@ interface PlayerHost {
             )
     }
 
-    /**
-     * Whether lines can be put on a share card here. False hides the pick mode
-     * altogether rather than offering a mode with nowhere to put its result.
-     */
+    /** Whether lines can be put on a share card here. */
     val lyricsShareAvailable: Boolean get() = false
 
-    /**
-     * The picked lines, drawn as a picture this platform can write out and send.
-     * Absent, and so never called, where [lyricsShareAvailable] is false.
-     */
+    /** The picked lines, drawn as a picture this platform can write out and send. */
     @Composable
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
 }
@@ -243,7 +214,7 @@ data class MusicVideoQualityUi(
     val activeHeight: Int? = null,
 )
 
-/** How a height is named on screen: the marketing name where there is one, the height otherwise. */
+/** How a height is named on screen: the marketing name where there is one. */
 internal fun videoQualityLabel(height: Int): String = when {
     height >= 4320 -> "8K"
     height >= 2160 -> "4K"
@@ -253,7 +224,7 @@ internal fun videoQualityLabel(height: Int): String = when {
     else -> "${height}p"
 }
 
-/** Whether [song]'s picture can be shown here — a music video, on a platform that plays one. */
+/** Whether [song]'s picture can be shown here. */
 internal fun showsMusicVideo(song: Song): Boolean =
     song.isVideo && PlayerPlatform.host.musicVideoSupported &&
         PlayerPlatform.host.showsMusicVideoPicture(song.videoId)
@@ -271,7 +242,7 @@ private val NoWatch = MutableStateFlow(WatchOutputUi())
 
 /** What the output drawer needs to draw the watch's row. */
 data class WatchOutputUi(
-    /** A watch with LilyBloom Music on it is in reach. False (and not [active]) hides the row. */
+    /** A watch with LilyBloom Music on it is in reach. */
     val available: Boolean = false,
     /** What the watch calls itself; the drawer has a generic name for when it says nothing. */
     val name: String? = null,
@@ -281,7 +252,7 @@ data class WatchOutputUi(
 
 /** What the output drawer needs to know about casting to draw its row. */
 data class CastUi(
-    /** Whether this device can cast at all. False hides the row. */
+    /** Whether this device can cast at all. */
     val supported: Boolean = false,
     /** The receiver the music is on now, or null when it is on this device. */
     val connectedName: String? = null,
@@ -309,9 +280,9 @@ interface PlayerSettingsSource {
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
-    /** Sleeve as a rotating vinyl disc instead of a square. Off where unimplemented. */
+    /** Sleeve as a rotating vinyl disc instead of a square. */
     val vinylArtwork: StateFlow<Boolean> get() = defaultVinylOff
-    /** Optional vinyl disc effects, each off by default. Off where unimplemented. */
+    /** Optional vinyl disc effects, each off by default. */
     val vinylBeatPulse: StateFlow<Boolean> get() = defaultVinylOff
     val vinylRingShine: StateFlow<Boolean> get() = defaultVinylOff
     val vinylArtworkGlow: StateFlow<Boolean> get() = defaultVinylOff
@@ -323,16 +294,14 @@ interface PlayerSettingsSource {
     val showQueueHistory: StateFlow<Boolean>
     /** Hides the drag handle at the top of the main player. */
     val hidePlayerHandle: StateFlow<Boolean>
-    /** Hide the device status bar while the player is up. Always false where there is none. */
+    /** Hide the device status bar while the player is up. */
     val hideStatusBar: StateFlow<Boolean>
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
 
-    /** How the sung line moves, one choice shared by the player, the fullscreen panel, the floating
-     * lyrics and the lyric video. The shipped karaoke sweep where the platform keeps no such
-     * setting; picking a style still answers for the session there. */
+    /** How the sung line moves, one choice shared by the player, the fullscreen panel. */
     val lyricMotionStyle: StateFlow<LyricMotionStyle>
         get() = defaultLyricMotionStyle
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
@@ -344,8 +313,7 @@ interface PlayerSettingsSource {
     val prioritizeSpotifyCanvas: StateFlow<Boolean>
     val reduceAnimation: StateFlow<Boolean>
     val reduceDynamicBlur: StateFlow<Boolean>
-    /** The Appearance liquid-glass switch, as the player's floating action pill reads it. Off where
-     * the platform has no such setting, which leaves the pill on its plain surface. */
+    /** The Appearance liquid-glass switch, as the player's floating action pill reads it. */
     val liquidGlass: StateFlow<Boolean> get() = defaultLiquidGlassOff
     /** Turns [LocalPlayerChrome] off: glyphs and text over the artwork in plain white. */
     val disableBlendEffects: StateFlow<Boolean>
@@ -355,9 +323,7 @@ interface PlayerSettingsSource {
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>
     val smartAnalysis: StateFlow<SmartAnalysis>
-    /** Automix's detailed stats line — both songs' analysis, then the planned mix (loop lengths and
-     * what cleared them, the tempo ramp) — or null when there is nothing to say beyond
-     * [smartAnalysis]. */
+    /** Automix's detailed stats line — both songs' analysis. */
     val automixDetail: StateFlow<String?>
     /** The phone is too hot for Automix to start analysing until it cools. */
     val automixCooling: StateFlow<Boolean>
@@ -371,7 +337,7 @@ interface PlayerSettingsSource {
     val smartMixView: StateFlow<MixTransitionView?>
     /** Progress through [smartMixView]'s blend, 0..1. */
     val smartMixProgress: StateFlow<Float>
-    /** The next transition as planned, while the mix popup is open between blends; null otherwise. */
+    /** The next transition as planned, while the mix popup is open between blends. */
     val smartMixPreview: StateFlow<MixTransitionView?>
     val smartTransitionWindow: StateFlow<TransitionWindow?>
     val spotifyCanvasAutoHide: StateFlow<Boolean>
@@ -421,10 +387,7 @@ interface SystemVolume {
     val level: StateFlow<Float>
     fun set(level: Float)
 
-    /**
-     * Reads the level again. Android keeps one media volume per output and
-     * swaps which is in force on a route change without announcing it.
-     */
+    /** Reads the level again. */
     fun refresh()
 }
 
@@ -436,9 +399,7 @@ data class AudioOutputDevice(
     val name: String,
     val kind: AudioOutputKind,
     val isActive: Boolean = false,
-    /** What shape of thing a [AudioOutputKind.BLUETOOTH] device is. Buds and speakers connect as
-     * the same A2DP sink, so this is worked out from the device's name and class — and
-     * [BluetoothForm.UNKNOWN] wherever neither says, rather than a guess drawn as fact. */
+    /** What shape of thing a [AudioOutputKind.BLUETOOTH] device is. */
     val form: BluetoothForm = BluetoothForm.UNKNOWN,
 )
 
@@ -447,15 +408,9 @@ enum class BluetoothForm { UNKNOWN, BUDS, HEADPHONES, SPEAKER, CAR }
 data class OutputFormatUi(
     /** "24-bit PCM · 48 kHz" — whichever parts are known. */
     val summary: String = "",
-    /**
-     * Whether the music is reaching the DAC bit-perfect right now: on the
-     * exclusive output, with every sample of the track carried exactly.
-     */
+    /** Whether the music is reaching the DAC bit-perfect right now: on the exclusive output. */
     val bitPerfect: Boolean = false,
-    /**
-     * On the exclusive output, converted to the best format the DAC has because
-     * it can't take the track's own. As good as this DAC gets, but not bit-perfect.
-     */
+    /** On the exclusive output, converted to the best format the DAC has because it can't take. */
     val dacLimited: Boolean = false,
 )
 
@@ -485,7 +440,7 @@ enum class CanvasContentMode {
     FIT_PORTRAIT,
 }
 
-/** Everything [CanvasArtworkPlayer] is asked, handed to the platform's decoder as one value. */
+/** Everything [CanvasArtworkPlayer] is asked. */
 class CanvasVideoSpec(
     val canvas: CanvasArtwork,
     val isPlaying: Boolean,
@@ -527,10 +482,7 @@ class CanvasStillRevealTarget(
     val presentationAlpha: () -> Float,
 )
 
-/**
- * The looping video that plays over a track's cover art — see
- * [PlayerHost.CanvasVideo] for the decoder behind it on each platform.
- */
+/** The looping video that plays over a track's cover art. */
 @Composable
 fun CanvasArtworkPlayer(
     canvas: CanvasArtwork,
@@ -544,10 +496,7 @@ fun CanvasArtworkPlayer(
     onRenderedChanged: (Boolean) -> Unit = {},
     onFrameCaptured: (ImageBitmap) -> Unit = {},
     refreshFrameEveryMs: Long? = null,
-    /**
-     * 0 for no frames at all, which saves a main-thread readback on each
-     * fade-in: only a caller that takes [onFrameCaptured] asks for a size.
-     */
+    /** 0 for no frames at all, which saves a main-thread readback on each fade-in. */
     frameCapturePx: Int = 0,
     onCoverChanged: (Float) -> Unit = {},
     bottomFade: Float = 0f,
@@ -557,11 +506,9 @@ fun CanvasArtworkPlayer(
     resumeDelayMs: Long = 0L,
     /** Where in the clip to start — a still's position, so its first frame is that still. */
     startPositionMs: Long = 0L,
-    /** Shows the first frame at once rather than fading it in: there is a still under it that it matches. */
+    /** Shows the first frame at once rather than fading it in. */
     revealInstantly: Boolean = false,
-    /** Asks for the frame on screen, once each time this turns true, through [onStillCaptured] with
-     * the position it was taken at — null if it could not be read. Only while
-     * [pausedForTransition], so the frame holds still. */
+    /** Asks for the frame on screen, once each time this turns true. */
     captureStill: Boolean = false,
     onStillCaptured: (ImageBitmap?, Long) -> Unit = { _, _ -> },
     /** The clip has moved on from the frame it was last captured or started at. */

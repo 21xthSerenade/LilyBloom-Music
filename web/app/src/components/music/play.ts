@@ -39,7 +39,7 @@ function prepared(tracks: Track[], { fallbackArtwork, fallbackArtists }: ListCon
   });
 }
 
-/** An album, playlist or list of songs, from [startIndex]: the list becomes the queue's context. */
+/** An album, playlist or list of songs, from [startIndex]. */
 export function playList(tracks: Track[], startIndex: number, context: ListContext) {
   usePlayer.getState().playTracks(prepared(tracks, context), startIndex, context.source);
 }

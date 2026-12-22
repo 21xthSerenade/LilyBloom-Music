@@ -19,9 +19,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// JNI bridge to the vocal-separation front end. Unlike the mel front end this one is stereo and
-// linear-frequency, because that is what open-unmix was trained on.
-
 #include <jni.h>
 
 #include <vector>
@@ -30,13 +27,10 @@
 
 extern "C" {
 
-// Takes the two channels as separate arrays rather than one interleaved one,
-// mirroring the planar layout the front end wants and avoiding a deinterleave
-// on either side of the boundary.
 JNIEXPORT jfloatArray JNICALL
 Java_com_lilybloom_music_playback_smart_VocalSpectrogram_nativeCompute(
     JNIEnv* env,
-    jclass /* clazz */,
+    jclass ,
     jfloatArray left,
     jfloatArray right,
     jdouble sample_rate) {
@@ -64,26 +58,26 @@ Java_com_lilybloom_music_playback_smart_VocalSpectrogram_nativeCompute(
 
 JNIEXPORT jint JNICALL
 Java_com_lilybloom_music_playback_smart_VocalSpectrogram_nativeBins(
-    JNIEnv* /* env */, jclass /* clazz */) {
+    JNIEnv* , jclass ) {
   return static_cast<jint>(lilybloom::smart::kVocalSpectrogramBins);
 }
 
 JNIEXPORT jdouble JNICALL
 Java_com_lilybloom_music_playback_smart_VocalSpectrogram_nativeSampleRate(
-    JNIEnv* /* env */, jclass /* clazz */) {
+    JNIEnv* , jclass ) {
   return lilybloom::smart::kVocalSpectrogramSampleRate;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_lilybloom_music_playback_smart_VocalSpectrogram_nativeHop(
-    JNIEnv* /* env */, jclass /* clazz */) {
+    JNIEnv* , jclass ) {
   return static_cast<jint>(lilybloom::smart::kVocalSpectrogramHop);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_lilybloom_music_playback_smart_VocalSpectrogram_nativeFftSize(
-    JNIEnv* /* env */, jclass /* clazz */) {
+    JNIEnv* , jclass ) {
   return static_cast<jint>(lilybloom::smart::kVocalSpectrogramFft);
 }
 
-}  // extern "C"
+}

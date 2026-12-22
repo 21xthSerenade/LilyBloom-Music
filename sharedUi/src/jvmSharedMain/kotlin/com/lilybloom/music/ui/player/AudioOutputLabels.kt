@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import com.lilybloom.music.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** What to call an output on screen. Bluetooth and USB devices carry their own name and keep it. */
+/** What to call an output on screen. */
 @Composable
 internal fun outputLabel(device: AudioOutputDevice, accountName: String?): String {
     val firstName = accountName?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotBlank() }

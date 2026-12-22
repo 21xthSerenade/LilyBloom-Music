@@ -57,8 +57,6 @@ class LyricVideoOptionsTest {
         val words = timedWords(line)
         assertEquals(2, words.size)
         assertEquals(0L, words[0].startMs)
-        // The long word holds the highlight far longer than the short one,
-        // and together they cover the line exactly.
         assertTrue(words[1].endMs - words[1].startMs > words[0].endMs - words[0].startMs)
         assertEquals(words[0].endMs, words[1].startMs)
         assertEquals(6_000L, words[1].endMs)
@@ -84,7 +82,6 @@ class LyricVideoOptionsTest {
     @Test fun stylesIncludeTheFullScreenCard() {
         assertEquals(4, LyricVideoStyle.entries.size)
         assertEquals(LyricVideoStyle.CARD, LyricVideoStyle.entries.last())
-        // Every ratio and quality stays available to the card; nothing gates it.
         LyricVideoRatio.entries.forEach { ratio ->
             LyricVideoQuality.entries.forEach { quality ->
                 val options = LyricVideoOptions(
@@ -155,8 +152,6 @@ class LyricVideoOptionsTest {
                 startMs = index * 4_000L, endMs = index * 4_000L + 4_000L,
             )
         }
-        // Four minutes of picked lines: past the share card's safety stop,
-        // and the lyric video keeps all of it, plus the tail pad.
         assertEquals(240_300L, lyricVideoTimeline(long, targetDurationMs = null)?.durationMs)
     }
 
@@ -168,7 +163,6 @@ class LyricVideoOptionsTest {
         assertEquals(10_000L, LyricVideoOptions(duration = LyricVideoDuration.S10).targetDurationMs)
         assertEquals(15_000L, LyricVideoOptions(duration = LyricVideoDuration.S15).targetDurationMs)
         assertEquals(30_000L, LyricVideoOptions(duration = LyricVideoDuration.S30).targetDurationMs)
-        // A custom length has no upper limit.
         assertEquals(
             3_600_000L,
             LyricVideoOptions(
@@ -179,18 +173,12 @@ class LyricVideoOptionsTest {
     }
 
     @Test fun backgroundsNeverStretchTheSleeve() {
-        // No blurred-cover backdrop: the ground is colour, the sleeve
-        // lives large inside the card.
         assertTrue(LyricVideoBackground.entries.none { it.name == "BLUR" })
         assertTrue(LyricVideoBackground.entries.contains(LyricVideoBackground.DOMINANT))
         assertTrue(LyricVideoBackground.entries.contains(LyricVideoBackground.CUSTOM))
     }
 
     @Test fun everyLyricFontChoiceMapsToTheSharedCatalog() {
-        // The studio dropdown, Settings and the other modes share one
-        // catalog; every built-in choice must round-trip through its id,
-        // and the imported choice is the one extra the catalog leaves to
-        // the listener's own files.
         val catalogIds = BuiltInLyricFonts.map { it.id }
         assertEquals(catalogIds.size, catalogIds.toSet().size)
         LyricVideoFont.entries.forEach { font ->

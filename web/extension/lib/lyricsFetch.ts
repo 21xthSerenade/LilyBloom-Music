@@ -14,14 +14,14 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Headers some hosts need that a fetch may not set, applied to the extension's own requests (tabId -1). */
+/** Headers some hosts need that a fetch may not set. */
 const RULES = [
   {
     id: 200,
     urlFilter: '||amp-api.music.apple.com/',
     headers: [
-      { header: 'Origin', operation: 'set', value: 'https://music.apple.com' },
-      { header: 'Referer', operation: 'set', value: 'https://music.apple.com/' },
+      { header: 'Origin', operation: 'set', value: 'https:
+      { header: 'Referer', operation: 'set', value: 'https:
     ],
   },
 ] as const;
@@ -53,7 +53,7 @@ export async function grantedOrigins(origins: string[]): Promise<string[]> {
   return known.filter((_, i) => answers[i]);
 }
 
-/** Opens the extension's page that asks for [origins]; the browser only prompts after a click there. */
+/** Opens the extension's page that asks for [origins]. */
 export async function requestOrigins(origins: string[]): Promise<void> {
   const known = origins.filter((o) => (LYRIC_ORIGINS as readonly string[]).includes(o));
   if (!known.length) return;

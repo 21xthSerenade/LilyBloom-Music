@@ -120,8 +120,6 @@ internal fun LyricsOffsetSheet(
                     .onSizeChanged { height = it.height }
                     .offset { IntOffset(0, drawerOffset.roundToInt()) }
                     .clip(DrawerShape)
-                    // The ⋯ menu's frost, as every drawer over the player — see
-                    // [PlayerDrawer].
                     .then(
                         when {
                             reduceDynamicBlur -> Modifier.background(MenuFrostDark)

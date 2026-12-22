@@ -1,6 +1,4 @@
-/** The boxed "E" (report §2), 4px after the title. Drawn as one shape with the letter cut out of
- * it, so the E sits exactly in the middle at any size and shows whatever is behind it (a tinted
- * page, the full-screen mesh). */
+/** The boxed "E" (report §2), 4px after the title. */
 export function ExplicitBadge({ size = 12 }: { size?: number }) {
   return (
     <svg

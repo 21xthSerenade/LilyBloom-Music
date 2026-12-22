@@ -53,14 +53,8 @@ fun WearApp(link: PhoneLink) {
     val ambient = LocalAmbient.current
     val np by link.nowPlaying.collectAsStateWithLifecycle()
     val showAmbient = ambient.active && np != null
-    // At the root so a pause or track change buzzes on the queue and More
-    // screens too, not only while the player is the visible page.
     np?.let { PlaybackHapticsEffect(np = it) }
-    // No pill behind the clock: the mesh runs right up to the bezel.
     AppScaffold(timeText = { TimeText(backgroundColor = Color.Transparent) }) {
-        // Kept composed under the ambient player so waking up lands exactly
-        // where it was. Alpha 0 is skipped at draw time, so it costs nothing
-        // while the always-on screen is up.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (showAmbient) 0f else 1f }) {
         SwipeDismissableNavHost(navController = nav, startDestination = PLAYER) {
             composable(PLAYER) {
@@ -86,7 +80,6 @@ fun WearApp(link: PhoneLink) {
                 MoreScreen(np = np, link = link, onOpenOutput = { nav.navigate(OUTPUT) })
             }
             composable(OUTPUT) {
-                // Straight back to the player once a choice is made.
                 OutputScreen(link = link, onDone = { nav.popBackStack(PLAYER, inclusive = false) })
             }
         }
@@ -118,8 +111,6 @@ private fun PlayerRoute(link: PhoneLink, openQueue: () -> Unit, openMore: () -> 
     ScreenScaffold {
         val playing = np
         when {
-            // The last state the phone sent is still the best thing to show
-            // while it is being asked again; only "no phone at all" replaces it.
             state == Link.NoPhone -> NoPhone(onRetry = link::retry)
             playing != null -> NowPlayingScreen(np = playing, artwork = artwork, volume = volume, actions = actions)
             !heard -> Connecting()

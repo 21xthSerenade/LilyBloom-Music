@@ -20,17 +20,14 @@ internal expect fun KeepScreenOn(enabled: Boolean)
 @Composable
 internal expect fun appLanguageTag(): String
 
-/** Back, for one of the player's own layers. Call order is priority order: a later call is the one
- * back reaches first while both are enabled. On the desktop, back is Escape. */
+/** Back, for one of the player's own layers. */
 @Composable
 expect fun PlayerBackHandler(enabled: Boolean, onBack: () -> Unit)
 
-/** Whether a scroll that runs out inside a [PlayerDrawer] should drag the drawer with it. True only
- * where scrolling *is* dragging. */
+/** Whether a scroll that runs out inside a [PlayerDrawer] should drag the drawer with it. */
 internal expect val drawerFollowsListScroll: Boolean
 
-/** Draws [block] clipped to the rectangle given, moved down by [dy] pixels. On the phone this is a
- * plain clip and translate. */
+/** Draws [block] clipped to the rectangle given, moved down by [dy] pixels. */
 internal expect fun DrawScope.clipShiftedDown(
     left: Float,
     top: Float,

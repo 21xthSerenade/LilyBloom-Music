@@ -5,9 +5,7 @@ import com.lilybloom.music.playback.toneFactors
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** What the Tone tab asks the players for. The failure this guards against is a quiet one: tempo
- * and pitch swapped, or the sample-rate knob moving only one of them, still plays music and still
- * responds to every control. */
+/** What the Tone tab asks the players for. */
 class TonePlaybackTest {
 
     @Test

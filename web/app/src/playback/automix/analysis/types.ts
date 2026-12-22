@@ -2,8 +2,8 @@
 // AGPL-3.0-only: see ./LICENSE and ./NOTICE.md in playback/automix.
 
 export interface CamelotKey {
-  num: number; // 1-12
-  letter: 'A' | 'B'; // A = minor, B = major
+  num: number;
+  letter: 'A' | 'B';
 }
 
 export interface TrackTags {
@@ -12,11 +12,9 @@ export interface TrackTags {
   album?: string;
 }
 
-// LilyBloom Music: 8 records music videos, 7 widens the vocal mask to the loop searches, 6 adds Beat This! (re-exported), 5 the vocal mask; 3 since the gap-tolerant fitGrid (beatgrid.ts) and the head/tail
-// grids; AutoMix's whole-track grids were mostly unusable on real songs.
 export const ANALYSIS_VERSION = 8;
 
-/** LilyBloom Music: Beat This!'s beats and downbeats over one window, on the track's timeline. */
+/** LilyBloom Music: Beat This!'s beats and downbeats over one window. */
 export interface BeatSide {
   beats: number[];
   downbeats: number[];
@@ -25,7 +23,7 @@ export interface BeatSide {
   confidence: number;
 }
 
-/** LilyBloom Music: the open-unmix vocal curve over one window: curve[i] is at startSec + i / fps. */
+/** LilyBloom Music: the open-unmix vocal curve over one window. */
 export interface VocalWindow {
   startSec: number;
   fps: number;
@@ -45,9 +43,7 @@ export interface TrackAnalysis {
   path: string;
   tags: TrackTags;
   durationSec: number;
-  /** LilyBloom Music: bpm, beatIntervalSec, firstDownbeatSec and gridConfidence are fitted to the
-   * track's opening (where it is mixed in); [tailGrid] to its last two minutes (where it is mixed
-   * out). */
+  /** LilyBloom Music: bpm, beatIntervalSec, firstDownbeatSec and gridConfidence are fitted. */
   bpm: number | null;
   /** Seconds per beat of the regressed constant grid. */
   beatIntervalSec: number | null;
@@ -63,16 +59,14 @@ export interface TrackAnalysis {
   energyCurve: number[];
   introEndSec: number | null;
   outroStartSec: number | null;
-  /** LilyBloom Music: the grid where the track is mixed out; null when no beat was found there. */
+  /** LilyBloom Music: the grid where the track is mixed out. */
   tailGrid?: LocalGrid | null;
-  /** LilyBloom Music: Beat This! over the opening (where it's mixed in) and the end (where it's mixed out). */
+  /** LilyBloom Music: Beat This! over the opening (where it's mixed in) and the end (where. */
   headBeats?: BeatSide | null;
   tailBeats?: BeatSide | null;
-  /** LilyBloom Music: YouTube serves this as a music video, not the song. Its audio often differs
-   * from the album cut (a spoken intro, a longer outro), so its synced lyrics don't line up, and
-   * the loop mix leaves it alone. */
+  /** LilyBloom Music: YouTube serves this as a music video, not the song. */
   musicVideo?: boolean;
-  /** LilyBloom Music: vocal curves over the opening and the end; empty when the model couldn't run. */
+  /** LilyBloom Music: vocal curves over the opening and the end. */
   vocals?: VocalWindow[];
   analysisVersion: number;
   manualOverrides?: {

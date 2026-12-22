@@ -7,10 +7,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Removing an account has to take that account's cached library, history and
- * playlists with it, and only that account's — the cache is keyed by identity.
- */
+/** Removing an account has to take that account's cached library. */
 class ListenerCacheScopeTest {
 
     @Test

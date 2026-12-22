@@ -13,14 +13,9 @@ import {
   type BridgeResponse,
 } from '@lilybloom/shared/bridge';
 
-/** Addons on the desktop app (AddonClient.kt and AddonAuth.kt on Android). The page decides what to
- * ask an addon; the requests themselves are made here, for three reasons. */
+/** Addons on the desktop app (AddonClient.kt and AddonAuth.kt on Android). */
 
-// ---- Auth service ----------------------------------------------------------------
-
-/** The service that issues addon tokens (lilybloomAddonAuth). Set at build time from
- * LILYBLOOM_ADDON_AUTH_URL (web/app/.env.local, or the CI secret), so the address isn't in the
- * source; the same variable at run time overrides it for a staging deployment. */
+/** The service that issues addon tokens (lilybloomAddonAuth). */
 declare const __ADDON_AUTH_URL__: string;
 const AUTH_URL = (process.env.LILYBLOOM_ADDON_AUTH_URL || __ADDON_AUTH_URL__).trim().replace(/\/+$/, '');
 
@@ -33,7 +28,7 @@ const DESKTOP_CONTEXT = 'lilybloom-desktop-attest/v1';
 const REFRESH_BEFORE_MS = 5 * 60_000;
 /** One proof covers a burst of requests to the same host; addons accept one for 120 s. */
 const PROOF_REUSE_MS = 30_000;
-/** After the service says no. Asking sooner gets the same answer. */
+/** After the service says no. */
 const REFUSED_BACKOFF_MS = 15 * 60_000;
 /** After a network failure or a busy service. */
 const TRANSIENT_BACKOFF_MS = 30_000;
@@ -73,9 +68,7 @@ interface Refusal {
 const b64url = (bytes: Buffer | Uint8Array) => Buffer.from(bytes).toString('base64url');
 const sha256 = (text: string) => crypto.createHash('sha256').update(text).digest();
 
-// ---- What's kept on disk ------------------------------------------------------------
-
-/** A string encrypted with the OS keychain when it has one (DPAPI, Keychain, libsecret), else as is. */
+/** A string encrypted with the OS keychain when it has one (DPAPI, Keychain, libsecret). */
 interface Sealed {
   sealed: boolean;
   data: string;
@@ -123,8 +116,6 @@ function writeStore(change: Partial<Stored>): void {
   renameSync(`${file}.tmp`, file);
 }
 
-// ---- Addon auth ------------------------------------------------------------------
-
 let session: Session | null = null;
 let refusal: Refusal | null = null;
 let clockOffsetMs = 0;
@@ -164,7 +155,6 @@ function raise(r: Refusal): never {
 async function currentSession(rejectedToken: string | null): Promise<Session> {
   const held = usable(session, rejectedToken);
   if (held) return held;
-  // One check-in at a time: a burst of requests waits for the same one.
   attesting ??= (async () => {
     try {
       const again = usable(session, rejectedToken);
@@ -203,7 +193,7 @@ async function currentSession(rejectedToken: string | null): Promise<Session> {
   return attesting;
 }
 
-/** One call to the auth service. Its refusals are AttestRefused; anything else is transient. */
+/** One call to the auth service. */
 async function service(path: string, init?: RequestInit): Promise<unknown> {
   if (!AUTH_URL) throw new AttestRefused('This build of LilyBloom Music has no addon verification service configured');
   const response = await net.fetch(`${AUTH_URL}${path}`, {
@@ -219,7 +209,6 @@ async function service(path: string, init?: RequestInit): Promise<unknown> {
   try {
     error = JSON.parse(text) as typeof error;
   } catch {
-    // Not JSON: the status says enough.
   }
   if (response.status === 404) {
     throw new AttestRefused('LilyBloom Music’s addon verification service doesn’t support the desktop app yet');
@@ -230,12 +219,10 @@ async function service(path: string, init?: RequestInit): Promise<unknown> {
   );
 }
 
-/** The desktop check-in (POST /v1/attest-desktop): a fresh P-256 key, the service's challenge
- * signed with it. */
+/** The desktop check-in (POST /v1/attest-desktop): a fresh P-256 key. */
 async function attest(): Promise<Session> {
   const started = Date.now();
   const challenge = (await service('/v1/challenge')) as { challenge: string; serverTime: number };
-  // NTP-style midpoint: proofs are timed against the addon's clock, and PCs drift too.
   clockOffsetMs = challenge.serverTime - (started + Date.now()) / 2;
 
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -277,9 +264,7 @@ function proof(s: Session, host: string): string {
   return header;
 }
 
-/** The two headers for one request to [url]'s host. HTTPS only: over plain HTTP anyone on the
- * network could lift the token and a proof and replay them within the proof's lifetime. Loopback
- * is the exception, for addon developers. */
+/** The two headers for one request to [url]'s host. */
 async function authHeaders(url: URL, rejectedToken: string | null): Promise<Record<string, string>> {
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !loopback) {
@@ -304,13 +289,9 @@ function authState(): AddonAuthState {
   };
 }
 
-// ---- Addon requests --------------------------------------------------------------
-
 const USER_AGENT = () => `LilyBloomMusic/v${app.getVersion()} (desktop; ${process.platform})`;
 
-/** One addon GET. A `401` carrying `WWW-Authenticate: LilyBloom Music` is the addon asking for
- * auth: sent again at once with credentials. `expired` or `invalid_token` gets one fresh token and
- * one more try; any other refusal is final and says why. */
+/** One addon GET. */
 async function addonFetch(params: AddonFetchParams): Promise<AddonFetchResult> {
   let url: URL;
   try {
@@ -336,7 +317,6 @@ async function addonFetch(params: AddonFetchParams): Promise<AddonFetchResult> {
         method: params.method ?? 'GET',
         headers,
         credentials: 'omit',
-        // A cold-caching addon can take half a minute before it answers at all (AddonClient.kt).
         signal: AbortSignal.timeout(45_000),
       });
     } catch (error) {

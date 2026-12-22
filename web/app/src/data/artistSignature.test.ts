@@ -3,12 +3,12 @@ import { effectiveSignatureBaseUrl, isValidSignatureApiUrl, normalizeSignatureAp
 
 describe('artistSignature helpers', () => {
   it('normalizes and validates signature API URLs like Android AppSettings', () => {
-    expect(normalizeSignatureApiUrl('  https://sigs.example.com///  ')).toBe('https://sigs.example.com');
-    expect(isValidSignatureApiUrl('https://sigs.example.com')).toBe(true);
-    expect(isValidSignatureApiUrl('http://localhost:8080/')).toBe(true);
-    expect(isValidSignatureApiUrl('ftp://sigs.example.com')).toBe(false);
-    expect(effectiveSignatureBaseUrl(false, 'https://sigs.example.com')).toBeNull();
-    expect(effectiveSignatureBaseUrl(true, 'https://sigs.example.com/')).toBe('https://sigs.example.com');
+    expect(normalizeSignatureApiUrl('  https:
+    expect(isValidSignatureApiUrl('https:
+    expect(isValidSignatureApiUrl('http:
+    expect(isValidSignatureApiUrl('ftp:
+    expect(effectiveSignatureBaseUrl(false, 'https:
+    expect(effectiveSignatureBaseUrl(true, 'https:
   });
 
   it('returns null when ambiguous matches[] exist without signatures[]', () => {
@@ -19,7 +19,7 @@ describe('artistSignature helpers', () => {
     const body = JSON.stringify({
       signatures: [
         {
-          url: 'https://img.example.com/raster-unverified.png',
+          url: 'https:
           format: 'png',
           width: 800,
           height: 300,
@@ -28,7 +28,7 @@ describe('artistSignature helpers', () => {
         },
         {
           asset: {
-            url: 'https://img.example.com/vector-verified.svg',
+            url: 'https:
             format: 'svg',
             width: 500,
             height: 200,
@@ -39,7 +39,7 @@ describe('artistSignature helpers', () => {
       ],
     });
     expect(parseArtistSignature(body)).toEqual({
-      imageUrl: 'https://img.example.com/vector-verified.svg',
+      imageUrl: 'https:
       aspect: 2.5,
       format: 'svg',
     });
@@ -49,11 +49,11 @@ describe('artistSignature helpers', () => {
     expect(
       parseArtistSignature(
         JSON.stringify({
-          signatures: [{ asset: 'https://upload.wikimedia.org/sig.png?v=1' }],
+          signatures: [{ asset: 'https:
         }),
       ),
     ).toEqual({
-      imageUrl: 'https://upload.wikimedia.org/sig.png?v=1',
+      imageUrl: 'https:
       aspect: 2.5,
       format: 'png',
     });
@@ -61,11 +61,11 @@ describe('artistSignature helpers', () => {
     expect(
       parseArtistSignature(
         JSON.stringify({
-          signatures: [{ original_url: 'https://upload.wikimedia.org/sig.svg' }],
+          signatures: [{ original_url: 'https:
         }),
       ),
     ).toEqual({
-      imageUrl: 'https://upload.wikimedia.org/sig.svg',
+      imageUrl: 'https:
       aspect: 2.5,
       format: 'svg',
     });

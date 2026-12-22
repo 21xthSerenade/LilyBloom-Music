@@ -12,28 +12,20 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 
-/** What kind of thing is on the end of a URL somebody pasted. The screen used to assume: whatever
- * you typed was an addon whose manifest sat at `/manifest.json`, and if it wasn't you got "that
- * URL answered, but not with an addon manifest" — true. */
+/** What kind of thing is on the end of a URL somebody pasted. */
 sealed interface DetectedFormat {
 
-    /** An addon server — this app's own protocol. See [AddonClient]. [manifest] may be one the
-     * addon published or one synthesised from a working `/search`; nothing downstream depends on
-     * which, because everything that reads it treats every field as optional. */
+    /** An addon server — this app's own protocol. */
     data class Addon(val manifest: AddonManifest, val baseUrl: String) : DetectedFormat
 
-    /**
-     * A module index: JS plugins listed under `category:*` keys, run in the
-     * QuickJS sandbox. See [ModuleIndex][com.lilybloom.music.data.sources.module.ModuleIndex].
-     */
+    /** A module index: JS plugins listed under `category:*` keys, run in the QuickJS sandbox. */
     data class ModuleIndex(val moduleCount: Int, val url: String) : DetectedFormat
 
-    /** Recognised, and not something this app can play. [reason] is shown to the user. */
+    /** Recognised, and not something this app can play. */
     data class Unsupported(val reason: String) : DetectedFormat
 }
 
-/** When this build blocks cleartext (see cleartextPermitted), accepting an `http://` addon would
- * only fail later as a generic "nothing answered". Say what is actually wrong instead. */
+/** When this build blocks cleartext (see cleartextPermitted). */
 internal fun cleartextAddonRefusal(url: String, cleartextAllowed: Boolean): String? {
     val parsed = url.toHttpUrlOrNull() ?: return null
     if (!cleartextAllowed && parsed.scheme == "http") {
@@ -55,8 +47,7 @@ object SourceFormats {
         coerceInputValues = true
     }
 
-    /** Fetches [rawUrl], works out what it is, and falls back to asking the server directly when no
-     * document settles it. */
+    /** Fetches [rawUrl], works out what it is, and falls back to asking the server directly. */
     suspend fun identify(rawUrl: String): Result<DetectedFormat> = withContext(Dispatchers.IO) {
         val url = AddonUrlCodec.resolve(rawUrl).trim().trimEnd('/')
         if (url.toHttpUrlOrNull() == null) {
@@ -90,8 +81,6 @@ object SourceFormats {
             }
         }
 
-        // Nothing readable was published. Ask the endpoints instead — this is
-        // the pass that lets an addon with no manifest be added at all.
         val probed = AddonClient(base).probeSearch()
         if (probed.isSuccess) {
             TrackLog.d(TAG, "identify(${AddonClient.redact(base)}) — no manifest, but /search answered")
@@ -100,14 +89,11 @@ object SourceFormats {
             )
         }
 
-        // Report what was actually found over the transport error from a URL
-        // the user never typed.
         firstUnsupported?.let { return@withContext Result.success(it) }
         Result.failure(lastFailure ?: AddonUnavailable("Nothing answered at that address"))
     }
 
-    /** Which format [body] is, decided on its shape alone. Kept pure and separate from the fetching
-     * so every branch below is a test against a real payload rather than a live server. */
+    /** Which format [body] is, decided on its shape alone. */
     fun detect(body: String, url: String = ""): DetectedFormat {
         val root = runCatching { json.parseToJsonElement(body) }.getOrNull()
             ?: return DetectedFormat.Unsupported("That address did not return JSON")
@@ -117,8 +103,6 @@ object SourceFormats {
                 "That JSON is a list, and every format LilyBloom Music reads is an object",
             )
 
-        // 1. A module index: JS plugins filed under "category:*" keys. First
-        //    because its marker is unmistakable and belongs to no other format.
         if (obj.keys.any { it.startsWith("category:") }) {
             val modules = runCatching {
                 com.lilybloom.music.data.sources.module.ModuleIndex.parseModules(json, body)
@@ -130,10 +114,6 @@ object SourceFormats {
             }
         }
 
-        // 2. An addon manifest. Recognised by `resources`, or failing that by
-        //    the id/name/version trio every manifest carries — a manifest that
-        //    omits `resources` is under-described, not disqualified, and what
-        //    it can actually do is settled by asking rather than by reading.
         val looksLikeManifest = obj["resources"] is JsonArray ||
             (obj.containsKey("id") && (obj.containsKey("name") || obj.containsKey("version")))
         if (looksLikeManifest) {
@@ -141,9 +121,6 @@ object SourceFormats {
                 .getOrNull()
                 ?: return DetectedFormat.Unsupported("That looks like an addon manifest, but it could not be read")
 
-            // The one thing genuinely required. Everything this app does with an addon starts by
-            // asking it for a track by name, so an addon that cannot be searched has nothing to
-            // offer — where one that cannot `stream` may still work.
             if (manifest.resources.isNotEmpty() && !manifest.declares("search")) {
                 val declared = manifest.resources.joinToString(", ")
                 return DetectedFormat.Unsupported(
@@ -153,10 +130,6 @@ object SourceFormats {
             return DetectedFormat.Addon(manifest, AddonClient.normalizeBase(url))
         }
 
-        // 3. Recognisably an index of *something*, just not one of ours. Worth
-        //    separating from "no idea": it says the link was the right sort of
-        //    thing and this is the wrong app for it, rather than sending
-        //    someone hunting for a typo in a URL that is perfectly correct.
         val listKey = obj.entries
             .firstOrNull { it.value is JsonArray && (it.value as JsonArray).isNotEmpty() }?.key
         if (listKey != null) {
@@ -169,9 +142,7 @@ object SourceFormats {
         return DetectedFormat.Unsupported("Unrecognised JSON — it holds $keys")
     }
 
-    /** A stand-in for an addon that answered but never described itself. Named for its host, which
-     * is the only thing known about it, and declaring the two resources it has just demonstrated
-     * it has. */
+    /** A stand-in for an addon that answered but never described itself. */
     private fun synthesised(base: String) = AddonManifest(
         id = base,
         name = base.toHttpUrlOrNull()?.host.orEmpty().ifBlank { base },

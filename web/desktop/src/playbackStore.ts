@@ -98,7 +98,7 @@ export function playbackGet(): SavedPlayback | null {
   return cache ? structuredClone(cache) : null;
 }
 
-/** Updates the saved playback state and schedules a debounced write to config/playback.json. */
+/** Updates the saved playback state and schedules a debounced write to. */
 export function playbackSet(raw: unknown): SavedPlayback | null {
   load();
   const next = normalize(raw);

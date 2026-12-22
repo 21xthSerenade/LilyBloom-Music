@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { HOP, LATENCY, type MaskAt, maskOf, VocalCut } from './dsp';
 
-// The same cases as VocalCutTest.kt.
 const RATE = 44100;
 const signal = (frames: number) =>
   Float32Array.from({ length: frames * 2 }, (_, i) => {

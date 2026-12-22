@@ -13,9 +13,7 @@ import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The handover between the two sinks [AUD-20]. Switching mid-playlist is the case the
- * partial-write rules exist for: the outgoing sink is still draining into the same DAC, so the
- * incoming one must not write a frame until that drain has finished. */
+/** The handover between the two sinks [AUD-20]. */
 @androidx.annotation.OptIn(UnstableApi::class)
 class BitPerfectRoutingSinkTest {
 
@@ -67,8 +65,7 @@ class BitPerfectRoutingSinkTest {
         }
     }
 
-    /** While the outgoing sink still has audio, the routing sink reports backpressure instead of
-     * writing: the renderer must hand the same buffer back, not the next one. */
+    /** While the outgoing sink still has audio, the routing sink reports backpressure instead. */
     @Test
     fun `the incoming sink writes nothing until the outgoing one has played out`() {
         val rig = Rig()
@@ -86,8 +83,7 @@ class BitPerfectRoutingSinkTest {
         assertFalse("the stream has not ended", rig.routing.isEnded())
     }
 
-    /** Once the outgoing sink reports ended, the same buffer goes to the new one in full and
-     * exactly once: nothing lost to the handover, nothing written twice. */
+    /** Once the outgoing sink reports ended, the same buffer goes to the new one in full and. */
     @Test
     fun `the whole buffer reaches the new sink once the old one has ended`() {
         val rig = Rig()
@@ -105,9 +101,6 @@ class BitPerfectRoutingSinkTest {
         assertEquals("the outgoing sink was reset exactly once", 1, rig.normal.resetCount)
         assertFalse("the buffer was consumed", buffer.hasRemaining())
 
-        // The fake DAC opens at 24 bits, so eight frames are 6 bytes each: the
-        // widening is the sink's, and this asserts the frame count that reached
-        // it rather than a byte total written into the test.
         val dac = rig.outputs.opened.single()
         assertEquals("every frame reached the DAC once", 8 * dac.frameBytes, dac.bytes.size())
         assertEquals("duplicated frames would show here", 8L, dac.written)
@@ -154,14 +147,11 @@ class BitPerfectRoutingSinkTest {
         rig.switchFromNormalToDirect(pending = false)
         rig.routing.play()
 
-        // One good block first, so the direct route is genuinely running.
         rig.routing.handleBuffer(pcm16(frames = 4), 0L, 1)
         val dac = rig.outputs.opened.single()
         assertEquals("the direct route took the first block", 4L, dac.written)
 
         dac.failOnWrite = true
-        // Two frames per call, so what reached the normal sink is visible in the
-        // buffer position rather than inferred.
         rig.normal.bytesToConsumePerCall = 8
         val buffer = pcm16(frames = 4)
         rig.routing.handleBuffer(buffer, 1_000_000L, 1)
@@ -176,9 +166,7 @@ class BitPerfectRoutingSinkTest {
         assertEquals("only the two frames the normal sink took were consumed", 8, buffer.position())
     }
 
-    /** A device that takes a prefix of the block and then fails: the accepted frames belong to the
-     * direct route, the rest must be handed back so the fallback writes it. One frame in, three
-     * out [AUD-20]. */
+    /** A device that takes a prefix of the block and then fails. */
     @Test
     fun `a block the direct route partly accepted hands back only its remainder`() {
         val rig = Rig()
@@ -187,8 +175,8 @@ class BitPerfectRoutingSinkTest {
         rig.routing.handleBuffer(pcm16(frames = 4), 0L, 1)
         val dac = rig.outputs.opened.single()
 
-        dac.acceptBytesThenFail = dac.frameBytes // exactly one frame
-        rig.normal.bytesToConsumePerCall = 4 // one 16-bit stereo frame
+        dac.acceptBytesThenFail = dac.frameBytes
+        rig.normal.bytesToConsumePerCall = 4
         val buffer = pcm16(frames = 4)
         rig.routing.handleBuffer(buffer, 1_000_000L, 1)
 
@@ -201,10 +189,7 @@ class BitPerfectRoutingSinkTest {
         assertEquals("two frames are still to be written", 8, buffer.remaining())
     }
 
-    /**
-     * The same at the other end of the buffer: three frames accepted, the last
-     * one handed back on a frame boundary.
-     */
+    /** The same at the other end of the buffer: three frames accepted. */
     @Test
     fun `a block accepted up to its last frame hands back that frame`() {
         val rig = Rig()
@@ -242,14 +227,10 @@ class BitPerfectRoutingSinkTest {
         return rig
     }
 
-    /**
-     * Resampled path, nothing accepted: the block is still entirely the
-     * caller's, so the fallback writes all of it once [AUD-20].
-     */
+    /** Resampled path, nothing accepted: the block is still entirely the caller's. */
     @Test
     fun `a resampled block the direct route never took is handed back whole`() {
         val rig = resampledRig()
-        // The filter has to warm up before it emits anything at all.
         repeat(4) { rig.routing.handleBuffer(pcm16(frames = 1024), 0L, 1) }
         val dac = rig.outputs.opened.single()
         assertTrue("the resampler produced output", dac.written > 0)
@@ -268,9 +249,7 @@ class BitPerfectRoutingSinkTest {
         assertTrue("the buffer was not over-advanced", buffer.hasRemaining())
     }
 
-    /** Resampled path, two output frames accepted before the transport died. The filter makes the
-     * accepted prefix unmappable to a source boundary, so the documented policy replays the block
-     * instead of dropping its remainder. */
+    /** Resampled path, two output frames accepted before the transport died. */
     @Test
     fun `a resampled block the direct route partly took is replayed from its start`() {
         val rig = resampledRig()

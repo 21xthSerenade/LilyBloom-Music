@@ -99,8 +99,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Knowing whether LilyBloom itself is on screen, and whether the island's optional accessibility
- * service is enabled. */
+/** Knowing whether LilyBloom itself is on screen. */
 object DynamicIslandController {
 
     private val _appForeground = MutableStateFlow(false)
@@ -127,10 +126,6 @@ object DynamicIslandController {
     fun accessibilitySettingsIntent(): Intent =
         Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 
-    // The system-overlay engine, hosted in the app process (kept alive by
-    // the playback service while music plays) when the resolved host is
-    // the plain overlay path. The accessibility path is hosted by the
-    // accessibility service instead; exactly one engine ever runs.
     @Volatile
     private var overlayEngine: DynamicIslandEngine? = null
 
@@ -148,8 +143,7 @@ object DynamicIslandController {
             CoroutineExceptionHandler { _, _ -> },
     )
 
-    /** Prepares the island on app launch: loads its preferences, starts watching whether LilyBloom
-     * is in front, and starts or stops the system-overlay engine to match the resolved host. */
+    /** Prepares the island on app launch: loads its preferences. */
     fun ensureStarted(context: Context) {
         val app = context.applicationContext
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -160,9 +154,7 @@ object DynamicIslandController {
         runCatching { syncOverlayEngine(app) }
     }
 
-    /** The preparation an engine may ask for from its own start: load the preferences and start the
-     * foreground and host watchers, without synchronising the overlay engine. That split is
-     * load-bearing. */
+    /** The preparation an engine may ask for from its own start. */
     internal fun prepare(context: Context) {
         val app = context.applicationContext
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -174,9 +166,7 @@ object DynamicIslandController {
         runCatching { watchHost(app) }
     }
 
-    /** The island was turned off in Settings. The accessibility service itself belongs to the
-     * system and is left alone; its engine observes the saved choice and removes its windows at
-     * once. The overlay engine is stopped here. */
+    /** The island was turned off in Settings. */
     fun stop(context: Context) {
         val app = context.applicationContext
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -229,10 +219,6 @@ object DynamicIslandController {
                     shadeSupported = false,
                 )
             }.getOrNull() ?: return
-            // Publish before start, never `engine.also { it.start() }`
-            // assigned afterwards: anything start triggers that looks
-            // back at the controller must see this engine already
-            // claimed, or it will try to create a second one.
             overlayEngine = engine
             val started = runCatching { engine.start() }.getOrDefault(false)
             if (!started && overlayEngine === engine) {
@@ -251,16 +237,11 @@ object DynamicIslandController {
             mainHandler.removeCallbacksAndMessages(permissionRetryToken)
             permissionRetryPending = false
         } else if (permissionRetryAttempt < PERMISSION_RETRY_ATTEMPTS) {
-            // Returning from the system overlay screen is normally the moment canDrawOverlays
-            // flips, and Settings resumes into ensureStarted then.
             schedulePermissionRetry(app, permissionRetryAttempt + 1)
         }
     }
 
     private fun schedulePermissionRetry(app: Context, attempt: Int) {
-        // A fresh ensureStarted (the Settings resume) restarts the
-        // bounded chain from now, rather than inheriting whatever is
-        // left of a chain started when the toggle was flipped.
         if (permissionRetryPending) {
             mainHandler.removeCallbacksAndMessages(permissionRetryToken)
         }
@@ -320,24 +301,17 @@ private data class IslandPalette(
     val accent: Int,
 )
 
-/** LilyBloom's Dynamic Island: one overlay window that draws the island and receives its gestures,
- * seated exactly on the island's current bounds, plus a 1x1 probe window that only reads the
- * display cutout and status bar insets for calibration. */
+/** LilyBloom's Dynamic Island: one overlay window that draws the island and receives its. */
 internal class DynamicIslandEngine(
     private val context: Context,
     /** Opens the notification shade; supplied by the accessibility service. */
     private val openShade: () -> Unit = {},
-    /** The window type both island windows use: the accessibility overlay on the fallback path, the
-     * plain application overlay when a built-in island system was detected (or forced) and no
-     * accessibility service is involved. */
+    /** The window type both island windows use: the accessibility overlay on the fallback. */
     private val windowType: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
     /** False on the system overlay path, which cannot open the shade. */
     private val shadeSupported: Boolean = true,
 ) {
 
-    // The exception handler is part of start hardening: a collector failing on its first emission
-    // (a rebuild against a window the system has just refused, say) must not become an uncaught
-    // exception that force-closes the app.
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main.immediate +
             CoroutineExceptionHandler { _, _ -> },
@@ -349,19 +323,13 @@ internal class DynamicIslandEngine(
     private val windowManager: WindowManager =
         context.getSystemService(WindowManager::class.java)
 
-    // The one island window: draws the island and receives its gestures,
-    // exactly over the island's current bounds.
     private var windowRoot: FrameLayout? = null
     private var windowParams: WindowManager.LayoutParams? = null
     private var windowAdded = false
 
-    // The 1x1 insets probe: never touched, only reads cutout and status
-    // bar geometry for calibration.
     private var probeView: View? = null
     private var probeAdded = false
 
-    // The island's current screen bounds, kept even while the window is
-    // off screen so re-adding it lands in the right place at once.
     private var islandLeft = 0
     private var islandTop = 0
     private var islandWidthPx = 0
@@ -372,9 +340,7 @@ internal class DynamicIslandEngine(
     private var expandedBox: LinearLayout? = null
     private val islandBackground = IslandBackgroundDrawable()
 
-    /** 0 is the capsule, 1 is the open card. One spring drives this single value and every drawn
-     * property (bounds, corner radii, surface and content alpha, content scale) is a continuous
-     * function of it, so the morph can never move in mismatched pieces. */
+    /** 0 is the capsule, 1 is the open card. */
     private var progress = 0f
 
     /** Spring velocity in progress per second; carried across reversals. */
@@ -406,8 +372,6 @@ internal class DynamicIslandEngine(
         }
     }
 
-    // Last state applyProgress actually drew, so redundant calls from
-    // the poll or a cover landing cost nothing mid-morph.
     private var lastAppliedProgress = Float.NaN
     private var lastAppliedGeometry: MorphGeometry? = null
     private var lastAppliedIsland: FrameLayout? = null
@@ -432,9 +396,6 @@ internal class DynamicIslandEngine(
         onMorphFrame(frameTimeNanos)
     }
 
-    // Paint guards: the karaoke poll repaints at frame rate while the
-    // card is open, and re-setting the same bitmap or time text each
-    // tick invalidated and re-laid-out views in the middle of the morph.
     private var lastPaintedCoverBitmap: Bitmap? = null
     private var lastElapsedText: String? = null
     private var lastRemainingText: String? = null
@@ -446,8 +407,7 @@ internal class DynamicIslandEngine(
     /** The expanded card's aurora drift; null while it must not run. */
     private var auroraAnimator: ValueAnimator? = null
 
-    /** Bumped whenever an animation is superseded or grabbed, so a stale spring's watchdog can
-     * never snap the island to a target the listener has already moved away from. */
+    /** Bumped whenever an animation is superseded or grabbed. */
     private var animationGeneration = 0
     private val settleToken = Any()
 
@@ -465,9 +425,7 @@ internal class DynamicIslandEngine(
     private var coverBitmap: Bitmap? = null
     private var artworkColor = Color.WHITE
 
-    /** Covers already decoded for the tracks around the current one, so a skip swaps the artwork in
-     * the same frame instead of waiting on a fetch. Keyed by media id, bitmap with its waveform
-     * colour. */
+    /** Covers already decoded for the tracks around the current one. */
     private val coverCache =
         object : LinkedHashMap<String, CachedCover>(6, 0.75f, true) {
             override fun removeEldestEntry(
@@ -489,9 +447,7 @@ internal class DynamicIslandEngine(
     private var lyrics: List<LyricLine>? = null
     private var lyricsCheckedFor: String? = null
 
-    /** The last lyric line actually shown. While the next track's lyrics load, the card keeps
-     * showing it rather than blanking; it is swapped the moment the new track's own line (or its
-     * honest no-lyrics state) is known. */
+    /** The last lyric line actually shown. */
     private var retainedLyricText = ""
 
     /** One fetch per track, so a slow fetch never blocks the next track. */
@@ -501,7 +457,6 @@ internal class DynamicIslandEngine(
             size > 8
     }
 
-    // Views of the current build of the island; rebuilt when settings change.
     private var coverView: ImageView? = null
     private var capsuleTitleView: TextView? = null
     private var waveformView: WaveformView? = null
@@ -522,14 +477,11 @@ internal class DynamicIslandEngine(
     /** True while the notification shade is open and the island is hidden. */
     private var shadeHidden = false
 
-    /** Idle auto-hide: when playback paused or stopped (elapsed realtime), or null while music
-     * plays or the clock is not running. */
+    /** Idle auto-hide: when playback paused or stopped (elapsed realtime). */
     private var idleSinceMs: Long? = null
     private var idleHidden = false
 
-    /** The track last seen playing or paused on screen. A stopped player (ended or idle) only
-     * lingers for the idle timeout when it is this track, so a queue restored after the fact never
-     * pops an island up for music nobody was just listening to. */
+    /** The track last seen playing or paused on screen. */
     private var idleEligibleMediaId: String? = null
 
     /** Automatic capsule geometry, cached until the display changes. */
@@ -547,21 +499,10 @@ internal class DynamicIslandEngine(
     private val poll = object : Runnable {
         override fun run() {
             if (destroyed) return
-            // A refresh that fails (permission revoked between the
-            // check and the window add, a dead window token) retries
-            // on the next tick instead of crashing and killing the
-            // poll with it.
             runCatching { refresh() }
-            // The open card's karaoke and seek bar follow the song closely;
-            // the capsule only needs to notice track and state changes.
             val interval = when {
                 shadeHidden -> POLL_MS
-                // Mid-morph the frame clock owns the main thread: a karaoke repaint on every frame
-                // competed with the window resize and chopped the spring, so the word light and
-                // seek bar step a few times during the morph and return to frame rate at the
                 morphRunning -> MORPH_POLL_MS
-                // Frame-rate while the karaoke line is on screen, so the
-                // word light travels smoothly instead of jumping.
                 expanded && lastPlaying == true -> KARAOKE_POLL_MS
                 expanded -> EXPANDED_POLL_MS
                 lastPlaying == true &&
@@ -579,25 +520,15 @@ internal class DynamicIslandEngine(
         }
     }
 
-    // Another app's notification folds the expanded island back into its
-    // capsule, so the two never fight for the top of the screen. Only ever
-    // invoked when the optional notification access has been granted.
     private val notificationCallback: () -> Unit = { collapse() }
 
-    /** Starts the engine once. Returns false when the start failed, so the host (the controller on
-     * the overlay path, the accessibility service on the fallback path) can drop this engine and
-     * let the next ensureStarted build a fresh one. */
+    /** Starts the engine once. */
     fun start(): Boolean {
         if (started) return true
         if (destroyed) return false
-        // Claimed before anything that could re-enter, so a second
-        // start can never double the collectors, poll or controller.
         started = true
         return runCatching {
             DynamicIslandPreferences.load(context)
-            // Prepare only, never ensureStarted: this engine may have
-            // been created by the controller's own sync, and asking the
-            // controller to sync again from here is what recursed.
             DynamicIslandController.prepare(context)
             DynamicIslandNotificationSignal.onNotificationPosted = notificationCallback
             connectController()
@@ -636,8 +567,6 @@ internal class DynamicIslandEngine(
             }
             handler.post(poll)
         }.onFailure {
-            // A partial start leaves nothing behind: no collectors, no
-            // windows, no controller future.
             destroy()
         }.isSuccess
     }
@@ -679,9 +608,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** The only use made of accessibility events: a click in another app folds the open card back
-     * into its capsule, and the system window changing is the notification shade opening or
-     * closing, which hides the island and brings it back. */
+    /** The only use made of accessibility events. */
     fun onAccessibilitySignal(eventType: Int, sourcePackage: String?) {
         when (eventType) {
             android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED -> {
@@ -704,9 +631,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** The shade is opening: the island leaves the screen entirely. Pulling the shade down is also
-     * an idle reappear trigger, so an idle-hidden island comes back as the capsule when the shade
-     * closes, with a fresh idle clock from that moment. */
+    /** The shade is opening: the island leaves the screen entirely. */
     private fun hideForShade() {
         idleHidden = false
         idleSinceMs = null
@@ -718,9 +643,7 @@ internal class DynamicIslandEngine(
         removeWindows()
     }
 
-    /** The shade closed: the capsule returns, paused or playing. The shade pull is an idle reappear
-     * trigger in its own right, so the idle state is cleared here as well as in [hideForShade] — a
-     * shade that opened before the idle clock expired. */
+    /** The shade closed: the capsule returns, paused or playing. */
     private fun restoreFromShade() {
         if (!shadeHidden) return
         shadeHidden = false
@@ -730,14 +653,10 @@ internal class DynamicIslandEngine(
     }
 
     fun collapse() {
-        // Keyed on the drawn progress, not only the target flag: a fold
-        // whose spring was interrupted leaves expanded=false with the
-        // island still drawn wide, and that state must still fold.
         if (expanded || progress > 0.001f) animateTo(0f)
     }
 
-    /** Cancels any running morph without snapping: the generation bump makes the cancelled spring's
-     * watchdog a no-op and the frame callback is unposted. */
+    /** Cancels any running morph without snapping. */
     private fun cancelAnimation(zeroVelocity: Boolean = true) {
         animationGeneration++
         handler.removeCallbacksAndMessages(settleToken)
@@ -763,9 +682,6 @@ internal class DynamicIslandEngine(
     }
 
     private fun connectController() {
-        // A media session that is not up yet on a fresh install must
-        // not fail the engine start; the poll simply sees no track
-        // until a later start connects.
         runCatching {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
             val future = MediaController.Builder(context, token).buildAsync()
@@ -788,8 +704,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** True when only placement or animation settings moved, so the drawn views can stay and only
-     * the morph geometry is reapplied. */
+    /** True when only placement or animation settings moved. */
     private fun isGeometryOnlyChange(settings: DynamicIslandSettings): Boolean {
         val built = lastBuiltSettings ?: return false
         fun IslandStateStyle.placementOnly(other: IslandStateStyle) = copy(
@@ -811,8 +726,6 @@ internal class DynamicIslandEngine(
             built.expanded.placementOnly(settings.expanded)
     }
 
-    // ---- Appearance -------------------------------------------------------
-
     private fun isDark(): Boolean = when (AppSettings.themeMode.value) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
@@ -821,8 +734,7 @@ internal class DynamicIslandEngine(
                 Configuration.UI_MODE_NIGHT_YES
     }
 
-    /** One state's resolved colours. Every preset is readable on a light and a dark screen; CUSTOM
-     * derives its text and accent from the listener's own colour by luminance. */
+    /** One state's resolved colours. */
     private fun palette(style: IslandStateStyle): IslandPalette {
         val base = when (style.color) {
             DynamicIslandColor.THEME -> if (isDark()) {
@@ -873,15 +785,10 @@ internal class DynamicIslandEngine(
                     )
                 }
             }
-            // The default: pure AMOLED black with white text, in light and
-            // dark mode alike, capsule and card both unless restyled.
             DynamicIslandColor.MONO ->
                 IslandPalette(Color.BLACK, Color.WHITE, 0xB3FFFFFF.toInt(), Color.WHITE)
         }
         if (!style.liquidGlass) return base
-        // Liquid glass keeps a firm tint floor: an overlay cannot blur what is under it, so a thin
-        // alpha only read as broken transparency. The glass itself is drawn by
-        // IslandBackgroundDrawable (rim highlight, specular gradient, refraction edge) over this
         return base.copy(
             background = ColorUtils.setAlphaComponent(base.background, GLASS_TINT_ALPHA),
         )
@@ -919,7 +826,6 @@ internal class DynamicIslandEngine(
             IslandLyricFont.CURSIVE -> Typeface.create(
                 "cursive", if (bold) Typeface.BOLD else Typeface.NORMAL,
             )
-            // The app's own bundled faces.
             IslandLyricFont.SF_PRO -> runCatching {
                 ResourcesCompat.getFont(
                     context,
@@ -952,8 +858,7 @@ internal class DynamicIslandEngine(
     private fun screenWidthDp(): Float =
         screenWidthPx() / context.resources.displayMetrics.density
 
-    /** The capsule's automatic resting geometry: where the camera is, how tall the status bar is,
-     * and the capsule size that covers the cutout while staying on the status bar's line. */
+    /** The capsule's automatic resting geometry: where the camera is. */
     private data class AutoGeometry(
         val centerXPx: Int,
         val topPx: Int,
@@ -999,16 +904,11 @@ internal class DynamicIslandEngine(
     private fun geometryFrom(statusBarPx: Int, cutouts: List<Rect>): AutoGeometry {
         val density = context.resources.displayMetrics.density
         val statusBarDp = statusBarPx / density
-        // Only a cutout on the status bar's own line anchors the capsule;
-        // a side or bottom cutout is not the camera the pill wraps. With
-        // several rects, the one nearest the screen centre is the camera.
         val screenCentreX = screenWidthPx() / 2
         val camera = cutouts
             .filter { it.top <= statusBarPx + dp(8f) }
             .minByOrNull { abs(it.centerX() - screenCentreX) + it.top }
         val cutoutWidthDp = camera?.let { it.width() / density } ?: 0f
-        // A punch-hole bounding rect commonly runs from the top edge to the hole's bottom, so its
-        // height is not the hole's diameter and its centre sits above the lens.
         val cameraDiameterDp = camera?.let {
             minOf(it.width(), it.height()) / density
         } ?: 0f
@@ -1019,13 +919,8 @@ internal class DynamicIslandEngine(
                 it.centerY()
             }
         }
-        // Slim around the camera: just tall enough to wrap the lens and
-        // hold the cover, never the status bar's full height and never
-        // fattened to buy a touchable strip.
         val heightDp = maxOf(cameraDiameterDp + 8f, minOf(statusBarDp - 6f, 32f))
             .coerceIn(30f, 36f)
-        // Room for the cover on one side of the camera and the waveform on
-        // the other, and no wider: the clock and status icons keep theirs.
         val widthDp = if (camera != null) {
             (cutoutWidthDp + 116f).coerceIn(144f, 208f)
         } else {
@@ -1051,9 +946,7 @@ internal class DynamicIslandEngine(
         )
     }
 
-    /** Capsule size in dp: the automatic size, shaped by preset and the listener's size choice, but
-     * never so wide that it covers the clock or the status icons, and never much taller than the
-     * status bar line it rests on. */
+    /** Capsule size in dp: the automatic size, shaped by preset and the listener's size. */
     private fun capsuleSizeDp(settings: DynamicIslandSettings): Pair<Float, Float> {
         val auto = autoGeometry()
         val presetFactor = when (settings.preset) {
@@ -1081,9 +974,7 @@ internal class DynamicIslandEngine(
         return width to height
     }
 
-    /** The open card spans the screen, edge to edge but for a slim margin, the way a built-in
-     * island expands. The cap only keeps a tablet or a desktop window from stretching one song
-     * across the whole display. */
+    /** The open card spans the screen, edge to edge but for a slim margin. */
     private fun expandedWidthDp(settings: DynamicIslandSettings): Float =
         (minOf(screenWidthDp() - 16f, 560f) + settings.expanded.widthAdjustDp)
             .coerceIn(240f, screenWidthDp() - 8f)
@@ -1103,13 +994,9 @@ internal class DynamicIslandEngine(
         }
     }
 
-    // ---- View construction ------------------------------------------------
-
     private fun rebuild() {
         val settings = DynamicIslandPreferences.settings.value
         lastBuiltSettings = settings
-        // A rebuild follows a configuration or appearance change, either
-        // of which can move the cutout or the status bar.
         autoGeometryCache = null
         val palette = palette(settings.expanded)
         val wasAdded = windowAdded
@@ -1119,7 +1006,6 @@ internal class DynamicIslandEngine(
         morphGeometryCache = null
         capsuleBox = buildCapsule(settings)
         expandedBox = buildExpanded(settings, palette)
-        // Both content boxes carry their exact resting size for the whole morph.
         val geometry = morphGeometry(settings)
         val island = FrameLayout(context).apply {
             background = islandBackground
@@ -1146,17 +1032,11 @@ internal class DynamicIslandEngine(
             )
         }
         islandBox = island
-        // The island itself is the window: it draws and it is touched.
-        // Its controls are not clickable, so every gesture lands here and
-        // is forwarded to the drawn controls by position.
         island.isClickable = true
         island.contentDescription = context.getString(R.string.dynamic_island_expand)
         attachTouch(island)
         attachAccessibility(island)
         windowRoot = island
-        // The probe's insets are the second source of automatic
-        // calibration: if the window reports a cutout or status bar the
-        // display metrics did not, the capsule re-seats itself on them.
         val probe = View(context)
         probe.setOnApplyWindowInsetsListener { _, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -1178,7 +1058,6 @@ internal class DynamicIslandEngine(
             insets
         }
         probeView = probe
-        // Force the next refresh to repaint text, cover and glyph.
         lastTitle = ""
         lastHeaderTitle = ""
         lastSubtitle = ""
@@ -1198,9 +1077,7 @@ internal class DynamicIslandEngine(
         if (wasAdded) addWindows()
     }
 
-    /** The capsule: cover left of the camera, waveform coloured from the cover right of it, and the
-     * camera's own black between them. The Lyrics preset gives the middle to the line being sung
-     * instead, and Compact narrows the whole capsule. */
+    /** The capsule: cover left of the camera, waveform coloured from the cover right of it. */
     private fun buildCapsule(settings: DynamicIslandSettings): LinearLayout {
         val style = settings.mini
         val palette = palette(style)
@@ -1232,8 +1109,6 @@ internal class DynamicIslandEngine(
         } else {
             coverView = null
         }
-        // Exactly one line in the pill: the lyric when the mini style (or
-        // the Lyrics preset) asks for it, otherwise the title.
         val showText = style.showLyric || style.showTitle ||
             settings.preset == DynamicIslandPreset.LYRICS
         if (showText) {
@@ -1281,8 +1156,7 @@ internal class DynamicIslandEngine(
         return row
     }
 
-    /** The card the capsule opens into: cover, title and artist with the close mark; the running
-     * synced lyric; the seek bar with its times; and previous, play or pause, and next. */
+    /** The card the capsule opens into: cover, title and artist with the close mark. */
     private fun buildExpanded(
         settings: DynamicIslandSettings,
         palette: IslandPalette,
@@ -1291,8 +1165,6 @@ internal class DynamicIslandEngine(
         val scale = settings.sizeScale
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // Shifted down a touch from the capsule's line so the artwork,
-            // title and artist clear the camera cutout the pill wraps.
             setPadding(dp(18f * scale), dp(22f * scale), dp(18f * scale), dp(16f * scale))
         }
         val header = LinearLayout(context).apply {
@@ -1357,9 +1229,6 @@ internal class DynamicIslandEngine(
         } else {
             expandedWaveformView = null
         }
-        // The floating lyrics door on the expanded card: one tap
-        // switches the bubble on or off, beside the close mark. The
-        // island itself is otherwise untouched.
         floatingButton = transportButton(
             R.drawable.ic_floating_lyrics, palette, 34f * scale,
         ).apply {
@@ -1377,8 +1246,6 @@ internal class DynamicIslandEngine(
         box.addView(header)
 
         if (style.showLyric) {
-            // One synced lyric, wrapped over two rows, top and bottom, instead of ending in an
-            // ellipsis at the card's edge.
             lyricView = TextView(context).apply {
                 setTextColor(palette.onBackground)
                 textSize = style.lyricFontSizeSp * scale
@@ -1387,9 +1254,6 @@ internal class DynamicIslandEngine(
                 maxLines = 2
                 ellipsize = null
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                // Exactly two rows at the configured size: the first
-                // row's full font box plus one line pitch, which is
-                // what the layout measures for two wrapped rows.
                 val metrics = paint.fontMetricsInt
                 val twoRowsPx = (metrics.bottom - metrics.top) +
                     (metrics.descent - metrics.ascent + metrics.leading)
@@ -1406,8 +1270,6 @@ internal class DynamicIslandEngine(
 
         if (style.showProgress) {
             seekView = SeekView(context).apply {
-                // Neutral theme ink, never the artwork's colour: a
-                // pink cover must not turn the progress pink.
                 trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
                 progressColor = palette.onBackground
                 this.style = style.progressStyle
@@ -1482,7 +1344,6 @@ internal class DynamicIslandEngine(
             val pad = dp(sizeDp * 0.22f)
             setPadding(pad, pad, pad, pad)
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
-            // Drawn here, touched through the touch window.
             isClickable = false
             isFocusable = false
         }
@@ -1493,10 +1354,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    // ---- Morph geometry ---------------------------------------------------
-
-    /** The morph's two resting states, computed once and reused on every frame: bounds, corner
-     * radii, palettes, gradient and opacities for the capsule and for the card. */
+    /** The morph's two resting states, computed once and reused on every frame: bounds. */
     private class MorphGeometry(
         val settings: DynamicIslandSettings,
         val auto: AutoGeometry,
@@ -1553,9 +1411,6 @@ internal class DynamicIslandEngine(
         val screenWidthPx = metrics.widthPixels
         val bottom = settings.position == DynamicIslandPosition.BOTTOM_CENTER
 
-        // The capsule anchors on the camera, corrected by the manual offset; the full-width card
-        // anchors on the screen itself, so opening never leaves it clipped against one edge by a
-        // cutout that sits off centre.
         fun restingLeft(anchorX: Int, widthPx: Int, minLeft: Int): Int {
             val maxLeft = screenWidthPx - widthPx - minLeft
             return if (maxLeft >= minLeft) {
@@ -1592,15 +1447,11 @@ internal class DynamicIslandEngine(
         val capsuleTop: Int
         val expandedTop: Int
         if (bottom) {
-            // The legacy bottom position rests at the screen's foot.
             capsuleTop = metrics.heightPixels - capsuleHeightPx -
                 dp(settings.calibrationOffsetYDp)
             expandedTop = metrics.heightPixels - expandedHeightPx -
                 dp(settings.calibrationOffsetYDp)
         } else {
-            // Centred on the camera by the automatic calibration. On the plain overlay the shade
-            // owns touches on the status bar line, so the capsule's lower edge keeps a small strip
-            // below that line: enough to tap, drag and flick.
             val alignedTop = auto.topPx +
                 (dp(auto.capsuleHeightDp) - capsuleHeightPx) / 2
             val restingTop = if (
@@ -1614,9 +1465,6 @@ internal class DynamicIslandEngine(
             }
             capsuleTop = restingTop +
                 dp(settings.calibrationOffsetYDp) + dp(settings.mini.offsetYDp)
-            // The open card floats just below the status bar, with a small gap under it: growing
-            // from the capsule's own camera line left its top edge flush with the screen's top,
-            // the clock, wifi and battery standing over the card.
             expandedTop = expandedCardTopPx(
                 statusBarPx = auto.statusBarHeightPx,
                 shadeTouchBottomPx = auto.shadeTouchBottomPx,
@@ -1639,8 +1487,6 @@ internal class DynamicIslandEngine(
             }
             return when {
                 style.shape == IslandShape.CUTOUT && cutoutTeardrop -> {
-                    // Teardrop: nearly square top corners hugging the
-                    // cutout, fully round below.
                     val topRadius = minOf(dp(6f).toFloat(), radius)
                     floatArrayOf(
                         topRadius, topRadius, topRadius, topRadius,
@@ -1682,7 +1528,6 @@ internal class DynamicIslandEngine(
             expandedGlass = if (settings.expanded.liquidGlass) 1f else 0f,
             miniOpacity = settings.mini.opacity,
             expandedOpacity = settings.expanded.opacity,
-            // The capsule radius comes from the capsule's own resting height.
             miniCornerRadii = stateCornerRadii(
                 settings.mini, capsuleHeightPx / 2f, cutoutTeardrop = true,
             ),
@@ -1700,8 +1545,7 @@ internal class DynamicIslandEngine(
         return x * x * (3f - 2f * x)
     }
 
-    /** Places the island for the current [progress] and moves the one window to stay exactly over
-     * it. */
+    /** Places the island for the current [progress] and moves the one window to stay exactly. */
     private fun applyProgress() {
         val settings = DynamicIslandPreferences.settings.value
         val island = islandBox ?: return
@@ -1719,8 +1563,6 @@ internal class DynamicIslandEngine(
             return
         }
 
-        // Content boxes keep their exact resting size; only a changed
-        // geometry (a probe re-seat, say) ever rewrites these.
         capsuleBox?.let { box ->
             val params = box.layoutParams as? FrameLayout.LayoutParams
             if (params != null &&
@@ -1744,8 +1586,6 @@ internal class DynamicIslandEngine(
             }
         }
 
-        // Geometry follows the spring past either end; alpha, colour
-        // and radii saturate at the resting states.
         val p = progress.coerceIn(-0.08f, 1.08f)
         val q = progress.coerceIn(0f, 1f)
         val widthPx = lerp(
@@ -1777,29 +1617,20 @@ internal class DynamicIslandEngine(
         islandWidthPx = widthPx
         islandHeightPx = heightPx
 
-        // The bounds themselves carry the spring, overshoot included,
-        // so the island view is never scaled: a scaled root only
-        // clipped its own edges against the window surface.
         island.scaleX = 1f
         island.scaleY = 1f
 
         islandBackground.fillColor = ColorUtils.blendARGB(
             geometry.miniPalette.background, geometry.expandedPalette.background, q,
         )
-        // Glass fades in with the state that carries it; the solid
-        // AMOLED default is untouched when neither state uses glass.
         val glassFraction = lerp(geometry.miniGlass, geometry.expandedGlass, q)
         islandBackground.glassFraction = glassFraction
-        // Aurora gradient on the expanded card only, fading in with the morph; the mini pill stays
-        // solid AMOLED black (its default preset) with no gradient weight at all.
         islandBackground.gradientColors = geometry.gradientColors
         islandBackground.gradientIntensity = settings.expanded.gradientIntensity
         islandBackground.gradientDirection = settings.expanded.gradientDirection
         islandBackground.gradientWeight = q
         islandBackground.auroraReferenceWidthPx = geometry.expandedWidthPx.toFloat()
         islandBackground.auroraReferenceHeightPx = geometry.expandedHeightPx.toFloat()
-        // Opacity floor under glass, so the opacity slider can soften
-        // the pill but never make the glass broken-transparent.
         island.alpha = maxOf(
             lerp(geometry.miniOpacity, geometry.expandedOpacity, q),
             GLASS_ALPHA_FLOOR * glassFraction,
@@ -1814,8 +1645,6 @@ internal class DynamicIslandEngine(
         }
         islandBackground.cornerRadii = morphCornerRadii
         islandBackground.density = geometry.density
-        // The plain rim the solid card always had; glass draws its own
-        // brighter rim inside the drawable.
         islandBackground.rimAlpha = if (glassFraction > 0.02f) {
             0
         } else {
@@ -1823,9 +1652,6 @@ internal class DynamicIslandEngine(
         }
         morphOutlineRadiusPx = outlineRadius
 
-        // Content crossfade on the same curve, sequential rather than overlapping so the capsule's
-        // cover and waveform never ghost over the card's header: the capsule fades as the surface
-        // starts to grow, the card fades in as the growing bounds reveal it.
         val capsuleFade = smoothstep(q / 0.26f)
         capsuleBox?.apply {
             alpha = 1f - capsuleFade
@@ -1867,10 +1693,6 @@ internal class DynamicIslandEngine(
         val boundsChanged = widthPx != lastAppliedWidthPx ||
             heightPx != lastAppliedHeightPx
         syncIslandWindow()
-        // A size change already invalidates the outline, and the
-        // provider reads the radius set above; only a radius change
-        // at unchanged bounds needs the explicit invalidation the old
-        // code paid for on every frame.
         if (!boundsChanged &&
             abs(outlineRadius - lastAppliedOutlineRadiusPx) > 0.5f
         ) {
@@ -1891,12 +1713,8 @@ internal class DynamicIslandEngine(
         syncAurora(settings)
     }
 
-    /** The expanded aurora's slow drift. It runs only while the card is actually open on screen —
-     * never under the mini pill, never while the shade, the app, or the idle hide has the island
-     * off screen — and Reduce animation. */
+    /** The expanded aurora's slow drift. */
     private fun syncAurora(settings: DynamicIslandSettings) {
-        // Cached: this runs on every morph frame, and reading the
-        // system setting each time was main-thread work for nothing.
         val systemScale = animatorScale()
         val shouldRun = windowAdded &&
             progress > 0.02f &&
@@ -1918,8 +1736,6 @@ internal class DynamicIslandEngine(
             repeatMode = ValueAnimator.RESTART
             interpolator = LinearInterpolator()
             addUpdateListener { animation ->
-                // Draw-phase only: the phase setter invalidates the
-                // background drawable; no layout, no child redraws.
                 islandBackground.gradientPhase = animation.animatedValue as Float
             }
             start()
@@ -1936,9 +1752,7 @@ internal class DynamicIslandEngine(
     private fun lerp(from: Float, to: Float, fraction: Float): Float =
         from + (to - from) * fraction
 
-    /** Springs the island open or shut, honouring the animation settings. Opening, folding, a tap
-     * outside, the close mark, a notification fold and a drag release all come through here, so
-     * every path travels the same curve. */
+    /** Springs the island open or shut, honouring the animation settings. */
     private fun animateTo(target: Float, initialVelocity: Float? = null) {
         val generation = ++animationGeneration
         handler.removeCallbacksAndMessages(settleToken)
@@ -1947,9 +1761,6 @@ internal class DynamicIslandEngine(
         dragApplyPending = false
         expanded = target > 0.5f
         val settings = DynamicIslandPreferences.settings.value
-        // Cached for half a second, so this is a field read on the
-        // tap path; forcing it re-queried the system settings
-        // provider synchronously before the first frame.
         val systemScale = animatorScale()
         if (settings.reduceAnimation || systemScale == 0f) {
             morphRunning = false
@@ -1960,8 +1771,6 @@ internal class DynamicIslandEngine(
             refresh()
             return
         }
-        // The spring belongs to the state being entered: opening uses the expanded card's duration
-        // and elasticity, folding the pill's.
         val targetStyle = if (target > 0.5f) settings.expanded else settings.mini
         if (initialVelocity != null) {
             progressVelocity = initialVelocity.coerceIn(
@@ -1996,10 +1805,6 @@ internal class DynamicIslandEngine(
                 (durationSec * 2200f).toLong().coerceAtLeast(400L) +
                 SETTLE_WATCHDOG_MS,
         )
-        // No refresh here: the card is already painted, and the
-        // settle refreshes once the spring lands. Refreshing now
-        // repainted the karaoke, re-ran the neighbour prefetch and
-        // delayed the first frame the tap was waiting for.
     }
 
     /** Snaps a finished spring to its exact target, once. */
@@ -2012,9 +1817,6 @@ internal class DynamicIslandEngine(
         progressVelocity = 0f
         setMorphLayers(false)
         applyProgress()
-        // The refresh the morph deferred: karaoke, seek bar and
-        // neighbour prefetch catch up in the settle frame, and the
-        // poll returns to frame rate from here.
         refresh()
     }
 
@@ -2031,8 +1833,7 @@ internal class DynamicIslandEngine(
         expandedBox?.setLayerType(type, null)
     }
 
-    /** One spring step per display frame, integrated with RK4 in substeps so the curve is the same
-     * at 60 and 120 hertz and a long frame cannot destabilise it. */
+    /** One spring step per display frame, integrated with RK4 in substeps so the curve is the. */
     private fun onMorphFrame(frameTimeNanos: Long) {
         if (!morphRunning || destroyed) return
         val generation = animationGeneration
@@ -2079,10 +1880,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    // ---- Windows ----------------------------------------------------------
-
-    /** Lays the window out into the display cutout, so the capsule can rest whole on the camera
-     * line: ALWAYS on Android 11 and later, SHORT_EDGES on Android 9 and 10, nothing before that. */
+    /** Lays the window out into the display cutout. */
     private fun WindowManager.LayoutParams.applyCutoutMode() {
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
@@ -2094,8 +1892,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** The one island window's parameters: exactly the island's current bounds on the camera line,
-     * drawing and touchable in the same view. */
+    /** The one island window's parameters: exactly the island's current bounds on the camera. */
     private fun islandWindowParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
             islandWidthPx.coerceAtLeast(1),
@@ -2116,10 +1913,7 @@ internal class DynamicIslandEngine(
             applyCutoutMode()
         }
 
-    /**
-     * The 1x1 probe window: touch-through, only there so the system
-     * reports the cutout and status bar insets to its listener.
-     */
+    /** The 1x1 probe window: touch-through, only there so the system reports the cutout and. */
     private fun probeWindowParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
             1,
@@ -2139,8 +1933,6 @@ internal class DynamicIslandEngine(
 
     private fun addWindows() {
         if (windowAdded || destroyed) return
-        // Re-check at the window itself, not only in the controller's sync: the grant can be
-        // revoked, or still be propagating, between that check and this add.
         if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY &&
             !DynamicIslandHost.canDrawSystemOverlay(context)
         ) {
@@ -2148,9 +1940,6 @@ internal class DynamicIslandEngine(
         }
         try {
             val root = windowRoot ?: run { rebuild(); windowRoot } ?: return
-            // The probe first, so its insets can re-seat the capsule
-            // before the island is seen; a refused probe only loses
-            // that second calibration source, never the island.
             probeView?.let { probe ->
                 probeAdded = runCatching {
                     windowManager.addView(probe, probeWindowParams())
@@ -2165,17 +1954,12 @@ internal class DynamicIslandEngine(
             }
             applyProgress()
         } catch (_: Exception) {
-            // A failed rebuild, a dead window token, a refused add:
-            // leave no half-added window behind and let the next poll
-            // or ensureStarted try again from a clean state.
             runCatching { removeWindows() }
         }
     }
 
     private fun removeWindows() {
         runCatching { stopAurora() }
-        // Windows leaving mid-morph settle to the target state, so the
-        // island never returns drawn at a stale mid-collapse size.
         if (morphRunning) {
             runCatching { cancelAnimation() }
             progress = if (expanded) 1f else 0f
@@ -2184,8 +1968,6 @@ internal class DynamicIslandEngine(
         setMorphLayers(false)
         Choreographer.getInstance().removeFrameCallback(dragApplyCallback)
         dragApplyPending = false
-        // The next add must re-apply in full (aurora restart included),
-        // even when progress and geometry are unchanged.
         lastAppliedWindowAdded = null
         windowRoot?.let { if (windowAdded) runCatching { windowManager.removeView(it) } }
         windowAdded = false
@@ -2193,10 +1975,7 @@ internal class DynamicIslandEngine(
         probeAdded = false
     }
 
-    /**
-     * Moves and resizes the one island window to the island's current
-     * bounds. This runs on every animation frame of the morph.
-     */
+    /** Moves and resizes the one island window to the island's current bounds. */
     private fun syncIslandWindow() {
         if (!windowAdded) return
         val root = windowRoot ?: return
@@ -2213,10 +1992,7 @@ internal class DynamicIslandEngine(
         runCatching { windowManager.updateViewLayout(root, params) }
     }
 
-    // ---- Touch ------------------------------------------------------------
-
-    /** The island window's accessibility actions: the drawn controls are not clickable, so the
-     * window itself offers expand, play or pause, previous and next to accessibility services. */
+    /** The island window's accessibility actions: the drawn controls are not clickable. */
     private fun attachAccessibility(view: View) {
         view.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(
@@ -2306,9 +2082,7 @@ internal class DynamicIslandEngine(
         return ((x - bounds.left) / bounds.width()).coerceIn(0f, 1f)
     }
 
-    /** Gestures, all on the island window itself: a tap opens the capsule; a drag down opens it
-     * following the finger and a drag up folds it the same way; a horizontal flick changes track;
-     * a tap outside. */
+    /** Gestures, all on the island window itself: a tap opens the capsule. */
     private fun attachTouch(view: View) {
         val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
         var downRawX = 0f
@@ -2327,22 +2101,13 @@ internal class DynamicIslandEngine(
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_OUTSIDE -> {
-                    // Tapped anywhere else: fold back into the pill, never
-                    // disappear. The status bar either side of the island
-                    // was never covered, so pulling the shade from the
-                    // clock or the icons works exactly as it always did.
                     if (expanded || progress > 0.001f) animateTo(0f)
                     true
                 }
                 MotionEvent.ACTION_DOWN -> {
-                    // Touching the island is using it: a paused island
-                    // being handled starts its idle clock over.
                     if (idleSinceMs != null) {
                         idleSinceMs = android.os.SystemClock.elapsedRealtime()
                     }
-                    // Grabbing the island supersedes the morph; the generation guard keeps its
-                    // watchdog from snapping the island under the finger. The spring velocity is
-                    // kept, so a quick tap that reverses the morph continues at the speed it
                     cancelAnimation(zeroVelocity = false)
                     downRawX = event.rawX
                     downRawY = event.rawY
@@ -2380,8 +2145,6 @@ internal class DynamicIslandEngine(
                         return@setOnTouchListener true
                     }
                     if (scrubbing && abs(dy) > dp(28f)) {
-                        // A clear vertical pull off the seek bar is a fold,
-                        // not a scrub; the seek is abandoned unapplied.
                         scrubbing = false
                         refresh()
                     }
@@ -2418,8 +2181,6 @@ internal class DynamicIslandEngine(
                         )
                         return@setOnTouchListener true
                     }
-                    // A pull well past fully open is a pull on the status bar itself: hand it to
-                    // the shade, and step aside until the shade closes.
                     val dragAction = DynamicIslandPreferences.settings.value.dragAction
                     if (!shadePulled && !scrubbing && dy > dp(190f) &&
                         abs(dy) > abs(dx) &&
@@ -2431,9 +2192,6 @@ internal class DynamicIslandEngine(
                             hideForShade()
                             openShade()
                         } else {
-                            // The plain system overlay cannot open the
-                            // shade; a long pull folds the island and the
-                            // status bar beside it stays free to pull.
                             animateTo(0f)
                         }
                         return@setOnTouchListener true
@@ -2444,18 +2202,12 @@ internal class DynamicIslandEngine(
                     ) {
                         dragging = true
                         setMorphLayers(true)
-                        // Anchor at the threshold crossing, so the
-                        // touch slop is not added to the morph in one
-                        // step: the island follows finger movement
-                        // from here, one to one, with no initial jump.
                         dragStartDy = dy
                         dragStartProgress = progress
                         lastDragProgress = progress
                         lastDragTimeMs = event.eventTime
                     }
                     if (dragging) {
-                        // The island follows the finger: a full drag of about 140dp carries it
-                        // from capsule to card.
                         val next = (dragStartProgress +
                             (dy - dragStartDy) / dp(140f)).coerceIn(0f, 1f)
                         val dtMs = event.eventTime - lastDragTimeMs
@@ -2490,16 +2242,12 @@ internal class DynamicIslandEngine(
                     val dy = event.rawY - downRawY
                     val isTap = abs(dx) <= touchSlop && abs(dy) <= touchSlop &&
                         event.eventTime - downTime < 500L
-                    // Draw the finger's final position before deciding,
-                    // so the spring starts from what is on screen.
                     if (dragApplyPending) {
                         Choreographer.getInstance()
                             .removeFrameCallback(dragApplyCallback)
                         dragApplyPending = false
                         applyProgress()
                     }
-                    // A held grab bleeds the spring velocity away; a
-                    // quick tap keeps it for the reversal.
                     if (!dragging && event.eventTime - downTime > 180L) {
                         progressVelocity = 0f
                     }
@@ -2512,8 +2260,6 @@ internal class DynamicIslandEngine(
                                     (scrubFraction * lastDurationMs).toLong(),
                                 )
                             }
-                            // Settle fully open: the grab may have
-                            // caught the card mid-morph.
                             animateTo(1f, initialVelocity = 0f)
                         }
                         flicked -> {
@@ -2530,8 +2276,6 @@ internal class DynamicIslandEngine(
                                 progress > 0.45f -> 1f
                                 else -> 0f
                             }
-                            // The spring inherits the finger's speed,
-                            // so the release has no velocity step.
                             animateTo(
                                 target,
                                 initialVelocity = velocityY / dp(140f),
@@ -2574,8 +2318,6 @@ internal class DynamicIslandEngine(
             IslandTapAction.OPEN_APP -> openApp()
             IslandTapAction.NONE -> Unit
         }
-        // A morph this tap started refreshes at its settle; painting
-        // synchronously here only delayed its first frame.
         if (!morphRunning) refresh()
     }
 
@@ -2585,7 +2327,6 @@ internal class DynamicIslandEngine(
             controlBounds(floatingButton)?.contains(x, y) == true -> {
                 val result = FloatingLyricsController.toggle(context)
                 if (result == FloatingToggleResult.NEEDS_PERMISSION) {
-                    // The island cannot draw the guide; the app can.
                     FloatingGuideRequest.request()
                     openApp()
                 }
@@ -2601,8 +2342,6 @@ internal class DynamicIslandEngine(
                 prepareIfIdle()
             }
             controlBounds(headerCover)?.contains(x, y) == true -> openApp()
-            // A tap on the card away from its controls follows the tap
-            // action; expand/collapse there means fold back into the pill.
             DynamicIslandPreferences.settings.value.tapAction ==
                 IslandTapAction.EXPAND_COLLAPSE -> animateTo(0f)
             else -> performTapAction()
@@ -2619,8 +2358,6 @@ internal class DynamicIslandEngine(
             )
         }
     }
-
-    // ---- Playback state ---------------------------------------------------
 
     private fun togglePlayPause() {
         val player = controller ?: return
@@ -2640,8 +2377,6 @@ internal class DynamicIslandEngine(
     }
 
     private fun refresh() {
-        // Layers are borrowed for motion only; a morph interrupted
-        // into a resting state hands them back here.
         if (!morphRunning && (progress <= 0f || progress >= 1f)) {
             setMorphLayers(false)
         }
@@ -2659,17 +2394,12 @@ internal class DynamicIslandEngine(
         val song = item?.toSong()
         val mediaId = item?.mediaId
         if (mediaId != lastMediaId) {
-            // A different track chosen while the island was idle-hidden is the listener acting on
-            // the music — a headset skip, a queue tap — so it reappears with a fresh idle clock
-            // instead of inheriting the old track's expired one and staying gone.
             if (idleHidden && mediaId != null) {
                 idleHidden = false
                 idleSinceMs = android.os.SystemClock.elapsedRealtime()
             }
             lastMediaId = mediaId
             lastTrackChangeAtMs = android.os.SystemClock.elapsedRealtime()
-            // Title and artist come from the queue metadata in paint() and swap in this same
-            // frame.
             if (lastLyric.isNotBlank()) retainedLyricText = lastLyric
             lyrics = null
             lyricsCheckedFor = null
@@ -2686,17 +2416,12 @@ internal class DynamicIslandEngine(
                 setCoverTransitionBlur(false)
                 applyProgress()
             } else {
-                // Keep the old cover drawn, blurred, as the transition placeholder; only its
-                // identity is stale.
                 coverForMediaId = null
                 artworkPalette = emptyList()
                 artworkColor = Color.WHITE
                 if (coverBitmap != null) setCoverTransitionBlur(true)
                 applyProgress()
             }
-            // The card's height is not dropped here: every row in it is fixed-height, so a track
-            // cannot change it, and dropping it made the next morph frame re-measure the whole
-            // card. Only a rebuild, which can restyle it, drops the cached height.
             lastPrefetchKey = null
             lastLyricKey = ""
             lastNextLyric = ""
@@ -2705,17 +2430,10 @@ internal class DynamicIslandEngine(
         val playing = player?.playWhenReady == true &&
             player.playbackState != Player.STATE_ENDED &&
             player.playbackState != Player.STATE_IDLE
-        // The press of play itself, before the player is ready: a
-        // headset press spends a moment buffering or preparing from
-        // idle, and that press is the reappear trigger, not the
-        // first audible frame after it.
         val playIntent = player?.playWhenReady == true &&
             player.playbackState != Player.STATE_ENDED
         val stopped = player?.playbackState == Player.STATE_ENDED ||
             player?.playbackState == Player.STATE_IDLE
-        // Idle auto-hide. Playing clears it at once; a short pause keeps the island exactly where
-        // it was, open card included, and only a pause or stop longer than the listener's idle
-        // timeout takes it off screen.
         val foreground = DynamicIslandController.appForeground.value
         if (playing || (song != null && !stopped)) {
             idleEligibleMediaId = mediaId
@@ -2729,16 +2447,11 @@ internal class DynamicIslandEngine(
         if (idleCandidate && !foreground && !shadeHidden) {
             val timeoutMs = settings.idleTimeout.minutes * 60_000L
             if (timeoutMs <= 0L) {
-                // Never: no clock, the island stays as it always did.
                 idleHidden = false
                 idleSinceMs = null
             } else {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val since = idleSinceMs ?: now.also { idleSinceMs = it }
-                // Recomputed, not latched: lengthening the timeout
-                // in Settings brings a hidden island back at once
-                // when the pause is no longer past the new limit,
-                // and shortening it hides on the next poll.
                 idleHidden = now - since >= timeoutMs
             }
         } else if (!idleCandidate) {
@@ -2755,8 +2468,6 @@ internal class DynamicIslandEngine(
             !foreground
         if (!shouldShow) {
             if (song == null || idleHidden) {
-                // Idle expiry folds deterministically, so the island
-                // returns as the capsule, never as a stale open card.
                 expanded = false
                 progress = 0f
             }
@@ -2778,8 +2489,7 @@ internal class DynamicIslandEngine(
         if (player != null) prefetchNeighbours(player, settings)
     }
 
-    /** Warms the next and previous tracks in the queue: their artwork at the exact rung the island
-     * draws, and their lyrics, so a skip in either direction swaps everything at once. */
+    /** Warms the next and previous tracks in the queue. */
     private fun prefetchNeighbours(player: Player, settings: DynamicIslandSettings) {
         val count = player.mediaItemCount
         if (count <= 1) return
@@ -2793,9 +2503,6 @@ internal class DynamicIslandEngine(
         if (key == lastPrefetchKey) return
         lastPrefetchKey = key
         for (neighbour in neighbours) {
-            // Coil enqueue at the exact rung, through the app's shared
-            // artwork prefetch, then decode into the island's own cache
-            // for a synchronous swap on arrival.
             ArtworkPrefetch.enqueue(
                 context,
                 listOf(neighbour.artworkAt(COVER_PX)),
@@ -2808,8 +2515,6 @@ internal class DynamicIslandEngine(
         }
     }
 
-    // Playback position interpolation: the controller's reported position can step in coarse
-    // increments, which made the karaoke light jump.
     private var positionAnchorMs = 0L
     private var positionAnchorAtMs = 0L
     private var positionAnchorMediaId: String? = null
@@ -2832,8 +2537,6 @@ internal class DynamicIslandEngine(
             positionAnchorMediaId = lastMediaId
             reported
         } else {
-            // Keep the anchor fresh without letting a coarse report pull
-            // the light backwards: only ever move the anchor forwards.
             if (reported > positionAnchorMs) {
                 positionAnchorMs = reported
                 positionAnchorAtMs = now
@@ -2862,8 +2565,6 @@ internal class DynamicIslandEngine(
             lastTitle = capsuleText
             capsuleTitleView?.text = capsuleText
         }
-        // Header title and artist are queue metadata: they swap the
-        // moment the track does, independent of the capsule's line.
         if (song.title != lastHeaderTitle) {
             lastHeaderTitle = song.title
             headerTitle?.text = song.title
@@ -2876,21 +2577,13 @@ internal class DynamicIslandEngine(
             ?: if (lyricsCheckedFor == song.videoId && lyrics.isNullOrEmpty()) {
                 context.getString(R.string.dynamic_island_no_lyrics)
             } else if (lyricsCheckedFor != song.videoId) {
-                // Still loading this track's lyrics: keep the last line
-                // shown instead of blanking the card.
                 retainedLyricText
             } else {
                 ""
             }
         if (lyric != null && lyric.isNotBlank()) retainedLyricText = lyric
-        // Fit the size once per sung line, never per karaoke repaint:
-        // the sweep below then walks a line whose size and wrapping
-        // hold still from its first character to its last.
         if (lyricText != lastLyric) fitExpandedLyric(lyricText, settings)
         val nextLyricText = nextLyricLine?.text?.takeIf { it.isNotBlank() } ?: ""
-        // The karaoke repaint is keyed on how much of the line has been
-        // sung, so a paused song costs no redraws and a playing one
-        // repaints as each character lands.
         val palette = palette(settings.expanded)
         val karaoke = if (lyricLine != null && lyricText == lyricLine.text) {
             karaokeText(lyricLine, nextLyricLine, positionMs, palette)
@@ -2918,9 +2611,6 @@ internal class DynamicIslandEngine(
         }
         waveformView?.barColor = artworkColor
         expandedWaveformView?.barColor = artworkColor
-        // Only a new bitmap touches the image views: re-setting the
-        // same one at karaoke poll rate invalidated and re-laid-out
-        // both covers on every tick, morph frames included.
         coverBitmap?.let { bitmap ->
             if (bitmap !== lastPaintedCoverBitmap) {
                 lastPaintedCoverBitmap = bitmap
@@ -2953,9 +2643,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** Sizes the expanded card's lyric so the whole sung line fits its two reserved rows: the
-     * configured size when it wraps into both rows there, otherwise a step at a time down toward
-     * five eighths of it, never below the smallest lyric size Settings offers. */
+    /** Sizes the expanded card's lyric so the whole sung line fits its two reserved rows. */
     private fun fitExpandedLyric(text: String, settings: DynamicIslandSettings) {
         val view = lyricView ?: return
         val configuredSp = settings.expanded.lyricFontSizeSp * settings.sizeScale
@@ -3033,8 +2721,6 @@ internal class DynamicIslandEngine(
         if (song.videoId in coverInFlight) return
         val now = android.os.SystemClock.elapsedRealtime()
         val lastAttempt = coverAttemptAtMs[song.videoId] ?: 0L
-        // A failed prefetch never throttles the track once it arrives:
-        // only attempts made since it became current count.
         if (now - lastAttempt < COVER_RETRY_MS &&
             lastAttempt >= lastTrackChangeAtMs
         ) {
@@ -3077,9 +2763,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** Blurs the previous track's cover while the new one loads, so the transition reads as a
-     * placeholder rather than the wrong song's artwork at full sharpness. Cleared the moment the
-     * new cover swaps in. Older platforms without render effects dim it instead. */
+    /** Blurs the previous track's cover while the new one loads. */
     private fun setCoverTransitionBlur(blurred: Boolean) {
         for (view in listOfNotNull(coverView, headerCover)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -3096,8 +2780,7 @@ internal class DynamicIslandEngine(
         }
     }
 
-    /** The cover's colours: a representative colour for the waveform and up to three palette
-     * colours for the expanded card's automatic artwork gradient, dominant first. */
+    /** The cover's colours: a representative colour for the waveform and up to three palette. */
     private fun artworkColours(bitmap: Bitmap): Pair<Int, List<Int>> {
         val sample = runCatching {
             Bitmap.createScaledBitmap(bitmap, 24, 24, true)
@@ -3145,18 +2828,12 @@ internal class DynamicIslandEngine(
                 (sum[2] / sum[3]).toInt(),
             )
             ColorUtils.colorToHSL(average, hsl)
-            // Lift the dominant colour so it glows on the AMOLED card
-            // without inventing a hue the artwork does not have: a
-            // coloured cover keeps its hue at readable saturation and
-            // lightness, a grey cover stays grey.
             if (hsl[1] > 0.08f) hsl[1] = hsl[1].coerceAtLeast(0.5f)
             hsl[2] = hsl[2].coerceIn(0.5f, 0.7f)
             ColorUtils.HSLToColor(hsl)
         }
         return palette.first() to palette
     }
-
-    // ---- Lyrics -----------------------------------------------------------
 
     /** The line being sung at [positionMs] and the next sung line after it. */
     private fun currentLyricLines(positionMs: Long): Pair<LyricLine?, LyricLine?> {
@@ -3167,15 +2844,13 @@ internal class DynamicIslandEngine(
             lines, at, { it.timeMs }, { it.text.isNotBlank() },
         )
         if (currentIndex < 0) {
-            // The vocal has not reached the first line yet; it is the next.
             return null to lines.firstOrNull { it.text.isNotBlank() }
         }
         val next = lines.drop(currentIndex + 1).firstOrNull { it.text.isNotBlank() }
         return lines[currentIndex] to next
     }
 
-    /** [line] as karaoke at [positionMs]: the sung part lit, the rest muted, the word being sung
-     * right now bold. */
+    /** [line] as karaoke at [positionMs]: the sung part lit, the rest muted. */
     private fun karaokeText(
         line: LyricLine,
         nextLine: LyricLine?,
@@ -3196,8 +2871,6 @@ internal class DynamicIslandEngine(
         } else {
             val start = line.timeMs
             val statedEnd = line.sungUntilMs ?: nextLine?.timeMs ?: (start + 4_000L)
-            // A long instrumental gap after the line is not the line being
-            // sung slowly; the walk finishes within a sung line's span.
             val end = statedEnd.coerceIn(start + 800L, start + 8_000L)
             val through = (at - start).toFloat() / (end - start).toFloat()
             through.coerceIn(0f, 1f) * text.length
@@ -3214,10 +2887,6 @@ internal class DynamicIslandEngine(
                 0, sung, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
-        // The character under the voice right now lights gradually with
-        // the fractional progress, so at frame rate the light travels
-        // smoothly through the word instead of jumping character to
-        // character.
         val fraction = (sungChars - sung).coerceIn(0f, 1f)
         if (sung < text.length && fraction > 0f) {
             spannable.setSpan(
@@ -3227,7 +2896,6 @@ internal class DynamicIslandEngine(
                 sung, sung + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
-        // The word under the voice right now, bold as well as lit.
         val currentWord: IntRange? = if (line.words.isNotEmpty()) {
             val index = line.words.indexOfFirst { at in it.startMs until it.endMs }
             if (index >= 0) line.wordSpans.getOrNull(index) else null
@@ -3246,7 +2914,6 @@ internal class DynamicIslandEngine(
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
-        // Repaint key at twentieth-of-a-character resolution.
         return spannable to (sungChars * 20f).toInt()
     }
 
@@ -3257,13 +2924,10 @@ internal class DynamicIslandEngine(
             lyricsCheckedFor = song.videoId
             return
         }
-        // The queue metadata's stated duration is enough to start; the
-        // island no longer waits for the player to report one.
         fetchLyrics(song, maxOf(durationMs, song.durationMillis()), prefetch = false)
     }
 
-    /** Fetches one track's lyrics into [lyricsCache]. Each track has its own job, so a slow fetch
-     * for one track never blocks the next. */
+    /** Fetches one track's lyrics into [lyricsCache]. */
     private fun fetchLyrics(song: Song, durationMs: Long, prefetch: Boolean) {
         val videoId = song.videoId
         if (lyricsCache.containsKey(videoId)) return
@@ -3328,8 +2992,7 @@ internal class DynamicIslandEngine(
         /** Grace past the morph duration before the settle watchdog fires. */
         const val SETTLE_WATCHDOG_MS = 180L
 
-        /** Spring natural frequency per second of configured duration: at the 420ms default the
-         * travel is about a third done at 100ms, five sixths at 250ms and whole near the duration. */
+        /** Spring natural frequency per second of configured duration. */
         const val MORPH_OMEGA_FACTOR = 5.7f
 
         /** Fastest velocity a drag release may hand the spring. */
@@ -3357,9 +3020,7 @@ private data class CachedCover(
     val palette: List<Int>,
 )
 
-/** The capsule's waveform: five bars breathing while music plays, resting low while it is paused,
- * coloured from the cover. It is a suggestion of the music, not a meter; no audio is ever sampled
- * for it. */
+/** The capsule's waveform: five bars breathing while music plays. */
 private class WaveformView(context: Context) : View(context) {
 
     var style: IslandWaveformStyle = IslandWaveformStyle.BARS
@@ -3466,8 +3127,7 @@ private class WaveformView(context: Context) : View(context) {
     }
 }
 
-/** The open card's seek bar: a slim track, the played portion in the cover's colour, and a thumb.
- * Drawn here and scrubbed through the touch window; it takes no touches itself. */
+/** The open card's seek bar: a slim track, the played portion in the cover's colour. */
 private class SeekView(context: Context) : View(context) {
 
     var style: IslandProgressStyle = IslandProgressStyle.THIN
@@ -3518,10 +3178,6 @@ private class SeekView(context: Context) : View(context) {
         val centreY = height / 2f
         when (style) {
             IslandProgressStyle.THIN, IslandProgressStyle.THICK -> {
-                // The system media notification's bar, kept clean:
-                // a smooth white sine over the played stretch, a
-                // straight dim line for the rest, and one slim
-                // vertical thumb at the playhead. Nothing else.
                 val stroke = (if (style == IslandProgressStyle.THICK) 4f else 3f) * density
                 val thumbWidth = 3.5f * density
                 val thumbHeight = minOf(height.toFloat(), 16f * density)
@@ -3624,9 +3280,7 @@ private class SeekView(context: Context) : View(context) {
     }
 }
 
-/** The island's surface. Solid by default (the AMOLED pill), and with liquid glass an iOS-like fake
- * glass, since an overlay window cannot sample or blur what is under it: a firm tint floor so it
- * never reads as broken transparency. */
+/** The island's surface. */
 private class IslandBackgroundDrawable : Drawable() {
 
     var fillColor: Int = Color.BLACK
@@ -3640,10 +3294,6 @@ private class IslandBackgroundDrawable : Drawable() {
     /** Corner radii in px, eight values as GradientDrawable takes. */
     var cornerRadii: FloatArray = FloatArray(8)
         set(value) {
-            // The morph reuses one array and rewrites it in place, so
-            // identity says nothing; compare values, or the settle
-            // tail invalidated the whole island every frame for
-            // radii that had stopped moving.
             if (field.contentEquals(value)) return
             field = value.copyOf()
             invalidateSelf()
@@ -3659,9 +3309,7 @@ private class IslandBackgroundDrawable : Drawable() {
             }
         }
 
-    /** The expanded card's aurora gradient: colours, strength, direction and morph weight. Weight
-     * is the morph progress, so the gradient fades in as the card opens and the mini pill stays
-     * solid. */
+    /** The expanded card's aurora gradient: colours, strength, direction and morph weight. */
     var gradientColors: IntArray = IntArray(0)
         set(value) {
             if (field === value) return
@@ -3671,10 +3319,7 @@ private class IslandBackgroundDrawable : Drawable() {
             }
         }
 
-    /**
-     * The card's resting size, which the aurora shaders are built at
-     * once and mapped from onto the morph's current bounds.
-     */
+    /** The card's resting size, which the aurora shaders are built at once and mapped from. */
     var auroraReferenceWidthPx: Float = 0f
     var auroraReferenceHeightPx: Float = 0f
 
@@ -3705,8 +3350,7 @@ private class IslandBackgroundDrawable : Drawable() {
             }
         }
 
-    /** The aurora drift, 0 to 1 over one slow turn. Zero is the resting aurora Reduce animation
-     * holds; the engine animates it only while the expanded card is open on screen. */
+    /** The aurora drift, 0 to 1 over one slow turn. */
     var gradientPhase: Float = 0f
         set(value) {
             val wrapped = value - kotlin.math.floor(value)
@@ -3735,8 +3379,6 @@ private class IslandBackgroundDrawable : Drawable() {
     private var drawableAlpha = 255
     private var colorFilterValue: android.graphics.ColorFilter? = null
 
-    // Liquid-glass shaders in unit space, built once and mapped onto the current bounds with a
-    // local matrix; the glass fraction rides the paint alpha.
     private val glassMatrix = Matrix()
     private val glassSheen = LinearGradient(
         0f, 0f, 1f, 1f,
@@ -3783,8 +3425,6 @@ private class IslandBackgroundDrawable : Drawable() {
         val rect = drawRect
         val glass = glassFraction
 
-        // Tint, with the glass floor: the fill alpha never drops below
-        // the floor scaled by how much glass is showing.
         val fillAlpha = maxOf(
             Color.alpha(fillColor),
             (GLASS_TINT_FLOOR * glass).roundToInt(),
@@ -3802,21 +3442,14 @@ private class IslandBackgroundDrawable : Drawable() {
         drawAurora(canvas, rect, path)
 
         if (glass > 0.01f) {
-            // The cached unit-space shaders carry full-glass alphas;
-            // the glass fraction (and the fill alpha it used to be
-            // multiplied by) rides the paint alpha, so the resting
-            // look is unchanged and the morph only moves a matrix.
             paint.alpha = (fillAlpha * glass * drawableAlpha / 255f).roundToInt()
             glassMatrix.setScale(rect.width(), rect.height())
             glassMatrix.postTranslate(rect.left, rect.top)
-            // Specular sheen: light falling diagonally, gathering as a
-            // soft shade at the lower edge the way refracted light does.
             glassSheen.setLocalMatrix(glassMatrix)
             paint.shader = glassSheen
             canvas.drawPath(path, paint)
             paint.shader = null
 
-            // Top specular band, brightest at the rim and falling away.
             val bandHeight = rect.height() * 0.45f
             glassBand.setLocalMatrix(glassMatrix)
             paint.shader = glassBand
@@ -3826,8 +3459,6 @@ private class IslandBackgroundDrawable : Drawable() {
             canvas.restore()
             paint.shader = null
 
-            // Rim highlight: bright along the top, quieter down the
-            // sides, gathering again at the bottom refraction edge.
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.2f * density
             glassRim.setLocalMatrix(glassMatrix)
@@ -3841,7 +3472,6 @@ private class IslandBackgroundDrawable : Drawable() {
             path.addRoundRect(insetRect, insetRadii(rimInset), Path.Direction.CW)
             canvas.drawPath(path, paint)
 
-            // Inner refraction edge, one step inside the rim.
             paint.strokeWidth = 1f * density
             glassInner.setLocalMatrix(glassMatrix)
             paint.shader = glassInner
@@ -3870,7 +3500,6 @@ private class IslandBackgroundDrawable : Drawable() {
         paint.reset()
     }
 
-    // Cached aurora shaders, built once at the card's resting size per colours and direction.
     private val auroraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -3880,9 +3509,7 @@ private class IslandBackgroundDrawable : Drawable() {
     private var auroraBlobs: Array<RadialGradient?> = arrayOfNulls(AURORA_BLOBS.size / 3)
     private var auroraBlobCentres = FloatArray(AURORA_BLOBS.size)
 
-    /** The Home aurora on the card: a soft linear wash along the chosen direction and large radial
-     * colour blobs anchored near the edges, so only their faint tails cross the surface and the
-     * text keeps its contrast. */
+    /** The Home aurora on the card: a soft linear wash along the chosen direction and large. */
     private fun drawAurora(canvas: Canvas, rect: RectF, clip: Path) {
         val strength = gradientIntensity * gradientWeight
         if (strength <= 0.01f || gradientColors.isEmpty()) return
@@ -3897,10 +3524,6 @@ private class IslandBackgroundDrawable : Drawable() {
         canvas.save()
         canvas.clipPath(clip)
         val turn = gradientPhase * 2f * PI.toFloat()
-        // Wash drift: a sixth of the card each way, enough to see the
-        // colour boundary travel without washing the text. Drift is
-        // in resting-card coordinates, then mapped onto the current
-        // bounds with the rest of the shader.
         auroraMatrix.setTranslate(
             sin(turn) * 0.16f * referenceWidth,
             cos(turn) * 0.10f * referenceHeight,
@@ -3925,10 +3548,6 @@ private class IslandBackgroundDrawable : Drawable() {
                 auroraMatrix.postTranslate(rect.left, rect.top)
                 shader.setLocalMatrix(auroraMatrix)
                 auroraPaint.shader = shader
-                // Breathing: each blob swells and settles out of step,
-                // through paint alpha so the cached shader is
-                // untouched. Strength rides the same alpha, which is
-                // what keeps the morph from rebuilding shaders.
                 auroraPaint.alpha = ((205f + 50f * sin(phase + 0.9f)) *
                     strength * drawableAlpha / 255f)
                     .roundToInt().coerceIn(0, 255)
@@ -3950,8 +3569,7 @@ private class IslandBackgroundDrawable : Drawable() {
         canvas.restore()
     }
 
-    /** Builds the cached shaders at the card's resting size when the colours, direction or resting
-     * size change. Strength and the morph's current bounds are deliberately not baked in. */
+    /** Builds the cached shaders at the card's resting size when the colours. */
     private fun ensureAuroraShaders(referenceWidth: Float, referenceHeight: Float) {
         var key = referenceWidth.roundToInt().toLong() * 1_000_003L +
             referenceHeight.roundToInt()
@@ -4048,9 +3666,7 @@ private class IslandBackgroundDrawable : Drawable() {
     }
 }
 
-/** Where the open card settles, in window px from the screen's top: below the deepest measure of
- * the status bar's bottom (the reported inset, the shade's touchable region, the camera cutout's
- * bottom), plus a small gap. */
+/** Where the open card settles, in window px from the screen's top. */
 internal fun expandedCardTopPx(
     statusBarPx: Int,
     shadeTouchBottomPx: Int,

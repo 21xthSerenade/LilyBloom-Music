@@ -3,8 +3,7 @@ package com.lilybloom.music.data.discord
 import com.lilybloom.music.data.NerdStats
 import java.util.Locale
 
-/** The optional audio line shown on LilyBloom Music's Discord activity card. Only premium formats
- * earn a line. */
+/** The optional audio line shown on LilyBloom Music's Discord activity card. */
 fun discordAudioQualityLine(stats: NerdStats.Snapshot?): String? {
     stats ?: return null
 

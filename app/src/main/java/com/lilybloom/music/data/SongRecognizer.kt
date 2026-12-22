@@ -37,14 +37,12 @@ sealed interface SongRecognitionOutcome {
     data object Failed : SongRecognitionOutcome
 }
 
-/** One in-app listening session for Identify song. The seam is deliberate. */
+/** One in-app listening session for Identify song. */
 interface SongRecognizer {
     /** Whether this device can listen at all; false hides nothing, the popup explains. */
     val isAvailable: Boolean
 
-    /** Starts listening. [onLevel] receives a 0..1 loudness for the popup's animation, [onPartial]
-     * the words heard so far, [onSearching] fires when listening ends and the heard words are
-     * being matched against the catalogue. */
+    /** Starts listening. */
     fun start(
         onLevel: (Float) -> Unit,
         onPartial: (String) -> Unit,
@@ -79,9 +77,7 @@ object NoPlayingSongRecognizer : PlayingSongRecognizer {
         SongRecognitionOutcome.Unavailable
 }
 
-/** [SongRecognizer] over Android's speech recognition service, used in-app: the popup owns the
- * microphone session and the transcript becomes a LilyBloom search query, so results appear in
- * Search and a tap plays through the ordinary rows. */
+/** [SongRecognizer] over Android's speech recognition service. */
 class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
     private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
@@ -105,10 +101,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
         scope?.cancel()
         val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         scope = sessionScope
-        // Every partial transcript, kept: the recognizer sometimes hears
-        // the title cleanly mid-phrase and bends it by the final result,
-        // and a session that ends in no-match may still have partials
-        // worth matching.
         val partials = mutableListOf<String>()
 
         fun settle(outcome: SongRecognitionOutcome) {
@@ -142,7 +134,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
             override fun onReadyForSpeech(params: Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
             override fun onRmsChanged(rmsdB: Float) {
-                // The service reports roughly -2..10 dB; fold to 0..1.
                 onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
             }
 
@@ -150,8 +141,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
             override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
-                // A no-match with partials in hand is not empty: match
-                // what was heard before giving up on the session.
                 if (partials.isNotEmpty() &&
                     (error == SpeechRecognizer.ERROR_NO_MATCH ||
                         error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
@@ -210,11 +199,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            // The whole N-best list: the right title is often second or
-            // third, bent differently in each.
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 8)
-            // A sung line is not a command; let the service take its time
-            // before deciding the singer has finished.
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
         }
@@ -241,9 +226,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
         recognizer = null
     }
 
-    /** The query to search for [heard]: the catalogue's own title and artist when a song matches a
-     * candidate confidently, a search suggestion that plainly corrects the transcript, or the best
-     * transcript as heard. */
+    /** The query to search for [heard]: the catalogue's own title and artist when a song. */
     private suspend fun correctedQuery(heard: List<HeardCandidate>): String =
         withContext(Dispatchers.IO) {
             val ranked = heard.sortedByDescending { it.confidence }
@@ -271,8 +254,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
                 songJobs.awaitAll().flatten() to suggestionJobs.awaitAll().flatten()
             }
 
-            // Every song the candidates surfaced, scored against every candidate: a title bent one
-            // way in the first candidate and another way in the third still meets its song.
             val bestSong = songs.distinctBy { it.videoId }
                 .mapIndexed { index, song ->
                     val score = ranked.maxOf { candidate ->
@@ -289,9 +270,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
                     .joinToString(" ")
             }
 
-            // A suggestion that corrects the transcript ("blended in
-            // chain" suggested as "blinded in chains") is a better query
-            // than the transcript, even when no single song won outright.
             val bestSuggestion = suggestions.distinct()
                 .map { suggestion ->
                     suggestion to ranked.maxOf { candidate ->
@@ -332,8 +310,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
 /** One transcript the recognizer offered, and how sure it was. */
 private data class HeardCandidate(val text: String, val confidence: Float)
 
-/** How well [heard] names [song]: the title's words found in what was heard, and what was heard
- * accounted for by the title and artist together. */
+/** How well [heard] names [song]: the title's words found in what was heard. */
 private fun songScore(heard: String, song: Song): Float {
     val heardTokens = matchTokens(heard)
     if (heardTokens.isEmpty()) return 0f
@@ -354,8 +331,7 @@ private fun suggestionScore(heard: String, suggestion: String): Float {
         0.55f * coverage(heardTokens, suggestionTokens)
 }
 
-/** How much of [wanted] is present in [heard]: each wanted word's best fuzzy match, weighted so
- * "in" and "the" count for less than the words that name the song. */
+/** How much of [wanted] is present in [heard]: each wanted word's best fuzzy match. */
 private fun coverage(wanted: List<String>, heard: List<String>): Float {
     if (wanted.isEmpty() || heard.isEmpty()) return 0f
     var weighted = 0f
@@ -368,9 +344,7 @@ private fun coverage(wanted: List<String>, heard: List<String>): Float {
     return if (weights == 0f) 0f else weighted / weights
 }
 
-/** Two words' likeness, 0..1: exact, phonetically the same skeleton, one a prefix of the other (a
- * final consonant swallowed by the singing), or near by edit distance — whichever reads closest.
- * "blinded" against "blended" and "blinde". */
+/** Two words' likeness, 0..1: exact, phonetically the same skeleton. */
 private fun tokenSimilarity(a: String, b: String): Float {
     if (a == b) return 1f
     if (a.isEmpty() || b.isEmpty()) return 0f
@@ -401,8 +375,7 @@ private fun tokenSimilarity(a: String, b: String): Float {
     return best.coerceIn(0f, 1f)
 }
 
-/** A word's consonant skeleton with the usual sound folds: vowels drop, ph/th/sh/ch settle to one
- * letter, c/q to k, z to s, v to f, doubles collapse, a trailing plural s falls away. */
+/** A word's consonant skeleton with the usual sound folds: vowels drop. */
 private fun phoneticSkeleton(word: String): String {
     var folded = word
         .replace("ph", "f")
@@ -455,9 +428,7 @@ private fun editDistance(a: String, b: String): Int {
     return previous[b.length]
 }
 
-/** The words a phrase is matched on: lowercased, accents folded, punctuation gone, bracketed asides
- * and featuring credits dropped — nobody sings "(Official Video)" or the featured artist's
- * billing. */
+/** The words a phrase is matched on: lowercased, accents folded, punctuation gone. */
 private fun matchTokens(phrase: String): List<String> {
     val withoutBrackets = phrase
         .replace(Regex("\\([^)]*\\)"), " ")

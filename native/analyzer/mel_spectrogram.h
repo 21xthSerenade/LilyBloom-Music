@@ -23,8 +23,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Log-mel spectrogram front end for the Beat This! beat/downbeat model.
-
 #pragma once
 
 #include <cstddef>
@@ -32,29 +30,20 @@
 
 namespace lilybloom::smart {
 
-// The model's input rate. Audio at any other rate is refused rather than
-// resampled here, because resampling belongs upstream where the decoded
-// buffer still exists at full bandwidth.
 inline constexpr double kBeatSpectrogramSampleRate = 22050;
 inline constexpr size_t kBeatSpectrogramMels = 128;
 inline constexpr size_t kBeatSpectrogramFft = 1024;
-// 20 ms exactly, so the model's frame rate is 50 per second.
 inline constexpr size_t kBeatSpectrogramHop = 441;
 
 struct BeatSpectrogram {
-  // Row-major [frames][kBeatSpectrogramMels], flattened: frame f band b is at
-  // index f * kBeatSpectrogramMels + b. Flat because the only consumer hands
-  // it straight to an ONNX tensor of that shape.
   std::vector<float> values;
   size_t frames = 0;
 };
 
-/** Computes the log-mel spectrogram the beat model expects. Returns an empty result -- not an error
- * -- when the sample rate is not kBeatSpectrogramSampleRate or the input is shorter than one
- * padded frame. */
+/** Computes the log-mel spectrogram the beat model expects. */
 BeatSpectrogram ComputeBeatSpectrogram(
   const std::vector<float>& samples,
   double sample_rate
 );
 
-}  // namespace lilybloom::smart
+}

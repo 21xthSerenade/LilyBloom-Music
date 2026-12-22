@@ -1,6 +1,3 @@
-# !/usr/bin/env bash Builds app/libs/onnxruntime-android-<version>-automix.aar: the official
-# onnxruntime-android AAR with its libonnxruntime.so replaced by one built from the same tag with
-# only the operators LilyBloom Music's models use: Automix's two.
 set -euo pipefail
 
 ORT_VERSION=1.28.0
@@ -21,8 +18,6 @@ JOBS="${JOBS:-$(nproc)}"
 export PATH="$(dirname "$NINJA"):$(dirname "$CMAKE"):$PATH"
 mkdir -p "$WORK"
 
-# ORT's operator-reduction script parses the config through flatbuffers; kept in
-# a private directory so the system Python is left alone.
 export PYTHONPATH="$WORK/pydeps${PYTHONPATH:+:$PYTHONPATH}"
 python3 -c "import flatbuffers" 2>/dev/null \
     || python3 -m pip install -q --target "$WORK/pydeps" flatbuffers
@@ -32,8 +27,6 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$ORT_COMMIT" ] || { echo "onnxruntime is not at v$ORT_VERSION"; exit 1; }
 
-# build.py insists on an SDK path for Android; nothing here uses it (no Java
-# build, no tests), so an empty directory satisfies it.
 mkdir -p "$WORK/android-sdk-stub"
 
 for abi in "${ABIS[@]}"; do
@@ -48,15 +41,14 @@ for abi in "${ABIS[@]}"; do
         --android_ndk_path "$NDK" \
         --cmake_generator Ninja --cmake_path "$CMAKE" \
         --build_shared_lib --enable_lto \
-        `# The official JNI library links OrtSessionOptionsAppendExecutionProvider_Nnapi` \
-        `# directly, and ORT only stubs it out on Apple builds; without NNAPI the` \
-        `# runtime would fail to load at all. LilyBloom Music never enables the provider.` \
+        `
+        `
+        `
         --use_nnapi \
         --include_ops_by_config "$HERE/required_operators.config" \
         --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF
 done
 
-# The official AAR supplies everything but the runtime itself.
 AAR_DIR="$WORK/aar"
 rm -rf "$AAR_DIR" && mkdir -p "$AAR_DIR"
 curl -fsSL -o "$WORK/official.aar" \
@@ -67,7 +59,6 @@ READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 for abi in $(ls "$AAR_DIR/jni"); do
     if [[ ! " ${ABIS[*]} " =~ " $abi " ]]; then
-        # LilyBloom Music ships no other native code for this ABI, so no device runs it.
         rm -rf "$AAR_DIR/jni/$abi"
         continue
     fi
@@ -75,7 +66,6 @@ for abi in $(ls "$AAR_DIR/jni"); do
     cp "$built" "$AAR_DIR/jni/$abi/libonnxruntime.so"
     "$STRIP" --strip-unneeded "$AAR_DIR/jni/$abi/libonnxruntime.so"
 
-    # Every function the official JNI library calls into must be exported here.
     needed=$("$READELF" --dyn-syms -W "$AAR_DIR/jni/$abi/libonnxruntime4j_jni.so" \
         | awk '$7 == "UND" {print $8}' | sed 's/@.*//' | grep -E '^(Ort|OrtSessionOptions)' | sort -u)
     exported=$("$READELF" --dyn-syms -W "$AAR_DIR/jni/$abi/libonnxruntime.so" \

@@ -6,11 +6,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToLong
 
-/** A stretch of a song decoded for a deck: planar, at the renderer's rate, from track second [start]. */
+/** A stretch of a song decoded for a deck: planar, at the renderer's rate. */
 class LoopRegion(val left: FloatArray, val right: FloatArray, val start: Double)
 
-/** One loop mix, from planning to the incoming player's takeover: the plan and its clock, the
- * renderer with both decks loaded, and the two sinks' ports. */
+/** One loop mix, from planning to the incoming player's takeover: the plan and its clock. */
 class LoopMixSession private constructor(
     val plan: LoopMix.Plan,
     val clock: LoopMix.Clock,
@@ -47,23 +46,17 @@ class LoopMixSession private constructor(
         out.armOutgoing(LoopMixPort.OutArm(renderer, takeoverUs, sampleRate, firstFrame))
     }
 
-    /**
-     * Mix seconds now, read off the outgoing sink's own clock (what the
-     * listener is hearing); null before it has a reading.
-     */
+    /** Mix seconds now, read off the outgoing sink's own clock (what the listener is hearing). */
     fun mixSeconds(nowNanos: Long, playing: Boolean): Double? =
         outPort.presentedSeconds(nowNanos, playing)?.let { it - plan.out.loopStart }
 
-    /** Where the incoming player has to start: [STARTUP_LEAD] into the mix, silent, at the track
-     * position that would put it on the deck's own timeline. Before the song's start it starts at
-     * 0, and the silence the alignment inserts makes up the rest. */
+    /** Where the incoming player has to start: [STARTUP_LEAD] into the mix, silent. */
     fun planIncomingStart() {
         inStartAt = STARTUP_LEAD
         inStartTrack = max(0.0, handoverTrack - (clock.elementAt - inStartAt))
     }
 
-    /** How far the incoming player's audio is ahead of where the deck will be, in seconds, measured
-     * now on both sinks' clocks; null without readings. */
+    /** How far the incoming player's audio is ahead of where the deck will be, in seconds. */
     fun offsetNow(nowNanos: Long): Double? {
         val m = mixSeconds(nowNanos, playing = true) ?: return null
         val player = inPort.presentedSeconds(nowNanos, playing = true) ?: return null
@@ -71,7 +64,7 @@ class LoopMixSession private constructor(
         return player - deck
     }
 
-    /** Asks the incoming sink to cancel [offsetSeconds] (player ahead: silence inserted; behind: frames dropped). */
+    /** Asks the incoming sink to cancel [offsetSeconds] (player ahead: silence inserted. */
     fun correct(offsetSeconds: Double) {
         val frames = (offsetSeconds * inPort.sampleRate.coerceAtLeast(1)).roundToLong()
         if (frames != 0L) inPort.requestShift(-frames)
@@ -97,9 +90,7 @@ class LoopMixSession private constructor(
         private const val PREROLL_SECONDS = 1.0
         private const val TAIL_SECONDS = 3.0
 
-        /** Builds the renderer for [plan] at [sampleRate], decoding the two regions through
-         * [decode] (track seconds from..to, resampled to [sampleRate]); null when either won't
-         * decode. Blocking: call off the main thread. */
+        /** Builds the renderer for [plan] at [sampleRate]. */
         fun build(
             plan: LoopMix.Plan,
             outId: String,
@@ -131,7 +122,6 @@ class LoopMixSession private constructor(
 
             fun samplesOf(region: LoopRegion, trackSeconds: Double) = (trackSeconds - region.start) * sr
 
-            // Outgoing: its loop, knot by knot, looping forever (it stops at the release).
             val outKnotFrames = DoubleArray(beats + 1) { clock.beatTimes[it] * sr }
             val outKnotPositions = DoubleArray(beats + 1) { samplesOf(outRegion, clock.outPositionAt(it)) }
             renderer.setDeck(
@@ -151,7 +141,6 @@ class LoopMixSession private constructor(
                     level = 1f,
                 ),
             )
-            // Incoming: its loop until the release, then on from the loop end at rate 1.
             val inKnotFrames = DoubleArray(beats + 1) { clock.beatTimes[it] * sr }
             val inKnotPositions = DoubleArray(beats + 1) { samplesOf(inRegion, clock.inPositionAt(it)) }
             renderer.setDeck(
@@ -172,8 +161,6 @@ class LoopMixSession private constructor(
                 ),
             )
 
-            // Gains: the outgoing deck takes over from its song, the incoming loop
-            // rises over the entry and the ramp, the outgoing one falls away.
             val h = LoopMix.HANDOVER_SEC
             renderer.setEnvelope(
                 LoopMixRenderer.OUT, LoopMixRenderer.KIND_GAIN,
@@ -185,7 +172,6 @@ class LoopMixSession private constructor(
                 doubleArrayOf(0.0, clock.enterEnd, clock.rampEnd),
                 floatArrayOf(0f, 0.55f, 1f),
             )
-            // Bass: the incoming loop comes in without it; they swap over one bar mid-ramp.
             val swapFrom = clock.handoffAt - clock.swapBar / 2
             val swapTo = clock.handoffAt + clock.swapBar / 2
             val cut = LoopMix.BASS_CUT_DB.toFloat()
@@ -197,7 +183,6 @@ class LoopMixSession private constructor(
                 LoopMixRenderer.IN, LoopMixRenderer.KIND_LOW_DB,
                 doubleArrayOf(swapFrom, swapTo), floatArrayOf(cut, 0f),
             )
-            // The outgoing loop drains away through a rising high-pass once the tempo has arrived.
             renderer.setEnvelope(
                 LoopMixRenderer.OUT, LoopMixRenderer.KIND_HIGH_PASS_HZ,
                 doubleArrayOf(clock.rampEnd, clock.releaseAt),
@@ -205,7 +190,6 @@ class LoopMixSession private constructor(
                 exponential = true,
             )
             renderer.prepare()
-            // The incoming deck hands over to its own player at the same track position.
             renderer.setFadeOut(LoopMixRenderer.IN, clock.elementTrackTime)
             return LoopMixSession(plan, clock, outId, inId, renderer, sampleRate).also { it.planIncomingStart() }
         }

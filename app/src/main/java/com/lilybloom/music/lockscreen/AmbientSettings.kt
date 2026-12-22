@@ -76,16 +76,12 @@ import com.lilybloom.music.ui.screens.SegmentedControl
 import com.lilybloom.music.ui.screens.SettingsSubRow
 import kotlin.math.roundToInt
 
-/** Ambient lock-screen player switch on the Appearance page, beside Dynamic Island, with the
- * full-screen allowance under it. */
+/** Ambient lock-screen player switch on the Appearance page, beside Dynamic Island. */
 @Composable
 internal fun AmbientSettingsSection() {
     val context = LocalContext.current
     remember(context) { AmbientPreferences.isEnabled(context) }
     val enabled by AmbientPreferences.enabled.collectAsStateWithLifecycle()
-    // The exact blocked state, not a pair of booleans: notifications off, a blocked or quiet
-    // channel, and the full-screen allowance are different fixes, and the rows and popup name the
-    // real one.
     var blocked by remember {
         if (AmbientPreferences.isEnabled(context)) {
             AmbientFullScreen.ensureChannel(context)
@@ -97,12 +93,7 @@ internal fun AmbientSettingsSection() {
     val alertsGranted = blocked == AmbientFullScreen.Blocked.NONE ||
         blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
     var showGuide by rememberSaveable { mutableStateOf(false) }
-    // The one-go authorization walk: while it is active, returning from a system screen reopens
-    // the guide on the next unfinished step instead of dropping the listener back in Settings to
-    // hunt for the next row.
     var guideAwaitingReturn by rememberSaveable { mutableStateOf(false) }
-    // Returning from a system permission screen is the moment the
-    // answers change, so that is when they are re-read.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -112,10 +103,6 @@ internal fun AmbientSettingsSection() {
                 }
                 blocked = AmbientFullScreen.blocked(context)
                 if (guideAwaitingReturn) {
-                    // Back from a step's system screen: the walk
-                    // continues in the same popup, on whatever step
-                    // is still unfinished — or on the ready state
-                    // when that was the last one.
                     guideAwaitingReturn = false
                     if (AmbientPreferences.isEnabled(context)) {
                         showGuide = true
@@ -131,13 +118,8 @@ internal fun AmbientSettingsSection() {
         AmbientPreferences.setEnabled(context, value)
         MediaWidget.refresh(context)
         if (value) {
-            // The channel exists from the moment ambient is on, so
-            // its status row and its system screen are real.
             AmbientFullScreen.ensureChannel(context)
             blocked = AmbientFullScreen.blocked(context)
-            // Never a silent fail: with any step unfinished the
-            // automatic appearance is not whole, so the guide opens
-            // at once and walks every unfinished step in one go.
             val alertsNow = blocked == AmbientFullScreen.Blocked.NONE ||
                 blocked == AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
             val fullScreenNow =
@@ -179,9 +161,6 @@ internal fun AmbientSettingsSection() {
                 ),
                 onClick = {
                     if (fullScreenGranted) {
-                        // Before Android 14 there is no allowance
-                        // screen; the channel screen is the honest
-                        // destination for this row either way.
                         val intent = AmbientFullScreen.settingsIntent(context)
                             ?: AmbientFullScreen.channelSettingsIntent(context)
                         runCatching { context.startActivity(intent) }
@@ -236,9 +215,6 @@ internal fun AmbientSettingsSection() {
             blocked = blocked,
             fullScreenGranted = fullScreenGranted,
             onOpenSettings = {
-                // The first unfinished step's own system screen, in the popup's order:
-                // notifications (the app screen when they are off entirely, the channel page when
-                // the channel itself is blocked or quiet — routed inside channelSettingsIntent).
                 val intent = when {
                     !alertsGranted ->
                         AmbientFullScreen.channelSettingsIntent(context)
@@ -248,7 +224,6 @@ internal fun AmbientSettingsSection() {
                     else -> null
                 }
                 if (intent == null) {
-                    // Every step is done; the button is the way out.
                     showGuide = false
                     guideAwaitingReturn = false
                 } else {
@@ -258,8 +233,6 @@ internal fun AmbientSettingsSection() {
                         context.startActivity(intent)
                     }.isSuccess
                     if (!opened) {
-                        // No system screen to return from: stay in
-                        // the guide rather than vanishing mid-walk.
                         guideAwaitingReturn = false
                         showGuide = true
                     }
@@ -273,9 +246,7 @@ internal fun AmbientSettingsSection() {
     }
 }
 
-/** A missing permission, explained in the app's own material — the iOS menu panel, a neutral white
- * pill for the way to the system screen, and the maker's own extra switch named underneath —
- * rather than a system dialog. */
+/** A missing permission, explained in the app's own material. */
 @Composable
 internal fun AmbientPermissionPopup(
     blocked: AmbientFullScreen.Blocked,
@@ -363,9 +334,6 @@ internal fun AmbientPermissionPopup(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            // The steps in fix order, each with its live state: the
-            // notification channel first, then the full-screen
-            // allowance, and the maker's own switch below.
             AmbientGuideStep(
                 text = if (
                     blocked == AmbientFullScreen.Blocked.NONE ||
@@ -412,8 +380,6 @@ internal fun AmbientPermissionPopup(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(22.dp))
-            // White neutral, the app's accent on a dark panel; near
-            // black on a light one. Never the theme's purple or teal.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -503,9 +469,7 @@ private fun AmbientGuideStep(
 
 // ---- customization ----
 
-/** The ambient player's own style, under its switch: a live preview of the lock screen as it will
- * look, then lyrics (face, size, line count, karaoke), artwork and clock, the side buttons, and
- * text and accent colours. */
+/** The ambient player's own style, under its switch. */
 @Composable
 private fun AmbientCustomization() {
     val context = LocalContext.current
@@ -527,9 +491,6 @@ private fun AmbientCustomization() {
                 update {
                     it.copy(
                         fontChoice = choiceId,
-                        // Keep the last imported file named while a
-                        // built-in face is chosen, so picking the
-                        // imported row again finds it.
                         fontImportedPath = path ?: it.fontImportedPath,
                     )
                 }
@@ -744,8 +705,7 @@ private fun ambientFontLabel(style: AmbientStyle): String {
     return stringResource(font.labelRes)
 }
 
-/** A signed percent slider: minus to plus either side of the designed size, 0 in the centre with
- * its mark, the liquid bubble carrying the value under the finger — the studios' percent model. */
+/** A signed percent slider: minus to plus either side of the designed size. */
 @Composable
 private fun AmbientPercentSliderRow(
     title: String,
@@ -835,8 +795,6 @@ private fun AmbientColorSwatches(
                 }
             }
         }
-        // Custom: the current colour when it is no preset, ringed
-        // then, and always the way into the picker popup.
         val customSelected = selectedArgb !in AMBIENT_COLOR_PRESETS
         Box(
             modifier = Modifier
@@ -896,8 +854,7 @@ private val AMBIENT_COLOR_PRESETS = listOf(
     0xFF111318.toInt(),
 )
 
-/** A custom colour in the app's elegant popup: the colour previewed on the lyric it will light,
- * hue, saturation and brightness under it, Done and Cancel as the popup's own actions. */
+/** A custom colour in the app's elegant popup. */
 @Composable
 private fun AmbientCustomColorPopup(
     initialArgb: Int,
@@ -1008,9 +965,7 @@ private fun AmbientColorSlider(
     }
 }
 
-/** The ambient screen in miniature, drawn from the style being edited: clock and date as chosen,
- * the lyric window at its line count and face with the centre line mid-karaoke-sweep in the accent
- * colour, title and artist, progress. */
+/** The ambient screen in miniature, drawn from the style being edited. */
 @Composable
 private fun AmbientPreview(style: AmbientStyle) {
     val context = LocalContext.current
@@ -1099,8 +1054,6 @@ private fun AmbientPreview(style: AmbientStyle) {
                         .coerceIn(0, sampleLines.lastIndex)
                 ]
                 if (slot == centre && style.karaoke) {
-                    // Mid-sweep: the sung half in the accent, the
-                    // rest held back, as the lock screen draws it.
                     val split = (line.length * 3 / 5).coerceIn(0, line.length)
                     Text(
                         text = buildAnnotatedString {

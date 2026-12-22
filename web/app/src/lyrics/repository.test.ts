@@ -7,7 +7,6 @@ import { useLyricsSettings } from './settings';
 vi.mock('./http', () => ({ lyricsGet: async () => null }));
 vi.mock('./providers', () => ({
   lrclib: async () => ({ lines: [line(1000, 'line timed')], ttml: '<tt/>' }),
-  // QQ's stand-in for an instrumental: "this song has no lyrics, please enjoy".
   betterLyricsPortato: async () => ({
     lines: [line(0, '此歌曲为没有填词的纯音乐，请您欣赏', { words: [{ startMs: 0, endMs: 5000, text: '此歌曲为没有填词的纯音乐，请您欣赏', syllables: [] }] })],
     ttml: '<tt/>',

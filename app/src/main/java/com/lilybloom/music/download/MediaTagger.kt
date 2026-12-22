@@ -16,30 +16,23 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.math.max
 
-/** Embeds title, artist, album, lyrics and cover art into a track [Downloads] just finished saving,
- * so it reads correctly in a file manager or another player rather than only inside this app,
- * where the filename is otherwise the only thing carrying that. */
+/** Embeds title, artist, album, lyrics and cover art into a track [Downloads] just. */
 object MediaTagger {
 
     private const val TAG = "LilyBloom Music"
 
-    /** Long side of the embedded cover — plenty for a lock screen or a car head unit, without ballooning the file. */
+    /** Long side of the embedded cover — plenty for a lock screen or a car head unit. */
     private const val COVER_MAX_SIDE = 1000
 
-    /** How much of a FLAC has to be read to be sure the whole metadata chain is in hand — see
-     * [tagFlacStreaming]. */
+    /** How much of a FLAC has to be read to be sure the whole metadata chain is in hand. */
     private const val FLAC_HEAD_BYTES = 16 * 1024 * 1024
 
     private const val COPY_BUFFER = 64 * 1024
 
-    /** The containers there is a tagger for. A download can land as something else — `.wav` from a
-     * source that serves it, see [DownloadStore.storable] — and that file keeps the tags its
-     * filename carries and nothing more. */
+    /** The containers there is a tagger for. */
     private val TAGGABLE = setOf("m4a", "webm", "flac")
 
-    /** Whether a file of [extension] gets tags at all. Asked by [Downloads] before it starts
-     * fetching anything that exists only to be tagged, so a `.wav` download doesn't spend four
-     * lyric lookups on a field it has nowhere to put. */
+    /** Whether a file of [extension] gets tags at all. */
     fun carriesTags(extension: String): Boolean = extension in TAGGABLE
 
     /** @param lyrics what [LyricsTag] found, or null when there are none to write. */
@@ -49,8 +42,6 @@ object MediaTagger {
     internal fun artworkFor(context: Context, track: Song): Artwork? {
         val thumbnailUrl = track.thumbnailUrl
         if (thumbnailUrl.isNullOrBlank()) {
-            // Said out loud rather than returned as a quiet null. An album's own track rows carry
-            // no artwork — the release is billed once in the header.
             Log.d(TAG, "no artwork url for ${track.videoId}; saving it without a cover")
             return null
         }
@@ -58,16 +49,13 @@ object MediaTagger {
         return fetchCover(track)
     }
 
-    /** One tagging pass at a time, across every download worker. Not about correctness — the four
-     * workers write four different files and never touch each other's. It is about the heap. */
+    /** One tagging pass at a time, across every download worker. */
     private val taggingLock = Mutex()
 
     /** Serialises creation of the shared artwork sidecar for album batches. */
     private val artworkFileLock = Any()
 
-    /** Keep a local copy of artwork independently of the audio container. Android's metadata
-     * readers do not consistently expose Matroska/WebM attachments, even when the cover is valid
-     * and other players can read it. */
+    /** Keep a local copy of artwork independently of the audio container. */
     internal fun persistArtwork(context: Context, sourceUrl: String?, artwork: Artwork?): String? {
         if (artwork == null || artwork.bytes.isEmpty()) return null
         return runCatching {
@@ -109,9 +97,7 @@ object MediaTagger {
             ?.let { Artwork(it, "image/jpeg") }
     }.getOrNull()
 
-    /** Sidecars no download record points at, older than a download could still be running.
-     * Deleting a track forgets its metadata but not the shared cover file, so without this sweep
-     * every cover ever downloaded is kept forever. */
+    /** Sidecars no download record points at, older than a download could still be running. */
     internal fun orphanedArtwork(
         root: File,
         referencedNames: Set<String>,
@@ -177,13 +163,9 @@ object MediaTagger {
         lyrics: LyricsTag.Embeddable?,
         artwork: Artwork?,
     ) {
-        // The portable field and this app's own. Split here rather than inside
-        // each tagger so all three agree on which string goes where.
         val plain = lyrics?.plain
         val words = lyrics?.enhanced
 
-        // FLAC is the format worth not doing in memory, and the only one that
-        // can be done any other way — see [tagFlacStreaming].
         if (extension == "flac" &&
             tagFlacStreaming(context, uri, track, plain, words, artwork)
         ) {
@@ -193,9 +175,6 @@ object MediaTagger {
         val original = readAll(context, uri) ?: return
         val tagged = runCatching {
             when (extension) {
-                // Indexed first: a fragmented file saved without a `sidx`
-                // plays but cannot seek. Returns [original] when it has
-                // nothing to add, so the identity check below still holds.
                 "m4a" -> Mp4Tagger.tag(
                     Mp4Sidx.ensure(original),
                     track.title,
@@ -228,24 +207,14 @@ object MediaTagger {
                 )
             }
         }.onFailure {
-            // Named, because the two things that land here are the two things
-            // the user actually notices going missing. An OutOfMemoryError on a
-            // large lossless file is the common one and reads as a track that
-            // simply saved without its cover or its words.
             Log.w(TAG, "could not build tags for ${track.videoId} (${original.size}B $extension): $it")
         }.getOrNull() ?: return
 
-        // Every tagger hands back the same array reference when there was
-        // nothing safe to do — cheaper than a byte comparison, and exact
-        // where it matters: it means "don't touch the file that just finished
-        // downloading" rather than "these bytes happen to be equal".
         if (tagged === original) return
         writeAll(context, uri, tagged)
     }
 
-    /** Tag a FLAC without ever holding it in memory. The in-memory route below is the general one
-     * because MP4 and WebM need it — an `moov` that grows shifts every `stco` offset after it, and
-     * a `Segment` size has to be rewritten in place. */
+    /** Tag a FLAC without ever holding it in memory. */
     private fun tagFlacStreaming(
         context: Context,
         uri: Uri,
@@ -255,9 +224,6 @@ object MediaTagger {
         artwork: Artwork?,
     ): Boolean {
         val head = readPrefix(context, uri, FLAC_HEAD_BYTES) ?: return false
-        // Short of the cap means the read hit the end of the file, so this *is*
-        // the whole file and a refusal below is a final answer rather than a
-        // prefix that was cut too fine.
         val wholeFile = head.size < FLAC_HEAD_BYTES
         val rewrite = FlacTagger.header(
             head,
@@ -291,8 +257,6 @@ object MediaTagger {
     private fun replaceWith(context: Context, uri: Uri, temp: File) {
         if (uri.scheme == "file") {
             val target = File(requireNotNull(uri.path))
-            // Both live under the app's own data directory, so this is a rename
-            // within one filesystem and the file is never half-replaced.
             if (temp.renameTo(target)) return
         }
         temp.inputStream().use { source ->
@@ -328,8 +292,7 @@ object MediaTagger {
             context.contentResolver.openInputStream(uri)
         }
 
-    /** [InputStream.skip] is allowed to skip fewer bytes than asked for and does, on the wrapped
-     * streams a `content://` uri hands back. */
+    /** [InputStream.skip] is allowed to skip fewer bytes than asked for and does. */
     private fun InputStream.skipFully(count: Long) {
         var left = count
         while (left > 0) {
@@ -338,8 +301,6 @@ object MediaTagger {
                 left -= skipped
                 continue
             }
-            // A stream that reports zero is not necessarily finished, so fall
-            // back to reading the bytes away before believing it is.
             if (read() == -1) error("file ended ${left}B before its audio frames")
             left--
         }

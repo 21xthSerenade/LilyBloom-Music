@@ -1,6 +1,3 @@
-// SF Symbol-styled icons matching the Android app's SongActionsMenu (SfIcons.kt
-// and BrokenHeart.kt), using currentColor so they adapt to glass menu themes.
-
 import type { SVGProps } from 'react';
 
 export { StarFilledIcon as LikeFilledIcon, StarIcon as LikeIcon } from './Transport';

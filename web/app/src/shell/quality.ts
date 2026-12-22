@@ -1,15 +1,15 @@
 import { isDolbyAtmos, isLossless } from '@/addons/format';
 import type { StreamStats } from '@/playback/youtube/engine';
 
-/** Past CD quality, the line Tidal, Qobuz and Apple Music draw (NerdStats.Snapshot.isHiRes). */
+/** Past CD quality, the line Tidal, Qobuz and Apple Music draw. */
 const HI_RES_BITS = 16;
 const HI_RES_RATE_HZ = 48_000;
-/** Lossy, but the good end of it: a 320 kbps tier rather than YouTube's Opus (HI_QUALITY_KBPS). */
+/** Lossy, but the good end of it: a 320 kbps tier rather than YouTube's Opus. */
 const HI_QUALITY_KBPS = 256;
 
 export type Quality = 'upgrading' | 'dolby' | 'hi-res' | 'lossless' | 'high' | null;
 
-/** What the stream playing is, read off what's decoded, in the phone's badge's terms (LosslessOrStats). */
+/** What the stream playing is, read off what's decoded. */
 export function qualityOf(stream: Pick<StreamStats, 'codec' | 'bitDepth' | 'sampleRateHz' | 'bitrateKbps'> | null, upgrading: boolean): Quality {
   const codec = stream?.codec?.toLowerCase().replace(/[\s_]+/g, '-') ?? null;
   const dolby = !!codec && (isDolbyAtmos({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) || codec.includes('dolby'));

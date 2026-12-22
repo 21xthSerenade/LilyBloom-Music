@@ -63,7 +63,6 @@ class AppNavigatorTest {
         releases += "album"
         navigator.push(AppRoute.Settings)
         assertEquals(AppRoute.Settings, navigator.visibleRoute())
-        // Already on screen: a second tap on the account button stays put.
         navigator.push(AppRoute.Settings)
         assertEquals(1, navigator.entries.size)
 
@@ -78,7 +77,6 @@ class AppNavigatorTest {
     fun aReleaseRemovedUnderARouteDoesNotHideTheNextOne() {
         releases += "playlist"
         navigator.push(AppRoute.History)
-        // Deleted from under the route, not popped.
         releases.clear()
         navigator.onDetailStackShrunk(0)
 

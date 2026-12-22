@@ -58,8 +58,7 @@ internal fun importedTypeface(file: File): Typeface? {
     return face.takeIf { it != Typeface.DEFAULT }
 }
 
-/** Validates the picked document as a TTF or OTF and copies it into imported storage, returning the
- * held file. */
+/** Validates the picked document as a TTF or OTF and copies it into imported storage. */
 internal suspend fun importPosterFont(context: Context, uri: Uri): File? =
     withContext(Dispatchers.IO) {
         runCatching {
@@ -135,8 +134,6 @@ private fun hasFontSignature(signature: ByteArray, extension: String): Boolean {
     if (signature.size < 4) return false
     val tag = String(signature, Charsets.US_ASCII)
     return when (extension) {
-        // 'OTTO' is CFF-flavoured OpenType; a .otf may also carry TrueType
-        // outlines under the plain TrueType signature.
         "otf" -> tag == "OTTO" || isTrueTypeSignature(signature, tag)
         else -> isTrueTypeSignature(signature, tag)
     }
@@ -147,9 +144,7 @@ private fun isTrueTypeSignature(signature: ByteArray, tag: String): Boolean =
         signature[2].toInt() == 0 && signature[3].toInt() == 0) ||
         tag == "true" || tag == "typ1"
 
-/** The typeface for a built-in or imported choice, for the renderer's card type and the font
- * popup's sample lines alike, so the sample a choice is picked by is set in the very face the
- * poster will carry. */
+/** The typeface for a built-in or imported choice. */
 internal fun posterTypeface(
     context: Context,
     font: PosterFont,

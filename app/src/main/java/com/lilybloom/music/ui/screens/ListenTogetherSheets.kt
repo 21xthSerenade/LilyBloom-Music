@@ -57,8 +57,7 @@ import com.lilybloom.music.ui.components.QrCode
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 
-/** Which of the party sheets is up, if any. One nullable value rather than a boolean each: they are
- * alternatives — a create sheet and a join sheet can never both be open. */
+/** Which of the party sheets is up, if any. */
 internal sealed interface PartySheet {
     /** Name and size, then create. */
     data object Create : PartySheet
@@ -66,18 +65,14 @@ internal sealed interface PartySheet {
     /** Six cells, to look a party up. */
     data object JoinCode : PartySheet
 
-    /** Who is in the party this device is about to commit a slot to. [server] rides along because
-     * an invite may point at somebody's own server, and the join that follows has to go to the
-     * same place the preview came from. */
+    /** Who is in the party this device is about to commit a slot to. */
     data class Confirm(val preview: PartyPreview, val server: String?) : PartySheet
 
     /** A link and a square, for getting somebody else in. */
     data object Invite : PartySheet
 }
 
-/** This device's own face, lit from behind. The glow is the whole of the decoration on the landing
- * screen, and it is one blurred circle rather than a pattern: the listener's picture is the
- * subject, and a field of shapes around it. */
+/** This device's own face, lit from behind. */
 @Composable
 internal fun GlowingAvatar(
     url: String?,
@@ -99,9 +94,6 @@ internal fun GlowingAvatar(
         initialValue = 0.35f,
         targetValue = 0.6f,
         animationSpec = infiniteRepeatable(
-            // Deliberately not the spread's period: equal periods make the
-            // brightest frame always the widest one, which reads as one object
-            // throbbing instead of light moving.
             animation = tween(3_400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
@@ -116,8 +108,6 @@ internal fun GlowingAvatar(
             modifier = Modifier
                 .size(size * 1.75f)
                 .scale(spread)
-                // Blurred as well as faded to transparent: a radial gradient alone bands visibly
-                // on the dark background at this size.
                 .blur(28.dp, BlurredEdgeTreatment.Unbounded)
                 .background(
                     brush = Brush.radialGradient(
@@ -159,9 +149,7 @@ internal fun GlowingAvatar(
     }
 }
 
-/** What the screen is when there is no party yet. Two doors rather than one, and they are not
- * equals: creating is the common case and gets the filled button; joining is what somebody does
- * who already has a code. */
+/** What the screen is when there is no party yet. */
 @Composable
 internal fun PartyLanding(
     avatarUrl: String?,
@@ -259,9 +247,7 @@ private fun SheetError(message: String?) {
     )
 }
 
-/** Name and size, asked once, before a party exists. Both are changeable afterwards from the
- * party's own page — this is not the only chance to set them — but they are the two things
- * somebody starting a party tends to have an opinion about. */
+/** Name and size, asked once, before a party exists. */
 @Composable
 internal fun CreatePartySheet(
     avatarUrl: String?,
@@ -380,9 +366,7 @@ private fun PartySheetAvatar(url: String?, size: Dp = 40.dp) {
     }
 }
 
-/** Six characters, and the button that looks them up. Looking up rather than joining: what this
- * sheet hands back is a party to *consider*, and [JoinConfirmSheet] is where the slot is actually
- * taken. */
+/** Six characters, and the button that looks them up. */
 @Composable
 internal fun JoinPartySheet(
     code: String,
@@ -487,10 +471,7 @@ internal fun MemberAvatarStack(
     }
 }
 
-/**
- * The last step before a device slot is committed: who is in there, and a way
- * out that is not the back button.
- */
+/** The last step before a device slot is committed: who is in there. */
 @Composable
 internal fun JoinConfirmSheet(
     preview: PartyPreview,
@@ -521,10 +502,6 @@ internal fun JoinConfirmSheet(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        // Only when the server actually told us. A party looked up on a server
-        // with no preview endpoint comes back as a code and nothing else, and
-        // "0 of 5 listening" would be this screen inventing a fact about a
-        // party it cannot see into. See ListenTogether.previewParty.
         if (preview.memberCount > 0) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -601,8 +578,7 @@ internal fun JoinConfirmSheet(
     }
 }
 
-/** How somebody else gets in: a link to send, or a square to point a camera at. No tap-to-join over
- * NFC, which the obvious reference for this sheet has. */
+/** How somebody else gets in: a link to send, or a square to point a camera at. */
 @Composable
 internal fun InviteSheet(
     code: String,
@@ -647,10 +623,6 @@ internal fun InviteSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
-                // The code under the square, because the square is useless to
-                // somebody on the phone the party was made on — reading six
-                // characters out is still the fastest way into a party in the
-                // same room.
                 TextButton(
                     onClick = onCopyCode,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,

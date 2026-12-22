@@ -1,5 +1,3 @@
-# !/usr/bin/env bash One-shot installer for the Listen Together server on an Oracle Cloud (or any
-# Ubuntu 22.04/24.04) VM. Safe to re-run: it rebuilds and restarts.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -8,8 +6,8 @@ GO_VERSION="${GO_VERSION:-1.27.0}"
 BACKEND_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 case "$(uname -m)" in
-  aarch64) GOARCH=arm64 ;;   # Ampere A1 shape
-  x86_64)  GOARCH=amd64 ;;   # E2.1.Micro shape
+  aarch64) GOARCH=arm64 ;;
+  x86_64)  GOARCH=amd64 ;;
   *) echo "unsupported arch $(uname -m)"; exit 1 ;;
 esac
 
@@ -36,7 +34,6 @@ install -m 644 "$BACKEND_DIR/deploy/lilybloom-jam.service" /etc/systemd/system/l
 systemctl daemon-reload
 systemctl enable lilybloom-jam
 systemctl restart lilybloom-jam
-# The CPU keepalive burner is retired; clean it off VMs that still have it.
 if [ -f /etc/systemd/system/lilybloom-keepalive.service ]; then
   systemctl disable --now lilybloom-keepalive || true
   rm -f /etc/systemd/system/lilybloom-keepalive.service
@@ -54,9 +51,6 @@ if ! cmp -s /tmp/Caddyfile /etc/caddy/Caddyfile; then
   mv /tmp/Caddyfile /etc/caddy/Caddyfile
   systemctl reload caddy || systemctl restart caddy
 fi
-# Hard memory cap so a runaway Caddy is killed and restarted alone rather than the
-# whole 1 GB VM thrashing swap. No soft GOMEMLIMIT: a limit below the working set
-# made the Go GC run flat out on a CPU the hypervisor was already starving.
 install -d /etc/systemd/system/caddy.service.d
 cat > /etc/systemd/system/caddy.service.d/memory.conf <<'UNIT'
 [Service]
@@ -72,7 +66,6 @@ install -m 755 "$BACKEND_DIR/deploy/lilybloom-deploy.sh" /usr/local/sbin/lilyblo
 
 if [ -n "${DEPLOY_PUBKEY:-}" ]; then
   echo "== deploy user"
-  # The GitHub Actions key may only run the deploy hook (forced command).
   id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
   install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
   printf 'command="sudo /usr/local/sbin/lilybloom-deploy",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty %s\n' "$DEPLOY_PUBKEY" > /home/deploy/.ssh/authorized_keys
@@ -82,19 +75,14 @@ if [ -n "${DEPLOY_PUBKEY:-}" ]; then
 fi
 
 echo "== kernel network limits"
-# The micro VM's default conntrack table is tiny (7680) and keeps an idle
-# established TCP flow for five days, which is how a crowd of phones that
-# vanish without a FIN would fill it. Give it room and a one-hour memory.
 cat > /etc/sysctl.d/90-lilybloom.conf <<'SYSCTL'
 net.netfilter.nf_conntrack_max = 65536
 net.netfilter.nf_conntrack_tcp_timeout_established = 3600
 SYSCTL
-# Load the module at boot, or systemd-sysctl runs before it exists and the limit is lost.
 echo nf_conntrack > /etc/modules-load.d/nf_conntrack.conf
 sysctl --system >/dev/null 2>&1 || true
 
 echo "== swap"
-# 1 GB of RAM and no swap meant a connection spike could get Caddy OOM-killed.
 if ! swapon --show --noheadings | grep -q .; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -103,7 +91,6 @@ echo 'vm.swappiness = 1' > /etc/sysctl.d/91-lilybloom-swap.conf
 sysctl -q -p /etc/sysctl.d/91-lilybloom-swap.conf || true
 
 echo "== tcp buffers + health watchdog"
-# Smaller default TCP buffers so thousands of idle sockets cost less kernel memory.
 cat > /etc/sysctl.d/92-lilybloom-tcp.conf <<'SYSCTL'
 net.ipv4.tcp_rmem = 4096 16384 262144
 net.ipv4.tcp_wmem = 4096 16384 262144
@@ -147,8 +134,6 @@ systemctl daemon-reload
 systemctl enable --now lilybloom-watchdog.timer >/dev/null 2>&1 || true
 
 echo "== firewall"
-# Oracle's Ubuntu images ship an iptables REJECT rule that blocks everything
-# but SSH, independent of the VCN security list. Open 80/443 above it.
 for port in 80 443; do
   while iptables -D INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null; do :; done
   reject="$(iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" { print $1; exit }')"

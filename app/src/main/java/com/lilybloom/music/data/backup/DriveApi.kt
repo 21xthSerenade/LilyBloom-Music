@@ -27,8 +27,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** What LilyBloom Music asks of Google Drive — list its files, write one, read one, delete one — as
- * plain REST calls into the hidden `appDataFolder`. */
+/** What LilyBloom Music asks of Google Drive. */
 object DriveApi {
 
     /** The single shared file earlier builds wrote; still read, never written. */
@@ -42,8 +41,6 @@ object DriveApi {
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType: MediaType = "application/json; charset=UTF-8".toMediaType()
 
-    // Http's client for its connection pool, with longer timeouts than a
-    // playback request wants: an upload on a slow uplink takes a while.
     private val client: OkHttpClient by lazy {
         Http.client.newBuilder()
             .readTimeout(60, TimeUnit.SECONDS)
@@ -102,10 +99,7 @@ object DriveApi {
         files
     }
 
-    /**
-     * Writes [bytes] as [name], over [existingId] when there is one. The
-     * [properties] are what other devices find it by without opening it.
-     */
+    /** Writes [bytes] as [name], over [existingId] when there is one. */
     suspend fun put(
         token: String,
         name: String,
@@ -137,7 +131,7 @@ object DriveApi {
         execute(request).use { it.bodyJson().toDriveFile() ?: error("Drive's reply had no file in it") }
     }
 
-    /** The whole of file [id]. [onProgress] hears bytes received out of [expectedBytes]. */
+    /** The whole of file [id]. */
     suspend fun download(
         token: String,
         id: String,
@@ -166,7 +160,7 @@ object DriveApi {
         }
     }
 
-    /** Deletes file [id]. Already gone counts as done. */
+    /** Deletes file [id]. */
     suspend fun delete(token: String, id: String) = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("$API/files/$id").authorized(token).delete().build()
         val response = client.newCall(request).execute()
@@ -179,8 +173,6 @@ object DriveApi {
             }
         }
     }
-
-    // ---- Plumbing -----------------------------------------------------------
 
     private fun Request.Builder.authorized(token: String) = header("Authorization", "Bearer $token")
 

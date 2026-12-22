@@ -27,9 +27,7 @@ function applyQualityPlan(
   }
 }
 
-/** Apple Music's motion artwork over a static cover (CanvasArtworkPlayer on the phone): a muted,
- * looping HLS clip straight from Apple's CDN, which allows any origin, played by hls.js (loaded
- * the first time a clip is shown). */
+/** Apple Music's motion artwork over a static cover (CanvasArtworkPlayer on the phone). */
 export function MotionArtwork({
   motion,
   className,
@@ -74,8 +72,6 @@ export function MotionArtwork({
     };
     let destroyed = false;
     let hls: import('hls.js').default | null = null;
-    // hls.js wherever MediaSource works; the browser's own HLS only where it doesn't (iOS Safari).
-    // Desktop Chromium now claims native HLS too, and its player failed on these clips.
     void import('hls.js').then(({ default: Hls }) => {
       if (destroyed) return;
       if (!Hls.isSupported()) {
@@ -100,7 +96,6 @@ export function MotionArtwork({
       });
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (!hls || destroyed) return;
-        // In High mode, step down toward lower quality levels if the top rendition fails to load.
         const isLevelError =
           data.details === Hls.ErrorDetails.LEVEL_LOAD_ERROR ||
           data.details === Hls.ErrorDetails.LEVEL_LOAD_TIMEOUT ||
@@ -144,7 +139,6 @@ export function MotionArtwork({
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    // One call can carry several changes for the element: the last is the current one.
     const seen = new IntersectionObserver((entries) => setInView(entries[entries.length - 1]!.isIntersecting));
     seen.observe(el);
     return () => seen.disconnect();
@@ -229,8 +223,6 @@ export function MotionArtwork({
       muted
       loop
       playsInline
-      // Not just play(): setting a source (hls.attachMedia, after this) restarts the load, and
-      // autoplay would start the clip again even after it was paused out of view.
       autoPlay={playing && inView}
       disablePictureInPicture
       aria-hidden="true"

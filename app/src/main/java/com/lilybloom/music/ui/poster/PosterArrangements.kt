@@ -5,16 +5,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** The card arrangement presets: one tap places every card (position, size and angle), and the
- * cards stay ordinary dragged cards afterwards, so a preset is a starting point the hand can still
- * move, pinch and turn card by card. */
+/** The card arrangement presets: one tap places every card (position, size and angle). */
 internal enum class PosterArrangement {
     GRID, SHELF, TOWER, HERO, RING, CAROUSEL, STACK, STAIRS,
     DIAGONAL, FAN, VORTEX, GALLERY, POLAROID, MAGAZINE, CONCERT, RANDOM,
 }
 
-/** One card's place in a preset: centre and width as shares of the frame, [rotation] in degrees and
- * [tilt3d] as its turn around the vertical axis. */
+/** One card's place in a preset: centre and width as shares of the frame. */
 internal data class PosterArrangementSlot(
     val centerX: Float,
     val centerY: Float,
@@ -40,21 +37,16 @@ private fun spread(count: Int, from: Float, to: Float): List<Float> =
         List(count) { from + (to - from) * it / (count - 1) }
     }
 
-/** Where [count] cards stand under this preset. [seed] only moves [PosterArrangement.RANDOM], so a
- * fresh roll is a fresh scatter while every named layout is exactly itself every time. */
+/** Where [count] cards stand under this preset. */
 internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterArrangementSlot> {
     val n = count.coerceIn(1, POSTER_MAX_SONGS)
     if (n == 1) {
-        // One card is the poster: centred and large under every preset,
-        // with only the preset's own tilt to tell them apart.
         val tilt = when (this) {
             PosterArrangement.FAN, PosterArrangement.POLAROID -> -5f
             PosterArrangement.DIAGONAL, PosterArrangement.STAIRS -> 4f
             PosterArrangement.VORTEX, PosterArrangement.RING -> -3f
             else -> 0f
         }
-        // One card still turns in 3D under every preset, each at its own
-        // angle, so the star effect is there before a second song joins.
         val turn = when (this) {
             PosterArrangement.CAROUSEL, PosterArrangement.VORTEX -> -22f
             PosterArrangement.FAN, PosterArrangement.RING -> 18f
@@ -69,7 +61,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
     }
     return when (this) {
         PosterArrangement.GRID -> {
-            // Rows of two, the last row centred when it holds one card.
             val rows = (n + 1) / 2
             val ys = spread(rows, if (rows == 2) 0.30f else 0.24f, if (rows == 2) 0.66f else 0.72f)
             List(n) { index ->
@@ -80,8 +71,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             }
         }
         PosterArrangement.SHELF -> {
-            // Standing in a row along the foot, like sleeves on a shelf,
-            // the middle of the row a step in front.
             val xs = spread(n, 0.20f, 0.80f)
             val width = minOf(0.54f, 1.15f / n + 0.16f)
             List(n) { index ->
@@ -108,7 +97,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             }
         }
         PosterArrangement.HERO -> {
-            // The lead card large in the middle, the rest in a row at its feet.
             val rest = spread(n - 1, 0.22f, 0.78f)
             List(n) { index ->
                 if (index == 0) {
@@ -131,8 +119,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             }
         }
         PosterArrangement.CAROUSEL -> {
-            // The lead card centre stage, the others turning away to its
-            // sides, smaller and angled the further out they stand.
             val places = listOf(0, -1, 1, -2, 2)
             List(n) { index ->
                 val step = places[index]
@@ -141,14 +127,11 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
                     0.48f + kotlin.math.abs(step) * 0.03f,
                     0.64f - kotlin.math.abs(step) * 0.13f,
                     rotation = step * 7f,
-                    // The carousel turn itself: side cards angle away
-                    // around the vertical axis, centre card near flat.
                     tilt3d = step * -24f,
                 )
             }
         }
         PosterArrangement.STACK -> {
-            // A neat deck, each card peeking out from behind the lead.
             List(n) { index ->
                 slot(
                     0.47f + index * 0.035f,
@@ -170,7 +153,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             List(n) { index -> slot(xs[index], ys[index], 0.46f, rotation = 6f, tilt3d = 16f - index * 6f) }
         }
         PosterArrangement.FAN -> {
-            // Opened like a hand of cards from a pivot below the frame.
             val angles = spread(n, -25f, 25f)
             List(n) { index ->
                 val radians = angles[index] * PI.toFloat() / 180f
@@ -184,7 +166,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             }
         }
         PosterArrangement.VORTEX -> {
-            // A spiral: each card further out, smaller and more turned.
             List(n) { index ->
                 val angle = index * 2.4f - PI.toFloat() / 2f
                 val radius = 0.06f + index * 0.065f
@@ -198,7 +179,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             }
         }
         PosterArrangement.GALLERY -> {
-            // Two uneven columns, hung at different heights like a wall.
             val left = listOf(0.30f, 0.68f, 0.44f)
             val right = listOf(0.42f, 0.78f)
             List(n) { index ->
@@ -220,8 +200,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             places.take(n)
         }
         PosterArrangement.MAGAZINE -> {
-            // A cover story large at the top, the rest as a column beside
-            // and below it, straight-edged like print.
             val side = spread(maxOf(n - 1, 1), 0.30f, 0.72f)
             List(n) { index ->
                 if (index == 0) {
@@ -232,8 +210,6 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
             }
         }
         PosterArrangement.CONCERT -> {
-            // The lead card downstage in front, the rest in an arc behind
-            // it like a backing band.
             val back = spread(maxOf(n - 1, 1), 0.20f, 0.80f)
             List(n) { index ->
                 if (index == 0) {
@@ -262,8 +238,7 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
     }
 }
 
-/** This preset as per-card transforms for [songIds] in deck order, ready to replace the editor's
- * transform map whole. */
+/** This preset as per-card transforms for [songIds] in deck order. */
 internal fun PosterArrangement.applyTo(
     songIds: List<String>,
     existing: Map<String, PosterCardTransform>,
@@ -275,8 +250,6 @@ internal fun PosterArrangement.applyTo(
     val places = slots(songIds.size, seed)
     val count = songIds.size.coerceAtLeast(1)
     val wide = ratio.widthRatio > ratio.heightRatio * 1.05f
-    // The renderer's card width before any transform, as a share of the
-    // frame width: capped by width share and by height alike.
     val widthShare = when {
         wide -> 0.40f
         count == 1 -> 0.84f
@@ -301,9 +274,6 @@ internal fun PosterArrangement.applyTo(
             scale = (place.widthShare / (baseWidth * deckScale)).coerceIn(0.2f, 3f),
             rotation = place.rotation,
             tilt3d = place.tilt3d,
-            // frontOfPhoto rides on kept.copy untouched: a preset moves
-            // cards, it never resets the layer the user chose, and a
-            // card that never chose keeps both layer buttons off.
         )
     }.toMap()
 }

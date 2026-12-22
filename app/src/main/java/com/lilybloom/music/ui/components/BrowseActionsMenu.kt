@@ -22,36 +22,25 @@ import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.download.DownloadState
 import com.lilybloom.music.download.Downloads
 
-/** The album or playlist a long-press is acting on. Deliberately not one of the browse models:
- * every surface in the app describes a release with a different type — a
- * [com.lilybloom.music.data.model.ShelfItem] on the home feed. */
+/** The album or playlist a long-press is acting on. */
 data class BrowseTarget(
-    /** What to fetch the track list with, or null when there is nothing to fetch: a Local Music
-     * album is a grouping of rows already on screen, not a page anything can be asked for. */
+    /** What to fetch the track list with, or null when there is nothing to fetch. */
     val browseId: String?,
     val title: String,
     val subtitle: String,
     val thumbnailUrl: String? = null,
     val type: BrowseType = BrowseType.OTHER,
-    /** The tracks already in hand. Empty for a card whose page was never opened — the queue actions
-     * then fetch the listing themselves, which is why they are offered either way. */
+    /** The tracks already in hand. */
     val songs: List<Song> = emptyList(),
-    /** Set when this is one of the account's own playlists, which is the only case where renaming
-     * and deleting are things that can be done to it. */
+    /** Set when this is one of the account's own playlists. */
     val playlist: UserPlaylist? = null,
-    /** False when the menu was opened from the page it would otherwise navigate to — the release
-     * page's own overflow. Play, Shuffle and Open are already on that page, so there they are left
-     * off the menu. */
+    /** False when the menu was opened from the page it would otherwise navigate to. */
     val fromCard: Boolean = true,
-    /** The id this release is recorded under in
-     * [com.lilybloom.music.download.Downloads.collections], when it was downloaded whole — set so
-     * [onDelete] in the caller can offer "Delete download" alongside (or instead of) deleting the */
+    /** The id this release is recorded under in. */
     val downloadId: String? = null,
 )
 
-/** Long-press menu for an album or playlist — the collection-level counterpart to
- * [SongActionsMenu], and like it only the rows: the frame is the host's, [IosMenuPopover] off a ⋯
- * or [HeldContextMenu] under a held card. */
+/** Long-press menu for an album or playlist — the collection-level counterpart to. */
 @Composable
 fun BrowseActionsMenu(
     target: BrowseTarget,
@@ -64,25 +53,18 @@ fun BrowseActionsMenu(
     /** Null where the menu was opened from the page it would navigate to. */
     onOpen: (() -> Unit)? = null,
     onDownloadAll: (() -> Unit)? = null,
-    /** Shares the release's own YouTube Music link — the album/playlist counterpart to a track's
-     * own Share tile in [SongActionsMenu]. */
+    /** Shares the release's own YouTube Music link. */
     onShare: (() -> Unit)? = null,
-    /** Set whenever [target] is a playlist, regardless of who owns it — pinning doesn't touch the
-     * account, only what sits at the top of this device's Library tab. Null everywhere else
-     * (albums, artists), where "pin" has nothing to mean. */
+    /** Set whenever [target] is a playlist, regardless of who owns it. */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
     onRename: ((String) -> Unit)? = null,
-    /** Opens the reorder page for one of the account's own playlists — set under the same rule as
-     * [onRename], since YouTube refuses to rearrange a playlist the account only saved. */
+    /** Opens the reorder page for one of the account's own playlists. */
     onReorder: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
-    /** Removes the files this release was downloaded as, when it was downloaded whole — see
-     * [BrowseTarget.downloadId]. */
+    /** Removes the files this release was downloaded as, when it was downloaded whole. */
     onDeleteDownload: (() -> Unit)? = null,
-    /** Rename: a text field and its keyboard have no place on a menu floating over the page, so the
-     * row hands the job to the host, which raises a sheet holding only the form — this, composed
-     * again with [startRenaming]. */
+    /** Rename: a text field and its keyboard have no place on a menu floating over the page. */
     onRenameInSheet: (() -> Unit)? = null,
     startRenaming: Boolean = false,
 ) {
@@ -138,26 +120,15 @@ fun BrowseActionsMenu(
                 onClick = onAddToQueue,
             )
             onDownloadAll?.let { download ->
-                // Saying which of the three it is, rather than offering the same row whatever the
-                // state — this is where a release is asked for now that its page's header spends
-                // that spot on the search.
                 val active by Downloads.active.collectAsStateWithLifecycle()
                 val requested by Downloads.requested.collectAsStateWithLifecycle()
                 val saved by Downloads.saved.collectAsStateWithLifecycle()
-                // Only the tracks *this release* asked for — two releases can share
-                // a track, and reading the whole queue would show this release
-                // waiting on a download some other one started. Failed entries stay
-                // in [Downloads.active] until dismissed, and a failure is not a wait.
                 val waiting = target.browseId?.let { requested[it] }.orEmpty().any { id ->
                     when (active[id]) {
                         is DownloadState.Queued, is DownloadState.Running -> true
                         else -> false
                     }
                 }
-                // The same reading [DownloadedBadge] does per row: a release counts
-                // as downloaded once every one of its tracks is in the saved set,
-                // not from any record of the release itself. Empty for a card whose
-                // page was never opened, which is not an answer either way.
                 val ids = remember(target.songs) { target.songs.mapTo(HashSet()) { it.videoId } }
                 val downloaded = !waiting && ids.isNotEmpty() && ids.all { it in saved }
                 ActionRow(

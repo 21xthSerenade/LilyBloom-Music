@@ -10,8 +10,7 @@ import { premiumRouteActive } from '@/playback/youtube/premium';
 import { trackLog } from '@/playback/trackLog';
 import { toast } from '@/state/toast';
 
-/** Saving a song for offline (the phone's Download row). On the desktop app the file goes to
- * Music/LilyBloomMusic/downloads; in a browser, to its own downloads. */
+/** Saving a song for offline (the phone's Download row). */
 export type DownloadQuality = 'auto' | 'high' | 'lossless';
 
 interface DownloadSettings {

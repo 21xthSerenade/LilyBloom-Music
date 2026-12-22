@@ -61,15 +61,11 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** The artwork's own colours, upside down and reduced to a mesh, for the player to stand on.
- * [MeshGradientBackground] answers a different question: it asks the quantiser what colours a
- * sleeve is *about* and paints four blobs of them. */
+/** The artwork's own colours, upside down and reduced to a mesh. */
 @Immutable
 class ArtworkMesh internal constructor(internal val image: ImageBitmap)
 
-/** One pre-blurred bitmap for the full-cover player backdrop. This deliberately does not use
- * Compose's full-screen `Modifier.blur`: that is a live RenderEffect and the first frame which
- * makes it visible can pay for a screen-sized blur while the player is. */
+/** One pre-blurred bitmap for the full-cover player backdrop. */
 @Composable
 fun rememberFullArtworkBlurImage(
     imageUrl: String?,
@@ -103,7 +99,6 @@ private suspend fun loadFullArtworkBlur(context: PlatformContext, imageUrl: Stri
     return ready
 }
 
-// Read the same artwork URL as the sleeve, so small pixel reads can share its disk entry.
 private fun artworkPixelsRequest(
     context: PlatformContext,
     imageUrl: String,
@@ -115,7 +110,7 @@ private fun artworkPixelsRequest(
     .forPixelAccess()
     .build()
 
-/** Warms one incoming cover. Call on Main, like the effects that own the URL-keyed ambient caches. */
+/** Warms one incoming cover. */
 suspend fun prefetchAutoMixArtwork(
     context: PlatformContext,
     imageUrl: String,
@@ -129,8 +124,6 @@ suspend fun prefetchAutoMixArtwork(
     fun wantsCover() = isStillArmed(generation) && prepareCover(generation)
     fun wantsMiniCover() = isStillArmed(generation) && prepareMiniCover(generation)
 
-    // The mini surfaces derive their target from layout constraints. Warm their URL
-    // with an inexact row-sized decode, using the same crop scale as AsyncImage.
     val miniJob = launch {
         if (!wantsMiniCover()) return@launch
         val mini = loader.execute(
@@ -160,8 +153,6 @@ suspend fun prefetchAutoMixArtwork(
     val palette = prefetchArtworkPalette(context, imageUrl)
     if (wantsCover()) ambient.palette = palette
 
-    // Coil can give different decode sizes the same key. Leave the full-player
-    // cover in that slot when URLs coincide; retain the mini decode separately.
     miniJob.join()
     if (!wantsCover()) return@coroutineScope
     val cover = loader.execute(
@@ -173,9 +164,7 @@ suspend fun prefetchAutoMixArtwork(
     if (cover is SuccessResult && wantsCover()) AutoMixPreparedCover.retain(generation, cover)
 }
 
-/** The player's backdrop wherever there is no sleeve to hang a mesh off: the lyrics, the queue and
- * a tablet — and the main player too under
- * [PlayerTheme.SIMPLE][com.lilybloom.music.data.settings.PlayerTheme.SIMPLE]. */
+/** The player's backdrop wherever there is no sleeve to hang a mesh off: the lyrics. */
 @Composable
 fun FullArtworkBlurBackdrop(
     image: ImageBitmap?,
@@ -210,9 +199,6 @@ internal fun FullArtworkBlurBackdrop(
             }
         }
 
-        // Everything on this is white: the lyrics, the queue and the main
-        // player's controls. Preserve the cover's colour and layout, but keep
-        // bright sleeves from lowering contrast.
         Canvas(Modifier.fillMaxSize()) { drawRect(brush = FullArtworkScrim) }
     }
 }
@@ -222,7 +208,7 @@ private class BlurLayers {
     var layers: List<Pair<ImageBitmap, State<Float>>>? = null
 }
 
-/** The ordinary Crossfade behavior, with its visible layers accessible for the AutoMix hold. */
+/** The ordinary Crossfade behavior, with its visible layers accessible for the AutoMix. */
 @Composable
 private fun FullBlurTrackFade(image: ImageBitmap?, history: BlurLayers, draw: Boolean, immediate: Boolean) {
     val fade = updateTransition(image, label = "preparedBackdropImage")
@@ -271,8 +257,6 @@ internal fun rememberArtworkMesh(
     clipKey: Any? = imageUrl,
 ): ArtworkMesh? {
     val context = LocalPlatformContext.current
-    // Keep the old single displayed mesh, but scope clip-derived pixels to the
-    // clip owner and let the backdrop fade to fallback when a still is missing.
     var mesh by remember(imageUrl, clipKey) {
         mutableStateOf(seed ?: clipMeshFor(clipKey) ?: imageUrl?.let(meshCache::get))
     }
@@ -280,9 +264,6 @@ internal fun rememberArtworkMesh(
     LaunchedEffect(imageUrl, artPx, clipKey) {
         if (imageUrl == null || mesh != null) return@LaunchedEffect
         val request = artworkPixelsRequest(context, imageUrl, artPx, MESH_PX)
-        // Tried more than once, because this effect is keyed on the artwork and nothing else: a
-        // read that fails is not retried by Coil and cannot be re-triggered from here, so one
-        // dropped connection used to leave the backdrop flat.
         repeat(MESH_ATTEMPTS) { attempt ->
             if (attempt > 0) delay(MESH_RETRY_DELAY_MS)
             val result = SingletonImageLoader.get(context).execute(request)
@@ -290,8 +271,6 @@ internal fun rememberArtworkMesh(
             if (bitmap != null) {
                 val found = cacheStillMesh(imageUrl, bitmap)
                 if (found != null) mesh = found
-                // A cover that decoded but had no mesh in it — see [meshOf] —
-                // is an answer, not a failure. Asking again gets the same one.
                 return@LaunchedEffect
             }
         }
@@ -299,10 +278,6 @@ internal fun rememberArtworkMesh(
 
     LaunchedEffect(imageUrl, clipKey, canvasFrame) {
         val frame = canvasFrame ?: return@LaunchedEffect
-        // Reject frames that are too dark or uniform — they are almost always
-        // the first read after a surface recreation, before ExoPlayer has
-        // decoded real content.  A frame whose mean luminance is below this
-        // threshold is discarded; the last valid mesh is kept instead.
         val found = withContext(Dispatchers.Default) {
             if (isLikelyBlackFrame(frame)) null else meshOf(frame, imageUrl?.hashCode() ?: 0)
         } ?: return@LaunchedEffect
@@ -312,15 +287,12 @@ internal fun rememberArtworkMesh(
     return mesh
 }
 
-/** The player's backdrop: [mesh] hung from where the artwork stops, and stretched over everything
- * below it. */
+/** The player's backdrop: [mesh] hung from where the artwork stops. */
 @Composable
 fun ArtworkMeshBackdrop(
     mesh: ArtworkMesh?,
     modifier: Modifier = Modifier,
-    /** How far down the surface the artwork's bottom edge sits. Zero for a surface with no artwork
-     * over it, which puts the whole mesh on screen. Read in the draw, so a seam that moves costs
-     * no composition. */
+    /** How far down the surface the artwork's bottom edge sits. */
     seam: () -> Dp = { 0.dp },
     /** What the surface is before any artwork has been read. */
     fallback: Color = FallbackBackdrop,
@@ -336,10 +308,6 @@ internal fun ArtworkMeshBackdrop(
 ) {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
-    // The mesh on screen, and the one fading in over it. Two states rather than
-    // one animated value because what crossfades here is a pair of bitmaps, not
-    // a pair of colours: the outgoing one has to stay drawable until the fade
-    // has finished with it.
     var shown by remember { mutableStateOf(mesh) }
     var incoming by remember { mutableStateOf<ArtworkMesh?>(null) }
     var fadingToFallback by remember { mutableStateOf(false) }
@@ -357,18 +325,12 @@ internal fun ArtworkMeshBackdrop(
             appliedDirect = directSelection
             return@LaunchedEffect
         }
-        // A change arriving mid-fade. Whatever was fading in has been on screen
-        // for a while and is what the new one should fade *from*; leaving it in
-        // [incoming] would restart the fade from the mesh before it, and a clip
-        // sending frames faster than the fade runs would never settle at all.
         incoming?.let { shown = it }
         incoming = null
         fadingToFallback = false
         val current = shown
         if (next === current) return@LaunchedEffect
 
-        // Nothing to fade *from* on the first read, and nothing to fade at all
-        // when the user has asked for less motion.
         if (current == null || reduceAnimation) {
             shown = next
             return@LaunchedEffect
@@ -382,7 +344,6 @@ internal fun ArtworkMeshBackdrop(
         fadingToFallback = false
     }
 
-    // If a still/frame fade was running, pin the last drawn blend, not its target.
     val drawn = remember { DrawnMesh() }
     val outgoing = remember(mix) {
         if (mix == null) null else drawn.copy().also {
@@ -393,8 +354,6 @@ internal fun ArtworkMeshBackdrop(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            // A flat opaque floor: the player is a sheet with the app's own pages
-            // behind it, and every pixel here has to be opaque.
             .background(fallback),
     ) {
         val seamY = seam().toPx().coerceIn(0f, size.height)
@@ -404,7 +363,6 @@ internal fun ArtworkMeshBackdrop(
             mix.prepared?.mesh?.let { drawMesh(it, seamY, alpha = mix.ease()) }
         } else {
             drawn.wasDrawn = true
-            // Paint the selected mesh (or the regular fallback) even before the effect settles.
             drawn.base = if (immediate) mesh else shown
             drawn.baseAlpha = if (!immediate && fadingToFallback) 1f - fade.value else 1f
             drawn.overlay = incoming.takeUnless { immediate }
@@ -413,10 +371,6 @@ internal fun ArtworkMeshBackdrop(
             drawn.overlay?.let { drawMesh(it, seamY, alpha = drawn.alpha) }
         }
 
-        // Enough of a scrim to keep white text off a bright sleeve, and no
-        // more. The old backdrop needed a heavier one because it lightened
-        // every colour it drew to a fixed band; these are the sleeve's own,
-        // and a sleeve that ends dark should leave a dark screen.
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
@@ -436,15 +390,12 @@ private data class DrawnMesh(
     var alpha: Float = 0f,
 )
 
-/** Paints [mesh] over the whole surface: the grid from [seamY] down, and its first row held from
- * there up. Two draws of one small texture, both stretched by the sampler. */
+/** Paints [mesh] over the whole surface: the grid from [seamY] down. */
 private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
     if (alpha <= 0.001f) return
     val image = mesh.image
     val width = size.width.roundToInt()
 
-    // Above the seam: the sleeve's bottom edge, held. Skipped when the seam is
-    // at the very top, where there is no such stretch to fill.
     if (seamY > 0.5f) {
         drawImage(
             image = image,
@@ -457,7 +408,6 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
         )
     }
 
-    // From the seam down: the mesh itself, stretched over whatever is left.
     drawImage(
         image = image,
         srcOffset = IntOffset.Zero,
@@ -548,8 +498,7 @@ private fun boxBlurPass(
     }
 }
 
-/** Meshes already read, keyed by artwork URL — the artwork at a URL cannot change, so reading it
- * twice buys a decode and a downsample for the same answer. */
+/** Meshes already read, keyed by artwork URL. */
 private val meshCache = object : LinkedHashMap<String, ArtworkMesh>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, ArtworkMesh>) = size > MESH_CACHE_ENTRIES
 }
@@ -572,48 +521,37 @@ private fun clipMeshFor(key: Any?): ArtworkMesh? =
 /** A session's worth of covers, at four kilobytes of texture each. */
 private const val MESH_CACHE_ENTRIES = 64
 
-/** What a still sleeve is decoded at before it is averaged down. A whole multiple of [MESH_GRID],
- * so every cell is an equal number of source pixels and no column comes out weighted differently
- * from its neighbour. */
+/** What a still sleeve is decoded at before it is averaged down. */
 private const val MESH_PX = 120
 
-/** How many goes the backdrop's read gets before it is given up on, and how long it waits between
- * them. */
+/** How many goes the backdrop's read gets before it is given up on. */
 private const val MESH_ATTEMPTS = 4
 
 /** @see MESH_ATTEMPTS */
 private const val MESH_RETRY_DELAY_MS = 1_500L
 
-/** How many cells across the mesh is. Coarse deliberately — see [ArtworkMesh]. Enough that a
- * cover's layout survives (where the bright part was, how much of the frame it took) and few
- * enough that nothing recognisable does. */
+/** How many cells across the mesh is. */
 private const val MESH_GRID = 6
 
 /** How far the grid is interpolated on the CPU before the GPU stretches it. */
 private const val MESH_TEX = 32
 
-/** The mesh's blur, baked in rather than left to a `RenderEffect`: a full-screen one is paid again
- * on every frame the backdrop changes, and keeps a layer the size of the screen the rest of the
- * time. */
+/** The mesh's blur, baked in rather than left to a `RenderEffect`. */
 private const val MESH_BLUR_RADIUS = 1
 private const val MESH_BLUR_PASSES = 3
 
-/** How long the backdrop takes to change colour, whether that is a track skip or the next frame of
- * a clip playing over the sleeve. */
+/** How long the backdrop takes to change colour. */
 private const val MESH_FADE_MS = 900
 
 /** The most rows and columns of [source] that are actually looked at. */
 private const val MESH_SAMPLE = 128
 
-/** Averages [source] into the mesh texture, flipped top to bottom and then rotated sideways — see
- * [rotatedBelowSeam] for why the flip alone isn't the finish line. */
+/** Averages [source] into the mesh texture, flipped top to bottom and then rotated. */
 private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
     val width = source.width
     val height = source.height
     if (width < 1 || height < 1) return null
 
-    // A cell nothing lands in would come out black, so the grid never asks for
-    // more cells than the artwork has pixels.
     val cols = MESH_GRID.coerceAtMost(width)
     val rows = MESH_GRID.coerceAtMost(height)
     val rowStep = (height / MESH_SAMPLE).coerceAtLeast(1)
@@ -625,13 +563,10 @@ private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
     val blue = LongArray(cells)
     val count = IntArray(cells)
 
-    // One row at a time, so the scratch buffer is the width of the artwork
-    // rather than the whole of it. A clip frame read whole is megabytes.
     val line = IntArray(width)
     var y = 0
     while (y < height) {
         source.readPixels(line, startX = 0, startY = y, width = width, height = 1)
-        // Flipped as it is read — see the note above.
         val rowBase = ((height - 1 - y) * rows / height) * cols
         var x = 0
         while (x < width) {
@@ -659,9 +594,7 @@ private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
     return ArtworkMesh(imageBitmapOf(texels, MESH_TEX, MESH_TEX))
 }
 
-/** Every row but row 0 — the seam row [meshOf] keeps literal, for the no-visible-join reason
- * [ArtworkMeshBackdrop] documents — rotated sideways by the same random amount, and mirrored
- * left-to-right half the time. */
+/** Every row but row 0 — the seam row [meshOf] keeps literal. */
 private fun IntArray.rotatedBelowSeam(cols: Int, rows: Int, seed: Int): IntArray {
     if (rows <= 1) return this
     val random = Random(seed)
@@ -678,10 +611,7 @@ private fun IntArray.rotatedBelowSeam(cols: Int, rows: Int, seed: Int): IntArray
     return out
 }
 
-/**
- * Smoothly resamples a [cols] x [rows] grid of control points up to a
- * [size] x [size] texture — see [MESH_TEX] for why this happens at all.
- */
+/** Smoothly resamples a [cols] x [rows] grid of control points up to a [size] x [size]. */
 private fun IntArray.resampled(cols: Int, rows: Int, size: Int): IntArray {
     val out = IntArray(size * size)
     for (ty in 0 until size) {
@@ -722,9 +652,7 @@ private fun lerpArgb(from: Int, to: Int, t: Float): Int {
 private fun argb(red: Int, green: Int, blue: Int): Int =
     (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
 
-/** The one liberty taken with the artwork's colours. Saturation is nudged because averaging a block
- * of pixels greys it — the mean of a red stripe and the black around it is a dull maroon, and this
- * puts back roughly what the averaging took, not more. */
+/** The one liberty taken with the artwork's colours. */
 private fun Int.lifted(): Int {
     val hsl = FloatArray(3).also { ColorUtils.colorToHSL(this, it) }
     hsl[1] = (hsl[1] * MESH_VIBRANCE).coerceAtMost(1f)

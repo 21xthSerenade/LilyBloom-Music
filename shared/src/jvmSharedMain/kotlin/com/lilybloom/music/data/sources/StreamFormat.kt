@@ -9,17 +9,14 @@ data class StreamFormat(
     val kbps: Int? = null,
     val sampleRateHz: Int? = null,
     val bitDepth: Int? = null,
-    /** True when [kbps] was filled in from the tier the source was asked for rather than stated by
-     * the source — an addon's HIGH meaning 320. */
+    /** True when [kbps] was filled in from the tier the source was asked for rather than. */
     val kbpsInferred: Boolean = false,
 ) {
-    /** Whether this is a bit-exact copy of the master the source holds. Decided on the codec alone.
-     * A lossless codec at any bitrate is lossless; a lossy one at any bitrate is not, and no
-     * sample rate rescues it — a 192kHz Opus stream is still Opus. */
+    /** Whether this is a bit-exact copy of the master the source holds. */
     val isLossless: Boolean?
         get() = codec?.let { it in LOSSLESS_CODECS }
 
-    /** Dolby Atmos carried in E-AC-3 JOC. This is immersive, but not lossless. */
+    /** Dolby Atmos carried in E-AC-3 JOC. */
     val isDolbyAtmos: Boolean
         get() = codec in DOLBY_ATMOS_CODECS
 

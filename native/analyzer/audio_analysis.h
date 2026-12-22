@@ -23,10 +23,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Offline whole-track analysis: envelope, transition, tempo, key, spectral, and structure
-// features, entirely DSP -- no ML model. `samples` is contiguous, non-interleaved mono Float32
-// PCM.
-
 #pragma once
 
 #include <string>
@@ -34,12 +30,8 @@
 
 namespace lilybloom::smart {
 
-// Times are seconds, confidence/probability values are nominally in [0, 1],
-// and ordered event vectors use playback order unless stated otherwise.
 struct EnergyPoint {
   double time = 0;
-  // Energy relative to the corresponding whole-track reference, capped at 1.5.
-  // `energy_curve` uses RMS; spectral band curves use FFT-band energy.
   double energy = 0;
 };
 
@@ -52,7 +44,6 @@ struct Phrase {
 
 struct TempoResult {
   double bpm = 0;
-  // Seconds per beat; zero means that no defensible tempo was found.
   double beat_interval = 0;
   double first_beat = 0;
   double confidence = 0;
@@ -78,7 +69,6 @@ struct AnalysisResult {
   std::vector<Phrase> phrases;
   std::string key;
   double key_confidence = 0;
-  // Sum-normalized C through B pitch-class energy in chromatic order.
   std::vector<double> chroma;
   double audible_start_time = 0;
   double pickup_time = 0;
@@ -89,7 +79,6 @@ struct AnalysisResult {
   double outro_start_time = 0;
   double content_end_time = 0;
   double mix_out_time = 0;
-  // RMS dBFS with a -0.691 offset, not gated/K-weighted integrated LUFS.
   double loudness_lufs = -70;
   double peak_dbfs = -70;
   double dynamic_range_db = 0;
@@ -97,27 +86,20 @@ struct AnalysisResult {
   std::vector<EnergyPoint> low_energy_curve;
   std::vector<EnergyPoint> mid_energy_curve;
   std::vector<EnergyPoint> high_energy_curve;
-  // A DSP heuristic (spectral band ratios + flatness, see AnalyzeKeyAndTimbre
-  // in audio_analysis.cpp), not a trained classifier's output. Good enough to
-  // gate vocal-clash avoidance in the transition planner; a future ML pass
-  // (open-unmix) can replace it without changing what reads it.
   std::vector<double> vocal_activity_mask;
   std::vector<MixCuePoint> mix_in_candidates;
   std::vector<MixCuePoint> mix_out_candidates;
   double vocal_probability = 0;
 };
 
-/** Extracts envelope, transition, tempo, key, spectral, and structure features. Invalid top-level
- * input returns the default result rather than throwing. */
+/** Extracts envelope, transition, tempo, key, spectral, and structure features. */
 AnalysisResult AnalyzeAudio(
   const std::vector<float>& samples,
   double sample_rate,
   double supplied_duration
 );
 
-/** Estimates tempo from at most the first 180 seconds, then *tracks* the beat grid through
- * `duration` with a phase-locked loop over the onset envelope rather than extrapolating a fixed
- * interval. `audible_start` is used only to align the first reported. */
+/** Estimates tempo from at most the first 180 seconds. */
 TempoResult AnalyzeTempo(
   const std::vector<float>& samples,
   double sample_rate,
@@ -125,4 +107,4 @@ TempoResult AnalyzeTempo(
   double audible_start
 );
 
-}  // namespace lilybloom::smart
+}

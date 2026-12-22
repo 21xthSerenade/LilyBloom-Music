@@ -14,9 +14,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 
-/** The primary way the ambient player reaches a locked phone: the accessibility service the Dynamic
- * Island already uses, watching for the keyguard while music plays and opening [AmbientActivity]
- * directly. */
+/** The primary way the ambient player reaches a locked phone. */
 class AmbientLockWatcher(private val context: Context) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -36,21 +34,13 @@ class AmbientLockWatcher(private val context: Context) {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_USER_PRESENT -> {
-                    // Unlocked: stand down and re-arm for the next lock.
                     firedForTrack = null
                     AmbientFullScreen.cancel(context)
                 }
                 Intent.ACTION_SCREEN_OFF -> {
-                    // A new wake may open ambient once more. No launch
-                    // now: the power button is the listener saying the
-                    // phone sleeps, and the full-screen intent covers
-                    // play pressed while the screen is off.
                     firedForTrack = null
                 }
                 Intent.ACTION_SCREEN_ON -> {
-                    // Waking to the keyguard. The keyguard state can
-                    // lag the broadcast by a beat, so check again
-                    // shortly after; de-duplication keeps it to one.
                     scheduleEvaluate(delayMs = 0L)
                     handler.removeCallbacks(wakeRecheckRunnable)
                     handler.postDelayed(wakeRecheckRunnable, WAKE_RECHECK_MS)
@@ -61,10 +51,6 @@ class AmbientLockWatcher(private val context: Context) {
 
     private val snapshotListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            // Play, pause and track changes are published here. The
-            // writer is the playback service's thread; evaluate on
-            // the main thread, coalesced, because lyric lines also
-            // republish the snapshot while a song plays.
             scheduleEvaluate(delayMs = COALESCE_MS)
         }
 
@@ -106,8 +92,7 @@ class AmbientLockWatcher(private val context: Context) {
         firedForTrack = null
     }
 
-    /** A window changed somewhere. The keyguard coming up, the shade opening over it, and ambient
-     * itself appearing all arrive this way; only the event type is read, never its content. */
+    /** A window changed somewhere. */
     fun onAccessibilitySignal(eventType: Int) {
         if (!started) return
         if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -133,8 +118,6 @@ class AmbientLockWatcher(private val context: Context) {
         }
         val snapshot = MediaWidgetSnapshot.load(context)
         if (!snapshot.hasTrack || !snapshot.isPlaying) {
-            // Pause re-arms: the next press of play on the locked
-            // phone may open ambient again.
             firedForTrack = null
             return
         }
@@ -151,19 +134,13 @@ class AmbientLockWatcher(private val context: Context) {
         if (firedForTrack == track) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastLaunchElapsedMs < LAUNCH_COOLDOWN_MS) return
-        // Mark before launching: a launch the system silently refuses
-        // must not retry on every window event. The next wake, track
-        // or press of play is the retry, and the full-screen intent
-        // fallback is still posted by the playback service.
         firedForTrack = track
         lastLaunchElapsedMs = now
         runCatching { context.startActivity(AmbientFullScreen.activityIntent(context)) }
     }
 
     companion object {
-        /** Whether the shared accessibility service is enabled, which is what makes this
-         * direct-launch path available at all. Read from the system's enabled-services setting,
-         * the same way the island reads it. */
+        /** Whether the shared accessibility service is enabled. */
         fun isServiceEnabled(context: Context): Boolean {
             val expected = ComponentName(
                 context.packageName,

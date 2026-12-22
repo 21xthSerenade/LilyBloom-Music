@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
 
-/** AppSettings.youtubePremiumAudio: the listener's word that their YouTube account has Premium. */
+/** AppSettings.youtubePremiumAudio: the listener's word that their YouTube account has. */
 const KEY = 'lilybloom:youtube-premium-audio';
 
 interface PremiumState {
@@ -17,7 +17,7 @@ export const useYoutubePremium = create<PremiumState>()((set) => ({
   },
 }));
 
-/** Whether a YouTube resolve should start signed in for Premium's Opus: the setting is on and there's a session to use. */
+/** Whether a YouTube resolve should start signed in for Premium's Opus. */
 export function premiumRouteActive(): boolean {
   return useYoutubePremium.getState().enabled && ytAuthSnapshot().signedIn;
 }

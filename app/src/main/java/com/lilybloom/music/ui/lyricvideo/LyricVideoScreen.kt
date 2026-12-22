@@ -67,9 +67,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** The lyric video studio as its own full-screen page, the way the poster editor is one: pushed the
- * moment it is asked for, with the lyrics and the sleeve loading behind a centred popup while the
- * page settles, so opening it from the Library. */
+/** The lyric video studio as its own full-screen page. */
 @Composable
 internal fun LyricVideoScreen(
     song: Song,
@@ -81,20 +79,12 @@ internal fun LyricVideoScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    // Back closes the studio, loading popup and all, the same step the
-    // top bar's back button takes; the preview's audio stops with it.
     BackHandler(onBack = onClose)
     var attempt by remember(song.videoId) { mutableIntStateOf(0) }
     var load by remember(song.videoId) { mutableStateOf<LyricVideoLoad?>(null) }
     var cover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
-    // The small sleeve rung the list or player already cached, asked for beside the full cover: it
-    // lands first and stands as the loading placeholder.
     var placeholderCover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
     var studioReady by remember(song.videoId) { mutableStateOf(false) }
-    // Which lyrics source the fetch is asking right now, named in the
-    // loading popup so opening from a playlist shows the sources being
-    // worked through in the listener's order, not a bare spinner that
-    // ends in "no lyrics" with no sign anything was tried.
     var fetchingSource by remember(song.videoId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(song.videoId, attempt) {
@@ -103,9 +93,6 @@ internal fun LyricVideoScreen(
         fetchingSource = null
         cover = null
         placeholderCover = null
-        // Artwork and lyrics together, at the same priority, the way the player asks for them: the
-        // sleeve used to wait for the lyrics race to finish before it was even requested, so the
-        // studio's first frame paid both waits end to end.
         coroutineScope {
             val coverJob = async {
                 song.thumbnailUrl?.let { loadLyricVideoCover(context, it) }
@@ -129,18 +116,12 @@ internal fun LyricVideoScreen(
         }
     }
 
-    // Opaque from the first frame: without its own ground the page
-    // underneath — list, profile photo and all — showed through the
-    // loading state until the sleeve landed.
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
         val loaded = load as? LyricVideoLoad.Loaded
-        // While the first frame is still being fetched, the sleeve sits blurred behind the popup,
-        // so the wait already looks like this song rather than a blank page: the small cached rung
-        // first, the full cover in its place when it lands.
         val placeholder = cover ?: placeholderCover
         if (placeholder != null && (load == null || !studioReady)) {
             val blurred = remember(placeholder) {
@@ -153,8 +134,6 @@ internal fun LyricVideoScreen(
                 filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
-            // A quiet scrim over the colours, so the popup and the
-            // top bar keep their contrast on a bright sleeve.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -193,9 +172,7 @@ internal fun LyricVideoScreen(
     }
 }
 
-/** The studio over the player, for the lyrics share flow: the same full-screen page, with its own
- * title row and close button where the route's top bar would be, and the same loading popup until
- * the first frame is ready. */
+/** The studio over the player, for the lyrics share flow: the same full-screen page. */
 @Composable
 internal fun LyricVideoSheet(
     hazeState: HazeState,
@@ -208,9 +185,6 @@ internal fun LyricVideoSheet(
     val context = LocalContext.current
     var studioReady by remember(request) { mutableStateOf(false) }
     BackHandler(onBack = onDismiss)
-    // The sleeve is asked for the moment the sheet opens, in parallel
-    // with the studio composing, so the studio's own load lands on
-    // the cache entry this started instead of beginning after it.
     LaunchedEffect(request.artworkUrl) {
         request.artworkUrl?.let { loadLyricVideoCover(context, it) }
     }
@@ -258,8 +232,6 @@ internal fun LyricVideoSheet(
             LyricVideoStudio(
                 request = request,
                 initialSelected = initialSelected,
-                // The track is still sounding under the player sheet, so
-                // the segment waits for its play button here.
                 autoPlayAudio = false,
                 onFirstFrameReady = { studioReady = true },
                 modifier = Modifier.weight(1f),
@@ -271,9 +243,7 @@ internal fun LyricVideoSheet(
     }
 }
 
-/** The wait, in the updater's own shape: a centred frosted card over a flat scrim, a spinner and a
- * formal "Please wait…" while the lyrics and artwork load, dismissing itself the moment the
- * studio's first frame is ready. */
+/** The wait, in the updater's own shape: a centred frosted card over a flat scrim. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun LyricVideoLoadingPopup(
@@ -290,8 +260,6 @@ private fun LyricVideoLoadingPopup(
         modifier = Modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            // The card is the whole of this state; taps behind it do
-            // nothing rather than falling through to the page under it.
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -341,9 +309,6 @@ private fun LyricVideoLoadingPopup(
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                     )
-                    // The source being asked, in its own name: the fetch
-                    // working through the listener's order is the proof
-                    // the wait is doing something.
                     if (source != null) {
                         Text(
                             text = source,
@@ -396,9 +361,7 @@ private fun LyricVideoLoadingPopup(
     }
 }
 
-/** [cover] softened for the loading ground: halved down to a small intermediate — each step keeps
- * the detail the next spreads, where one jump to a thumbnail threw it into blocks — then the
- * painter's box blur over it. */
+/** [cover] softened for the loading ground: halved down to a small intermediate. */
 private fun smoothPlaceholder(cover: Bitmap): Bitmap {
     var current = cover
     while (current.width > PLACEHOLDER_PX * 2 || current.height > PLACEHOLDER_PX * 2) {

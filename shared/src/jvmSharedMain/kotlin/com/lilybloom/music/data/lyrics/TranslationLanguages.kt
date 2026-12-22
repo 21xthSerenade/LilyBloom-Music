@@ -5,9 +5,7 @@ import java.util.Locale
 /** One language the translate button can translate lyrics *into*. */
 data class TranslationLanguage(val code: String, val fallbackName: String)
 
-/** The languages Google Translate offers, in the order its own picker lists them: alphabetical by
- * English name, which is not the order they end up in once localised, but is the order anyone who
- * has used Translate expects. */
+/** The languages Google Translate offers, in the order its own picker lists them. */
 val TRANSLATION_LANGUAGES = listOf(
     TranslationLanguage("af", "Afrikaans"),
     TranslationLanguage("sq", "Albanian"),
@@ -145,21 +143,14 @@ val TRANSLATION_LANGUAGES = listOf(
 
 private val byCode = TRANSLATION_LANGUAGES.associateBy { it.code.lowercase(Locale.ROOT) }
 
-/** What to call [code] on screen, written in [inLocale]. Asks the platform first so the name
- * arrives in the reader's own language — "Japanese" to an English reader, "japonés" to a Spanish
- * one. */
+/** What to call [code] on screen, written in [inLocale]. */
 fun translationLanguageName(code: String, inLocale: Locale): String {
     val entry = byCode[code.lowercase(Locale.ROOT)]
-    // A subtag is the whole point of the codes that carry one, and the platform
-    // renders it as territory: zh-CN comes back "Chinese (China)", which names
-    // the country rather than the script and leaves zh-TW looking like the same
-    // language somewhere else. For those the curated name is the accurate one.
     val platform = if ('-' in code) {
         ""
     } else {
         Locale.forLanguageTag(code).getDisplayName(inLocale)
     }
-    // getDisplayName echoes the tag back when it knows nothing about it.
     val known = platform.isNotBlank() && !platform.equals(code, ignoreCase = true)
     val name = if (known) platform else entry?.fallbackName ?: code
     return name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(inLocale) else it.toString() }

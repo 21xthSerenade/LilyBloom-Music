@@ -79,7 +79,7 @@ import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.ui.theme.AccentRed
 import kotlinx.coroutines.launch
 
-/** The Replay as a run of full-screen cards you tap through. Why a story rather than a scroll */
+/** The Replay as a run of full-screen cards you tap through. */
 @Composable
 fun ReplayStories(
     summary: ReplaySummary,
@@ -90,8 +90,6 @@ fun ReplayStories(
     /** Holds the clock while something is up in front of the story. */
     paused: Boolean = false,
 ) {
-    // A category with nothing in it has no card: an empty page in the middle of
-    // a story reads as the app having lost something.
     val pages = remember(summary) {
         ReplayStoryPage.ordered.filter { page ->
             when (page) {
@@ -110,8 +108,7 @@ fun ReplayStories(
     val progress = remember { Animatable(0f) }
     val current by remember { derivedStateOf { pagerState.settledPage } }
 
-    /** Where a tap sends the story. Two things here are the fix for two separate bugs, and both
-     * come from a tap and the auto-advance being able to move the pager at the same time. */
+    /** Where a tap sends the story. */
     fun goTo(target: Int, animate: Boolean) {
         val next = target.coerceIn(0, pages.lastIndex)
         scope.launch {
@@ -122,7 +119,6 @@ fun ReplayStories(
 
     fun step(forward: Boolean) {
         val currentPage = pagerState.settledPage
-        // On the last slide, forward tap closes the replay instead of staying put.
         if (forward && currentPage == pages.lastIndex) {
             scope.launch { onClose() }
             return
@@ -133,31 +129,21 @@ fun ReplayStories(
     LaunchedEffect(current) { progress.snapTo(0f) }
     LaunchedEffect(current, held, paused) {
         if (held || paused) return@LaunchedEffect
-        // On the final slide: animate progress to 1f then close the replay.
         if (current == pages.lastIndex) {
             progress.animateTo(1f, tween(PAGE_MILLIS.toInt(), easing = LinearEasing))
             scope.launch { onClose() }
             return@LaunchedEffect
         }
-        // Resumed from where the hold left it rather than restarted, so letting
-        // go doesn't hand back a card that was nearly finished.
         val remaining = ((1f - progress.value) * PAGE_MILLIS).toInt().coerceAtLeast(0)
         progress.animateTo(1f, tween(remaining, easing = LinearEasing))
-        // Handed to [goTo] rather than scrolled from here, and that is the whole fix for a card
-        // that stopped three-quarters of the way across on its own but slid cleanly when tapped.
         goTo(current + 1, animate = true)
     }
 
 
     val page = pages.getOrElse(current) { ReplayStoryPage.INTRO }
     val artwork = summary.storyArtwork(page)
-    // Rotated per card, so the backdrop is visibly a different colour on every
-    // one — see [storyHue].
     val palette = rememberArtworkColors(artwork).rotated(storyHue(page))
 
-    // The system bars are kept outside the frame rather than padded for inside it: the card is a
-    // fixed canvas and its own margins are part of the design, so an inset applied within would
-    // move the headline on one phone and not another.
     Box(
         Modifier
             .fillMaxSize()
@@ -185,9 +171,7 @@ fun ReplayStories(
     }
 }
 
-/** Holds a story to 9:16 whatever shape the screen is. A story is a fixed canvas, not a responsive
- * layout: the type sizes, the collage offsets and the room the headline is allowed are all set
- * against one set of proportions. */
+/** Holds a story to 9:16 whatever shape the screen is. */
 @Composable
 internal fun StoryFrame(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -229,23 +213,12 @@ private fun Stage(
                         tryAwaitRelease()
                         onHold(false)
                     },
-                    // Supplied, and deliberately empty. Without an `onLongPress`,
-                    // `detectTapGestures` has no notion of a long press at all and reports every
-                    // press-and-release as a tap — so holding to pause the story turned the page
                     onLongPress = {},
-                    // Every tap is a step; where it lands is worked out in
-                    // [ReplayStories.step], which owns the pager.
                     onTap = { offset -> onStep(offset.x >= size.width * BACK_ZONE) },
                 )
             },
     ) {
-        // The soft colour behind everything, drawn from whatever the card is
-        // about and rotated per card — so no two backdrops in the run are the
-        // same colour. Keyed on the page as well as the artwork, or a card
-        // sharing a cover with the one before it would not crossfade at all.
         MeshGradientBackground(palette = palette, trackKey = page.name, animated = false)
-        // Enough ink for white type, weighted to the top where the headline sits and to the foot
-        // where the controls do.
         Box(
             Modifier
                 .fillMaxSize()
@@ -272,8 +245,7 @@ private fun Stage(
     }
 }
 
-/** The furniture that doesn't move between cards: the cross, the run of progress segments, and the
- * two words saying what this is. */
+/** The furniture that doesn't move between cards: the cross, the run of progress segments. */
 @Composable
 private fun StoryChrome(
     label: String,
@@ -311,9 +283,6 @@ private fun StoryChrome(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                // "Replay'26" for a year, which is the shape everyone knows this
-                // by. A month or "All time" has no two-digit form and is spelt
-                // out rather than truncated into nonsense.
                 text = if (label.length == 4 && label.all { it.isDigit() }) {
                     "Replay ${label.takeLast(2)}"
                 } else {
@@ -324,7 +293,6 @@ private fun StoryChrome(
                 color = Color.White,
                 modifier = Modifier.weight(1f),
             )
-            // The mark and the word together, the way the card carries it.
             Icon(
                 painter = painterResource(R.drawable.ic_lily_white),
                 contentDescription = null,
@@ -359,8 +327,6 @@ internal fun Segment(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-// ── One card ────────────────────────────────────────────────────────────────
-
 @Composable
 private fun StoryPage(
     page: ReplayStoryPage,
@@ -391,9 +357,6 @@ private fun StoryPage(
                 }
             }
         }
-        // The share button is on every card, not only the last one: the card somebody wants to
-        // send is whichever one surprised them, and making them sit through the rest to reach a
-        // button is how a share doesn't happen.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(
                 Modifier
@@ -414,9 +377,7 @@ private fun StoryPage(
     }
 }
 
-/** The sentence at the top of every card. Two weights in one line rather than a heading and a
- * subheading, which is what lets the number be the loud part of an ordinary sentence instead of a
- * figure with a caption under it. */
+/** The sentence at the top of every card. */
 @Composable
 private fun Headline(parts: List<HeadlineRun>) {
     Text(
@@ -436,8 +397,6 @@ private fun Headline(parts: List<HeadlineRun>) {
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-// ── The cards ───────────────────────────────────────────────────────────────
 
 @Composable
 private fun ColumnScope.Intro(summary: ReplaySummary, headline: List<HeadlineRun>) {
@@ -460,10 +419,6 @@ private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineR
     ArtworkCollage(summary)
     Spacer(Modifier.weight(1f))
     Text(
-        // "That's 0 hours" is what an unconditional hours line says for the
-        // first afternoon of listening, and it reads as the page failing to
-        // count rather than as a small number. Under an hour, the plays are the
-        // only figure worth restating.
         text = buildString {
             if (summary.hours >= 1) {
                 append(context.getString(R.string.replay_hours_across, grouped(summary.hours)))
@@ -471,7 +426,6 @@ private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineR
                 append(context.getString(R.string.replay_across))
                 append(" ")
             }
-            // Add a comma+space separator between the hours and the track count
             if (summary.hours >= 1) {
                 append(", ")
             }
@@ -494,8 +448,7 @@ private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineR
     )
 }
 
-/** A number one with its runners-up. The same card for songs, artists and albums, because the shape
- * of the fact is identical in all three and only the noun changes. */
+/** A number one with its runners-up. */
 @Composable
 private fun ColumnScope.Leaderboard(
     headline: List<HeadlineRun>,
@@ -693,8 +646,6 @@ private fun RecapLine(label: String, value: String) {
     }
 }
 
-// ── Pieces ──────────────────────────────────────────────────────────────────
-
 @Composable
 internal fun Cover(
     url: String?,
@@ -721,8 +672,7 @@ internal fun Cover(
     }
 }
 
-/** The scatter of covers and faces the opening cards are built around. Deliberately hand-placed
- * rather than laid out. */
+/** The scatter of covers and faces the opening cards are built around. */
 @Composable
 private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier) {
     val covers = remember(summary) {
@@ -738,10 +688,6 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
     BoxWithConstraints(modifier.fillMaxWidth().height(300.dp)) {
         val w = maxWidth
         val h = maxHeight
-        // Top-left corner as a fraction of the box, then the size and the tilt.
-        // Every anchor is chosen so `fraction * width + size` lands inside the
-        // box on the narrowest frame this is drawn in — a piece cropped by the
-        // edge reads as a layout that overflowed, not as a pile.
         val squares = listOf(
             Triple(0.26f to 0.34f, 168.dp, -3f),
             Triple(0.05f to 0.10f, 88.dp, -9f),
@@ -794,18 +740,13 @@ internal fun MeshPalette.rotated(degrees: Float): MeshPalette {
     )
 }
 
-/** How much room [StoryChrome] takes above a card's content — the cross, the segments and the two
- * words, measured rather than guessed at because the chrome is drawn over the pager and cannot
- * push anything down. */
+/** How much room [StoryChrome] takes above a card's content. */
 internal val CHROME_HEIGHT = 96.dp
 
 /** How far down a chart a card goes. */
 private const val STORY_ROWS = 5
 
-/**
- * The shape of a story card, everywhere. See [StoryFrame] for why it is fixed
- * rather than following the screen.
- */
+/** The shape of a story card, everywhere. */
 private const val STORY_ASPECT = 9f / 16f
 
 /** How long a card holds before moving on, unless a finger is on the screen. */

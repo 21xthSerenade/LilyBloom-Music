@@ -5,9 +5,7 @@ import android.content.res.Configuration
 import android.os.LocaleList
 import java.util.Locale
 
-/** The chosen app language, persisted synchronously by the app itself.
- * AppCompatDelegate.setApplicationLocales is asynchronous on some Android versions, and the
- * language change restarts the whole process immediately after calling it. */
+/** The chosen app language, persisted synchronously by the app itself. */
 object AppLocale {
     private const val PREFS = "app_locale"
     private const val KEY_TAG = "tag"
@@ -16,7 +14,6 @@ object AppLocale {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TAG, null)
 
     fun store(context: Context, tag: String) {
-        // commit(), not apply(): the process exits right after this.
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_TAG, tag).commit()
     }

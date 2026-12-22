@@ -6,8 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** Apple Music TTML again, from a third host — and the only one here that will answer to a
- * recording rather than to a name. */
+/** Apple Music TTML again, from a third host. */
 object BiniLyrics {
 
     private const val BASE = "https://lyrics-api.binimum.org/"
@@ -15,9 +14,7 @@ object BiniLyrics {
     /** Lyrics, and the ISRC of the recording they were matched to. */
     data class Match(val isrc: String?, val lines: List<LyricLine>)
 
-    /** Which recording this is, without fetching its words. The search is small — a couple of
-     * hundred bytes — and it is the only request any source here makes whose answer is useful to
-     * the *other* sources. */
+    /** Which recording this is, without fetching its words. */
     internal suspend fun identify(
         title: String,
         artist: String,
@@ -28,8 +25,6 @@ object BiniLyrics {
         val url = BASE.toHttpUrl().newBuilder()
             .apply {
                 if (!isrc.isNullOrBlank()) {
-                    // Nothing else is worth sending: the recording is named, and
-                    // a title alongside it could only ever disagree with it.
                     addQueryParameter("isrc", isrc)
                 } else {
                     addQueryParameter("track", title)
@@ -41,8 +36,6 @@ object BiniLyrics {
             }
             .build()
 
-        // A miss is a 404 here rather than an empty result set, which
-        // [lyricsGet] already turns into a null.
         val body = lyricsGet(url.toString()) ?: return@withContext null
         val response = runCatching { lyricsJson.decodeFromString<Response>(body) }.getOrNull()
             ?: return@withContext null
@@ -50,10 +43,7 @@ object BiniLyrics {
         if (!isrc.isNullOrBlank()) results.firstOrNull() else best(results, title, artist, durationMs)
     }
 
-    /**
-     * The search by name can put a different recording first. So a hit is taken only if it
-     * passes the checks in [LrcRed.best].
-     */
+    /** The search by name can put a different recording first. */
     fun best(results: List<Hit>, title: String, artist: String, durationMs: Long): Hit? {
         val asLrcRed = results.map {
             LrcRed.Hit(isrc = it.isrc, title = it.trackName, artist = it.artistName, duration = it.duration?.toDouble())
@@ -62,8 +52,7 @@ object BiniLyrics {
         return results.firstOrNull { it.isrc == match.isrc }
     }
 
-    /** The document a search already found, fetched and parsed. These are [LrcRed]'s own files now,
-     * so [LyricsRepository] passes a [get] that shares the one download between the two. */
+    /** The document a search already found, fetched and parsed. */
     suspend fun lyricsFor(
         hit: Hit,
         get: suspend (String) -> String? = { lyricsGet(it) },
@@ -86,7 +75,7 @@ object BiniLyrics {
     @Serializable
     data class Response(
         val total: Int? = null,
-        /** How it matched — `HIT-EXACT` and friends. Logged, not acted on. */
+        /** How it matched — `HIT-EXACT` and friends. */
         val source: String? = null,
         val results: List<Hit>? = null,
     )

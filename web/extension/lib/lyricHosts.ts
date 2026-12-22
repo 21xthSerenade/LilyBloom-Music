@@ -1,22 +1,21 @@
-/** Lyric providers the page can't reach itself (prompt §10.1): hosts that send no CORS headers
- * (KuGou, Genius, Apple's catalogue search). */
+/** Lyric providers the page can't reach itself (prompt §10.1). */
 export const LYRIC_ORIGINS = [
-  'https://lrc.red',
-  'https://lyrics-api.binimum.org',
-  'https://lyrics-api.boidu.dev',
-  'https://unison.boidu.dev',
-  'https://lyricsplus.prjktla.my.id',
-  'https://lyricsplus.atomix.one',
-  'https://lyricsplus.binimum.org',
-  'https://lyricsplus.prjktla.workers.dev',
-  'https://lyricsplus-seven.vercel.app',
-  'https://lyrics-plus-backend.vercel.app',
-  'https://lrclib.net',
-  'https://mobileservice.kugou.com',
-  'https://lyrics.kugou.com',
-  'https://genius.com',
-  'https://music.apple.com',
-  'https://amp-api.music.apple.com',
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
 ] as const;
 
 export const patternOf = (origin: string) => `${origin}/*`;

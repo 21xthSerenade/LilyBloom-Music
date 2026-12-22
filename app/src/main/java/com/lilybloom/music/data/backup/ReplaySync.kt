@@ -19,23 +19,16 @@ import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** Who this install is, as far as sync is concerned. [deviceId] names the *partition* this phone
- * writes — the only listening it ever uploads — and is null until the listener has chosen to back
- * up as a new device or restore as an existing one. */
+/** Who this install is, as far as sync is concerned. */
 data class DeviceIdentity(
     val installId: String,
     val deviceId: String? = null,
     val deviceName: String = "",
-    /** The manifest's Drive timestamp when this install adopted [deviceId], or null for one it
-     * created. A manifest owned by another install and stamped differently means another phone has
-     * written it since. */
+    /** The manifest's Drive timestamp when this install adopted [deviceId]. */
     val adoptedManifestAt: String? = null,
 )
 
-/**
- * One device's record in Drive, written *after* its months: a peer reads only
- * the months listed here, so a sync cut off halfway is never half-read.
- */
+/** One device's record in Drive, written *after* its months. */
 @Serializable
 data class DeviceManifest(
     val schema: Int = SCHEMA,
@@ -64,18 +57,12 @@ data class RemoteDevice(
     val manifest: DeviceManifest,
 )
 
-/**
- * What a sync has to do, worked out from what is here and what is in Drive
- * with no I/O of its own, so it can be tested on its own. See [ReplaySync].
- */
+/** What a sync has to do, worked out from what is here and what is in Drive with no I/O of. */
 internal object SyncPlanner {
 
     data class Push(val upload: List<String>, val delete: List<String>)
 
-    /**
-     * This device's months to upload — changed since last uploaded, or
-     * missing from Drive — and to delete, pruned here but still in Drive.
-     */
+    /** This device's months to upload — changed since last uploaded, or missing from Drive. */
     fun push(local: Map<String, String>, synced: Map<String, String>, remote: Set<String>): Push = Push(
         upload = local.filter { (month, hash) -> synced[month] != hash || month !in remote }.keys.sorted(),
         delete = (remote - local.keys).sorted(),
@@ -83,8 +70,7 @@ internal object SyncPlanner {
 
     data class Pull(val download: List<String>, val drop: List<String>)
 
-    /** One other device's months to fetch — listed in its manifest, present in Drive, and changed
-     * since the copy held — and to drop, held here but no longer listed. */
+    /** One other device's months to fetch — listed in its manifest, present in Drive. */
     fun pull(listed: Set<String>, remoteMd5: Map<String, String?>, held: Map<String, String>): Pull {
         val available = listed.filter { it in remoteMd5 }.toSet()
         return Pull(
@@ -132,8 +118,6 @@ object ReplaySync {
         val forkedTo: String? = null,
     )
 
-    // ---- Listing ------------------------------------------------------------
-
     /** What Drive holds, sorted into devices. */
     private class Listing(files: List<DriveApi.DriveFile>) {
         val manifests: Map<String, DriveApi.DriveFile> = files
@@ -172,12 +156,7 @@ object ReplaySync {
             )
         }.sortedByDescending { it.updatedAt }
 
-    // ---- Sync ---------------------------------------------------------------
-
-    /**
-     * One sync. With [push], this device's changed months and its manifest go
-     * up first; then every other device's changed months come down.
-     */
+    /** One sync. */
     suspend fun sync(
         context: Context,
         token: String,
@@ -191,10 +170,6 @@ object ReplaySync {
         var listing = Listing(DriveApi.listAll(token))
         var forkedTo: String? = null
 
-        // Another phone has restored as this device since this one last
-        // synced. Whatever was played here since that last sync is this
-        // phone's alone, so it carries on as a device of its own with exactly
-        // that — not the whole history, which is now the other phone's.
         val ownManifestFile = listing.manifests[deviceId]
         val ownManifest = ownManifestFile?.let { runCatching { readManifest(token, it) }.getOrNull() }
         if (SyncPlanner.supersededBy(me, ownManifest, ownManifestFile?.modifiedAt)) {
@@ -238,7 +213,6 @@ object ReplaySync {
                 remoteOwn[month]?.let { DriveApi.delete(token, it.id) }
                 File(syncedDir(context), "$month.json").delete()
             }
-            // Last, so a peer never reads a month list ahead of its months.
             onStep(Step.Uploading(plan.upload.size, plan.upload.size))
             val manifest = DeviceManifest(
                 deviceId = myId,
@@ -256,7 +230,6 @@ object ReplaySync {
                 properties = mapOf(KIND to KIND_DEVICE, DEVICE_ID to myId),
                 existingId = listing.manifests[myId]?.id,
             )
-            // This install now owns the manifest outright.
             me = me.copy(adoptedManifestAt = written.modifiedAt)
             listing = Listing(DriveApi.listAll(token))
         }
@@ -278,7 +251,6 @@ object ReplaySync {
         var downloaded = 0
         var changed = false
         val held = PeerListening.peers().associateBy { it.deviceId }
-        // Gone from Drive, or now this phone's own partition.
         held.keys.filter { id -> id == myId || devices.none { it.deviceId == id } }.forEach {
             PeerListening.removeDevice(it)
             changed = true
@@ -295,8 +267,6 @@ object ReplaySync {
                 onStep(Step.Downloading(device.name, index, plan.download.size))
                 val file = files.getValue(month)
                 val bytes = gunzip(DriveApi.download(token, file.id, file.sizeBytes))
-                // Parsed before it is kept: a month this build can't read is
-                // left out rather than breaking the Replay it would be added to.
                 if (runCatching { BucketMath.decode(bytes) }.isSuccess) {
                     PeerListening.putMonth(device.deviceId, device.name, device.updatedAt, month, bytes, file.md5.orEmpty())
                     downloaded++
@@ -312,10 +282,7 @@ object ReplaySync {
         return downloaded
     }
 
-    // ---- Restore as ---------------------------------------------------------
-
-    /** Makes this phone [device]: its months and settings replace this phone's, and this install
-     * becomes the one that writes them. */
+    /** Makes this phone [device]: its months and settings replace this phone's. */
     suspend fun restoreAs(
         context: Context,
         token: String,
@@ -342,7 +309,6 @@ object ReplaySync {
             val a = remote[month]
             val b = local[month]
             when {
-                // Counter by counter, the larger of the two rather than their sum.
                 a != null && b != null -> BucketMath.plus(a, BucketMath.minus(b, a))
                 else -> a ?: b!!
             }
@@ -351,8 +317,6 @@ object ReplaySync {
         AppSettings.importPrefs(manifest.settings.mapValues { it.value.decoded() })
         SearchHistory.reload()
 
-        // What is in Drive for this partition is exactly what came down, so
-        // the next sync uploads only what this phone adds to it.
         clearSynced(context)
         remote.forEach { (month, bucket) -> writeSynced(context, month, BucketMath.canonicalBytes(bucket)) }
         PeerListening.removeDevice(device.deviceId)
@@ -388,8 +352,6 @@ object ReplaySync {
     /** Whether this phone has uploaded any listening as its current device. */
     fun hasSynced(context: Context): Boolean = syncedDir(context).listFiles()?.isNotEmpty() == true
 
-    // ---- Last-uploaded copies ----------------------------------------------
-
     private fun syncedDir(context: Context) = File(context.filesDir, SYNCED_DIR)
 
     private fun synced(context: Context, month: String): StoredBucket? =
@@ -409,8 +371,6 @@ object ReplaySync {
             temporary.renameTo(file)
         }
     }
-
-    // ---- Bytes --------------------------------------------------------------
 
     private fun gzip(bytes: ByteArray): ByteArray =
         ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()

@@ -10,21 +10,15 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 
-/** The app's own record of how each track came to be playing, as text you can paste somewhere. */
-/**
- * Copy Log is shared, pasted into issue reports and sent to maintainers.
- * Signed media URLs and auth headers must not travel with it.
- */
+/** The app's own record of how each track came to be playing. */
+/** Copy Log is shared, pasted into issue reports and sent to maintainers. */
 internal fun redactSensitive(message: String): String {
     var out = message
     for (pattern in REDACTIONS) out = pattern.replace(out, "$1<redacted>")
     return out
 }
 
-/**
- * Compiled once: every TrackLog line runs through these, playback included.
- * `lsig` is googlevideo's second signature; header values run to end of line.
- */
+/** Compiled once: every TrackLog line runs through these. */
 private val REDACTIONS = listOf(
     Regex(
         """(?i)([?&](?:access_token|token|sig|lsig|signature|api_?key|key|auth|proof|cookie|pot|session|secret|code|password)=)[^&\s]+""",
@@ -36,14 +30,11 @@ private val REDACTIONS = listOf(
 )
 
 object TrackLog {
-    /**
-     * Where each line is echoed as it is logged — logcat on the phone's debug
-     * builds, the desktop's own log. The held lines are recorded regardless.
-     */
+    /** Where each line is echoed as it is logged. */
     @Volatile
     var echo: ((level: Char, tag: String, message: String, error: Throwable?) -> Unit)? = null
 
-    /** The exported header's line on which sources may stand in for YouTube, where there is one. */
+    /** The exported header's line on which sources may stand in for YouTube. */
     @Volatile
     var sourcesLine: () -> String? = { null }
 
@@ -51,12 +42,6 @@ object TrackLog {
     @Volatile
     var headerLines: () -> List<String> = { emptyList() }
 
-
-    // ── Writing ─────────────────────────────────────────────────────────────
-
-    // logcat is only worth writing to in a debug build — nothing in prod ever
-    // reads it (see the class doc), so a release build skips straight to
-    // record(), which is what Copy Log actually depends on.
 
     fun d(tag: String, message: String, about: String? = working.get()) {
         val safe = redactSensitive(message)
@@ -94,19 +79,14 @@ object TrackLog {
         record('E', withTrace(message, error), about)
     }
 
-    /** The line recorded for a message with an error: redacted as a whole, trace included —
-     * exception messages are where full signed URLs land (a data source's HTTP error carries the
-     * request URL). */
+    /** The line recorded for a message with an error: redacted as a whole, trace included. */
     internal fun withTrace(message: String, error: Throwable): String =
         redactSensitive("$message\n${error.stackTraceToString()}")
-
-    // ── Whose line is it ────────────────────────────────────────────────────
 
     /** The track whose work this thread is doing, if it is doing any. */
     private val working = ThreadLocal<String?>()
 
-    /** A coroutine context that files everything logged inside it against [id].
-     * scope.async(Dispatchers.IO + TrackLog.about(videoId)) { … } */
+    /** A coroutine context that files everything logged inside it against [id].. */
     fun about(id: String?): CoroutineContext = working.asContextElement(id)
 
     private class Line(val at: Long, val level: Char, val text: String, val track: String?)
@@ -134,8 +114,6 @@ object TrackLog {
         }
     }
 
-    // ── Reading ─────────────────────────────────────────────────────────────
-
     /** Wall-clock times at which each track became the current one. */
     private val startedAt = ConcurrentHashMap<String, Long>()
 
@@ -144,8 +122,7 @@ object TrackLog {
         startedAt[videoId] = System.currentTimeMillis()
     }
 
-    /** The log for [song]: the lines about that track, plus the ones about nothing in particular,
-     * from where its own story starts. */
+    /** The log for [song]: the lines about that track. */
     suspend fun forTrack(song: Song, stats: NerdStats.Snapshot?): String = withContext(Dispatchers.Default) {
         val held = synchronized(lines) { lines.toList() }
         val from = listOfNotNull(
@@ -159,10 +136,7 @@ object TrackLog {
             "\n"
     }
 
-    // ── The part that isn't the log ─────────────────────────────────────────
-
-    /** What the lines alone can't say: which build produced them, on what, and what the player
-     * believed it was playing when the log was taken. */
+    /** What the lines alone can't say: which build produced them, on what. */
     private fun header(
         song: Song,
         stats: NerdStats.Snapshot?,
@@ -203,8 +177,7 @@ object TrackLog {
 
     private val CLOCK = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
-    /** How far back of a track's selection to reach when nothing was ever filed against it — see
-     * [startedAt]. */
+    /** How far back of a track's selection to reach when nothing was ever filed against it. */
     private const val LEAD_IN_MS = 20_000L
 
     /** Roughly the last few tracks' worth, and small enough to hold without thinking about it. */

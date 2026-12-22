@@ -18,9 +18,7 @@ from xml.sax.saxutils import escape
 COLUMNS = 12
 SIZE = 64
 GAP = 4
-# Fetched at 2x so the circles stay sharp on high-density screens.
 AVATAR_PX = SIZE * 2
-# Accounts that show up in the commit history but aren't people.
 EXCLUDE = {"claude"}
 
 

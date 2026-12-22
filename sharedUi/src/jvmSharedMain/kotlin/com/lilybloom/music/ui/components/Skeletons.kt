@@ -35,10 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Grey stand-ins for content still on the wire, laid out to the same metrics as
- * the real rows and cards so nothing jumps when the data lands.
- */
+/** Grey stand-ins for content still on the wire. */
 
 /** How long one highlight sweep takes to cross a placeholder. */
 private const val SHIMMER_PERIOD_MS = 1400
@@ -46,13 +43,10 @@ private const val SHIMMER_PERIOD_MS = 1400
 private val BlockShape = RoundedCornerShape(6.dp)
 private val LineShape = RoundedCornerShape(4.dp)
 
-// Ragged widths, so a run of rows reads as text rather than as a barcode.
 private val TitleWidths = listOf(0.68f, 0.46f, 0.58f, 0.74f, 0.52f)
 private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 
-/** One placeholder block, with a highlight sweeping across it. The sweep is read inside the draw
- * block rather than the composable body: a screenful of these would otherwise recompose on every
- * animation frame. */
+/** One placeholder block, with a highlight sweeping across it. */
 @Composable
 fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
     val base = MaterialTheme.colorScheme.surfaceVariant
@@ -69,9 +63,6 @@ fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
         modifier
             .clip(shape)
             .drawWithCache {
-                // The band travels from fully off one edge to fully off the
-                // other, which leaves a beat of flat grey between passes rather
-                // than a highlight permanently parked somewhere on the block.
                 val band = size.width * 0.5f
                 val startX = -band + sweep.value * (size.width + band * 2)
                 val brush = Brush.horizontalGradient(
@@ -93,10 +84,7 @@ private fun SkeletonLine(fraction: Float, height: Dp, modifier: Modifier = Modif
     )
 }
 
-/**
- * Stands in for a section heading. Only the title line is drawn — most shelves
- * come back without a subtitle, and guessing wrong shifts everything under it.
- */
+/** Stands in for a section heading. */
 @Composable
 fun SectionHeaderSkeleton(index: Int = 0) {
     Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp)) {
@@ -104,10 +92,7 @@ fun SectionHeaderSkeleton(index: Int = 0) {
     }
 }
 
-/**
- * Stands in for one `SongRow`, down to the 52dp of artwork and the 20dp gutter.
- * [circular] matches the browse rows, where artists are drawn as circles.
- */
+/** Stands in for one `SongRow`, down to the 52dp of artwork and the 20dp gutter. */
 @Composable
 fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifier = Modifier) {
     Row(
@@ -178,9 +163,7 @@ private fun RecentsHeaderSkeleton() {
     }
 }
 
-/** The compact carousel of square cards. Built on a [LazyRow] with scrolling off rather than a
- * plain [Row], so a card running past the right edge is measured and clipped exactly as the real
- * shelf's is — which is the whole point of a skeleton. */
+/** The compact carousel of square cards. */
 @Composable
 fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp) {
     Column(Modifier.padding(bottom = 26.dp)) {
@@ -218,9 +201,7 @@ fun LazyListScope.feedMoreSkeleton() {
     item(key = "skeleton:more") { ShelfSkeleton() }
 }
 
-/** The Library page's row of Replay cards while the listening history is still being read — two
- * cards at the real ones' 300dp width, credit-card ratio and corner, so the row lands in place
- * rather than pushing the shelves down. */
+/** The Library page's row of Replay cards while the listening history is still being read. */
 @Composable
 fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
     LazyRow(
@@ -251,8 +232,6 @@ private fun DetailActionsSkeleton(isArtist: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Matches the real pair's inset, height and corner, so the header
-            // above them doesn't shift when the track list lands.
             .padding(horizontal = PAGE_GUTTER + 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
     ) {
@@ -264,10 +243,7 @@ private fun DetailActionsSkeleton(isArtist: Boolean) {
     }
 }
 
-/**
- * An album, playlist or artist page below its header — the header itself is
- * drawn from what the row that was tapped already knew, so it never waits.
- */
+/** An album, playlist or artist page below its header. */
 fun LazyListScope.detailSkeleton(isArtist: Boolean) {
     if (isArtist) {
         item(key = "skeleton:detail:actions") {
@@ -279,8 +255,6 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
         item(key = "skeleton:detail:top") {
             Column(Modifier.graphicsLayer { alpha = 0.4f }) {
                 SectionHeaderSkeleton()
-                // Top songs page four at a time — see [trackColumnWidth] for how
-                // wide a page lands.
                 BoxWithConstraints {
                     val columnWidth = trackColumnWidth(maxWidth)
                     LazyRow(

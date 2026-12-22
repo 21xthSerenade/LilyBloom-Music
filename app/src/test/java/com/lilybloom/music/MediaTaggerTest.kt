@@ -12,9 +12,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** All three taggers touch raw bytes of a file a user will actually try to play, so these check the
- * two things that matter most: a container the taggers don't recognise comes back byte-for-byte
- * unchanged. */
+/** All three taggers touch raw bytes of a file a user will actually try to play. */
 class MediaTaggerTest {
 
     private fun box(type: String, payload: ByteArray): ByteArray {
@@ -48,13 +46,13 @@ class MediaTaggerTest {
         return -1
     }
 
-    /** `ftyp` + `moov(trak/mdia/minf/stbl/stco)` + `mdat`, with `stco`'s one entry pointing at `mdat`'s payload. */
+    /** `ftyp` + `moov(trak/mdia/minf/stbl/stco)` + `mdat`. */
     private fun buildFakeMp4(mdatPayload: ByteArray): Triple<ByteArray, Int, Int> {
         val ftyp = box("ftyp", ByteArray(8))
 
         fun moovWithStcoOffset(offset: Int): ByteArray {
             val stcoPayload = ByteArray(12)
-            stcoPayload[7] = 1 // entry_count = 1
+            stcoPayload[7] = 1
             u32(offset).copyInto(stcoPayload, 8)
             val stco = box("stco", stcoPayload)
             val stbl = box("stbl", stco)
@@ -64,9 +62,6 @@ class MediaTaggerTest {
             return box("moov", trak)
         }
 
-        // moov's length doesn't depend on the offset value itself (both are
-        // fixed 4-byte fields), so a placeholder pass is enough to learn where
-        // mdat's payload will actually start.
         val moovPlaceholder = moovWithStcoOffset(0)
         val mdatPayloadOffset = ftyp.size + moovPlaceholder.size + 8
         val moov = moovWithStcoOffset(mdatPayloadOffset)
@@ -93,7 +88,7 @@ class MediaTaggerTest {
 
         val stcoTypePos = tagged.indexOfBytes("stco".toByteArray(Charsets.US_ASCII))
         assertTrue(stcoTypePos >= 0)
-        val entryOffsetPos = stcoTypePos + 4 + 4 + 4 // past type, version/flags, entry_count
+        val entryOffsetPos = stcoTypePos + 4 + 4 + 4
         assertEquals(newOffset.toLong(), readU32(tagged, entryOffsetPos))
 
         assertTrue(tagged.indexOfBytes("My Title".toByteArray(Charsets.UTF_8)) >= 0)
@@ -116,8 +111,7 @@ class MediaTaggerTest {
         assertSame(original, tagged)
     }
 
-    /** Lyrics on their own have to be enough to trigger a rewrite. [MediaTagger] decides whether to
-     * touch the file by comparing references, so a tagger that treated lyrics as an afterthought. */
+    /** Lyrics on their own have to be enough to trigger a rewrite. */
     @Test
     fun `mp4 tagging writes lyrics into a lyr atom on their own`() {
         val (original, _, _) = buildFakeMp4(ByteArray(4))
@@ -125,8 +119,6 @@ class MediaTaggerTest {
         val tagged = Mp4Tagger.tag(original, "", "", null, LRC, null, false)
 
         assertNotSame(original, tagged)
-        // ISO-8859-1, because the atom name leads with the 0xA9 byte that plain
-        // ASCII can't encode — the same reason [Mp4Tagger.box] uses it.
         assertTrue(tagged.indexOfBytes("©lyr".toByteArray(Charsets.ISO_8859_1)) >= 0)
         assertTrue(tagged.indexOfBytes(LRC.toByteArray(Charsets.UTF_8)) >= 0)
     }
@@ -134,9 +126,9 @@ class MediaTaggerTest {
     private val ebmlHeaderId = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
     private val segmentId = byteArrayOf(0x18, 0x53.toByte(), 0x80.toByte(), 0x67)
 
-    /** A one-byte-vint EBML header (4 bytes of dummy payload) followed by a `Segment` of [segmentSize]. */
+    /** A one-byte-vint EBML header (4 bytes of dummy payload) followed by a `Segment` of. */
     private fun buildFakeWebm(segmentBody: ByteArray, segmentSize: ByteArray): ByteArray {
-        val header = ebmlHeaderId + byteArrayOf(0x84.toByte()) + ByteArray(4) // size vint = 4, one byte wide
+        val header = ebmlHeaderId + byteArrayOf(0x84.toByte()) + ByteArray(4)
         return header + segmentId + segmentSize + segmentBody
     }
 
@@ -160,7 +152,6 @@ class MediaTaggerTest {
 
     @Test
     fun `webm tagging widens a definite segment size in place`() {
-        // A 2-byte vint (marker 0x40..) covering exactly the body that follows.
         val segmentBody = ByteArray(20) { it.toByte() }
         val declaredSize = segmentBody.size.toLong()
         val sizeField = byteArrayOf(
@@ -173,8 +164,6 @@ class MediaTaggerTest {
 
         assertNotSame(original, tagged)
         val sizeFieldOffset = ebmlHeaderId.size + 1 + 4 + segmentId.size
-        // Everything except the 2-byte size field itself — which is expected
-        // to change, that's the point of this test — is untouched.
         assertArrayEquals(original.copyOfRange(0, sizeFieldOffset), tagged.copyOfRange(0, sizeFieldOffset))
         assertArrayEquals(
             original.copyOfRange(sizeFieldOffset + 2, original.size),
@@ -208,8 +197,6 @@ class MediaTaggerTest {
         assertTrue(tagged.indexOfBytes("LYRICS".toByteArray(Charsets.US_ASCII)) >= 0)
         assertTrue(tagged.indexOfBytes(LRC.toByteArray(Charsets.UTF_8)) >= 0)
     }
-
-    // ---- FLAC ---------------------------------------------------------------
 
     private val flacMagic = "fLaC".toByteArray(Charsets.US_ASCII)
 
@@ -273,9 +260,6 @@ class MediaTaggerTest {
 
         assertNotSame(original, tagged)
         val (blocks, framesAt) = flacChain(tagged)
-        // STREAMINFO first, SEEKTABLE carried across, PADDING gone, the two new
-        // blocks appended — and the last-block flag on the last of them, which
-        // is what let the walk get this far.
         assertEquals(
             listOf(TYPE_STREAMINFO, TYPE_SEEKTABLE, TYPE_VORBIS_COMMENT, TYPE_PICTURE),
             blocks.map { it.first },
@@ -284,9 +268,6 @@ class MediaTaggerTest {
         assertArrayEquals(seekTable, blocks[1].second)
         assertArrayEquals(frames, tagged.copyOfRange(framesAt, tagged.size))
 
-        // Little-endian lengths, and no framing bit after the last field. Both
-        // are inherited from Ogg Vorbis' comment layout except that the framing
-        // bit isn't, and both are silent when written the other way.
         val comment = blocks[2].second
         val vendorLength = readU32Le(comment, 0)
         assertEquals("LilyBloom Music", String(comment, 4, vendorLength, Charsets.UTF_8))
@@ -305,13 +286,11 @@ class MediaTaggerTest {
         assertEquals(listOf("TITLE=My Title", "ARTIST=My Artist", "ALBUM=My Album"), fields)
         assertEquals(comment.size.toLong(), at.toLong())
 
-        // The picture block is big-endian, unlike the one above it.
         val picture = blocks[3].second
-        assertEquals(3L, readU32(picture, 0)) // front cover
+        assertEquals(3L, readU32(picture, 0))
         val mimeLength = readU32(picture, 4).toInt()
         assertEquals("image/jpeg", String(picture, 8, mimeLength, Charsets.US_ASCII))
         var pat = 8 + mimeLength
-        // Description length, width, height, colour depth, colours used.
         repeat(5) {
             assertEquals(0L, readU32(picture, pat))
             pat += 4
@@ -358,11 +337,8 @@ class MediaTaggerTest {
             FlacTagger.header(original, "T", "A", "Alb", LRC, cover, "image/jpeg"),
         )
 
-        // What the streaming path writes: the new metadata, then everything from
-        // the frame offset onward, untouched.
         val streamed = rewrite.metadata + original.copyOfRange(rewrite.audioStart, original.size)
         assertArrayEquals(whole, streamed)
-        // And the offset really is where the frames begin, not one block short.
         assertArrayEquals(frames, original.copyOfRange(rewrite.audioStart, original.size))
     }
 
@@ -374,8 +350,6 @@ class MediaTaggerTest {
             flacBlock(TYPE_STREAMINFO, ByteArray(34)) +
             flacBlock(TYPE_SEEKTABLE, ByteArray(4_000), last = true) +
             frames
-        // A prefix cut before the SEEKTABLE ends: recognisable, but not yet
-        // complete, so it must not be treated as a file with no metadata.
         val short = original.copyOfRange(0, 100)
         assertNull(FlacTagger.header(short, "T", "A", null, null, null, "image/jpeg"))
         assertNotNull(FlacTagger.header(original, "T", "A", null, null, null, "image/jpeg"))
@@ -423,10 +397,7 @@ class MediaTaggerTest {
         const val TYPE_VORBIS_COMMENT = 4
         const val TYPE_PICTURE = 6
 
-        /**
-         * Stand-in LRC, in the shape `LrcWriter` emits — two stamped lines and
-         * the newline between them, which is all these tests need to look for.
-         */
+        /** Stand-in LRC, in the shape `LrcWriter` emits. */
         const val LRC = "[00:01.20]first line here\n[00:04.50]second line here"
     }
 }

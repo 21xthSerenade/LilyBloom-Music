@@ -21,8 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
-/** Direct Source Stream: a YouTube-queued track plays from an addon ranked above YouTube from its
- * first note, and nothing is fetched for a track until it is about to play. */
+/** Direct Source Stream: a YouTube-queued track plays from an addon ranked above YouTube. */
 object DirectSourceGate {
 
     private const val TAG = "LilyBloom Music"
@@ -42,9 +41,7 @@ object DirectSourceGate {
 
     private val open = MutableStateFlow(Open(emptySet(), null))
 
-    /** What is audible right now: the session's track and, mid-crossfade, the other player's. Main
-     * thread. A change closes the window on whatever was next, so a skip never inherits the
-     * previous track's read-ahead. */
+    /** What is audible right now: the session's track and, mid-crossfade, the other player's. */
     fun onPlaying(mediaIds: Set<String>): Boolean {
         val now = open.value
         if (now.playing == mediaIds) return false
@@ -52,7 +49,7 @@ object DirectSourceGate {
         return true
     }
 
-    /** Opens the window on [mediaId]. Returns false when it was already open. */
+    /** Opens the window on [mediaId]. */
     fun openNext(mediaId: String): Boolean {
         val now = open.value
         if (now.next == mediaId || mediaId in now.playing) return false
@@ -62,9 +59,7 @@ object DirectSourceGate {
 
     private fun Open.admits(mediaId: String) = mediaId in playing || mediaId == next
 
-    /** Blocks a resolve for [mediaId] until it is playing or next inside the window. Returns at
-     * once when the gate is off, the track is already admitted, or the calling thread is inside
-     * [ungated]. */
+    /** Blocks a resolve for [mediaId] until it is playing or next inside the window. */
     suspend fun awaitOpen(mediaId: String) {
         if (bypass.get() == true || !isActive() || open.value.admits(mediaId)) return
         TrackLog.d(TAG, "holding $mediaId until it is within ${WINDOW_MS / 1000}s of playing", about = mediaId)
@@ -84,8 +79,7 @@ object DirectSourceGate {
     /** The last track asked about, whether it was ready, and when the cache was last asked. */
     private var readyCheck: Triple<String, Boolean, Long>? = null
 
-    /** Whether [item]'s audio is on disk far enough to start playing it, for the Automix marker on
-     * the seek bar. Main thread. */
+    /** Whether [item]'s audio is on disk far enough to start playing it. */
     fun isStreamReady(item: androidx.media3.common.MediaItem): Boolean {
         val uri = item.localConfiguration?.uri ?: return true
         if (uri.scheme != "lilybloom") return true
@@ -93,7 +87,6 @@ object DirectSourceGate {
         readyCheck?.let { (id, ready, at) ->
             if (id == item.mediaId && (ready || now - at < READY_RECHECK_MS)) return ready
         }
-        // Or the whole file, for a track shorter than the threshold.
         val ready = AudioCache.cachedPrefixBytes(uri) >= READY_BYTES || AudioCache.isFullyCached(uri)
         readyCheck = Triple(item.mediaId, ready, now)
         return ready
@@ -101,8 +94,7 @@ object DirectSourceGate {
 
     private val bypass = ThreadLocal<Boolean>()
 
-    /** Runs [block] with the gate open, for a resolve made on behalf of something other than this
-     * device's player. A Cast receiver is handed URLs for items the phone is not playing. */
+    /** Runs [block] with the gate open, for a resolve made on behalf of something other than. */
     fun <T> ungated(block: () -> T): T {
         val was = bypass.get()
         bypass.set(true)
@@ -119,9 +111,7 @@ object DirectSourceGate {
 
     private val lookups = ConcurrentHashMap<String, Lookup>()
 
-    /** The addon stream for [videoId], shared between whoever asks for it at once. Read-ahead
-     * opening the window and the player's own resolve arrive together, and should cost one search,
-     * not two. */
+    /** The addon stream for [videoId], shared between whoever asks for it at once. */
     suspend fun lookup(videoId: String, target: TrackMatcher.Target): SourceStream? {
         val fresh = Lookup(
             work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
@@ -141,9 +131,7 @@ object DirectSourceGate {
         return withTimeoutOrNull(LOOKUP_TIMEOUT_MS - waited) { lookup.work.await() }
     }
 
-    /** YouTube's runtimes for tracks queued without one, looked up for the addon match and kept so
-     * playback's decoded-length check measures against the same figure. Bounded: a long session
-     * queues a lot of tracks. */
+    /** YouTube's runtimes for tracks queued without one. */
     private val lengths = object : LinkedHashMap<String, Int>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?) = size > LENGTHS_KEPT
     }
@@ -151,8 +139,7 @@ object DirectSourceGate {
     /** YouTube's runtime for [videoId], when [youTubeLength] has looked it up. */
     fun knownLength(videoId: String): Int? = synchronized(lengths) { lengths[videoId] }
 
-    /** YouTube's runtime for [videoId], from its watch-queue entry: metadata only, one `next` call,
-     * no audio. */
+    /** YouTube's runtime for [videoId], from its watch-queue entry: metadata only. */
     private suspend fun youTubeLength(videoId: String): Int? {
         knownLength(videoId)?.let { return it }
         val seconds = withTimeoutOrNull(LENGTH_TIMEOUT_MS) {
@@ -177,8 +164,7 @@ object DirectSourceGate {
     /** The lookup for [videoId] if it is still going, past the point anyone waits for it. */
     fun stillLooking(videoId: String): Deferred<SourceStream?>? = lookups[videoId]?.work
 
-    /** [videoId] is about to play from YouTube because the addons did not answer in time, so it
-     * gets the second look it would get with Direct Source Stream off. */
+    /** [videoId] is about to play from YouTube because the addons did not answer in time. */
     fun startedOnYouTube(videoId: String, target: TrackMatcher.Target) {
         val pending = QualityUpgrade.settledForLess(
             mediaId = videoId,

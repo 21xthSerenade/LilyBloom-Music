@@ -18,7 +18,7 @@ import { timed, trackLog } from '../trackLog';
 
 const REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
 
-/** Renew the integrity token this long before its stated lifetime ends (PoTokenWebView: 10 minutes). */
+/** Renew the integrity token this long before its stated lifetime ends (PoTokenWebView. */
 const RENEW_MARGIN_MS = 10 * 60_000;
 /** Only if GenerateIT ever omits the lifetime; a conservative guess, not a measured value. */
 const DEFAULT_TTL_MS = 60 * 60_000;
@@ -29,10 +29,10 @@ class BotguardService {
   private minter?: WebPoMinter;
   private expiresAt = 0;
   private initializing: Promise<void> | null = null;
-  /** Minted tokens by content binding (the videoId): one BotGuard run serves a track's whole session. */
+  /** Minted tokens by content binding (the videoId). */
   private tokens = new Map<string, string>();
 
-  /** Starts BotGuard if it isn't running or its integrity token is about to lapse. Safe to call often. */
+  /** Starts BotGuard if it isn't running or its integrity token is about to lapse. */
   init(): Promise<void> {
     if (this.minter && Date.now() < this.expiresAt - RENEW_MARGIN_MS) return Promise.resolve();
     this.initializing ??= timed('BotGuard init', null, () => this.setup()).finally(() => {
@@ -99,25 +99,19 @@ class BotguardService {
     trackLog.i(`BotGuard ready; integrity token valid for ${Math.round((this.expiresAt - Date.now()) / 60_000)} min`);
   }
 
-  /**
-   * A placeholder token YouTube accepts while the real one is minted, so a
-   * VOD never waits on BotGuard to start (Kira's approach).
-   */
+  /** A placeholder token YouTube accepts while the real one is minted. */
   async coldStartToken(contentBinding: string): Promise<string> {
     const { createColdStartToken } = await import('bgutils-js/webpo');
     return createColdStartToken(contentBinding);
   }
 
-  /**
-   * The real WebPO token for [contentBinding], minted once and remembered. A
-   * mint that fails gets one retry on a fresh BotGuard, as PoTokenGenerator does.
-   */
+  /** The real WebPO token for [contentBinding], minted once and remembered. */
   async mint(contentBinding: string): Promise<string | undefined> {
     const known = this.tokens.get(contentBinding);
     if (known && Date.now() < this.expiresAt - RENEW_MARGIN_MS) return known;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        if (attempt > 0) this.expiresAt = 0; // force a fresh BotGuard
+        if (attempt > 0) this.expiresAt = 0;
         await this.init();
         if (!this.minter) return undefined;
         const token = await this.minter.mintAsWebsafeString(contentBinding);

@@ -23,8 +23,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Linear-frequency STFT magnitude front end for the open-unmix vocal separation model.
-
 #pragma once
 
 #include <cstddef>
@@ -39,8 +37,6 @@ inline constexpr size_t kVocalSpectrogramBins = kVocalSpectrogramFft / 2 + 1;
 inline constexpr size_t kVocalSpectrogramHop = 1024;
 
 struct VocalSpectrogram {
-  // Row-major [channel][bin][frame], flattened: channel c, bin b, frame f is at index (c *
-  // kVocalSpectrogramBins + b) * frames + f.
   std::vector<float> values;
   size_t frames = 0;
 };
@@ -51,4 +47,4 @@ VocalSpectrogram ComputeVocalSpectrogram(
   double sample_rate
 );
 
-}  // namespace lilybloom::smart
+}

@@ -8,9 +8,7 @@ import com.lilybloom.music.data.model.Song
 import java.io.File
 import java.util.Locale
 
-/** Music on USB drives and other mounted storage, which MediaStore on a TV box often does not
- * index. Plugged into [LocalMediaRepository.extraLocalMusic], so the phone's MediaStore scan stays
- * the single source for everything else. */
+/** Music on USB drives and other mounted storage. */
 object TvUsbMusic {
     private const val TAG = "LilyBloom Music"
     private const val MAX_DEPTH = 4
@@ -36,7 +34,6 @@ object TvUsbMusic {
             }
         }.onFailure { Log.w(TAG, "Failed scanning /storage/ for USB drives: ${it.message}") }
 
-        // Drives the app can reach through its own per-volume directories.
         runCatching {
             context.getExternalFilesDirs(null)?.forEach { externalDir ->
                 var root: File = externalDir ?: return@forEach

@@ -1,8 +1,6 @@
 package com.lilybloom.music.wear
 
-/** The wire between the phone app and the watch app. One file, compiled into both — `:app` and
- * `:wearos` each add this directory as a source root — so a key renamed on one side cannot quietly
- * stop matching the other. */
+/** The wire between the phone app and the watch app. */
 object WearProtocol {
 
     /** Advertised by the phone app (res/values/wear.xml) so the watch can find it. */
@@ -16,15 +14,13 @@ object WearProtocol {
     const val PATH_COMMAND = "/lilybloom/command"
     const val PATH_OUTPUTS = "/lilybloom/outputs"
 
-    /** Phone → watch messages driving the watch as the speaker, the command as the last segment:
-     * [SPEAKER_LOAD], [SPEAKER_AHEAD], [SPEAKER_JUMP], [SPEAKER_PLAY], [SPEAKER_PAUSE],
-     * [SPEAKER_SEEK], [SPEAKER_REPEAT], [SPEAKER_VOLUME], [SPEAKER_STOP]. */
+    /** Phone → watch messages driving the watch as the speaker. */
     const val PATH_SPEAKER = "/lilybloom/speaker"
 
-    /** DataMap: [KEY_TRACKS] (the playing one first), [KEY_POSITION_MS], [KEY_PLAYING], [KEY_REPEAT]. */
+    /** DataMap: [KEY_TRACKS] (the playing one first), [KEY_POSITION_MS], [KEY_PLAYING]. */
     const val SPEAKER_LOAD = "load"
 
-    /** DataMap: [KEY_TRACKS], what follows the playing track — replaces what the watch has after it. */
+    /** DataMap: [KEY_TRACKS], what follows the playing track. */
     const val SPEAKER_AHEAD = "ahead"
 
     /** UTF-8 media id of a track the watch already holds. */
@@ -44,9 +40,7 @@ object WearProtocol {
 
     /** A ChannelClient channel the watch's player reads a track through. */
     const val PATH_STREAM = "/lilybloom/stream"
-    /** Phone → watch message: say what is installed. Answered with a [PATH_WATCH_INFO] DataItem
-     * ([KEY_VERSION_CODE], [KEY_VERSION_NAME], [KEY_APK_SHA256]) — one per watch, told apart by
-     * the item's node. */
+    /** Phone → watch message: say what is installed. */
     const val PATH_WATCH_INFO_REQUEST = "/lilybloom/watch/info_request"
     const val PATH_WATCH_INFO = "/lilybloom/watch/info"
     const val KEY_VERSION_CODE = "version_code"
@@ -55,18 +49,13 @@ object WearProtocol {
     /** Of the installed APK, so two builds sharing a version number are still told apart. */
     const val KEY_APK_SHA256 = "apk_sha256"
 
-    /**
-     * Phone → watch channel carrying a newer watch APK, which the watch app
-     * hands to its package installer. Payload: the raw APK.
-     */
+    /** Phone → watch channel carrying a newer watch APK. */
     const val PATH_APK = "/lilybloom/watch/apk"
 
     const val STREAM_OK: Int = 0
     const val STREAM_FAILED: Int = 1
 
-    // ---- Commands (last path segment under PATH_COMMAND) ----
-
-    /** Ask for a fresh [PATH_NOW_PLAYING]. Wakes the phone's player if it has to. */
+    /** Ask for a fresh [PATH_NOW_PLAYING]. */
     const val CMD_SYNC = "sync"
     const val CMD_TOGGLE = "toggle"
     const val CMD_NEXT = "next"
@@ -90,15 +79,13 @@ object WearProtocol {
     /** Ask for a fresh [PATH_OUTPUTS]. */
     const val CMD_OUTPUTS = "outputs"
 
-    /** Payload: an [KEY_OUTPUT_ID] from [PATH_OUTPUTS]. Routes the phone's audio there. */
+    /** Payload: an [KEY_OUTPUT_ID] from [PATH_OUTPUTS]. */
     const val CMD_SELECT_OUTPUT = "select_output"
 
-    /** Make the watch the speaker. Like casting: the phone keeps its queue, paused, and drives the
-     * watch's player with [PATH_SPEAKER] messages. A phone output picked with [CMD_SELECT_OUTPUT]
-     * ends it. */
+    /** Make the watch the speaker. */
     const val CMD_SPEAKER_WATCH = "speaker_watch"
 
-    /** Watch → phone, payload a DataMap: the watch speaker's player state ([KEY_STATE] and friends). */
+    /** Watch → phone, payload a DataMap: the watch speaker's player state ([KEY_STATE] and. */
     const val CMD_SPEAKER_STATUS = "speaker_status"
 
     // ---- PATH_NOW_PLAYING keys ----
@@ -117,7 +104,7 @@ object WearProtocol {
     const val KEY_ADVANCING = "advancing"
     const val KEY_POSITION_MS = "position_ms"
 
-    /** Wall-clock millis [KEY_POSITION_MS] was read at. The watch keeps the phone's time. */
+    /** Wall-clock millis [KEY_POSITION_MS] was read at. */
     const val KEY_POSITION_AT = "position_at"
     const val KEY_DURATION_MS = "duration_ms"
     const val KEY_SPEED = "speed"
@@ -125,7 +112,7 @@ object WearProtocol {
     const val KEY_HAS_NEXT = "has_next"
     const val KEY_LIKED = "liked"
 
-    /** Whether the phone's player offers Like for this track at all. No heart is drawn when false. */
+    /** Whether the phone's player offers Like for this track at all. */
     const val KEY_CAN_LIKE = "can_like"
     const val KEY_SHUFFLE = "shuffle"
 
@@ -148,7 +135,7 @@ object WearProtocol {
 
     // ---- PATH_OUTPUTS keys ----
 
-    /** DataMap list: [KEY_OUTPUT_ID], [KEY_OUTPUT_NAME], [KEY_OUTPUT_KIND], [KEY_OUTPUT_ACTIVE]. */
+    /** DataMap list: [KEY_OUTPUT_ID], [KEY_OUTPUT_NAME], [KEY_OUTPUT_KIND]. */
     const val KEY_OUTPUTS = "outputs"
     const val KEY_OUTPUT_ID = "output_id"
 
@@ -170,7 +157,7 @@ object WearProtocol {
     /** The phone's own media URI for a track, which the watch streams it by. */
     const val KEY_URI = "uri"
 
-    /** Status: Player.STATE_*. With [KEY_MEDIA_ID], [KEY_PLAYING], [KEY_ADVANCING], [KEY_POSITION_MS], [KEY_DURATION_MS], [KEY_VOLUME], [KEY_VOLUME_MAX]. */
+    /** Status: Player.STATE_*. */
     const val KEY_STATE = "state"
 
     // ---- PATH_QUEUE keys ----

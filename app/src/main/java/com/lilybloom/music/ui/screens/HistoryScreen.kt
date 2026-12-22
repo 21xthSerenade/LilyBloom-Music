@@ -23,9 +23,7 @@ import com.lilybloom.music.ui.components.ROW_DIVIDER_INSET
 import com.lilybloom.music.ui.components.SongRow
 import com.lilybloom.music.ui.components.songListSkeleton
 
-/** What the account has been listening to, most recent first. A plain list rather than a page with
- * a header: no single cover stands for a history, and borrowing one — the newest track's, say —
- * would claim the page belonged to it. */
+/** What the account has been listening to, most recent first. */
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,
@@ -58,9 +56,6 @@ fun HistoryScreen(
             is UiState.Success -> {
                 val songs = state.data
                 val isCurrentRow = playingRowMatcher(songs, currentSong)
-                // The videoId alone is not a key here: the feed is deduplicated
-                // on it, but a list keyed on something that could repeat is one
-                // bad response away from a crash. The index makes it total.
                 itemsIndexed(songs) { index, song ->
                     SongRow(
                         song = song,

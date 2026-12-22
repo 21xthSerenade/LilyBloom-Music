@@ -16,8 +16,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.round
 
-/** Lossless PCM representation changes only: no gain, dithering or resampling. Mornye decodes FLAC
- * and WAV itself, so its integer samples arrive here untouched. */
+/** Lossless PCM representation changes only: no gain, dithering or resampling. */
 @OptIn(UnstableApi::class)
 internal object BitPerfectPcm {
 
@@ -33,7 +32,7 @@ internal object BitPerfectPcm {
     fun outputBits(sourceBits: Int, supported: Collection<Int>): Int? =
         supported.filter { it in INTEGER_BITS && it >= sourceBits }.minOrNull()
 
-    /** [outputBits], or failing that the deepest the DAC has, which [DacFormatConverter] then fits the track to. */
+    /** [outputBits], or failing that the deepest the DAC has. */
     fun dacBits(sourceBits: Int, supported: Collection<Int>): Int? =
         outputBits(sourceBits, supported) ?: supported.filter { it in INTEGER_BITS }.maxOrNull()
 
@@ -55,9 +54,7 @@ internal object BitPerfectPcm {
             )
     }
 
-    /** How many bits an output needs to carry [encoding] without loss, or null when no integer
-     * output can. Float is taken as 24-bit: that is what every lossless float this app produces
-     * holds, and [convert] checks it. */
+    /** How many bits an output needs to carry [encoding] without loss. */
     fun sourceBits(encoding: Int): Int? = when (encoding) {
         C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 16
         C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> 24
@@ -72,8 +69,7 @@ internal object BitPerfectPcm {
         else -> 0
     }
 
-    /** Writes as many whole frames of [input] as fit in [output], as little-endian integer PCM of
-     * [outputBits]. Both buffers advance by what was converted. */
+    /** Writes as many whole frames of [input] as fit in [output]. */
     fun convert(
         input: ByteBuffer,
         encoding: Int,
@@ -93,7 +89,6 @@ internal object BitPerfectPcm {
         output.order(ByteOrder.LITTLE_ENDIAN)
         var exact = true
         repeat(frames * channelCount) {
-            // Left-aligned in 32 bits, so every source depth shares one writer.
             val sample = when (inBytes) {
                 2 -> input.short.toInt() shl 16
                 3 -> read24(input, isBigEndian(encoding)) shl 8
@@ -160,8 +155,6 @@ internal object BitPerfectPcm {
         val a = input.get().toInt() and 255
         val b = input.get().toInt() and 255
         val c = input.get().toInt()
-        // The last byte read is the most significant one in little-endian
-        // order; sign-extend from whichever byte is most significant.
         return if (bigEndian) {
             (a shl 24 shr 8) or (b shl 8) or (c and 255)
         } else {

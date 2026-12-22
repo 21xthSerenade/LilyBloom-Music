@@ -4,7 +4,7 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 
-/** Progressive delay throttle for 4-digit PIN verification to mitigate brute-force attempts. */
+/** Progressive delay throttle for 4-digit PIN verification to mitigate brute-force. */
 object TvPinThrottle {
     private var prefs: SharedPreferences? = null
     private val memoryAttempts = ConcurrentHashMap<String, Int>()
@@ -18,33 +18,26 @@ object TvPinThrottle {
     private val memoryLockSince = ConcurrentHashMap<String, Long>()
     private val memoryLockDelay = ConcurrentHashMap<String, Long>()
 
-    /**
-     * Time base for cooldowns. Monotonic, so winding the TV's clock back cannot shorten a wait.
-     * It restarts at boot, which [getDelayRemainingMs] detects and answers with a full wait.
-     */
+    /** Time base for cooldowns. */
     private fun monotonicNow(): Long = SystemClock.elapsedRealtime()
 
     fun init(preferences: SharedPreferences) {
         prefs = preferences
     }
 
-    /** Calculates delay in milliseconds based on consecutive failed attempts. First 4 attempts have
-     * no lockout delay (0s). */
+    /** Calculates delay in milliseconds based on consecutive failed attempts. */
     fun calculateDelayMs(failedCount: Int): Long {
         return when {
             failedCount < 5 -> 0L
-            failedCount == 5 -> 10_000L   // 10 seconds
-            failedCount == 6 -> 30_000L   // 30 seconds
-            failedCount == 7 -> 60_000L   // 1 minute
-            failedCount == 8 -> 120_000L  // 2 minutes
-            else -> 180_000L              // 3 minutes (cap)
+            failedCount == 5 -> 10_000L
+            failedCount == 6 -> 30_000L
+            failedCount == 7 -> 60_000L
+            failedCount == 8 -> 120_000L
+            else -> 180_000L
         }
     }
 
-    /**
-     * Formats duration in seconds into human-readable text like Apple
-     * (e.g. "10 seconds", "30 seconds", "1 minute", "2 minutes", "3 minutes").
-     */
+    /** Formats duration in seconds into human-readable text like Apple (e.g. "10 seconds". */
     fun formatDuration(seconds: Int): String {
         return when {
             seconds <= 1 -> "1 second"
@@ -56,14 +49,10 @@ object TvPinThrottle {
         }
     }
 
-    /**
-     * Returns remaining delay in milliseconds, or 0 if not currently in cooldown.
-     */
+    /** Returns remaining delay in milliseconds, or 0 if not currently in cooldown. */
     fun getDelayRemainingMs(key: String, now: Long = monotonicNow()): Long {
         val until = getLockUntil(key)
         if (until == 0L) return 0L
-        // A monotonic clock reading below the one the failure was recorded at means the device
-        // rebooted since, so the deadline is meaningless: make the user wait the full delay again.
         if (now < getLong(key, KEY_LOCK_SINCE_PREFIX, memoryLockSince)) {
             return getLong(key, KEY_LOCK_DELAY_PREFIX, memoryLockDelay)
         }
@@ -71,15 +60,10 @@ object TvPinThrottle {
         return if (remaining > 0L) remaining else 0L
     }
 
-    /**
-     * Returns the number of consecutive failed attempts for [key].
-     */
+    /** Returns the number of consecutive failed attempts for [key]. */
     fun getFailedAttempts(key: String): Int = getAttempts(key)
 
-    /**
-     * Records a failed attempt for [key], increments failure count, sets cooldown,
-     * and returns the applied delay in milliseconds.
-     */
+    /** Records a failed attempt for [key], increments failure count, sets cooldown. */
     fun recordFailure(key: String, now: Long = monotonicNow()): Long {
         val count = getAttempts(key) + 1
         val delayMs = calculateDelayMs(count)
@@ -92,9 +76,7 @@ object TvPinThrottle {
         return delayMs
     }
 
-    /**
-     * Resets throttle state upon successful PIN entry.
-     */
+    /** Resets throttle state upon successful PIN entry. */
     fun recordSuccess(key: String) {
         reset(key)
     }

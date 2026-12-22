@@ -8,13 +8,11 @@ enum class WebSessionMode {
     /** No usable session yet: sign in to Google. */
     SIGN_IN,
 
-    /** Already signed in, but on the wrong channel. Opens YouTube Music itself so its own Accounts
-     * switcher can be used, and takes the session from whatever page the listener ends up on. */
+    /** Already signed in, but on the wrong channel. */
     SWITCH_CHANNEL,
 }
 
-/** A session lifted out of the in-app browser: the cookie, plus who the page being looked at says
- * it is. */
+/** A session lifted out of the in-app browser: the cookie. */
 data class CapturedSession(
     val cookie: String,
     /** `DELEGATED_SESSION_ID` — set only while a brand channel is selected. */
@@ -29,13 +27,10 @@ data class CapturedSession(
     val loggedIn: Boolean,
 )
 
-/** The WebView's own cookie jar, which is not the app's. These are separate stores and the
- * difference is invisible until it bites: signing out of LilyBloom Music forgets the cookie the
- * app makes requests with, and leaves the browser's copy untouched. */
+/** The WebView's own cookie jar, which is not the app's. */
 object BrowserSession {
 
-    /** Makes the in-app YouTube page use a saved account without asking Google to sign any account
-     * out. */
+    /** Makes the in-app YouTube page use a saved account without asking Google to sign any. */
     fun installGoogleCookies(cookieHeader: String) {
         clearGoogleCookies()
         val manager = runCatching { CookieManager.getInstance() }.getOrElse {
@@ -54,14 +49,8 @@ object BrowserSession {
         Log.d("LilyBloom Music", "restored ${entries.size} browser cookies for the selected account")
     }
 
-    /** Forgets the Google login the in-app browser is holding. Google's cookies only, by name,
-     * rather than [CookieManager.removeAllCookies]: the same jar holds the Discord and Last.fm
-     * logins from their own in-app browsers. */
+    /** Forgets the Google login the in-app browser is holding. */
     fun clearGoogleCookies() {
-        // Best effort throughout. CookieManager needs a WebView provider, and
-        // on a device that is mid-update or has none there isn't one — which is
-        // a reason for the next sign-in to be less convenient, not a reason for
-        // signing out to crash.
         val manager = runCatching { CookieManager.getInstance() }.getOrElse {
             Log.w("LilyBloom Music", "no cookie manager to clear: ${it.message}")
             return
@@ -73,9 +62,6 @@ object BrowserSession {
             jar.split(';').forEach { entry ->
                 val name = entry.substringBefore('=').trim()
                 if (name.isEmpty()) return@forEach
-                // Both the host-only and the domain-wide form: a cookie set on
-                // `.google.com` is not removed by expiring it on the host, and
-                // which of the two a given cookie used is not recorded here.
                 val expired = "$name=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0"
                 manager.setCookie(origin, "$expired; Path=/")
                 manager.setCookie(origin, "$expired; Path=/; Domain=$host")

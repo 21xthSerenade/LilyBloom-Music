@@ -11,8 +11,7 @@ package com.lilybloom.music.playback.audio.bitperfect.usb
 
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectPcm
 
-/** USB Audio Class descriptor parsing and format selection for the direct USB driver: which
- * alternate setting, endpoint and clock carry a stream at exactly its own rate and precision. */
+/** USB Audio Class descriptor parsing and format selection for the direct USB driver. */
 internal object UsbDescriptors {
 
     class MalformedDescriptorException(message: String) : Exception(message)
@@ -64,8 +63,7 @@ internal object UsbDescriptors {
         val encoding: Encoding,
     )
 
-    /** Everything the native transport needs to set up one candidate: which interfaces to claim,
-     * which alternate and clock to select, and which endpoints to stream on. */
+    /** Everything the native transport needs to set up one candidate. */
     data class Plan(val alternate: Alternate, val format: OutputFormat, val data: Endpoint, val feedback: Endpoint?)
 
     private fun u16le(b: ByteArray, at: Int) = (b[at].toInt() and 255) or ((b[at + 1].toInt() and 255) shl 8)
@@ -111,7 +109,6 @@ internal object UsbDescriptors {
                     }
                 }
                 0x24 -> if (isControl && length >= 9 && u(2) == 2) {
-                    // UAC2 input terminal: which clock source drives it.
                     clocks[control to u(3)] = u(7)
                 } else {
                     current = current?.let { a -> classSpecific(a, d, length) }
@@ -181,8 +178,7 @@ internal object UsbDescriptors {
         return result
     }
 
-    /** A deliberately small exact-match registry based on documented USB transport identities in
-     * Linux sound/usb/quirks.c, not a product-name heuristic. */
+    /** A deliberately small exact-match registry based on documented USB transport identities. */
     private fun nativeEncoding(device: Device, a: Alternate): Encoding? {
         if (!a.uac2 || a.subslot != 4) return null
         return when {
@@ -225,8 +221,7 @@ internal object UsbDescriptors {
         return result.sortedWith(compareBy({ if (it.second.encoding.name.startsWith("DSD")) 0 else 1 }, { it.second.subslot }))
     }
 
-    /** Everything this DAC might carry a PCM track on, best first. Without [convert], only its own
-     * rate at depths that hold it. */
+    /** Everything this DAC might carry a PCM track on, best first. */
     fun dacFormats(
         device: Device,
         rate: Int,
@@ -243,9 +238,7 @@ internal object UsbDescriptors {
         }
     }
 
-    /** The endpoint checks that need no device speed: an isochronous OUT data endpoint, an explicit
-     * feedback endpoint when the data endpoint is asynchronous, and a UAC1 clock that is either
-     * fixed at this rate or settable. */
+    /** The endpoint checks that need no device speed: an isochronous OUT data endpoint. */
     fun plan(alternate: Alternate, format: OutputFormat): Plan? {
         val data = alternate.endpoints.firstOrNull {
             it.address and 0x80 == 0 && it.attributes and 3 == 1 && it.attributes and 0x30 == 0
@@ -255,7 +248,6 @@ internal object UsbDescriptors {
             it.address and 0x80 != 0 && it.attributes and 3 == 1 &&
                 (it.address == data.syncAddress || it.attributes and 0x30 == 0x10)
         }
-        // Implicit feedback means following the DAC's capture stream: not supported.
         if ((data.attributes shr 2) and 3 == 1 && feedback == null) return null
         if (feedback != null && feedback.maxPacket !in 3..64) return null
         if (!alternate.uac2 && !data.rateControl && alternate.rates != listOf(format.sampleRate to format.sampleRate)) {

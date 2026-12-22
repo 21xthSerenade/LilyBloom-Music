@@ -61,8 +61,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-/** The listener's Home order and visibility, in one card: tick a row to keep it on Home, drag it by
- * its handle to move it, and Reset puts the feed's own order back with every row on. */
+/** The listener's Home order and visibility, in one card: tick a row to keep it on Home. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun HomeLayoutDialog(
@@ -103,7 +102,6 @@ fun HomeLayoutDialog(
                         )
                     },
                 )
-                // Swallows the tap before it reaches the scrim behind.
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -141,8 +139,6 @@ fun HomeLayoutDialog(
                 order = editable,
                 onReorder = { AppSettings.setHomeLayout(HomeLayout(it)) },
                 onToggle = { section ->
-                    // Read the whole list afresh: a reorder may have saved one
-                    // since this row's callback was made.
                     val current = AppSettings.homeLayout.value.editableSections(sections)
                     AppSettings.setHomeLayout(
                         HomeLayout(
@@ -182,9 +178,6 @@ private fun ReorderableHomeSectionList(
     /** Which slot of [liveOrder] it began on. */
     var startIndex by remember { mutableStateOf(0) }
 
-    // The row-to-row pitch, measured off the wrapper that holds the row and
-    // its hairline, then frozen for the gesture so a relayout can't move the
-    // boundaries the drag is measured against.
     var pitchPx by remember { mutableStateOf(0f) }
     var lockedPitchPx by remember { mutableStateOf(0f) }
 
@@ -264,8 +257,6 @@ private fun ReorderableHomeSectionList(
             .verticalScroll(scrollState),
     ) {
         liveOrder.forEach { section ->
-            // Keyed by the section, not the slot: a swap must carry the row's
-            // gesture coroutine with it rather than rebuild it in place.
             key(section.key) {
                 val dragging = section.key == draggedKey
                 Column(
@@ -301,9 +292,6 @@ private fun ReorderableHomeSectionList(
                             modifier = Modifier
                                 .padding(horizontal = 6.dp)
                                 .size(18.dp)
-                                // A constant key on purpose — see the note on
-                                // the row's [key] above: only the handle's own
-                                // identity should ever restart this gesture.
                                 .pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = {
@@ -367,9 +355,7 @@ private val HOME_SECTIONS_MAX_HEIGHT = 340.dp
 private val HOME_EDGE_SCROLL_ZONE = 28.dp
 private val HOME_EDGE_SCROLL_SPEED = 220.dp
 
-/** Which way the card is auto-scrolling while a row is held near an edge, and how fast. [dir] is
- * state because it starts and stops the scroll loop; the speed changes every frame and only that
- * loop reads it. */
+/** Which way the card is auto-scrolling while a row is held near an edge, and how fast. */
 private class HomeDragAutoScroll {
     var dir by mutableIntStateOf(0)
         private set

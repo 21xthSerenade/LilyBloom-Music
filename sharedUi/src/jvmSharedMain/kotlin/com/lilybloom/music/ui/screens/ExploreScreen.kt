@@ -72,10 +72,6 @@ fun ExploreScreen(
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
 ) {
-    // Moods and genres as large editorial text rows, in the server's own
-    // grouping; a category listed under two headings appears under the
-    // first only. Worked out once per feed rather than on every
-    // recomposition of the page.
     val sections = remember(state) {
         val loaded = (state as? UiState.Success)?.data ?: return@remember emptyList()
         val seen = mutableSetOf<Pair<String, String?>>()
@@ -103,8 +99,6 @@ fun ExploreScreen(
                             text = stringResource(Res.string.explore_in_bloom),
                             style = MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onBackground,
-                            // 14dp under the title, the same gap Library leaves
-                            // above its first card (8dp title + 6dp Replay row).
                             modifier = Modifier.padding(
                                 start = PAGE_GUTTER,
                                 end = PAGE_GUTTER,
@@ -162,9 +156,7 @@ fun ExploreScreen(
     }
 }
 
-/** One mood or genre as an editorial row: the name set large in neutral ink, its cover small at the
- * trailing edge, a hairline underneath. No tinted sleeve and no pastel: the type carries the row,
- * the artwork just signs it. */
+/** One mood or genre as an editorial row: the name set large in neutral ink. */
 @Composable
 private fun MoodGenreEditorialRow(
     item: MoodGenre,
@@ -216,9 +208,7 @@ private fun MoodGenreEditorialRow(
     }
 }
 
-/** A solid stripe down the left and the category's cover filling the rest, redrawn as a duotone of
- * the stripe's colour so every card reads as one tinted sleeve rather than a photo pasted onto a
- * swatch. */
+/** A solid stripe down the left and the category's cover filling the rest. */
 @Composable
 fun MoodGenreSleeve(
     item: MoodGenre,
@@ -244,8 +234,6 @@ fun MoodGenreSleeve(
                 )
             }
         }
-        // Pale stripes (Energize's cream, Feel good's mint) would swallow
-        // white type; a soft shade under the title keeps it legible.
         Box(
             Modifier
                 .matchParentSize()
@@ -271,8 +259,6 @@ private class MoodTone(val stripe: Color, val placeholder: Color, val duotone: C
 
 private fun moodTone(item: MoodGenre): MoodTone {
     val base = item.stripeColor?.let { Color(it.toInt()) } ?: fallbackMoodColor(item.title)
-    // YouTube's palette is already pastel; a touch of black keeps it from
-    // glowing against the black page.
     val stripe = lerp(base, Color.Black, .08f)
     val shadow = lerp(base, Color.Black, .68f)
     val highlight = lerp(base, Color.White, .32f)
@@ -283,10 +269,7 @@ private fun moodTone(item: MoodGenre): MoodTone {
     )
 }
 
-/**
- * Maps each pixel's luminance onto the ramp [shadow] to [highlight]. Offsets
- * are in 0..255, which Compose honours on Skia too (it rescales them).
- */
+/** Maps each pixel's luminance onto the ramp [shadow] to [highlight]. */
 private fun duotone(shadow: Color, highlight: Color): ColorFilter {
     fun channel(from: Float, to: Float): FloatArray {
         val span = to - from

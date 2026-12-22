@@ -1,8 +1,6 @@
 import type { PartyMember, PartyPlayback, PartyQueue, PartyTrack } from './models';
 
-/** Where [videoId] is in the party's queue: PartyQueueReading.kt. A party queue keeps its history,
- * so the playing track can be in it twice. The state frame's own index wins when it names the
- * track; otherwise the nearest copy, looking forward first. */
+/** Where [videoId] is in the party's queue: PartyQueueReading.kt. */
 export function partyQueueIndexOf(queue: PartyQueue, playback: PartyPlayback, videoId: string | null | undefined): number {
   if (!videoId) return -1;
   const items = queue.items;
@@ -52,8 +50,7 @@ export function detectSingleMove(before: string[], after: string[], baseOffset =
   return null;
 }
 
-/** The one member who tops up AutoPlay (Autoplay.autoplaySupplierId): the host while connected,
- * else the lowest connected member id; nobody stands in for a host who has locked the party. */
+/** The one member who tops up AutoPlay (Autoplay.autoplaySupplierId). */
 export function autoplaySupplierId(members: PartyMember[], hostOnlyControl: boolean): string | null {
   const host = members.find((m) => m.isHost && m.connected)?.memberId ?? null;
   if (hostOnlyControl) return host;

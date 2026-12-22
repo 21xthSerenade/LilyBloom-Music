@@ -40,8 +40,6 @@ class PosterArrangementsTest {
             anchorX = 0.5f,
             anchorY = 0.47f,
         )
-        // Style is the card's own and survives; the 3D turn is the
-        // preset's star effect and lands over the earlier edit.
         assertEquals(PosterCardStyle.GLASS, applied.getValue("a").style)
         assertEquals(PosterCardStyle.OUTLINE, applied.getValue("b").style)
         val places = PosterArrangement.GRID.slots(2)

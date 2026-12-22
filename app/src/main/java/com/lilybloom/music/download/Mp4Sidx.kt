@@ -7,9 +7,7 @@ import com.lilybloom.music.download.Mp4Boxes.readU64
 import com.lilybloom.music.download.Mp4Boxes.writeU32
 import com.lilybloom.music.download.Mp4Boxes.writeU64
 
-/** Gives a fragmented MP4 the segment index its player needs in order to seek. A fragmented MP4 —
- * `moov` with no samples in it, then a run of `moof`+`mdat` pairs — says nothing about where in
- * time each fragment sits. */
+/** Gives a fragmented MP4 the segment index its player needs in order to seek. */
 object Mp4Sidx {
 
     private class Fragment(val offset: Int, var end: Int, val ticks: Long, val decodeTime: Long?)
@@ -41,22 +39,17 @@ object Mp4Sidx {
             val samples = Mp4Boxes.samples(bytes, moof, trackId, trexDuration, trexSize) ?: return null
             Fragment(moof.offset, moof.end, samples.sumOf { it.duration }, decodeTime(bytes, moof))
         }
-        // A fragment runs until the next one starts, so whatever sits between a
-        // moof and the following one — its mdat, a `free` — is counted into it,
-        // and the last one runs to the end of the file.
         fragments.forEachIndexed { i, f ->
             f.end = fragments.getOrNull(i + 1)?.offset ?: bytes.size
         }
         if (fragments.any { it.ticks <= 0 || it.end - it.offset <= 0 }) return null
 
         val sidxSize = 40 + 12 * fragments.size
-        // Measured from the end of the sidx, which sits where moov ended: the
-        // first moof moves by the sidx's own length and so does that anchor.
         val firstOffset = (fragments.first().offset - moov.end).toLong()
         val out = ByteArray(sidxSize)
         writeU32(out, 0, sidxSize.toLong())
         "sidx".forEachIndexed { i, c -> out[4 + i] = c.code.toByte() }
-        out[8] = 1 // version 1: 64-bit times and offset
+        out[8] = 1
         writeU32(out, 12, trackId)
         writeU32(out, 16, timescale)
         writeU64(out, 20, fragments.first().decodeTime ?: 0L)
@@ -67,7 +60,6 @@ object Mp4Sidx {
             val at = 40 + 12 * i
             writeU32(out, at, (f.end - f.offset).toLong())
             writeU32(out, at + 4, f.ticks)
-            // starts_with_SAP, SAP type 1: every audio frame is a sync sample.
             writeU32(out, at + 8, 0x90000000L)
         }
 

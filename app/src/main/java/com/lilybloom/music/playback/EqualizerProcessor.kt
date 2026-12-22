@@ -18,11 +18,11 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** 10-band parametric equaliser, tone controls, pre-amp and left/right balance. The layout */
+/** 10-band parametric equaliser, tone controls, pre-amp and left/right balance. */
 @UnstableApi
 class EqualizerProcessor : BaseAudioProcessor() {
 
-    /** What the processor is aiming at. Swapped whole, never mutated in place. */
+    /** What the processor is aiming at. */
     private class Tuning(val curve: EqCurve, val balance: Float) {
         companion object {
             val OFF = Tuning(EqCurve.FLAT, 0f)
@@ -62,14 +62,11 @@ class EqualizerProcessor : BaseAudioProcessor() {
 
     private val limiter = PeakLimiter()
 
-    /** Whether the last float block came out altered. Read by [DspChain] on the audio thread to
-     * keep the end-of-chain limiter engaged for as long as this can be pushing peaks past full
-     * scale. */
+    /** Whether the last float block came out altered. */
     var isShaping: Boolean = false
         private set
 
-    /** Aims the equaliser. Called from whoever owns the settings, not from the audio thread;
-     * nothing here is read until the next sub-block boundary. */
+    /** Aims the equaliser. */
     fun setTuning(enabled: Boolean, curve: EqCurve, balance: Float) {
         target = if (enabled) Tuning(curve, balance.coerceIn(-1f, 1f)) else Tuning.OFF
     }
@@ -77,9 +74,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
     val isEnabled: Boolean
         get() = target !== Tuning.OFF
 
-    /**
-     * Configures the Float32 DSP engine for [sampleRate] and [channelCount].
-     */
+    /** Configures the Float32 DSP engine for [sampleRate] and [channelCount]. */
     fun configure(sampleRate: Int, channelCount: Int) {
         this.sampleRate = sampleRate
         this.channelCount = channelCount
@@ -98,10 +93,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
         snapToTarget()
     }
 
-    /**
-     * Processes interleaved Float32 audio samples in [block] in-place.
-     * Preserves dynamic headroom without clamping to [-1.0f, +1.0f].
-     */
+    /** Processes interleaved Float32 audio samples in [block] in-place. */
     fun process(block: AudioBlock) {
         val frameCount = block.frameCount
         if (frameCount == 0 || channelCount < 1 || sampleRate <= 0) return
@@ -128,7 +120,6 @@ class EqualizerProcessor : BaseAudioProcessor() {
                     for (index in 0 until active) {
                         sample = section(activeSlots[index], channel, sample)
                     }
-                    // Headroom is preserved: sample is stored directly as Float
                     block.samples[baseIdx + channel] = sample * channelGain[channel]
                 }
             }
@@ -138,9 +129,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
         }
     }
 
-    /**
-     * 16-bit PCM, any channel count.
-     */
+    /** 16-bit PCM, any channel count. */
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount < 1) {
             Log.w(
@@ -220,8 +209,6 @@ class EqualizerProcessor : BaseAudioProcessor() {
         outputBuffer.flip()
     }
 
-    // ---- Gliding -----------------------------------------------------------
-
     private fun snapToTarget() {
         val tuning = target
         tuning.curve.gainsDb.copyInto(currentGainDb)
@@ -261,8 +248,6 @@ class EqualizerProcessor : BaseAudioProcessor() {
         }
         return true
     }
-
-    // ---- Coefficients ------------------------------------------------------
 
     private fun prepareSections(): Int {
         var active = 0
@@ -328,8 +313,6 @@ class EqualizerProcessor : BaseAudioProcessor() {
             channelGain.fill(preamp)
         }
     }
-
-    // ---- Filter ------------------------------------------------------------
 
     private fun section(slot: Int, channel: Int, input: Float): Float {
         val i = (channel * EqLayout.SLOTS + slot) * 2

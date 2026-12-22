@@ -26,8 +26,6 @@ export function createRecoverableError(message: string, info?: Record<string, un
 export function headersToGenericObject(headers: Headers): Record<string, string> {
   const headersObj: Record<string, string> = {};
   headers.forEach((value, key) => {
-    // Since Edge incorrectly returns the header with a leading new line
-    // character ('\n'), we trim the header here.
     headersObj[key.trim()] = value;
   });
   return headersObj;
@@ -58,7 +56,6 @@ export function makeResponse(
   try {
     responseText = shaka.util.StringUtils.fromBytesAutoDetect(data);
   } catch {
-    /* no-op */
   }
 
   const severity =

@@ -11,9 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 
-/** The TV app's stand-in for the phone's watch bridge (app/src/main/java/.../wear/WearBridge.kt):
- * nobody pairs a watch with a TV, so this keeps Play services Wearable, and the listener service
- * that needs it, out of the TV build altogether. */
+/** The TV app's stand-in for the phone's watch bridge. */
 object WearBridge {
     @Suppress("UNUSED_PARAMETER")
     internal fun publish(context: Context, snapshot: MediaWidgetSnapshot, player: Player, playing: Boolean?) = Unit

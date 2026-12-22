@@ -14,9 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The facade must hand each transport command to the matching method of the delegate (a
- * SessionPlayer in the app), not reduce it to seekTo(index, pos): SessionPlayer gives
- * next/previous/scrub/play their own party, Cast and crossfade handling. */
+/** The facade must hand each transport command to the matching method of the delegate (a. */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class StableSessionDispatchTest {
@@ -105,7 +103,7 @@ class StableSessionDispatchTest {
         val recorder = onMain { Recorder(queue) }
         val facade = onMain { StableSessionPlayer(recorder, Looper.getMainLooper()) }
         val shorter = List(1) { MediaItem.Builder().setMediaId("new$it").build() }
-        onMain { facade.setMediaItems(shorter, /* resetPosition = */ true) }
+        onMain { facade.setMediaItems(shorter, true) }
         assertEquals(listOf("setMediaItems(reset=true)"), recorder.calls)
         assertEquals(0, onMain { facade.currentMediaItemIndex })
     }

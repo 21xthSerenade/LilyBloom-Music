@@ -5,20 +5,17 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import java.util.Locale
 
-/** The identity a googlevideo URL says minted it, as far as its media fetch has to repeat it. */
+/** The identity a googlevideo URL says minted it. */
 data class PlayerClient(
     val clientName: String,
     val clientVersion: String,
     val userAgent: String,
-    /** The host this client runs on, for browser-shaped clients only. Native app clients send none,
-     * and sending one anyway is as wrong as omitting it from a web client. */
+    /** The host this client runs on, for browser-shaped clients only. */
     val origin: String? = null,
 ) {
     val referer: String? get() = origin?.let { "$it/" }
 
-    /** Headers the *media* request must carry for a URL this client minted. googlevideo treats a
-     * mismatch between the request that produced the URL and the one fetching it as reason enough
-     * to throttle the response to a crawl or refuse it with 403. */
+    /** Headers the *media* request must carry for a URL this client minted. googlevideo treats. */
     fun mediaHeaders(): Map<String, String> = buildMap {
         put("User-Agent", userAgent)
         origin?.let { put("Origin", it) }
@@ -93,8 +90,7 @@ data class PlayerClient(
             origin = YOUTUBE_ORIGIN,
         )
 
-        /** The client a googlevideo URL says minted it, so the media fetch can be dressed as that
-         * client whatever produced the URL. */
+        /** The client a googlevideo URL says minted it. */
         fun forStreamUrl(url: String): PlayerClient {
             val parsed = url.toHttpUrlOrNull() ?: return IOS
             val name = parsed.queryParameter("c")?.uppercase(Locale.ROOT) ?: return IOS
@@ -114,14 +110,14 @@ data class PlayerClient(
             }
         }
 
-        /** NewPipe's extraction mints with this; its agent is read from NewPipe so the two can't drift. */
+        /** NewPipe's extraction mints with this; its agent is read from NewPipe so the two can't. */
         private fun visionOs(version: String?) = PlayerClient(
             clientName = "VISIONOS",
             clientVersion = version ?: "1.02",
             userAgent = YoutubeParsingHelper.getVisionOsUserAgent(NewPipe.getPreferredLocalization()),
         )
 
-        /** Largest single range googlevideo reliably serves for [url]'s client; mirrors InnerTubeX's `mediaRangeChunkSize`. */
+        /** Largest single range googlevideo reliably serves for [url]'s client. */
         fun rangeBytesFor(url: String): Long {
             val parsed = url.toHttpUrlOrNull() ?: return Long.MAX_VALUE
             if (!parsed.host.endsWith("googlevideo.com")) return Long.MAX_VALUE

@@ -17,8 +17,7 @@ internal fun interface UsbControl {
     fun transfer(input: Boolean, request: Int, value: Int, index: Int, data: ByteArray)
 }
 
-/** USB Audio Feature Unit volume: the DAC's own attenuator, set in signed 1/256 dB. This is how
- * direct USB output gets a volume at all without scaling a single sample. */
+/** USB Audio Feature Unit volume: the DAC's own attenuator, set in signed 1/256 dB. */
 internal object UsbVolume {
 
     data class Feature(val unit: Int, val interface_: Int, val uac2: Boolean, val channels: List<Int>)
@@ -28,15 +27,11 @@ internal object UsbVolume {
         val minDb: Double = 0.0,
         val maxDb: Double = 0.0,
         val currentDb: Double = 0.0,
-        /**
-         * The quietest channel before startup attenuation; restoring an earlier
-         * setting must respect a DAC volume knob that was turned down since.
-         */
+        /** The quietest channel before startup attenuation. */
         val restoreLimitDb: Double = 0.0,
     )
 
-    /** Follows only an unambiguous playback terminal chain. Never changes a capture Feature Unit or
-     * guesses which input of a mixer or selector is routed; any doubt means no hardware volume. */
+    /** Follows only an unambiguous playback terminal chain. */
     fun feature(raw: ByteArray, interface_: Int, terminal: Int, channels: Int): Feature? {
         var active = false
         var uac2 = false
@@ -134,9 +129,7 @@ internal object UsbVolume {
             return setTargets(control, List(feature.channels.size) { target })
         }
 
-        /** Puts every channel back to the level it had before [open], so the DAC is left as it was
-         * found. The attenuator lives in the DAC, not in the stream, and would otherwise follow it
-         * into Android's own driver and every other app. */
+        /** Puts every channel back to the level it had before [open]. */
         fun restore(control: UsbControl): Snapshot = setTargets(control, original)
 
         internal fun setTargets(control: UsbControl, targets: List<Int>): Snapshot {
@@ -144,8 +137,6 @@ internal object UsbVolume {
             var loudest = Short.MIN_VALUE.toInt()
             for ((i, channel) in feature.channels.withIndex()) {
                 val target = targets[i]
-                // -32768 is USB's negative infinity. A channel already silent is
-                // kept silent; startup must never raise a quieter channel.
                 val value = if (target == Short.MIN_VALUE.toInt()) {
                     target
                 } else {
@@ -173,9 +164,7 @@ internal object UsbVolume {
             /** The quietest level the DAC is brought to before the first audio transfer. */
             private const val STARTUP_DB = -40
 
-            /** Reads every controlled channel's range and current level, then lowers each to at
-             * most [STARTUP_DB] — never raising one — and confirms by read-back before any audio
-             * may play. */
+            /** Reads every controlled channel's range and current level. */
             fun open(control: UsbControl, feature: Feature): Volume {
                 val index = (feature.unit shl 8) or feature.interface_
                 val ranges = mutableListOf<List<Range>>()
@@ -228,9 +217,6 @@ internal object UsbVolume {
                         restoreLimitDb = restoreLimit / 256.0,
                     ),
                 )
-                // Never raise the device's current volume on connection. If the
-                // attenuating write or its read-back fails, put back every
-                // channel we changed before reporting the failure.
                 try {
                     volume.setTargets(control, startup)
                 } catch (error: Throwable) {

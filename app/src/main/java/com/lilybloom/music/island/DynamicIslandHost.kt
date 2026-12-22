@@ -11,9 +11,7 @@ import java.io.File
 /** The window path the island actually runs on after detection/override. */
 enum class DynamicIslandResolvedHost { SYSTEM_OVERLAY, ACCESSIBILITY }
 
-/** Honest built-in island detection and the shared imported-font store. Android has no official API
- * that reports "this phone has a built-in Dynamic Island", so detection is a heuristic over facts
- * the platform does publish, never an invented capability. */
+/** Honest built-in island detection and the shared imported-font store. */
 object DynamicIslandHost {
 
     /** What detection found, for the Settings row to show honestly. */
@@ -47,8 +45,6 @@ object DynamicIslandHost {
         }.getOrNull()
         val makerKnown = manufacturer.lowercase() in BUILT_IN_MANUFACTURERS ||
             brand.lowercase() in BUILT_IN_MANUFACTURERS
-        // Samsung's Now Bar arrived with One UI 7 on Android 15; an older
-        // Samsung has no built-in island surface to prefer.
         val samsungTooOld = manufacturer.equals("samsung", ignoreCase = true) &&
             Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
         return Detection(
@@ -58,9 +54,7 @@ object DynamicIslandHost {
         ).also { cachedDetection = it }
     }
 
-    /** The host for [mode] on this phone. Play Protect trial: the accessibility service is not
-     * declared in the manifest, so every mode resolves to the plain system overlay; the saved mode
-     * is kept untouched for the restore. */
+    /** The host for [mode] on this phone. */
     fun resolve(context: Context, mode: DynamicIslandHostMode): DynamicIslandResolvedHost =
         DynamicIslandResolvedHost.SYSTEM_OVERLAY
 
@@ -76,8 +70,7 @@ object DynamicIslandHost {
         )
 }
 
-/** The shared imported-font store convention: font files live in filesDir/imported_fonts and the
- * chosen one is recorded in the "imported_fonts" SharedPreferences under "selected_font_path". */
+/** The shared imported-font store convention. */
 object IslandImportedFont {
 
     private const val PREFS_NAME = "imported_fonts"
@@ -109,8 +102,7 @@ object IslandImportedFont {
         }
     }
 
-    /** Copies the picked document into the store after validating it: the name must end in .ttf or
-     * .otf and the platform must load a real typeface from the copied bytes. */
+    /** Copies the picked document into the store after validating it. */
     fun importFrom(context: Context, uri: Uri, displayName: String?): File? {
         val name = (displayName ?: uri.lastPathSegment ?: "font")
             .substringAfterLast('/')
@@ -133,9 +125,7 @@ object IslandImportedFont {
         return target
     }
 
-    /** A typeface loaded from [file], or null when the file is not a font the platform can read.
-     * [Typeface.createFromFile] throws on some invalid files and quietly returns the default on
-     * others, so both are treated as "not a font" here. */
+    /** A typeface loaded from [file], or null when the file is not a font the platform can. */
     fun typefaceFromFile(file: File): Typeface? {
         if (!file.isFile) return null
         val loaded = runCatching { Typeface.createFromFile(file) }.getOrNull()

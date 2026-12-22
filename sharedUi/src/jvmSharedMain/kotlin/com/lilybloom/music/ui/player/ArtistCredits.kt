@@ -5,7 +5,7 @@ import com.lilybloom.music.data.model.ArtistNameIndex
 import com.lilybloom.music.data.model.ArtistRef
 import com.lilybloom.music.data.model.CreditJoiner
 
-/** The credits to draw for a track, and how the line is cut into the stretches that get drawn. */
+/** The credits to draw for a track, and how the line is cut into the stretches that get. */
 fun artistCredits(
     artist: String,
     artists: List<ArtistRef>,
@@ -19,8 +19,7 @@ fun artistCredits(
     return credits
 }
 
-/** A credit line split into the people it credits, for rows that state no per-artist links and that
- * nothing else in the session has linked either. */
+/** A credit line split into the people it credits. */
 private fun splitCreditLine(artist: String, primaryArtistId: String?): List<ArtistCredit> {
     val text = artist.trim()
     if (text.isEmpty()) return emptyList()
@@ -37,7 +36,6 @@ private fun splitCreditLine(artist: String, primaryArtistId: String?): List<Arti
         if (name.isNotEmpty()) {
             out += ArtistCredit(
                 name = name,
-                // The track's own id belongs to the lead, and to nobody else.
                 browseId = if (out.isEmpty()) primaryArtistId else null,
             )
         }

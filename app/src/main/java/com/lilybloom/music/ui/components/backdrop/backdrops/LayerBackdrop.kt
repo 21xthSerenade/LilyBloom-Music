@@ -53,14 +53,11 @@ class LayerBackdrop internal constructor(
 
     override val contentVersion: Long get() = version
 
-    /** Called after [version] bumps, for surfaces sampling this backdrop that would otherwise only
-     * learn the content moved on a polling cadence. Listeners must not draw; they schedule their
-     * own redraw. */
+    /** Called after [version] bumps, for surfaces sampling this backdrop that would otherwise. */
     internal val versionListeners = mutableSetOf<() -> Unit>()
 
     internal fun bumpVersion() {
         version++
-        // Copy: a listener may unregister itself while being called.
         versionListeners.toList().forEach { it() }
     }
 

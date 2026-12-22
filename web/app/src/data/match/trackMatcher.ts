@@ -1,7 +1,6 @@
-/** Whether one catalogue's track is the same recording as another's: a port of TrackMatcher.kt
- * (shared/…/data/sources), line for line where it can be. */
+/** Whether one catalogue's track is the same recording as another's. */
 
-/** One row from a catalogue: a YouTube Music search result, a Spotify track, an addon's answer. */
+/** One row from a catalogue: a YouTube Music search result, a Spotify track. */
 export interface MatchCandidate {
   title: string;
   /** Credited artists, as one string ("A, B & C"). */
@@ -28,8 +27,6 @@ interface TitleParts {
   versions: Set<string>;
   context: Set<string>;
 }
-
-// ── Weights ─────────────────────────────────────────────────────────────
 
 const BASE = 100;
 const ARTIST_EXACT = 25;

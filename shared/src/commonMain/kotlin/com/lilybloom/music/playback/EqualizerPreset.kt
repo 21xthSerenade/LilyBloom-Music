@@ -24,9 +24,7 @@ enum class EqualizerPreset(vararg val bandsDb: Float) {
     val bands: List<Float> get() = bandsDb.toList()
 
     companion object {
-        /** The preset whose curve these bands are, or [CUSTOM] if they are nobody's. Lets a
-         * restored backup name what it restored, and lets a slider dragged back to where it
-         * started stop saying "Custom". */
+        /** The preset whose curve these bands are, or [CUSTOM] if they are nobody's. */
         fun matching(bandsDb: List<Float>): EqualizerPreset = entries.firstOrNull { preset ->
             preset != CUSTOM && preset.bandsDb.size == bandsDb.size &&
                 preset.bandsDb.indices.all { kotlin.math.abs(preset.bandsDb[it] - bandsDb[it]) < 0.05f }

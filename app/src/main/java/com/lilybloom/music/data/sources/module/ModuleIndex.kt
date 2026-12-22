@@ -4,9 +4,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/** Parses a raw module-index JSON body into a flat list of [SpineModule]s. Index servers organise
- * modules under arbitrary "category:<key>" top-level keys (e.g. "category:music",
- * "category:debrid_modules", "category:ricky_modules"). */
+/** Parses a raw module-index JSON body into a flat list of [SpineModule]s. */
 object ModuleIndex {
 
     private val excludedCategories = setOf("category:artworks", "category:testing")

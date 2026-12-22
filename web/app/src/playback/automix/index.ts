@@ -19,8 +19,7 @@ export interface AutomixGraph {
   dj: AutoDJ;
 }
 
-/** Routes the player's two <audio> elements through Web Audio, one AutoMix deck each, and builds
- * the mix loop over them. */
+/** Routes the player's two <audio> elements through Web Audio, one AutoMix deck each. */
 export function createAutomixGraph(
   audios: HTMLAudioElement[],
   host: (decks: Deck[]) => Omit<AutomixHost, 'ctx' | 'loopDecks'>,
@@ -31,7 +30,6 @@ export function createAutomixGraph(
   const master = new GainNode(ctx, { gain: 1 });
   master.connect(ctx.destination);
   const decks = audios.map((audio, n) => new Deck(n === 0 ? 'A' : 'B', ctx, audio, master));
-  // the loop mix's stretch decks (AutoMix's own), built the first time a loop mix is prepared
   let loops: Promise<[LoopDeck, LoopDeck]> | null = null;
   const loopDecks = () => (loops ??= Promise.all([LoopDeck.create(ctx, master), LoopDeck.create(ctx, master)]));
   const dj = new AutoDJ({ ctx, loopDecks, ...host(decks) }, onUpdate);

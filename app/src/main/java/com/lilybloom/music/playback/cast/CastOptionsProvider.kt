@@ -7,8 +7,7 @@ import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.CastMediaOptions
 
-/** How the Cast framework is told this app wants to cast. Named in the manifest and read by the
- * framework itself, which is why it is a class of its own. */
+/** How the Cast framework is told this app wants to cast. */
 class CastOptionsProvider : OptionsProvider {
 
     override fun getCastOptions(context: Context): CastOptions {
@@ -19,8 +18,6 @@ class CastOptionsProvider : OptionsProvider {
         return CastOptions.Builder()
             .setReceiverApplicationId(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID)
             .setCastMediaOptions(media)
-            // Leaving the receiver running after the phone has let go of it
-            // keeps a TV on a "casting" screen with nothing driving it.
             .setStopReceiverApplicationWhenEndingSession(true)
             .build()
     }

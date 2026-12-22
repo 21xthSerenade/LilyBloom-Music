@@ -318,10 +318,6 @@ object TvAuthServer {
         return null
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // HTML Templates: Apple TV Mobile Remote & Google Sign-In Pages
-    // ─────────────────────────────────────────────────────────────────────────
-
     private fun getRemoteControlHtml(): String = """
 <!DOCTYPE html>
 <html lang="en">

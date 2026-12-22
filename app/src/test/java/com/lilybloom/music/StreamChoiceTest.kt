@@ -10,8 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** The promise [StreamChoice] makes: a track being served from one copy keeps being served from
- * that copy. */
+/** The promise [StreamChoice] makes: a track being served from one copy keeps being served. */
 class StreamChoiceTest {
 
     private fun stream(host: String) = SourceStream(
@@ -22,8 +21,6 @@ class StreamChoiceTest {
     @Before
     @After
     fun reset() {
-        // Ids used below, cleared both ways round so a failure can't leak into
-        // the next test through the shared object.
         (0..80).forEach { StreamChoice.forget("track-$it") }
     }
 
@@ -47,21 +44,14 @@ class StreamChoiceTest {
         assertEquals(false, StreamChoice.isSubstitute("track-4"))
     }
 
-    /** The eviction that mattered. Overflow used to `clear()` the whole map, which releases every
-     * track being served — including ones with bytes half-written under a key only their own
-     * stream may finish. */
+    /** The eviction that mattered. */
     @Test
     fun `overflow drops the oldest choice rather than all of them`() {
         repeat(40) { StreamChoice.remember("track-$it", stream("host-$it.example"), substituted = true) }
 
-        // The newest write is always honoured under either policy: it is the
-        // track being read right now.
         assertNotNull(StreamChoice.of("track-39"))
         assertEquals("https://host-39.example/track.mp4", StreamChoice.of("track-39")?.url)
 
-        // This is the assertion that separates evicting-the-oldest from emptying the map.
-        // `track-20` is one of the twenty most recent writes, so any bounded map worth the name
-        // still holds it.
         assertNotNull(
             "a recent choice was evicted, so overflow is still emptying the map wholesale",
             StreamChoice.of("track-20"),

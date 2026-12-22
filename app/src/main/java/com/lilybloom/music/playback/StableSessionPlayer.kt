@@ -34,9 +34,7 @@ internal class StableSessionPlayer(
     private val artwork: (MediaMetadata) -> MediaMetadata = { it },
     /** What controllers are shown of the delegate's playback speed; see PlaybackService. */
     private val shownParameters: (PlaybackParameters) -> PlaybackParameters = { it },
-    /** Whether the delegate's own same-item jumps are reported. Not in a car: a loop mix wraps
-     * every bar or two, each report is a fresh playback state, and Android Auto redraws its queue
-     * from the top on each one. */
+    /** Whether the delegate's own same-item jumps are reported. */
     private val reportOwnJumps: () -> Boolean = { true },
 ) : SimpleBasePlayer(looper) {
 
@@ -51,9 +49,7 @@ internal class StableSessionPlayer(
     }
     @Volatile private var released = false
 
-    /** Why playWhenReady last changed on the delegate. Controllers act on it (audio focus loss,
-     * becoming noisy, end of item), so it is relayed rather than every change being reported as a
-     * user request. */
+    /** Why playWhenReady last changed on the delegate. */
     private var playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
 
     private val relay = object : Player.Listener {
@@ -66,10 +62,6 @@ internal class StableSessionPlayer(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            // A jump within one item that the delegate made itself (a loop-mix wrap, a party
-            // catch-up, a receiver's seek). SimpleBasePlayer can't see those: both states read
-            // the same live position supplier. Item changes it infers on its own, and its own
-            // seeks (handleSeek) it already reports.
             if (!seekingSelf && oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
                 (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION || reportOwnJumps())
             ) {
@@ -102,9 +94,6 @@ internal class StableSessionPlayer(
         if (released) return State.Builder().build()
         val p = delegate
         val timeline = p.currentTimeline
-        // SimpleBasePlayer rejects a non-idle, non-ended state over an empty
-        // playlist. The delegate reports a Cast/watch receiver's state while
-        // the phone's queue can already be empty, so never build that pair.
         val playbackState = p.playbackState.let { state ->
             if (timeline.isEmpty && state != Player.STATE_IDLE && state != Player.STATE_ENDED) {
                 Player.STATE_IDLE
@@ -152,8 +141,6 @@ internal class StableSessionPlayer(
     private fun done(): ListenableFuture<*> = Futures.immediateVoidFuture()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        // play()/pause(), not the playWhenReady setter: SessionPlayer gives
-        // play() a party-deferral and Cast path of its own.
         if (playWhenReady) delegate.play() else delegate.pause()
         return done()
     }
@@ -246,12 +233,8 @@ internal class StableSessionPlayer(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<*> {
-        // SimpleBasePlayer passes C.INDEX_UNSET for setMediaItems(items,
-        // resetPosition = true). Handed to ExoPlayer as an index, that means
-        // "keep the current index and position" — the opposite — and throws
-        // IllegalSeekPositionException when the new list is shorter.
         if (startIndex == C.INDEX_UNSET) {
-            delegate.setMediaItems(mediaItems, /* resetPosition = */ true)
+            delegate.setMediaItems(mediaItems, true)
         } else {
             delegate.setMediaItems(mediaItems, startIndex, startPositionMs)
         }
@@ -320,15 +303,12 @@ internal class StableSessionPlayer(
     }
 }
 
-/** The delegate's timeline in queue order whatever the shuffle flag says. SessionPlayer reports the
- * *app's* shuffle (which reorders the queue itself) while ExoPlayer's own shuffle stays off, so
- * play order is always queue order. */
+/** The delegate's timeline in queue order whatever the shuffle flag says. */
 @OptIn(UnstableApi::class)
 internal class QueueOrderTimeline(
     timeline: Timeline,
     private val artwork: (MediaMetadata) -> MediaMetadata = { it },
-    /** The playing track. Every track after it, and any still loading, is shown as one fixed
-     * placeholder, whatever ExoPlayer has loaded of it. */
+    /** The playing track. */
     private val current: Int = C.INDEX_UNSET,
 ) : ForwardingTimeline(timeline) {
     private fun hidden(windowIndex: Int, placeholder: Boolean) =

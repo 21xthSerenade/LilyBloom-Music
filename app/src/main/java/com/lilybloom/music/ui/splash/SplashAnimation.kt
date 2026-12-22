@@ -47,14 +47,9 @@ import kotlin.math.sin
 private const val APP_NAME = "LilyBloom Music"
 private const val APP_SLOGAN = "Your sound in bloom"
 
-/** The mark's box, and so its drawn width: the original lily file is wider than it is tall and fits
- * inside this square. */
+/** The mark's box, and so its drawn width: the original lily file is wider than it is tall. */
 private val MARK_SIZE = 148.dp
 
-// The one timeline, in milliseconds from the first Compose frame. The mark
-// blooms and settles while the name arrives letter by letter and the slogan
-// follows; the whole overlay then fades onto whatever the app opens with
-// (Home, or the welcome flow on a first run).
 private const val BLOOM_START_MS = 0L
 private const val BLOOM_END_MS = 1_050L
 private const val NAME_START_MS = 180L
@@ -70,15 +65,9 @@ private const val FADE_MS = 400L
 private const val MAX_FRAME_MS = 50L
 private const val TOTAL_MS = FADE_START_MS + FADE_MS
 
-// With reduce animation on there is no bloom, no stagger and no rise: the
-// complete splash rests briefly and fades, nothing else.
 private const val REDUCED_REST_MS = 320L
 private const val REDUCED_FADE_MS = 200L
 
-// Cormorant Garamond, the elegant serif closest to the GitHub banner
-// lettering, under the SIL Open Font License (see
-// assets/OFL-CormorantGaramond.txt). The name is set bold in it and the
-// slogan regular, exactly as the banner sets the two lines.
 private val SplashSerif = FontFamily(
     Font(R.font.cormorant_garamond_regular, FontWeight.W400),
     Font(R.font.cormorant_garamond_bold, FontWeight.W700),
@@ -89,7 +78,6 @@ private fun progress(elapsedMs: Long, startMs: Long, endMs: Long): Float {
     if (elapsedMs <= startMs) return 0f
     if (elapsedMs >= endMs) return 1f
     val t = (elapsedMs - startMs).toFloat() / (endMs - startMs).toFloat()
-    // Smootherstep: neither end of the motion shows as a kink.
     return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
@@ -103,14 +91,9 @@ fun SplashAnimation(
 ) {
     var finished by remember { mutableStateOf(false) }
     var revealStarted by rememberSaveable { mutableStateOf(false) }
-    // The accumulated timeline itself is saveable, so a recreation mid splash (a day/night flip, a
-    // font-scale change) resumes where it stood instead of replaying or, as a saved frame-clock
-    // start did, jumping straight to the end.
     var elapsedMs by rememberSaveable { mutableLongStateOf(0L) }
     var lastFrameNanos by remember { mutableLongStateOf(0L) }
 
-    // Reduce motion is the in-app switch or the system's animator scale
-    // at zero, whichever the listener set.
     val context = LocalContext.current
     val systemAnimationsOff = remember(context) {
         runCatching {
@@ -163,10 +146,6 @@ fun SplashAnimation(
     } else {
         1f - progress(elapsedMs, FADE_START_MS, TOTAL_MS)
     }
-    // The bloom: the mark opens from a small, transparent bud, swells a
-    // touch past its resting size and settles at exactly 1. There is no
-    // system-phase mark to match, so the first frame is the plain splash
-    // colour and the lily's arrival is the animation itself.
     val bloomProgress = progress(elapsedMs, BLOOM_START_MS, BLOOM_END_MS)
     val bloom = if (reduceMotion) {
         0f
@@ -188,10 +167,6 @@ fun SplashAnimation(
     } else {
         progress(elapsedMs, SLOGAN_START_MS, SLOGAN_START_MS + SLOGAN_MS)
     }
-    // The name, letter by letter, in one text so its layout and kerning are
-    // the finished word's from the first frame; only the letters' opacity
-    // travels. The space takes its turn like any other character, which
-    // keeps the two words' timing even.
     val name = buildAnnotatedString {
         APP_NAME.forEachIndexed { index, letter ->
             val alpha = if (reduceMotion) {
@@ -220,9 +195,6 @@ fun SplashAnimation(
                 .clearAndSetSemantics {
                     contentDescription = "$APP_NAME. $APP_SLOGAN"
                 }
-                // Placed, not offset after the fact: the column sits low enough that the mark's
-                // centre is the screen's centre for the whole splash. Measured from the column
-                // itself, so a larger font scale, which makes the words taller, still starts from
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     val drop = (placeable.height - MARK_SIZE.roundToPx()) / 2f
@@ -259,8 +231,6 @@ fun SplashAnimation(
                 fontSize = 19.sp,
                 fontWeight = FontWeight.W400,
                 color = foreground.copy(alpha = sloganAlpha),
-                // Rises the last few pixels as it fades in; the space it
-                // rises into is already reserved, so nothing below moves.
                 modifier = Modifier.offset {
                     IntOffset(0, ((1f - sloganAlpha) * 8.dp.toPx()).roundToInt())
                 },

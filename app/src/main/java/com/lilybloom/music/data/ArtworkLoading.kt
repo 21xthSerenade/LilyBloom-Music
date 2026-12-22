@@ -25,17 +25,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** How artwork loads are paced, so a sharp cover never costs more than the surface drawing it
- * needs. */
+/** How artwork loads are paced, so a sharp cover never costs more than the surface drawing. */
 class ArtworkGateInterceptor : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String
-        // Already decoded and in memory: drawing it must not queue
-        // behind downloads. The key is the one Coil itself builds for
-        // a URL request; a miss here only means the load is gated as
-        // usual, never that it is skipped.
         if (url != null && isInMemoryCache(request, url)) {
             return record(chain)
         }
@@ -72,8 +67,7 @@ internal const val MAX_CONCURRENT_ARTWORK = 6
 
 private const val MAX_CONCURRENT = MAX_CONCURRENT_ARTWORK
 
-/** A counting gate with two queues: visible loads first, prefetches only into slots nothing visible
- * is waiting for. FIFO within each queue. */
+/** A counting gate with two queues: visible loads first. */
 internal class ArtworkGate(private val maxConcurrent: Int) {
 
     private class Waiter(val prefetch: Boolean) {
@@ -112,8 +106,6 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         } catch (cancelled: CancellationException) {
             mutex.withLock {
                 if (waiter.holdsSlot) {
-                    // Granted and cancelled in the same instant: pass
-                    // the slot on instead of leaking it.
                     running--
                     grantNextLocked()
                 } else {
@@ -131,7 +123,7 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         }
     }
 
-    /** Hands free slots to waiters, visible first. Caller holds [mutex]. */
+    /** Hands free slots to waiters, visible first. */
     private fun grantNextLocked() {
         while (running < maxConcurrent && waiters.isNotEmpty()) {
             val next = waiters.firstOrNull { !it.prefetch } ?: waiters.first()
@@ -146,8 +138,7 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
     internal suspend fun depth(): Pair<Int, Int> = mutex.withLock { running to waiters.size }
 }
 
-/** Where artwork time actually goes, counted on the phone: how many covers came from memory, from
- * disk and from the network, and how long each kind took. */
+/** Where artwork time actually goes, counted on the phone. */
 internal object ArtworkPerf {
 
     private var memoryHits = 0L
@@ -203,8 +194,7 @@ internal object ArtworkPerf {
     private const val LOG_EVERY = 50L
 }
 
-/** Neighbour artwork, fetched before it is drawn: the next track's cover while this one plays, the
- * rows below the fold while a list is read. */
+/** Neighbour artwork, fetched before it is drawn. */
 object ArtworkPrefetch {
 
     /** Marks a request as a prefetch for [ArtworkGateInterceptor]. */
@@ -215,10 +205,7 @@ object ArtworkPrefetch {
     /** `url|px` already fetched or in flight, oldest first. */
     private val seen = LinkedHashSet<String>()
 
-    /**
-     * Warms [urls] (already sized by the caller through the artwork
-     * ladder) at [px]. Nulls and blanks are skipped.
-     */
+    /** Warms [urls] (already sized by the caller through the artwork ladder) at [px]. */
     fun enqueue(context: Context, urls: List<String?>, px: Int): Job {
         val wanted = urls.filterNotNull().filter { it.isNotBlank() }.distinct()
         return scope.launch {
@@ -241,9 +228,6 @@ object ArtworkPrefetch {
                     .size(px)
                     .apply {
                         extras.set(PREFETCH_KEY, true)
-                        // The player's own slot, so a prefetched next
-                        // cover is the decode the player then draws,
-                        // not a second decode of the same bytes.
                         if (px == PLAYER_ART_PX) {
                             memoryCacheKeyExtra(
                                 PLAYER_ART_MEMORY_CACHE_KEY_EXTRA,

@@ -4,11 +4,10 @@ import com.lilybloom.music.playback.audio.AudioBlock
 import kotlin.math.abs
 import kotlin.math.exp
 
-/** Loudness normalization, applied inside one player's own DSP chain, plus the peak limiter that
- * keeps the result — and a crossfade built on it — from clipping. */
+/** Loudness normalization, applied inside one player's own DSP chain. */
 class LoudnessProcessor {
 
-    /** Linear gain for a media id: 1 when unknown or normalization is off. Must be thread-safe. */
+    /** Linear gain for a media id: 1 when unknown or normalization is off. */
     @Volatile
     var gainFor: (String) -> Float = { 1f }
 
@@ -23,9 +22,7 @@ class LoudnessProcessor {
     @Volatile
     private var trimTarget = 1f
 
-    /** Keeps the limiter running even with no gain of this stage's own to apply. Set by
-     * [com.lilybloom.music.playback.audio.DspChain] before every block, on the audio thread, from
-     * whether the equaliser is shaping it. */
+    /** Keeps the limiter running even with no gain of this stage's own to apply. */
     var holdLimiter = false
 
     private var sampleRate = 0
@@ -40,16 +37,13 @@ class LoudnessProcessor {
     @Volatile
     private var snap = true
 
-    /** Points this chain at a track, and the one after it. Called from the app thread. */
+    /** Points this chain at a track, and the one after it. */
     fun track(mediaId: String?, nextMediaId: String?) {
         this.mediaId = mediaId
         this.nextMediaId = nextMediaId
     }
 
-    /**
-     * Headroom taken off this track while it overlaps another: 1 between
-     * transitions, a little lower during one. Glided on the audio thread.
-     */
+    /** Headroom taken off this track while it overlaps another: 1 between transitions. */
     fun setBlendTrim(value: Float) {
         trimTarget = value.coerceIn(MIN_TRIM, 1f)
     }
@@ -91,9 +85,6 @@ class LoudnessProcessor {
             currentTrim = targetTrim
             snap = false
         }
-        // Parked: nothing to scale and nothing that could clip. Returning before touching a sample
-        // keeps the chain bit-exact while normalization is off or the track happens to need no
-        // correction.
         if (!holdLimiter && targetGain == 1f && targetTrim >= 1f &&
             abs(currentGain - 1f) < SETTLED && currentTrim >= 1f - SETTLED && reduction >= PARK_REDUCTION
         ) {

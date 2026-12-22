@@ -15,14 +15,10 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Comprehensive verification of the Float32 DSP processors: - EqualizerProcessor
- * (FloatAudioProcessor) - SpatialAudioProcessor (FloatAudioProcessor) - TransitionFilterProcessor
- * (FloatAudioProcessor) - DspChain composite pipeline */
+/** Comprehensive verification of the Float32 DSP processors. */
 class FloatDspChainTest {
 
     private val sampleRate = 44100
-
-    // ── EqualizerProcessor Float32 Tests ────────────────────────────────────
 
     @Test
     fun `eq impulse response rings with biquad filter decay`() {
@@ -32,19 +28,18 @@ class FloatDspChainTest {
         // Boost 1 kHz band by +6 dB
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
-        gains[3] = 6.0f // 1000 Hz bell (slot 3)
+        gains[3] = 6.0f
         eq.setTuning(enabled = true, EqCurve(gains, qs, 0f), balance = 0f)
         eq.flush()
 
         val frames = 256
         val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        block.samples[0] = 1.0f // Left impulse
+        block.samples[0] = 1.0f
         block.samples[1] = 0.0f
         block.reset(frames)
 
         eq.process(block)
 
-        // The impulse response must be non-zero past frame 0 (filtering effect)
         var nonZeroCount = 0
         for (f in 1 until frames) {
             if (abs(block.samples[f * 2]) > 1e-4f) nonZeroCount++
@@ -60,7 +55,7 @@ class FloatDspChainTest {
         val boostDb = 6.0f
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
-        val targetSlot = 3 // 1000 Hz bell (slot 3 in EqLayout)
+        val targetSlot = 3
         gains[targetSlot] = boostDb
         eq.setTuning(enabled = true, EqCurve(gains, qs, 0f), balance = 0f)
         eq.flush()
@@ -79,7 +74,6 @@ class FloatDspChainTest {
 
         eq.process(block)
 
-        // Measure steady-state peak amplitude in the second half of the block
         var peakOut = 0f
         for (f in 2048 until frames) {
             val amp = abs(block.samples[f * 2])
@@ -98,8 +92,8 @@ class FloatDspChainTest {
 
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
-        gains[0] = 6.0f // 60 Hz shelf
-        gains[9] = 6.0f // 14 kHz shelf
+        gains[0] = 6.0f
+        gains[9] = 6.0f
         eq.setTuning(enabled = true, EqCurve(gains, qs, 0f), balance = 0f)
         eq.flush()
 
@@ -176,7 +170,6 @@ class FloatDspChainTest {
         val eq = EqualizerProcessor()
         eq.configure(sampleRate, 2)
 
-        // 16-bit resolution floor is ~3.05e-5. Test with 1.0e-7.
         val tinyVal = 1.0e-7f
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
@@ -194,15 +187,12 @@ class FloatDspChainTest {
 
         eq.process(block)
 
-        // In 16-bit PCM this would quantize to 0. In Float32 it must remain non-zero.
         var hasNonZero = false
         for (f in 0 until frames) {
             if (block.samples[f * 2] != 0.0f) hasNonZero = true
         }
         assertTrue("Sub-PCM16 Float32 values must not be truncated to zero", hasNonZero)
     }
-
-    // ── SpatialAudioProcessor Float32 Tests ─────────────────────────────────
 
     @Test
     fun `spatial crossfeed leaks delayed and low-passed signal to opposite channel`() {
@@ -222,7 +212,6 @@ class FloatDspChainTest {
 
         spatial.process(block)
 
-        // After the delay buffer fills (>700 frames), the right channel must have crossfeed signal
         var rightEnergy = 0.0
         for (f in 700 until frames) {
             rightEnergy += abs(block.samples[f * 2 + 1].toDouble())
@@ -250,8 +239,6 @@ class FloatDspChainTest {
         }
     }
 
-    // ── TransitionFilterProcessor Float32 Tests ─────────────────────────────
-
     @Test
     fun `transition low pass attenuates high frequency signal`() {
         val transition = TransitionFilterProcessor()
@@ -272,7 +259,6 @@ class FloatDspChainTest {
 
         transition.process(block)
 
-        // 5 kHz is 10x above 500 Hz cutoff; with 24 dB/octave it should be heavily attenuated
         var peakOut = 0f
         for (f in 512 until frames) {
             val amp = abs(block.samples[f * 2])
@@ -330,8 +316,6 @@ class FloatDspChainTest {
         }
     }
 
-    // ── Cross-Processor (DspChain) Tests ────────────────────────────────────
-
     @Test
     fun `dsp chain preserves float32 precision across all three processors without intermediate quantization`() {
         val chain = DspChain()
@@ -363,8 +347,7 @@ class FloatDspChainTest {
         assertTrue("Sub-LSB Float32 signal must survive entire DSP chain", hasNonZero)
     }
 
-    /** The equaliser hands its overs on rather than clamping them: a stage after it may turn the
-     * signal back down, and an over squared off here would stay squared off. */
+    /** The equaliser hands its overs on rather than clamping them. */
     @Test
     fun `eq stage preserves headroom without clipping above 1_0`() {
         val chain = DspChain()
@@ -379,7 +362,6 @@ class FloatDspChainTest {
 
         val frames = 64
         val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        // Feed 0.9f; +3 dB preamp will lift it to ~1.27f (exceeding nominal 1.0f)
         for (i in 0 until frames * 2) {
             block.samples[i] = 0.9f
         }
@@ -433,7 +415,6 @@ class FloatDspChainTest {
 
         val frames = 512
         val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        // Stereo signal with out-of-phase energy that triggers wide side expansion
         for (f in 0 until frames) {
             val s = 0.95f * sin(2.0 * PI * 100.0 * f / sampleRate).toFloat()
             block.samples[f * 2] = s
@@ -449,8 +430,7 @@ class FloatDspChainTest {
         assertTrue("The limiter should preserve the widened signal without muting (got $peak)", peak > 0.8f)
     }
 
-    /** Holding the limiter on for the equaliser must not outlive it: once the curve has glided
-     * flat, the chain has to be bit-exact again, loud source peaks and all. */
+    /** Holding the limiter on for the equaliser must not outlive it. */
     @Test
     fun `dsp chain is bit exact again once the equaliser is switched off`() {
         val chain = DspChain()
@@ -478,7 +458,6 @@ class FloatDspChainTest {
         }
         repeat(10) { pass() }
         chain.equalizer.setTuning(enabled = false, EqCurve.FLAT, balance = 0f)
-        // Far longer than the EQ glide and the limiter's release together.
         repeat(80) { pass() }
 
         pass()

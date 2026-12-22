@@ -38,30 +38,22 @@ import com.lilybloom.music.data.web.QuietWebChromeClient
 
 class PoTokenWebView private constructor(
     context: Context,
-    // to be used exactly once only during initialization!
     private val continuation: Continuation<PoTokenWebView>,
 ) : PoTokenMinter {
     private val webView = WebView(context)
     private val scope = MainScope()
 
-    // Guards the single-shot init continuation: initialization errors can arrive from several
-    // paths (JS console "Uncaught", botguard request failure, renderer-gone) and a second resume
-    // on a plain Continuation throws IllegalStateException.
     private val initResumed = AtomicBoolean(false)
 
     @Volatile
     private var closed = false
 
-    /**
-     * Set when the renderer died or a generate timed out. The render-gone callback isn't
-     * delivered reliably enough on its own; callers check this to recreate immediately.
-     */
+    /** Set when the renderer died or a generate timed out. */
     @Volatile
     override var isDead: Boolean = false
         private set
     private val poTokenContinuations =
         Collections.synchronizedMap(ArrayMap<String, Continuation<String>>())
-    // Makes each generatePoToken call's continuation key unique (see generatePoToken).
     private val requestCounter = java.util.concurrent.atomic.AtomicLong()
     private val exceptionHandler = CoroutineExceptionHandler { _, t ->
         onInitializationErrorCloseAndCancel(t)
@@ -74,9 +66,8 @@ class PoTokenWebView private constructor(
         //noinspection SetJavaScriptEnabled we want to use JavaScript!
         webViewSettings.javaScriptEnabled = true
         webViewSettings.userAgentString = USER_AGENT
-        webViewSettings.blockNetworkLoads = true // the WebView does not need internet access
+        webViewSettings.blockNetworkLoads = true
 
-        // so that we can run async functions and get back the result
         webView.addJavascriptInterface(this, JS_INTERFACE)
 
         webView.webChromeClient = object : QuietWebChromeClient() {
@@ -92,10 +83,6 @@ class PoTokenWebView private constructor(
                 if (msg.contains("Uncaught")) {
                     val fmt = "\"$msg\", source: ${m.sourceId()} (${m.lineNumber()})"
                     if (initResumed.get()) {
-                        // Post-init: our static HTML already executed fine, so an uncaught error
-                        // here comes from Google's remotely-served botguard/minter JS — transient,
-                        // NOT a BadWebViewException, which would permanently disable poTokens for
-                        // the session in PoTokenGenerator (same rationale as onRenderProcessGone).
                         TrackLog.e(TAG, "Uncaught JavaScript error after initialization")
                         isDead = true
                         val exception = PoTokenException(fmt)
@@ -113,51 +100,39 @@ class PoTokenWebView private constructor(
                         }
                     }
                 }
-                // Recorded above for Copy Log; handled, so WebView does not echo it to logcat.
                 return true
             }
         }
 
         webView.webViewClient = object : WebViewClient() {
-            // API 26+ callback; on providers that don't deliver it the withTimeout nets in
-            // getNewPoTokenGenerator()/generatePoToken() carry the recovery.
             @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.O)
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 val didCrash = runCatching { detail.didCrash() }.getOrNull()
                 TrackLog.e(TAG, "PoToken WebView render process gone (didCrash=$didCrash)")
                 isDead = true
-                // Transient (OOM kill under memory pressure), NOT a BadWebViewException — that
-                // would permanently disable poTokens for the session in PoTokenGenerator.
                 val exception = PoTokenException("WebView render process gone (didCrash=$didCrash)")
                 onInitializationErrorCloseAndCancel(exception)
                 popAllPoTokenContinuations().forEach { (_, cont) ->
                     runCatching { cont.resumeWithException(exception) }
                 }
-                // Consume the event so the framework doesn't kill the app process.
                 return true
             }
         }
     }
 
-    /** Must be called right after instantiating [PoTokenWebView] to perform the actual
-     * initialization. This will asynchronously go through all the steps needed to load BotGuard,
-     * run it, and obtain an `integrityToken`. */
+    /** Must be called right after instantiating [PoTokenWebView] to perform the actual. */
     private fun loadHtmlAndObtainBotguard() {
         TrackLog.d(TAG, "loadHtmlAndObtainBotguard() called")
 
         scope.launch(exceptionHandler) {
             val html = PO_TOKEN_HTML
 
-            // calls downloadAndRunBotguard() when the page has finished loading
             val data = html.replaceFirst("</script>", "\n$JS_INTERFACE.downloadAndRunBotguard()</script>")
             webView.loadDataWithBaseURL("https://www.youtube.com", data, "text/html", "utf-8", null)
         }
     }
 
-    /**
-     * Called during initialization by the JavaScript snippet appended to the HTML page content in
-     * [loadHtmlAndObtainBotguard] after the WebView content has been loaded.
-     */
+    /** Called during initialization by the JavaScript snippet appended to the HTML page. */
     @JavascriptInterface
     fun downloadAndRunBotguard() {
         TrackLog.d(TAG, "downloadAndRunBotguard() called")
@@ -184,10 +159,7 @@ class PoTokenWebView private constructor(
         }
     }
 
-    /**
-     * Called during initialization by the JavaScript snippets from either
-     * [downloadAndRunBotguard] or [onRunBotguardResult].
-     */
+    /** Called during initialization by the JavaScript snippets from either. */
     @JavascriptInterface
     fun onJsInitializationError(error: String) {
         if (BuildConfig.DEBUG) {
@@ -196,10 +168,7 @@ class PoTokenWebView private constructor(
         onInitializationErrorCloseAndCancel(buildExceptionForJsError(error))
     }
 
-    /**
-     * Called during initialization by the JavaScript snippet from [downloadAndRunBotguard] after
-     * obtaining the BotGuard execution output [botguardResponse].
-     */
+    /** Called during initialization by the JavaScript snippet from [downloadAndRunBotguard]. */
     @JavascriptInterface
     fun onRunBotguardResult(botguardResponse: String) {
         TrackLog.d(TAG, "botguardResponse received: chars=${botguardResponse.length}")
@@ -215,8 +184,6 @@ class PoTokenWebView private constructor(
                 // leave 10 minutes of margin just to be sure
                 expirationInstant = Instant.now().plusSeconds(expirationTimeInSeconds).minus(10, ChronoUnit.MINUTES)
 
-                // Store integrityToken and create the minter callback ONCE
-                // NOTE: createPoTokenMinter is now async, so we use .then()
                 TrackLog.d(TAG, "Evaluating createPoTokenMinter JavaScript...")
                 webView.evaluateJavascript(
                     """try {
@@ -242,9 +209,7 @@ class PoTokenWebView private constructor(
             }
         }
     }
-    /**
-     * Called during initialization after the poToken minter has been created successfully.
-     */
+    /** Called during initialization after the poToken minter has been created successfully. */
     @JavascriptInterface
     fun onMinterCreated() {
         TrackLog.d(TAG, "poToken minter created successfully, initialization complete")
@@ -257,22 +222,14 @@ class PoTokenWebView private constructor(
     //region Obtaining poTokens
     override suspend fun generatePoToken(identifier: String): String {
         if (isDead || closed) {
-            // Fail fast (no fixed timeout wait): PoTokenGenerator's retry path recreates the
-            // WebView from scratch.
             throw PoTokenException("PoToken WebView is dead/closed — instance must be recreated")
         }
-        // Continuations are keyed by a per-call unique key, not the raw identifier: concurrent
-        // calls for the same videoId (player + prefetch/download) would otherwise silently
-        // overwrite each other's continuation and orphan one caller into the timeout.
         val requestKey = "$identifier#${requestCounter.incrementAndGet()}"
         return try {
             withTimeout(GENERATE_TIMEOUT_MS) {
                 generatePoTokenInternal(identifier, requestKey)
             }
         } catch (e: TimeoutCancellationException) {
-            // A renderer that never answers is wedged/dead (safety net for providers where
-            // onRenderProcessGone doesn't fire) — drop the pending continuation and fail fast;
-            // PoTokenGenerator's retry recreates the WebView from scratch.
             isDead = true
             popPoTokenContinuation(requestKey)
             TrackLog.e(TAG, "PO-token generation timed out after ${GENERATE_TIMEOUT_MS}ms")
@@ -285,9 +242,6 @@ class PoTokenWebView private constructor(
             suspendCancellableCoroutine { cont ->
                 TrackLog.d(TAG, "PO-token generation requested")
                 addPoTokenEmitter(requestKey, cont)
-                // The IIFE keeps requestKey/u8Identifier lexically captured per call: bare globals
-                // here would let a concurrent call reassign them before this call's promise
-                // resolves, delivering this token to the other call's continuation.
                 webView.evaluateJavascript(
                     """(function() {
                         var requestKey = "$requestKey"
@@ -308,26 +262,16 @@ class PoTokenWebView private constructor(
         }
     }
 
-    /**
-     * Called by the JavaScript snippet from [generatePoToken] when an error occurs in calling the
-     * JavaScript `obtainPoToken()` function.
-     */
+    /** Called by the JavaScript snippet from [generatePoToken] when an error occurs in calling. */
     @JavascriptInterface
     fun onObtainPoTokenError(requestKey: String, error: String) {
         if (BuildConfig.DEBUG) {
             TrackLog.e(TAG, "PO-token JavaScript callback failed")
         }
-        // Always transient here: the minter was already created successfully, so even a
-        // "SyntaxError" comes from Google's challenge/program data, not a broken WebView engine —
-        // buildExceptionForJsError's BadWebViewException mapping would permanently disable
-        // poTokens for the session in PoTokenGenerator.
         popPoTokenContinuation(requestKey)?.resumeWithException(PoTokenException(error))
     }
 
-    /**
-     * Called by the JavaScript snippet from [generatePoToken] with the per-call request key and the
-     * result of the JavaScript `obtainPoToken()` function.
-     */
+    /** Called by the JavaScript snippet from [generatePoToken] with the per-call request key. */
     @JavascriptInterface
     fun onObtainPoTokenResult(requestKey: String, poTokenU8: String) {
         TrackLog.d(TAG, "Encoded PO-token result received")
@@ -379,15 +323,11 @@ class PoTokenWebView private constructor(
                     "x-user-agent" to "grpc-web-javascript/0.1",
                 ).toHeaders())
                 .url(url)
-            // .use{} so the response is closed on the non-200 path too (an unread body would
-            // otherwise strand its connection).
             val (httpCode, body) = withContext(Dispatchers.IO) {
                 httpClient.newCall(requestBuilder.build()).execute().use { response ->
                     response.code to if (response.code == 200) response.body?.string() else null
                 }
             }
-            // Treat an empty 200 body as a failure too: handleResponseBody would otherwise pass
-            // "" to parseChallengeData/parseIntegrityTokenData and fail later with a murkier error.
             if (body.isNullOrEmpty()) {
                 onInitializationErrorCloseAndCancel(PoTokenException("Invalid botguard response (code=$httpCode, empty body)"))
             } else {
@@ -399,7 +339,6 @@ class PoTokenWebView private constructor(
     private fun onInitializationErrorCloseAndCancel(error: Throwable) {
         close()
         if (initResumed.compareAndSet(false, true)) {
-            // The continuation may have been cancelled by the init timeout.
             runCatching { continuation.resumeWithException(error) }
         }
     }
@@ -410,9 +349,6 @@ class PoTokenWebView private constructor(
 
         scope.cancel()
 
-        // WebView methods must run on the thread that created the WebView (main), but some
-        // callers arrive on the JavaBridge thread (onJsInitializationError) — post the teardown
-        // there instead of letting it throw and leak the instance.
         if (Looper.myLooper() == Looper.getMainLooper()) {
             destroyWebView()
         } else {
@@ -422,7 +358,6 @@ class PoTokenWebView private constructor(
 
     @MainThread
     private fun destroyWebView() {
-        // After a render-process crash some WebView methods can throw — never let teardown crash.
         runCatching {
             webView.clearHistory()
             webView.clearCache(true)
@@ -444,11 +379,8 @@ class PoTokenWebView private constructor(
                 "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
         private const val JS_INTERFACE = "PoTokenWebView"
 
-        // Init does network round-trips (botguard Create/GenerateIT) + JS execution; a WebView
-        // that hasn't finished after this long has a dead/wedged renderer or dead network.
         private const val INIT_TIMEOUT_MS = 45_000L
 
-        // A live renderer mints a poToken in well under a second.
         private const val GENERATE_TIMEOUT_MS = 15_000L
 
         private val httpClient: OkHttpClient get() = Http.client
@@ -470,7 +402,6 @@ class PoTokenWebView private constructor(
                 closeQuietly(created)
                 throw PoTokenException("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
             } catch (e: CancellationException) {
-                // Caller cancelled — don't leak the half-initialized WebView.
                 closeQuietly(created)
                 throw e
             }
@@ -479,8 +410,6 @@ class PoTokenWebView private constructor(
         private suspend fun closeQuietly(potWv: PoTokenWebView?) {
             if (potWv == null) return
             withContext(NonCancellable + Dispatchers.Main) {
-                // Mark init resumed so a late JS/network callback can't resume a cancelled
-                // continuation.
                 potWv.initResumed.set(true)
                 potWv.close()
             }

@@ -5,13 +5,10 @@ import com.lilybloom.music.data.listentogether.PartyTrack
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
 
-/** The tier of the queue row at [index]. The functions below take this as a parameter so unit tests
- * can supply tiers directly — on the JVM the metadata bundle a MediaItem carries its tier in is a
- * stub that stores nothing. */
+/** The tier of the queue row at [index]. */
 private fun Player.queueTierAt(index: Int): QueueTier = getMediaItemAt(index).queueTier
 
-/** Headless orchestrator for two-tier Spotify-style queue operations. Owns timeline construction,
- * tier assignment, deterministic queue identity assignment, and user-queue pruning invariants. */
+/** Headless orchestrator for two-tier Spotify-style queue operations. */
 object QueueCoordinator {
 
     /** @see QueueTimeline.asQueueEntry */
@@ -54,8 +51,7 @@ object QueueCoordinator {
         isNext: Boolean,
     ): Int = QueueTimeline.findUserQueueInsertionIndex(timeline, currentIndex, isNext)
 
-    /** Clears only the upcoming USER_QUEUE items from the player's timeline. Invariant: CONTEXT and
-     * AUTOPLAY tracks are completely untouched. */
+    /** Clears only the upcoming USER_QUEUE items from the player's timeline. */
     fun clearUserQueue(player: Player, tierAt: (Int) -> QueueTier = player::queueTierAt) {
         val currentIndex = player.currentMediaItemIndex
         val count = player.mediaItemCount
@@ -71,9 +67,7 @@ object QueueCoordinator {
         player.removeRuns(userQueueIndices)
     }
 
-    /** Removes the ascending [indices] a contiguous run at a time, last run first so the indices
-     * ahead of each removal still hold. Each call makes Media3 publish the whole queue to the
-     * system; see [rotateExpiredHistory]. */
+    /** Removes the ascending [indices] a contiguous run at a time. */
     private fun Player.removeRuns(indices: List<Int>) {
         var end = indices.size
         while (end > 0) {
@@ -109,23 +103,16 @@ object QueueCoordinator {
         targetIndex: Int,
     ): List<Song>? = QueueTimeline.buildJumpQueue(currentTimeline, currentIndex, targetIndex)
 
-    /** Plays the history row at [targetIndex] again as a fresh play: it moves up to the playhead
-     * and the playing track drops into history behind it, so everything played after it stays
-     * history and the upcoming queue is untouched. */
+    /** Plays the history row at [targetIndex] again as a fresh play. */
     fun replayFromHistory(player: Player, targetIndex: Int, positionMs: Long = 0L): Boolean {
         val current = player.currentMediaItemIndex
         if (targetIndex !in 0 until current || current >= player.mediaItemCount) return false
-        // Moving an earlier row past the playhead shifts the playing track to
-        // current - 1 without a transition; the seek then starts the moved row.
         player.moveMediaItem(targetIndex, current)
         player.seekTo(current, positionMs)
         return true
     }
 
-    /**
-     * Executes a semantic queue jump on [player], preserving history up to [Player.getCurrentMediaItemIndex]
-     * and avoiding unintended reshuffling.
-     */
+    /** Executes a semantic queue jump on [player]. */
     fun jumpToQueueItem(
         player: Player,
         targetIndex: Int,
@@ -158,7 +145,6 @@ object QueueCoordinator {
             }
         }
 
-        // Every plan keeps 0..current as it stands, so only the tail is edited in place.
         val historyKept = plan.newOrderIndices.take(currentIndex + 1) == (0..currentIndex).toList()
         if (historyKept) {
             QueueShuffle.replaceChanged(player, currentIndex + 1, count, newItems.drop(currentIndex + 1))

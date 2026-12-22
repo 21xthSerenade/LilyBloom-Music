@@ -1,6 +1,3 @@
-/* The bar's structure and its inline/expanded behaviour are EchoMusicApp/Echo-Music's
- * AppFloatingNavBar + FloatingMiniPlayer (GPL-3.0), over the FloatingTabBar vendored in
- * [com.lilybloom.music.ui.components.floatingtabbar]. */
 @file:OptIn(ExperimentalSharedTransitionApi::class)
 
 package com.lilybloom.music.ui.components
@@ -70,8 +67,7 @@ import com.lilybloom.music.ui.player.AndroidMusicVideo
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.fillMaxSize
 
-/** The liquid glass navigation bar: the iOS 26 shape where the now playing controls and the tabs
- * are one component rather than two stacked bars. */
+/** The liquid glass navigation bar: the iOS 26 shape where the now playing controls and. */
 @Composable
 fun GlassNavBar(
     tabs: List<BottomTab>,
@@ -99,28 +95,16 @@ fun GlassNavBar(
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
-    // Held for the same reason [tabs] is. The glass factory below closes over
-    // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
-    // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
 
-    // The tab content lambdas below are captured once per contentKey and held until it changes, so
-    // a click handler that reached back to this call's `onTabSelected` would go stale the moment
-    // anything it closes over moved.
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
 
-    // Search is the odd one out when collapsed: a circle of its own at the end
-    // of the row. It is the last tab in LilyBloom Music's order, which is where the
-    // shape wants it anyway. Expanded, it is folded back into the pill.
     val standaloneIndex = tabs.lastIndex
 
-    // A factory, not a value — see the note in FloatingTabBar's header. Each of
-    // the three surfaces gets its own glass modifier and so its own shape cache.
-    // The theme's own glass tint, as the liquid top bar has it — no white wash.
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
 
     FloatingTabBar(
@@ -178,29 +162,18 @@ fun GlassNavBar(
                 )
             }
         },
-        // Transparent: the glass surface underneath is the background, and a
-        // colour over it would be the thing you saw instead of the backdrop.
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
             indicatorColor = glassIndicatorColor(),
         ),
-        // Flat, because the glass is not. Every surface here already draws its own
-        // [Shadow.Default] as part of the backdrop pass, and the library's Modifier.shadow on top
-        // of that is a second offscreen layer and a second shadow render for each of them.
         elevations = FloatingTabBarDefaults.elevations(
             inlineElevation = 0.dp,
             expandedElevation = 0.dp,
         ),
-        // Expanded, this is meant to be the plain [FloatingBottomBar] with a different material —
-        // same outer width, same pill inset, same tab padding, same glyph — so the two bars
-        // measure identically and the toggle changes the surface rather than the layout.
         sizes = FloatingTabBarDefaults.sizes(
             tabBarContentPadding = PaddingValues(PILL_INSET),
             tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
-            // Collapsed, Apple's row is narrower and more spaced: 48pt circles
-            // 28pt in from the screen's sides, 14pt apart, centred on the line
-            // the expanded bar's middle runs along.
             inlineComponentSpacing = INLINE_SPACING,
             inlineBarPadding = PaddingValues(
                 start = INLINE_GUTTER - NAV_BAR_GUTTER,
@@ -208,13 +181,9 @@ fun GlassNavBar(
                 bottom = INLINE_LIFT,
             ),
         ),
-        // Held too: this is declared `Any?`, so a fresh list every pass is a
-        // changed argument by identity and defeats skipping on its own.
         contentKey = remember(selectedIndex, tabs, contentColor) {
             listOf(selectedIndex, tabs, contentColor)
         },
-        // Expanded, Search shares the tab pill; collapsed, it is the circle at
-        // the end of the row.
         mergeStandaloneWhenExpanded = true,
     ) {
         tabs.forEachIndexed { index, tab ->
@@ -243,14 +212,10 @@ fun GlassNavBar(
                     color = tint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    // The library's Tab stacks the glyph and the label
-                    // with nothing between them; the plain bar spaces
-                    // them, and this is where that gap goes.
                     modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
                 )
             }
             if (index == standaloneIndex) {
-                // Titled for the expanded bar, where it is the pill's last tab.
                 standaloneTab(key = index, icon = icon, onClick = onClick, title = title)
             } else {
                 tab(key = index, icon = icon, title = title, onClick = onClick)
@@ -310,16 +275,8 @@ private fun GlassNowPlaying(
     val glyphSize = if (isInline) 24.dp else EXPANDED_GLYPH_SIZE
 
     Box(
-        // Inline, the accessory is stretched to the row's height by the tab bar (`fillMaxHeight`
-        // on a row measured at IntrinsicSize.Max), and this row is shorter than that — the tab
-        // pill beside it, with a 28dp glyph in 10dp of padding.
         contentAlignment = Alignment.Center,
-        // The gestures and the tap belong to the whole glass surface, not the
-        // row centred in it. Inline, that row is shorter than the pill it sits
-        // in, and a pull started in the strip above or below it went nowhere —
-        // on a bar only 48dp tall to begin with.
         modifier = Modifier
-            // Outside the press scale, which it lifts along with everything else.
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -468,9 +425,6 @@ private fun GlassNowPlaying(
             }
         }
         if (isInline) {
-            // Collapsed 3-slot row: the selected tab, this pill and Search. Inside the pill,
-            // artwork and titles plus play/pause, so a folded bar can still pause without opening
-            // the player; the skip buttons stay with the expanded form.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -512,10 +466,6 @@ private fun GlassNowPlaying(
                 }
             }
         } else {
-            // Expanded: two separate pills with a gap the background shows
-            // through. Left pill takes the remaining width (artwork, title,
-            // artist; long titles fade inside it and never reach the right
-            // pill), right pill is fixed size (previous, play/pause, next).
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -551,17 +501,13 @@ private fun GlassNowPlaying(
 private val INLINE_GUTTER = 28.dp
 private val INLINE_SPACING = 14.dp
 
-/** Half the difference between the expanded tab row, 62dp, and the collapsed one, 48 — a 28dp glyph
- * in 10dp of padding — so the one folds onto the other's centre line. */
+/** Half the difference between the expanded tab row, 62dp, and the collapsed one, 48. */
 private val INLINE_LIFT = 7.dp
 
-/** The accessory's type, measured off Apple's, collapsed and expanded alike: 13pt over 12pt, set
- * looser than the scale's 16 and 14 as SF Pro Text spaces these sizes — the title less so than
- * measured. */
+/** The accessory's type, measured off Apple's. */
 private val ACCESSORY_TITLE_SIZE = 13.sp
 
-/** W700, which in this app's family draws the Semibold cut (see SFProDisplay): Apple's accessory
- * sets its title in Semibold, and the scale's W600 — the Medium cut — read thin at 13sp. */
+/** W700, which in this app's family draws the Semibold cut (see SFProDisplay). */
 private val ACCESSORY_TITLE_WEIGHT = FontWeight.W700
 private val ACCESSORY_TITLE_TRACKING = 0.15.sp
 private val ACCESSORY_ARTIST_SIZE = 12.sp

@@ -17,8 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/** One addon server, and every question this app knows how to ask it. Three endpoints, all GETs
- * returning JSON, none of them executing anything on this side. */
+/** One addon server, and every question this app knows how to ask it. */
 class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null) {
 
     /** Where this addon lives, with `/manifest.json` and trailing slashes off. */
@@ -43,12 +42,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
     @Volatile
     private var quietUntilMs = 0L
 
-    /** Whether this addon only answers the genuine app, so every request has to carry [AddonAuth]'s
-     * token and proof. */
+    /** Whether this addon only answers the genuine app. */
     @Volatile
     private var authRequired = false
-
-    // ── Manifest ──────────────────────────────────────────────────────────
 
     /** What the addon says it is, or a failure explaining why it can't be used. */
     suspend fun manifest(): Result<AddonManifest> = manifests.get(
@@ -66,23 +62,17 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             if (manifest.requiresLilyBloomAuth) authRequired = true
             manifest
         }.recoverCatching { failure ->
-            // A manifest 404 is not "no such track", it is "no addon here" —
-            // the one place the miss/fault distinction below has to be undone.
             if (failure is AddonNotFound) throw AddonException("No manifest at that URL")
             throw failure
         }
     }
 
-    /** Whether the search endpoint answers, asked without reference to a manifest. The manifest is
-     * a *description* of an addon and the endpoints are the addon. */
+    /** Whether the search endpoint answers, asked without reference to a manifest. */
     suspend fun probeSearch(): Result<Int> =
         fetch<AddonSearchResponse>(endpoint(listOf("search"), mapOf("q" to PROBE_QUERY)))
             .map { it.tracks.size }
 
-    // ── Search ────────────────────────────────────────────────────────────
-
-    /** Tracks the addon holds for [query]. The protocol has no limit parameter — an addon returns
-     * what it returns — so trimming the list is the caller's job. */
+    /** Tracks the addon holds for [query]. */
     suspend fun search(
         query: String,
         tier: String,
@@ -94,10 +84,6 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         val params = settingsFor(tier) +
             listOf("title" to title.trim(), "artist" to artist.trim()).filter { it.second.isNotEmpty() }
         return searches.get(
-            // The parameters are in the key because they are in the request:
-            // the same query at a different quality is a different question,
-            // and an addon whose catalogue differs by tier would otherwise
-            // answer the second one with the first one's rows.
             key = keyOf(trimmed, params.toString()),
             describe = { "▶ addon search(${redact(baseUrl)}) q=\"$trimmed\" tier=$tier quality=${params[QUALITY_KEY]}" },
         ) {
@@ -105,11 +91,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         }.map { it.tracks }
     }
 
-    // ── Stream ────────────────────────────────────────────────────────────
-
-    /** A playable URL for one of this addon's own track ids. [trackId] goes in as a path *segment*
-     * rather than being interpolated into the string: an addon's ids are whatever its backend
-     * uses. */
+    /** A playable URL for one of this addon's own track ids. */
     suspend fun stream(trackId: String, tier: String, stereoOnly: Boolean = false): Result<AddonStream> {
         val params = settingsFor(tier, stereoOnly)
         return streams.get(
@@ -120,10 +102,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         }
     }
 
-    // ── Settings passthrough ──────────────────────────────────────────────
-
-    /** The query parameters that travel with every request. Two layers, and the order between them
-     * is the point. */
+    /** The query parameters that travel with every request. */
     private suspend fun settingsFor(tier: String, stereoOnly: Boolean = false): Map<String, String> {
         val manifest = manifest().getOrNull()
         val declared = manifest?.settings.orEmpty()
@@ -144,9 +123,6 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             params[QUALITY_KEY] = chosen ?: tier
         }
         if (stereoOnly) {
-            // Asked for the stereo mix by name, so nothing that lets the addon
-            // swap in an immersive one: no hint, and a declared `atmos`
-            // setting pinned to its "off" value rather than its default.
             val atmosSetting = declared.firstOrNull { it.key == ATMOS_KEY }
             if (atmosSetting == null) {
                 params.remove(ATMOS_KEY)
@@ -162,15 +138,13 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         return params
     }
 
-    /** `auto` when this device and this user both want immersive audio, null otherwise — the
-     * standard `?atmos=` hint the spec defines for hosts. */
+    /** `auto` when this device and this user both want immersive audio, null otherwise. */
     private fun atmosHint(): String? {
         val wanted = DeviceCodecs.atmosWanted
         return if (wanted) ATMOS_AUTO else null
     }
 
-    /** The option in [options] that best answers a request below the top tier, or null when the
-     * addon enumerated nothing to choose from. */
+    /** The option in [options] that best answers a request below the top tier. */
     private fun matchTier(tier: String, options: List<String>): String? {
         if (options.isEmpty()) return null
         options.firstOrNull { it.equals(tier, ignoreCase = true) }?.let { return it }
@@ -178,8 +152,6 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         return options.firstOrNull { option -> wanted.any { it in option.lowercase() } }
             ?: options.first()
     }
-
-    // ── Transport ─────────────────────────────────────────────────────────
 
     /** `{base}/{segments…}?{params}`, with every part properly encoded. */
     private fun endpoint(segments: List<String>, params: Map<String, String>): String {
@@ -195,16 +167,12 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         runCatching { json.decodeFromString<T>(body(url)) }
             .onFailure { failure ->
                 if (failure is CancellationException) throw failure
-                // A miss is not worth a line. Everything else is: this is the
-                // only place that knows why an addon didn't answer.
                 if (failure !is AddonNotFound) {
                     TrackLog.w(TAG, "  ✗ addon call failed ${redact(url)}: ${failure.message}")
                 }
             }
 
-    /** One GET, with the addon's own back-pressure honoured. A 429 is waited out rather than
-     * surfaced, because the alternative is a source that drops out of the walk the moment it gets
-     * busy. */
+    /** One GET, with the addon's own back-pressure honoured. */
     private suspend fun body(url: String): String = withContext(Dispatchers.IO) {
         var attempt = 0
         var authRetries = 0
@@ -225,9 +193,6 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             var redirect: String? = null
             val wait = client.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {
-                    // Followed by hand because OkHttp strips only Authorization;
-                    // the addon's token and proof are custom headers and would
-                    // otherwise be replayed to whatever host a redirect names.
                     redirect = response.header("Location")
                         ?.let { addonRedirectTarget(currentUrl, it) }
                         ?: throw AddonException("Addon redirect without a usable Location")
@@ -277,8 +242,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         throw AddonException("unreachable")
     }
 
-    /** [AddonAuth]'s headers for [url]'s host. HTTPS only: over plain HTTP anyone on the network
-     * could lift the token and a proof and replay them to this addon within the proof's lifetime. */
+    /** [AddonAuth]'s headers for [url]'s host. */
     private suspend fun authHeaders(url: String, rejectedToken: String?): Map<String, String> {
         val parsed = url.toHttpUrlOrNull() ?: throw AddonException("Invalid addon URL")
         val loopback = parsed.host == "localhost" || parsed.host == "127.0.0.1" || parsed.host == "::1"
@@ -288,8 +252,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         return AddonAuth.headersFor(parsed.host, rejectedToken)
     }
 
-    /** Whether this device can get [AddonAuth]'s credentials for this addon, without asking the
-     * addon anything. */
+    /** Whether this device can get [AddonAuth]'s credentials for this addon. */
     suspend fun checkAuth(): Result<Unit> =
         runCatching { authHeaders(baseUrl, rejectedToken = null); Unit }
             .onFailure { if (it is CancellationException) throw it }
@@ -300,11 +263,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         return (stated ?: (BACKOFF_BASE_MS shl attempt)).coerceIn(BACKOFF_BASE_MS, BACKOFF_CAP_MS)
     }
 
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
-    /** Everything held about this addon, dropped. Reached when the source is edited or removed, at
-     * which point the manifest and every answer shaped by it describe a server that is no longer
-     * the one selected. */
+    /** Everything held about this addon, dropped. */
     fun clear() {
         manifests.clear()
         searches.clear()
@@ -313,8 +272,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         authRequired = false
     }
 
-    /** Makes the next catalogue and stream lookups real requests without disturbing a request
-     * already in flight. */
+    /** Makes the next catalogue and stream lookups real requests without disturbing a request. */
     fun clearCompletedTrackCalls() {
         searches.clearCompleted()
         streams.clearCompleted()
@@ -333,7 +291,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         internal const val QUALITY_KEY = "quality"
 
-        /** The spec's immersive-audio hint: `auto` normally, an "off" only for a stereo row picked by hand. */
+        /** The spec's immersive-audio hint: `auto` normally. */
         private const val ATMOS_KEY = "atmos"
         private const val ATMOS_AUTO = "auto"
         private const val ATMOS_NEVER = "0"
@@ -344,9 +302,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         private const val MANIFEST_SUFFIX = "/manifest.json"
 
-        /** A base URL from whatever the user pasted. An [AddonUrlCodec] share blob is decoded
-         * first, so a paste of `{"url":"..."}` (or its base64) lands on the same base as the URL
-         * itself. */
+        /** A base URL from whatever the user pasted. */
         fun normalizeBase(raw: String): String {
             val trimmed = AddonUrlCodec.resolve(raw).trim().trimEnd('/')
             val lastSegment = trimmed.substringAfterLast('/', "")
@@ -359,15 +315,11 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         fun manifestUrl(base: String): String = "$base$MANIFEST_SUFFIX"
 
-        /** An addon URL with its path hidden, for logging. The path is what is sensitive here,
-         * which is the opposite of the module index's redaction and for a concrete reason: this
-         * protocol puts a user's private token in the path — `https://host/{token}/…`. */
+        /** An addon URL with its path hidden, for logging. */
         fun redact(url: String): String =
             url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}/***" } ?: "***"
 
-        /** How long a manifest is trusted. The spec's own update story is "just update your server"
-         * — the host re-fetches the manifest and users never reinstall — so this cannot be cached
-         * for the session. */
+        /** How long a manifest is trusted. */
         const val MANIFEST_TTL_MS = 10 * 60 * 1000L
 
         /** Whether a catalogue holds a recording is not a fact that turns over minute to minute. */

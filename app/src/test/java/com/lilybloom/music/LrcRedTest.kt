@@ -9,10 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * lrc.red, against what its host actually returned on 2026-10-04 — search hits
- * trimmed to the first few, TTML trimmed to a couple of paragraphs.
- */
+/** lrc.red, against what its host actually returned on 2026-10-04. */
 class LrcRedTest {
 
     /** `GET https://lrc.red/search.json?q=Bohemian Rhapsody Queen` */

@@ -74,7 +74,6 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
   const sequence = only ? [only] : enabledSources();
   if (!sequence.length) return null;
   const { preferSyllables } = useLyricsSettings.getState();
-  // preferSyllables picks a different winner from the same answers, so it is part of the key.
   const key = `${track.videoId}|${track.durationMs}|${track.title}|${track.artist}|${only ?? ''}|${sequence.join(',')}|${preferSyllables}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.result;
@@ -141,14 +140,12 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
     return fetchFrom(source)
       .catch(() => null)
       .then((parsed) => {
-        // An instrumental's notice is no lyrics, from whichever source relays it (QQ through Portato, KuGou).
         const result = parsed?.lines.some((l) => l.text.trim()) && !isInstrumentalNotice(parsed.lines) ? toResult(source, parsed) : null;
         onSource?.(source, result ? 'found' : 'missing');
         return result;
       });
   };
 
-  // Genius starts lazily: only if it's reached.
   const racing = sequence.map((source) => ({ source, job: source === 'genius' ? null : run(source) }));
   let lineSynced: LyricsResult | null = null;
   let plain: LyricsResult | null = null;

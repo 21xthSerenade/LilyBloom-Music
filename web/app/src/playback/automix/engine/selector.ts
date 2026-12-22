@@ -21,12 +21,10 @@ export interface SelectorOptions {
   excludeFileKeys?: string[];
 }
 
-const BPM_HARD_LIMIT = 0.08; // ±8% stretchable
+const BPM_HARD_LIMIT = 0.08;
 const BPM_FULL_SCORE = 0.04;
 
-/** Rank the library as next-track candidates: Camelot adjacency + BPM proximity + energy direction
- * - repetition. Harmonic matches sort first; non-harmonic but tempo-compatible tracks are kept as
- * a reserve so the mix never strands. */
+/** Rank the library as next-track candidates. */
 export function rankCandidates(
   current: TrackAnalysis,
   pool: TrackAnalysis[],
@@ -69,9 +67,6 @@ export function rankCandidates(
     });
   }
 
-  // rescue tier: nothing is tempo-compatible (e.g. one 130 BPM track in an
-  // 85 BPM library) — offer harmonic-first picks anyway; the transition
-  // scheduler refuses extreme stretches and plain-crossfades instead.
   if (candidates.length === 0) {
     for (const a of pool) {
       if (exclude.has(a.fileKey) || noRepeat.has(a.fileKey)) continue;

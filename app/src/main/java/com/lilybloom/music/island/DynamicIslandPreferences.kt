@@ -6,12 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** How the island presents itself while a track plays. [PILL] is LilyBloom's own capsule: cover,
- * title and a small equaliser mark, expanding into the full card on tap. */
+/** How the island presents itself while a track plays. */
 enum class DynamicIslandPreset { PILL, LYRICS, COMPACT }
 
-/** The island's surface colour presets. [MONO] is the default AMOLED black pill with white text in
- * light and dark mode alike. */
+/** The island's surface colour presets. */
 enum class DynamicIslandColor {
     MONO, THEME, LILY, VIOLET, ROSE, AMBER,
     MIDNIGHT, OCEAN, FOREST, SUNSET, GRAPE, CANDY, SAND, SLATE, CRIMSON, TEAL,
@@ -21,25 +19,19 @@ enum class DynamicIslandColor {
 /** Where on the screen the island rests. */
 enum class DynamicIslandPosition { TOP_CENTER, TOP_LEFT, TOP_RIGHT, BOTTOM_CENTER }
 
-/** Which window hosts the island. [AUTO] detects a built-in island style system (see
- * DynamicIslandHost) and prefers the plain system overlay path there, falling back to the
- * accessibility overlay elsewhere; the other two are the listener's manual override. */
+/** Which window hosts the island. */
 enum class DynamicIslandHostMode { AUTO, SYSTEM, ACCESSIBILITY }
 
 /** The island's outline shape, chosen per state. */
 enum class IslandShape { PILL, CUTOUT, ROUNDED }
 
-/** The expanded card's surface gradient. [AURORA] is how it ships: soft radial colour blobs from
- * the playing artwork's own palette over the chosen surface colour, drifting slowly while the card
- * is open unless Reduce animation holds them still. */
+/** The expanded card's surface gradient. */
 enum class IslandGradientPreset { NONE, AURORA, LILY, VIOLET, SUNSET, OCEAN, ROSE, CUSTOM }
 
 /** Which way the expanded card's gradient falls. */
 enum class IslandGradientDirection { DIAGONAL_DOWN, DIAGONAL_UP, HORIZONTAL, VERTICAL }
 
-/** The three colours one gradient preset draws with, as ARGB. [AURORA] is the default and
- * automatic: it uses the playing artwork's own palette, and the brand aurora (teal, purple, pink,
- * as on Home) only until a cover lands. */
+/** The three colours one gradient preset draws with, as ARGB. */
 fun IslandStateStyle.gradientColors(artworkPalette: List<Int>): List<Int> =
     when (gradientPreset) {
         IslandGradientPreset.NONE -> emptyList()
@@ -98,8 +90,7 @@ enum class IslandDragAction { EXPAND_COLLAPSE, OPEN_SHADE, NONE }
 /** What a horizontal flick on the island does. */
 enum class IslandFlickAction { CHANGE_TRACK, EXPAND_COLLAPSE, PLAY_PAUSE, NONE }
 
-/** How long the island lingers after playback pauses or stops before it leaves the screen on its
- * own. */
+/** How long the island lingers after playback pauses or stops before it leaves the screen. */
 enum class IslandIdleTimeout(val minutes: Int) {
     ONE_MINUTE(1),
     FIVE_MINUTES(5),
@@ -108,17 +99,13 @@ enum class IslandIdleTimeout(val minutes: Int) {
     NEVER(0),
 }
 
-/** The lyric typeface, chosen per state. [IMPORTED] is the listener's own TTF/OTF from the shared
- * imported-fonts store (filesDir/imported_fonts, SharedPreferences "imported_fonts", key
- * "selected_font_path"). */
+/** The lyric typeface, chosen per state. */
 enum class IslandLyricFont {
     DEFAULT, SERIF, MONOSPACE, CONDENSED, LIGHT, MEDIUM, BOLD, BLACK,
     CASUAL, CURSIVE, SF_PRO, CORMORANT, IMPORTED,
 }
 
-/** Everything the listener can adjust about one island state: the mini pill and the expanded card
- * each have their own complete copy, persisted under their own preference prefix, so styling one
- * never moves the other. */
+/** Everything the listener can adjust about one island state. */
 data class IslandStateStyle(
     val color: DynamicIslandColor = DynamicIslandColor.MONO,
     /** The listener's own colour, ARGB, used when [color] is CUSTOM. */
@@ -132,8 +119,7 @@ data class IslandStateStyle(
     val opacity: Float = 1f,
     /** Translucent liquid-glass surface with a bright rim. */
     val liquidGlass: Boolean = false,
-    /** Aurora gradient over the expanded card; NONE keeps it solid.
-     *  Only the expanded style's gradient is ever drawn. */
+    /** Aurora gradient over the expanded card; NONE keeps it solid. */
     val gradientPreset: IslandGradientPreset = IslandGradientPreset.NONE,
     val gradientDirection: IslandGradientDirection =
         IslandGradientDirection.DIAGONAL_DOWN,
@@ -166,8 +152,7 @@ data class IslandStateStyle(
             showTitle = false,
         )
 
-        /** The expanded card as it ships: AMOLED black under an animated aurora taken from the
-         * playing artwork. The mini pill above stays solid AMOLED with no gradient at all. */
+        /** The expanded card as it ships: AMOLED black under an animated aurora taken from the. */
         val EXPANDED = IslandStateStyle(
             gradientPreset = IslandGradientPreset.AURORA,
         )
@@ -191,18 +176,13 @@ data class DynamicIslandSettings(
     /** Multiplier on the automatic size, 0.85 to 1.30. */
     val sizeScale: Float = 1.0f,
     val position: DynamicIslandPosition = DynamicIslandPosition.TOP_CENTER,
-    /** Distance in dp from the chosen edge. The default rests the pill on the status bar's own
-     * line, centred between the clock and the status icons; the slider and a drag exist so a
-     * punch-hole camera can be cleared. */
+    /** Distance in dp from the chosen edge. */
     val edgeOffsetDp: Int = DEFAULT_OFFSET_DP,
     /** Manual calibration correction only, in dp with a tenth-of-a-dp step. */
     val calibrationOffsetXDp: Float = 0f,
     val calibrationOffsetYDp: Float = 0f,
     /** No spring at all: the island changes form at once. */
     val reduceAnimation: Boolean = false,
-    // Legacy single-style fields, kept persisted so an older build still
-    // reads its settings. The engine reads the per-state styles above;
-    // these mirror the expanded style on every save.
     val color: DynamicIslandColor = DynamicIslandColor.MONO,
     val showLyrics: Boolean = true,
     val capsuleWidthDp: Float = DEFAULT_CAPSULE_WIDTH_DP,
@@ -220,9 +200,7 @@ data class DynamicIslandSettings(
     }
 }
 
-/** The island's own preferences, kept apart from
- * [AppSettings][com.lilybloom.music.data.settings.AppSettings] so this feature carries its state
- * with it and no shared settings file has to grow for it. */
+/** The island's own preferences, kept apart from. */
 object DynamicIslandPreferences {
 
     private const val PREFS_NAME = "lilybloom_dynamic_island"
@@ -237,8 +215,7 @@ object DynamicIslandPreferences {
     @Volatile
     private var miniTextExplicit = false
 
-    /** Whether the listener has explicitly chosen the idle timeout and the expanded gradient since
-     * their defaults changed (one minute, artwork aurora). */
+    /** Whether the listener has explicitly chosen the idle timeout and the expanded gradient. */
     @Volatile
     private var idleExplicit = false
 
@@ -258,8 +235,6 @@ object DynamicIslandPreferences {
                 .coerceIn(0, MAX_OFFSET_DP)
             var calibrationReset = false
             if (prefs.getInt(KEY_CALIBRATION_REV, 0) < CALIBRATION_REV) {
-                // The automatic seat now derives the lens centre from the cutout rect itself,
-                // including punch-hole rects that run to the top edge.
                 calibrationReset = true
                 prefs.edit()
                     .putInt(KEY_CALIBRATION_REV, CALIBRATION_REV)
@@ -268,8 +243,6 @@ object DynamicIslandPreferences {
                     .apply()
             }
             if (prefs.getInt(KEY_DESIGN_REV, 0) < DESIGN_REV) {
-                // Calibration became automatic (cutout rect plus status bar height), with the
-                // manual offsets demoted to a small correction.
                 calibrationReset = true
                 if (!prefs.contains(KEY_DESIGN_REV) && color == DynamicIslandColor.THEME) {
                     color = DynamicIslandColor.MONO
@@ -287,15 +260,8 @@ object DynamicIslandPreferences {
                     .putFloat(KEY_CAL_OFFSET_Y, 0f)
                     .apply()
             }
-            // Mini lyric/title now ship off. A saved mini style is the listener's existing look
-            // and is preserved untouched below; only a pill with nothing saved takes the new
-            // default.
             miniTextExplicit = prefs.getBoolean(KEY_MINI_TEXT_EXPLICIT, false)
             if (!prefs.contains(KEY_MINI_TEXT_REV)) {
-                // First load since the default changed: a pill that
-                // already has a saved style keeps it, and is marked as
-                // chosen so no later migration second-guesses it. A pill
-                // with nothing saved is a new user on the new default.
                 miniTextExplicit = miniTextExplicit ||
                     prefs.contains(PREFIX_MINI + "show_lyric") ||
                     prefs.contains(PREFIX_MINI + "show_title")
@@ -323,9 +289,6 @@ object DynamicIslandPreferences {
             } else {
                 IslandShape.PILL
             }
-            // Per-state styles: a state with no saved style of its own
-            // inherits the old single style, so an upgrade keeps the look
-            // the listener already chose on both states.
             val mini = loadStyle(
                 prefs, PREFIX_MINI,
                 IslandStateStyle.MINI.copy(
@@ -346,8 +309,6 @@ object DynamicIslandPreferences {
                     animationElasticity = legacyElasticity,
                 ),
             )
-            // One-time default migration: idle hide ships at one minute and the expanded card
-            // ships with the artwork aurora.
             idleExplicit = prefs.getBoolean(KEY_IDLE_EXPLICIT, false)
             gradientExplicit = prefs.getBoolean(KEY_GRADIENT_EXPLICIT, false)
             var idleTimeout = enumPref(
@@ -360,9 +321,6 @@ object DynamicIslandPreferences {
                 } else if (prefs.contains(KEY_IDLE_TIMEOUT)) {
                     idleExplicit = true
                 }
-                // The gradient source ships as Automatic (artwork). Until the source popup named
-                // that option, the only picker was a row of unlabelled swatches, so a saved
-                // preset, custom or solid card from those builds cannot prove the listener ever
                 if (!gradientExplicit &&
                     expandedStyle.gradientPreset != IslandGradientPreset.AURORA
                 ) {
@@ -443,7 +401,6 @@ object DynamicIslandPreferences {
                     .coerceIn(MIN_CAL_OFFSET_Y, MAX_CAL_OFFSET_Y),
                 mini = it.mini.clamped(),
                 expanded = it.expanded.clamped(),
-                // Legacy mirrors follow the per-state styles.
                 color = it.expanded.color,
                 showLyrics = it.expanded.showLyric,
                 cutoutShape = it.mini.shape == IslandShape.CUTOUT,
@@ -452,9 +409,6 @@ object DynamicIslandPreferences {
             )
         }
         _settings.value = next
-        // The mini lyric/title toggles actually moving is an explicit
-        // choice; record it so the saved value is never mistaken for a
-        // default a later build may change.
         if (next.mini.showLyric != previous.mini.showLyric ||
             next.mini.showTitle != previous.mini.showTitle
         ) {
@@ -635,8 +589,7 @@ object DynamicIslandPreferences {
     /** Precise cutout-centre calibration revision. */
     private const val CALIBRATION_REV = 1
 
-    /** Mini lyric/title default revision; separate from [DESIGN_REV] so
-     *  the default change never re-runs the calibration reset. */
+    /** Mini lyric/title default revision; separate from [DESIGN_REV] so the default change. */
     private const val MINI_TEXT_REV = 1
 
     /** Idle one-minute and automatic artwork gradient revision. */

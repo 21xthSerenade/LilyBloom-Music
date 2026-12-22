@@ -14,8 +14,7 @@ import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** Derives the identifiers sent to one party server from a local secret plus that server's
- * canonical base URL. */
+/** Derives the identifiers sent to one party server from a local secret plus that server's. */
 internal object PartyPseudonyms {
     private const val VERSION = "bit-chord/party-pseudonym/v1"
 

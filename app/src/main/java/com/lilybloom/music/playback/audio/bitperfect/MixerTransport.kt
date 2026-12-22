@@ -22,9 +22,7 @@ import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import java.nio.ByteBuffer
 
-/** Android 14's bit-perfect mixer: the app asks AudioFlinger to open the USB output at exactly the
- * track's format and stop mixing, resampling and applying volume, then plays one [AudioTrack]
- * pinned to that device. */
+/** Android 14's bit-perfect mixer: the app asks AudioFlinger to open the USB output at. */
 @RequiresApi(34)
 internal class MixerTransport private constructor(
     private val manager: AudioManager,
@@ -69,7 +67,6 @@ internal class MixerTransport private constructor(
     override fun play() {
         failure?.let { throw BitPerfectTransportException(it) }
         track.play()
-        // No samples may be written until the route actually resolves to our DAC.
         if (!verifiedRoute()) {
             track.pause()
             failure = "USB route could not be verified"
@@ -134,9 +131,7 @@ internal class MixerTransport private constructor(
                 it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
             }
 
-        /** The format this DAC would open at for the track: its own when offered. Failing that,
-         * with [convert] the best it has, by [BitPerfectPcm.rankRates] and
-         * [BitPerfectPcm.dacBits]; without it, null. */
+        /** The format this DAC would open at for the track: its own when offered. */
         fun bestFormat(
             manager: AudioManager,
             device: AudioDeviceInfo,
@@ -191,7 +186,6 @@ internal class MixerTransport private constructor(
                 ) {
                     throw BitPerfectTransportException("format")
                 }
-                // Never change STREAM_MUSIC volume: the DAC owns volume in this mode.
                 track.setVolume(1f)
                 return MixerTransport(
                     manager = manager,

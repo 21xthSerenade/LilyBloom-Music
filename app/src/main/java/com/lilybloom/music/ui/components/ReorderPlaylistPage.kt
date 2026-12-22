@@ -61,8 +61,7 @@ import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.theme.ArtworkPalette
 
-/** Rearranges one of the account's playlists: every entry with a handle to drag it by, and nothing
- * sent until Save. */
+/** Rearranges one of the account's playlists: every entry with a handle to drag it by. */
 @Composable
 fun ReorderPlaylistPage(
     playlist: UserPlaylist,
@@ -107,7 +106,6 @@ fun ReorderPlaylistPage(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            // The page's filled pill — white with dark text, as its Play is.
             Button(
                 onClick = { onSave(order.toList()) },
                 enabled = changed && !saving,
@@ -157,8 +155,7 @@ fun ReorderPlaylistPage(
     }
 }
 
-/** The drag itself, over a lazy list so a playlist of hundreds of tracks doesn't compose all of
- * them at once. */
+/** The drag itself, over a lazy list so a playlist of hundreds of tracks doesn't compose. */
 @Composable
 private fun ReorderableSongList(
     order: MutableList<Song>,
@@ -180,8 +177,6 @@ private fun ReorderableSongList(
         val dragged = items.firstOrNull { it.key == key } ?: return
         val top = dragged.offset + offset
         val center = top + dragged.size / 2f
-        // Songs only: the footer after the last row is a list item too, and
-        // carrying a row onto it would move it to an index past the end.
         val target = items.firstOrNull { item ->
             item.key != key && item.index < order.size &&
                 center >= item.offset && center <= item.offset + item.size
@@ -190,17 +185,12 @@ private fun ReorderableSongList(
             val from = dragged.index
             val to = target.index
             if (from !in order.indices) return
-            // LazyColumn holds its place by the key of the first visible row;
-            // moving that row would drag the whole list along with it, so the
-            // current position is pinned explicitly across the swap.
             val first = listState.firstVisibleItemIndex
             val firstOffset = listState.firstVisibleItemScrollOffset
             order.add(to, order.removeAt(from))
             if (from == first || to == first) listState.requestScrollToItem(first, firstOffset)
             offset -= (target.offset - dragged.offset).toFloat()
         }
-        // Near either edge the list scrolls under the held row, so a track
-        // can be carried further than one screen.
         val viewport = listState.layoutInfo
         autoScroll = when {
             top < viewport.viewportStartOffset + edgeZone && listState.canScrollBackward -> -edgeSpeed
@@ -224,8 +214,6 @@ private fun ReorderableSongList(
             previous = now
             val scrolled = listState.scrollBy(autoScroll * seconds)
             if (scrolled == 0f) break
-            // The list moved and the finger didn't: the row's slot went with
-            // the list, so the row is drawn that much further from it.
             offset += scrolled
             settle()
         }
@@ -272,9 +260,6 @@ private fun ReorderRow(
     onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Holding anywhere on the row picks it up too, not only the handle — the
-    // handle is a small target, and a long press is what lists elsewhere on
-    // the phone teach people to try first.
     val gestures = Modifier.pointerInput(enabled) {
         if (!enabled) return@pointerInput
         detectDragGesturesAfterLongPress(
@@ -290,7 +275,6 @@ private fun ReorderRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // Opaque when lifted: it is drawn over the rows it passes.
             .background(if (lifted) palette.elevated.compositeOver(palette.background) else Color.Transparent)
             .then(gestures)
             .padding(start = 22.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),

@@ -5,8 +5,7 @@ import { usePlayer } from '@/state/player';
 /** Set once the user ticks "Don't show this again". */
 const DISMISSED_KEY = 'lilybloom:automix-memory-warning';
 
-/** Turning Automix on, through a warning about its memory use until the user dismisses it for good
- * (Settings → Crossfade, and the Up Next menu). */
+/** Turning Automix on, through a warning about its memory use until the user dismisses it. */
 export function useTurnOnAutomix(): { turnOn: () => void; dialog: ReactNode } {
   const enable = useCallback(() => usePlayer.getState().setAutomix(true), []);
   const { ask, dialog } = useRememberedConfirm(DISMISSED_KEY, enable, {

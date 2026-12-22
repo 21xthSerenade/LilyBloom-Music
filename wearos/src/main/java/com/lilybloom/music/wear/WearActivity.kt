@@ -40,9 +40,7 @@ class WearActivity : ComponentActivity() {
 
     private val ambient = mutableStateOf(Ambient())
 
-    /** Always-on. The activity stays up when the screen dims instead of handing back to the watch
-     * face, and draws the ambient player until it wakes. Listening carries on through it, so a
-     * track change still shows. */
+    /** Always-on. */
     private val ambientObserver by lazy {
         AmbientLifecycleObserver(
             this,
@@ -69,13 +67,9 @@ class WearActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(ambientObserver)
-        // For the watch-face icon while the phone plays. Asked once; a "no"
-        // only costs that icon — the app itself works the same.
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         }
-        // Listening follows the screen: on while the app is visible, off the
-        // moment the watch face comes back. Nothing runs in the background.
         lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) = model.link.start()
@@ -83,8 +77,6 @@ class WearActivity : ComponentActivity() {
             },
         )
         lifecycleScope.launch {
-            // Whenever the app is on screen, an install waiting on the wearer's
-            // yes is shown — opened by the phone after an update, or by hand.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 SelfUpdate.pendingConfirm.filterNotNull().collect { confirm ->
                     SelfUpdate.pendingConfirm.value = null

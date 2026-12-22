@@ -1,9 +1,7 @@
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 // AGPL-3.0-only: see ./LICENSE and ./NOTICE.md in playback/automix.
 
-/** Beat-grid derivation: turn essentia's raw beat ticks into a constant-tempo grid (least-squares
- * fit) and find the downbeat phase by testing which of the 4 candidate phases maximizes kick-band
- * energy on beat 1. */
+/** Beat-grid derivation: turn essentia's raw beat ticks into a constant-tempo grid. */
 
 export interface GridFit {
   bpm: number;
@@ -14,9 +12,6 @@ export interface GridFit {
   residualMs: number;
 }
 
-/* LilyBloom Music change. AutoMix fitted t_i = offset + i * interval by least squares, numbering
- * the ticks consecutively. essentia leaves gaps where a song drops its beat and wanders through a
- * filtered intro. */
 export function fitGrid(ticks: ArrayLike<number>): GridFit | null {
   const n = ticks.length;
   if (n < 8) return null;
@@ -41,8 +36,6 @@ export function fitGrid(ticks: ArrayLike<number>): GridFit | null {
       if (coherence > best.coherence) best = { interval, coherence, phase: Math.atan2(s, c) };
     }
   };
-  // essentia's ticks sit on an 11.6 ms hop, so the median spacing is only
-  // good to a few percent: scan ±4% in 0.02% steps, then refine.
   scan(median * 0.96, median * 1.04, 400);
   const step = best.interval * 0.0002;
   scan(best.interval - step, best.interval + step, 40);

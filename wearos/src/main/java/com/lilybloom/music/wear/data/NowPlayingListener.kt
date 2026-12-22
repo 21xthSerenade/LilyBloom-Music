@@ -20,9 +20,7 @@ import com.lilybloom.music.wear.R
 import com.lilybloom.music.wear.WearActivity
 import com.lilybloom.music.wear.WearProtocol as P
 
-/** Puts LilyBloom Music's own icon on the watch face while the phone plays. The icon Wear OS shows
- * by itself for phone playback belongs to the system's media controller and opens that, whatever
- * app is playing. */
+/** Puts LilyBloom Music's own icon on the watch face while the phone plays. */
 class NowPlayingListener : WearableListenerService() {
 
     /** The phone driving this watch as its speaker — see [Speaker]. */
@@ -49,8 +47,6 @@ class NowPlayingListener : WearableListenerService() {
             it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == P.PATH_NOW_PLAYING
         } ?: return
         val map = DataMapItem.fromDataItem(latest.dataItem).dataMap
-        // With this watch as the speaker its own media session carries the
-        // ongoing icon, and it opens this app already.
         val playing = map.getBoolean(P.KEY_HAS_TRACK) && map.getBoolean(P.KEY_PLAYING) &&
             !map.getBoolean(P.KEY_WATCH_SPEAKER)
         if (playing) {

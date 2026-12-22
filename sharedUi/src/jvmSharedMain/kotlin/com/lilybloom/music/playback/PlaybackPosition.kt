@@ -8,42 +8,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 
-/** The playhead, deliberately kept out of [PlayerState]. It moves twice a second; everything else
- * on [PlayerState] moves on a track change. */
+/** The playhead, deliberately kept out of [PlayerState]. */
 @Stable
 class PlaybackPosition {
-    /** The latest reading of the playhead. Written through [report], with the time it was taken. */
+    /** The latest reading of the playhead. */
     var positionMs by mutableLongStateOf(0L)
         private set
 
-    /** When [positionMs] was read off the player, on the [System.nanoTime] clock. The lyrics run a
-     * clock of their own between readings, and the only thing that lets them use a reading is
-     * knowing *when* it was true. */
+    /** When [positionMs] was read off the player, on the [System.nanoTime] clock. */
     var sampledAtNanos by mutableLongStateOf(0L)
         private set
 
-    /** Transport state captured with this reading; null for producers using the UI-state fallback. */
+    /** Transport state captured with this reading. */
     var isPlaying by mutableStateOf<Boolean?>(null)
         private set
 
-    /** Only publish a new seek identity together with its landing position, never the old reading. */
+    /** Only publish a new seek identity together with its landing position. */
     internal var sampledSeeks by mutableIntStateOf(0)
         private set
 
-    /** Bumped by the owner every time the playhead jumps on purpose — a seek, a skip, a repeat
-     * starting over — so the lyrics can tell a real jump from a reading that is merely late or
-     * early. Nothing else is allowed to move them backwards. */
+    /** Bumped by the owner every time the playhead jumps on purpose. */
     var seeks by mutableIntStateOf(0)
 
-    /** False while playback is meant to be running but the playhead is not moving yet: a seek still
-     * waiting on its audio. */
+    /** False while playback is meant to be running but the playhead is not moving yet. */
     var advancing by mutableStateOf(true)
 
-    /** Records a reading of the playhead and when it was taken. Pass [sampledAtNanos] when the
-     * reading was made somewhere else and handed over — the desktop's audio thread — so it carries
-     * the moment it was true and not the moment it arrived. */
+    /** Records a reading of the playhead and when it was taken. */
     fun report(positionMs: Long, sampledAtNanos: Long = System.nanoTime(), isPlaying: Boolean? = null) {
-        // An observer still running in paused UI state must see that a new sample is already playing.
         Snapshot.withMutableSnapshot {
             this.positionMs = positionMs
             this.sampledAtNanos = sampledAtNanos

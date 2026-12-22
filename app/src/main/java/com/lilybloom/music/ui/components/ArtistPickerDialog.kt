@@ -50,9 +50,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.icons.SfIcons
 
-/** Which of a collaboration's credited artists to open. The track menu's "Open artist" row has one
- * slot but a byline can carry many channels, so a song that credits more than one artist gets this
- * card instead of silently opening the lead. */
+/** Which of a collaboration's credited artists to open. */
 @Composable
 fun ArtistPickerDialog(
     song: Song,
@@ -62,7 +60,6 @@ fun ArtistPickerDialog(
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val scroll = rememberScrollState()
-    // A tap already on its way to a page must not also file a second one.
     var picked by remember { mutableStateOf(false) }
     val pick: (ArtistRef) -> Unit = { artist ->
         if (!picked) {
@@ -141,7 +138,6 @@ private fun ArtistRow(artist: ArtistRef, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ACTION_HEIGHT)
-            // iOS washes the whole row instead of drawing a ripple inside it.
             .background(if (pressed) onSurface.copy(alpha = 0.09f) else Color.Transparent)
             .clickable(
                 indication = null,

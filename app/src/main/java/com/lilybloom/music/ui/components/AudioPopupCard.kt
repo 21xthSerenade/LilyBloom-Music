@@ -38,9 +38,7 @@ private val POPUP_SCRIM_COLOR = Color.Black.copy(alpha = 0.4f)
 private val POPUP_WIDTH = 320.dp
 private val POPUP_CONTENT_MAX_HEIGHT = 420.dp
 
-/** The frosted card the output drawer's popups open into — the one [AudioPipelineDialog] was drawn
- * in, lifted out so the Cast picker is the same object rather than a second one made to look like
- * it. */
+/** The frosted card the output drawer's popups open into. */
 @Composable
 internal fun AudioPopupCard(
     hazeState: HazeState,
@@ -71,8 +69,6 @@ internal fun AudioPopupCard(
                 .width(POPUP_WIDTH)
                 .clip(POPUP_CARD_SHAPE)
                 .then(
-                    // The ⋯ menu's frost — see [PlayerDrawer], whose drawers
-                    // these popups open from.
                     when {
                         reduceDynamicBlur -> Modifier.background(MenuFrostDark)
                         frost != null -> with(frost) {
@@ -81,8 +77,6 @@ internal fun AudioPopupCard(
                         else -> Modifier.liveMenuFrost(hazeState, MenuFrostDark)
                     }
                 )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -123,8 +117,6 @@ internal fun AudioPopupCard(
                 content = content,
             )
 
-            // Full width: the default rule is indented to clear the pipeline's
-            // icon lane, which left this one sitting right of centre.
             PipelineRule(Modifier)
             PipelineDoneAction(label = doneLabel, onClick = onDismiss)
         }

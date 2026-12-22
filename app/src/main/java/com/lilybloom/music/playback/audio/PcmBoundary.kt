@@ -3,13 +3,10 @@ package com.lilybloom.music.playback.audio
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** High-performance, zero-allocation boundary layer converting raw PCM byte buffers to and from
- * canonical [AudioBlock] Float32 representations. */
+/** High-performance, zero-allocation boundary layer converting raw PCM byte buffers to and. */
 object PcmBoundary {
 
-    /** Decodes PCM bytes from [inputBuffer] into [destinationBlock]. Incomplete trailing bytes
-     * (less than a complete frame) are left unconsumed in [inputBuffer], allowing streaming
-     * decoders to prepend them to subsequent reads. */
+    /** Decodes PCM bytes from [inputBuffer] into [destinationBlock]. */
     fun decode(
         inputBuffer: ByteBuffer,
         encoding: PcmEncoding,
@@ -45,7 +42,7 @@ object PcmBoundary {
                 for (i in 0 until totalSamples) {
                     val b0 = inputBuffer.get().toInt() and 0xFF
                     val b1 = inputBuffer.get().toInt() and 0xFF
-                    val b2 = inputBuffer.get().toInt() // sign-extended
+                    val b2 = inputBuffer.get().toInt()
                     val sample24 = (b2 shl 16) or (b1 shl 8) or b0
                     destinationBlock.samples[dstIdx++] = sample24.toFloat() * inv
                 }
@@ -67,8 +64,7 @@ object PcmBoundary {
         return framesToRead
     }
 
-    /** Encodes Float32 samples from [sourceBlock] into [outputBuffer] in the target [encoding].
-     * Samples are clamped defensively to prevent integer overflow wrapping. */
+    /** Encodes Float32 samples from [sourceBlock] into [outputBuffer] in the target [encoding]. */
     fun encode(
         sourceBlock: AudioBlock,
         encoding: PcmEncoding,
@@ -123,22 +119,15 @@ object PcmBoundary {
         return framesToWrite
     }
 
-    /**
-     * Clamps and quantizes a normalized Float32 sample to a signed 16-bit Short.
-     */
+    /** Clamps and quantizes a normalized Float32 sample to a signed 16-bit Short. */
     fun clamp16FromFloat(
         f: Float,
         dither: Boolean = false,
         noise: () -> Float = { java.util.concurrent.ThreadLocalRandom.current().nextFloat() },
     ): Short {
         if (f.isNaN()) return 0
-        // Digital silence stays digital silence; dither is only for signals
-        // that actually carry sub-LSB precision.
         if (f == 0f) return 0
         val exact = f * 32768.0f
-        // A sample already on the 16-bit grid loses nothing here: a 16-bit
-        // source decoded to float lands exactly on it, and dithering it would
-        // add noise to a stream that could have been delivered bit-exact.
         val onGrid = exact == kotlin.math.floor(exact)
         val jitter = if (dither && !onGrid) noise() - noise() else 0f
         val scaled = exact + jitter
@@ -147,9 +136,7 @@ object PcmBoundary {
         return Math.round(scaled).toShort()
     }
 
-    /**
-     * Clamps and quantizes a normalized Float32 sample to a signed 24-bit Int (-8388608..8388607).
-     */
+    /** Clamps and quantizes a normalized Float32 sample to a signed 24-bit Int. */
     fun clamp24FromFloat(f: Float): Int {
         if (f.isNaN()) return 0
         val scaled = f * 8388608.0f
@@ -158,9 +145,7 @@ object PcmBoundary {
         return Math.round(scaled)
     }
 
-    /**
-     * Clamps and quantizes a normalized Float32 sample to a signed 32-bit Int.
-     */
+    /** Clamps and quantizes a normalized Float32 sample to a signed 32-bit Int. */
     fun clamp32FromFloat(f: Float): Int {
         if (f.isNaN()) return 0
         val scaled = f.toDouble() * 2147483648.0
@@ -169,9 +154,7 @@ object PcmBoundary {
         return Math.round(scaled).toInt()
     }
 
-    /**
-     * Sanitizes floating point samples, converting NaN to 0.0f and clamping infinities to +/-1.0f.
-     */
+    /** Sanitizes floating point samples, converting NaN to 0.0f and clamping infinities to. */
     fun sanitizeFloat(f: Float): Float {
         if (f.isNaN()) return 0.0f
         if (f == Float.POSITIVE_INFINITY) return 1.0f

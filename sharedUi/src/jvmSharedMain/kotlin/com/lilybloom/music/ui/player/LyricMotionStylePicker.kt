@@ -124,9 +124,7 @@ internal val LyricMotionStyle.labelRes: StringResource
         LyricMotionStyle.CodeEditor -> Res.string.lyric_motion_code_editor
     }
 
-/** The motion style's disc, sized and lit like the translate disc beside it. It stands in the
- * player above the repeat glyph and in the fullscreen panel beside translate, and opens the live
- * grid. */
+/** The motion style's disc, sized and lit like the translate disc beside it. */
 @Composable
 internal fun LyricMotionStyleButton(
     modifier: Modifier = Modifier,
@@ -184,8 +182,7 @@ internal fun LyricMotionStyleButton(
     }
 }
 
-/** The style grid: every style staging the same short line, live, on one shared looping clock, so
- * the choice is made by watching the words move rather than by reading names. */
+/** The style grid: every style staging the same short line, live. */
 @Composable
 fun LyricMotionStylePickerDialog(
     selected: LyricMotionStyle,
@@ -418,9 +415,7 @@ private fun MotionStyleCell(
     }
 }
 
-/** The grid's one clock: a looping line position, advanced on frame times but written at most every
- * other frame, so eighteen live cells cost one small clock and draw-phase slices, never eighteen
- * animations. */
+/** The grid's one clock: a looping line position. */
 @Composable
 private fun rememberPreviewClock(): MutableLongState {
     val clock = remember { mutableLongStateOf(0L) }

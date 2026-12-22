@@ -33,8 +33,6 @@ class WebDavXxeTest {
 
         val entries = WebDavClient.parseMultistatus(xml, dir)
 
-        // Either the document is refused (empty) or the entity is left
-        // unexpanded — what must not happen is the file being read.
         assertTrue(
             "an external entity must not become an entry: $entries",
             entries.none { it.displayName.contains("LOCAL-FILE-LEAK") },

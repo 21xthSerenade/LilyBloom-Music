@@ -57,8 +57,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-/** Same UIAlertController shape as [UpdateAvailableDialog] — frosted card, hairline rules,
- * full-width stacked actions — but with a text field for the one bit of input this alert needs. */
+/** Same UIAlertController shape as [UpdateAvailableDialog]. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ListenBrainzTokenAlert(
@@ -183,8 +182,7 @@ fun ResonanceLoginAlert(
     }
 }
 
-/** Self-contained Resonance sign-in: keeps the credential fields, the verification round trip and
- * its loading/error state in one small composable so callers only branch on whether it is open. */
+/** Self-contained Resonance sign-in: keeps the credential fields. */
 @Composable
 fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -212,9 +210,6 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
                     val server = serverInput.trim()
                     val username = usernameInput.trim()
                     val apiKey = apiKeyInput.trim()
-                    // Plain http is allowed only to the local network (see
-                    // cleartextPermitted). Say so for any other server, rather
-                    // than reporting the credentials as rejected.
                     if (server.startsWith("http://", ignoreCase = true) &&
                         !com.lilybloom.music.data.sources.cleartextPermitted(server)
                     ) {
@@ -242,8 +237,7 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
     )
 }
 
-/** Last.fm sign-in through Last.fm's own page. [onSignIn] opens that page in the browser; while
- * [waiting], the caller is asking Last.fm whether it has been approved, and this says so. */
+/** Last.fm sign-in through Last.fm's own page. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LastfmLoginAlert(
@@ -291,8 +285,7 @@ fun LastfmLoginAlert(
     }
 }
 
-/** Manual token entry, for when the in-app login can't run — a WebView an OEM has broken, or a
- * token lifted from a desktop client. */
+/** Manual token entry, for when the in-app login can't run. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun DiscordTokenAlert(
@@ -351,9 +344,7 @@ fun DiscordTokenAlert(
     }
 }
 
-/** One free-text presence field — an activity name, a button label. [message] is where the caller
- * explains the field, including which `{...}` variables it accepts, since that is the only place a
- * user would find out. */
+/** One free-text presence field — an activity name, a button label. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TextValueAlert(
@@ -414,9 +405,7 @@ fun TextValueAlert(
     }
 }
 
-/** One field of a server editor: the value, its change handler, the hint, and how the keyboard
- * behaves on it. The last field always gets Done-to-save while the rest advance with Next, which
- * is what every editor below already did by hand. */
+/** One field of a server editor: the value, its change handler, the hint. */
 data class EditorField(
     val value: String,
     val onChange: (String) -> Unit,
@@ -425,8 +414,7 @@ data class EditorField(
     val isPassword: Boolean = false,
 )
 
-/** The shape every server editor in this app shares: a centered title, the last test result in
- * place of the description, the fields, then Test above Save above Cancel. */
+/** The shape every server editor in this app shares: a centered title. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorAlert(
@@ -490,9 +478,6 @@ fun ServerEditorAlert(
             }
         }
         AlertRule()
-        // Above Save rather than beside it: an address is worth checking before
-        // it is stored, and a row of three cramped buttons is what the Material
-        // dialog did badly.
         AlertAction(
             label = if (testing) stringResource(R.string.testing) else stringResource(R.string.test),
             emphasised = false,
@@ -526,10 +511,7 @@ fun ServerEditorAlert(
     }
 }
 
-/**
- * One field of a hosted server editor: the saved value it opens with, the
- * hint, and how the keyboard behaves on it.
- */
+/** One field of a hosted server editor: the saved value it opens with, the hint. */
 data class FieldConfig(
     val initial: String,
     val placeholder: String,
@@ -537,8 +519,7 @@ data class FieldConfig(
     val isPassword: Boolean = false,
 )
 
-/** A server editor that owns its own state: field values, the last test result and the testing
- * flag. */
+/** A server editor that owns its own state: field values. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorHost(
@@ -601,8 +582,7 @@ fun ServerEditorHost(
     )
 }
 
-/** Add or edit a source that has an address — the addon editor. The same frosted card every other
- * alert in this app uses, rather than the Material `AlertDialog` this replaced. */
+/** Add or edit a source that has an address — the addon editor. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AddonEditorAlert(
@@ -650,7 +630,7 @@ fun AddonEditorAlert(
     )
 }
 
-/** A name clash mid-upload: the server already holds a file under the name a track would land as. */
+/** A name clash mid-upload: the server already holds a file under the name a track would. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun WebDavConflictAlert(
@@ -715,9 +695,7 @@ fun WebDavConflictAlert(
     }
 }
 
-/** A two-action confirmation using the same frosted UIAlertController shell as the addon editor.
- * Kept here so warnings opened from settings do not fall back to a visually unrelated Material
- * dialog. */
+/** A two-action confirmation using the same frosted UIAlertController shell as the addon. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ConfirmationAlert(
@@ -756,9 +734,7 @@ fun ConfirmationAlert(
     }
 }
 
-/** [ConfirmationAlert] with nothing to confirm: a title, an explanation and one OK. For telling the
- * listener why something didn't happen, in the same frosted shell as the rest, rather than in a
- * system dialog that looks like it belongs to another app. */
+/** [ConfirmationAlert] with nothing to confirm: a title, an explanation and one OK. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun InfoAlert(
@@ -775,7 +751,6 @@ fun InfoAlert(
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            // The scaffold draws its own flat scrim; the platform's would double it.
             SideEffect { window?.setDimAmount(0f) }
             InfoAlertFrame(hazeState, title, description, onDismiss, frosted = false)
         }
@@ -818,9 +793,7 @@ private fun InfoAlertFrame(
     }
 }
 
-/** Single-select list, ticked like [LyricsSourcesDialog] rather than with radio buttons — same
- * reasoning: a column of Material radios would be the one Material thing left on an otherwise
- * Apple-shaped alert. */
+/** Single-select list, ticked like [LyricsSourcesDialog] rather than with radio buttons. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T> ChoiceAlert(
@@ -884,7 +857,6 @@ private fun ChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ACTION_HEIGHT)
-            // iOS washes the whole row instead of drawing a ripple inside it.
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
@@ -928,9 +900,7 @@ private fun ChoiceRow(
 internal fun AlertScaffold(
     hazeState: HazeState,
     onDismiss: () -> Unit,
-    /** False for an alert in a window of its own, where [hazeState] has nothing to blur — Haze
-     * reads only its own window. The card is then the plain surface the reduced-blur setting uses;
-     * see [InfoAlert]'s `inOwnWindow`. */
+    /** False for an alert in a window of its own, where [hazeState] has nothing to blur. */
     frosted: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {

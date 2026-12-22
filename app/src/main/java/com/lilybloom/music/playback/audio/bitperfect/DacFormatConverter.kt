@@ -19,9 +19,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** Fits a track to a DAC that cannot take it as it is: a 96 kHz/24-bit file on a DAC that stops at
- * 48 kHz/16-bit. This is the one place on the exclusive path where samples change, so a stream
- * through here is never reported as bit-perfect. */
+/** Fits a track to a DAC that cannot take it as it is. */
 internal class DacFormatConverter(
     private val encoding: Int,
     private val channels: Int,
@@ -64,10 +62,7 @@ internal class DacFormatConverter(
         }
     }
 
-    /**
-     * After the last input: writes the frames still inside the filter, which
-     * otherwise would cut off the end of the track. Returns true once none are left.
-     */
+    /** After the last input: writes the frames still inside the filter. */
     fun drain(output: ByteBuffer): Boolean {
         val resampler = resampler ?: return true
         output.order(ByteOrder.LITTLE_ENDIAN)
@@ -97,14 +92,13 @@ internal class DacFormatConverter(
         }
     }
 
-    /** A polyphase windowed-sinc filter over the exact rational ratio, so the output cannot drift
-     * against the track however long it runs. */
+    /** A polyphase windowed-sinc filter over the exact rational ratio. */
     private class Resampler(inputRate: Int, outputRate: Int, private val channels: Int) {
         private val divisor = gcd(inputRate, outputRate)
         private val upFactor = outputRate / divisor
         private val downFactor = inputRate / divisor
 
-        /** Input frames either side of an output frame. A lower output rate needs a proportionally longer filter. */
+        /** Input frames either side of an output frame. */
         private val halfTaps = ceil(ZERO_CROSSINGS * maxOf(1.0, downFactor.toDouble() / upFactor)).toInt()
         private val taps = halfTaps * 2
         private val table = buildTable()
@@ -156,7 +150,6 @@ internal class DacFormatConverter(
         }
 
         fun reset() {
-            // The first output is centred on the first input, with silence before it.
             history.fill(0.0)
             filled = halfTaps - 1
             start = 0
@@ -180,7 +173,6 @@ internal class DacFormatConverter(
 
         private fun buildTable(): DoubleArray {
             val result = DoubleArray(upFactor * taps)
-            // In cycles per input sample, below whichever Nyquist is lower.
             val cutoff = 0.5 * CUTOFF * min(1.0, upFactor.toDouble() / downFactor)
             val windowDivisor = besselI0(KAISER_BETA)
             for (row in 0 until upFactor) {
@@ -194,7 +186,6 @@ internal class DacFormatConverter(
                     result[row * taps + tap] = value
                     sum += value
                 }
-                // Each phase passes DC at exactly unity.
                 for (tap in 0 until taps) result[row * taps + tap] /= sum
             }
             return result
@@ -224,7 +215,7 @@ internal class DacFormatConverter(
         /** About 100 dB of stopband. */
         private const val KAISER_BETA = 10.06
 
-        /** -1 dB: a loud master peaks above full scale between its samples, and a filter reveals those peaks. */
+        /** -1 dB: a loud master peaks above full scale between its samples. */
         private const val HEADROOM = 0.891
 
         private const val MAX_FILTER_PHASES = 4096

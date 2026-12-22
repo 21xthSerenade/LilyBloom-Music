@@ -14,8 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The DAC's hardware volume as one 0..1 level, for everything that is not a settings slider in dB:
- * the player's volume bar, the volume keys, the system's remote-volume panel and the volume HUD. */
+/** The DAC's hardware volume as one 0..1 level. */
 internal object DacVolume {
 
     /** Key presses from silent to full, as on iOS. */
@@ -44,10 +43,7 @@ internal object DacVolume {
         BitPerfectOutput.setHardwareVolume(dbOf(volume, target))
     }
 
-    /**
-     * One key press up (+1) or down (-1). Returns false when the level was
-     * already at that end, which is what the HUD stretches against.
-     */
+    /** One key press up (+1) or down (-1). */
     @Synchronized
     fun step(direction: Int): Boolean {
         val current = _level.value ?: return false

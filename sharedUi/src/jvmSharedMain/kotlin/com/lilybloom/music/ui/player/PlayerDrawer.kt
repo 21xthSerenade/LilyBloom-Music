@@ -65,14 +65,10 @@ internal val DRAWER_MAX_WIDTH = 640.dp
 internal val ROW_SHAPE = RoundedCornerShape(16.dp)
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.5f)
 
-/** How much of its own height the drawer has to be dragged before letting go dismisses it rather
- * than springing back. A quarter is enough to be a decision and little enough that a flick reads
- * as one. */
+/** How much of its own height the drawer has to be dragged before letting go dismisses it. */
 private const val DISMISS_DRAG_FRACTION = 0.25f
 
-/** The bottom-edge drawer shell every player sheet in this package puts up — [AudioOutputSheet] and
- * [ListenTogetherMembersSheet] alike: dark over a scrim, a grab handle, a title, drag down to put
- * it away. */
+/** The bottom-edge drawer shell every player sheet in this package puts up. */
 @Composable
 fun PlayerDrawer(
     hazeState: HazeState,
@@ -81,15 +77,11 @@ fun PlayerDrawer(
     modifier: Modifier = Modifier,
     /** Air between the title and whatever the drawer opens with. */
     titleGap: Dp = 14.dp,
-    /** The tallest the drawer grows before its rows scroll. Most drawers are a list and want the
-     * cap; one whose actions sit at the bottom — the lyrics share — asks for more so they are on
-     * screen without a scroll. */
+    /** The tallest the drawer grows before its rows scroll. */
     maxHeight: Dp = 560.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
 
-    // How far the drawer has been dragged down, in pixels. Released, it either
-    // springs back or goes — see [DISMISS_DRAG_FRACTION].
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val offset by animateFloatAsState(
@@ -97,17 +89,11 @@ fun PlayerDrawer(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "playerDrawerOffset",
     )
-    // Fades with the drawer rather than staying at full strength under a sheet
-    // halfway off the screen, which is what makes the drag feel connected.
     val scrimAlpha = if (height > 0) (1f - offset / height).coerceIn(0f, 1f) else 1f
 
-    // Flipped on the first composition so the drawer travels up from the edge
-    // instead of appearing over the player fully formed.
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
 
-    // The drawer's rows scroll, and that scroll takes the finger before the drag detector below
-    // ever sees it.
     val dismissOnRelease: () -> Unit = {
         if (height > 0 && drag > height * DISMISS_DRAG_FRACTION) onDismiss() else drag = 0f
     }
@@ -122,7 +108,6 @@ fun PlayerDrawer(
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && available.y > 0f) drag += available.y
-                // Upward leftover is taken only as far as the drawer has already been dragged.
                 if (drag > 0f && available.y < 0f) {
                     val used = available.y.coerceAtLeast(-drag)
                     drag += used
@@ -160,28 +145,18 @@ fun PlayerDrawer(
         ) {
         Column(
             modifier = Modifier
-                // Capped so a phone full of rows scrolls inside the drawer
-                // rather than growing one into a full-screen page.
                 .heightIn(max = maxHeight)
-                // Capped before the fill, so [Modifier.fillMaxWidth] fills to
-                // the cap rather than to the window. Centred by the parent's
-                // own BottomCenter alignment once it is narrower.
                 .widthIn(max = DRAWER_MAX_WIDTH)
                 .fillMaxWidth()
                 .onSizeChanged { height = it.height }
                 .offset { IntOffset(0, offset.roundToInt()) }
                 .clip(DRAWER_SHAPE)
-                // The ⋯ menu's frost, so the drawers and the menu read as one
-                // material over the player — see [playerMenuSurface].
                 .playerMenuSurface(DRAWER_SHAPE, hazeState)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
                 )
-                // Dragged down to dismiss, like every other sheet in the app.
-                // Upward drag is clamped to zero rather than followed: there is
-                // nothing above the drawer to reveal.
                 .then(if (drawerFollowsListScroll) Modifier.nestedScroll(drawerScroll) else Modifier)
                 .pointerInput(height) {
                     detectVerticalDragGestures(
@@ -197,8 +172,6 @@ fun PlayerDrawer(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // The grab handle every sheet here has, and the thing that says the
-            // drawer can be pulled away before anybody tries it.
             Box(
                 Modifier
                     .padding(bottom = 12.dp)

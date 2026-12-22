@@ -45,11 +45,10 @@ internal class AutoMixAmbient(
         targetReady && settled?.first == it.generation
     }
 
-    // Only the enabled transition's promotion has a composition reset epoch.
     fun snapKey(targetReady: Boolean): Pair<Long, QueueEntryIdentity>? = settled.takeIf { cancelled || targetReady }
 }
 
-/** Keep the reset epoch after leaving a promoted track, so the next ordinary skip still tweens. */
+/** Keep the reset epoch after leaving a promoted track. */
 @Composable
 internal fun <T : Any> rememberAmbientSnapKey(requested: T?): T? {
     val previous = remember { mutableStateOf<T?>(null) }
@@ -98,8 +97,6 @@ internal fun directAutoMixAmbientSelection(
     if (entry == null) return null
     if (visual != null && (entry == visual.outgoing.identity || entry == visual.incoming.identity)) {
         if (visual.mixActive) return if (gate.allows(visual.generation)) null else visual.generation to entry
-        // A terminal sample can overtake the selection update. Don't treat a
-        // terminal feed left behind during later navigation as a new handoff.
         if (visual.swapSeconds != null && !gate.allows(visual.generation) && entry == visual.incoming.identity &&
             (previous?.first == visual.generation || lastEntry == visual.outgoing.identity)
         ) return visual.generation to entry
@@ -107,7 +104,7 @@ internal fun directAutoMixAmbientSelection(
     return previous?.takeIf { it.second == entry }
 }
 
-/** Only lifecycle boundaries invalidate composition; the audio sample itself is read in drawing. */
+/** Only lifecycle boundaries invalidate composition. */
 @Composable
 internal fun rememberAutoMixAmbient(entry: QueueEntryIdentity?, resolvedUrl: String?, gate: AutoMixArtworkGate): AutoMixAmbient {
     val feed = PlayerPlatform.host.autoMixVisualState ?: return AutoMixAmbient()
@@ -122,8 +119,6 @@ internal fun rememberAutoMixAmbient(entry: QueueEntryIdentity?, resolvedUrl: Str
         }
     }
 
-    // Also sample synchronously when session metadata recomposes first. The boundary state
-    // is only an invalidation signal; it does not own the ordering of the two feeds.
     val observedBoundary = boundary.value
     val visual = feed.value
     val direct = directAutoMixAmbientSelection(
@@ -143,7 +138,6 @@ internal fun rememberAutoMixAmbient(entry: QueueEntryIdentity?, resolvedUrl: Str
                 ?: visual.outgoing.artworkUrl,
             prepared = prepared,
             ease = {
-                // Observe the clock for redraw, but let cancellation win even before collection.
                 val observed = sample.value
                 val live = feed.value
                 when {
@@ -177,8 +171,6 @@ internal fun rememberAutoMixAmbient(entry: QueueEntryIdentity?, resolvedUrl: Str
         history.direct = direct
         history.lastEntry = entry
         if (holdsPair && (outgoing || incoming)) history.mixingGeneration = stage.generation
-        // The feed can retain a terminal sample across ordinary queue navigation. Consume it
-        // once, rather than treating a later visit to either occurrence as part of that mix.
         if (promoted || stage?.phase == AutoMixVisualPhase.COMPLETED ||
             stage?.phase == AutoMixVisualPhase.CANCELLED ||
             (holdsPair && entry != null && !outgoing && !incoming)
@@ -190,8 +182,5 @@ internal fun rememberAutoMixAmbient(entry: QueueEntryIdentity?, resolvedUrl: Str
         if (entry != null && resolvedUrl != null) history.note(entry, resolvedUrl)
     }
     val hold = (outgoing || incoming) && holdsPair && !promoted && !stage.noDissolve
-    // [direct] stays internal bookkeeping. Handed to the backdrops it made them drop the
-    // held previous backdrop and snap to the new track's assets — black until those were
-    // decoded — where a song change with art transition off should look like any other.
     return AutoMixAmbient(pair.takeIf { hold }, settled?.settled, settled?.incoming, settled?.cancelled == true, null)
 }

@@ -43,8 +43,7 @@ import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 
-/** Where to send the music: the receivers on this network, opened from the output drawer's Cast
- * row. */
+/** Where to send the music: the receivers on this network. */
 @Composable
 fun CastDialog(
     hazeState: HazeState,
@@ -53,8 +52,6 @@ fun CastDialog(
 ) {
     val cast by CastController.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    // Set by tapping a receiver, so the popup closes itself when that receiver
-    // connects — but not when somebody opens it while already casting.
     var picked by remember { mutableStateOf(false) }
 
     DisposableEffect(cast.supported) {

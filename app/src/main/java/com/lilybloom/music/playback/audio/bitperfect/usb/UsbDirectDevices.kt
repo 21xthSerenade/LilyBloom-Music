@@ -21,9 +21,7 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Log
 
-/** The USB side of the direct driver that is not about streaming: which attached device is a USB
- * audio DAC, Android's permission to open it, its descriptors, and the volume the listener last
- * chose on it. */
+/** The USB side of the direct driver that is not about streaming. */
 internal object UsbDirectDevices {
 
     private const val TAG = "UsbDirectDevices"

@@ -5,8 +5,7 @@ import { trackLog } from '@/playback/trackLog';
 import { AddonClient, AddonNotFound, AddonRejected, AddonUnavailable, endpoint, manifestUrl, normalizeBase, redact } from './client';
 import { displayNameOf, isPlayable, parseManifest, qualityOptions, type AddonManifest, type AddonQualityOption } from './models';
 
-/** The user's addons (SourceRegistry.kt, addons only: the desktop app's other source is YouTube
- * Music, which is always there and always last). The list order is the order they're asked in. */
+/** The user's addons (SourceRegistry.kt, addons only. */
 export interface AddonConfig {
   id: string;
   /** What the addon calls itself (its manifest's name), or what the user typed. */
@@ -16,7 +15,7 @@ export interface AddonConfig {
   /** The manifest's `quality` choices as it last said, and the user's pick (null: the first). */
   qualityOptions: AddonQualityOption[];
   pickedQuality: string | null;
-  /** The manifest's `lilybloomAuth` as it last said; null until read, false for an outdated addon. */
+  /** The manifest's `lilybloomAuth` as it last said. */
   lilybloomAuth: boolean | null;
 }
 
@@ -34,11 +33,9 @@ interface AddonsState {
   sources: AddonConfig[];
   /** Play a YouTube Music track from an addon when one has it, before trying YouTube. */
   playFromAddons: boolean;
-  /** The phone's Direct Source Stream: a track waits for the addons and plays from one from its
-   * first note, with YouTube only the fallback. Off, a track starts on whichever answers first and
-   * a better copy is swapped in mid-song. */
+  /** The phone's Direct Source Stream: a track waits for the addons and plays from one from. */
   directSourceStream: boolean;
-  /** The phone's "Track length tolerance": how far a substitute's runtime may sit from the recording's. */
+  /** The phone's "Track length tolerance": how far a substitute's runtime may sit from the. */
   lengthSlackSec: number;
   setPlayFromAddons: (on: boolean) => void;
   setDirectSourceStream: (on: boolean) => void;
@@ -87,8 +84,6 @@ export const useAddons = create<AddonsState>()((set, get) => {
 /** The listener's length tolerance, in seconds. */
 export const lengthSlackSec = () => useAddons.getState().lengthSlackSec;
 
-// ── Clients: one per source, kept while its address and pick are unchanged ──────
-
 const clients = new Map<string, { client: AddonClient; baseUrl: string; picked: string | null }>();
 
 export function clientFor(source: AddonConfig): AddonClient {
@@ -109,7 +104,7 @@ export function addonById(id: string): AddonConfig | null {
   return useAddons.getState().sources.find((s) => s.id === id) ?? null;
 }
 
-/** "Unified (Quality First)", else the host. Never blank. */
+/** "Unified (Quality First)", else the host. */
 export function addonName(source: AddonConfig): string {
   if (source.label.trim()) return source.label;
   try {
@@ -118,8 +113,6 @@ export function addonName(source: AddonConfig): string {
     return 'Addon';
   }
 }
-
-// ── Loading and saving, through the desktop app ───────────────────────────────
 
 async function waitForBridge(): Promise<ReturnType<typeof getBridge>> {
   for (let i = 0; i < 100; i++) {
@@ -167,7 +160,6 @@ export function ensureAddonsLoaded(): Promise<void> {
 function publish(next: AddonConfig[]): void {
   const previous = useAddons.getState().sources;
   useAddons.setState({ sources: next });
-  // A removed addon's answers describe a server that's no longer selected.
   for (const old of previous) {
     if (!next.some((s) => s.id === old.id)) {
       clients.get(old.id)?.client.clear();
@@ -216,10 +208,7 @@ export function recordPolicy(id: string, manifest: AddonManifest | null): void {
   addonsEditor.update({ ...current, qualityOptions: options, lilybloomAuth: auth });
 }
 
-// ── Adding: what is at a URL ──────────────────────────────────────────────────
-
-/** Works out what is at [url] and returns a config that speaks to it, or a line for the user saying
- * what was found instead (SourceFormats.identify). */
+/** Works out what is at [url] and returns a config that speaks to it. */
 export async function identifyAddon(raw: string, existing?: AddonConfig): Promise<AddonConfig> {
   let parsed: URL;
   try {
@@ -238,7 +227,6 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
       baseUrl: base,
       enabled: existing?.enabled ?? true,
       qualityOptions: options,
-      // The address may now name a different addon, whose list this pick was never on.
       pickedQuality: options.some((o) => o.value === existing?.pickedQuality) ? existing!.pickedQuality : null,
       lilybloomAuth: manifest.requiresLilyBloomAuth,
     };
@@ -250,14 +238,12 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   } catch (error) {
     firstFailure = error;
   }
-  // A manifest under another name: the document that was pasted.
   const pasted = parsed.pathname.split('/').pop() ?? '';
   if (/\.json$/i.test(pasted) && pasted.toLowerCase() !== 'manifest.json') {
     try {
       const document = parseManifest(await probe.fetchDocument(endpoint(base, [pasted])));
       if (document.id && isPlayable(document)) return fromManifest(document);
     } catch {
-      // Falls through to the search probe.
     }
   }
   try {
@@ -265,16 +251,13 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
     trackLog.d(`addons: ${redact(base)} has no manifest, but /search answered`);
     return { ...fromManifest({ id: base, name: '', version: '', resources: ['search', 'stream'], settings: [], downloadsAllowed: true, requiresLilyBloomAuth: false }), lilybloomAuth: false };
   } catch {
-    // The manifest's failure says more than the probe's.
   }
   if (firstFailure instanceof AddonRejected || firstFailure instanceof AddonUnavailable) throw firstFailure;
   if (firstFailure instanceof AddonNotFound) throw new AddonRejected(`Nothing at ${manifestUrl(base).replace(/\?.*$/, '')}`);
   throw new AddonUnavailable('Nothing answered at that address');
 }
 
-/** The address another configured addon already uses, or null. Scheme and host compared without
- * case; the path and query with it, since either can hold a token and two tokens differing in case
- * are two credentials. */
+/** The address another configured addon already uses, or null. */
 export function duplicateOf(raw: string, exceptId?: string): AddonConfig | null {
   const canonical = (value: string) => {
     try {
@@ -288,9 +271,7 @@ export function duplicateOf(raw: string, exceptId?: string): AddonConfig | null 
   return useAddons.getState().sources.find((s) => s.id !== exceptId && canonical(s.baseUrl) === wanted) ?? null;
 }
 
-/** Whether [source] is there and usable (AddonSource.health): the manifest answers it, and for an
- * addon asking for auth, whether this computer can be verified. An addon with no manifest is
- * healthy once its search answers. */
+/** Whether [source] is there and usable (AddonSource.health): the manifest answers it. */
 export async function checkHealth(source: AddonConfig): Promise<AddonHealth> {
   const client = clientFor(source);
   try {
@@ -304,7 +285,6 @@ export async function checkHealth(source: AddonConfig): Promise<AddonHealth> {
         return error instanceof AddonRejected ? { kind: 'rejected', reason } : { kind: 'unreachable', reason };
       }
     }
-    // The name is the row's title already; the version is what's new here.
     return { kind: 'ok', detail: manifest.version ? `v${manifest.version}` : null };
   } catch (failure) {
     if (failure instanceof AddonRejected) recordPolicy(source.id, null);
@@ -312,7 +292,6 @@ export async function checkHealth(source: AddonConfig): Promise<AddonHealth> {
       await client.probeSearch();
       return { kind: 'ok', detail: 'no manifest, search works' };
     } catch {
-      // The manifest's failure is the one to show.
     }
     const reason = failure instanceof Error ? failure.message : 'Couldn’t reach the addon';
     return failure instanceof AddonRejected ? { kind: 'rejected', reason } : { kind: 'unreachable', reason };

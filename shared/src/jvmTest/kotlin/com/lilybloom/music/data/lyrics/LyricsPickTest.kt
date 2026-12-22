@@ -43,7 +43,6 @@ class LyricsPickTest {
 
     @Test
     fun `timed lyrics for a longer edit do not shadow ones that fit the track`() = runBlocking {
-        // A cover or longer edit: stamps run a minute past the track's end.
         val picked = LyricsRepository.pick(
             listOf(
                 LyricsSource.LRCLIB to suspend { timed(LyricsSource.LRCLIB, 300_000L) },
@@ -67,9 +66,6 @@ class LyricsPickTest {
             durationMs = 240_000L,
         )
 
-        // Genius is still asked behind an implausible timed answer, and the
-        // implausible answer is kept only behind everything that fits. Here
-        // nothing timed fits, so the timed fallback still beats plain text.
         assertEquals(LyricsSource.KUGOU, picked?.source)
     }
 

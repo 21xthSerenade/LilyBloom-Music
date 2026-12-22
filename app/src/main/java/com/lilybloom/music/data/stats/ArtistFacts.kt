@@ -30,8 +30,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** What the Replay knows about an artist beyond their name: their picture, their page, and what
- * kind of music they make. */
+/** What the Replay knows about an artist beyond their name: their picture, their page. */
 object ArtistFacts {
 
     private lateinit var file: File
@@ -50,9 +49,7 @@ object ArtistFacts {
 
     private var dirty = false
 
-    /** Bumped whenever a lookup lands. The Replay reads these facts once, while it is building its
-     * charts, so a picture that arrives a second after the page opened would otherwise not appear
-     * until the page was opened again. */
+    /** Bumped whenever a lookup lands. */
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
@@ -62,10 +59,6 @@ object ArtistFacts {
             load()
             worker()
         }
-        // Writes are on a timer rather than one per answer. The cache holds
-        // every artist ever played, so rewriting it after each lookup meant a
-        // few hundred kilobytes per artist during a backfill — for a file that
-        // is only read once, at launch.
         scope.launch {
             while (true) {
                 delay(SAVE_INTERVAL_MS)
@@ -80,10 +73,6 @@ object ArtistFacts {
     val genresAvailable: Boolean
         get() = AppSettings.replayGenres.value
 
-    // ── Reading ───────────────────────────────────────────────────────────── None of these reach
-    // the network. The Replay is drawn from what is already known, and an artist that isn't yet
-    // simply keeps the track's sleeve and no genre this time round.
-
     fun genresFor(artist: String): List<String> {
         if (!genresAvailable) return emptyList()
         return known[key(artist)]?.genres.orEmpty()
@@ -95,9 +84,7 @@ object ArtistFacts {
     /** The artist's page, so a chart row opens it without searching first. */
     fun browseIdFor(artist: String): String? = known[key(artist)]?.browseId
 
-    /** An artist was played. Looks them up if anything about them is missing. Called from the
-     * recording path rather than from the Replay page, so the answers accumulate quietly while
-     * music plays and the page has them in hand when it opens. */
+    /** An artist was played. */
     fun noticed(artist: String) {
         if (!ready) return
         val key = key(artist)
@@ -110,9 +97,6 @@ object ArtistFacts {
 
     /** What is still worth asking about for this artist. */
     private fun StoredArtist.wants(): Boolean {
-        // A miss is remembered too, or an artist neither service has heard of is
-        // asked about on every play forever. It expires, because the reason for
-        // a miss is as often a dropped connection as an unknown artist.
         val wantsCard = browseId == null &&
             System.currentTimeMillis() - cardAt > TimeUnit.DAYS.toMillis(RETRY_DAYS)
         val wantsGenres = genresAvailable && genres.isEmpty() &&
@@ -120,11 +104,7 @@ object ArtistFacts {
         return wantsCard || wantsGenres
     }
 
-    // ── The lookups ─────────────────────────────────────────────────────────
-
-    /** One artist at a time, spaced out. Serial and slow on purpose: this is background enrichment
-     * for a page that may not be opened for months, and it shares [Http.client] and the Innertube
-     * session with playback. */
+    /** One artist at a time, spaced out. */
     private suspend fun worker() {
         for (name in requests) {
             val existing = known[key(name)]
@@ -136,15 +116,12 @@ object ArtistFacts {
                 runCatching { fetchGenres(name) }
                     .onFailure { Log.w(TAG, "Genre lookup failed for $name", it) }
             }
-            // Published straight away so an open Replay picks the answer up;
-            // the disk copy follows on its own timer, above.
             _revision.value++
             delay(REQUEST_SPACING_MS)
         }
     }
 
-    /** The artist's picture and page, off a YouTube Music artist search. A search rather than a
-     * browse, because a browse needs the id and the id is half of what this is for. */
+    /** The artist's picture and page, off a YouTube Music artist search. */
     private suspend fun fetchCard(name: String) {
         val hit = YtMusicRepository.search(name, SearchFilter.ARTISTS).getOrNull()
             ?.filterIsInstance<SearchResult.Browse>()
@@ -152,10 +129,6 @@ object ArtistFacts {
             ?.item
         val entry = known[key(name)] ?: StoredArtist(key = key(name))
         known[key(name)] = entry.copy(
-            // Only when the hit is actually this artist. A search for a name
-            // nobody has heard of still returns *something*, and filing a
-            // stranger's photograph under someone else's name is worse than
-            // keeping the sleeve.
             image = hit?.thumbnailUrl?.takeIf { hit.title.equals(name, ignoreCase = true) }
                 ?: entry.image,
             browseId = hit?.browseId?.takeIf { hit.title.equals(name, ignoreCase = true) }
@@ -170,8 +143,6 @@ object ArtistFacts {
             "&query=${Uri.encode(musicBrainzQuery(name))}"
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         val body = Http.client.newCall(request).execute().use { response ->
-            // A 503 is MusicBrainz shedding load. Returning without stamping
-            // [StoredArtist.genresAt] leaves the artist to be asked again.
             if (!response.isSuccessful) return
             response.body?.string()
         } ?: return
@@ -182,16 +153,11 @@ object ArtistFacts {
         dirty = true
     }
 
-    /**
-     * A search for exactly this name: a quoted phrase in the `artist` field,
-     * with the two characters that would end the phrase early escaped.
-     */
+    /** A search for exactly this name: a quoted phrase in the `artist` field. */
     internal fun musicBrainzQuery(name: String): String =
         "artist:\"" + name.trim().replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-    /** The genres of the artist called [name] in a MusicBrainz search response. Only a result whose
-     * name *is* [name] counts — a search always returns somebody, and one artist's genres filed
-     * under another's name is a wrong chart rather than an empty one. */
+    /** The genres of the artist called [name] in a MusicBrainz search response. */
     internal fun genresFromMusicBrainz(body: String, name: String): List<String> {
         val artists = runCatching {
             Json.parseToJsonElement(body).jsonObject["artists"]?.jsonArray
@@ -218,9 +184,7 @@ object ArtistFacts {
             .toList()
     }
 
-    /** A tag as a genre, or null if it isn't one. Matched against [VOCABULARY] after normalising
-     * punctuation and a handful of spellings that are the same genre — "hip-hop" and "hip hop",
-     * "r&b" and "rnb". */
+    /** A tag as a genre, or null if it isn't one. */
     private fun canonical(tag: String): String? {
         val cleaned = tag.trim().lowercase(Locale.ROOT)
             .replace('-', ' ')
@@ -233,8 +197,6 @@ object ArtistFacts {
     }
 
     private fun key(artist: String): String = artist.trim().lowercase(Locale.ROOT)
-
-    // ── Persistence ─────────────────────────────────────────────────────────
 
     private fun load() {
         if (!ready || !file.exists()) return
@@ -304,8 +266,7 @@ object ArtistFacts {
         "bossa nova" to "Bossa Nova",
     )
 
-    /** The genres a chart may name, mapped from their normalised form to how they are spelt on
-     * screen. */
+    /** The genres a chart may name, mapped from their normalised form to how they are spelt on. */
     private val VOCABULARY: Map<String, String> = listOf(
         "pop", "rock", "hip hop", "rap", "randb", "soul", "funk", "jazz", "blues",
         "country", "folk", "indie", "indie pop", "indie rock", "alternative",

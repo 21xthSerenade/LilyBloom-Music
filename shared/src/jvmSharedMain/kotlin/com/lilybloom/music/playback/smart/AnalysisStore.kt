@@ -9,21 +9,16 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
-/** Analysis results kept on disk, so a track is measured once and stays measured. Why this exists */
+/** Analysis results kept on disk, so a track is measured once and stays measured. */
 class AnalysisStore(
-    /** Where analyses are kept, resolved lazily. A directory rather than a platform handle: on
-     * Android this used to be a [android.content.Context], resolved late because the playback
-     * service builds its analyzer before it has a base context. */
+    /** Where analyses are kept, resolved lazily. */
     private val directoryOf: () -> java.io.File,
 ) {
 
-    /** Resolved on first use, not at construction. [TrackAnalyzer] is a field initializer on the
-     * playback service, which runs before the service has a base context attached. */
+    /** Resolved on first use, not at construction. */
     private val directory by lazy { File(directoryOf(), DIRECTORY) }
 
-    /** Track ids known to have no file, so a track analysed in neither this session nor a previous
-     * one does not hit the filesystem on every tick. Only ever grows within a session, and a write
-     * clears the entry. */
+    /** Track ids known to have no file, so a track analysed in neither this session nor a. */
     private val known = ConcurrentHashMap<String, Boolean>()
 
     private val json = Json {
@@ -42,16 +37,10 @@ class AnalysisStore(
         }
         return runCatching {
             val stored = json.decodeFromString(Stored.serializer(), file.readText())
-            // An entry from an older build may hold numbers computed a different
-            // way, and a wrong beat grid is worse than none — so it is dropped
-            // and re-earned rather than migrated.
             require(stored.version == SCHEMA_VERSION) { "schema ${stored.version}" }
             stored.toAnalysis(trackId)
         }
             .onFailure {
-                // A half-written or outdated file is worth exactly nothing and
-                // costs a re-analysis to replace, so it goes rather than being
-                // returned as a partly-filled result.
                 AnalysisLog.warn("Discarding unreadable analysis for $trackId", it)
                 file.delete()
                 known[trackId] = false
@@ -59,22 +48,17 @@ class AnalysisStore(
             .getOrNull()
     }
 
-    /** Stores [analysis]. Silently does nothing for a result with no usable tempo: a failure is
-     * cheap to rediscover and worth rediscovering, since the reason for it is usually missing
-     * bytes rather than the track itself. */
+    /** Stores [analysis]. */
     fun save(trackId: String, analysis: TrackAnalysis) {
         if (trackId.isBlank() || !analysis.isUsable) return
         runCatching {
             directory.mkdirs()
             val file = File(directory, fileNameFor(trackId))
-            // Written aside and moved into place, so a kill mid-write leaves the old entry
-            // rather than a truncated one.
             val temporary = File(directory, file.name + ".tmp")
             try {
                 temporary.writeText(json.encodeToString(Stored.serializer(), Stored.of(analysis)))
                 moveInto(temporary, file)
             } finally {
-                // A no-op once the move has taken it.
                 temporary.delete()
             }
             known[trackId] = true
@@ -82,9 +66,7 @@ class AnalysisStore(
         prune()
     }
 
-    /** Atomic where the filesystem allows it, replacing where it does not. Not `File.renameTo`: on
-     * Windows that fails outright when the destination exists, so re-analysing a track would
-     * quietly leave the old entry in place. */
+    /** Atomic where the filesystem allows it, replacing where it does not. */
     private fun moveInto(temporary: File, file: File) {
         try {
             Files.move(
@@ -98,9 +80,7 @@ class AnalysisStore(
         }
     }
 
-    /** Keeps the directory under [MAX_ENTRIES], oldest first. Cheap because it only lists when the
-     * count is plausibly over — a directory listing per save would otherwise be a filesystem walk
-     * on every analysis. */
+    /** Keeps the directory under [MAX_ENTRIES], oldest first. */
     private fun prune() {
         val files = directory.listFiles() ?: return
         if (files.size <= MAX_ENTRIES) return
@@ -112,8 +92,7 @@ class AnalysisStore(
     /** Hashed rather than used raw: a track id is not guaranteed to be a legal filename. */
     private fun fileNameFor(trackId: String): String = "${trackId.hashCode().toUInt()}_${trackId.length}.json"
 
-    /** The persisted subset, kept separate from [TrackAnalysis] so that adding a field to the
-     * in-memory type is not silently a schema change. */
+    /** The persisted subset, kept separate from [TrackAnalysis] so that adding a field to the. */
     @Serializable
     private data class Stored(
         val version: Int = SCHEMA_VERSION,
@@ -235,8 +214,7 @@ class AnalysisStore(
         }
     }
 
-    /** Values in hundredths, clamped to 0..1: the mask is a soft estimate and the level is only
-     * ever compared with itself, and this keeps a window to a few kilobytes. */
+    /** Values in hundredths, clamped to 0..1: the mask is a soft estimate and the level is. */
     @Serializable
     private data class StoredCurve(val startTime: Double, val frameRate: Double, val values: List<Int>) {
         fun toWindow() = CurveWindow(startTime, frameRate, FloatArray(values.size) { values[it] / 100f })

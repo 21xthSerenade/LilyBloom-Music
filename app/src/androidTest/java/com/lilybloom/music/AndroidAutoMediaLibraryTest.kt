@@ -61,7 +61,7 @@ class AndroidAutoMediaLibraryTest {
     @Test
     fun testGetLibraryRoot() = runBlocking {
         val rootResult = withContext(Dispatchers.Main) {
-            mediaBrowser.getLibraryRoot(/* params = */ null).get(10, TimeUnit.SECONDS)
+            mediaBrowser.getLibraryRoot( null).get(10, TimeUnit.SECONDS)
         }
         assertNotNull("Library root result must not be null", rootResult)
         assertNotNull("Library root item must not be null", rootResult.value)
@@ -79,7 +79,6 @@ class AndroidAutoMediaLibraryTest {
         val children = withContext(Dispatchers.Main) {
             mediaBrowser.getChildren(root.mediaId, 0, 20, recent).get(10, TimeUnit.SECONDS)
         }.value!!
-        // System UI shows the first child as its resume card; more than one is a contract break.
         assertTrue(children.size <= 1)
         children.forEach { assertTrue(it.mediaMetadata.isPlayable == true) }
     }
@@ -87,7 +86,7 @@ class AndroidAutoMediaLibraryTest {
     @Test
     fun testGetTopLevelChildren() = runBlocking {
         val childrenResult = withContext(Dispatchers.Main) {
-            mediaBrowser.getChildren("root", /* page = */ 0, /* pageSize = */ 20, /* params = */ null)
+            mediaBrowser.getChildren("root", 0, 20, null)
                 .get(10, TimeUnit.SECONDS)
         }
         assertNotNull("Children result must not be null", childrenResult)
@@ -95,7 +94,6 @@ class AndroidAutoMediaLibraryTest {
         assertNotNull("Children list must not be null", items)
         assertTrue("Top-level children must not be empty", items!!.isNotEmpty())
 
-        // Android Auto shows at most four root tabs and drops the rest.
         val expectedRootOrder = listOf("quick_picks", "recents", "liked", "more")
         assertEquals("Root must expose the pinned Android Auto folders", expectedRootOrder, items.map { it.mediaId })
         items.forEach {
@@ -105,7 +103,6 @@ class AndroidAutoMediaLibraryTest {
         val library = withContext(Dispatchers.Main) {
             mediaBrowser.getChildren("more", 0, 20, null).get(10, TimeUnit.SECONDS)
         }.value!!
-        // "party" leads the list only while a Listen Together party is on.
         assertEquals(listOf("playlists", "explore", "downloads", "local_music"), library.map { it.mediaId }.filterNot { it == "party" })
     }
 
@@ -161,11 +158,8 @@ class AndroidAutoMediaLibraryTest {
             }
         }
 
-        // The shared browser has no listener, so this test builds its own that does.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        // Built on the main thread, waited for off it: the connection completes on the main
-        // thread, so blocking there for it never connects.
         val browser = withContext(Dispatchers.Main) {
             MediaBrowser.Builder(context, token).setListener(listener).buildAsync()
         }.get(10, TimeUnit.SECONDS)
@@ -176,7 +170,6 @@ class AndroidAutoMediaLibraryTest {
             val results = withContext(Dispatchers.Main) {
                 browser.getSearchResult("Adele", 0, 10, null).get(10, TimeUnit.SECONDS)
             }.value!!
-            // Online, YouTube's results; offline, matching downloads or a "No results" row. Never blank.
             assertTrue(results.isNotEmpty())
             assertTrue("The reported count must match what the car can list", resultCount > 0)
         } finally {
@@ -200,7 +193,6 @@ class AndroidAutoMediaLibraryTest {
 
     @Test
     fun aSongRowFromAnEarlierRunStillPlaysItsSong() = runBlocking {
-        // The Google app's "For you" card keeps rows across restarts; the list they pointed into is gone.
         val recents = withContext(Dispatchers.Main) { mediaBrowser.getChildren("recents", 0, 50, null).get(15, TimeUnit.SECONDS) }.value.orEmpty()
         val song = recents.firstNotNullOfOrNull { com.lilybloom.music.playback.parseAutoBrowseRowId(it.mediaId)?.videoId }
         assertNotNull("Recents has no song rows to test with: ${recents.map { it.mediaId }}", song)
@@ -211,7 +203,6 @@ class AndroidAutoMediaLibraryTest {
 
     @Test
     fun aShuffleRowFromAnEarlierRunStillShufflesItsList() = runBlocking {
-        // The car gets 50 rows a page, so read every page the list has.
         val liked = mutableSetOf<String>()
         for (page in 0 until 20) {
             val rows = withContext(Dispatchers.Main) { mediaBrowser.getChildren("liked", page, 50, null).get(15, TimeUnit.SECONDS) }.value.orEmpty()
@@ -222,10 +213,7 @@ class AndroidAutoMediaLibraryTest {
         val before = withContext(Dispatchers.Main) { (0 until mediaBrowser.mediaItemCount).map { mediaBrowser.getMediaItemAt(it).mediaId } }
         val stale = com.lilybloom.music.playback.autoShuffleId("from-an-earlier-run", "liked")
         val queue = playFromId(stale)
-        // A failed request leaves the queue as it was; a played one is Liked songs, shuffled.
         assertTrue("a stale Shuffle row left the queue unchanged: $queue", queue != before)
-        // It starts on a song from the list; the rest of the queue can be topped up from
-        // further on in Liked songs than the car's pages show, so only the start is checked.
         val playing = withContext(Dispatchers.Main) { mediaBrowser.currentMediaItem?.mediaId }
         assertTrue("a stale Shuffle row should start on a Liked song, played $playing from $queue", queue.size >= 2 && playing in liked)
         assertTrue("a Shuffle row plays with shuffle on", withContext(Dispatchers.Main) { mediaBrowser.shuffleModeEnabled })
@@ -233,8 +221,6 @@ class AndroidAutoMediaLibraryTest {
 
     @Test
     fun browsedSongsCarryTheirCoverInline() = runBlocking {
-        // Android Auto draws a row's own bitmap at full size; a cover it loads from a URI comes
-        // out at about a third of the tile.
         val recents = withContext(Dispatchers.Main) { mediaBrowser.getChildren("recents", 0, 50, null).get(20, TimeUnit.SECONDS) }.value.orEmpty()
         val covers = recents.take(5).mapNotNull { it.mediaMetadata.artworkData }
         assertTrue("no song row carried its cover inline: ${recents.take(5).map { it.mediaId }}", covers.isNotEmpty())

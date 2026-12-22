@@ -7,13 +7,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/** How big a stream's file is, without reading any of it — for catching an addon that answers a
- * full-length row with a short clip. */
+/** How big a stream's file is, without reading any of it. */
 internal object StreamLengthProbe {
 
-    /** The file's total size in bytes, or null when the server will not say. One ranged GET for a
-     * single byte, which every server that streams audio has to support for seeking, and which
-     * answers the total in `Content-Range`. */
+    /** The file's total size in bytes, or null when the server will not say. */
     suspend fun bytesOf(stream: SourceStream): Long? = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
@@ -33,14 +30,11 @@ internal object StreamLengthProbe {
                 }?.takeIf { it > 0 }
             }
         } catch (e: Exception) {
-            // Unmeasured is not short. Cancellation included: the caller's
-            // own scope still sees it at its next suspension point.
             null
         }
     }
 
-    /** Whether [bytes] of [format] is too small to hold [expectedSec] of audio, give or take
-     * [slackSec]. */
+    /** Whether [bytes] of [format] is too small to hold [expectedSec] of audio. */
     fun tooShort(bytes: Long, format: StreamFormat, expectedSec: Int, slackSec: Int): Boolean {
         if (bytes <= 0 || expectedSec <= 0) return false
         val floorKbps = if (format.isLossless == true) {
@@ -52,10 +46,10 @@ internal object StreamLengthProbe {
         return mostSec < expectedSec - slackSec
     }
 
-    /** Below what any 16-bit stereo FLAC of music runs at; quiet or mono material sits well above it. */
+    /** Below what any 16-bit stereo FLAC of music runs at. */
     private const val LOSSLESS_FLOOR_KBPS = 200
 
-    /** Below every lossy tier an addon offers for music, so only a file that is genuinely short falls under it. */
+    /** Below every lossy tier an addon offers for music. */
     private const val LOSSY_FLOOR_KBPS = 64
 
     /** A size question, so it gets a size question's time: it runs before the first note. */

@@ -36,15 +36,9 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
         if (wantsAccessibility && engine == null) {
             val created = runCatching {
                 DynamicIslandEngine(this, openShade = {
-                    // A long pull down on the island is a pull on the status
-                    // bar: open the shade the way the system would, and the
-                    // engine hides itself until the shade closes.
                     performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
                 })
             }.getOrNull() ?: return
-            // Publish before start, as the overlay controller does, so
-            // nothing start triggers can create a second engine, and a
-            // failed start is dropped instead of force-closing.
             engine = created
             val started = runCatching { created.start() }.getOrDefault(false)
             if (!started && engine === created) {
@@ -59,8 +53,6 @@ class DynamicIslandAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Only the event type and its package are ever read; see the class
-        // documentation. Content retrieval is disabled in the configuration.
         val type = event?.eventType ?: return
         val sourcePackage = event.packageName?.toString()
         engine?.onAccessibilitySignal(type, sourcePackage)

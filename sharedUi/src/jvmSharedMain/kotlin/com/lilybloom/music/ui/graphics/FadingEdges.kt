@@ -12,14 +12,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 
-/** Fades what is drawn here out toward its start and end edges, each over [width] along
- * [smootherStep] — the way Apple lets a line too long for its space run out, rather than ending it
- * in an ellipsis or cutting it square. */
+/** Fades what is drawn here out toward its start and end edges. */
 fun Modifier.fadingEdges(width: Dp, start: () -> Float = NoFade, end: () -> Float = NoFade): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
             val fade = width.toPx().coerceAtMost(size.width / 2f)
-            // Erasing all of the content at the edge and none of it a fade in.
             val stops = Array(FADE_CURVE_STOPS + 1) { i ->
                 val t = i / FADE_CURVE_STOPS.toFloat()
                 t to Color.Black.copy(alpha = 1f - smootherStep(t))

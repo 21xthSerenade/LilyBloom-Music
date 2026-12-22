@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { BINS } from './dsp';
 import { EDGE_SEC, MaskStore, type MaskWindow, neededWindows, STEP_SEC } from './masks';
 
-// The same cases as TrackMasksTest.kt.
 const FRAMES = 960;
 const window = (index: number, value = index + 1, start = index * STEP_SEC): MaskWindow => ({
   start,
@@ -48,7 +47,6 @@ describe('masks', () => {
     store.add(0, { start: 0.5, values, frames: FRAMES });
     const into = new Float32Array(BINS);
     expect(store.maskAt(24000, 48000, 0, into)).toBe(true);
-    // Bin 1000 at 48 kHz is model bin round(1000 * 48000 / 44100) = 1088.
     expect(into[1000]).toBeCloseTo((1088 % 200) / 255, 6);
   });
 });

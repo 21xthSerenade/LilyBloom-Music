@@ -1,5 +1,4 @@
-/** Karaoke while it is on: the cut in the front deck's graph, and its masks worked out a window at
- * a time just ahead of the playhead (KaraokeMasks.kt's job on the phone). */
+/** Karaoke while it is on: the cut in the front deck's graph. */
 import workletUrl from './karaoke.worklet.ts?worker&url';
 import { fetchTrackAudio } from '@/playback/automix/fetchAudio';
 import { karaokeRoute, usePlayer } from '@/state/player';
@@ -118,7 +117,6 @@ export function startKaraoke(): () => void {
 
   function tick() {
     if (stopped || !node) return;
-    // A crossfade or a mix moved the front deck (only possible if one was already running).
     if (usePlayer.getState().deck !== deckGeneration) {
       node = null;
       void attach();

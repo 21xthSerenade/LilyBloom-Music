@@ -6,9 +6,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
 
-/** Which wire protocol the proxy speaks. [HTTPS] means an HTTP proxy reached over TLS. OkHttp has
- * no transport for that, so it is carried as a distinct choice for the UI and documentation to
- * explain, but [toJavaProxy] sends it as a plain HTTP proxy. */
+/** Which wire protocol the proxy speaks. */
 @Serializable
 enum class ProxyProtocol {
     HTTP,
@@ -16,8 +14,7 @@ enum class ProxyProtocol {
     SOCKS5,
 }
 
-/** How one source answers the "which proxy?" question. [INHERIT] follows the app-wide setting,
- * [DIRECT] bypasses it, and [CUSTOM] names a proxy of its own. */
+/** How one source answers the "which proxy?" question. */
 @Serializable
 enum class ProxyMode {
     INHERIT,
@@ -32,8 +29,7 @@ enum class ProxyValidationError {
     PORT_INVALID,
 }
 
-/** A proxy endpoint, with credentials when it needs them. Deliberately plain data: the app stores
- * the password in its encrypted credential store, and this type is never written to a log. */
+/** A proxy endpoint, with credentials when it needs them. */
 @Serializable
 data class ProxyConfig(
     val enabled: Boolean = false,
@@ -49,9 +45,7 @@ data class ProxyConfig(
         username = username.trim(),
     )
 
-    /** What is wrong with this endpoint, or null when it is usable. [requireConfigured] is false
-     * for a global proxy that is switched off: a disabled proxy is allowed to keep its old address
-     * so turning it back on does not mean retyping it. */
+    /** What is wrong with this endpoint, or null when it is usable. */
     fun validationError(requireConfigured: Boolean = enabled): ProxyValidationError? {
         if (!requireConfigured) return null
         if (host.isBlank()) return ProxyValidationError.HOST_REQUIRED
@@ -67,10 +61,7 @@ data class ProxyConfig(
     val isUsable: Boolean
         get() = enabled && isConfigured
 
-    /**
-     * The endpoint as java.net understands it. Resolution is left to connect
-     * time, so a proxy hostname that only resolves through a VPN still works.
-     */
+    /** The endpoint as java.net understands it. */
     fun toJavaProxy(): Proxy {
         val type = when (protocol) {
             ProxyProtocol.HTTP, ProxyProtocol.HTTPS -> Proxy.Type.HTTP
@@ -85,8 +76,7 @@ data class ProxyConfig(
             "password=${if (password.isEmpty()) "" else "***"})"
 }
 
-/** The per-source override stored alongside a [SourceConfig]. Kept separate from [ProxyConfig]
- * because INHERIT and DIRECT are routing decisions, not endpoints. */
+/** The per-source override stored alongside a [SourceConfig]. */
 @Serializable
 data class SourceProxy(
     val mode: ProxyMode = ProxyMode.INHERIT,
@@ -134,9 +124,7 @@ fun normalizeProxyHost(raw: String): String {
     }
 }
 
-/** Whether [raw] is a hostname or IP literal a proxy can be reached at. Hostnames are checked label
- * by label rather than by resolving them: saving a proxy should not block on DNS, and a name that
- * does not resolve yet may become valid once a VPN is up. */
+/** Whether [raw] is a hostname or IP literal a proxy can be reached at. */
 fun isValidProxyHost(raw: String): Boolean {
     val host = normalizeProxyHost(raw).trimEnd('.')
     if (host.isEmpty() || host.length > 253) return false
@@ -157,8 +145,6 @@ fun isValidProxyHost(raw: String): Boolean {
         return false
     }
 
-    // A name made only of digits is an IPv4 address, and each octet has to fit
-    // in a byte. Without this, 999.999.999.999 would pass as a hostname.
     if (labels.all { label -> label.all(Char::isDigit) }) {
         return labels.size == 4 && labels.all { label ->
             val octet = label.toIntOrNull()

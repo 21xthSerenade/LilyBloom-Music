@@ -19,8 +19,7 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Karaoke's perf gate (SPEC.md, Checkpoint A): how fast the open-unmix mask runs on this phone,
- * and what the cut sounds like across window seams. Not part of the unit suite. */
+/** Karaoke's perf gate (SPEC.md, Checkpoint A). */
 @RunWith(AndroidJUnit4::class)
 class KaraokeInferenceBenchmark {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -42,12 +41,11 @@ class KaraokeInferenceBenchmark {
         val right = MelSpectrogram.resample(pcm.right, pcm.sampleRate, rate)!!
         log("decoded ${left.size / rate}s at ${pcm.sampleRate} Hz in ${System.currentTimeMillis() - started}ms")
 
-        // Threads: the same window at each count Automix's performance modes offer.
         var best = 1
         var bestMs = Long.MAX_VALUE
         for (threads in listOf(1, 2, 4)) {
             val tracker = VocalTracker({ modelPath!! }, { threads })
-            tracker.mask(left.copyOf(windowSamples), right.copyOf(windowSamples), rate) // warm-up: session open
+            tracker.mask(left.copyOf(windowSamples), right.copyOf(windowSamples), rate)
             val t0 = System.currentTimeMillis()
             val mask = tracker.mask(left.copyOf(windowSamples), right.copyOf(windowSamples), rate)
             val ms = System.currentTimeMillis() - t0
@@ -77,9 +75,7 @@ class KaraokeInferenceBenchmark {
         assertTrue("Perf gate: ${"%.2f".format(realTime)}x real time, needs 1.5x", realTime >= 1.5)
     }
 
-    /** Each frame reads the window it sits in, switching to the next one a second into the overlap,
-     * so the reflection-padded edges of a window are never used. Seams fall at ~21 s and ~41 s;
-     * listen there. */
+    /** Each frame reads the window it sits in, switching to the next one a second into the. */
     private fun render(left: FloatArray, right: FloatArray, masks: List<VocalTracker.VocalMask>, level: Float): FloatArray {
         val cut = VocalCut().apply { this.level = level; reset() }
         val frames = left.size + VocalCut.LATENCY

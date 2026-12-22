@@ -1,15 +1,14 @@
 import { config } from '@/config';
 
-/** An addon's media URL as the player fetches it. On the desktop app, `https://host/path` becomes
- * `lilybloom-media://host/path`. */
+/** An addon's media URL as the player fetches it. */
 export const MEDIA_SCHEME = 'lilybloom-media';
 
 export function proxied(url: string): string {
-  if (!config.desktop || !url.startsWith('https://')) return url;
+  if (!config.desktop || !url.startsWith('https:
   return `${MEDIA_SCHEME}://${url.slice('https://'.length)}`;
 }
 
-/** The MIME type to hand Shaka for a stream, from its transport and codec; undefined to let Shaka ask. */
+/** The MIME type to hand Shaka for a stream, from its transport and codec. */
 export function mimeTypeFor(transport: 'hls' | 'dash' | null, codec: string | null): string | undefined {
   if (transport === 'dash') return 'application/dash+xml';
   if (transport === 'hls') return 'application/x-mpegurl';

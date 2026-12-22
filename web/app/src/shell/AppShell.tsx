@@ -27,10 +27,7 @@ import { useRouteMemoryAndScroll } from './navigationMemory';
 
 const mobile = isMobileBrowser();
 
-/**
- * The app frame (report §1): glass sidebar, the scrolling page, the floating
- * player pill, the side panel, and the bottom band when there is one.
- */
+/** The app frame (report §1): glass sidebar, the scrolling page, the floating player pill. */
 /** Separate component so phase changes do not re-render the shell or active page. */
 function FullScreenHost() {
   const mounted = useUi((s) => s.fullScreenPhase !== 'closed');
@@ -44,18 +41,13 @@ function FullScreenHost() {
 export function AppShell() {
   useKeyboardShortcuts();
   useDiscordPresence();
-  // Listen Together: pick a party back up after a reload, and keep the player in step with it.
   useEffect(() => {
     resumeSession();
     return startPartySync();
   }, []);
-  // Plays into the account's YouTube Music history (Settings › Share Listening Activity).
   useEffect(() => startHistoryReporting(), []);
-  // Counts this tab in the "listening now" figure beside the phone and PC apps.
   useEffect(() => startLivePresence(), []);
-  // Desktop app: mirror settings into the user's Music folder config file.
   useEffect(() => startConfigSync(), []);
-  // Desktop app: persist & restore last played track + timestamp (local or YouTube account).
   useDesktopPlaybackSync();
   const extension = useExtension();
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
@@ -70,7 +62,6 @@ export function AppShell() {
   const contentRef = useRef<HTMLDivElement>(null);
   useRouteMemoryAndScroll(scrollRef, contentRef);
 
-  // Scale and dim the underlying page imperatively while the full-screen player or a modal is open.
   const canvasRef = useRef<HTMLDivElement>(null);
   const depthRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -127,7 +118,6 @@ export function AppShell() {
 
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
-      {/* Frameless window drag region for the desktop app. */}
       {config.desktop && (
         <div
           className="fixed inset-x-0 top-0 z-(--z-web-chrome) h-8"
@@ -157,7 +147,6 @@ export function AppShell() {
               <Outlet />
             </div>
           </main>
-          {/* Fade page tint out into the app background as it approaches and passes under the sidebar. */}
           <div
             className="pointer-events-none absolute inset-y-0 left-0 z-(--z-default) w-(--web-navigation-width) bg-[linear-gradient(90deg_in_oklab,var(--pageBG)_0%,var(--pageBG)_12%,color-mix(in_oklab,var(--pageBG)_99.0%,transparent)_17.5%,color-mix(in_oklab,var(--pageBG)_96.2%,transparent)_23.0%,color-mix(in_oklab,var(--pageBG)_91.6%,transparent)_28.5%,color-mix(in_oklab,var(--pageBG)_85.4%,transparent)_34.0%,color-mix(in_oklab,var(--pageBG)_77.8%,transparent)_39.5%,color-mix(in_oklab,var(--pageBG)_69.1%,transparent)_45.0%,color-mix(in_oklab,var(--pageBG)_59.8%,transparent)_50.5%,color-mix(in_oklab,var(--pageBG)_50.0%,transparent)_56.0%,color-mix(in_oklab,var(--pageBG)_40.2%,transparent)_61.5%,color-mix(in_oklab,var(--pageBG)_30.9%,transparent)_67.0%,color-mix(in_oklab,var(--pageBG)_22.2%,transparent)_72.5%,color-mix(in_oklab,var(--pageBG)_14.6%,transparent)_78.0%,color-mix(in_oklab,var(--pageBG)_8.4%,transparent)_83.5%,color-mix(in_oklab,var(--pageBG)_3.8%,transparent)_89.0%,color-mix(in_oklab,var(--pageBG)_1.0%,transparent)_94.5%,transparent_100%)] max-sm:hidden"
             aria-hidden="true"

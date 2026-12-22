@@ -29,25 +29,18 @@ export interface TransitionPlan {
   rate: number;
   /** True when grids were unusable and a plain crossfade was scheduled. */
   fallback: boolean;
-  /** LilyBloom Music: how the blend is played. 'blend' is AutoMix's beatmatch; 'filter' the phone's
-   * DJ_FILTER for a pair that can't be beatmatched; 'crossfade' AutoMix's fallback. */
+  /** LilyBloom Music: how the blend is played. 'blend' is AutoMix's beatmatch. */
   style: 'blend' | 'filter' | 'crossfade' | 'loop';
   /** LilyBloom Music: why a pair wasn't beatmatched, for stats for nerds. */
   reason: string | null;
 }
 
-// Below this, a beat-lock is more likely confidently WRONG than right (a 0.17 grid locked
-// precisely off-beat) — a clean crossfade beats a bad beatmatch.
 export const MIN_GRID_CONFIDENCE = 0.2;
-// Bass swap depth: full on long blends with room for it; gentle on short
-// blends so piano-led lows aren't gutted but the cross is still audible.
 const KILL_DB = -12;
 const SHORT_BLEND_KILL_DB = -6;
 const FULL_SWAP_MIN_BARS = 8;
 
-/** Confidence-scaled blend length: the UI's bar count is a MAX, not a command. Long overlaps are a
- * house/techno assumption — two melodic tracks over a shaky grid for 46s is mush, so weaker grids
- * get shorter blends. */
+/** Confidence-scaled blend length: the UI's bar count is a MAX, not a command. */
 export function effectiveBlendBars(
   requestedBars: number,
   fromConfidence: number,
@@ -59,9 +52,7 @@ export function effectiveBlendBars(
   return Math.min(requestedBars, 4);
 }
 
-/** Schedule a phrase-aligned DJ blend on the Web Audio clock: - incoming starts at its
- * pre-full-energy phrase boundary, stretched to the outgoing tempo - equal-power gain cross over
- * the window - bass swap over 1 bar at the midpoint. */
+/** Schedule a phrase-aligned DJ blend on the Web Audio clock. */
 export function scheduleTransition(req: TransitionRequest): TransitionPlan {
   const { from, to, fromAnalysis, toAnalysis, bars, forceNow } = req;
   const ctx = from.ctx;
@@ -76,8 +67,6 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
     fromAnalysis.gridConfidence >= MIN_GRID_CONFIDENCE &&
     toAnalysis.gridConfidence >= MIN_GRID_CONFIDENCE;
 
-  // LilyBloom Music: only the outgoing side's grid decides between a beat-aware mix and AutoMix's
-  // plain crossfade.
   if (fromGrid === null || fromAnalysis.gridConfidence < MIN_GRID_CONFIDENCE) {
     return scheduleFallback(req, earliest, 'this song has no beat grid at its end');
   }
@@ -85,18 +74,13 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
 
   const outRate = from.timeline.rateAt(now) || 1;
   const effectiveFromBpm = fromGrid.bpm * outRate;
-  // fold half/double-time so the stretch stays near 1 (64 vs 128 BPM still beat-locks)
   const rawRate = effectiveFromBpm / toGrid.bpm;
   const rate = [rawRate, rawRate / 2, rawRate * 2].reduce((best, r) =>
     Math.abs(r - 1) < Math.abs(best - 1) ? r : best,
   );
-  // tempo gap too wide to beatmatch musically. LilyBloom Music: the next song slowed
-  // at most 10% or sped up at most 25% (stretchAllowed) rather than AutoMix's
-  // 8%; past it, a filter mix.
   if (!stretchAllowed(rate)) {
     return scheduleFilterMix(req, earliest, fromGrid, toGrid, `tempos ${Math.round(Math.abs(rate - 1) * 100)}% apart`);
   }
-  // blend length measured in output seconds at the outgoing tempo
   const effBars = effectiveBlendBars(bars, fromAnalysis.gridConfidence, toAnalysis.gridConfidence);
   const durationSec = effBars * BEATS_PER_BAR * (60 / effectiveFromBpm);
 
@@ -113,7 +97,6 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
     const latestStart = fromAnalysis.durationSec - blendInputSec - fromGrid.barSec;
     mixOutTrackTime = Math.min(mixOutTrackTime, phraseAtOrBefore(fromGrid, latestStart));
     if (mixOutTrackTime < fromPos) {
-      // too late for the natural point — go at the next phrase instead
       mixOutTrackTime = phraseAtOrAfter(fromGrid, from.timeline.trackTimeAt(earliest) ?? fromPos);
     }
   }
@@ -138,7 +121,6 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
   // --- gains: equal-power cross ---
   applyEqualPowerCross(from.gain.gain, to.gain.gain, t0, durationSec);
 
-  // --- EQ: bass swap at midpoint over 1 bar, highs cross the whole window ---
   const swapDb = effBars >= FULL_SWAP_MIN_BARS ? KILL_DB : SHORT_BLEND_KILL_DB;
   const mid = t0 + durationSec / 2;
   const barOutSec = fromGrid.barSec / outRate;
@@ -149,7 +131,6 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
   to.eq.setGainAt('high', -8, t0 - 0.02);
   to.eq.rampGain('high', -8, 0, t0, durationSec);
 
-  // --- after the blend: outgoing cleanup + incoming rate glide to 1 ---
   const tEnd = t0 + durationSec;
   scheduleAfter(ctx, tEnd + 0.2, () => {
     from.eq.reset();
@@ -160,9 +141,7 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
   return { t0, durationSec, mixInTrackTime, mixOutTrackTime, rate, fallback: false, style: 'blend', reason: null };
 }
 
-/** LilyBloom Music: the bars the scheduler will use for this pair, so the mix loop times the
- * mix-out for the same length: a filter mix (no incoming grid, or tempos too far apart) is up to
- * FILTER_MAX_BARS, a beatmatch is AutoMix's confidence-scaled length. */
+/** LilyBloom Music: the bars the scheduler will use for this pair. */
 export function plannedBars(
   requestedBars: number,
   fromAnalysis: TrackAnalysis,
@@ -179,18 +158,16 @@ export function plannedBars(
   return effectiveBlendBars(requestedBars, fromAnalysis.gridConfidence, toAnalysis.gridConfidence);
 }
 
-/** LilyBloom Music: how far the element blend may stretch the incoming song (the user's call,
- * 2026-10-23; the phone's STRETCH_WINDOW is 0.9..1.1). */
+/** LilyBloom Music: how far the element blend may stretch the incoming song (the user's. */
 export function stretchAllowed(rate: number): boolean {
   return rate >= 1 ? rate - 1 <= MAX_SPEED_UP : 1 - rate <= MAX_SLOW_DOWN;
 }
 const MAX_SLOW_DOWN = 0.1;
 const MAX_SPEED_UP = 0.25;
-/** LilyBloom Music: a filter mix is at most this many outgoing bars (the phone's DJ_FILTER length). */
+/** LilyBloom Music: a filter mix is at most this many outgoing bars (the phone's DJ_FILTER. */
 const FILTER_MAX_BARS = 8;
 
-/** LilyBloom Music, after the phone's DJ_FILTER (TransitionPlanner.kt): a pair that can't be
- * beatmatched still mixes on the outgoing track's phrase. */
+/** LilyBloom Music, after the phone's DJ_FILTER (TransitionPlanner.kt). */
 function scheduleFilterMix(
   req: TransitionRequest,
   earliest: number,
@@ -224,7 +201,6 @@ function scheduleFilterMix(
     if (t0 === null) return scheduleFallback(req, earliest, reason);
   }
 
-  // never past the outgoing track's end: shorten to the bars that still fit
   const room = fromAnalysis.durationSec - 0.3 - mixOutTrackTime;
   if (blendInputSec > room) {
     bars = Math.max(1, Math.floor(room / fromGrid.barSec));
@@ -232,13 +208,11 @@ function scheduleFilterMix(
     blendInputSec = durationSec * outRate;
   }
 
-  // the incoming track from its first downbeat (its intro is what a filter mix is for)
   const mixInTrackTime = toGrid ? toGrid.downbeatSec : Math.min(toAnalysis.introEndSec ?? 0, 1);
   to.playAt({ ctxTime: t0, trackTime: mixInTrackTime, rate: 1 });
   from.pauseAt(t0 + durationSec + 0.05);
   applyEqualPowerCross(from.gain.gain, to.gain.gain, t0, durationSec);
 
-  // filters: outgoing high-pass rises, incoming low-pass opens
   const hp = from.sweep.highpass.frequency;
   const lp = to.sweep.lowpass.frequency;
   hp.cancelScheduledValues(t0 - 0.03);

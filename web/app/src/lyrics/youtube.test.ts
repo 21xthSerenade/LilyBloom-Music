@@ -29,7 +29,6 @@ describe('YouTube Music timed lyrics', () => {
   it('reads the timed lines the phone client is served', () => {
     const lines = timedYoutubeLyrics(timed)!;
     expect(lines.map((l) => l.text)).toEqual(['first line', 'second line']);
-    // Line-level only: YouTube Music does not publish word timings here.
     expect(lines[0]).toMatchObject({ timeMs: 2210, sungUntilMs: 7440, words: [] });
     expect(lines[1]).toMatchObject({ timeMs: 7440, sungUntilMs: 9000 });
   });

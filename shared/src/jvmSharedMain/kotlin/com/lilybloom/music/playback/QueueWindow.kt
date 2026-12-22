@@ -11,9 +11,7 @@ const val WINDOW_LOW_WATER = 12
 /** Short name for the upcoming-window refill threshold. */
 const val LOW_WATER = WINDOW_LOW_WATER
 
-/** A logical queue item. [cycleId] is deliberately part of the item: the same canonical track in
- * two repeat-all cycles is two different items as far as a player-window materialization is
- * concerned. */
+/** A logical queue item. */
 data class QueueWindowEntry(
     val canonicalIndex: Int,
     val cycleId: Long,
@@ -25,10 +23,7 @@ data class QueueWindowCycleSnapshot(
     val order: List<Int>,
 )
 
-/**
- * Serializable-in-spirit state for a [QueueWindow].  It contains indices rather than Songs so the
- * logical queue stays independent of the player and of any media model.
- */
+/** Serializable-in-spirit state for a [QueueWindow]. */
 data class QueueWindowSnapshot(
     val canonicalSize: Int,
     val order: List<Int>,
@@ -43,8 +38,7 @@ data class QueueWindowSnapshot(
     val excludedEntries: List<QueueWindowEntry> = emptyList(),
 )
 
-/** Pure logical state for the bounded CONTEXT part of a playback queue. [order] is a permutation of
- * canonical indices for the active cycle. */
+/** Pure logical state for the bounded CONTEXT part of a playback queue. */
 class QueueWindow(
     canonicalSize: Int,
     shuffleSeed: Long = DEFAULT_SHUFFLE_SEED,
@@ -95,7 +89,7 @@ class QueueWindow(
     val currentCanonicalIndex: Int?
         get() = currentIndex
 
-    /** Active cycle identity.  It advances only when a repeat-all cycle is committed. */
+    /** Active cycle identity. */
     val cycleId: Long
         get() = activeCycleId
 
@@ -117,9 +111,7 @@ class QueueWindow(
     val current: QueueWindowEntry?
         get() = currentIndex?.let { QueueWindowEntry(it, activeCycleId) }
 
-    /** Start (or restart) the logical context at a canonical item. Shuffle OFF keeps canonical
-     * [order] and positions the cursor at [canonicalIndex]. Shuffle ON pins that item at position
-     * zero and deterministically permutes every other item. */
+    /** Start (or restart) the logical context at a canonical item. */
     fun startAt(canonicalIndex: Int, shuffle: Boolean = shuffled): QueueWindow {
         require(canonicalIndex in 0 until canonicalCount) {
             "canonicalIndex $canonicalIndex is outside 0 until $canonicalCount"
@@ -225,7 +217,6 @@ class QueueWindow(
                 restored.plannedCycles[planned.cycleId] = permutation
                 expectedCycle = planned.cycleId
             }
-            // Order changes can discard look-ahead plans without expiring future exclusions.
             require(snapshot.excludedEntries.all {
                 it.canonicalIndex in 0 until snapshot.canonicalSize && it.cycleId >= snapshot.cycleId
             }) { "snapshot exclusions contain an invalid canonical index or past cycle" }
@@ -242,7 +233,7 @@ class QueueWindow(
         fun fromSnapshot(snapshot: QueueWindowSnapshot): QueueWindow = restore(snapshot)
     }
 
-    /** Add canonical indices [canonicalN, newCanonicalSize) without rebuilding old order. */
+    /** Add canonical indices. */
     fun extendTo(newCanonicalSize: Int): QueueWindow {
         require(newCanonicalSize >= canonicalCount) {
             "cannot shrink a QueueWindow from $canonicalCount to $newCanonicalSize"
@@ -259,9 +250,7 @@ class QueueWindow(
         return this
     }
 
-    /** Return logical entries beginning at an order position. This is a raw logical slice: unlike
-     * [upcoming], it does not remove excluded entries or entries already consumed after a manual
-     * jump. Set [repeatAll] to include planned entries from later cycles. */
+    /** Return logical entries beginning at an order position. */
     fun slice(
         fromPos: Int,
         count: Int,
@@ -291,9 +280,7 @@ class QueueWindow(
         return result
     }
 
-    /** Upcoming logical entries, excluding the current item and bounded to [WINDOW_AHEAD]. In
-     * shuffle mode consumed entries are skipped even if a manual jump placed the cursor before
-     * them. */
+    /** Upcoming logical entries, excluding the current item and bounded to [WINDOW_AHEAD]. */
     fun upcoming(
         count: Int = WINDOW_AHEAD,
         repeatAll: Boolean = false,
@@ -336,8 +323,7 @@ class QueueWindow(
     /** Number of entries currently available to [upcoming] without changing state. */
     fun upcomingCount(repeatAll: Boolean = false): Int = upcoming(WINDOW_AHEAD, repeatAll).size
 
-    /** Exclude an upcoming occurrence from materialization, not from logical traversal or history.
-     * The owner must first verify that the physical row is an upcoming CONTEXT row in this window. */
+    /** Exclude an upcoming occurrence from materialization. */
     fun exclude(entry: QueueWindowEntry): Boolean {
         if (currentIndex == null || entry.canonicalIndex !in 0 until canonicalCount) return false
         if (entry.cycleId < activeCycleId) return false
@@ -352,8 +338,7 @@ class QueueWindow(
         return true
     }
 
-    /** Automatic forward traversal. Shuffle mode scans for the next unconsumed item; explicit
-     * navigation may have moved the cursor backwards, so this is deliberately not just cursor + 1. */
+    /** Automatic forward traversal. */
     fun advanceAutomatically(repeatAll: Boolean = false): QueueWindowEntry? {
         currentIndex ?: return null
         if (logicalOrder.isEmpty()) return null
@@ -379,10 +364,7 @@ class QueueWindow(
     /** Alias used by integrations that name the operation after the player event. */
     fun nextAutomatic(repeatAll: Boolean = false): QueueWindowEntry? = advanceAutomatically(repeatAll)
 
-    /**
-     * Explicit Next.  It follows the stable logical order even when the target was consumed; an
-     * explicit request is allowed to replay.  No consumed state is cleared or rebuilt.
-     */
+    /** Explicit Next. */
     fun next(repeatAll: Boolean = false): QueueWindowEntry? {
         if (currentIndex == null || logicalOrder.isEmpty()) return null
         val nextPosition = logicalCursor + 1
@@ -391,9 +373,7 @@ class QueueWindow(
         return transitionToNextCycle()
     }
 
-    /** Explicit Previous. History before the current cursor remains deterministic. A bounded window
-     * does not synthesize a previous cycle, so Previous at the first logical item returns null
-     * rather than mutating cycle state behind the caller's back. */
+    /** Explicit Previous. */
     fun previous(): QueueWindowEntry? {
         if (currentIndex == null || logicalCursor <= 0) return null
         return moveWithinCycle(logicalCursor - 1)
@@ -413,8 +393,7 @@ class QueueWindow(
     /** Alias for integrations that call direct selection a seek. */
     fun seekTo(canonicalIndex: Int): QueueWindowEntry = jumpTo(canonicalIndex)
 
-    /** Rebuild the upcoming logical order while pinning the current item. Turning shuffle off
-     * restores canonical order and leaves the cursor at the current canonical index. */
+    /** Rebuild the upcoming logical order while pinning the current item. */
     fun setShuffle(enabled: Boolean, shuffleSeed: Long = seed): QueueWindow {
         if (enabled == shuffled) return this
         shuffled = enabled
@@ -440,9 +419,7 @@ class QueueWindow(
     /** Toggle shuffle and return this window for fluent state transitions. */
     fun toggleShuffle(enabled: Boolean = !shuffled): QueueWindow = setShuffle(enabled)
 
-    /** Commit a previously planned entry. Same-cycle commits are explicit seeks. A next-cycle entry
-     * commits exactly one planned repeat-all transition; reading [slice] or [upcoming] alone never
-     * performs this transition. */
+    /** Commit a previously planned entry. */
     fun commit(entry: QueueWindowEntry): Boolean {
         if (currentIndex == null || entry.canonicalIndex !in 0 until canonicalCount) return false
 
@@ -482,8 +459,6 @@ class QueueWindow(
         check(position in logicalOrder.indices) { "logical position $position is outside the active order" }
         val previousBoundaryFinal = boundaryFinal()
         if (shuffled && position > logicalCursor) {
-            // Forward explicit selections intentionally skip the crossed entries. Marking those
-            // entries consumed keeps the permutation's prefix coherent after Previous/jump.
             for (skipped in (logicalCursor + 1)..position) consumed += logicalOrder[skipped]
         }
         logicalCursor = position

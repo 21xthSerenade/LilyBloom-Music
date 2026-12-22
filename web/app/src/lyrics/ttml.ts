@@ -1,7 +1,6 @@
 import { isGap, type LyricLine, type LyricWord } from './model';
 
-/** Writes lyric lines as the TTML am-lyrics reads (prompt §10.2: every result reaches it through
- * its `ttml` property, so it makes no requests of its own). */
+/** Writes lyric lines as the TTML am-lyrics reads (prompt §10.2. */
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -50,7 +49,7 @@ export function writeTtml(lines: LyricLine[], language = 'en'): string {
 
   const agents = duet ? '<ttm:agent type="person" xml:id="v1"/><ttm:agent type="other" xml:id="v2"/>' : '';
   return (
-    `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" ` +
+    `<tt xmlns="http:
     `xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xml:lang="${escape(language)}" ` +
     `itunes:timing="${wordTimed ? 'Word' : timed ? 'Line' : 'None'}">` +
     `<head><metadata>${agents}</metadata></head><body><div>${paragraphs.join('')}</div></body></tt>`

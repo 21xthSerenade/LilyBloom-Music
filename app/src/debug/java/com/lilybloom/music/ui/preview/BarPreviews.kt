@@ -37,8 +37,6 @@ import com.lilybloom.music.ui.theme.LilyBloomTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
-/* Design previews for the two bars and the surfaces behind them. */
-
 /** Stand-in feed rows, so the bars have something to sit over. */
 @Composable
 private fun MockFeed(modifier: Modifier = Modifier) {
@@ -56,9 +54,6 @@ private fun MockFeed(modifier: Modifier = Modifier) {
                     Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        // Alternating tones, so the ramp has both a light and a
-                        // dark edge to be judged against rather than one flat
-                        // field that hides where it starts.
                         .background(if (i % 2 == 0) Color(0xFF3A3A3C) else Color(0xFF8E8E93)),
                 )
                 Column(Modifier.padding(start = 12.dp)) {
@@ -74,9 +69,7 @@ private fun MockFeed(modifier: Modifier = Modifier) {
     }
 }
 
-/** A track with no artwork URL, deliberately. Coil cannot reach the network from the preview
- * renderer, so a real URL would draw the same empty box this does — only after a failed load
- * rather than instead of one. */
+/** A track with no artwork URL, deliberately. */
 private val PreviewSong = Song(
     videoId = "preview",
     title = "Rains Again",
@@ -92,10 +85,7 @@ private val PreviewTabs = listOf(
     BottomTab("Search", LilyBloomIcons.TabSearch),
 )
 
-/**
- * The whole chrome stack in the order [com.lilybloom.music.MainActivity] draws
- * it: feed, bounded top blur, bar, bottom scrim, pill.
- */
+/** The whole chrome stack in the order [com.lilybloom.music.MainActivity] draws it: feed. */
 @Composable
 private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
     val hazeState = remember { HazeState() }
@@ -120,9 +110,6 @@ private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
             withMiniPlayer = withMiniPlayer,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
-        // The same column MainActivity stacks these in, down to the 8dp gap —
-        // the point of this preview is the spacing between the two bars, so it
-        // has to be the spacing the app actually uses.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -219,8 +206,7 @@ private fun MiniPlayerPreview() {
     }
 }
 
-/** The scrim alone, over a flat field. The stack above shows it in place; this shows the ramp
- * itself, which is what banding would be visible in. Judge it here before judging it there. */
+/** The scrim alone, over a flat field. */
 @Preview(name = "Scrim ramp · dark", widthDp = 300, heightDp = 260)
 @Preview(
     name = "Scrim ramp · light",
@@ -232,9 +218,6 @@ private fun MiniPlayerPreview() {
 private fun ScrimRampPreview() {
     LilyBloomTheme {
         Box(Modifier.fillMaxSize()) {
-            // A mid grey under it: the ramp reads as a ramp against this,
-            // whereas over the theme's own background it is invisible by
-            // construction — it is fading *to* that colour.
             Box(
                 Modifier
                     .fillMaxSize()
@@ -245,9 +228,7 @@ private fun ScrimRampPreview() {
     }
 }
 
-/** The bar's two backdrops side by side. The regular blurred state and Reduce dynamic blur share
- * this exact footprint and hairline. Haze does not render in Preview, so these samples concentrate
- * on the bar's own paint and layout. */
+/** The bar's two backdrops side by side. */
 @Preview(name = "Top bar · backdrops", device = "id:pixel_8", showBackground = true)
 @Composable
 private fun TopBarBackdropPreview() {

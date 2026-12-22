@@ -81,8 +81,7 @@ import com.lilybloom.music.ui.icons.LilyBloomIcons
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** Where a track goes: one of the account's playlists, or a new one. Two panels in one sheet rather
- * than a sheet that opens a dialog. */
+/** Where a track goes: one of the account's playlists, or a new one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistPickerSheet(
@@ -98,22 +97,13 @@ fun PlaylistPickerSheet(
     songs: List<Song> = emptyList(),
 ) {
     var creating by remember { mutableStateOf(startCreating) }
-    // By id rather than by value: the list is re-fetched under an open sheet,
-    // and a refreshed row must stay ticked.
     var selected by remember { mutableStateOf(emptySet<String>()) }
-    // Find a playlist: narrows the list as it's typed. Ticks on playlists it
-    // hides are kept, so a search can't quietly drop one already chosen.
     var query by remember { mutableStateOf("") }
-    // A keyed list holds on to the row it was showing, so narrowing or clearing
-    // the search left the list wherever that row now sits — mid-way down the
-    // full list after a clear. Each new query starts the list from its top.
     val listState = rememberLazyListState()
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    // Once only: the sheet is still up, and tappable, while it slides away, and
-    // a second tap on the tick would file the track a second time.
     var closing by remember { mutableStateOf(false) }
     val closeAfter: (() -> Unit) -> Unit = { action ->
         if (!closing) {
@@ -126,14 +116,10 @@ fun PlaylistPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // It reaches the top of the screen, where corners would only cut two
-        // notches out of the status bar's background.
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        // Back is this sheet's to carry out, below: left to M3 it closes the whole
-        // sheet from either panel, and takes the ticks with it.
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
         BackHandler {
@@ -147,8 +133,6 @@ fun PlaylistPickerSheet(
         ) {
             if (creating) {
                 NewPlaylistForm(
-                    // Nowhere to go back to when the sheet opened straight onto
-                    // the form, so that bar closes it instead.
                     onBack = if (startCreating) null else ({ creating = false }),
                     onClose = { closeAfter {} },
                     onCreate = { name, privacy -> closeAfter { onCreate(name, privacy) } },
@@ -191,9 +175,6 @@ fun PlaylistPickerSheet(
                 )
 
                 when {
-                    // Only while there is nothing to show: re-fetching under a
-                    // list that is already up would replace it with a spinner
-                    // for no gain.
                     loading && playlists.isEmpty() -> Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -296,8 +277,7 @@ private fun PlaylistSearchField(query: String, onQueryChange: (String) -> Unit) 
     }
 }
 
-/** Way out on the left, tick on the right, and whatever the panel wants to say in between: the
- * sheet's two panels share these, so the tick stays put when one swaps for the other. */
+/** Way out on the left, tick on the right, and whatever the panel wants to say in between. */
 @Composable
 private fun SheetTopBar(
     leadingIcon: ImageVector,
@@ -383,10 +363,7 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
     }
 }
 
-/**
- * Name and visibility, and nothing else. YouTube also takes a description,
- * which nobody fills in from a phone at the moment of saving a song.
- */
+/** Name and visibility, and nothing else. */
 @Composable
 private fun NewPlaylistForm(
     onBack: (() -> Unit)?,
@@ -399,8 +376,6 @@ private fun NewPlaylistForm(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
-    // The form exists to be typed into; opening it with the keyboard already
-    // up saves the tap that would otherwise always follow.
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     val submit: () -> Unit = {
@@ -489,7 +464,6 @@ private fun NewPlaylistForm(
             }
         }
 
-        // A playlist on the device is seen by whoever holds the device.
         if (!offline) {
             SheetHeading(stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()))
             Row(
@@ -512,9 +486,7 @@ private fun NewPlaylistForm(
     }
 }
 
-/** Renaming one of the account's playlists: what [BrowseActionsMenu]'s Rename hands on to, raised
- * by the host as a sheet of its own — a text field and its keyboard have no place on a floating
- * menu. */
+/** Renaming one of the account's playlists: what [BrowseActionsMenu]'s Rename hands on to. */
 @Composable
 internal fun RenamePlaylistForm(
     playlist: UserPlaylist,
@@ -535,8 +507,6 @@ internal fun RenamePlaylistForm(
         }
     }
 
-    // The form opens with the keyboard already up, which on a bottom sheet
-    // would otherwise sit over the button the form exists to reach.
     Column(
         modifier
             .fillMaxWidth()
@@ -600,8 +570,7 @@ internal fun RenamePlaylistForm(
     }
 }
 
-/** The glyph that says what a visibility actually means — a padlock, a shared link, a globe. Three
- * words that all sound like degrees of the same thing read much faster as three different shapes. */
+/** The glyph that says what a visibility actually means. */
 private val PlaylistPrivacy.icon: ImageVector
     get() = when (this) {
         PlaylistPrivacy.PRIVATE -> Icons.Rounded.Lock

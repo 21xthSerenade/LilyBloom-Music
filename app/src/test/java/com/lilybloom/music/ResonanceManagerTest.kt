@@ -69,7 +69,6 @@ class ResonanceManagerTest {
     fun `listened_at is RFC 3339`() {
         val iso = ResonanceManager.listenedAtIso(1_767_225_600L)
         assertEquals("2026-01-01T00:00:00Z", iso)
-        // Parses back to the same instant.
         assertEquals(1_767_225_600L, Instant.parse(iso).epochSecond)
     }
 

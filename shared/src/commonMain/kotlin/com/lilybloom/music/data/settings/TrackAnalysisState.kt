@@ -1,9 +1,5 @@
 package com.lilybloom.music.data.settings
 
-/* Shared between the Android and desktop players: both run the same analyser and both report the
- * same states from it, so the vocabulary lives in one place. The package is unchanged, so neither
- * side needed a new import. */
-
 /** Where one track stands in Automix's analysis. */
 enum class TrackAnalysisState {
     /** Nothing in flight and no result — usually waiting on bytes to arrive. */
@@ -15,13 +11,10 @@ enum class TrackAnalysisState {
     /** Measured, with a tempo the planner can actually use. */
     ANALYSED,
 
-    /**
-     * Measured off the track's opening, with the whole-track pass running now to replace those
-     * numbers with better ones.
-     */
+    /** Measured off the track's opening, with the whole-track pass running now to replace. */
     REFINING,
 
-    /** Tried and came back with nothing usable — a decode error, or audio that yielded no tempo. */
+    /** Tried and came back with nothing usable — a decode error. */
     FAILED,
 }
 
@@ -31,19 +24,12 @@ data class SmartAnalysis(
     val next: TrackAnalysisState = TrackAnalysisState.WAITING,
 )
 
-/**
- * A span of the playing track, in fractions of its duration, that the next transition is planned to
- * occupy.
- */
+/** A span of the playing track, in fractions of its duration. */
 data class TransitionWindow(val start: Float, val end: Float)
 
-/**
- * An Automix blend in flight, as the scrubber draws it: the beat it is running
- * on, and whether it is moving. Only republished when one of those changes.
- */
+/** An Automix blend in flight, as the scrubber draws it: the beat it is running on. */
 data class MixBlend(
-    /** Wall-clock length of one beat at the tempo the blend is actually playing — after any
-     * beatmatch stretch and the listener's own speed — or 0 when neither track's tempo is known. */
+    /** Wall-clock length of one beat at the tempo the blend is actually playing. */
     val beatMs: Float,
     /** A `System.nanoTime()` at which a beat landed; with [beatMs], places every other one. */
     val beatAnchorNanos: Long,
@@ -51,10 +37,7 @@ data class MixBlend(
     val playing: Boolean,
 )
 
-/**
- * One side of an Automix blend as the mix popup draws it: the track's card and
- * a three-band waveform of the stretch of it around the blend.
- */
+/** One side of an Automix blend as the mix popup draws it. */
 class MixDeck(
     val title: String,
     val artist: String,
@@ -64,20 +47,14 @@ class MixDeck(
     /** As the analyzer names it — "A♭ minor" — or blank. */
     val key: String,
     val durationMs: Long,
-    /**
-     * The span of this track's own timeline, in seconds, the waveform covers. Usually wider
-     * than what the popup shows: it is decoded ahead of the blend, padded either side.
-     */
+    /** The span of this track's own timeline, in seconds, the waveform covers. */
     val waveStart: Double,
     val waveEnd: Double,
-    /**
-     * Peak level per band, 0..1, in evenly spaced bins over [waveStart]..[waveEnd]: below
-     * ~200 Hz, the middle, and above ~2.5 kHz. Empty until the region has been decoded.
-     */
+    /** Peak level per band, 0..1, in evenly spaced bins over [waveStart]..[waveEnd]. */
     val low: FloatArray = FloatArray(0),
     val mid: FloatArray = FloatArray(0),
     val high: FloatArray = FloatArray(0),
-    /** Still being measured: [bpm] and [key] are not in yet, and the popup draws a skeleton for them. */
+    /** Still being measured: [bpm] and [key] are not in yet. */
     val analysing: Boolean = false,
     /** Its waveform is being decoded: the popup draws a skeleton where it will be. */
     val decoding: Boolean = false,
@@ -91,9 +68,7 @@ class MixDeck(
     )
 }
 
-/** An Automix blend laid out for the mix popup. Times are in each track's own seconds; the blend
- * runs [outStart]..[outEnd] on the outgoing track while the incoming one covers
- * [inStart]..[inEnd]. */
+/** An Automix blend laid out for the mix popup. */
 class MixTransitionView(
     val outgoing: MixDeck,
     val incoming: MixDeck,

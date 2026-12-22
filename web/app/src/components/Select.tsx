@@ -15,8 +15,7 @@ interface SelectProps<T> {
   label: string;
 }
 
-/** Apple's pop-up button (the macOS settings idiom): the current choice and a ⌃⌄ glyph, opening the
- * app's own contextual menu with a checkmark on it. */
+/** Apple's pop-up button (the macOS settings idiom): the current choice and a ⌃⌄ glyph. */
 export function Select<T extends string | number>({ value, options, onChange, label }: SelectProps<T>) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);

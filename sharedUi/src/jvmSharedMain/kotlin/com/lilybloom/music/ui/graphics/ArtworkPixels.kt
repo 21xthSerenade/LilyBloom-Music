@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import coil3.Image
 import coil3.request.ImageRequest
 
-/** Pixel access to artwork, for the backdrops and palettes that read covers back colour by colour. */
+/** Pixel access to artwork, for the backdrops and palettes that read covers back colour by. */
 
 /** Asks Coil for a bitmap the CPU can read — a software bitmap on Android. */
 expect fun ImageRequest.Builder.forPixelAccess(): ImageRequest.Builder
@@ -22,6 +22,5 @@ fun ImageBitmap.argbPixels(): IntArray =
 /** One colour the palette found, and how much of the image it covers. */
 class Swatch(val rgb: Int, val population: Int)
 
-/** The colours androidx Palette would find in [image]: up to [maxColors] swatches, with its default
- * filter (near-black, near-white, the red I-line) unless [clearFilters]. */
+/** The colours androidx Palette would find in [image]: up to [maxColors] swatches. */
 expect fun paletteSwatches(image: ImageBitmap, maxColors: Int, clearFilters: Boolean): List<Swatch>

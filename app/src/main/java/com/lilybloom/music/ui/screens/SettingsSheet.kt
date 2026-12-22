@@ -202,9 +202,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
 
-/** Grouped settings, in the shape phones have taught people to expect: inset cards of rows, a
- * leading glyph per row, the current value on the right, and a plain-language footer under any
- * group whose effect isn't obvious from its title. */
+/** Grouped settings, in the shape phones have taught people to expect. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -231,25 +229,19 @@ fun SettingsScreen(
     onEditSignatureApi: () -> Unit,
     /** Opens the app-wide proxy editor, under Network. */
     onEditProxy: () -> Unit = {},
-    /**
-     * Asks before [mode] is turned on: it hands volume to the DAC at full
-     * scale. Shown in the app's frosted alert, which needs the app's blur.
-     */
+    /** Asks before [mode] is turned on: it hands volume to the DAC at full scale. */
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
     /** Asks before a DAC with no settable volume may play at full scale. */
     onConfirmFixedVolume: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    /** The category this page is, or null for the main page — which lists the categories rather
-     * than their rows, until something is typed into its search field. */
+    /** The category this page is, or null for the main page. */
     section: SettingsCategory? = null,
     /** Opens one category as a page of its own. */
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
-    /** Hands the shell the way back out of an Appearance sub-page while one is open, so the top
-     * bar's back button — which the shell owns and which otherwise pops the whole Appearance
-     * section back to the main Settings page. */
+    /** Hands the shell the way back out of an Appearance sub-page while one is open. */
     onAppearanceSubPageBackChange: (Any, (() -> Boolean)?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
@@ -266,9 +258,6 @@ fun SettingsScreen(
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
-    // A property of the hardware, so it is read once rather than remembered
-    // against a key that can never change — see [DeviceCodecs.playsDolbyAtmos],
-    // which caches the codec-list walk for the life of the process.
     val dolbyAtmosSupported = DeviceCodecs.playsDolbyAtmos
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
@@ -307,7 +296,6 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
-    // The global lyric font, shared with the player, island and studios.
     var showLyricsFontPicker by remember { mutableStateOf(false) }
     var lyricsFontChoice by remember { mutableStateOf(ImportedFonts.refreshChoice(context)) }
     var lyricsFontPath by remember { mutableStateOf(ImportedFonts.refreshSelected(context)) }
@@ -381,13 +369,8 @@ fun SettingsScreen(
 
     val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
 
-    // Read here so the row can say "In a party · ABC123" rather than making
-    // somebody open the screen to find out whether they are still in one.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
 
-    // Filters the rows below — see [SettingsSearch]. Blank shows everything,
-    // exactly as if the field weren't there.
-    // Saveable so a search survives a trip into one of the pages it found.
     var searchQuery by rememberSaveable { mutableStateOf("") }
     // What the last export or import did, shown on the row that did it rather
     // than as a toast: a backup is the one action here whose outcome nobody can
@@ -420,8 +403,7 @@ fun SettingsScreen(
         AppSettings.setLocalMusicFolderUri(folder.toString())
     }
 
-    /** Both halves go through the system document picker rather than a path of this app's own
-     * choosing. */
+    /** Both halves go through the system document picker rather than a path of this app's own. */
     val exportPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { target ->
@@ -454,9 +436,6 @@ fun SettingsScreen(
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
 
-    // The listener's own app name and icon (see AppIdentity): the twenty
-    // built-in icons switch the launcher alias, while a custom name or a
-    // picked image fronts the pinned home-screen shortcut.
     var showAppNameDialog by remember { mutableStateOf(false) }
     var customAppName by remember { mutableStateOf(AppIdentity.customName(context)) }
     var selectedAppIcon by remember { mutableStateOf(AppIcon.current(context)) }
@@ -489,15 +468,9 @@ fun SettingsScreen(
         }.getOrNull() ?: "1.0"
     }
 
-    // Made fresh on every pass rather than remembered: it tallies the rows that answered to the
-    // query, and that tally has to start from zero each time the query changes.
     var appearanceSubPage by rememberSaveable(section) {
         mutableStateOf<AppearanceSubPage?>(null)
     }
-    // Whether the open setup page was entered from the main Settings
-    // page, where Dynamic Island, Ambient and Floating lyrics sit side
-    // by side as their own entries. Back from there returns to the
-    // main Settings page, never into Appearance.
     var subPageFromMain by rememberSaveable(section) { mutableStateOf(false) }
     val search = SettingsSearch(
         if (section == null && appearanceSubPage == null) searchQuery else "",
@@ -509,15 +482,10 @@ fun SettingsScreen(
         appearanceSubPage == null && (section == category || searching)
     val watchAvailable = remember { WatchInstaller.available(context) }
 
-    // What is left after a keystroke is a different list, and the offset the
-    // last one was scrolled to means nothing in it.
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     var isFirstSearchComposition by remember { mutableStateOf(true) }
     LaunchedEffect(searchQuery) {
         if (isFirstSearchComposition) {
-            // Skip the initial composition — on Activity recreation, and on
-            // coming back from a page opened here: rememberSaveable already
-            // restored the scroll position and the query it belongs to.
             isFirstSearchComposition = false
         } else {
             isFirstSearchComposition = false
@@ -525,21 +493,13 @@ fun SettingsScreen(
         }
     }
 
-    // A sub-page starts at its own top; back restores the list at the offset it was left, rather
-    // than at its foot.
     val subPageScrollState = remember(appearanceSubPage) { ScrollState(0) }
     val activeScrollState =
         if (appearanceSubPage != null) subPageScrollState else scrollState
-    // The one step back out of a sub-page, shared by every surface that offers it: the system back
-    // gesture and button through the BackHandler below, the in-page pill, and the shell's top bar
-    // back button through onAppearanceSubPageBackChange.
     fun closeAppearanceSubPage(): Boolean {
         if (appearanceSubPage == null) return false
         appearanceSubPage = null
         if (!subPageFromMain && section != SettingsCategory.APPEARANCE) {
-            // Opened from search on the main page: Appearance is
-            // the list this sub-page lives in, so it is pushed over
-            // the search rather than back skipping it entirely.
             onOpenSection(SettingsCategory.APPEARANCE)
         }
         subPageFromMain = false
@@ -549,9 +509,6 @@ fun SettingsScreen(
         closeAppearanceSubPage()
     }
     val appearanceBackToken = remember { Any() }
-    // Keyed on the sub-page alone, not run on every recomposition: registering writes shell state,
-    // which recomposes this page, and an unkeyed effect would register again on that pass and
-    // loop.
     LaunchedEffect(appearanceSubPage) {
         onAppearanceSubPageBackChange(
             appearanceBackToken,
@@ -569,9 +526,6 @@ fun SettingsScreen(
         appearanceSubPage = page
     }
 
-    // The floating popup's gear lands here: its settings live on
-    // this page alone now, and the request opens that page the way
-    // its entry row does, back returning to the main list.
     val floatingSettingsRequested by
         FloatingSettingsRequest.pending.collectAsStateWithLifecycle()
     LaunchedEffect(floatingSettingsRequested, section) {
@@ -598,9 +552,6 @@ fun SettingsScreen(
             ),
         )
         if (appearanceSubPage != null) {
-            // The in-page way back, beside the system back gesture and the top bar's back button:
-            // all three take the same step, to the list this setup page was entered from — the
-            // main Settings page for its three side-by-side entries.
             Row(
                 modifier = Modifier
                     .padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp)
@@ -642,9 +593,6 @@ fun SettingsScreen(
                 neutral = true,
             )
             Spacer(Modifier.height(12.dp))
-            // The profile card is the account entry point, so there is no separate Account &
-            // integrations row below it. Listen Together stands in its own card under the profile,
-            // rather than sharing it: the profile card is who is signed in and nothing else.
             search.matches(
                 stringResource(R.string.account_integrations),
                 "scrobbling", "last.fm", "listenbrainz",
@@ -669,9 +617,6 @@ fun SettingsScreen(
                 )
             }
 
-            // The row that used to sit at the top of this group was called "Lossless / HQ Audio"
-            // and toggled `SourceRegistry.setModuleEnabled` — it switched the *module source* on
-            // and off, not lossless. Sources above lists that as the module's own row now.
             SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
@@ -683,14 +628,8 @@ fun SettingsScreen(
                         onClick = onSources,
                     )
                 }
-                // One line on purpose: it qualifies the row above rather than
-                // being a setting of its own, so it reads as part of Sources.
                 val directSourceTitle = stringResource(R.string.direct_source_stream)
-                // Drawn like the animated-cover cellular line: no icon, no divider.
                 row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
-                    // Off for the length of a party: holding every fetch until a
-                    // track is about to play would leave this phone behind the
-                    // others at each sync — see [DirectSourceGate.isActive].
                     SettingsSubRow(
                         title = directSourceTitle,
                         checked = directSourceStream && !party.inParty,
@@ -719,9 +658,6 @@ fun SettingsScreen(
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
                     )
                 }
-                // Sits with the quality ceilings rather than with Playback: it decides which
-                // version of a track gets fetched, the same question the two rows above answer,
-                // and not how one is played back.
                 val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
                 row(dolbyAtmosTitle, "surround", "e-ac-3") {
                     BypassedByBitPerfect(bitPerfectReady) {
@@ -749,9 +685,6 @@ fun SettingsScreen(
                 }
             }
 
-            // Dynamic Island, Ambient and Floating lyrics are setup entries of their own on the
-            // main Settings page, side by side, not rows buried in the Appearance sub-menu. Each
-            // opens its dedicated setup page and back returns here.
             SearchableSettingsGroup(search) {
                 val islandTitle = stringResource(R.string.dynamic_island)
                 val islandSubtitle =
@@ -817,8 +750,6 @@ fun SettingsScreen(
                 }
             }
 
-            // The categories, each a page of its own — until there is a query,
-            // when their rows answer here instead (below).
             if (!searching) {
                 SettingsCategoryList(
                     onOpen = onOpenSection,
@@ -831,8 +762,6 @@ fun SettingsScreen(
             }
         }
 
-        // Its own group rather than rows bolted onto the two above, because a download is not a
-        // third kind of connection.
         if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_quality_connection),
             category = stringResource(R.string.downloads), subgroup = true,
@@ -847,9 +776,6 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_QUALITY) },
                 )
             }
-            // Reads as part of Download quality above it, not as a setting
-            // of its own — same treatment as Play animated cover over
-            // cellular gets under Animated cover art.
             val downloadWifiOnlyTitle = stringResource(R.string.download_wifi_only)
             row(downloadWifiOnlyTitle, "wi-fi", "cellular", divided = false) {
                 SettingsSubRow(
@@ -899,8 +825,6 @@ fun SettingsScreen(
             category = stringResource(R.string.playback), subgroup = true,
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
-            // Information only, and measured only: the decoder's own codec, bitrate, sample rate
-            // and (for lossless) bit depth.
             val nowPlayingFormatTitle = stringResource(R.string.now_playing_format)
             row(nowPlayingFormatTitle, "codec", "bitrate", "sample rate", "bit depth", "hi-res", "lossless", "opus", "flac") {
                 SettingsRow(
@@ -973,9 +897,6 @@ fun SettingsScreen(
             }
             val bitPerfectTitle = stringResource(R.string.bit_perfect_output)
             row(bitPerfectTitle, "usb", "dac", "exclusive", "hi-res", "bitperfect") {
-                // The mode and the device it names can both be long, so they
-                // go under the title rather than beside it, where they left
-                // the title and status no room.
                 SettingsRow(
                     icon = SfIcons.Usb,
                     title = bitPerfectTitle,
@@ -998,9 +919,6 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.BIT_PERFECT) },
                 )
             }
-            // The DAC's own attenuator: the only volume direct USB has, since
-            // nothing upstream may scale a sample. It and the row after it
-            // belong to Bit-perfect output, so neither is divided from it.
             dacVolume?.let { volume ->
                 val dacVolumeTitle = stringResource(R.string.dac_volume)
                 row(dacVolumeTitle, "volume", "usb", "dac", divided = false) {
@@ -1079,9 +997,6 @@ fun SettingsScreen(
             search, header = stringResource(R.string.settings_group_transitions),
             category = stringResource(R.string.playback), subgroup = true,
         ) {
-            // Automix decides its own length from each pair of tracks —
-            // tempo, key, structure — so it replaces the manual slider rather
-            // than needing it set to anything first.
             if (!smartFade) {
                 val crossfadeTitle = stringResource(R.string.crossfade)
                 row(crossfadeTitle, "fade", "gapless") {
@@ -1150,9 +1065,6 @@ fun SettingsScreen(
             search, header = stringResource(R.string.settings_group_karaoke_models),
             category = stringResource(R.string.playback), subgroup = true,
         ) {
-            // Karaoke is opt-in while in beta: it works every song out on the phone as it
-            // plays, which only a fast one keeps up with, and it runs hot doing it. Turning
-            // it on says so first; turning it off needs no warning.
             val karaokeTitle = stringResource(R.string.karaoke_setting)
             row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
                 val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
@@ -1168,10 +1080,6 @@ fun SettingsScreen(
                     onClick = { setKaraoke(!karaokeFeature) },
                 )
             }
-            // The weights Automix and Karaoke run live outside the APK (see
-            // AutomixModels): switching either on fetches its own, and this row
-            // lets them be fetched ahead of time, retried after a failure, or
-            // removed to free the space.
             val automixModelTitle = stringResource(R.string.automix_model)
             row(automixModelTitle, "automix", "karaoke", "model", "download", "storage", "free space") {
                 val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
@@ -1185,8 +1093,6 @@ fun SettingsScreen(
                             (model.fraction * 100).toInt(),
                         ),
                     )
-                    // The action sits under the description rather than on the
-                    // right, where it squeezed the title and the text.
                     AutomixModels.State.Failed -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
@@ -1250,9 +1156,6 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.VolumeOff,
                         title = skipSilenceTitle,
-                        // Silence skipping is Media3's own processor, and
-                        // `DefaultAudioSink.configure` appends that processor list only on its
-                        // 16-bit branch — the float branch gets the format converter and nothing
                         subtitle = if (outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
                             stringResource(R.string.skip_silence_float_subtitle)
                         } else {
@@ -1325,9 +1228,6 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.SurroundSound,
                         title = spatialAudioTitle,
-                        // Widening a JOC stream would fight the object-based mix Dolby has already
-                        // spatialized, so the service holds this off for the duration of an Atmos
-                        // track — see `PlaybackService.applySpatialAudioEnabled`.
                         subtitle = if (playingDolbyAtmos) {
                             stringResource(R.string.spatial_audio_atmos_subtitle)
                         } else {
@@ -1343,10 +1243,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            // The system panel is not listed here as well. A device with a
-            // Dolby or Dirac panel has something LilyBloom Music cannot reproduce and
-            // keeps its row — but one level in, at the foot of the equaliser
-            // screen, rather than as a second equaliser entry alongside ours.
             val equalizerTitle = stringResource(R.string.equalizer)
             row(equalizerTitle, "eq", "bass", "treble") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -1646,10 +1542,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
                 )
             }
-            // One line each, like Direct Source Stream under Sources, and only
-            // while Liquid Glass is on: they qualify the glass rather than standing
-            // on their own. Progressive Blur has its own switch because it costs
-            // frames of its own. Reduce dynamic blur turns it off.
             if (liquidGlass && liquidGlassSupported) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
@@ -1689,10 +1581,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setVinylArtwork(!vinylArtwork) },
                 )
             }
-            // The disc's optional effects, one switch each and all off by
-            // default. Listed whether or not vinyl artwork is on, so they
-            // can be set up before the disc itself is; they draw only on
-            // the disc, never over a music video or an animated cover.
             val vinylBeatPulseTitle = stringResource(R.string.vinyl_beat_pulse)
             row(vinylBeatPulseTitle, "vinyl", "beat", "pulse", "record", divided = false) {
                 SettingsSubRow(
@@ -1735,10 +1623,6 @@ fun SettingsScreen(
             search, header = stringResource(R.string.settings_group_player_artwork),
             category = stringResource(R.string.appearance), subgroup = true,
         ) {
-            // Left out where the player won't honour it: a window too wide for
-            // the player to fill and too narrow to stand a page beside it keeps
-            // the sleeve either way. A docked pane is a phone's width, so it does
-            // honour it — see [fullBleedArtworkAvailable].
             if (fullBleedArtworkAvailable(windowWidth)) {
                 val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
                 row(fullScreenCoverArtTitle, "artwork", "player") {
@@ -1756,9 +1640,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            // Listed at every width: the page itself keeps the framed sleeve
-            // wherever a square the window's width wouldn't fit — see
-            // [ReleaseHeader].
             val fullScreenDetailCoverTitle = stringResource(R.string.full_screen_detail_cover)
             row(fullScreenDetailCoverTitle, "artwork", "album", "playlist", "cover") {
                 SettingsRow(
@@ -1810,9 +1691,6 @@ fun SettingsScreen(
             category = stringResource(R.string.appearance), subgroup = true,
         ) {
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
-            // Carries the keywords of the rows that only appear once it is on,
-            // so searching "spotify" with animated covers switched off turns up
-            // the switch that brings the Spotify row back rather than nothing.
             row(animatedCoverArtTitle, "canvas", "video", "spotify") {
                 SettingsRow(
                     icon = SfIcons.Animation,
@@ -1842,8 +1720,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDisableArtistVideo(!disableArtistVideo) },
                 )
             }
-            // Reads as part of the Animated cover art option above it, not as a separate setting.
-            // Nothing to narrow while the clip itself is off.
             if (animatedCanvas) {
                 val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
                 row(coverCellularTitle, "canvas", "cellular", divided = false) {
@@ -1921,8 +1797,6 @@ fun SettingsScreen(
             search, header = stringResource(R.string.settings_group_lyrics),
             category = stringResource(R.string.appearance), subgroup = true,
         ) {
-            // This row replaced the old "Synced lyrics" switch, which is still the setting that
-            // turns the lookup itself off.
             val lyricsHidden = hideLyricsPreview || !syncedLyrics
             val setLyricsHidden: (Boolean) -> Unit = { hide ->
                 AppSettings.setHideLyricsPreview(hide)
@@ -1943,9 +1817,6 @@ fun SettingsScreen(
                     onClick = { setLyricsHidden(!lyricsHidden) },
                 )
             }
-            // Nothing to choose between while the feature is off, and the
-            // sources are third-party services being reached on the user's
-            // connection — which is the part worth being able to narrow.
             if (syncedLyrics) {
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
                 row(lyricsBlurTitle, "lyrics", "blur") {
@@ -1995,7 +1866,6 @@ fun SettingsScreen(
             }
         }
 
-        // The setup pages. Each section is its own file; this page only names which one is open.
         when (appearanceSubPage) {
             AppearanceSubPage.DYNAMIC_ISLAND -> DynamicIslandSettingsSection()
             AppearanceSubPage.AMBIENT -> AmbientSettingsSection()
@@ -2110,8 +1980,6 @@ fun SettingsScreen(
         }
 
         val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
-        // The slider's last stop, one step past the largest fixed size, is
-        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
         val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
         val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
         val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
@@ -2180,9 +2048,6 @@ fun SettingsScreen(
             }
         }
 
-        // Only in a build that carries the watch app — see app/build.gradle.kts.
-        // On the main page it is listed with the categories; here it answers
-        // a search.
         if (searching && watchAvailable) {
             SearchableSettingsGroup(
                 search, header = "Wear OS",
@@ -2279,8 +2144,6 @@ fun SettingsScreen(
             }
         }
 
-        // No footer: it only restated the stop-on-close row's own subtitle,
-        // which sits four rows above it and says the same thing in fewer words.
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_queue_radio),
             category = stringResource(R.string.miscellaneous), subgroup = true,
@@ -2489,9 +2352,6 @@ fun SettingsScreen(
             }
         }
 
-        // The custom app name sits above the app icon section, in that
-        // order: name first, then the icon choices with the insert-image
-        // tile at the front of the grid.
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
             search, header = stringResource(R.string.app_name_custom),
             category = stringResource(R.string.miscellaneous), subgroup = true,
@@ -2527,8 +2387,6 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    // First tile, top-left: insert the listener's own
-                    // image. The twenty built-in Lily icons follow it.
                     val customBitmap = remember(usesCustomAppImage, customAppImageVersion) {
                         AppIdentity.customImageBitmap(context)
                     }
@@ -2560,9 +2418,6 @@ fun SettingsScreen(
                                             .size(56.dp)
                                             .clip(CircleShape),
                                     )
-                                    // The insert affordance stays visible over
-                                    // a chosen image too: tapping the
-                                    // selected tile replaces it.
                                     Box(
                                         modifier = Modifier
                                             .size(20.dp)
@@ -2579,8 +2434,6 @@ fun SettingsScreen(
                                     }
                                 }
                             } else {
-                                // An empty circle with a plus in the middle:
-                                // the insert button, nothing filled in yet.
                                 Box(
                                     modifier = Modifier
                                         .size(56.dp)
@@ -2693,14 +2546,10 @@ fun SettingsScreen(
             }
         }
 
-        // Read after every group above has had its turn at the query, which is
-        // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
             MessageState(stringResource(R.string.settings_search_empty, searchQuery))
         }
 
-        // The version line is the page's colophon, not a setting: it belongs to
-        // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && appearanceSubPage == null && searchQuery.isBlank()) {
         SettingsAboutCard(version)
         Text(
@@ -2719,8 +2568,6 @@ fun SettingsScreen(
                 withLink(LinkAnnotation.Url("https://21xthserenade.github.io/", linkStyles)) {
                     append("Developer")
                 }
-                // Discord and Website are placeholders for now: plain text,
-                // no navigation and no popup when tapped.
                 append("  Discord  Website")
                 append("\nYour sound in bloom · Based on BitChord (GPL-3.0)")
             },
@@ -2734,7 +2581,6 @@ fun SettingsScreen(
         }
     }
 
-    // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
             onDismissRequest = { confirmClearSongCache = false },
@@ -2758,8 +2604,6 @@ fun SettingsScreen(
         )
     }
 
-    // Deleting also turns Automix and Karaoke off: left on, they would simply
-    // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAutomixModel = false },
@@ -2790,9 +2634,6 @@ fun SettingsScreen(
         )
     }
 
-    // Asked before the picker opens rather than after a file is chosen: the
-    // thing being confirmed is that this device's own history is about to be
-    // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
@@ -2898,9 +2739,6 @@ fun SettingsScreen(
         )
     }
 
-    // A custom name, asked plainly. The note says where the name can and
-    // cannot appear, because Android keeps the original launcher entry's
-    // label in the manifest where no app can rewrite it.
     if (showAppNameDialog) {
         var nameInput by remember(customAppName) { mutableStateOf(customAppName ?: "") }
         IosAlertPopup(onDismiss = { showAppNameDialog = false }, widthFraction = 0.88f) {
@@ -2960,9 +2798,7 @@ fun SettingsScreen(
 
 }
 
-/** One choice in the app icon grid: the icon itself over its name, ringed in the accent colour
- * while it is the chosen one. The insert-image tile and every built-in Lily icon share this shape
- * so the grid reads as one set of choices. */
+/** One choice in the app icon grid: the icon itself over its name. */
 @Composable
 private fun AppIconGridTile(
     modifier: Modifier = Modifier,
@@ -3089,9 +2925,7 @@ private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
     },
 )
 
-/** Hands the device's own effect panel this app's audio session. Shared with [EqualizerScreen],
- * which offers the same escape hatch a second time next to the equaliser it might be an
- * alternative to. */
+/** Hands the device's own effect panel this app's audio session. */
 internal fun openEqualizer(context: Context, sessionId: Int) {
     val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
         putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
@@ -3106,10 +2940,7 @@ internal fun openEqualizer(context: Context, sessionId: Int) {
 /** Above this, the cache limit slider's subtitle warns rather than reassures. */
 private const val CACHE_WARNING_MB = 2048
 
-/**
- * Where the cache limit slider's "Unlimited" stop sits: one 512MB step past
- * [AppSettings.MAX_CACHE_LIMIT_BYTES], so the fixed sizes keep their positions.
- */
+/** Where the cache limit slider's "Unlimited" stop sits. */
 private const val CACHE_UNLIMITED_STOP_MB = 10 * 1024 + 512
 
 /** "512 MB", "2 GB", "2.5 GB" — whichever reads more naturally at that size. */
@@ -3119,8 +2950,7 @@ private fun formatCacheSize(mb: Int): String {
     return if (gb == gb.toInt().toFloat()) "${gb.toInt()} GB" else "%.1f GB".format(Locale.ROOT, gb)
 }
 
-/** Who you're signed in as, at the head of Account & integrations: the profile the rest of the page
- * hangs off. */
+/** Who you're signed in as, at the head of Account & integrations. */
 @Composable
 internal fun AccountCard(
     signedIn: Boolean,
@@ -3222,13 +3052,10 @@ internal fun AccountCard(
     }
 }
 
-/** A setting the bit-perfect output bypasses, faded and closed to touch while that output is ready.
- * With the mode on but its DAC unplugged the setting works, and looks it. */
+/** A setting the bit-perfect output bypasses. */
 @Composable
 private fun BypassedByBitPerfect(bypassed: Boolean, content: @Composable () -> Unit) {
     val alpha by animateFloatAsState(if (bypassed) 0.38f else 1f, label = "bypassed")
-    // A Column, not a Box: a row can be several stacked pieces (a title row
-    // and its control), and a Box would draw them over one another.
     Column(
         Modifier
             .alpha(alpha)
@@ -3296,10 +3123,7 @@ private fun BitPerfectMode.description(): String = stringResource(
     },
 )
 
-/**
- * What the exclusive output is doing now, rather than what was asked of it:
- * a mode can be on while the playing track still goes through the mixer.
- */
+/** What the exclusive output is doing now, rather than what was asked of it. */
 @Composable
 private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.Status): String = when {
     mode == BitPerfectMode.OFF || !mode.isSupported -> mode.description()
@@ -3326,9 +3150,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
     else -> stringResource(R.string.bit_perfect_status_waiting)
 }
 
-/** A fallback reason as a sentence a listener can act on. The transports report short internal
- * codes ("no_usb", "permission_denied"); printing one verbatim in Settings would be honest but
- * useless. */
+/** A fallback reason as a sentence a listener can act on. */
 @Composable
 private fun bitPerfectFallbackLabel(reason: String): String = stringResource(
     when (reason) {
@@ -3346,8 +3168,6 @@ private fun bitPerfectFallbackLabel(reason: String): String = stringResource(
     },
 )
 
-// ---- Building blocks --------------------------------------------------------
-
 internal val GroupShape = RoundedCornerShape(24.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
@@ -3360,16 +3180,12 @@ internal val ICON_TILE = 38.dp
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 internal val TEXT_INSET = ROW_INSET + ICON_TILE + ICON_GAP
 
-/** What is typed into the field under the Settings title, and whether anything on the screen has
- * answered to it. */
+/** What is typed into the field under the Settings title. */
 private class SettingsSearch(
     query: String,
     /** Drawing one category's page rather than the main one: its top bar names it. */
     val inPage: Boolean = false,
 ) {
-    // Trimmed, because a trailing space is a typo rather than a search for
-    // something ending in one — and on a phone keyboard it is one keystroke
-    // away from every word typed.
     private val needle = query.trim()
 
     var anyMatch = false
@@ -3394,24 +3210,17 @@ private class SettingsGroupScope(
 
     val entries = mutableListOf<Entry>()
 
-    /** One searchable setting. [keywords] is everything somebody might type looking for it: its
-     * title at least, plus whatever its subtitle or the controls under it say that the title
-     * doesn't — "Spotify", say. */
+    /** One searchable setting. */
     fun row(
         vararg keywords: String?,
         divided: Boolean = true,
         content: @Composable () -> Unit,
     ) {
-        // The header counts for every row beneath it: searching "playback"
-        // should turn up the playback group entire, not nothing at all. The
-        // category counts the same way, so a category split into small
-        // titled groups still answers to its own name as a whole.
         if (search.matches(header, category, *keywords)) entries += Entry(divided, content)
     }
 }
 
-/** A [SettingsGroup] whose rows are filtered by the search field, and which takes itself off the
- * screen when none of them are left. */
+/** A [SettingsGroup] whose rows are filtered by the search field. */
 @Composable
 private inline fun SearchableSettingsGroup(
     search: SettingsSearch,
@@ -3420,19 +3229,13 @@ private inline fun SearchableSettingsGroup(
     topSpacing: Dp = 26.dp,
     /** The category this group sits in, matched by search like [header]. */
     category: String? = null,
-    /** One of the small titled groups a category page is split into. Its header names the group
-     * rather than the page, so it stays on the category's own page instead of giving way to the
-     * page title. */
+    /** One of the small titled groups a category page is split into. */
     subgroup: Boolean = false,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
     val scope = SettingsGroupScope(search, header, category)
     scope.content()
     if (scope.entries.isEmpty()) return
-    // A category's page is titled by its large heading; the header over its
-    // first card would only say the same word again. The card takes the
-    // header's place, straight under the heading, as on Account's page. A
-    // subgroup's header says something the page title doesn't, so it stays.
     val inPageHeader = header != null && search.inPage && !subgroup
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
@@ -3443,9 +3246,6 @@ private inline fun SearchableSettingsGroup(
         scope.entries.forEachIndexed { index, entry ->
             when {
                 index > 0 && entry.divided -> RowDivider()
-                // An undivided row is drawn tight to the top because something
-                // it belongs to is usually above it. Filtered down to itself it
-                // has nothing to sit under, so it is given that room back.
                 index == 0 && !entry.divided -> Spacer(Modifier.height(10.dp))
             }
             CompositionLocalProvider(LocalSubRowStandalone provides entry.divided) {
@@ -3455,10 +3255,7 @@ private inline fun SearchableSettingsGroup(
     }
 }
 
-/**
- * The large heading a Settings page leads with, under the bar's own small one —
- * the main page's "Settings", and every page opened from it.
- */
+/** The large heading a Settings page leads with, under the bar's own small one. */
 @Composable
 internal fun SettingsPageTitle(text: String) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -3480,8 +3277,7 @@ internal fun SettingsPageTitle(text: String) {
     }
 }
 
-/** Big profile card at the head of Settings: avatar, name, account line, and nothing else — Listen
- * Together stands in its own card below it. The whole card is the account entry point. */
+/** Big profile card at the head of Settings: avatar, name, account line. */
 @Composable
 private fun SettingsProfileCard(
     signedIn: Boolean,
@@ -3665,10 +3461,7 @@ private fun SettingsAboutCard(version: String) {
     }
 }
 
-/**
- * One inset card of rows, with an uppercase header above and an optional
- * plain-language [footer] below. Rows are separated by [RowDivider].
- */
+/** One inset card of rows, with an uppercase header above and an optional plain-language. */
 @Composable
 internal fun SettingsGroup(
     header: String? = null,
@@ -3713,8 +3506,6 @@ internal fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            // Settings cards join liquid glass: translucent tint and rim over the drifting
-            // gradients, so the background shows through the card.
             .lightweightLiquidGlass(
                 shape = GroupShape,
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
@@ -3745,10 +3536,7 @@ internal fun RowDivider(fullWidth: Boolean = false) {
     )
 }
 
-/**
- * A row's description with what tapping the row does set under it in
- * [actionColor] — for rows whose action is too long to sit on the right.
- */
+/** A row's description with what tapping the row does set under it in [actionColor]. */
 @Composable
 private fun SubtitleWithAction(
     subtitle: String,
@@ -3770,8 +3558,7 @@ private fun SubtitleWithAction(
     )
 }
 
-/** The standard row: glyph, title, optional subtitle, and on the right either [trailing] (a switch,
- * say) or the current [value] followed by a chevron. */
+/** The standard row: glyph, title, optional subtitle. */
 @Composable
 internal fun SettingsRow(
     icon: ImageVector? = null,
@@ -3874,14 +3661,10 @@ internal fun SettingsRow(
     }
 }
 
-/** Whether the [SettingsSubRow] being drawn is a row of its own, under a divider or at the top of
- * its card, rather than hanging off the row above. Set per row by [SearchableSettingsGroup], which
- * knows which rows are divided. */
+/** Whether the [SettingsSubRow] being drawn is a row of its own. */
 private val LocalSubRowStandalone = staticCompositionLocalOf { false }
 
-/** A toggle that reads as part of the option above it rather than a setting of its own: no icon, no
- * divider, and pulled up close against its parent instead of getting the same breathing room a
- * full [SettingsRow] gets. */
+/** A toggle that reads as part of the option above it rather than a setting of its own. */
 @Composable
 internal fun SettingsSubRow(
     title: String,
@@ -4019,10 +3802,6 @@ internal fun SliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // The one app slider design in both themes: thick neutral track,
-        // white thumb, liquid bubble while held. The Material default wore
-        // the light theme's green primary and a different thumb, so light
-        // mode looked like another app's slider.
         LiquidBubbleSlider(
             value = sliderValue,
             onValueChange = onSliderValue,
@@ -4057,10 +3836,7 @@ internal fun DestructiveRow(
     }
 }
 
-/**
- * Sliding pill selector, for the handful of settings with two or three states —
- * and the Search tab's source switcher. See [PillSegmentedControl].
- */
+/** Sliding pill selector, for the handful of settings with two or three states. */
 @Composable
 internal fun SegmentedControl(
     options: List<String>,
@@ -4077,20 +3853,14 @@ internal fun SegmentedControl(
         modifier = modifier,
         enabled = enabled,
         disabled = disabled,
-        // The track joins Liquid Glass with the cards around it; the
-        // selected pill keeps its solid lift. See PillSegmentedControl.
         liquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported(),
     )
 }
 
-// ---- Pages ------------------------------------------------------------------
-
 /** The dedicated setup pages entered from the main Settings page. */
 private enum class AppearanceSubPage { DYNAMIC_ISLAND, AMBIENT, FLOATING }
 
-/** The groups of Settings that are pages of their own, in the order the main page lists them.
- * Account, Listen Together and Audio quality aren't here: they stay on the main page, where they
- * always were. */
+/** The groups of Settings that are pages of their own. */
 enum class SettingsCategory(@param:StringRes val title: Int) {
     DOWNLOADS(R.string.downloads),
     PLAYBACK(R.string.playback),
@@ -4145,9 +3915,7 @@ private fun SettingsCategory.subtitle(): Int = when (this) {
     SettingsCategory.MISCELLANEOUS -> R.string.settings_subtitle_miscellaneous
 }
 
-/** The main page's categories, grouped the way people look for them: Playback (with Wear OS),
- * Appearance (with Miscellaneous), Library, Downloads, Privacy. Neither sits in About; the About
- * card below stands alone. */
+/** The main page's categories, grouped the way people look for them. */
 @Composable
 private fun SettingsCategoryList(
     onOpen: (SettingsCategory) -> Unit,
@@ -4242,9 +4010,7 @@ private fun SettingsCategoryRow(
     }
 }
 
-/** One of [SettingsChoiceKind]'s settings as a page: its options in a card, the one in force
- * ticked, and what the choice is about in the footer. A pick is saved at once and [onChosen] then
- * leaves the page, as the drawer this replaces closed on one. */
+/** One of [SettingsChoiceKind]'s settings as a page: its options in a card. */
 @Composable
 fun SettingsChoicePage(
     choice: SettingsChoiceKind,
@@ -4267,7 +4033,6 @@ fun SettingsChoicePage(
                 val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
                 val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
                 ChoiceGroup(
-                    // Best first — the option most people want shouldn't be last.
                     options = AudioQuality.entries.reversed(),
                     selected = if (wifi) wifiQuality else cellularQuality,
                     label = { it.localizedLabel() },
@@ -4277,17 +4042,11 @@ fun SettingsChoicePage(
                         stringResource(if (wifi) R.string.wifi else R.string.mobile_data).lowercase(Locale.getDefault()),
                     ),
                 ) { quality ->
-                    // Writes the one ceiling being edited and nothing else —
-                    // which sources a rung consults is read per stream off the
-                    // connection in force; see [AudioQuality.permits].
                     if (wifi) AppSettings.setAudioQualityWifi(quality) else AppSettings.setAudioQualityCellular(quality)
                     onChosen()
                 }
             }
 
-            // Priced per track rather than per hour, unlike the streaming
-            // ceilings: a stream is paid for again on every replay, a download
-            // once. Same list, different question.
             SettingsChoiceKind.DOWNLOAD_QUALITY -> {
                 val selected by AppSettings.downloadQuality.collectAsStateWithLifecycle()
                 ChoiceGroup(
@@ -4335,8 +4094,6 @@ fun SettingsChoicePage(
                     enabled = { it.isSupported },
                 ) { mode ->
                     onChosen()
-                    // Leaving the mode needs no warning; entering it hands
-                    // volume to the DAC, at full scale.
                     if (mode == BitPerfectMode.OFF) AppSettings.setBitPerfectMode(mode) else onConfirmBitPerfect(mode)
                 }
             }
@@ -4359,8 +4116,7 @@ fun SettingsChoicePage(
     }
 }
 
-/** A card of options, one of them ticked: the body of every choice page. A label and a dimmer line
- * under it per option; [enabled] greys out the ones this device can't take. */
+/** A card of options, one of them ticked: the body of every choice page. */
 @Composable
 internal fun <T> ChoiceGroup(
     options: List<T>,
@@ -4374,8 +4130,6 @@ internal fun <T> ChoiceGroup(
     onSelect: (T) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    // Every page it is the body of leads with its large heading — see
-    // [SettingsPageTitle], whose own bottom padding is all the room it needs.
     SettingsGroup(header = header, footer = footer, topSpacing = 0.dp) {
         options.forEachIndexed { index, option ->
             if (index > 0) {

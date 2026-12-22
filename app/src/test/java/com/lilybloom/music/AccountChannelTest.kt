@@ -23,8 +23,6 @@ class AccountChannelTest {
         val personal = channels[0]
         assertEquals("Ada Lovelace", personal.name)
         assertEquals("@ada", personal.subtitle)
-        // Not a delegated page, and must not be given one — a `X-Goog-PageId`
-        // on the account's own channel is a different request entirely.
         assertNull(personal.pageId)
         assertEquals("SESSION_A", personal.dataSyncId)
         assertTrue(personal.activeOnWeb)
@@ -38,8 +36,6 @@ class AccountChannelTest {
 
     @Test
     fun `token order is not assumed`() {
-        // Same brand channel, tokens listed the other way round and with an
-        // unrelated one in front of both.
         val channels = parse(SHUFFLED_TOKENS)
         assertEquals(1, channels.size)
         assertEquals("113355", channels[0].pageId)
@@ -59,8 +55,6 @@ class AccountChannelTest {
 
     @Test
     fun `an entry with nothing to send is dropped`() {
-        // Offering a channel that would quietly leave the current one selected
-        // is worse than not listing it.
         assertTrue(parse(NO_TOKENS).isEmpty())
     }
 

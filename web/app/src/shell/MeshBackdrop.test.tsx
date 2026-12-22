@@ -11,18 +11,15 @@ let host: HTMLDivElement;
 let root: Root;
 let fills = 0;
 let frameRequests = 0;
-// The 2D fallback paints the base colour and then one gradient per cell.
 const draws = () => fills / (1 + GRID * GRID);
 
 beforeEach(() => {
-  // Fake timers step requestAnimationFrame at 60 Hz.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   const request = window.requestAnimationFrame;
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
     frameRequests++;
     return request(callback);
   });
-  // No WebGL here: the mesh draws with its 2D fallback, whose fills are counted.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((kind: string) =>
     kind === '2d'
       ? {

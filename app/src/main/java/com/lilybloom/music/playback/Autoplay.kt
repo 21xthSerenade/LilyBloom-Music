@@ -14,15 +14,11 @@ import kotlinx.coroutines.CancellationException
 /** Most AutoPlay-suggested tracks kept queued ahead of the current one at once. */
 const val MAX_QUEUED_AUTOPLAY = 10
 
-/** Whether AutoPlay is on for the music this device is playing. In a party it is the party's
- * setting and not this phone's: AutoPlay is shared there, so one member's preference cannot be
- * what decides. */
+/** Whether AutoPlay is on for the music this device is playing. */
 fun autoplayEnabledFor(party: ListenTogether.State, localPreference: Boolean): Boolean =
     if (party.inParty) party.playback.autoplayEnabled else localPreference
 
-/** The one device in a party that tops the queue up, or null if there is none. Everybody runs this
- * over the same membership and gets the same answer, which is what stops five phones appending
- * five different sets of suggestions to one queue. */
+/** The one device in a party that tops the queue up, or null if there is none. */
 fun autoplaySupplierId(party: ListenTogether.State): String? {
     if (!party.inParty) return null
     val host = party.members.firstOrNull { it.isHost && it.connected }?.memberId
@@ -33,9 +29,7 @@ fun autoplaySupplierId(party: ListenTogether.State): String? {
         ?.memberId
 }
 
-/** Whether AutoPlay should forget its last seed and try the current track again. A completed load
- * normally leaves its seed behind to de-duplicate the several player callbacks caused by one queue
- * edit. */
+/** Whether AutoPlay should forget its last seed and try the current track again. */
 fun autoplayQueueNeedsRefresh(
     enabled: Boolean,
     repeatAll: Boolean,
@@ -48,10 +42,7 @@ fun autoplayQueueNeedsRefresh(
     currentIndex >= 0 &&
     currentIndex == itemCount - 1
 
-/**
- * Finds the YouTube id that should seed AutoPlay for a song. Module tracks do not
- * carry YouTube ids, so they are matched on YouTube before the radio request.
- */
+/** Finds the YouTube id that should seed AutoPlay for a song. */
 suspend fun youtubeSeedFor(song: Song): String? {
     if (SourceRegistry.parseTrackKey(song.videoId) == null) return song.videoId
     val target = TrackMatcher.targetOf(song)
@@ -64,17 +55,13 @@ suspend fun youtubeSeedFor(song: Song): String? {
         ?.videoId
 }
 
-/** Loads, de-duplicates and resolves one AutoPlay batch. The playback service is the only caller
- * for the AutoPlay toggle; the player UI's explicit radio start uses this same helper for its
- * initial station batch. */
+/** Loads, de-duplicates and resolves one AutoPlay batch. */
 suspend fun loadAutoplayTracks(
     existing: List<Song>,
     seedSong: Song,
     limit: Int = MAX_QUEUED_AUTOPLAY,
 ): Result<List<Song>> {
     val seed = youtubeSeedFor(seedSong) ?: return Result.success(emptyList())
-    // A music video plays on with music videos, as YouTube Music does — unless
-    // they would only be converted again, when the station's songs are the answer.
     val videos = seedSong.isVideo && seed == seedSong.videoId && !MusicOnlyPlayback.isActive()
     val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
     val extra = QueueBuilder.extend(existing, related, limit, preferVideos = videos)

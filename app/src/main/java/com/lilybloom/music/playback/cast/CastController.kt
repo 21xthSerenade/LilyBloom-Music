@@ -15,8 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.Executors
 
-/** Which receivers are out there, and which one the music is on. The half of casting the screen
- * talks to. */
+/** Which receivers are out there, and which one the music is on. */
 object CastController {
     private const val TAG = "LilyBloomCast"
 
@@ -91,13 +90,10 @@ object CastController {
         override fun onSessionResumeFailed(session: CastSession, error: Int) =
             update { it.copy(connecting = false) }
 
-        // A dropped connection the framework is still trying to win back.
-        // Nothing to do: the receiver keeps playing its queue meanwhile.
         override fun onSessionSuspended(session: CastSession, reason: Int) = Unit
     }
 
-    /** Brings the framework up, once. Safe to call from anywhere, any number of times; where Google
-     * Play Services is absent it settles on unsupported and the Cast row never appears. */
+    /** Brings the framework up, once. */
     fun ensureStarted(context: Context) {
         if (started) return
         started = true
@@ -107,8 +103,6 @@ object CastController {
             return
         }
         try {
-            // The task form, so the framework's start-up work is not on the
-            // main thread of whichever screen happened to ask first.
             CastContext.getSharedInstance(app, Executors.newSingleThreadExecutor())
                 .addOnSuccessListener { ctx -> onReady(app, ctx) }
                 .addOnFailureListener {
@@ -125,9 +119,6 @@ object CastController {
         selector = ctx.mergedSelector
         ctx.sessionManager.addSessionManagerListener(sessionListener, CastSession::class.java)
         update { it.copy(supported = true) }
-        // A session that outlived the process: the framework restores it on its
-        // own and reports it through the listener, but one already live by the
-        // time this runs would be reported to nobody.
         ctx.sessionManager.currentCastSession?.takeIf { it.isConnected }?.let { began(it, resumed = true) }
     }
 
@@ -143,9 +134,7 @@ object CastController {
         if (playback === target) playback = null
     }
 
-    /** Keeps [State.devices] current until the returned function is called. [active] asks the
-     * router to scan rather than merely listen, which finds a receiver in a couple of seconds
-     * instead of a minute — worth it only while somebody is looking at the list. */
+    /** Keeps [State.devices] current until the returned function is called. */
     fun discover(active: Boolean): () -> Unit {
         val router = router ?: return {}
         val selector = selector ?: return {}
@@ -179,8 +168,7 @@ object CastController {
         router.selectRoute(route)
     }
 
-    /** Ends the session. [resumeHere] says the listener asked to bring the music back to this
-     * phone, rather than the receiver having gone away — see [CastPlayback.onSessionEnded]. */
+    /** Ends the session. */
     fun disconnect(resumeHere: Boolean) {
         playback?.resumeHereOnEnd = resumeHere
         castContext?.sessionManager?.endCurrentSession(true)

@@ -19,14 +19,12 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.MessageDigest
 
-/** Automix's two ONNX models and Karaoke's stem separator, fetched once from a GitHub release
- * instead of riding in every APK. */
+/** Automix's two ONNX models and Karaoke's stem separator. */
 object AutomixModels {
 
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
-    /** The weights come from the latest app release, attached as `model_<file>` so they list below
-     * the APKs. */
+    /** The weights come from the latest app release. */
     private const val RELEASE_URL =
         "https://github.com/21xthSerenade/LilyBloom-Music/releases/latest/download/model_"
 
@@ -40,9 +38,7 @@ object AutomixModels {
         9_054_206,
         "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb",
     )
-    /** SCNet, as exported by demixr/scnet-executorch v0.1.2 (`scnet_cpu.onnx`), constant-folded and
-     * with its LSTM weights in int8: half its time was the LSTMs, and in int8 a segment runs ~30%
-     * faster on a phone with stems within ~25 dB of the float model's. */
+    /** SCNet, as exported by demixr/scnet-executorch v0.1.2 (`scnet_cpu.onnx`). */
     val STEMS = Model(
         "stems_scnet_q8.onnx",
         26_844_182,
@@ -87,10 +83,7 @@ object AutomixModels {
     private var job: Job? = null
     private var failedAt = 0L
 
-    /**
-     * Called once at launch. Settles whether the models are already here and,
-     * whenever Automix is (or becomes) on without them, starts fetching them.
-     */
+    /** Called once at launch. */
     fun install(context: Context) {
         synchronized(lock) {
             if (filesDir != null) return
@@ -99,16 +92,12 @@ object AutomixModels {
         if (wanted().all(::isPresent)) _state.value = State.Ready
         scope.launch {
             AppSettings.smartFadeEnabled.collect { on ->
-                // Switching Automix on is the user asking for it now, so a
-                // recent failure does not hold this attempt back.
                 if (on) request(AUTOMIX, force = true)
             }
         }
     }
 
-    /** The path of [model] on disk, for a tracker about to open it. Throws [FileNotFoundException]
-     * while it is not there — the trackers treat that like any unreadable model and produce
-     * nothing — and makes sure a fetch is under way so a later pass finds it. */
+    /** The path of [model] on disk, for a tracker about to open it. */
     fun path(model: Model): String {
         val file = fileFor(model) ?: throw FileNotFoundException("AutomixModels.install was never called")
         if (isPresent(model)) return file.absolutePath
@@ -122,10 +111,7 @@ object AutomixModels {
     /** Karaoke switched on: its model now, whatever a recent failure says. */
     fun downloadKaraoke() = request(KARAOKE, force = true)
 
-    /**
-     * Karaoke's model only, once this phone has turned out too slow for it: the space
-     * goes back and nothing fetches it again. Left alone while a download is running.
-     */
+    /** Karaoke's model only, once this phone has turned out too slow for it. */
     fun deleteKaraoke() {
         synchronized(lock) {
             if (job?.isActive == true) return
@@ -134,9 +120,7 @@ object AutomixModels {
         }
     }
 
-    /** Settings' Delete: removes every model (and any half-finished download) to free the space.
-     * Refused while a download is running. The caller turns Automix and Karaoke off first, or they
-     * would fetch theirs straight back. */
+    /** Settings' Delete: removes every model (and any half-finished download) to free the. */
     fun delete(): Boolean {
         synchronized(lock) {
             if (job?.isActive == true) return false
@@ -164,9 +148,7 @@ object AutomixModels {
 
     private fun fileFor(model: Model): File? = filesDir?.let { File(it, model.fileName) }
 
-    /** A file of exactly the published size is taken as the model. Every copy this class writes is
-     * checked against its SHA-256 before it is renamed into place, and the copies older versions
-     * unpacked from the APK are the same bytes. */
+    /** A file of exactly the published size is taken as the model. */
     private fun isPresent(model: Model): Boolean = fileFor(model)?.length() == model.bytes
 
     private fun request(models: List<Model>, force: Boolean) {

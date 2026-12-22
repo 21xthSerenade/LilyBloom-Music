@@ -23,7 +23,7 @@ Deck* DeckOf(jlong handle, jint index) {
   return &From(handle)->deck(index);
 }
 
-}  // namespace
+}
 
 extern "C" {
 
@@ -97,10 +97,7 @@ Java_com_lilybloom_music_playback_loopmix_LoopMixRenderer_nativeRender(
     JNIEnv* env, jclass, jlong handle, jlong frame, jfloatArray interleaved, jint offsetFrames, jint frames) {
   if (handle == 0 || interleaved == nullptr || frames <= 0 || offsetFrames < 0) return;
   const jsize samples = env->GetArrayLength(interleaved);
-  // Stereo interleaved: two floats per frame, and the whole destination range
-  // must be inside the Java array before handing it to the native renderer.
   if (offsetFrames > samples / 2 || frames > samples / 2 - offsetFrames) return;
-  // Critical access: no copy of the block, and render() itself never calls back into Java.
   auto* data = static_cast<jfloat*>(env->GetPrimitiveArrayCritical(interleaved, nullptr));
   if (data == nullptr) return;
   From(handle)->render(frame, data + 2 * offsetFrames, frames);
@@ -122,4 +119,4 @@ Java_com_lilybloom_music_playback_loopmix_LoopMixRenderer_nativeHeard(JNIEnv*, j
   return deck != nullptr ? deck->heard.load() : 0.0;
 }
 
-}  // extern "C"
+}

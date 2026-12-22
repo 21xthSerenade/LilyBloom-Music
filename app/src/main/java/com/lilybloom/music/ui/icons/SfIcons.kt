@@ -111,9 +111,7 @@ import com.composables.sfsymbols.monochrome.SFWifi
 import com.composables.sfsymbols.monochrome.SFWrenchAndScrewdriver
 import com.composables.sfsymbols.monochrome.SFXmark
 
-/** The SF Symbols the settings pages and the iOS-style menus draw, named for what they stand for
- * here rather than for the symbol, so a call site reads `SfIcons.Download` and the choice of
- * symbol lives in one place. */
+/** The SF Symbols the settings pages and the iOS-style menus draw. */
 object SfIcons {
     // ---- Settings ----
     val AccountPlaceholder: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPersonCropCircleFill) }
@@ -230,9 +228,7 @@ object SfIcons {
     /** Added to every line, in the symbols' own units: Regular's ~1.7 to Bold's ~2.6. */
     internal const val BOLD_STROKE = 0.9f
 
-    /** The port cuts every symbol to its own bounds, so drawn as it comes each one is stretched to
-     * fill whatever box it is given: a square gear fills it, a wide two-person glyph shrinks to
-     * fit its width, and a row of them reads as a jumble of sizes. */
+    /** The port cuts every symbol to its own bounds. */
     internal const val CANVAS = 31f
 
     /** A [width]×[height] drawing, in symbol units, centred on the shared canvas. */
@@ -278,9 +274,7 @@ object SfIcons {
         }
     }
 
-    /** Adds every node of [group] to [builder], each fully opaque and traced with [extraStroke]
-     * more line — Bold's by default. Give it Apple's own Regular vectors: a symbol already made
-     * bold here would be thickened twice. */
+    /** Adds every node of [group] to [builder], each fully opaque and traced with. */
     internal fun copyInto(builder: ImageVector.Builder, group: VectorGroup, extraStroke: Float = BOLD_STROKE) {
         for (node in group) {
             when (node) {
@@ -305,8 +299,6 @@ object SfIcons {
                     name = node.name,
                     fill = node.fill,
                     fillAlpha = 1f,
-                    // A filled shape's outline traced in its own colour: every
-                    // line grows by the stroke's width, half on each side.
                     stroke = node.stroke ?: node.fill,
                     strokeAlpha = 1f,
                     strokeLineWidth = node.strokeLineWidth + extraStroke,

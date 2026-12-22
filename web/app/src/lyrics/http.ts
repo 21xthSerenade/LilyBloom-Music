@@ -1,19 +1,17 @@
 import { BridgeCallError } from '@lilybloom/shared/bridge';
 import { getBridge } from '@/extension/bridge';
 
-/** The providers' one way out (LyricsHttp.kt): a GET that answers with the body or null, never an
- * exception. They're raced against each other, so the deadline is short: a lyric that arrives
- * after the second chorus is no use. */
+/** The providers' one way out (LyricsHttp.kt): a GET that answers with the body or null. */
 
 /** Hosts the page can't reach itself: KuGou, Genius and Apple's catalogue. */
 export const LYRIC_EXTENSION_ORIGINS = [
-  'https://mobileservice.kugou.com',
-  'https://lyrics.kugou.com',
-  'https://genius.com',
-  'https://music.apple.com',
-  'https://amp-api.music.apple.com',
-  'https://lyrics-api.boidu.dev',
-  'https://unison.boidu.dev',
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
+  'https:
 ];
 
 const DIRECT_TIMEOUT_MS = 6000;
@@ -34,8 +32,7 @@ export function onGranted(listener: () => void): () => void {
   return () => grantListeners.delete(listener);
 }
 
-/** Asks the extension which refused hosts it may reach now. The grant happens on the extension's
- * own page in another tab, so this runs when LilyBloom Music's tab comes back. */
+/** Asks the extension which refused hosts it may reach now. */
 export async function recheckGrants(): Promise<void> {
   const bridge = getBridge();
   if (!bridge || !ungrantedOrigins.size) return;
@@ -85,19 +82,7 @@ export async function lyricsGet(url: string, { route = 'direct', headers, patien
   if (route === 'extension') return viaExtension(url, headers);
   try {
     const response = await fetch(url, {
-      headers: { Accept: 'application/json, text/plain, */*', ...headers },
-      signal: AbortSignal.timeout(patient ? EXTENSION_TIMEOUT_MS : DIRECT_TIMEOUT_MS),
-      referrerPolicy: 'no-referrer',
-    });
-    return response.ok ? await response.text() : null;
-  } catch (error) {
-    // A CORS refusal looks like a network error from here; the extension isn't bound by it.
-    if (error instanceof TypeError) return viaExtension(url, headers);
-    return null;
-  }
-}
-
-/** A URL with query parameters, skipping empty ones. */
+      headers: { Accept: 'application/json, text/plain, *
 export function urlWith(base: string, params: Record<string, string | number | null | undefined>): string {
   const url = new URL(base);
   for (const [key, value] of Object.entries(params)) {

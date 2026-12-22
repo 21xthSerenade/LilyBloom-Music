@@ -21,8 +21,6 @@ fun SignatureApiEditor(hazeState: HazeState, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val stored by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
 
-    // A draft of the stored address, seeded once: re-seeding it from the store
-    // would overwrite typing the first time anything else touched it.
     var input by remember { mutableStateOf(stored) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -57,8 +55,6 @@ fun SignatureApiEditor(hazeState: HazeState, onDismiss: () -> Unit) {
         title = stringResource(R.string.artist_signatures_url),
         description = stringResource(R.string.artist_signatures_subtitle),
         urlValue = input,
-        // A result describes the address it was run against, so editing the
-        // address clears it.
         onUrlChange = {
             input = it
             status = null

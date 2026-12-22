@@ -63,9 +63,7 @@ object PeerListening {
         }.orEmpty()
     }
 
-    /** Replaces [deviceId]'s copy of [month] with [bytes] (a month as [BucketMath.canonicalBytes]
-     * wrote it) and records [md5] against it. Written aside and renamed, so a kill mid-write
-     * leaves the old copy. */
+    /** Replaces [deviceId]'s copy of [month] with [bytes] (a month as. */
     fun putMonth(deviceId: String, name: String, updatedAt: Long, month: String, bytes: ByteArray, md5: String) {
         synchronized(lock) {
             val dir = dir(deviceId)

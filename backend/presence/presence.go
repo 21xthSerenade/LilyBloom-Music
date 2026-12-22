@@ -1,5 +1,3 @@
-// Package presence counts how many app installs are open right now. Each open app sends a small
-// heartbeat every few minutes.
 package presence
 
 import (
@@ -17,7 +15,6 @@ const (
 	Browser
 )
 
-// ParsePlatform accepts only the platforms LilyBloom Music ships on.
 func ParsePlatform(s string) (Platform, bool) {
 	switch s {
 	case "android":
@@ -30,7 +27,6 @@ func ParsePlatform(s string) (Platform, bool) {
 	return 0, false
 }
 
-// ParseID accepts a canonical UUID (8-4-4-4-12 hex digits, either case).
 func ParseID(s string) ([16]byte, bool) {
 	var id [16]byte
 	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
@@ -64,9 +60,6 @@ type Tracker struct {
 	counts     atomic.Pointer[Counts]
 }
 
-// NewTracker counts an install as open for window after its last ping. Once
-// maxEntries installs are tracked, new ones are ignored until old ones expire,
-// so a flood of made-up IDs is capped in memory.
 func NewTracker(window time.Duration, maxEntries int) *Tracker {
 	t := &Tracker{
 		seen:       make(map[[16]byte]entry),
@@ -86,14 +79,12 @@ func (t *Tracker) Ping(id [16]byte, platform Platform, nowMs int64) {
 	t.seen[id] = entry{lastMs: nowMs, platform: platform}
 }
 
-// Close forgets an install that told us it closed, instead of waiting out its window.
 func (t *Tracker) Close(id [16]byte) {
 	t.mu.Lock()
 	delete(t.seen, id)
 	t.mu.Unlock()
 }
 
-// Sweep drops installs that missed their window and publishes the new counts.
 func (t *Tracker) Sweep(nowMs int64) {
 	cutoff := nowMs - t.windowMs
 	c := Counts{UpdatedAt: nowMs}
@@ -117,7 +108,6 @@ func (t *Tracker) Sweep(nowMs int64) {
 	t.counts.Store(&c)
 }
 
-// Counts returns the figures from the last Sweep.
 func (t *Tracker) Counts() Counts {
 	return *t.counts.Load()
 }

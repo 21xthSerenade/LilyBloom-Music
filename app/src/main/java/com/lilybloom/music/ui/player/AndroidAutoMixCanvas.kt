@@ -8,7 +8,7 @@ import com.lilybloom.music.playback.AutoMixVisualFeed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
-/** The attached Now Playing slots share these two leases. Main only. */
+/** The attached Now Playing slots share these two leases. */
 internal object NowPlayingCanvasDecoders {
     private const val MAX_DECODERS = 2
     /** See CanvasArtworkPlayer's DEFERRED_RELEASE_MS: release() blocks main for 40-50ms. */
@@ -31,13 +31,11 @@ internal object NowPlayingCanvasDecoders {
         var closed = false
             private set
 
-        /** Set once the deferred release has run; a surface destroyed after that is not ours to hold. */
+        /** Set once the deferred release has run; a surface destroyed after that is not ours to. */
         var released = false
             private set
 
-        /** stop() hands the codec back on the player's own thread, so the slot is free straight
-         * away. release() blocks the main thread until that thread quits, which landed on the
-         * reveal's final frames (outgoing promotion) or mid-reveal (a sealed-out standby). */
+        /** stop() hands the codec back on the player's own thread. */
         fun close(afterRelease: () -> Unit = {}) {
             if (closed) return
             closed = true
@@ -52,8 +50,6 @@ internal object NowPlayingCanvasDecoders {
 
         private var pendingRelease: () -> Unit = {}
 
-        // A retired Spotify Canvas or sealed-out standby closes while the mix is still
-        // animating. Keep its blocking release() off every frame of that mix.
         private fun releaseWhenIdle() {
             if (AutoMixVisualFeed.state.value?.mixActive == true) {
                 mainHandler.postDelayed(::releaseWhenIdle, DEFERRED_RELEASE_MS)

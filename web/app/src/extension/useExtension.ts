@@ -13,12 +13,10 @@ export const extensionQueryKey = ['extension', 'detect'] as const;
 /** Re-pings after a miss: an MV3 service worker waking from sleep can miss the first one. */
 const RECHECKS = 4;
 const RECHECK_MS = 1500;
-/** After those, a still-missing extension is polled slowly, so one that wakes late (or is installed meanwhile) is picked up without a reload. */
+/** After those, a still-missing extension is polled slowly. */
 const SLOW_RECHECK_MS = 5000;
 
-/** One ping. When the extension was already known, a miss gets a second, more patient ping, and if
- * that misses too the known extension is kept: a worker that fell asleep or restarted must not
- * flip the site to "not installed" and strand everything that. */
+/** One ping. */
 async function detect(): Promise<DetectedExtension | null> {
   const known = queryClient.getQueryData<DetectedExtension | null>(extensionQueryKey) ?? null;
   const found = await detectExtension({ chromiumExtensionId: config.chromiumExtensionId });
@@ -34,8 +32,6 @@ export function useExtension(): ExtensionStatus {
     staleTime: 30_000,
     gcTime: Infinity,
     retry: false,
-    // Re-pinged when the tab comes back, so an extension updated or reloaded
-    // meanwhile reports its new version (useExtensionUpdate).
     refetchOnWindowFocus: true,
     refetchInterval: (q) =>
       q.state.data === null ? (q.state.dataUpdateCount <= RECHECKS ? RECHECK_MS : SLOW_RECHECK_MS) : false,

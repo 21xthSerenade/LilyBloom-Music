@@ -22,8 +22,6 @@ class MediaSessionAuthorizationTest {
 
     @Test
     fun `an app granted media control by the user is allowed`() {
-        // Dynamic Island / game-booster apps with notification access, which
-        // Media3 reports as untrusted under package visibility.
         assertTrue(isControllerAllowed("app.island", "com.lilybloom.music", false, false, false, mediaControlGranted = true))
     }
 

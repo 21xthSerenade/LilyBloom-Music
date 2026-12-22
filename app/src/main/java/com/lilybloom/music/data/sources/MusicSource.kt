@@ -12,20 +12,16 @@ data class SourceStream(
     val belowRequest: Boolean = false,
     /** How long the catalogue says this recording is, when it says. */
     val durationSec: Int? = null,
-    /** Which [MusicSource.configId] this came from, when the caller knows. Set by [SourceResolver]
-     * once a source has actually answered — never by a source itself, since it has no reason to
-     * know its own id. */
+    /** Which [MusicSource.configId] this came from, when the caller knows. */
     val sourceConfigId: String? = null,
 )
 
-/** How much of the stream the caller is willing to pay for. Not a quality *setting* — the setting
- * lives in [AppSettings][com.lilybloom.music.data.settings.AppSettings] and is turned into one of
- * these per request. */
+/** How much of the stream the caller is willing to pay for. */
 sealed interface StreamRequest {
-    /** Bit-exact, whatever it costs. Sources that can't do it should say so rather than substitute. */
+    /** Bit-exact, whatever it costs. */
     data object Lossless : StreamRequest
 
-    /** A transcode at or below [maxKbps]. What a metered connection asks for. */
+    /** A transcode at or below [maxKbps]. */
     data class Capped(val maxKbps: Int) : StreamRequest
 
     /** Whatever the source considers its best lossy rendition. */
@@ -41,8 +37,7 @@ sealed interface SourceHealth {
     val isOk: Boolean get() = this is Ok
 }
 
-/** One place tracks can come from. Deliberately small: a source is asked to search its own
- * catalogue and to turn one of its own track ids into something openable. */
+/** One place tracks can come from. */
 interface MusicSource {
 
     /** The configured instance this was built from — unique across the registry. */
@@ -56,8 +51,7 @@ interface MusicSource {
     /** Reachability and credentials, for the sources screen and for skipping dead sources. */
     suspend fun health(): SourceHealth
 
-    /** Tracks matching [query], as [Song]s already tagged with this source's id so that playing one
-     * comes back here — see [SourceRegistry.trackUri]. */
+    /** Tracks matching [query], as [Song]s already tagged with this source's id so that. */
     suspend fun search(
         query: String,
         limit: Int = 25,
@@ -66,11 +60,5 @@ interface MusicSource {
         target: TrackMatcher.Target? = null,
     ): List<Song>
 
-    /**
-     * @param trackId this source's own id for the track, as issued by [search].
-     * @return an openable stream, or null when this source turns out not to
-     *   have the track after all — which is a miss, not an error, and lets
-     *   [SourceResolver] move to the next source without logging a failure.
-     */
     suspend fun stream(trackId: String, request: StreamRequest): SourceStream?
 }

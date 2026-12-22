@@ -10,9 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The proxy model has to be right before any request is made: a host that slips through validation
- * becomes a connection error much later, and a credential that slips into [toString] becomes a
- * leak in a bug report. */
+/** The proxy model has to be right before any request is made. */
 class ProxyConfigTest {
 
     @Test
@@ -98,8 +96,6 @@ class ProxyConfigTest {
         val socks = http.copy(protocol = ProxyProtocol.SOCKS5)
         assertEquals(Proxy.Type.SOCKS, socks.toJavaProxy().type())
 
-        // The host is not resolved here: a name that only resolves through a
-        // VPN must still be usable once the VPN is up.
         val address = http.toJavaProxy().address() as InetSocketAddress
         assertTrue(address.isUnresolved)
         assertEquals("proxy.example.com", address.hostString)

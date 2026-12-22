@@ -21,10 +21,7 @@ export interface IntroOutro {
   outroStartSec: number;
 }
 
-/**
- * Intro = leading low-energy span, outro = trailing low-energy span.
- * "Full energy" = sustained >= 60% of peak for two consecutive windows.
- */
+/** Intro = leading low-energy span, outro = trailing low-energy span. "Full energy" =. */
 export function detectIntroOutro(curve: number[], windowSec: number, durationSec: number): IntroOutro {
   const THRESH = 0.6;
   let introEnd = 0;
@@ -41,7 +38,6 @@ export function detectIntroOutro(curve: number[], windowSec: number, durationSec
       break;
     }
   }
-  // sanity clamps: intro within first third, outro within last half
   introEnd = Math.min(introEnd, durationSec / 3);
   outroStart = Math.max(outroStart, durationSec / 2);
   return { introEndSec: introEnd, outroStartSec: outroStart };

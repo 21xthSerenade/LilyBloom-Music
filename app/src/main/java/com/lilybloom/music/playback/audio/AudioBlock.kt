@@ -1,7 +1,6 @@
 package com.lilybloom.music.playback.audio
 
-/** Reusable, audio-thread-owned memory block holding interleaved Float32 PCM samples. All samples
- * are stored in [samples] as normalized IEEE 754 32-bit floats. */
+/** Reusable, audio-thread-owned memory block holding interleaved Float32 PCM samples. */
 class AudioBlock(
     val channelCount: Int = DEFAULT_CHANNELS,
     val capacityFrames: Int = DEFAULT_CAPACITY_FRAMES,
@@ -30,16 +29,12 @@ class AudioBlock(
         this.frameCount = frames
     }
 
-    /**
-     * Updates frameCount after writing samples directly into [samples].
-     */
+    /** Updates frameCount after writing samples directly into [samples]. */
     fun setFrameCount(frames: Int) {
         reset(frames)
     }
 
-    /**
-     * Clears all samples in the active region to 0.0f (silence) and resets frame count to 0.
-     */
+    /** Clears all samples in the active region to 0.0f (silence) and resets frame count to 0. */
     fun clear() {
         if (sampleCount > 0) {
             samples.fill(0.0f, 0, sampleCount)

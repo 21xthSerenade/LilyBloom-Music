@@ -5,9 +5,7 @@ import { formatOf, isBetter, isLossless, qualityTier, statesNothingLossy, summar
 import type { AddonStream, AddonTrack } from './models';
 import { activeAddons, addonById, addonName, clientFor, ensureAddonsLoaded, lengthSlackSec, recordPolicy, useAddons, type AddonConfig } from './store';
 
-/** From a queued track to an addon's copy of it (SourceResolver.kt). The desktop app plays it the
- * way the phone's "Direct Source Stream" does: the addons are asked first, and YouTube plays only
- * when none has the recording. */
+/** From a queued track to an addon's copy of it (SourceResolver.kt). */
 
 /** An addon stream, ready for the player. */
 export interface ResolvedAddonStream {
@@ -19,22 +17,20 @@ export interface ResolvedAddonStream {
   configId: string;
   sourceName: string;
   trackId: string;
-  /** Not what was asked for (lossy when lossless was wanted): a floor, used if nothing better turns up. */
+  /** Not what was asked for (lossy when lossless was wanted): a floor. */
   belowRequest: boolean;
 }
 
-/** Search rows asked for per query (MATCH_CANDIDATES), rows opened per source (STREAM_ATTEMPTS). */
+/** Search rows asked for per query (MATCH_CANDIDATES). */
 const MATCH_CANDIDATES = 15;
 const STREAM_ATTEMPTS = 3;
 /** Runtimes this close are one recording (SAME_RECORDING_SEC). */
 const SAME_RECORDING_SEC = 3;
 
-// ── Track keys: an addon row in the queue ────────────────────────────────────
-
 const PREFIX = 'src:';
 const SEPARATOR = '::';
 
-/** An addon row's id as it travels through the queue, in place of a YouTube video id (SourceRegistry.trackKey). */
+/** An addon row's id as it travels through the queue. */
 export const trackKey = (configId: string, trackId: string) => `${PREFIX}${configId}${SEPARATOR}${trackId}`;
 
 export function parseTrackKey(key: string): { configId: string; trackId: string } | null {
@@ -46,14 +42,12 @@ export function parseTrackKey(key: string): { configId: string; trackId: string 
 
 export const isAddonKey = (key: string) => key.startsWith(PREFIX);
 
-/** Rows recently handed over, by key: their runtime and their own `streamURL`, needed after the fact. */
+/** Rows recently handed over, by key: their runtime and their own `streamURL`. */
 const rows = new Map<string, AddonTrack>();
 function remember(configId: string, row: AddonTrack) {
   if (rows.size > 256) rows.clear();
   rows.set(trackKey(configId, row.id), row);
 }
-
-// ── Opening a stream ───────────────────────────────────────────────────────────
 
 /** A URL the player may open: http(s), and not the doubled origin some backends hand out. */
 function malformed(url: string): boolean {
@@ -67,7 +61,7 @@ function malformed(url: string): boolean {
   return url.indexOf(parsed.origin, parsed.origin.length) >= 0;
 }
 
-/** Everything between a URL the addon named and one the player may open (AddonSource.openable). */
+/** Everything between a URL the addon named and one the player may open. */
 function openable(source: AddonConfig, trackId: string, answer: AddonStream, url: string): ResolvedAddonStream | null {
   const name = addonName(source);
   if (malformed(url)) {
@@ -96,7 +90,7 @@ function openable(source: AddonConfig, trackId: string, answer: AddonStream, url
   };
 }
 
-/** The stream for one of [source]'s own ids: `/stream`, else the search row's own URL (AddonSource.stream). */
+/** The stream for one of [source]'s own ids: `/stream`. */
 async function streamOf(source: AddonConfig, trackId: string, stereoOnly = false): Promise<ResolvedAddonStream | null> {
   const name = addonName(source);
   const client = clientFor(source);
@@ -114,7 +108,6 @@ async function streamOf(source: AddonConfig, trackId: string, stereoOnly = false
     return fromRow();
   }
   if (!answer.url) {
-    // The addon's own words, when it gave any: some name a setting to fix on its setup page.
     trackLog.w(`${name}: no stream for ${trackId}${answer.error ? `: ${answer.error}` : ''}`);
     return fromRow();
   }
@@ -137,13 +130,9 @@ const emptyStream: AddonStream = {
   error: null,
 };
 
-// ── Matching a queued track ──────────────────────────────────────────────────────
-
 const candidate = (row: AddonTrack) => ({ title: row.title, artist: row.artist, durationSec: row.durationSec, album: row.album || null });
 
-/** Rows in the order worth opening (SourceResolver.preferred): the same recording by runtime first,
- * then lossless ahead of lossy and hi-res ahead of CD quality. Immersive rows go last: this
- * computer can't decode them. */
+/** Rows in the order worth opening (SourceResolver.preferred). */
 function preferred(matches: AddonTrack[], target: MatchTarget, sameLengthSec: number): AddonTrack[] {
   const sameLength = matches.filter((m) => withinSeconds(candidate(m), target, sameLengthSec));
   const eligible = sameLength.length ? sameLength : matches;
@@ -151,11 +140,10 @@ function preferred(matches: AddonTrack[], target: MatchTarget, sameLengthSec: nu
   return [...eligible].sort((a, b) => rank(b) - rank(a));
 }
 
-/** One addon's copy of [target], held to the direct-stream bar (SourceResolver.matchAndStream + streamBest). */
+/** One addon's copy of [target], held to the direct-stream bar. */
 async function matchAndStream(source: AddonConfig, target: MatchTarget, signal?: AbortSignal): Promise<ResolvedAddonStream | null> {
   const client = clientFor(source);
   const name = addonName(source);
-  // Refreshes the stored policy (auth, quality choices) from the cached manifest, as the phone does per request.
   void client.manifest().then((m) => recordPolicy(source.id, m), () => {});
   for (const query of queries(target)) {
     if (signal?.aborted) return null;
@@ -170,7 +158,6 @@ async function matchAndStream(source: AddonConfig, target: MatchTarget, signal?:
     usable.forEach((row) => remember(source.id, row));
     let matches = ranked(usable.map((row) => ({ ...candidate(row), row })), target).map((m) => m.row);
     if (target.artist) matches = matches.filter((m) => sharesArtist(target.artist!, m.artist));
-    // The bar for standing in for one recording: the same runtime, to the second or so.
     const strict = target.durationSec != null;
     const slack = lengthSlackSec();
     if (strict) {
@@ -200,9 +187,7 @@ async function matchAndStream(source: AddonConfig, target: MatchTarget, signal?:
   return null;
 }
 
-/** The addon copy of [target], or null when no enabled addon has it. Every addon is asked at once;
- * the first acceptable answer in list order wins, so two addons cost the quicker one's time when
- * the first has nothing. */
+/** The addon copy of [target], or null when no enabled addon has it. */
 export async function addonStreamFor(
   target: MatchTarget,
   signal?: AbortSignal,
@@ -216,7 +201,6 @@ export async function addonStreamFor(
   const answers: (ResolvedAddonStream | null | undefined)[] = sources.map(() => undefined);
   return new Promise((resolve) => {
     const settle = () => {
-      // The highest-ranked acceptable answer, once everything ranked above it has answered.
       for (let i = 0; i < answers.length; i++) {
         const answer = answers[i];
         if (answer === undefined) return;
@@ -242,12 +226,11 @@ export async function streamForKey(key: string, opts: { fresh?: boolean } = {}):
   const source = parsed && addonById(parsed.configId);
   if (!parsed || !source) return null;
   if (opts.fresh) clientFor(source).clearCompletedTrackCalls();
-  // A stereo row picked by hand stays stereo: no Atmos hint to swap it for the immersive sibling.
   const row = rows.get(key);
   return streamOf(source, parsed.trackId, !row?.isDolbyAtmos);
 }
 
-/** Rows for the Addons search: every enabled addon at once, each addon's rows in its own order. */
+/** Rows for the Addons search: every enabled addon at once. */
 export async function searchAddons(query: string): Promise<{ key: string; row: AddonTrack; source: AddonConfig }[]> {
   await ensureAddonsLoaded();
   const sources = activeAddons();
@@ -268,9 +251,7 @@ export async function searchAddons(query: string): Promise<{ key: string; row: A
   });
 }
 
-/** The next track's first search, asked while this one plays: searches are kept ten minutes, so the
- * track starts on a stream lookup alone. Stream URLs aren't fetched ahead: they expire, and a
- * skipped track would waste the addon's work. */
+/** The next track's first search, asked while this one plays. */
 export async function warmAddonSearch(target: MatchTarget): Promise<void> {
   await ensureAddonsLoaded();
   if (!useAddons.getState().playFromAddons) return;

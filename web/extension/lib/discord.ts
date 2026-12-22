@@ -7,9 +7,9 @@ declare const __DISCORD_PRESENCE__: boolean;
 
 /** LilyBloom Music's own Discord application (DiscordApplication.kt). */
 export const APPLICATION_ID = '1543679166967193620';
-const GATEWAY = 'wss://gateway.discord.gg/?v=9&encoding=json';
-const API = 'https://discord.com/api/v9';
-const PROJECT_URL = 'https://github.com/21xthSerenade/LilyBloom-Music';
+const GATEWAY = 'wss:
+const API = 'https:
+const PROJECT_URL = 'https:
 const DEFAULT_BUTTON_1 = 'Listen on YouTube Music';
 const DEFAULT_BUTTON_2 = 'Visit LilyBloom Music';
 const APP_NAME = 'LilyBloom Music';
@@ -30,8 +30,6 @@ interface Account {
   user: { id: string; name: string; username: string; avatarUrl: string | null };
 }
 
-// ---- Identity ------------------------------------------------------------------
-
 function browserName(): string {
   return import.meta.env.FIREFOX ? 'Firefox' : 'Chrome';
 }
@@ -41,7 +39,7 @@ function osName(): string {
   return /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac OS X' : /Android/.test(ua) ? 'Android' : 'Linux';
 }
 
-/** Built once per worker: a real client never rotates these per request (SuperProperties.kt). */
+/** Built once per worker: a real client never rotates these per request. */
 let superProperties: string | null = null;
 function superPropertiesBase64(): string {
   superProperties ??= btoa(
@@ -90,7 +88,7 @@ async function userInfo(token: string): Promise<Account['user']> {
   };
 }
 
-/** ExternalAssets.kt: Discord's CDN mirror of an http image, as an `mp:` asset; cached (ArtworkCache). */
+/** ExternalAssets.kt: Discord's CDN mirror of an http image, as an `mp:` asset. */
 const artwork = new Map<string, string | null>();
 async function externalAsset(token: string, imageUrl: string): Promise<string | null> {
   if (artwork.has(imageUrl)) return artwork.get(imageUrl)!;
@@ -108,8 +106,6 @@ async function externalAsset(token: string, imageUrl: string): Promise<string | 
     return null;
   }
 }
-
-// ---- The gateway (DiscordWebSocket.kt) ---------------------------------------------
 
 type Presence = { activities: unknown[]; afk: boolean; since: number; status: string };
 
@@ -139,7 +135,7 @@ export class Gateway {
   private closed = false;
   private ready = false;
   private readyWaiters: (() => void)[] = [];
-  /** Replayed onto every new session: Discord discards a presence with the session that set it. */
+  /** Replayed onto every new session: Discord discards a presence with the session that set. */
   private lastPresence: Presence | null = null;
   /** What this session already has, so the replay and a push don't both send it. */
   private delivered: string | null = null;
@@ -176,7 +172,6 @@ export class Gateway {
       this.keepAlive ??= setInterval(() => void browser.runtime.getPlatformInfo(), KEEPALIVE_MS);
     };
     socket.onmessage = (event) => {
-      // Per frame: one payload this build doesn't understand can't take the connection down.
       try {
         this.onMessage(JSON.parse(String(event.data)) as Payload);
       } catch (error) {
@@ -187,13 +182,11 @@ export class Gateway {
       if (this.socket !== socket) return;
       this.teardown();
       if (this.closed) return;
-      // 4004: authentication failed. Retrying with the same token never helps.
       if (event.code === 4004) {
         this.looping = false;
         this.onStatus('error', 'Discord refused the token. Connect the account again.');
         return;
       }
-      // An attempt that never opened is as often a stale resume URL as a dead network.
       if (!opened) this.forgetSession();
       if (this.immediateRetry) {
         this.immediateRetry = false;
@@ -278,7 +271,6 @@ export class Gateway {
   }
 
   private identify(): void {
-    // Identify.toIdentifyPayload, with the web client's properties.
     this.send(OP.IDENTIFY, {
       token: this.token,
       capabilities: 16381,
@@ -312,7 +304,6 @@ export class Gateway {
       this.heartbeat();
       this.heartbeatTimer = setTimeout(beat, this.heartbeatInterval);
     };
-    // Discord asks for the first one after a random fraction of the interval.
     this.heartbeatTimer = setTimeout(beat, this.heartbeatInterval * Math.random());
   }
 
@@ -334,7 +325,7 @@ export class Gateway {
     if (this.send(OP.PRESENCE_UPDATE, presence)) this.delivered = json;
   }
 
-  /** Publishes, waiting a while for a session; a push that times out is replayed when one arrives. */
+  /** Publishes, waiting a while for a session; a push that times out is replayed when one. */
   async sendActivity(presence: Presence): Promise<void> {
     this.lastPresence = presence;
     if (this.closed) return;
@@ -368,8 +359,6 @@ export class Gateway {
   }
 }
 
-// ---- The activity (DiscordRPC.updateSong) -------------------------------------------
-
 const ACTIVITY_TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 } as const;
 
 export async function buildPresence(token: string, track: DiscordNowPlaying, options: DiscordPresenceOptions): Promise<Presence> {
@@ -380,7 +369,6 @@ export async function buildPresence(token: string, track: DiscordNowPlaying, opt
   if (options.button1Visible) buttons.push([discordButtonLabel(options.button1Text, DEFAULT_BUTTON_1, track), watchUrl]);
   if (options.button2Visible) buttons.push([discordButtonLabel(options.button2Text, DEFAULT_BUTTON_2, track), PROJECT_URL]);
   const art = track.artworkUrl?.startsWith('http') ? track.artworkUrl : null;
-  // An unreachable mirror keeps the raw URL, as RpcImage.ExternalImage does.
   const largeImage = art ? ((await externalAsset(token, art)) ?? art) : null;
   return {
     activities: [
@@ -410,8 +398,6 @@ export async function buildPresence(token: string, track: DiscordNowPlaying, opt
     status: options.status,
   };
 }
-
-// ---- The service ----------------------------------------------------------------
 
 let gateway: Gateway | null = null;
 let gatewayStatus: DiscordState['gateway'] = 'off';
@@ -465,7 +451,7 @@ function ensureGateway(token: string): Gateway {
   return gateway;
 }
 
-/** The page reports what's playing; null takes the card down but leaves the socket up for a while. */
+/** The page reports what's playing; null takes the card down but leaves the socket up for. */
 export async function setPresence(track: DiscordNowPlaying | null, options: DiscordPresenceOptions): Promise<void> {
   if (!AVAILABLE) return;
   const held = await account();
@@ -480,7 +466,7 @@ export async function setPresence(track: DiscordNowPlaying | null, options: Disc
   await ensureGateway(held.token).sendActivity(presence);
 }
 
-/** Every LilyBloom Music page has gone: nobody is playing, so the card comes down with the socket. */
+/** Every LilyBloom Music page has gone: nobody is playing. */
 export function allPagesClosed(): void {
   gateway?.clearActivity();
   idleTimer = setTimeout(closeGateway, 2_000);
@@ -503,18 +489,14 @@ export async function disconnect(): Promise<DiscordState> {
   return discordState();
 }
 
-// ---- Connecting an account ------------------------------------------------------
-
-export const DISCORD_ORIGINS = ['https://discord.com/*'];
+export const DISCORD_ORIGINS = ['https:
 
 /** Opens the extension's connect page: the permission prompt only follows a click there. */
 export async function openConnectPage(): Promise<void> {
   await browser.tabs.create({ url: browser.runtime.getURL('/discord.html') });
 }
 
-/** DiscordLoginScreen.TOKEN_SNIPPET: Discord takes `localStorage` away from its window once the app
- * boots, but a fresh same-origin iframe still sees it. Runs in the page's own world, only on the
- * user's "Connect Discord". */
+/** DiscordLoginScreen.TOKEN_SNIPPET: Discord takes `localStorage` away from its window. */
 function readToken(): string {
   try {
     const frame = document.createElement('iframe');
@@ -528,14 +510,12 @@ function readToken(): string {
   }
 }
 
-/** Reads the token from a signed-in discord.com tab, opening one if there is none, and keeps it
- * once Discord confirms who it belongs to. Polls for two minutes, which covers signing in from
- * scratch in that tab. */
+/** Reads the token from a signed-in discord.com tab, opening one if there is none. */
 export async function connectFromTab(onProgress: (message: string) => void): Promise<DiscordState> {
-  let [tab] = await browser.tabs.query({ url: 'https://discord.com/*' });
+  let [tab] = await browser.tabs.query({ url: 'https:
   let opened = false;
   if (!tab?.id) {
-    tab = await browser.tabs.create({ url: 'https://discord.com/app', active: true });
+    tab = await browser.tabs.create({ url: 'https:
     opened = true;
     onProgress('Sign in to Discord in the tab that opened. This page will notice.');
   } else {
@@ -555,7 +535,6 @@ export async function connectFromTab(onProgress: (message: string) => void): Pro
         return discordState();
       }
     } catch {
-      // The tab is still loading, or navigating between sign-in pages.
     }
     await new Promise((r) => setTimeout(r, 1000));
   }

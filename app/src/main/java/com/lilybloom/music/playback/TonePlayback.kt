@@ -7,9 +7,7 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.EqualizerMode
 import kotlin.math.abs
 
-/** The Tone tab, as playback parameters. Tempo, pitch and sample rate are not filters, so they do
- * not belong in [EqualizerProcessor]: they are the two numbers Media3 already carries on every
- * player. */
+/** The Tone tab, as playback parameters. */
 
 /** Speed and pitch factors the Tone tab currently asks for; 1 and 1 when idle. */
 fun toneFactors(

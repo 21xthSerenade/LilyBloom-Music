@@ -11,8 +11,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 
-/** How far a finger may wander inside a lower-half tap and still be a tap, as a multiple of the
- * platform's own slop. */
+/** How far a finger may wander inside a lower-half tap and still be a tap. */
 private const val TAP_SLOP_FACTOR = 2.5f
 
 /** Intercept a lower-half tap before a lyric row can seek; leave real drags to the list. */
@@ -50,9 +49,6 @@ internal fun Modifier.revealLyricsControlsOnTap(
                 ) {
                     dragged = true
                 } else if (change.positionChange() != Offset.Zero) {
-                    // Still a tap as far as this is concerned, so hold the list
-                    // still rather than let it read the wobble as the start of a
-                    // scroll it would then own.
                     change.consume()
                 }
                 if (!change.pressed) {
@@ -67,8 +63,7 @@ internal fun Modifier.revealLyricsControlsOnTap(
     }
 }
 
-/** Toggle Spotify Canvas controls from an unhandled video tap. Unlike [revealLyricsControlsOnTap],
- * this observes at the final pointer pass and never consumes the gesture. */
+/** Toggle Spotify Canvas controls from an unhandled video tap. */
 @Composable
 internal fun Modifier.toggleSpotifyCanvasControlsOnTap(
     enabled: Boolean,

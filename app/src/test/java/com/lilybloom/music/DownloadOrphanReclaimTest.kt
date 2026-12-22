@@ -10,8 +10,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Offline packages with nothing pointing at them are reclaimed — and a package a download is still
- * filling is not. */
+/** Offline packages with nothing pointing at them are reclaimed. */
 class DownloadOrphanReclaimTest {
 
     @get:Rule
@@ -81,8 +80,6 @@ class DownloadOrphanReclaimTest {
     fun `package names come from the saved records`() {
         val saved = mapOf(
             "video-a" to "file:///data/user/0/app/files/offline-hls/aaaa1111/playlist.m3u8",
-            // One file answers to two ids when a music video is swapped for its
-            // catalogue track; both name the same package.
             "video-b" to "file:///data/user/0/app/files/offline-hls/aaaa1111/playlist.m3u8",
             "video-c" to "file:///data/user/0/app/files/offline-hls/bbbb2222/playlist.m3u8",
             "plain" to "file:///storage/emulated/0/Music/LilyBloomMusic/Artist - Title.flac",
@@ -95,8 +92,6 @@ class DownloadOrphanReclaimTest {
 
     @Test
     fun `a package named by the legacy hashCode scheme is still preserved`() {
-        // Devices upgrading from the old naming have records pointing at this
-        // directory. Reclamation must read the record, not recompute a name.
         val legacyName = "legacy-video".hashCode().toUInt().toString(16)
         val legacy = packageDir(legacyName, ageMs = 400 * day)
 

@@ -9,9 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
-/** A full device is not a connection problem. Every download failure used to reach the listener as
- * "check your connection", including the ones where the destination had simply filled up
- * mid-transfer. */
+/** A full device is not a connection problem. */
 class DownloadStorageFailureTest {
 
     @Test

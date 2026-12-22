@@ -6,8 +6,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.math.abs
 
-/** Line-synced lyrics from NetEase Cloud Music's public web endpoints. No account and no key: the
- * same unauthenticated search and lyric calls the NetEase web player itself makes. */
+/** Line-synced lyrics from NetEase Cloud Music's public web endpoints. */
 object NetEase {
 
     private const val SEARCH = "https://music.163.com/api/cloudsearch/pc"
@@ -61,8 +60,7 @@ object NetEase {
         return linesOf(response.lrc?.lyric)
     }
 
-    /** The LRC NetEase hands back, as lines. Its files open with stamped songwriter and composer
-     * credits, cut the same way [KuGou]'s are. */
+    /** The LRC NetEase hands back, as lines. */
     internal fun linesOf(lrc: String?): List<LyricLine>? {
         if (lrc.isNullOrBlank()) return null
         val cleaned = with(KuGou) { lrc.stripCredits() }
@@ -76,8 +74,7 @@ object NetEase {
         return plain.takeIf { it.isNotEmpty() }
     }
 
-    /** Candidates that are plausibly the recording being played, best first: exact title and artist
-     * ahead of looser matches, closer lengths ahead of further ones. */
+    /** Candidates that are plausibly the recording being played. */
     internal fun best(
         songs: List<Song>,
         title: String,
@@ -109,9 +106,7 @@ object NetEase {
         else -> null
     }
 
-    /** Case, spacing and punctuation are not part of a name. NetEase files "クリスマスソング" and YouTube
-     * may carry the same with spaces or a bracketed suffix already stripped upstream; what is left
-     * should compare equal. Letters and digits in any script are kept. */
+    /** Case, spacing and punctuation are not part of a name. */
     private fun String.normalised(): String =
         lowercase().filter { it.isLetterOrDigit() }
 

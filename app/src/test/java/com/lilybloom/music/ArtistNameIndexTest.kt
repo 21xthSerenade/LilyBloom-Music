@@ -10,8 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Completing a byline from what the app has already been told. YouTube links the credited artists
- * inconsistently, and it does it row by row. */
+/** Completing a byline from what the app has already been told. */
 class ArtistNameIndexTest {
     @Before
     fun forget() = ArtistNameIndex.forget()
@@ -22,7 +21,6 @@ class ArtistNameIndexTest {
     fun `a channel stated by one row fills a name another row left unlinked`() {
         ArtistNameIndex.record(listOf(stated("White 2115", "UC_white")))
 
-        // The album row: linked CBW and slowez, only named White 2115.
         val completed = completeArtistCredits(
             "CBW, White 2115, slowez",
             listOf(stated("CBW", "UC_cbw"), stated("slowez", "UC_slowez")),
@@ -37,7 +35,6 @@ class ArtistNameIndexTest {
 
     @Test
     fun `a word joining two credited artists is punctuation and stays punctuation`() {
-        // A byline may join its artists with a word instead of a comma.
         ArtistNameIndex.record(
             listOf(stated("Bedoes 2115", "UC_b"), stated("Lanek", "UC_l")),
         )
@@ -49,8 +46,6 @@ class ArtistNameIndexTest {
         }
         assertTrue(ArtistNameIndex.isJoiner("and"))
 
-        // And a later row that links only the first is completed with the second,
-        // leaving the joiner alone.
         val completed = completeArtistCredits(
             "Bedoes 2115 and Lanek",
             listOf(stated("Bedoes 2115", "UC_b")),
@@ -62,8 +57,6 @@ class ArtistNameIndexTest {
 
     @Test
     fun `a leftover nobody has ever linked is left for the reader to search`() {
-        // Nothing is invented: a name the app has no channel for stays out, and
-        // the tap falls through to a search that opens only an exact match.
         val completed = completeArtistCredits("CBW and Monday Waxie", listOf(stated("CBW", "UC_cbw")))
         assertEquals(listOf("CBW"), completed.map { it.name })
     }
@@ -81,8 +74,6 @@ class ArtistNameIndexTest {
 
     @Test
     fun `two channels under one name are never resolved to either`() {
-        // Two artists can share a name, and which one a row meant is unknowable
-        // from the row. The name is kept and never used.
         ArtistNameIndex.record(listOf(stated("Mate", "UC_one")))
         ArtistNameIndex.record(listOf(stated("Mate", "UC_two")))
 
@@ -113,8 +104,6 @@ class ArtistNameIndexTest {
 
     @Test
     fun `a blank line keeps what it was given rather than dropping it`() {
-        // Nothing to complete, so nothing is removed: the credits a row stated
-        // are the row's own and are not this function's to discard.
         ArtistNameIndex.record(listOf(stated("CBW", "UC_cbw")))
         assertEquals(
             listOf("CBW"),
@@ -125,8 +114,6 @@ class ArtistNameIndexTest {
 
     @Test
     fun `an album and a credit never borrow each other's channel`() {
-        // A row's album name can sit in the same byline. It is not an artist, and
-        // nothing in the index ever holds it, so it stays out.
         ArtistNameIndex.record(listOf(stated("CBW", "UC_cbw")))
         val completed = completeArtistCredits("CBW • Undercover", listOf(stated("CBW", "UC_cbw")))
         assertEquals(listOf("CBW"), completed.map { it.name })

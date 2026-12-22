@@ -2,9 +2,7 @@ package com.lilybloom.music.playback.loopmix
 
 import android.util.Log
 
-/** The native loop-mix renderer (native/loopmix/): two Signalsmith Stretch decks, each a decoded
- * region of one song, looped on whole bars and following the mix's tempo ramp beat by beat, mixed
- * to one stereo stream. */
+/** The native loop-mix renderer (native/loopmix/): two Signalsmith Stretch decks. */
 class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
 
     @Volatile
@@ -39,7 +37,7 @@ class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
         deck.knotFrames, deck.knotPositions, deck.runOn, deck.stopAt, deck.preroll, deck.level,
     )
 
-    /** Automation over mix seconds: [KIND_GAIN] (linear), [KIND_LOW_DB] (250 Hz shelf), [KIND_HIGH_PASS_HZ]. */
+    /** Automation over mix seconds: [KIND_GAIN] (linear), [KIND_LOW_DB] (250 Hz shelf). */
     fun setEnvelope(index: Int, kind: Int, times: DoubleArray, values: FloatArray, exponential: Boolean = false) =
         nativeSetEnvelope(handle, index, kind, times, values, exponential)
 
@@ -48,7 +46,7 @@ class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
     /** The earliest mix frame anything renders at; negative, before t0. */
     fun firstFrame(): Long = nativeFirstFrame(handle)
 
-    /** Renders [frames] stereo frames from mix frame [frame] into [interleaved] at frame [offset]. */
+    /** Renders [frames] stereo frames from mix frame [frame] into [interleaved] at frame. */
     fun render(frame: Long, interleaved: FloatArray, offset: Int, frames: Int) =
         nativeRender(handle, frame, interleaved, offset, frames)
 

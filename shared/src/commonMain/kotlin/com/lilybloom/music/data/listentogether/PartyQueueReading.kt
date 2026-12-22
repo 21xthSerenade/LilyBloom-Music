@@ -1,7 +1,6 @@
 package com.lilybloom.music.data.listentogether
 
-/** Where [videoId] stands in the party's running order, read the same way on every device. A party
- * queue keeps its history, so it can hold the playing track twice — once already played, once now. */
+/** Where [videoId] stands in the party's running order, read the same way on every device. */
 fun partyQueueIndexOf(queue: PartyQueue, playback: PartyPlayback, videoId: String?): Int {
     if (videoId == null) return -1
     val items = queue.items

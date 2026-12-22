@@ -41,7 +41,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** YouTube stream extraction through InnerTubeX's live-benchmarked client catalog and cipher tiers. */
+/** YouTube stream extraction through InnerTubeX's live-benchmarked client catalog and. */
 object InnerTubeXResolver {
 
     private const val TAG = "LilyBloom Music"
@@ -59,10 +59,7 @@ object InnerTubeXResolver {
         val headers: Map<String, String>,
     )
 
-    /**
-     * Where the remote player config is remembered between runs — the phone's
-     * SharedPreferences, a properties file on the desktop.
-     */
+    /** Where the remote player config is remembered between runs. */
     interface ConfigStore {
         fun getString(key: String): String?
         fun getLong(key: String): Long?
@@ -79,12 +76,6 @@ object InnerTubeXResolver {
     private var playerDir: File? = null
     private var warmup: Job? = null
 
-    /**
-     * @param filesDir where the preprocessed EJS players are kept.
-     * @param poTokenProvider the platform's BotGuard minter — the phone's
-     *   WebView one. Null where there is none, which leaves the clients that
-     *   need a PoToken out of the catalog.
-     */
     fun init(filesDir: File, store: ConfigStore, poTokenProvider: TokenProvider?) {
         prefs = store
         poTokens = poTokenProvider
@@ -95,9 +86,7 @@ object InnerTubeXResolver {
         }
     }
 
-    /** Pays the cold costs before a track needs them: the player config, the EJS solver (8.7s in
-     * QuickJS when zemer-cipher lacks the player's hash), and the BotGuard WebView behind
-     * WEB_REMIX's PoToken. */
+    /** Pays the cold costs before a track needs them: the player config. */
     private fun warm(delayMs: Long) {
         warmup?.cancel()
         warmup = scope.launch {
@@ -114,9 +103,7 @@ object InnerTubeXResolver {
         }
     }
 
-    /** EJS preprocessed players, kept across processes. Solving a player from scratch is the 8.7s
-     * step; a preprocessed one is reused per player version, so only the first launch after
-     * YouTube rotates its player pays it. */
+    /** EJS preprocessed players, kept across processes. */
     private fun readPlayer(key: String): String? =
         playerDir?.let { File(it, key) }?.takeIf { it.isFile }?.readText()
 
@@ -130,7 +117,6 @@ object InnerTubeXResolver {
         val tmp = File(dir, "$key.tmp")
         tmp.writeText(value)
         tmp.renameTo(file)
-        // Players rotate every few days; only the newest are worth their megabytes.
         dir.listFiles()?.filter { !it.name.endsWith(".tmp") }?.sortedByDescending { it.lastModified() }
             ?.drop(KEPT_PLAYERS)?.forEach { it.delete() }
     }
@@ -208,8 +194,7 @@ object InnerTubeXResolver {
     /** Clients refused a track mid-playback, by videoId, and until when. */
     private val excluded = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
 
-    /** InnerTubeX picks one format per ask and has no bitrate ceiling of its own: [maxKbps] only
-     * chooses between its smallest and best rungs, and [requireM4a] asks for its best AAC-in-MP4. */
+    /** InnerTubeX picks one format per ask and has no bitrate ceiling of its own. */
     suspend fun extract(
         videoId: String,
         maxKbps: Int,
@@ -221,9 +206,7 @@ object InnerTubeXResolver {
         extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
     }
 
-    /** One bounded retry over IPv4 when the resolve itself is refused at the connection — see
-     * [Http.noteConnectionRefused]. The retry is a fresh ask, not a replay: the URL has to be
-     * minted over IPv4 for the media fetch over IPv4 to be accepted. */
+    /** One bounded retry over IPv4 when the resolve itself is refused at the connection. */
     private suspend fun <T> withIpv4Fallback(videoId: String, ask: suspend () -> T): T =
         try {
             ask()
@@ -246,7 +229,6 @@ object InnerTubeXResolver {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
-        // Premium's rung is ~256kbps; a ceiling under that couldn't keep it.
         val premiumOpus = premium && !requireM4a && maxKbps >= PREMIUM_OPUS_KBPS
         val stream = extractor.extract(
             videoId = videoId,
@@ -295,9 +277,7 @@ object InnerTubeXResolver {
         val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
     }
 
-    /** The picture for [videoId], at most [maxHeight] tall, for the player to show over its own
-     * audio — as the web player's videoDeck does. The audio this resolves alongside is ignored:
-     * the main player already has its own. */
+    /** The picture for [videoId], at most [maxHeight] tall. */
     suspend fun extractVideo(
         videoId: String,
         maxHeight: Int,
@@ -326,18 +306,12 @@ object InnerTubeXResolver {
                 allowHls = allowHls,
                 allowSabr = false,
                 allowBoundedRange = true,
-                // The picture player is silent and ExoPlayer plays muxed
-                // progressive files fine; leaving this off closed the one
-                // transport several video clients can still serve.
                 allowProgressive = true,
             ),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
         )
-        // The progressive video-only clients can all answer unavailable (TV/WEB_REMIX/WEB_CREATOR
-        // refused, PO token rejected) while an HLS picture from another client is still playable:
-        // the picture player has ExoPlayer's HLS source.
         val stream = try {
             ask(allowHls = false)?.takeIf { it.videoUrl != null } ?: ask(allowHls = true)
         } catch (e: StreamResolveException) {
@@ -346,8 +320,6 @@ object InnerTubeXResolver {
             scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
             ask(allowHls = true)
         } ?: return null
-        // A live broadcast's video-only URL is a window that ends in seconds,
-        // like its audio one; no picture beats a frozen one.
         val url = stream.videoUrl?.takeUnless(StreamResolver::isLiveUrl) ?: return null
         val width = stream.videoWidth ?: 0
         val height = stream.videoHeight ?: 0
@@ -373,17 +345,14 @@ object InnerTubeXResolver {
         )
     }
 
-    /** A picture's URL was refused mid-playback: the same signal [onRefused] acts on for audio,
-     * minus the exclusion — the picture keeps its own, so a video-only refusal doesn't bench a
-     * client the audio is fine on. */
+    /** A picture's URL was refused mid-playback: the same signal [onRefused] acts on for. */
     fun onVideoRefused() {
         scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
     }
 
     private val _sessionGeneration = MutableStateFlow(0)
 
-    /** Bumped on every sign-in and sign-out, so what's remembered against the old session elsewhere
-     * (the picture's "no video here" verdicts) can tell it is stale. */
+    /** Bumped on every sign-in and sign-out, so what's remembered against the old session. */
     val sessionGeneration: StateFlow<Int> = _sessionGeneration.asStateFlow()
 
     /** Headers the media fetch for [url] must carry, when InnerTubeX minted it. */
@@ -393,7 +362,6 @@ object InnerTubeXResolver {
     fun onRefused(url: String): String? {
         val refused = minted.remove(url) ?: return null
         exclude(refused.videoId, refused.profileId)
-        // A refused ciphered URL is the signal the remote cipher config may be stale; it has its own cooldown.
         scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
         return refused.videoId
     }
@@ -406,7 +374,6 @@ object InnerTubeXResolver {
     fun onSessionChanged() {
         excluded.clear()
         minted.clear()
-        // A new cookie or visitor means a new player config and PoToken binding.
         if (prefs != null) warm(0)
         _sessionGeneration.update { it + 1 }
     }

@@ -91,7 +91,6 @@ class KuGouTest {
 
     @Test
     fun `QQ's notice relayed through BetterLyrics Portato is no lyrics either`() {
-        // A QRC line as Portato sends it, every character stamped.
         val qrc = "此歌曲为没有填词的纯音乐，请您欣赏".mapIndexed { i, c -> "$c(${i * 300},300)" }
             .joinToString("", prefix = "[0,5100]")
         val lines = ProviderLyrics.parse(qrc)!!

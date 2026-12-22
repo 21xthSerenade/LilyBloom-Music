@@ -16,15 +16,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.Velocity
 
-/** Stops a resting [androidx.compose.material3.ModalBottomSheet] from stealing a touch that belongs
- * to the content inside it. Goes on the root of the sheet's content. */
+/** Stops a resting [androidx.compose.material3.ModalBottomSheet] from stealing a touch. */
 @OptIn(ExperimentalMaterial3Api::class)
 fun Modifier.guardSheetFromContentTouches(sheetState: SheetState): Modifier =
     pointerInput(sheetState) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            // Unconsumed means the sheet was not animating, so it waits for its
-            // slop like any other ancestor and the content wins as normal.
             if (!down.isConsumed) return@awaitEachGesture
             val offset = runCatching { sheetState.requireOffset() }.getOrNull()
                 ?: return@awaitEachGesture
@@ -41,8 +38,7 @@ fun Modifier.guardSheetFromContentTouches(sheetState: SheetState): Modifier =
         }
     }
 
-/** Keeps every drag that starts inside an overlay — a drawer or dialog drawn over the player — from
- * reaching the sheet the player lives in. Goes on the overlay's full-screen root. */
+/** Keeps every drag that starts inside an overlay. */
 fun Modifier.containSheetGestures(): Modifier =
     nestedScroll(SwallowNestedScroll).pointerInput(Unit) {
         awaitEachGesture {

@@ -29,10 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Routing is the part that cannot be checked by reading a settings screen: a
- * request either went through the proxy the user chose or it did not.
- */
+/** Routing is the part that cannot be checked by reading a settings screen. */
 class ProxyRouterTest {
 
     private val global = ProxyConfig(
@@ -82,15 +79,11 @@ class ProxyRouterTest {
         assertDirect(ProxyRouter.proxyFor(URI("https://music.example/album")))
     }
 
-    /** Failing closed has to fail the call, not the app: OkHttp treats only an IOException from
-     * route selection as a call failure, and rethrows anything else on its dispatcher thread. */
+    /** Failing closed has to fail the call, not the app. */
     @Test
     fun `an invalid proxy fails the call as an IO error`() {
         ProxyRouter.setGlobal(global.copy(host = "bad host"))
         val request = okhttp3.Request.Builder().url("https://music.example/album").build()
-        // Fails once, as an IO error, before any connection is planned.
-        // Thrown from the selector instead, OkHttp 5 re-planned the same
-        // broken route until the heap ran out.
         assertFailsWith<ProxyConfigurationException> {
             com.lilybloom.music.data.Http.transportClient.newCall(request).execute().close()
         }
@@ -128,7 +121,6 @@ class ProxyRouterTest {
         assertProxy(ProxyRouter.proxyFor(URI("https://inherit.example/")), global)
         assertDirect(ProxyRouter.proxyFor(URI("https://direct.example/")))
         assertProxy(ProxyRouter.proxyFor(URI("https://custom.example/")), custom)
-        // Anything not claimed by a source still follows the app setting.
         assertProxy(ProxyRouter.proxyFor(URI("https://unrelated.example/")), global)
     }
 
@@ -161,16 +153,12 @@ class ProxyRouterTest {
             ),
         )
 
-        // A redirect inside a module fetch names a host the registry has never
-        // seen; the call's own source still has to decide the route.
         ProxyRouter.withSource("tidal") {
             assertProxy(ProxyRouter.proxyFor(URI("https://redirect.example/")), custom)
         }
         ProxyRouter.withSource("qobuz") {
             assertDirect(ProxyRouter.proxyFor(URI("https://redirect.example/")))
         }
-        // The scope ends with the call, so the same host follows the global
-        // setting again rather than keeping whichever source ran last.
         assertProxy(ProxyRouter.proxyFor(URI("https://redirect.example/")), global)
     }
 
@@ -194,8 +182,6 @@ class ProxyRouterTest {
         ProxyRouter.setSourceRoutes(routes)
         ProxyRouter.rememberStreamHost("tidal", "https://cdn.tidal.example/audio/1.flac")
 
-        // A manifest refresh republishes the same base routes. It must not
-        // erase the CDN route the source already taught the router.
         assertFalse(ProxyRouter.setSourceRoutes(routes))
         assertProxy(ProxyRouter.proxyFor(URI("https://cdn.tidal.example/audio/1.flac")), custom)
     }
@@ -518,8 +504,7 @@ class ProxyRouterTest {
     }
 }
 
-/** A SOCKS5 endpoint small enough to test the client rather than a proxy product. It performs the
- * greeting, optional username/password exchange, CONNECT, and then copies bytes both ways. */
+/** A SOCKS5 endpoint small enough to test the client rather than a proxy product. */
 private class TestSocks5Proxy(
     private val username: String? = null,
     private val password: String? = null,
@@ -577,8 +562,8 @@ private class TestSocks5Proxy(
             }
 
             if (input.readUnsignedByte() != 5) return
-            if (input.readUnsignedByte() != 1) return // CONNECT only
-            input.readUnsignedByte() // reserved
+            if (input.readUnsignedByte() != 1) return
+            input.readUnsignedByte()
 
             val host = when (input.readUnsignedByte()) {
                 1 -> InetAddress.getByAddress(ByteArray(4).also(input::readFully)).hostAddress

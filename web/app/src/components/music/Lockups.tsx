@@ -12,7 +12,6 @@ import { TrackMenu } from './TrackMenu';
 
 const isPlayable = (item: MusicItem) => item.kind === 'song' || item.kind === 'video';
 
-/* Lockups (report §2). */
 const lockup = 'flex min-w-0 flex-col [contain:layout_style]';
 const caption = 'mt-2 flex min-w-0 flex-col gap-px';
 const title = 'flex min-w-0 items-center type-callout [&>:first-child]:truncate';
@@ -86,11 +85,7 @@ function LockupArtwork({ item, width, aspect }: { item: MusicItem; width: number
       ) : (
         <button className={overlayLink} aria-label={`Play ${item.title}`} onClick={() => playTrack(item)} />
       )}
-      {/* Hover scrim and platter (report §2: --lockupHoverBGColor, opacity .1s ease-in). */}
       <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in group-focus-visible/art:opacity-100 group-hover/art:opacity-100">{isPlayable(item) && <PlayPlatter item={item} />}</div>
-      {/* The track menu (report §14) for playable items: top-right, the
-          platter's counterpart in the same glass, revealed with the scrim
-          and held visible while its menu is open. */}
       {isPlayable(item) && (
         <TrackMenu
           track={toTrack(item)}
@@ -170,7 +165,6 @@ export function TrackLockup({ item, onPlay }: { item: MusicItem; onPlay?: () => 
   const play = onPlay ?? (() => playTrack(item));
   const onArtClick = () => (current ? togglePlay() : play());
   return (
-    // 52px art column (40 + 12 gap), content, menu; 55px tall.
     <div className="group/track grid h-[55px] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 py-[7.5px] pr-3.5 pl-0 [contain:layout_style]">
       <button
         className="group/art relative w-10 rounded-artwork-sm"
@@ -202,9 +196,6 @@ export function TrackLockup({ item, onPlay }: { item: MusicItem; onPlay?: () => 
           <Byline item={item} />
         </div>
       </div>
-      {/* The track row's ⋯ (report §14), at the card's end: revealed on hover
-          or focus, and held visible while its menu is open. The space is
-          always reserved so the title doesn't jump when it appears. */}
       {isPlayable(item) && (
         <TrackMenu
           track={toTrack(item)}

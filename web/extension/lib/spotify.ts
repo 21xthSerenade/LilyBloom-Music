@@ -1,18 +1,16 @@
 import type { SpotifyAuthState, SpotifyPage, SpotifyPlaylist, SpotifyTrack } from '@lilybloom/shared/bridge';
 import { installSpotifyFetchRule } from './rules';
 
-/** Spotify (prompt §7.1), with the user's own open.spotify.com session: the `sp_dc` cookie stays in
- * the browser's jar and the tokens minted from it stay here. The page only gets playlists, tracks
- * and canvas URLs. */
+/** Spotify (prompt §7.1), with the user's own open.spotify.com session. */
 
-const WEB_PLAYER = 'https://open.spotify.com';
-const CDN = 'https://open.spotifycdn.com/cdn/build/web-player/';
-const PATHFINDER = 'https://api-partner.spotify.com/pathfinder/v2/query';
-const CLIENT_TOKEN = 'https://clienttoken.spotify.com/v1/clienttoken';
+const WEB_PLAYER = 'https:
+const CDN = 'https:
+const PATHFINDER = 'https:
+const CLIENT_TOKEN = 'https:
 
 type Operation = 'libraryV3' | 'fetchPlaylist' | 'fetchLibraryTracks' | 'canvas' | 'searchTracks' | 'profileAttributes';
 
-/** The last hashes known to work (SpotifyLibrary.kt, SpotifyCanvasQuery.kt, and the bundle on 2026-10-16). */
+/** The last hashes known to work (SpotifyLibrary.kt, SpotifyCanvasQuery.kt. */
 const KNOWN_HASHES: Record<Operation, string> = {
   libraryV3: '390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455',
   fetchPlaylist: '21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf',
@@ -28,7 +26,7 @@ const KNOWN_SECRET = { version: 12, codes: [107, 81, 49, 57, 67, 93, 87, 81, 69,
 
 /** Liked Songs has no playlist uri; SpotifyLibrary.LIKED_ID. */
 export const LIKED_ID = 'liked';
-const LIKED_COVER = 'https://misc.scdn.co/liked-songs/liked-songs-640.png';
+const LIKED_COVER = 'https:
 
 const FOUND_TTL_MS = 12 * 60 * 60_000;
 const MISSED_TTL_MS = 30 * 60_000;
@@ -36,8 +34,6 @@ const MISSED_TTL_MS = 30 * 60_000;
 export class SpotifyAuthError extends Error {
   readonly code = 'unauthenticated';
 }
-
-// ---- The web player's own values ---------------------------------------------
 
 interface WebPlayer {
   clientVersion: string;
@@ -52,10 +48,7 @@ interface WebPlayer {
 const WEB_PLAYER_KEY = 'spotify.webPlayer';
 let webPlayerCache: WebPlayer | null = null;
 
-/**
- * A JavaScript string literal's body, unescaped. The bundle writes its secrets
- * as literals; MV3 forbids `eval`, so this reads the escapes itself.
- */
+/** A JavaScript string literal's body, unescaped. */
 export function unescapeJs(body: string): string {
   return body.replace(/\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g, (_, esc: string) => {
     if (esc[0] === 'u') return String.fromCodePoint(parseInt(esc.replace(/[u{}]/g, ''), 16));

@@ -50,8 +50,7 @@ internal enum class WidgetVariant {
     LARGE,
 }
 
-/** One widget instance's choices, made on the configuration screen the launcher shows at placement
- * (and again on reconfigure, where the host supports it) — see [MediaWidgetConfigActivity]. */
+/** One widget instance's choices, made on the configuration screen the launcher shows at. */
 internal data class MediaWidgetConfig(
     val style: WidgetStyle = WidgetStyle.AUTO,
     val glass: WidgetGlass = WidgetGlass.AUTO,
@@ -61,16 +60,13 @@ internal data class MediaWidgetConfig(
     val showAmbient: Boolean = true,
     /** The 4×1 capsule ships with Shuffle; the other widgets opt in. */
     val showShuffle: Boolean = false,
-    /** Whether this instance has been through the configuration screen. The capsule's ambient
-     * button is opt-in there, so "never configured" and "configured, button kept" must not read
-     * the same. */
+    /** Whether this instance has been through the configuration screen. */
     val configured: Boolean = false,
 ) {
     companion object {
         private const val PREFS_NAME = "lilybloom_widget_config"
 
-        /** [pill] picks the defaults of the 4×1 capsule, which ships with Shuffle and without a
-         * lyric line, against the other widgets, which ship the other way round. */
+        /** [pill] picks the defaults of the 4×1 capsule. */
         fun load(context: Context, widgetId: Int, pill: Boolean = false): MediaWidgetConfig {
             val prefs = prefs(context)
             fun <T : Enum<T>> enum(key: String, values: Array<T>, fallback: T): T =

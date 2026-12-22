@@ -16,9 +16,7 @@ object LrcLib {
 
     private const val BASE = "https://lrclib.net/api"
 
-    /** How far a fuzzy hit's filed length may drift from the track playing. Closest used to win
-     * however far away it was, which is how a cover or a longer edit's stamps ended up on this
-     * recording, running ahead of the singing or trailing it. */
+    /** How far a fuzzy hit's filed length may drift from the track playing. */
     private const val DURATION_TOLERANCE_SECONDS = 10.0
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -47,10 +45,7 @@ object LrcLib {
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
     }
 
-    /**
-     * Fuzzy fallback. Prefers whichever hit is closest in length to what we're
-     * actually playing — same song, different edit, would drift otherwise.
-     */
+    /** Fuzzy fallback. */
     private fun bestSearchHit(title: String, artist: String, seconds: Int): String? {
         val url = "$BASE/search".toHttpUrl().newBuilder()
             .addQueryParameter("track_name", title)
@@ -71,22 +66,13 @@ object LrcLib {
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
     }
 
-    // Through the lyrics client, not the stream-oriented shared one: its
-    // short deadline is what stops a slow answer here holding the whole
-    // lookup up while the sources behind it have already answered.
     private fun get(url: String): String? = lyricsGet(url)
 
-    /** `[mm:ss.xx] words`. Metadata tags carry no timestamp and fall out on their own. */
+    /** `[mm:ss.xx] words`. */
     fun parseLrc(lrc: String): List<LyricLine> {
         val all = lrc.lineSequence().flatMap { rawLine ->
-            // A `[bg:]` line is the answering vocal on a row of its own; the
-            // tag comes out here and the line is folded under its lead below,
-            // once every stamp is known. See [stripBackgroundTag].
             val (line, isBackground) = stripBackgroundTag(rawLine)
                 .let { it.line to it.isBackground }
-            // `[00:12.00][00:45.00]Chorus` is one line sung at each stamp: the
-            // compressed form many LRC files use for a repeated chorus.
-            // Some writers put a space between the stamps; only words end the run.
             val stamps = generateSequence(STAMP.find(line)) { previous ->
                 STAMP.find(line, previous.range.last + 1)?.takeIf {
                     line.substring(previous.range.last + 1, it.range.first).isBlank()
@@ -94,17 +80,12 @@ object LrcLib {
             }.toList()
             if (stamps.isEmpty()) return@flatMap emptySequence()
             val body = line.substring(stamps.last().range.last + 1)
-            // Detect the RTL marker that was written by [toEnhancedLrc].
             val (marked, alignment) = stripAlignmentMarker(body)
-            // An enhanced-LRC duet names its singer after the stamp — `v1:`,
-            // `v2:` — which is not part of the words. Kept read as text, every
-            // line of such a file (embedded ones especially) opened with it.
             val voice = VOICE_TAG.find(marked)
             val text = voice?.let { marked.substring(it.range.last + 1) } ?: marked
             val singer = voice?.groupValues?.get(1)?.lowercase()
             stamps.asSequence().map { match ->
                 val (minutes, seconds, fraction) = match.destructured
-                // Two digits mean centiseconds, three mean milliseconds.
                 val fractionMs = when (fraction.length) {
                     2 -> fraction.toLong() * 10
                     3 -> fraction.toLong()
@@ -112,10 +93,6 @@ object LrcLib {
                 }
                 Triple(singer, isBackground, LyricLine(
                     timeMs = minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs,
-                    // Stripped rather than rebuilt from the runs below: the spacing
-                    // and punctuation between two words belong to the line, and
-                    // re-joining the words with single spaces would quietly rewrite
-                    // a line that never had them.
                     text = EnhancedLrc.decodeEntities(text.replace(WORD_STAMP, "")).trim(),
                     words = parseWordRuns(text),
                     alignment = alignment,
@@ -126,26 +103,20 @@ object LrcLib {
                 val aligned = if (voiced.none { it.first != null }) {
                     voiced.map { it.third to it.second }
                 } else {
-                    // Sides from the singers, the same rule TTML duets are laid out by.
                     val sides = lineAlignments(voiced.map { it.first }, emptyMap())
                     voiced.mapIndexed { i, (voice, isBackground, line) ->
                         (if (voice == null) line else line.copy(alignment = sides[i])) to isBackground
                     }
                 }
-                // Before the gap pass, so an instrumental break is measured
-                // between leads, not between a lead and its own answer.
                 aligned.foldTaggedBackground()
             }
 
         val kept = all.filterIndexed { index, line ->
             if (!line.isGap) return@filterIndexed true
-            // A trailing stamp closes off the last line — that's the outro.
             val next = all.getOrNull(index + 1) ?: return@filterIndexed true
             next.timeMs - line.timeMs >= MIN_GAP_MS
         }
 
-        // Nothing stands for the intro — LRC files start at the first sung
-        // word — so give the run-up its own break when it's long enough.
         val first = kept.firstOrNull() ?: return kept
         return if (!first.isGap && first.timeMs >= MIN_GAP_MS) {
             listOf(LyricLine(0L, "")) + kept
@@ -154,8 +125,7 @@ object LrcLib {
         }
     }
 
-    /** Strip the alignment marker written by [toEnhancedLrc] and return the clean body along with
-     * the recovered alignment. */
+    /** Strip the alignment marker written by [toEnhancedLrc] and return the clean body along. */
     private fun stripAlignmentMarker(body: String): Pair<String, LyricAlignment> {
         if (body.startsWith(ALIGNMENT_MARKER)) {
             return body.substringAfter(ALIGNMENT_MARKER) to LyricAlignment.End
@@ -165,10 +135,7 @@ object LrcLib {
 
     private const val ALIGNMENT_MARKER = "<R>"
 
-    /**
-     * YouTube Music titles are noisy — "(From "Raees")", "| Official Video",
-     * "(Lyrical)" — and LRCLIB matches on the plain song name.
-     */
+    /** YouTube Music titles are noisy — "(From "Raees")", "| Official Video", "(Lyrical)". */
     private fun String.clean(): String = this
         .replace(NOISE, " ")
         .substringBefore(" | ")
@@ -176,9 +143,7 @@ object LrcLib {
         .trim()
         .ifBlank { this }
 
-    /** The `<mm:ss.xx>` runs of an "enhanced" A2 line, as words. Each run ends where the next one
-     * starts, which is why a line written by [toEnhancedLrc] closes with a bare stamp: that last
-     * one names no word, it just states where the previous one stopped. */
+    /** The `<mm:ss.xx>` runs of an "enhanced" A2 line, as words. */
     private fun parseWordRuns(body: String): List<LyricWord> {
         val marks = WORD_STAMP.findAll(body).toList()
         if (marks.isEmpty()) return emptyList()
@@ -186,8 +151,6 @@ object LrcLib {
             val until = marks.getOrNull(index + 1)?.range?.first ?: body.length
             msOf(mark) to body.substring(mark.range.last + 1, until)
         }
-        // The next run's stamp is this one's end — including when that run is the closing
-        // terminator, which is the only thing that gives the last word of a line an end at all.
         return wordsFromRuns(
             runs.mapIndexed { index, (startMs, text) ->
                 TimedRun(startMs, runs.getOrNull(index + 1)?.first ?: startMs, EnhancedLrc.decodeEntities(text))

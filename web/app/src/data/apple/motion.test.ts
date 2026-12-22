@@ -36,7 +36,6 @@ describe('Apple motion artwork matching', () => {
     expect(out[0]).toBe(hits[1]);
     expect(out).not.toContain(hits[2]);
     expect(out).not.toContain(hits[3]);
-    // Another song on the right album clears the bar, as on the phone; the re-check is what turns it away.
     expect(matches({ title: 'Lavender Haze', artist: 'Taylor Swift', album: 'Midnights' }, 'Anti-Hero', 'Taylor Swift', 'Midnights')).toBe(false);
   });
 
@@ -55,7 +54,7 @@ describe('Apple motion artwork matching', () => {
 
   it('finds the album id in a relationship or at the end of the web URL', () => {
     expect(albumIdOf({ relationships: { albums: { data: [{ id: '1649434004' }] } } })).toBe('1649434004');
-    expect(albumIdOf(song('x', 'y', 'z', 'https://music.apple.com/us/album/midnights/1649434004?i=1649434012'))).toBe('1649434004');
+    expect(albumIdOf(song('x', 'y', 'z', 'https:
     expect(albumIdOf({ relationships: { albums: { data: [{ id: 'pl.123' }] } } })).toBeNull();
   });
 
@@ -114,7 +113,6 @@ describe('Motion artwork quality selection', () => {
   });
 
   it('preserves aspect ratio and picks focal positioning by layout and clip dimensions', () => {
-    // 1:1 square clip on wide apple-hero keeps its square centered box unstretched.
     expect(
       resolveMotionPlacement({
         videoWidth: 1080,
@@ -130,7 +128,6 @@ describe('Motion artwork quality selection', () => {
       preserveCenteredBox: true,
     });
 
-    // 16:9 wide clip matching container aspect avoids unnecessary cropping.
     expect(
       resolveMotionPlacement({
         videoWidth: 1920,
@@ -146,7 +143,6 @@ describe('Motion artwork quality selection', () => {
       preserveCenteredBox: false,
     });
 
-    // Wide clip inside an ultrawide hero uses upper focal framing instead of blind center.
     expect(
       resolveMotionPlacement({
         videoWidth: 1920,
@@ -162,7 +158,6 @@ describe('Motion artwork quality selection', () => {
       preserveCenteredBox: false,
     });
 
-    // 3:4 portrait clip inside a 1:1 album cover anchors higher than 50% center.
     expect(
       resolveMotionPlacement({
         videoWidth: 720,

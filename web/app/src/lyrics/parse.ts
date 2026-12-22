@@ -11,13 +11,10 @@ import {
   type TimedRun,
 } from './model';
 
-/** Every wire format the providers use, read into the lyric model: ports of TtmlLyrics.kt,
- * EnhancedLrc.kt, LrcLib.parseLrc, KaraokeLrc and ProviderLyrics.kt. */
+/** Every wire format the providers use, read into the lyric model: ports of TtmlLyrics.kt. */
 
-// ---- EnhancedLrc.decodeEntities -------------------------------------------------------------
-
-/** SimpMusic and friends serve HTML-escaped text; "&#x27;" would otherwise be sung literally. */
-/** fromCodePoint throws past U+10FFFF, which would take the whole lookup down: keep such an entity as written. */
+/** SimpMusic and friends serve HTML-escaped text. */
+/** fromCodePoint throws past U+10FFFF, which would take the whole lookup down. */
 const codePoint = (entity: string, value: number) => (value <= 0x10ffff ? String.fromCodePoint(value) : entity);
 
 export function decodeEntities(text: string): string {

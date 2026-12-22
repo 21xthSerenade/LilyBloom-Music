@@ -1,4 +1,3 @@
-# !/usr/bin/env bash Checks the reduced runtime against the official one on a connected phone.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -13,9 +12,6 @@ DEV=/data/local/tmp/ortparity
 TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 LOCAL="${PARITY_DIR:-$WORK/parity}"
 
-# adb.exe driven from WSL drops its connection to the Windows server now and
-# then, mostly on large transfers to \wsl.localhost paths; a retry rides over
-# it. PARITY_DIR on /mnt/c avoids those paths altogether.
 adbx() {
     local i
     for i in 1 2 3 4; do
@@ -50,14 +46,10 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     for kind in beat vocals; do
         model=$([ $kind = beat ] && echo beat_this_final0_q8.onnx || echo vocals_umxhq_int8.onnx)
         for run in official:all reduced:all reduced:basic; do
-            lib=${run%%:*}; level=${run##*:}
+            lib=${run%%:*}; level=${run
             adbx shell </dev/null "cd $DEV/$abi && ./parity ./$lib.so ../$model $kind $level $kind-$lib-$level.bin" | tr -d '\r'
             adbx pull -q "$DEV/$abi/$kind-$lib-$level.bin" "$(host "$LOCAL/$abi/")" >/dev/null
         done
-        # reduced-all is what the app runs and must match the official runtime;
-        # it is expected to be bit-identical, the same kernels on the same graph.
-        # reduced-basic is the trackers' fallback: an unfused graph whose dynamic
-        # quantisation rounds differently, so its distance is reported, not judged.
         for other in reduced-all reduced-basic; do
             strict=$([ $other = reduced-all ] && echo 1 || echo 0)
             python3 - "$LOCAL/$abi/$kind-official-all.bin" "$LOCAL/$abi/$kind-$other.bin" "$abi $kind official-all vs $other" "$strict" <<'EOF' || fail=1

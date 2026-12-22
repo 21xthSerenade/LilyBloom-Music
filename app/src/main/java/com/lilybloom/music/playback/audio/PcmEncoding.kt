@@ -1,8 +1,6 @@
 package com.lilybloom.music.playback.audio
 
-/** Supported raw PCM sample encodings for audio stream input decoding and output formatting. All
- * multi-byte formats are assumed to be Little-Endian byte order, adhering to standard Android
- * AudioTrack, Linux ALSA, and AndroidX Media3 conventions. */
+/** Supported raw PCM sample encodings for audio stream input decoding and output. */
 enum class PcmEncoding(
     val bytesPerSample: Int,
     val bitDepth: Int,
@@ -19,17 +17,13 @@ enum class PcmEncoding(
     /** IEEE 754 32-bit floating point PCM, 4 bytes per sample (nominal range: -1.0f..1.0f). */
     PCM_FLOAT(bytesPerSample = 4, bitDepth = 32);
 
-    /**
-     * Number of bytes required to store one audio frame across [channelCount] channels.
-     */
+    /** Number of bytes required to store one audio frame across [channelCount] channels. */
     fun bytesPerFrame(channelCount: Int): Int {
         require(channelCount > 0) { "channelCount must be positive: $channelCount" }
         return bytesPerSample * channelCount
     }
 
-    /**
-     * Number of bytes required to store [frames] audio frames across [channelCount] channels.
-     */
+    /** Number of bytes required to store [frames] audio frames across [channelCount] channels. */
     fun totalBytes(frames: Int, channelCount: Int): Int {
         require(frames >= 0) { "frames must be non-negative: $frames" }
         return frames * bytesPerFrame(channelCount)

@@ -1,8 +1,6 @@
 package com.lilybloom.music.data
 
-/** The pictures behind the artists in the "Open artist" picker.
- * [com.lilybloom.music.data.model.Song.artists] carries names and channels but no pictures, so the
- * picker asks each artist's own page for its header image the first time that artist is offered. */
+/** The pictures behind the artists in the "Open artist" picker. */
 object ArtistPortraits {
     private const val CACHE_SIZE = 64
 
@@ -14,9 +12,7 @@ object ArtistPortraits {
     /** The portrait already known for [browseId], or null for a miss. */
     fun cached(browseId: String): String? = synchronized(cache) { cache[browseId] }
 
-    /** The artist page's own header image for [browseId], looked up once. Returns null when the
-     * page has no image, the lookup fails, or it is already known to have none. Never throws: the
-     * picker draws a placeholder while this is missing. */
+    /** The artist page's own header image for [browseId], looked up once. */
     suspend fun load(browseId: String): String? {
         synchronized(cache) {
             if (cache.containsKey(browseId)) return cache[browseId]

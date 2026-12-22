@@ -25,7 +25,7 @@ export function normalizeListId(id: string | null | undefined): string {
   return id.startsWith('VL') ? id.slice(2) : id;
 }
 
-/** Whether [activeSource] matches a playlist, Spotify playlist, album, or library collection. */
+/** Whether [activeSource] matches a playlist, Spotify playlist, album. */
 export function isQueueSourceCurrent(
   activeSource: QueueSource | null | undefined,
   kind: 'playlist' | 'spotify-playlist' | 'album' | 'library',
@@ -48,7 +48,7 @@ export function isQueueSourceCurrent(
   return activeSource.type === 'library' && activeSource.id === id;
 }
 
-/** Whether a catalogue item matches the active playing track or its parent playlist/album source. */
+/** Whether a catalogue item matches the active playing track or its parent playlist/album. */
 export function isMusicItemCurrent(
   nowPlayingVideoId: string | null | undefined,
   activeSource: QueueSource | null | undefined,
@@ -65,10 +65,7 @@ export function isMusicItemCurrent(
   return false;
 }
 
-/**
- * Whether a song row in an album/playlist/shelf matches `nowPlaying`, including when
- * Prefer Music Only, Convert to Audio/Video, or YouTube Music duplicate IDs swap the videoId.
- */
+/** Whether a song row in an album/playlist/shelf matches `nowPlaying`. */
 export function isTrackRowCurrent(
   nowPlaying: Pick<NowPlaying, 'videoId' | 'aliasVideoIds' | 'title' | 'artist' | 'durationSec'> | null | undefined,
   activeSource: QueueSource | null | undefined,

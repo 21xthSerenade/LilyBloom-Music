@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.google.android.gms.wearable.DataMap
 import com.lilybloom.music.wear.WearProtocol as P
 
-/** What the phone says is playing. Built from a [P.PATH_NOW_PLAYING] DataMap. */
+/** What the phone says is playing. */
 @Immutable
 data class NowPlaying(
     val mediaId: String,
@@ -28,7 +28,7 @@ data class NowPlaying(
     val repeatMode: Int,
     val colors: List<Color>,
     val artId: String?,
-    /** The phone's LilyBloom Music haptic switch. The watch still checks its own system switch too. */
+    /** The phone's LilyBloom Music haptic switch. */
     val hapticFeedback: Boolean = true,
 ) {
     /** Where the playhead is now, run on from the phone's last reading while it is moving. */

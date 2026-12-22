@@ -110,9 +110,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.border
 
-/** The left and right inset every page's content sits at — the artist page's edge, which every
- * other page now shares, so a track row, a card or a heading starts at the same place whichever
- * page it is on. */
+/** The left and right inset every page's content sits at. */
 val PAGE_GUTTER = 16.dp
 
 /** Shared row/card shapes, built once rather than per recomposition. */
@@ -121,9 +119,7 @@ private val PlayingBarsShape = RoundedCornerShape(6.dp)
 private val SignInBannerShape = RoundedCornerShape(22.dp)
 private val PillFieldShape = RoundedCornerShape(11.dp)
 
-/** The inset the floating chrome sits at: the mini player, the tab bar and the top bar's controls.
- * The same as [PAGE_GUTTER], so the bars' edges line up with the content scrolling beneath them
- * rather than sitting just outside it. */
+/** The inset the floating chrome sits at: the mini player. */
 val BAR_GUTTER = PAGE_GUTTER
 
 /** Where a divider under a track row starts: clear of the 52dp of artwork. */
@@ -135,21 +131,17 @@ val TRACK_NUMBER_WIDTH = 24.dp
 /** Where a divider under a numbered row starts: at its title, past the number. */
 val NUMBERED_ROW_DIVIDER_INSET = PAGE_GUTTER + TRACK_NUMBER_WIDTH + PAGE_GUTTER
 
-/** How wide the floating bars at the foot of the page — the tab bar and the mini player above it —
- * are ever allowed to get. */
+/** How wide the floating bars at the foot of the page. */
 val FLOATING_BAR_MAX_WIDTH = 440.dp
 
-/** Width of a card in the compact carousels — home shelves, library shelves and the artist page's
- * releases alike. */
+/** Width of a card in the compact carousels — home shelves. */
 val SHELF_CARD_WIDTH = 150.dp
 
-/** A track's thumbnail box at [height]: square for a song, 16:9 at the same height for a music
- * video — its picture's own shape, as YouTube Music lists one, rather than a still cropped into a
- * square — unless the listener asked for square. */
+/** A track's thumbnail box at [height]: square for a song. */
 fun Modifier.trackArtSize(height: Dp, isVideo: Boolean): Modifier =
     if (isVideo && !VideoThumbnails.square) size(width = height * (16f / 9f), height = height) else size(height)
 
-/** The "Square video thumbnails" setting, as every surface that sizes a music video reads it. */
+/** The "Square video thumbnails" setting, as every surface that sizes a music video reads. */
 object VideoThumbnails {
     var square by mutableStateOf(false)
 }
@@ -157,14 +149,10 @@ object VideoThumbnails {
 /** Share of the row a page of tracks takes, so the next page peeks in past it. */
 private const val TRACK_COLUMN_FRACTION = 0.88f
 
-/** How wide a sideways-paging column of track rows is ever allowed to get. A fraction alone is a
- * phone measurement wearing a percent sign, and a track row is artwork, a title and a subtitle,
- * none of which have any use for more room. */
+/** How wide a sideways-paging column of track rows is ever allowed to get. */
 private val TRACK_COLUMN_MAX_WIDTH = 400.dp
 
-/** How wide a column of track rows should be in a row [available] wide — shared by Home's Recents,
- * an artist's Top songs, and the skeletons that stand in for them, which have to agree to the
- * pixel or the page jumps when the data lands. */
+/** How wide a column of track rows should be in a row [available] wide. */
 fun trackColumnWidth(available: Dp): Dp =
     minOf(available * TRACK_COLUMN_FRACTION, TRACK_COLUMN_MAX_WIDTH)
 
@@ -182,8 +170,7 @@ private const val LIBRARY_GRID_MIN_COLUMNS = 2
 /** Library shelves never grow past this many across, however wide the screen. */
 private const val LIBRARY_GRID_MAX_COLUMNS = 5
 
-/** How a Library shelf's full "Show all" page lays out as a grid, in [available] dp of row — see
- * `LibraryGridPage`. */
+/** How a Library shelf's full "Show all" page lays out as a grid. */
 fun libraryGrid(available: Dp): LibraryGridSpec {
     val raw = ((available + LIBRARY_GRID_SPACING) / (LIBRARY_GRID_MIN_CARD_WIDTH + LIBRARY_GRID_SPACING))
         .toInt()
@@ -192,9 +179,7 @@ fun libraryGrid(available: Dp): LibraryGridSpec {
     return LibraryGridSpec(columns, cardWidth)
 }
 
-/** One track row, used by search, library and detail pages. Swiping it either way queues the track
- * or plays it next, per [AppSettings.swipeToPlayNext] — the row springs back rather than
- * dismissing, since nothing is being removed. */
+/** One track row, used by search, library and detail pages. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
@@ -202,23 +187,16 @@ fun SongRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
-    /** What the trailing ⋮ does, when it should differ from [onLongPress]. Defaults to the
-     * long-press, since on most pages the two are the same menu. */
+    /** What the trailing ⋮ does, when it should differ from [onLongPress]. */
     onMore: (() -> Unit)? = null,
     onSwipeToQueue: (() -> Unit)? = null,
-    /** What the row paints over the swipe reveal as it slides back. It has to be the colour of the
-     * page the row is *on*, not the theme's background — an album page tinted from its sleeve
-     * would otherwise drag a black band across itself on every swipe. */
+    /** What the row paints over the swipe reveal as it slides back. */
     rowBackground: Color = Color.Transparent,
-    /**
-     * Drawn in place of the artwork, for lists where every row would otherwise
-     * repeat the same cover — an album's own track listing.
-     */
+    /** Drawn in place of the artwork, for lists where every row would otherwise repeat the. */
     trackNumber: Int? = null,
-    /** The artist line, and the track number when there is one. A page tinted from its artwork
-     * wants this brighter than the flat feeds do: the usual dim grey is pitched against black. */
+    /** The artist line, and the track number when there is one. */
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    /** What the badge on an already-downloaded row is tinted, or null to leave those rows unmarked. */
+    /** What the badge on an already-downloaded row is tinted. */
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
     /** Whether this row is the current item in the player's queue. */
     isCurrent: Boolean = false,
@@ -230,14 +208,9 @@ fun SongRow(
     searchPlayingStyle: Boolean = false,
     /** True while a Downloads row belongs to the current multi-selection. */
     selected: Boolean = false,
-    /** Leads the artist line with the tier the row's source offered — Lossless, Hi-Res Lossless,
-     * Dolby Atmos, High quality — for lists where rows from different catalogues sit side by side:
-     * the Addons search. */
+    /** Leads the artist line with the tier the row's source offered. */
     showSourceQuality: Boolean = false,
-    /**
-     * A control of the page's own, drawn just ahead of the ⋮ — the Cached
-     * songs folder's per-track download button. Null on every other list.
-     */
+    /** A control of the page's own, drawn just ahead of the ⋮. */
     trailing: (@Composable () -> Unit)? = null,
 ) {
     SwipeToQueueBox(
@@ -264,9 +237,7 @@ fun SongRow(
     }
 }
 
-/** Wraps content with a swipe gesture revealing [QueueSwipeBackground] that triggers
- * [onSwipeToQueue] when swiped past 45% of width and snaps back. If [onSwipeToQueue] is null,
- * renders [content] directly. */
+/** Wraps content with a swipe gesture revealing [QueueSwipeBackground] that triggers. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeToQueueBox(
@@ -289,22 +260,17 @@ fun SwipeToQueueBox(
         confirmValueChange = { value ->
             if (value != SwipeToDismissBoxValue.Settled && currentOnSwipeToQueue != null) {
                 val offset = try { swipeStateHolder.value?.requireOffset() ?: 0f } catch (e: Exception) { 0f }
-                // Only queue if the physical drag reached half the box width, ignoring short accidental flings.
                 if (abs(offset) >= boxWidth * 0.45f) {
                     haptics.play(Haptic.Select)
                     currentOnSwipeToQueue?.invoke()
                 }
             }
-            false // never actually dismiss; snap back
+            false
         },
         positionalThreshold = { distance -> distance * 0.5f },
     )
     swipeStateHolder.value = swipeState
 
-    // The row reveals "Queue" from the first pixel of the drag, but it only
-    // *commits* past 45% of the width — so without this the label is a promise
-    // the finger can't check. One light tick at the crossing is the whole point:
-    // let go now and it queues.
     LaunchedEffect(swipeState, boxWidth) {
         if (boxWidth <= 0f) return@LaunchedEffect
         val armAt = boxWidth * 0.45f
@@ -317,9 +283,6 @@ fun SwipeToQueueBox(
                         armed = true
                         haptics.play(Haptic.Tick)
                     }
-                    // Silent, and with hysteresis: dragging back under the line
-                    // re-arms, but so does the spring-back after a successful
-                    // queue, and that must not buzz the same gesture twice.
                     armed && travelled < armAt * 0.8f -> armed = false
                 }
             }
@@ -408,8 +371,6 @@ private fun SongRowContent(
         targetValue = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
         label = "song row background",
     )
-    // A Spotify track still being matched to a YouTube Music song, or one that
-    // has no match: shown, but not something a tap or a menu can act on.
     val matching = song.isMatchPending
     val unavailable = song.isMatchMissing
     Row(
@@ -427,9 +388,6 @@ private fun SongRowContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {
-            // Centred between the screen edge and the title (see
-            // [TRACK_NUMBER_WIDTH]). Same height as the artwork, so rows stay
-            // level.
             Box(
                 Modifier.width(TRACK_NUMBER_WIDTH).height(52.dp),
                 contentAlignment = Alignment.Center,
@@ -469,9 +427,6 @@ private fun SongRowContent(
                 }
             }
         }
-        // A number is followed by the page gutter again, so the gap from the
-        // screen edge to the number and from the number to the title match,
-        // whatever its digit count.
         Spacer(Modifier.width(if (trackNumber == null) 14.dp else PAGE_GUTTER))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
@@ -480,9 +435,6 @@ private fun SongRowContent(
                 color = titleColor,
             )
             Spacer(Modifier.height(2.dp))
-            // Held against the fields they read: built plain, the list,
-            // the join and the badge lookup ran on every recomposition
-            // of every row.
             val subtitle = remember(song.artist, song.downloadFormat) {
                 listOfNotNull(
                     song.artist.takeIf { it.isNotBlank() },
@@ -553,16 +505,13 @@ private fun SongRowContent(
             Spacer(Modifier.width(4.dp))
             trailing()
         }
-        // Same sheet the long-press opens, for anyone who doesn't think to hold.
         if (onMore != null && !matching && !unavailable) {
             RowMoreButton(onClick = onMore, tint = subtitleColor)
         }
     }
 }
 
-/** The ⋮ at the end of a row. Its circle is a touch target nobody sees, so it hangs
- * [ROW_MORE_OUTSET] into the page gutter: the dots end at the row's content edge, mirroring the
- * artwork on the left, rather than a whole button's width short of it. */
+/** The ⋮ at the end of a row. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RowMoreButton(
@@ -578,9 +527,6 @@ fun RowMoreButton(
             .size(36.dp)
             .menuAnchor()
             .clip(CircleShape)
-            // A hold opens the same menu under the finger, so it can
-            // slide onto a row and release to pick it; a tap opens it
-            // the plain way. See MenuAnchor's drag session.
             .combinedClickable(onClick = onClick, onLongClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -596,9 +542,7 @@ fun RowMoreButton(
 /** How far a row's [RowMoreButton] reaches past the content edge into the gutter. */
 val ROW_MORE_OUTSET = 14.dp
 
-/** Lays a trailing control out [outset] narrower than it draws, so it overhangs its row's end edge
- * by that much: for buttons whose glyph is far smaller than their touch target, which would
- * otherwise sit visibly inset from the edge. */
+/** Lays a trailing control out [outset] narrower than it draws. */
 fun Modifier.hangIntoGutter(outset: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     val width = (placeable.width - outset.roundToPx()).coerceAtLeast(0)
@@ -606,20 +550,16 @@ fun Modifier.hangIntoGutter(outset: Dp): Modifier = layout { measurable, constra
 }
 
 
-/** The gap a decorative loop leaves after each of its frames before asking for the next: 25ms lands
- * the next frame on the vsync a thirtieth of a second on, at 60, 90 and 120Hz alike. */
+/** The gap a decorative loop leaves after each of its frames before asking for the next. */
 const val MOTION_FRAME_GAP_MS = 25L
 
-/** Whether the playing bars may move. Off while the row they sit in isn't really being looked at —
- * Now Playing pulled up over the page, the app in the background, or the page on its way out —
- * when they would go on redrawing a page nobody can see. */
+/** Whether the playing bars may move. */
 val LocalPlayingBarsMotion = compositionLocalOf { true }
 
 /** Each bar's lowest point; all three peak at full height. */
 private val PLAYING_BAR_MINIMUMS = floatArrayOf(0.38f, 0.78f, 0.52f)
 
-/** Bar [index]'s height at [ms]: up from [minimum] to full and back down over its own period, then
- * the same again in reverse, so the three drift in and out of step rather than marching. */
+/** Bar [index]'s height at [ms]: up from [minimum] to full and back down over its own. */
 private fun playingBarHeight(index: Int, minimum: Float, ms: Long): Float {
     val duration = 520 + index * 130
     val peak = 260 + index * 50
@@ -634,9 +574,6 @@ private fun playingBarHeight(index: Int, minimum: Float, ms: Long): Float {
 
 @Composable
 fun SearchPlayingBars(modifier: Modifier = Modifier) {
-    // Time in motion rather than an animation per bar: read only in the draw
-    // below, so a frame of it redraws this canvas and never recomposes or
-    // re-lays out the row it sits in.
     val elapsedNanos = remember { mutableLongStateOf(0L) }
     val running = LocalPlayingBarsMotion.current
     LaunchedEffect(running) {
@@ -650,7 +587,6 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
             delay(MOTION_FRAME_GAP_MS)
         }
     }
-    // The plate is a fixed square so only the bars move, never the box around them.
     Box(
         modifier = modifier
             .size(24.dp)
@@ -676,9 +612,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
     }
 }
 
-/** The mark on a row whose track is already on disk. Sized under the row's "more" glyph on purpose:
- * this is a statement about the track, not something to press, and a status mark that matches an
- * affordance in weight invites a tap that does nothing. */
+/** The mark on a row whose track is already on disk. */
 @Composable
 fun DownloadedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier) {
     if (videoId !in AppUi.host.downloadedIds()) return
@@ -718,16 +652,12 @@ fun PullToRefresh(
     }
 }
 
-/** The prompt atop Home while signed out: a card in the welcome pages' living mesh, so the one
- * thing Home asks of a signed-out listener looks like an invitation from the app rather than a
- * settings row that wandered in. */
+/** The prompt atop Home while signed out: a card in the welcome pages' living mesh. */
 @Composable
 fun SignInBanner(
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Whether the mesh may move. Off, it finishes the fade it is in and rests: a blurred layer
-     * re-drawn every frame is not something to leave running under a scroll, or under the player
-     * where nobody sees it. */
+    /** Whether the mesh may move. */
     motion: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -744,8 +674,6 @@ fun SignInBanner(
             .clip(SignInBannerShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onSignIn),
     ) {
-        // A card is a few hundred dp the reader is looking straight at, which
-        // is the case the mesh lets keep moving — see its `continuous` note.
         MeshGradientBackground(
             palette = cyclingMeshPalette(WelcomeMeshPalettes, running = motion),
             modifier = Modifier.matchParentSize(),
@@ -814,8 +742,7 @@ fun MessageState(
     }
 }
 
-/** The narrow, pill-shaped text field this app uses instead of Material's `OutlinedTextField` — the
- * same box the alerts and the search bar are built from. */
+/** The narrow, pill-shaped text field this app uses instead of Material's. */
 @Composable
 fun PillTextField(
     value: String,
@@ -824,8 +751,7 @@ fun PillTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isPassword: Boolean = false,
-    /** What the box is filled with. The default is the fill the alerts want, since their frosted
-     * card is `surface` and this sits on top of it. */
+    /** What the box is filled with. */
     container: Color = MaterialTheme.colorScheme.surfaceVariant,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,

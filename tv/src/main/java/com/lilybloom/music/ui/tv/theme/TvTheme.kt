@@ -26,10 +26,6 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.TvSettings
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Immutable palette data class — one instance per theme variant
-// ─────────────────────────────────────────────────────────────────────────────
-
 @Immutable
 data class TvColorPalette(
     // Accents
@@ -68,16 +64,10 @@ data class TvColorPalette(
     // Whether this is a dark palette
     val isDark: Boolean,
 
-    // tvOS canvas: the two ends of the screen-filling background gradient
     val canvasTop: Color = Color(0xFF26272C),
     val canvasBottom: Color = Color(0xFF101012),
-    // Whether the canvas picks up a tint from the playing song's artwork
     val tintsCanvas: Boolean = true,
 )
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 1. Dark Palette (Dynamic Artwork luxury dark canvas)
-// ─────────────────────────────────────────────────────────────────────────────
 
 val TvDarkPalette = TvColorPalette(
     accentRed = Color(0xFFFFFFFF),
@@ -115,10 +105,6 @@ val TvDarkPalette = TvColorPalette(
 
     isDark = true,
 )
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. Pure Black OLED Palette (True #000000 Canvas for 100% OLED Pixel Shutdown)
-// ─────────────────────────────────────────────────────────────────────────────
 
 val TvOledPalette = TvColorPalette(
     accentRed = Color(0xFFFFFFFF),
@@ -160,10 +146,6 @@ val TvOledPalette = TvColorPalette(
     tintsCanvas = false,
 )
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. Midnight Palette (Deep Navy / Sapphire Dark Canvas)
-// ─────────────────────────────────────────────────────────────────────────────
-
 val TvMidnightPalette = TvColorPalette(
     accentRed = Color(0xFF0A84FF),
     accentRedGlow = Color(0x660A84FF),
@@ -204,10 +186,6 @@ val TvMidnightPalette = TvColorPalette(
 )
 
 
-
-// ─────────────────────────────────────────────────────────────────────────────
-// CompositionLocal & Static Accessors
-// ─────────────────────────────────────────────────────────────────────────────
 
 val LocalTvColors = compositionLocalOf { TvDarkPalette }
 
@@ -325,10 +303,6 @@ object TvThemeColors {
         get() = LocalTvColors.current
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Font family
-// ─────────────────────────────────────────────────────────────────────────────
-
 val TvSFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_medium, FontWeight.W500),
@@ -347,10 +321,6 @@ val TvMinecraft = FontFamily(
     Font(R.font.minecraft, FontWeight.W400),
     Font(R.font.minecraft_bold, FontWeight.W700),
 )
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 10-foot TV typography scale
-// ─────────────────────────────────────────────────────────────────────────────
 
 fun createTvTypography(palette: TvColorPalette): Typography = Typography(
     displayLarge = TextStyle(
@@ -477,10 +447,7 @@ object TvDimensions {
     val NavigationRailExpandedWidth = 176.dp
 }
 
-/**
- * tvOS "materials" on a dark canvas. Everything is white at an alpha so the same
- * values read correctly on every theme, and nothing here needs a theme lookup.
- */
+/** tvOS "materials" on a dark canvas. */
 object TvGlass {
     /** Resting fill for buttons, rows, the tab bar's capsule. */
     val Fill = Color.White.copy(alpha = 0.10f)
@@ -520,15 +487,7 @@ object TvType {
     val Tab = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 13.sp, lineHeight = 17.sp)
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Font Customization & CompositionLocal — Unified Apple SF Pro Display typography
-// ─────────────────────────────────────────────────────────────────────────────
-
 val LocalTvFontFamily = compositionLocalOf { TvSFProDisplay }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Theme wrapper — reacts directly to TvSettings.tvTheme
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 fun LilyBloomTvTheme(
@@ -540,7 +499,7 @@ fun LilyBloomTvTheme(
     val palette = when (tvThemeId.lowercase()) {
         "pure_black", "oled", "pure_black_oled" -> TvOledPalette
         "midnight" -> TvMidnightPalette
-        else -> TvDarkPalette // Dynamic Artwork (default) — light/white mode removed
+        else -> TvDarkPalette
     }
 
     val colorScheme = darkColorScheme(
@@ -563,7 +522,6 @@ fun LilyBloomTvTheme(
         createTvTypography(palette)
     }
 
-    // Apply user DPI scale by overriding LocalDensity for the entire TV UI tree
     val baseDensity = LocalDensity.current
     val scaledDensity = remember(baseDensity, tvUiScale) {
         Density(density = baseDensity.density * tvUiScale, fontScale = baseDensity.fontScale * tvUiScale)

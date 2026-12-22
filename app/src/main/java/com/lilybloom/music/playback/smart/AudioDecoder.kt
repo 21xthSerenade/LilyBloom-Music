@@ -44,9 +44,7 @@ object AudioDecoder {
     /** Decoded planar stereo PCM at the container's own sample rate. */
     data class StereoPcm(val left: FloatArray, val right: FloatArray, val sampleRate: Double)
 
-    /** Reads the audio duration a fully-cached container advertises, without decoding it. Queue
-     * metadata isn't always trustworthy, so this is the fallback [TrackAnalyzer] reaches for when
-     * a track's own duration is missing or non-finite. */
+    /** Reads the audio duration a fully-cached container advertises, without decoding it. */
     fun containerDurationSeconds(source: MediaDataSource): Double? {
         val extractor = MediaExtractor()
         return try {
@@ -70,8 +68,7 @@ object AudioDecoder {
         }
     }
 
-    /** Decodes [startSeconds] to [endSeconds] of [source], downmixed to mono at the container's
-     * native rate. */
+    /** Decodes [startSeconds] to [endSeconds] of [source]. */
     fun decodeRegion(
         source: MediaDataSource,
         startSeconds: Double,
@@ -85,8 +82,7 @@ object AudioDecoder {
         return Pcm(flatten(chunks), decoded.first) to decoded.second
     }
 
-    /** As [decodeRegion], but keeping the two channels apart. Only the vocal front end needs this:
-     * open-unmix was trained on stereo. */
+    /** As [decodeRegion], but keeping the two channels apart. */
     fun decodeRegionStereo(
         source: MediaDataSource,
         startSeconds: Double,
@@ -101,9 +97,7 @@ object AudioDecoder {
         return StereoPcm(flatten(left), flatten(right), decoded.first) to decoded.second
     }
 
-    /** As [decodeRegion], but handing each decoded mono chunk to [onChunk] instead of keeping it,
-     * so a caller that only reduces the audio never holds the region. Returns the output rate
-     * paired with the region's real start. */
+    /** As [decodeRegion], but handing each decoded mono chunk to [onChunk] instead of keeping. */
     fun streamRegion(
         source: MediaDataSource,
         startSeconds: Double,
@@ -126,8 +120,7 @@ object AudioDecoder {
         return samples
     }
 
-    /** Runs the decode loop, handing each output buffer to [onBuffer], and returns the output
-     * sample rate paired with the region's real start. */
+    /** Runs the decode loop, handing each output buffer to [onBuffer]. */
     private fun decodeRaw(
         source: MediaDataSource,
         startSeconds: Double,
@@ -166,11 +159,7 @@ object AudioDecoder {
             var outputDone = false
 
             while (!outputDone) {
-                // Polled at the top of the loop rather than only around the model passes that
-                // follow: everything decoded so far goes with it.
                 if (abort()) return null
-                // Every free input slot is filled, and every ready output drained, before anything
-                // waits.
                 var progressed = false
                 while (!inputDone) {
                     val inputIndex = codec.dequeueInputBuffer(0L)
@@ -252,8 +241,7 @@ object AudioDecoder {
         return mono
     }
 
-    /** Splits one 16-bit PCM output buffer into planar left/right float in [-1, 1], appending each
-     * to its own accumulator. */
+    /** Splits one 16-bit PCM output buffer into planar left/right float in [-1, 1]. */
     private fun toStereo(
         buffer: ByteBuffer,
         info: MediaCodec.BufferInfo,

@@ -7,19 +7,15 @@ import com.lilybloom.music.playback.karaoke.StemSeparator
 
 /** One track's stems; see [com.lilybloom.music.playback.karaoke.KaraokeMasks]. */
 fun interface KaraokeMaskSource {
-    /** Fills [into] with each stem's share of every bin ([StemSeparator.STEMS] runs of
-     * [StemSeparator.BINS]) for [channel] of the frame centred on [trackSample] of a [sampleRate]
-     * stream, or returns false while that part isn't ready. */
+    /** Fills [into] with each stem's share of every bin ([StemSeparator.STEMS] runs of. */
     fun sharesAt(trackSample: Long, sampleRate: Int, channel: Int, into: FloatArray): Boolean
 }
 
-/** Karaoke's stage of the [com.lilybloom.music.playback.audio.DspChain]: drums, bass, other and
- * vocals each set to their own level ([StemCut]), first in the chain so the cut works on the track
- * as decoded. */
+/** Karaoke's stage of the [com.lilybloom.music.playback.audio.DspChain]: drums, bass. */
 class KaraokeProcessor {
     @Volatile var enabled = false
 
-    /** The sliders, in [StemSeparator]'s stem order: 1 as recorded, 0 as much out as the stems find. */
+    /** The sliders, in [StemSeparator]'s stem order: 1 as recorded. */
     @Volatile var levels: FloatArray = FloatArray(StemSeparator.STEMS) { 1f }
 
     /** Track time of the next block, in µs, or [C.TIME_UNSET] when the sink can't say. */
@@ -36,7 +32,7 @@ class KaraokeProcessor {
     private var trackOffset = 0L
     private var scratch = FloatArray(0)
 
-    /** Whether the last block went through the cut (false on a mono stream, or one the chain never sees). */
+    /** Whether the last block went through the cut (false on a mono stream. */
     @Volatile var running = false
         private set
 
@@ -44,7 +40,7 @@ class KaraokeProcessor {
     val latencyUs: Long
         get() = if (cut != null && sampleRate > 0) StemCut.LATENCY * 1_000_000L / sampleRate else 0L
 
-    /** The playing track's masks and the next one's. Called on every track change. */
+    /** The playing track's masks and the next one's. */
     fun setSources(current: KaraokeMaskSource?, upcoming: KaraokeMaskSource?) {
         this.current = current
         this.upcoming = upcoming
@@ -70,7 +66,6 @@ class KaraokeProcessor {
             fed = 0
         }
         levels.copyInto(active.levels)
-        // Rounded: block times are whole µs, and truncating would jitter the mapping by a sample.
         if (blockTrackUs != C.TIME_UNSET) trackOffset = (blockTrackUs * sampleRate + 500_000L) / 1_000_000L - fed
         if (scratch.size < frames * 2) scratch = FloatArray(frames * 2)
         block.samples.copyInto(scratch, 0, 0, frames * 2)
@@ -88,7 +83,7 @@ class KaraokeProcessor {
         pastBoundary = true
     }
 
-    /** A seek or a skip: the audio starts again, and the service's current track is the one playing. */
+    /** A seek or a skip: the audio starts again, and the service's current track is the one. */
     fun flush() {
         cut?.reset()
         fed = 0

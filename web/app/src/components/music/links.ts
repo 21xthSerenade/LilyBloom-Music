@@ -26,7 +26,7 @@ export function albumHref(id: string | null): string | null {
   return id ? `/album/${encodeURIComponent(id)}` : null;
 }
 
-/** See All and mood/genre pages. Playlists open as playlists. */
+/** See All and mood/genre pages. */
 export function browseHref(link: BrowseLink): string {
   if (link.browseId.startsWith('VL')) return `/playlist/${encodeURIComponent(link.browseId)}`;
   if (link.browseId.startsWith('MPREb_')) return `/album/${encodeURIComponent(link.browseId)}`;

@@ -7,8 +7,6 @@ export function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// ---- The Automix pulse (the phone's MixPulse, ThinSlider.kt) -------------------------------
-
 /** How long the fill takes to glide out to full width, and back, around a blend. */
 const COVER_SEC = 0.7;
 /** How long the beat pulse takes to swell in as a blend starts and settle as it ends. */
@@ -36,8 +34,7 @@ interface Pulse {
   last: number;
 }
 
-/** One frame of the pulse: the fill claims the whole bar while a blend runs (through the outgoing
- * song and the incoming one) and its brightness breathes on the blend's beat. */
+/** One frame of the pulse: the fill claims the whole bar while a blend runs (through the. */
 function stepPulse(p: Pulse, now: number, beat: { phase: number | null } | null, paused: boolean) {
   const dt = Math.min(0.1, Math.max(0, (now - p.last) / 1000));
   p.last = now;
@@ -58,9 +55,7 @@ function stepPulse(p: Pulse, now: number, beat: { phase: number | null } | null,
   return { cover, alpha: 1 + (pulsed - 1) * depth, active: p.cover > 0 || p.depth > 0 };
 }
 
-/** A seek line drawn from the media clock each frame while playing, scaling the fill bar directly
- * and updating the time spans once per second: no React state per frame. Shared by the LCD and the
- * full-screen player. */
+/** A seek line drawn from the media clock each frame while playing. */
 export function useScrubber(pausedByHost = false) {
   const bar = useRef<HTMLDivElement>(null);
   const elapsed = useRef<HTMLSpanElement>(null);
@@ -86,7 +81,6 @@ export function useScrubber(pausedByHost = false) {
     const draw = () => {
       const duration =
         audio && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (nowPlaying?.durationSec ?? 0);
-      // during a loop mix the element is paused under the decks: the mix's own playhead
       const head = getPlayhead();
       const paused = head?.paused ?? audio?.paused ?? true;
       const time = dragging !== null && duration > 0 ? dragging * duration : (head?.sec ?? audio?.currentTime ?? 0);

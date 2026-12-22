@@ -22,7 +22,7 @@ class KaraokeProcessorTest {
         for (i in 0 until frames * 2) samples[i] = sin((from * 2 + i) * 0.01).toFloat()
     }
 
-    /** Feeds [blocks] blocks of [frames], track time following on from [startUs]; returns all output. */
+    /** Feeds [blocks] blocks of [frames], track time following on from [startUs]. */
     private fun KaraokeProcessor.feed(blocks: Int, frames: Int = 1_000, startUs: Long = 0): FloatArray {
         val out = FloatArray(blocks * frames * 2)
         for (b in 0 until blocks) {
@@ -64,7 +64,6 @@ class KaraokeProcessorTest {
         }
         karaoke.feed(10, startUs = 2_000_000)
         assertTrue(asked.isNotEmpty())
-        // The first frame is centred half a window before the first full hop's end.
         assertEquals(2L * rate + StemCut.HOP - StemCut.FFT / 2, asked.first())
     }
 

@@ -1,12 +1,10 @@
 package com.lilybloom.music.data.lyrics
 
-/** Pulls the answering vocal out of a line and hangs it underneath, as [LyricLine.background]. */
+/** Pulls the answering vocal out of a line and hangs it underneath. */
 fun List<LyricLine>.withBackgroundVocals(): List<LyricLine> =
     map { it.splitTrailingBracket() }
 
 private fun LyricLine.splitTrailingBracket(): LyricLine {
-    // A source that marked its own backing vocal has already said everything
-    // guessing from punctuation could, and better.
     if (background != null || isGap) return this
 
     val open = bracketStart(text) ?: return this
@@ -15,19 +13,12 @@ private fun LyricLine.splitTrailingBracket(): LyricLine {
     if (lead.isEmpty() || !backing.any { it.isLetterOrDigit() }) return this
 
     if (words.isEmpty()) {
-        // Line-synced: there is no timing to divide, so the two halves share
-        // the line's stamp and simply stack. Both keep the stated end — it is
-        // the line's end, and the line is both of them.
         return copy(
             text = lead,
             background = LyricLine(timeMs, backing, sungUntilMs = sungUntilMs),
         )
     }
 
-    // [text] is the words joined by single spaces in every word-synced parser
-    // here, so the bracket's character offset is a word boundary — unless the
-    // bracket opens mid-word ("wait(ing)"), in which case it isn't one and
-    // there is nothing to hand the backing line for timing. Leave those be.
     val split = words.indexOfFirstStartingAt(open) ?: return this
     if (split <= 0) return this
 
@@ -43,23 +34,18 @@ private fun LyricLine.splitTrailingBracket(): LyricLine {
     )
 }
 
-/**
- * Index of the word starting at character [offset] in the joined text, or null
- * if no word starts there.
- */
+/** Index of the word starting at character [offset] in the joined text. */
 private fun List<LyricWord>.indexOfFirstStartingAt(offset: Int): Int? {
     var at = 0
     forEachIndexed { index, word ->
         if (at == offset) return index
         if (at > offset) return null
-        // The space that joins this word to the next one.
         at += word.text.length + 1
     }
     return null
 }
 
-/** Where the bracket that closes the line opens, or null if the line does not end in one. Walked
- * back from the end counting depth, so a nested bracket doesn't split the line at the inner pair. */
+/** Where the bracket that closes the line opens, or null if the line does not end in one. */
 private fun bracketStart(text: String): Int? {
     if (!text.endsWith(')')) return null
     var depth = 0
@@ -75,9 +61,7 @@ private fun bracketStart(text: String): Int? {
     return null
 }
 
-/** The `[bg:]` tag some LRC writers put on the answering vocal's own line: Upstream BitChord reads
- * this tag (v1.11.1); the handling here is LilyBloom's own, built on the [LyricLine.background]
- * split above so the tagged line lands in the same small. */
+/** The `[bg:]` tag some LRC writers put on the answering vocal's own line. */
 internal class BackgroundTag(val line: String, val isBackground: Boolean)
 
 private val LEADING_TAGS = Regex("""^(\s*\[[^\]]*])+\s*""")
@@ -98,8 +82,7 @@ internal fun stripBackgroundTag(raw: String): BackgroundTag {
     return BackgroundTag(if (stamps.isEmpty()) body else stamps + body, true)
 }
 
-/** Folds `[bg:]`-tagged lines into the lead they answer, as [LyricLine.background]. Input is in
- * stamp order, each line paired with whether it carried the tag. */
+/** Folds `[bg:]`-tagged lines into the lead they answer, as [LyricLine.background]. */
 internal fun List<Pair<LyricLine, Boolean>>.foldTaggedBackground(): List<LyricLine> {
     if (none { it.second }) return map { it.first }
     val folded = mutableListOf<LyricLine>()

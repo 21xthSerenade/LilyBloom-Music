@@ -9,8 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Which output the music is coming out of, and which one the listener asked for. Two halves that
- * have to be kept apart, because the obvious API for each is the wrong one. */
+/** Which output the music is coming out of, and which one the listener asked for. */
 object AudioRouting {
 
     /** Output kinds worth telling apart on screen, in the order they are listed. */
@@ -18,13 +17,9 @@ object AudioRouting {
 
     data class Device(
         val id: Int,
-        /** The framework's own [AudioDeviceInfo.getType]. Carried rather than collapsed into [kind]
-         * because several entries can share a [kind] and a name while only one of them can play
-         * music — see [preferenceWithin]. */
+        /** The framework's own [AudioDeviceInfo.getType]. */
         val type: Int,
-        /** What the device calls itself, and blank for the ones that have no name of their own —
-         * see [nameOf]. The UI supplies the label for those, because it is the half of the app
-         * that has a Context and a translation of "This phone". */
+        /** What the device calls itself, and blank for the ones that have no name of their own. */
         val name: String,
         val kind: Kind,
         /** Where the audio is going right now — see [activeOf]. */
@@ -41,7 +36,7 @@ object AudioRouting {
     /** The device the listener chose, or null for "wherever Android would send it". */
     val selectedId: StateFlow<Int?> = _selectedId.asStateFlow()
 
-    /** Send the music to this device. [PlaybackService] does the rest. */
+    /** Send the music to this device. */
     fun select(id: Int?) {
         _selectedId.value = id
     }
@@ -78,23 +73,18 @@ object AudioRouting {
                     form = if (kind == Kind.BLUETOOTH) formOf(info, name) else Form.UNKNOWN,
                 )
             }
-            // One row per physical device. Several entries under one name is
-            // normal, and which one survives matters: see [preferenceWithin],
-            // and the class comment for what happens when it is the wrong one.
             .groupBy { it.name to it.kind }
             .map { (_, sameDevice) -> sameDevice.minByOrNull { preferenceWithin(it.type) }!! }
             .sortedBy { it.kind.ordinal }
     }
 
-    /** Which device the audio is actually reaching. The chosen one when it is still connected. */
+    /** Which device the audio is actually reaching. */
     fun activeOf(infos: Array<AudioDeviceInfo>, chosenId: Int?): AudioDeviceInfo? {
         chosenId?.let { id -> infos.firstOrNull { it.id == id } }?.let { return it }
         return systemDefault(infos)
     }
 
-    /** Which of several entries for one device to offer, lowest first. A2DP is the Bluetooth media
-     * profile and the only one of a headset's entries that can render music, so it wins outright
-     * wherever it appears. */
+    /** Which of several entries for one device to offer, lowest first. */
     private fun preferenceWithin(type: Int): Int = when (type) {
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> 0
         AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> 1
@@ -108,9 +98,7 @@ object AudioRouting {
             ?: infos.firstOrNull { kindOf(it.type) == Kind.HDMI }
             ?: infos.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
 
-    /** Null for the sinks that are not somewhere music is listened to — the telephony earpiece, a
-     * remote submix, the virtual sink a screen recorder opens. Offering those as a choice is
-     * offering silence. */
+    /** Null for the sinks that are not somewhere music is listened to. */
     internal fun kindOf(type: Int): Kind? = when (type) {
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> Kind.PHONE
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
@@ -122,8 +110,6 @@ object AudioRouting {
         AudioDeviceInfo.TYPE_USB_HEADSET,
         AudioDeviceInfo.TYPE_USB_ACCESSORY,
         -> Kind.USB
-        // Compile-time constants, so naming the newer ones costs nothing on an older device — see
-        // [lilybloom-minsdk-api-landmines]; the sinks they name simply never appear there.
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
         AudioDeviceInfo.TYPE_BLE_HEADSET,
         AudioDeviceInfo.TYPE_BLE_SPEAKER,
@@ -136,9 +122,7 @@ object AudioRouting {
         else -> null
     }
 
-    /** What a Bluetooth sink is. Buds and speakers both arrive as `TYPE_BLUETOOTH_A2DP`, so outside
-     * LE Audio — which has a type of its own for speakers — it has to be inferred, from three
-     * things in turn. */
+    /** What a Bluetooth sink is. */
     private fun formOf(info: AudioDeviceInfo, name: String): Form {
         when (info.type) {
             AudioDeviceInfo.TYPE_BLE_SPEAKER -> return Form.SPEAKER
@@ -150,8 +134,6 @@ object AudioRouting {
     @Suppress("DEPRECATION", "MissingPermission")
     private fun formFromClass(info: AudioDeviceInfo): Form? {
         if (Build.VERSION.SDK_INT < 28) return null
-        // From Android 14 an app without BLUETOOTH_CONNECT gets an anonymised
-        // address here, which this check turns away.
         val address = info.address.takeIf { BluetoothAdapter.checkBluetoothAddress(it) } ?: return null
         val deviceClass = runCatching {
             BluetoothAdapter.getDefaultAdapter()?.getRemoteDevice(address)?.bluetoothClass?.deviceClass
@@ -171,8 +153,7 @@ object AudioRouting {
         }
     }
 
-    /** The name, matched against product lines whose shape is not in doubt. Worn things are checked
-     * first, so "Echo Buds" or "SoundLink Flex headphones" land on the head rather than the shelf. */
+    /** The name, matched against product lines whose shape is not in doubt. */
     internal fun formFromName(name: String): Form? {
         val lower = name.lowercase()
         if (lower.isBlank()) return null
@@ -201,7 +182,6 @@ object AudioRouting {
         // Marshall
         "emberton", "kilburn", "stanmore", "acton", "woburn", "middleton", "willen", "tufton",
         "stockwell", "uxbridge",
-        // JBL, UE, Bose, Sony, Anker, Tribit, Beats, Sonos and the rest
         "jbl flip", "jbl charge", "jbl go", "jbl clip", "jbl xtreme", "jbl boombox",
         "jbl pulse", "partybox", "wonderboom", "megaboom", "boom 3", "everboom", "hyperboom",
         "soundlink", "srs-", "ult field", "soundcore motion", "soundcore flare",
@@ -209,9 +189,7 @@ object AudioRouting {
         "bose home", "beosound", "beoplay a", "boombox",
     )
 
-    /** `productName` is the phone's model for the built-in speaker and for wired headphones —
-     * "SM-S911B" is not what anybody calls the thing in their ears — so only the outputs that
-     * carry their own name keep it. */
+    /** `productName` is the phone's model for the built-in speaker and for wired headphones. */
     private fun nameOf(info: AudioDeviceInfo, kind: Kind): String = when (kind) {
         Kind.PHONE, Kind.WIRED -> ""
         else -> info.productName?.toString()?.trim().orEmpty()

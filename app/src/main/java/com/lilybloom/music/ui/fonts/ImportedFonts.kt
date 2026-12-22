@@ -64,8 +64,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The listener's own font files, shared by every surface that sets lyrics in type: the player, the
- * Dynamic Island, the lyric video studio and the poster studio. */
+/** The listener's own font files, shared by every surface that sets lyrics in type. */
 
 /** One imported font: where its validated copy lives, and what to call it. */
 data class ImportedFont(val name: String, val path: String)
@@ -78,9 +77,7 @@ object ImportedFonts {
     /** The selected font's absolute path, or absent for none. */
     const val KEY_SELECTED_PATH = "selected_font_path"
 
-    /** Which face is selected overall: a [BuiltInLyricFont] id, or [CHOICE_IMPORTED] when the face
-     * is the file at [KEY_SELECTED_PATH]. Lanes read this first; the path alone only names the
-     * last imported font picked. */
+    /** Which face is selected overall: a [BuiltInLyricFont] id. */
     const val KEY_SELECTED_CHOICE = "selected_font_choice"
 
     /** [KEY_SELECTED_CHOICE]'s value when an imported file is selected. */
@@ -89,9 +86,7 @@ object ImportedFonts {
     private const val KEY_NAMES = "font_names"
     private const val DIR_NAME = "imported_fonts"
 
-    /** A sanity stop, not a gate: a real text face is well under this, and a file past it is a
-     * video or an archive picked by mistake, which copying whole into app storage would only waste
-     * the listener's room. */
+    /** A sanity stop, not a gate: a real text face is well under this. */
     private const val MAX_FONT_BYTES = 32L * 1024 * 1024
 
     private val selected = MutableStateFlow<String?>(null)
@@ -111,9 +106,7 @@ object ImportedFonts {
     fun directory(context: Context): File =
         File(context.applicationContext.filesDir, DIR_NAME).apply { mkdirs() }
 
-    /** The selected path from preferences, refreshing [selectedPath] so a selection another lane
-     * wrote straight to preferences is picked up. A path whose file has gone reads as no
-     * selection. */
+    /** The selected path from preferences, refreshing [selectedPath] so a selection another. */
     fun refreshSelected(context: Context): String? {
         val path = prefs(context).getString(KEY_SELECTED_PATH, null)
             ?.takeIf { it.isNotBlank() && File(it).isFile }
@@ -130,9 +123,7 @@ object ImportedFonts {
         return choice.value ?: BuiltInLyricFonts.first().id
     }
 
-    /** Select a face overall: a [BuiltInLyricFont] id, or [CHOICE_IMPORTED] with the file at
-     * [importedPath]. This is the global Settings choice the player follows; a mode's own dropdown
-     * may still override it locally without rewriting it. */
+    /** Select a face overall: a [BuiltInLyricFont] id. */
     fun selectChoice(context: Context, choiceId: String, importedPath: String? = null) {
         val app = context.applicationContext
         if (choiceId == CHOICE_IMPORTED) {
@@ -188,9 +179,7 @@ object ImportedFonts {
             }
     }
 
-    /** Copy the picked file in and validate it. Returns the imported font, or null when the file is
-     * not a usable TTF/OTF — wrong kind, too large to be a face, unreadable, or bytes Android
-     * cannot set type in. */
+    /** Copy the picked file in and validate it. */
     suspend fun import(context: Context, uri: Uri): ImportedFont? = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val displayName = queryDisplayName(app, uri)
@@ -242,8 +231,7 @@ object ImportedFonts {
         }
     }
 
-    /** Remove an imported font's copy. Removing the selected one clears the selection, so no
-     * surface is left pointing at a file that is gone; each falls back to its own face. */
+    /** Remove an imported font's copy. */
     fun delete(context: Context, path: String) {
         val app = context.applicationContext
         if (refreshSelected(app) == path) select(app, null)
@@ -259,8 +247,7 @@ object ImportedFonts {
     private val typefaceCache = mutableMapOf<String, Typeface?>()
     private val familyCache = mutableMapOf<String, FontFamily?>()
 
-    /** The face at [path] as a platform [Typeface], or null when the file is missing or Android
-     * cannot set type in it. */
+    /** The face at [path] as a platform [Typeface]. */
     fun typefaceFor(path: String?): Typeface? {
         if (path.isNullOrBlank()) return null
         synchronized(typefaceCache) {
@@ -277,9 +264,7 @@ object ImportedFonts {
         return face
     }
 
-    /** [typefaceFor] at a weight, with whether bold must be faked because the file carries one cut
-     * and the system is too old to synthesize the weight. Canvas painters use this; Compose uses
-     * [fontFamilyFor]. */
+    /** [typefaceFor] at a weight, with whether bold must be faked because the file carries one. */
     fun typefaceFor(path: String?, weight: Int): Pair<Typeface, Boolean>? {
         val base = typefaceFor(path) ?: return null
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -291,9 +276,7 @@ object ImportedFonts {
         }
     }
 
-    /** The face at [path] as a Compose [FontFamily], or null when unusable. The one file answers
-     * every weight, so a bold lyric line keeps the imported face instead of falling back to a
-     * different family. */
+    /** The face at [path] as a Compose [FontFamily], or null when unusable. */
     fun fontFamilyFor(path: String?): FontFamily? {
         if (path.isNullOrBlank() || typefaceFor(path) == null) return null
         synchronized(familyCache) {
@@ -352,9 +335,7 @@ object ImportedFonts {
         return lower.endsWith(".ttf") || lower.endsWith(".otf")
     }
 
-    /** The sfnt signature every TTF/OTF opens with: TrueType outlines (0x00010000 or 'true'),
-     * PostScript outlines ('OTTO'), or the old Apple kinds. A collection ('ttcf') is refused:
-     * which face inside it the listener meant is not ours to guess. */
+    /** The sfnt signature every TTF/OTF opens with: TrueType outlines (0x00010000 or 'true'). */
     private fun hasFontMagic(file: File): Boolean = runCatching {
         val head = ByteArray(4)
         file.inputStream().use { stream ->
@@ -367,9 +348,7 @@ object ImportedFonts {
     }.getOrDefault(false)
 }
 
-/** One built-in lyric face: the app's bundled faces and the families Android ships. [id] is what
- * preferences and the modes store; [familyName] is the platform family for the system faces, null
- * for the bundled ones, which resolve from resources instead. */
+/** One built-in lyric face: the app's bundled faces and the families Android ships. */
 data class BuiltInLyricFont(
     val id: String,
     val labelRes: Int,
@@ -454,9 +433,7 @@ fun builtInFontFamily(context: Context, font: BuiltInLyricFont): FontFamily =
         else -> FontFamily(builtInTypeface(context, font, 400).first)
     }
 
-/** The global lyric face as a Compose [FontFamily]: the imported file when that is the choice, a
- * built-in family otherwise, and null for the app face, where each surface's own typography
- * already is that face. */
+/** The global lyric face as a Compose [FontFamily]. */
 fun ImportedFonts.globalFontFamily(context: Context): FontFamily? =
     when (val id = refreshChoice(context)) {
         CHOICE_IMPORTED -> fontFamilyFor(refreshSelected(context))
@@ -482,9 +459,7 @@ fun ImportedFonts.globalTypeface(
 private val FontSelectedBackground = Color.White
 private val FontSelectedForeground = Color(0xFF111114)
 
-/** The lyric font dropdown as the app's elegant popup, shared by the global Settings entry and each
- * mode's own font choice: a search field, every built-in face (the app's, the bundled serif,
- * Android's system families) and every imported TTF/OTF. */
+/** The lyric font dropdown as the app's elegant popup. */
 @Composable
 fun LyricFontPickerPopup(
     title: String,
@@ -506,8 +481,6 @@ fun LyricFontPickerPopup(
         choice = choiceId
         importedPath = path
         if (choiceId == ImportedFonts.CHOICE_IMPORTED && path != null) {
-            // The last imported font picked is shared, whichever surface
-            // picked it, so the global imported choice names this file.
             ImportedFonts.select(context, path)
         }
         onSelect(choiceId, path)
@@ -692,8 +665,7 @@ fun LyricFontPickerPopup(
     }
 }
 
-/** The imported-only form of [LyricFontPickerPopup], for a surface that only offers the listener's
- * own faces. */
+/** The imported-only form of [LyricFontPickerPopup]. */
 @Composable
 fun ImportedFontPickerPopup(
     onDismiss: () -> Unit,

@@ -39,8 +39,7 @@ data class RawMoreInfo(
     val album: String = "",
     @SerialName("encrypted_media_url") val encryptedMediaUrl: String = "",
     val duration: String = "",
-    /** Whether a 320kbps rendition exists, as `"true"`/`"false"`. The catalogue states this per
-     * track and it is frequently false. Asking the CDN for `_320` anyway does not produce one. */
+    /** Whether a 320kbps rendition exists, as `"true"`/`"false"`. */
     @SerialName("320kbps") val has320: String = "",
     val artistMap: RawArtistMap = RawArtistMap(),
 ) {
@@ -50,17 +49,13 @@ data class RawMoreInfo(
 /** A decoded CDN URL and the bitrate it will really deliver. */
 data class SaavnStream(val url: String, val kbps: Int?)
 
-/** Select the highest JioSaavn CDN rendition without losing URL parameters. The encrypted URL
- * normally names the 96 kbps file and the catalogue states whether the parallel 320 kbps object
- * exists. */
+/** Select the highest JioSaavn CDN rendition without losing URL parameters. */
 internal fun selectBestSaavnStream(decryptedUrl: String, supports320: Boolean): SaavnStream? {
     if (decryptedUrl.isBlank()) return null
     val rendition = Regex(
         "_(48|96|160|320)\\.(mp4|aac|mp3)(?=[?#]|$)",
         RegexOption.IGNORE_CASE,
     ).find(decryptedUrl)
-        // An unrecognised URL must not be labelled 320 merely because the
-        // catalogue says that rendition exists; no rewrite was actually made.
         ?: return SaavnStream(decryptedUrl, null)
 
     val offered = rendition.groupValues[1].toInt()
@@ -96,9 +91,7 @@ data class RawSongsResponse(
     val songs: List<RawSongItem> = emptyList()
 )
 
-/** Put uncensored catalogue rows ahead of their clean duplicates. Top-level so the pure ordering
- * rule remains unit-testable without initialising Android's Base64-backed service singleton on the
- * JVM. */
+/** Put uncensored catalogue rows ahead of their clean duplicates. */
 internal fun prioritizeExplicit(songs: List<RawSongItem>): List<RawSongItem> =
     songs.sortedByDescending { it.isExplicit }
 
@@ -114,11 +107,8 @@ object JioSaavnService {
         explicitNulls = false
     }
 
-    // Note: LilyBloom Music uses OkHttp engine for ktor
     private val client by lazy {
         HttpClient(OkHttp) {
-            // Share the app's client (and therefore its proxy selector) rather
-            // than opening a second, unproxied connection pool.
             engine {
                 preconfigured = Http.transportClient
                 config { dispatcher(Http.isolatedDispatcher("jiosaavn")) }
@@ -145,7 +135,7 @@ object JioSaavnService {
     private fun decryptUrl(encryptedUrl: String): String {
         if (encryptedUrl.isBlank()) return ""
         return try {
-            val key = "38346591" // DES 8-byte key
+            val key = "38346591"
             val secretKey = SecretKeySpec(key.toByteArray(Charsets.UTF_8), "DES")
             val cipher = Cipher.getInstance("DES/ECB/PKCS5Padding")
             cipher.init(Cipher.DECRYPT_MODE, secretKey)
@@ -158,8 +148,7 @@ object JioSaavnService {
         }
     }
 
-    /** The best CDN URL this track really has, and the bitrate it will deliver. The rewrite to
-     * `_320` is conditional on [RawMoreInfo.supports320] rather than applied to everything. */
+    /** The best CDN URL this track really has, and the bitrate it will deliver. */
     private fun bestStream(encryptedUrl: String, supports320: Boolean): SaavnStream? {
         val decryptedUrl = decryptUrl(encryptedUrl)
         return selectBestSaavnStream(decryptedUrl, supports320)
@@ -205,8 +194,6 @@ object JioSaavnService {
                 return@runCatching null
             }
 
-            // `song.getDetails` does not answer with the `{"songs":[…]}` envelope
-            // `search.getResults` uses.
             val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
                 ?: return@runCatching null
             val songElement = (root["songs"] as? JsonArray)?.firstOrNull()

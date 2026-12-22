@@ -3,11 +3,9 @@ import type { Track } from '@/data/music/types';
 import type { QueueSource } from '@/playback/queue/timeline';
 import { queryClient } from '@/lib/queryClient';
 
-/** The desktop app's own API (web/desktop/src/preload.ts), present only when the site runs there.
- * The bridge itself goes through window messages, as with the extension; this is just the app's
- * window behaviour. */
+/** The desktop app's own API (web/desktop/src/preload.ts). */
 export interface DesktopSettings {
-  /** Closing the window keeps LilyBloom Music running in the system tray (the menu bar on macOS). */
+  /** Closing the window keeps LilyBloom Music running in the system tray (the menu bar on. */
   closeToTray: boolean;
 }
 

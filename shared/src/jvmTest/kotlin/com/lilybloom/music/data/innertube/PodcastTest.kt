@@ -69,7 +69,6 @@ class PodcastTest {
         assertEquals(listOf("NlVu0P1RdHs", "eYSOabR3YP0"), songs.map { it.videoId })
         assertEquals(listOf("Huberman Lab", "Huberman Lab"), songs.map { it.artist })
         assertEquals(listOf("2:43:00", "34:00"), songs.map { it.durationText })
-        // Widescreen art, but an episode is listened to.
         assertFalse(songs.any { it.isVideo })
         assertTrue(songs.all { it.isPodcast })
         assertEquals("PAGE2", InnertubeParser.continuationToken(showPage))

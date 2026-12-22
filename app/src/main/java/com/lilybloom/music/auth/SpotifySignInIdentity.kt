@@ -8,9 +8,6 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
-/* Since mid-November 2026 Spotify's accounts pages refuse the email step ("Oops! Something went
- * wrong", a 400 from /login/code/send) for a browser that looks like an embedded WebView. */
-
 private val CHROME_VERSION = Regex("""Chrome/(\d+)((?:\.\d+)*)""")
 
 /** Major and full Chrome version from a user agent, or null without one. */
@@ -27,9 +24,7 @@ internal val SPOTIFY_SIGN_IN_ORIGINS = setOf(
     "https://challenge.spotify.com",
 )
 
-/** Sets `X-Requested-With: XMLHttpRequest` on the page's same-origin fetch and XHR calls, unless
- * the page set it already. Only same-origin, so no request gains a header that would turn it into
- * a CORS preflight. */
+/** Sets `X-Requested-With: XMLHttpRequest` on the page's same-origin fetch and XHR calls. */
 internal const val PLAIN_REQUESTED_WITH_SCRIPT = """
 (function () {
   if (window.__lilybloomXrw) return;
@@ -75,9 +70,7 @@ internal const val PLAIN_REQUESTED_WITH_SCRIPT = """
 })();
 """
 
-/** Makes the login WebView present as the phone's own Chrome on every signal Spotify checks. Call
- * before the first load. Each part is skipped on a WebView too old to support it, which leaves
- * that signal as it was before. */
+/** Makes the login WebView present as the phone's own Chrome on every signal Spotify. */
 internal fun applySpotifySignInIdentity(webView: WebView, settings: WebSettings) {
     val version = chromeVersionOf(settings.userAgentString)
 

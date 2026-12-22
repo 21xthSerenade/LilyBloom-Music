@@ -129,7 +129,7 @@ fun TvAccountDialog(
     viewModel: MainViewModel,
     onDismiss: () -> Unit,
     onSignOut: () -> Unit = {},
-    /** Offer signing in with a phone (QR). Off goes straight to signing in on the TV. */
+    /** Offer signing in with a phone (QR). */
     allowPhoneSignIn: Boolean = false,
 ) {
     val googleAccounts by viewModel.googleAccounts.collectAsState()
@@ -1085,9 +1085,6 @@ private fun TvStep(number: Int, text: String) {
 @Composable
 private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSignedIn: () -> Unit) {
     var capture by remember { mutableIntStateOf(0) }
-    // Google's page owns the D-pad while one of its fields has focus, so Up can't
-    // be counted on to reach the buttons above it. Back does: the first press
-    // comes up to Done / Cancel, a second leaves sign-in.
     val doneFocus = remember { FocusRequester() }
     var headerHasFocus by remember { mutableStateOf(false) }
     Dialog(
@@ -1282,9 +1279,7 @@ fun TvThemeDialog(onDismiss: () -> Unit) {
     }
 }
 
-/** Which lyric databases the player may ask, and in what order. Select turns a source on or off;
- * Left and Right move the focused one up or down the list, since a remote has no way to drag. The
- * last source left on can't be turned off. */
+/** Which lyric databases the player may ask, and in what order. */
 @Composable
 fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
     val selected by AppSettings.lyricsSources.collectAsState()

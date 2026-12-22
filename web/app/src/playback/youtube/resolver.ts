@@ -2,14 +2,11 @@ import type { ApiResponse, Innertube, YT } from 'youtubei.js/web';
 import { trackLog } from '../trackLog';
 import { botguard } from './botguard';
 
-/** Which identity asks YouTube for a track, in order (prompt §5.2 step 5, following
- * StreamResolver.kt / InnerTubeXResolver.kt). */
+/** Which identity asks YouTube for a track, in order (prompt §5.2 step 5. */
 export const CLIENT_ORDER = ['VISIONOS', 'YTMUSIC', 'WEB', 'MWEB'] as const;
 export type PlayerClientName = (typeof CLIENT_ORDER)[number];
 
-/** The BotGuard (WebPO) clients. As on Android (PoTokenGenerator / InnerTubeX's WEB_BOTGUARD
- * provider), they get two tokens: one bound to the session's visitor data for the player request,
- * and one bound to the videoId for the stream. */
+/** The BotGuard (WebPO) clients. */
 const WEBPO_CLIENTS: ReadonlySet<PlayerClientName> = new Set(['YTMUSIC', 'WEB', 'MWEB']);
 
 export function usesWebPo(client: PlayerClientName): boolean {
@@ -32,9 +29,7 @@ const EXCLUDE_MS = 10 * 60_000;
 const UNPLAYABLE_TTL_MS = 10 * 60_000;
 const MAX_REMEMBERED = 64;
 
-/** A track no client will play, for a reason that will read the same in ten seconds: an age gate, a
- * region block, a takedown. Its own type so callers can tell it from a failure worth retrying
- * (StreamResolver's PermanentlyUnplayableException). */
+/** A track no client will play, for a reason that will read the same in ten seconds. */
 export class UnplayableError extends Error {
   override readonly name = 'UnplayableError';
 
@@ -58,10 +53,6 @@ export interface ResolvedPlayer {
   signed: boolean;
 }
 
-// ---- Verdicts and exclusions ----------------------------------------------------
-
-// Verdicts and exclusions are kept per identity: what YouTube refuses a
-// visitor it may serve the signed-in user, and the other way round.
 const unplayable = new Map<string, { reason: string; at: number; ageGated: boolean }>();
 const excluded = new Map<string, Map<PlayerClientName, number>>();
 
@@ -110,9 +101,7 @@ function clientOrder(): readonly PlayerClientName[] {
   return forced?.length ? forced : CLIENT_ORDER;
 }
 
-/** Signed in, the web clients go first: they are the ones YouTube accepts the SAPISIDHASH session
- * on, and the phone plays age-restricted tracks the same way (WEB_REMIX with cookies, InnerTubeX).
- * VISIONOS follows in case the session is honoured there too. */
+/** Signed in, the web clients go first: they are the ones YouTube accepts the SAPISIDHASH. */
 const SIGNED_ORDER: readonly PlayerClientName[] = ['YTMUSIC', 'WEB', 'VISIONOS'];
 
 export function clientsFor(videoId: string, signed = false): PlayerClientName[] {
@@ -124,16 +113,13 @@ export function clientsFor(videoId: string, signed = false): PlayerClientName[] 
   });
 }
 
-/** Signing in or out changes what YouTube will serve; old verdicts don't apply (StreamResolver.onSessionChanged). */
+/** Signing in or out changes what YouTube will serve. */
 export function onSessionChanged() {
   unplayable.clear();
   excluded.clear();
 }
 
-// ---- The player request ------------------------------------------------------
-
-/** Asks [client] for [videoId]'s player response. The parameters follow googlevideo's example;
- * `reloadPlaybackContext` is set when the SABR server asks for a fresh response mid-stream. */
+/** Asks [client] for [videoId]'s player response. */
 export async function playerRequest(
   yt: Innertube,
   videoId: string,
@@ -154,7 +140,7 @@ export async function playerRequest(
   });
 }
 
-/** Why a playability status is a verdict on the track rather than on the client, or null if it isn't. */
+/** Why a playability status is a verdict on the track rather than on the client. */
 const AGE_GATE = /confirm your age|age-restricted|inappropriate for some users|sign in to confirm/;
 
 function permanentReason(status: string | undefined, reason: string | undefined, signedIn: boolean): string | null {
@@ -172,9 +158,7 @@ function permanentReason(status: string | undefined, reason: string | undefined,
   return null;
 }
 
-/** Walks the clients until one answers OK. Each refusal is logged; if every client refuses for a
- * reason that is about the track, the verdict is remembered so retries above this layer are
- * answered without a request. */
+/** Walks the clients until one answers OK. */
 export async function resolvePlayer(
   yt: Innertube,
   videoId: string,

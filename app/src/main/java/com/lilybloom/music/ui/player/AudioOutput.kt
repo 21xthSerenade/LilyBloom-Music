@@ -28,17 +28,13 @@ import com.lilybloom.music.playback.AudioRouting
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** The outputs this phone can play music through, kept current while on screen. Several sources,
- * because no one of them is both early and correct. */
+/** The outputs this phone can play music through, kept current while on screen. */
 @Composable
 internal fun rememberAndroidAudioOutputs(): List<AudioOutputDevice> {
     val context = LocalContext.current
     val manager = remember(context) {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
-    // Read here as well as observed, so a device that comes back with a new id
-    // while this is on screen re-marks the active row without waiting for a
-    // broadcast that has already been and gone.
     val selectedId by AudioRouting.selectedId.collectAsStateWithLifecycle()
     var outputs by remember(manager) { mutableStateOf(AudioRouting.outputs(manager)) }
 
@@ -53,16 +49,12 @@ internal fun rememberAndroidAudioOutputs(): List<AudioOutputDevice> {
         }
         refresh()
 
-        // Back from the Bluetooth permission prompt (or from Android's own
-        // settings) the same devices can suddenly say what they are — see
-        // [AudioRouting.formOf] — with no device event to announce it.
         val resumeObserver = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refresh()
         }
         lifecycle.addObserver(resumeObserver)
 
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        // Now, and again once the framework has caught up with itself.
         fun refreshSoon() {
             refresh()
             SETTLE_MS.forEach { delay -> handler.postDelayed(::refresh, delay) }
@@ -78,7 +70,6 @@ internal fun rememberAndroidAudioOutputs(): List<AudioOutputDevice> {
             override fun onReceive(context: Context, intent: Intent) = refreshSoon()
         }
         val filter = IntentFilter().apply {
-            // First out of the gate when an output disappears.
             addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
             addAction(AudioManager.ACTION_HEADSET_PLUG)
             addAction(AudioManager.ACTION_HDMI_AUDIO_PLUG)
@@ -100,10 +91,6 @@ internal fun rememberAndroidAudioOutputs(): List<AudioOutputDevice> {
         }
     }
 
-    // Only overridden once the pipeline has named a device this list actually
-    // has a row for — early in the service's life, before anything has been
-    // resolved once, [pipelineActiveId] is null and the list keeps the answer
-    // [AudioRouting.outputs] already marked.
     return remember(outputs, pipelineActiveId) {
         if (pipelineActiveId != null && outputs.any { it.id == pipelineActiveId }) {
             outputs.map { it.copy(isActive = it.id == pipelineActiveId) }

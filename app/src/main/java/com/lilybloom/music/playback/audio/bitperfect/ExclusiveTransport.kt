@@ -16,7 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import java.nio.ByteBuffer
 
-/** JNI over `exclusive_output.cpp`. Handles are opaque ids, never pointers. */
+/** JNI over `exclusive_output.cpp`. */
 internal object ExclusiveNative {
     init {
         System.loadLibrary("lilybloom_exclusive")
@@ -34,8 +34,7 @@ internal object ExclusiveNative {
     external fun close(handle: Long)
 }
 
-/** Exact-rate PCM through an AAudio exclusive stream, for a player whose DAC is built in: a DAP's
- * headphone output or line out. */
+/** Exact-rate PCM through an AAudio exclusive stream. */
 internal class ExclusiveTransport private constructor(
     private val manager: AudioManager,
     private var handle: Long,
@@ -109,10 +108,7 @@ internal class ExclusiveTransport private constructor(
         /** The native side refuses larger single writes. */
         private const val MAX_WRITE = 262_144
 
-        /**
-         * Each attempt opens a real stream on the playback thread, and a device
-         * that never grants exclusive mode refuses them all.
-         */
+        /** Each attempt opens a real stream on the playback thread. */
         private const val MAX_RATE_ATTEMPTS = 3
 
         fun open(manager: AudioManager, rate: Int, channels: Int, sourceBits: Int, convert: Boolean): ExclusiveTransport {
@@ -142,9 +138,6 @@ internal class ExclusiveTransport private constructor(
             if (handle == 0L) throw BitPerfectTransportException("exclusive_unavailable", failure)
             try {
                 val device = ExclusiveNative.device(handle)
-                // AAudio may ignore the requested device and open the default
-                // route. Never accept a stream that is not on the wired DAC we
-                // asked for; the owner will report the accurate fallback.
                 if (device != wired.id) {
                     throw BitPerfectTransportException("exclusive_device_mismatch")
                 }
@@ -161,8 +154,6 @@ internal class ExclusiveTransport private constructor(
                 )
             } catch (error: Exception) {
                 ExclusiveNative.close(handle)
-                // Keep a specific reason (exclusive_device_mismatch) intact so
-                // the owner can report the accurate fallback.
                 throw error as? BitPerfectTransportException
                     ?: BitPerfectTransportException("exclusive_unavailable", error)
             }

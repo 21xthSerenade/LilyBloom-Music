@@ -2,9 +2,7 @@ package com.lilybloom.music.data.remote
 
 import com.lilybloom.music.data.model.UiState
 
-/** What a remote library page shows for a listing. A failed listing names its cause: a share that
- * answers with an error is not an empty share, and "no audio files" would send the user hunting
- * through folder paths for a login or network problem. */
+/** What a remote library page shows for a listing. */
 object RemoteListing {
 
     fun <T> state(listing: Result<List<T>>, emptyMessage: String): UiState<List<T>> =

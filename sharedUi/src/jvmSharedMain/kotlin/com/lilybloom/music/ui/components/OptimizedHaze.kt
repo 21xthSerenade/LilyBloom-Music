@@ -17,9 +17,7 @@ const val HAZE_INPUT_SCALE = 0.22f
 /** The weak-phone tier's fraction; same frost, fewer pixels through it. */
 const val WEAK_HAZE_INPUT_SCALE = 0.15f
 
-/** Keeps Haze's visual style while allowing it to reduce its sampling resolution. Haze 1.x
- * otherwise processes every effect at full resolution, even when a large blur makes those extra
- * source pixels invisible. */
+/** Keeps Haze's visual style while allowing it to reduce its sampling resolution. */
 @OptIn(ExperimentalHazeApi::class)
 fun Modifier.optimizedHazeEffect(
     state: HazeState,
@@ -31,9 +29,7 @@ fun Modifier.optimizedHazeEffect(
     block?.invoke(this)
 }
 
-/** The frost of the iOS menu panel: what is behind blurred well past legibility, under [fill] at
- * the alpha the panel's slab takes — so a page or the player shows through as colour, not as a
- * page seen through tinted glass. */
+/** The frost of the iOS menu panel: what is behind blurred well past legibility. */
 fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeStyle = HazeStyle(
     backgroundColor = fill,
     tints = listOf(HazeTint(fill.copy(alpha = alpha))),
@@ -42,8 +38,7 @@ fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeStyle = HazeSty
     fallbackTint = HazeTint(fill),
 )
 
-/** [menuFrost] blurred live off [state] rather than off a still — for a panel over something that
- * keeps moving under it, the player's full-screen Spotify Canvas. */
+/** [menuFrost] blurred live off [state] rather than off a still. */
 @OptIn(ExperimentalHazeApi::class)
 fun Modifier.liveMenuFrost(
     state: HazeState,

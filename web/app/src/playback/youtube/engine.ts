@@ -82,9 +82,7 @@ export interface TrackMeta {
   artworkUrl: string | null;
 }
 
-/** With Direct Source Stream on, how long a track waits for the addons before it starts on YouTube
- * (DirectSourceGate.LOOKUP_TIMEOUT_MS). A limit on the wait, not the lookup: it runs on, and swaps
- * in if it lands later. */
+/** With Direct Source Stream on, how long a track waits for the addons before it starts on. */
 const LOOKUP_TIMEOUT_MS = 15_000;
 
 export interface LoadOptions {
@@ -92,7 +90,7 @@ export interface LoadOptions {
   autoplay?: boolean;
   /** The queue's metadata for a YouTube Music track: what its addon copy is looked for with. */
   meta?: TrackMeta | null;
-  /** In a Listen Together party: Direct Source Stream stays off, as on the phone, so a sync never waits on an addon. */
+  /** In a Listen Together party: Direct Source Stream stays off, as on the phone. */
   inParty?: boolean;
   /** YouTube's own copy only: a revert, or a substitute that broke. */
   youtubeOnly?: boolean;
@@ -109,20 +107,17 @@ interface Lookup {
 
 const targetOf = (meta: TrackMeta) => ({ title: meta.title, artist: meta.artist, album: meta.album, durationSec: meta.durationSec });
 
-/** A music video's picture: a video-only DASH manifest over the same response's direct URLs. */
+/** A music video's picture: a video-only DASH manifest over the same response's direct. */
 export interface VideoStream {
   videoId: string;
   manifest: string;
-  /** Width over height of the largest rendition, e.g. 16/9. */
+  /** Width over height of the largest rendition, e.g. */
   aspect: number;
   /** Every height the response offers, largest first: what the quality switcher lists. */
   heights: number[];
 }
 
-/**
- * A square picture is YouTube's art track (a song): the album artwork as a
- * still video. Only a wider picture is a music video worth playing.
- */
+/** A square picture is YouTube's art track (a song): the album artwork as a still video. */
 const MIN_VIDEO_ASPECT = 1.2;
 
 export type SourceMergeResult = 'merged' | 'cancelled' | 'unavailable' | 'failed';
@@ -131,14 +126,13 @@ export class SupersededError extends Error {
   override readonly name = 'SupersededError';
 }
 
-/** How long to wait before re-asking after the server sent no media (its backoffs measured 0-2s). */
+/** How long to wait before re-asking after the server sent no media (its backoffs measured. */
 const RETRY_STREAMING_SECONDS = 2;
 
-/** Waiting longer than this for the first audio means the client's stream isn't going to start. */
+/** Waiting longer than this for the first audio means the client's stream isn't going to. */
 const FIRST_AUDIO_TIMEOUT_MS = 15_000;
 
-/** YouTube playback in the browser (prompt §5.2): a player request through YouTube.js, then audio
- * only through Shaka, from the response's direct URLs when it has them. */
+/** YouTube playback in the browser (prompt §5.2): a player request through YouTube.js. */
 export class YouTubeEngine {
   readonly audio: HTMLAudioElement;
   private player: shaka.Player | null = null;
@@ -147,15 +141,15 @@ export class YouTubeEngine {
   private generation = 0;
   private loading = false;
   private current: { videoId: string; client: PlayerClientName; signed: boolean } | null = null;
-  /** The response the playing track streams from, when it has direct URLs; the video picture comes from it too. */
+  /** The response the playing track streams from, when it has direct URLs. */
   private direct: ResolvedPlayer | null = null;
-  /** An addon stream is loaded: Shaka's requests go through lilybloom-media:// (addons/media.ts). */
+  /** An addon stream is loaded: Shaka's requests go through lilybloom-media://. */
   private proxyMedia = false;
   /** The addon stream playing, for recovering from its failure. */
   private addonPlaying: { key: string; meta: TrackMeta | null; retried: boolean } | null = null;
-  /** A YouTube Music track playing YouTube's own copy: what a second look searches with, and the bitrate it has to beat. */
+  /** A YouTube Music track playing YouTube's own copy: what a second look searches with. */
   private onYouTube: { videoId: string; meta: TrackMeta; kbps: number | null } | null = null;
-  /** Stops the loaded track's addon lookup and second look; a new load, a stop, or a revert ends them. */
+  /** Stops the loaded track's addon lookup and second look. */
   private trackAbort: AbortController | null = null;
   private preferredCodecs: string[];
 
@@ -163,13 +157,11 @@ export class YouTubeEngine {
   onFatal: (videoId: string, message: string, permanent: boolean) => void = () => {};
   /** Raised when the engine moved a track to another client mid-playback. */
   onRecovered: (track: LoadedTrack) => void = () => {};
-  /** Optional dual-deck equal-power crossfade hook for upgrading seamlessly from normal to lossless. */
+  /** Optional dual-deck equal-power crossfade hook for upgrading seamlessly from normal to. */
   onMergeSource: ((videoId: string, meta: TrackMeta, stream: ResolvedAddonStream) => Promise<SourceMergeResult>) | null = null;
 
   constructor(audio: HTMLAudioElement) {
     this.audio = audio;
-    // Opus (itag 251) when the browser can decode it in MSE, AAC (140)
-    // otherwise, which is Safari: unsupported, but it must not crash.
     const opus = typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported('audio/webm; codecs="opus"');
     this.preferredCodecs = opus ? ['opus', 'mp4a'] : ['mp4a'];
   }
@@ -183,23 +175,17 @@ export class YouTubeEngine {
       manifest: { disableVideo: true, disableText: true, disableThumbnails: true },
       abr: { enabled: false },
       preferredAudioCodecs: this.preferredCodecs,
-      // Based on Kira's streaming settings, with one measured change. The SABR server paces
-      // delivery and answers requests past what it's willing to send with no media; Shaka treats
-      // those as failures.
       streaming: {
         bufferingGoal: 45,
         rebufferingGoal: 0.01,
         bufferBehind: 30,
         retryParameters: { maxAttempts: 1, baseDelay: 1000, backoffFactor: 1, fuzzFactor: 0.5, timeout: 30_000 },
-        // A refusal is handled by moving to the next client (onShakaError);
-        // retrying it would only collect more 403s.
         failureCallback: (error: shaka.util.Error) => {
           if (!isRefusal(error)) player.retryStreaming(RETRY_STREAMING_SECONDS);
         },
       },
     });
     await player.attach(this.audio);
-    // Addon media goes through the desktop app (addons/media.ts); YouTube's never does.
     player.getNetworkingEngine()?.registerRequestFilter((_type, request) => {
       if (this.proxyMedia) request.uris = request.uris.map(proxied);
     });
@@ -208,15 +194,13 @@ export class YouTubeEngine {
     return player;
   }
 
-  /** Pays the cold costs before the first tap (InnerTubeXResolver.warm): the session, the player script, BotGuard. */
+  /** Pays the cold costs before the first tap (InnerTubeXResolver.warm): the session. */
   async warm(): Promise<void> {
     this.yt ??= await getInnertube();
     await botguard.init().catch((error: unknown) => trackLog.w(`BotGuard warm-up failed: ${String(error)}`));
   }
 
-  /** Loads [videoId] and starts it at [startSec]. Resolves once audio is actually flowing; rejects
-   * with [UnplayableError] for a settled "no", [SupersededError] if another load replaced this
-   * one. */
+  /** Loads [videoId] and starts it at [startSec]. */
   async load(
     videoId: string,
     { startSec = 0, autoplay = true, meta = null, inParty = false, youtubeOnly = false, isVideo = false }: LoadOptions = {},
@@ -228,20 +212,16 @@ export class YouTubeEngine {
     trackLog.i(`loading at ${startSec.toFixed(1)}s`, videoId);
     try {
       const player = await this.ensurePlayer();
-      // An addon row the listener picked: its own stream, nothing else to fall back to.
       if (isAddonKey(videoId)) {
         const resolved = await timed('addon stream', videoId, () => streamForKey(videoId));
         this.checkCurrent(generation);
         if (!resolved) throw new UnplayableError('The addon has no stream for this track');
         return await this.startAddonStream(player, videoId, resolved, meta, startSec, autoplay, generation);
       }
-      // A YouTube Music track: its addon copy is looked for from the start
-      // (SourceResolver). A track put back on YouTube's own copy isn't.
       const lookup = meta && config.desktop && !youtubeOnly && !isVideo && !isPinned(videoId) ? this.lookUp(meta) : null;
       const direct = useAddons.getState().directSourceStream && !inParty;
       let addonFailed = false;
       if (lookup && meta && direct) {
-        // Direct Source Stream: the addons are waited for, and YouTube is the fallback.
         const resolved = await Promise.race([lookup.promise, sleep(LOOKUP_TIMEOUT_MS).then(() => null)]);
         this.checkCurrent(generation);
         if (resolved) {
@@ -261,9 +241,6 @@ export class YouTubeEngine {
       let lastError: unknown = null;
       let yt = this.yt;
       let signed = false;
-      // YouTube Premium audio: only a signed-in session is offered itag 774
-      // (~256 kbps Opus), so ask as the signed-in user first. If that route
-      // can't play the track, the anonymous one still can.
       let premiumRoute = premiumRouteActive();
       if (premiumRoute) {
         trackLog.i('YouTube Premium audio: asking signed in', videoId);
@@ -287,8 +264,6 @@ export class YouTubeEngine {
             attempt = -1;
             continue;
           }
-          // An age gate is a verdict on the visitor, not the track: ask again
-          // as the signed-in user, through the extension (prompt §5.3).
           if (!(error instanceof UnplayableError && error.ageGated) || signed || !ytAuthSnapshot().signedIn) throw error;
           trackLog.i('age-restricted; asking again signed in', videoId);
           yt = await timed('signed-in InnerTube session', videoId, getSignedInnertube);
@@ -298,8 +273,6 @@ export class YouTubeEngine {
           continue;
         }
         this.checkCurrent(generation);
-        // Direct Source Stream off: whichever answered first plays. An addon
-        // that already has the track beats YouTube to the first note.
         if (lookup && meta && !direct && !addonFailed && lookup.value) {
           const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started);
           if (fromAddon) return fromAddon;
@@ -313,7 +286,6 @@ export class YouTubeEngine {
           );
           if (meta && config.desktop && !isVideo) {
             this.onYouTube = { videoId, meta, kbps: track.stream.bitrateKbps };
-            // Started on less than an addon may have: the second look, with the lookup still running handed over.
             if (lookup && !addonFailed) void this.secondLook(videoId, meta, track.stream.bitrateKbps, lookup.promise, false);
           }
           return track;
@@ -343,7 +315,7 @@ export class YouTubeEngine {
     if (generation !== this.generation) throw new SupersededError('Replaced by a newer load');
   }
 
-  /** Starts the track's addon lookup. It runs to an answer, whether or not playback waits for it. */
+  /** Starts the track's addon lookup. */
   private lookUp(meta: TrackMeta): Lookup {
     const abort = new AbortController();
     this.trackAbort = abort;
@@ -369,7 +341,7 @@ export class YouTubeEngine {
     this.onYouTube = null;
   }
 
-  /** The addon's copy, played; null when it wouldn't play, so YouTube does (and no second look tries it again). */
+  /** The addon's copy, played; null when it wouldn't play. */
   private async playAddon(
     player: shaka.Player,
     videoId: string,
@@ -392,9 +364,7 @@ export class YouTubeEngine {
     }
   }
 
-  /** The second look (QualityUpgrade): a track playing YouTube's own copy is looked for again, and
-   * an addon's copy swapped in mid-song when it is the same recording (runtime within the length
-   * tolerance of what's playing) and clearly better (worthSwapping). */
+  /** The second look (QualityUpgrade): a track playing YouTube's own copy is looked for. */
   private async secondLook(
     videoId: string,
     meta: TrackMeta,
@@ -452,7 +422,6 @@ export class YouTubeEngine {
     if (inFlight) {
       const late = await inFlight;
       if (signal.aborted) return null;
-      // It ran to an answer with no time limit: nothing there means nothing to find.
       if (!late) return null;
       const why = refusal(late);
       if (!why) return late;
@@ -491,7 +460,7 @@ export class YouTubeEngine {
     }
   }
 
-  /** Merges or cuts over to [stream] where the track is. Back to YouTube, for good this launch, if it won't play. */
+  /** Merges or cuts over to [stream] where the track is. */
   private async swapIn(videoId: string, meta: TrackMeta, stream: ResolvedAddonStream): Promise<'swapped' | 'merged' | 'stopped'> {
     if (this.onMergeSource) {
       const merged = await this.onMergeSource(videoId, meta, stream);
@@ -537,9 +506,7 @@ export class YouTubeEngine {
       });
   }
 
-  /** "Upgrade quality" (PlaybackService.upgradeQualityNow): the playing track, on YouTube's own
-   * copy, looked for again now. Clears a revert and a broken upgrade, and asks the addons afresh
-   * rather than replaying cached answers. */
+  /** "Upgrade quality" (PlaybackService.upgradeQualityNow): the playing track. */
   async upgradeNow(): Promise<boolean | null> {
     const on = this.onYouTube;
     if (!on || this.loading || useUpgrades.getState().upgrading.includes(on.videoId)) return null;
@@ -552,8 +519,7 @@ export class YouTubeEngine {
     return swapped;
   }
 
-  /** "Revert to original": the playing substitute back to YouTube's own upload, where it is, and
-   * kept there (no lookup or second look) until the listener asks for an upgrade. */
+  /** "Revert to original": the playing substitute back to YouTube's own upload, where it is. */
   revertToOriginal(): boolean {
     const playing = this.addonPlaying;
     if (!playing || isAddonKey(playing.key) || this.loading) return false;
@@ -563,8 +529,7 @@ export class YouTubeEngine {
     return true;
   }
 
-  /** An addon's stream through Shaka: a DASH or HLS manifest, or a plain file (src= on the
-   * element). Every request goes through lilybloom-media:// on the desktop app. */
+  /** An addon's stream through Shaka: a DASH or HLS manifest. */
   private async startAddonStream(
     player: shaka.Player,
     key: string,
@@ -579,7 +544,6 @@ export class YouTubeEngine {
     this.adapter = null;
     this.current = null;
     this.direct = null;
-    // The SABR adapter's dispose() unregisters Shaka's http(s) schemes; the addon's go through ours too.
     for (const scheme of ['http', 'https', MEDIA_SCHEME]) {
       shaka.net.NetworkingEngine.registerScheme(scheme, shaka.net.HttpFetchPlugin.parse, shaka.net.NetworkingEngine.PluginPriority.FALLBACK);
     }
@@ -599,7 +563,6 @@ export class YouTubeEngine {
       throw new Error(`the stream is ${Math.round(length)}s, too short for a ${expected}s recording (a preview?)`);
     }
 
-    // A manifest offering several renditions: the richest one.
     const variants = player.getVariantTracks();
     const best = [...variants].sort((a, b) => (b.audioBandwidth ?? b.bandwidth) - (a.audioBandwidth ?? a.bandwidth))[0];
     if (best && !best.active) player.selectVariantTrack(best, true);
@@ -637,8 +600,7 @@ export class YouTubeEngine {
     };
   }
 
-  /** The addon stream stopped mid-track (an expired URL, a CDN refusing): a picked addon row asks
-   * its addon once more for a fresh URL; a YouTube track carries on from YouTube where it stopped. */
+  /** The addon stream stopped mid-track (an expired URL. */
   private recoverAddon(error: shaka.util.Error) {
     const playing = this.addonPlaying;
     if (!playing || this.loading || error.severity !== shaka.util.Error.Severity.CRITICAL) return;
@@ -653,7 +615,6 @@ export class YouTubeEngine {
       return;
     }
     this.addonPlaying = picked ? { ...playing, retried: true } : null;
-    // A substitute that broke isn't offered again this launch (refuseUpgrades).
     if (!picked) refuseUpgrades(playing.key);
     const reload: Promise<LoadedTrack> = picked
       ? streamForKey(playing.key, { fresh: true }).then(async (resolved) => {
@@ -702,8 +663,6 @@ export class YouTubeEngine {
 
     if (autoplay) {
       await this.audio.play().catch((error: unknown) => {
-        // Autoplay without a gesture is refused; the track is loaded and the
-        // play button will start it.
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
           trackLog.w('autoplay was blocked by the browser; waiting for a tap', videoId);
         } else throw error;
@@ -728,12 +687,8 @@ export class YouTubeEngine {
     };
   }
 
-  /** A plain DASH manifest over the response's own audio URLs, which Shaka fetches by byte range.
-   * This is how Android plays YouTube: InnerTubeX runs with SABR off and plays the direct URLs a
-   * client like VISIONOS returns. */
+  /** A plain DASH manifest over the response's own audio URLs. */
   private async directManifest({ videoId, client, info }: ResolvedPlayer): Promise<string> {
-    // The SABR adapter's dispose() unregisters Shaka's http(s) schemes
-    // outright; put Shaka's own fetch plugin back before a plain load.
     for (const scheme of ['http', 'https']) {
       shaka.net.NetworkingEngine.registerScheme(
         scheme,
@@ -741,8 +696,6 @@ export class YouTubeEngine {
         shaka.net.NetworkingEngine.PluginPriority.FALLBACK,
       );
     }
-    // BotGuard clients attach the streaming token to every media URL, as
-    // InnerTubeX does on Android (`pot`, bound to the videoId).
     const pot = usesWebPo(client) ? await botguard.mint(videoId) : undefined;
     return info.toDash({
       format_filter: (format) => format.has_video || !format.has_audio,
@@ -754,8 +707,7 @@ export class YouTubeEngine {
     });
   }
 
-  /** The playing track's picture, if it's a music video: its video-only renditions from the same
-   * response, as a DASH manifest for a second, muted player. */
+  /** The playing track's picture, if it's a music video. */
   async videoStream(height: number | null = null, maxHeight: number | null = null): Promise<VideoStream | null> {
     const resolved = this.direct;
     if (!resolved) return null;
@@ -773,7 +725,6 @@ export class YouTubeEngine {
     }
     const pot = usesWebPo(client) ? await botguard.mint(videoId) : undefined;
     const manifest = await info.toDash({
-      // YouTube.js drops the formats this returns true for.
       format_filter: (format) => !format.has_video || format.has_audio || (wanted !== null && format.height !== wanted),
       url_transformer: (url) => {
         if (pot) url.searchParams.set('pot', pot);
@@ -788,7 +739,6 @@ export class YouTubeEngine {
   private async sabrManifest(player: shaka.Player, { videoId, client, info, yt }: ResolvedPlayer): Promise<string> {
     const streaming = info.streaming_data!;
     const sessionClient = yt.session.context.client;
-    // Kira and googlevideo's example describe the session's own client here.
     const adapter = new SabrStreamingAdapter({
       playerAdapter: new ShakaPlayerAdapter(),
       clientInfo: {
@@ -799,9 +749,6 @@ export class YouTubeEngine {
       },
     });
 
-    // The GVS token is bound to the videoId. A cold-start token answers at
-    // once and the real one is minted in the background, so a VOD never
-    // waits on BotGuard (Kira).
     const coldStart = await botguard.coldStartToken(videoId);
     let webPoToken: string | undefined;
     let minting = false;
@@ -839,7 +786,7 @@ export class YouTubeEngine {
     });
   }
 
-  /** Picks Opus 251 (else AAC 140): the preferred codec's highest bitrate, avoiding DRC renditions. */
+  /** Picks Opus 251 (else AAC 140): the preferred codec's highest bitrate. */
   private selectAudio(player: shaka.Player): { label: string; stats: Omit<StreamStats, 'mode'> } {
     const tracks = player.getVariantTracks().filter((t) => !/drc/i.test(t.originalAudioId ?? ''));
     const statsOf = (t: shaka.extern.Track) => ({
@@ -884,9 +831,7 @@ export class YouTubeEngine {
     });
   }
 
-  /** After the track started: if googlevideo refused this client (HTTP 401/403, or stream
-   * protection saying a token is required), exclude it and pick the track up on the next client
-   * where it stopped. */
+  /** After the track started: if googlevideo refused this client (HTTP 401/403. */
   private onShakaError(error: shaka.util.Error) {
     if (this.addonPlaying) return this.recoverAddon(error);
     const current = this.current;
@@ -897,7 +842,6 @@ export class YouTubeEngine {
     }
     trackLog.w(line, current?.videoId ?? null);
     if (this.loading || !current || error.severity !== shaka.util.Error.Severity.CRITICAL) return;
-    // Recover once per track and client; later errors from the same stream are echoes.
     this.current = null;
     excludeClient(current.videoId, current.client, `stream error ${error.code}`, current.signed);
     const resumeAt = this.audio.currentTime;
@@ -934,7 +878,7 @@ function codecName(codec: string | null): string | null {
   return codec.toUpperCase();
 }
 
-/** Whether the response carries audio URLs to fetch directly (VISIONOS does; the web clients only offer SABR). */
+/** Whether the response carries audio URLs to fetch directly (VISIONOS does. */
 function hasDirectAudio(info: YT.VideoInfo): boolean {
   return !!info.streaming_data?.adaptive_formats.some((f) => f.has_audio && !f.has_video && (f.url || f.signature_cipher || f.cipher));
 }
@@ -943,7 +887,6 @@ function hasDirectAudio(info: YT.VideoInfo): boolean {
 function isRefusal(error: shaka.util.Error): boolean {
   const status = error.data?.[1];
   if (error.code === shaka.util.Error.Code.BAD_HTTP_STATUS && (status === 401 || status === 403)) return true;
-  // The adapter's "Server streaming error": stream protection status 3, a token is required.
   return error.code === shaka.util.Error.Code.HTTP_ERROR && error.data?.[0] === 'Server streaming error';
 }
 

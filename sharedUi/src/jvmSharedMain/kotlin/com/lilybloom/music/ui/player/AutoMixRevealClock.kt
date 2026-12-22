@@ -10,9 +10,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** A display-frame clock for the AutoMix reveal. The controller publishes the audio position every
- * 20-30ms; read alone, that moved the mask in ~33 steps a second on a 120Hz screen, which looked
- * like a low-fps transition however fast frames rendered. */
+/** A display-frame clock for the AutoMix reveal. */
 internal object AutoMixRevealClock {
     private val frame = mutableLongStateOf(0L)
     private var shownGeneration = Long.MIN_VALUE
@@ -20,15 +18,13 @@ internal object AutoMixRevealClock {
 
     /** [sampled] is the caller's own reading of the same generation's progress. */
     fun progress(state: AutoMixVisualState?, sampled: Float): Float {
-        val now = frame.longValue // Observed for per-frame invalidation.
-        // No frame clock yet (or ever, off-device): the sample alone, as before.
+        val now = frame.longValue
         if (now == 0L || state == null || !state.mixActive || state.artworkWindow == null) return sampled
         val at = maxOf(sampled, state.artworkProgressAt(now))
         if (state.generation != shownGeneration) {
             shownGeneration = state.generation
             shown = 0f
         }
-        // A sample can land a hair behind the previous frame's extrapolation; never step back.
         shown = maxOf(shown, at)
         return shown
     }
@@ -42,7 +38,7 @@ internal object AutoMixRevealClock {
     }
 }
 
-/** Run the reveal's frame clock while a window is open. No recomposition per sample. */
+/** Run the reveal's frame clock while a window is open. */
 @Composable
 internal fun AutoMixRevealClockEffect() {
     val feed = PlayerPlatform.host.autoMixVisualState ?: return

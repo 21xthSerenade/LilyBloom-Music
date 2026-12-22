@@ -6,8 +6,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** The Quick Settings tile: plays or pauses whatever LilyBloom Music last had queued, streamed or
- * local, without opening the app. */
+/** The Quick Settings tile: plays or pauses whatever LilyBloom Music last had queued. */
 class PlaybackTile : TileService() {
 
     private val redraw = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> draw() }

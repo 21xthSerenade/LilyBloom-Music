@@ -1,9 +1,7 @@
 import { useEffect, useId, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-/** The app's popup: a scrim, a 14px card that fades in with a slight zoom, a title, its content and
- * a row of buttons on the right. ConfirmDialog (the Automix warning, removing an addon) is one; so
- * is anything that asks for input (adding an addon). */
+/** The app's popup: a scrim, a 14px card that fades in with a slight zoom, a title. */
 export interface DialogProps {
   title: string;
   /** The text under the title, describing what the dialog is for. */

@@ -1,9 +1,7 @@
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 // AGPL-3.0-only: see ./LICENSE and ./NOTICE.md in playback/automix.
 
-/** Analysis worker: essentia.js (WASM) for BPM/ticks/key, plus our own beat-grid regression,
- * downbeat phase, energy curve, and intro/outro. Input audio must be mono 44100 Hz
- * (RhythmExtractor2013 assumes 44.1k). */
+/** Analysis worker: essentia.js (WASM) for BPM/ticks/key. */
 import { EssentiaWASM } from 'essentia.js/dist/essentia-wasm.es.js';
 import Essentia from 'essentia.js/dist/essentia.js-core.es.js';
 import { fitGrid, normalizeTempo, findDownbeat } from './beatgrid';
@@ -65,8 +63,6 @@ self.onmessage = async (ev: MessageEvent<AnalyzeRequest>) => {
 
 function analyze(ess: Essentia, samples: Float32Array, sampleRate: number): AnalysisResult {
   const durationSec = samples.length / sampleRate;
-  // LilyBloom Music: the rhythm windows first, each copied into the WebAssembly heap and freed
-  // again, and only then the whole track for the key: the heap only grows.
   const head = rhythmGrid(ess, samples, sampleRate, 0, Math.min(durationSec, HEAD_SEC));
   const tailGrid = durationSec > HEAD_SEC ? rhythmGrid(ess, samples, sampleRate, Math.max(0, durationSec - TAIL_SEC), durationSec) : head;
   const bpm = head?.bpm ?? tailGrid?.bpm ?? null;
@@ -111,15 +107,15 @@ function analyze(ess: Essentia, samples: Float32Array, sampleRate: number): Anal
 
 /** LilyBloom Music: essentia's "excellent" beat-tracking confidence. */
 const ESS_EXCELLENT = 3.5;
-/** LilyBloom Music: the residual a steady beat still shows, from essentia's 11.6 ms hop and its tick wobble. */
+/** LilyBloom Music: the residual a steady beat still shows. */
 const TICK_JITTER_MS = 20;
 
-/** LilyBloom Music: how much of the opening the mix-in grid is fitted to; the mix-in point is at most a third in. */
+/** LilyBloom Music: how much of the opening the mix-in grid is fitted to. */
 const HEAD_SEC = 100;
-/** LilyBloom Music: how much of the end the mix-out grid is fitted to (a 32-bar blend at 90 BPM is 85 s). */
+/** LilyBloom Music: how much of the end the mix-out grid is fitted to (a 32-bar blend at. */
 const TAIL_SEC = 120;
 
-/** AutoMix's rhythm step (RhythmExtractor2013 -> fitGrid -> downbeat -> confidence) over [startSec, endSec). */
+/** AutoMix's rhythm step (RhythmExtractor2013 -> fitGrid -> downbeat -> confidence) over. */
 function rhythmGrid(ess: Essentia, samples: Float32Array, sampleRate: number, startSec: number, endSec: number): LocalGrid | null {
   const slice = samples.subarray(Math.round(startSec * sampleRate), Math.round(endSec * sampleRate));
   const vec = ess.arrayToVector(slice);
@@ -129,10 +125,6 @@ function rhythmGrid(ess: Essentia, samples: Float32Array, sampleRate: number, st
     rhythm.ticks.delete();
     rhythm.estimates.delete();
     rhythm.bpmIntervals.delete();
-    // essentia multifeature confidence ranges 0..5.32; LilyBloom Music reads it on
-    // essentia's documented scale, where 1.5-3.5 is "good" and above is
-    // "excellent" (AutoMix divided by 5.32, so a well-tracked song topped out
-    // near 0.3 and almost nothing cleared MIN_GRID_CONFIDENCE).
     const essConfidence = Math.max(0, Math.min(1, rhythm.confidence / ESS_EXCELLENT));
     const rawFit = fitGrid(ticks);
     if (!rawFit) return null;
@@ -142,8 +134,6 @@ function rhythmGrid(ess: Essentia, samples: Float32Array, sampleRate: number, st
       bpm: fit.bpm,
       beatIntervalSec: fit.beatIntervalSec,
       firstDownbeatSec: startSec + db.firstDownbeatSec,
-      // jittery ticks (vs the constant grid) and a weak downbeat both reduce trust
-      // (LilyBloom Music: less the ~20 ms essentia's own tick jitter always leaves)
       gridConfidence: essConfidence * Math.exp(-Math.max(0, fit.residualMs - TICK_JITTER_MS) / 50) * (0.5 + 0.5 * db.confidence),
     };
   } finally {

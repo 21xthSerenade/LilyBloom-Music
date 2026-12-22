@@ -34,31 +34,21 @@ import kotlinx.serialization.json.Json
 /** Whether a stream started under this ceiling may be served by [kind]. */
 fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
     AudioQuality.LOSSLESS -> true
-    // No lossless answer is wanted here, and a source that can serve one is
-    // the slow half of the list: an addon fronting several catalogues walks
-    // all of them before it answers, which is seconds spent to land on a
-    // transcode JioSaavn already has at 320.
     AudioQuality.HIGH -> !kind.canServeLossless
     AudioQuality.MEDIUM, AudioQuality.LOW -> kind == SourceKind.YOUTUBE
 }
 
-/** PCM format requested from Media3's AudioTrack sink. FLOAT_32 is not a cosmetic "hi-res" switch:
- * it makes Media3 convert high-resolution integer PCM to IEEE-754 float and configure AudioTrack
- * for PCM_FLOAT. */
+/** PCM format requested from Media3's AudioTrack sink. */
 enum class OutputPcmMode(val label: String) {
     PCM_16("16-bit PCM"),
     FLOAT_32("32-bit float"),
 }
 
-/** Which exclusive output, if any, a track is sent to unchanged. Declared in the order the settings
- * picker lists them; persisted by name, so the order can change freely. */
+/** Which exclusive output, if any, a track is sent to unchanged. */
 enum class BitPerfectMode {
     OFF,
 
-    /**
-     * LilyBloom Music's own USB Audio Class driver on libusb: any Android version,
-     * volume set on the DAC itself. Requires USB permission.
-     */
+    /** LilyBloom Music's own USB Audio Class driver on libusb: any Android version. */
     USB_DIRECT,
 
     /** An AAudio exclusive stream to a built-in DAC, for digital audio players. */
@@ -68,11 +58,9 @@ enum class BitPerfectMode {
     USB_ANDROID,
 }
 
-/** What to keep when a track is saved to the device. Deliberately not [AudioQuality]. That enum
- * budgets a *stream*, and is priced per hour because the same bytes are spent again on every
- * replay. */
+/** What to keep when a track is saved to the device. */
 enum class DownloadQuality(
-    /** Ceiling for the YouTube Opus ladder. [Int.MAX_VALUE] means "whichever rung is best". */
+    /** Ceiling for the YouTube Opus ladder. */
     val maxKbps: Int,
     val label: String,
     val detail: String,
@@ -96,13 +84,10 @@ enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
 
-/** How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut lighter and spaces it
- * to Apple Music's own screens; [LEGACY] is the cut the app shipped with before that, every weight
- * its own and spaced tight. */
+/** How the app's SF Pro Display is set. */
 enum class AppFont { DEFAULT, LEGACY }
 
-/** Which of the equaliser's tabs is driving the sound. One at a time rather than all at once:
- * Dynamic and Manual are two ways of describing the same curve. */
+/** Which of the equaliser's tabs is driving the sound. */
 enum class EqualizerMode {
     /** The tone pad: tilt, contour, and how wide each is. */
     DYNAMIC,
@@ -110,7 +95,7 @@ enum class EqualizerMode {
     /** Seven sliders and a preset list. */
     MANUAL,
 
-    /** Tempo and pitch sliders, sample-rate and balance knobs. Curve flat. */
+    /** Tempo and pitch sliders, sample-rate and balance knobs. */
     TONE,
 }
 
@@ -122,16 +107,11 @@ enum class LocalMusicSort {
     DATE_MODIFIED,
 }
 
-/** Ordering for the track list on an album or playlist page — the same idea as the Downloads
- * folder's sort, with a date option for the one thing a catalogue row can still be dated by: the
- * position it sits at. */
+/** Ordering for the track list on an album or playlist page. */
 enum class SongSort {
     DEFAULT,
 
-    /**
-     * By the file's own track-number tag — only offered on a page whose rows
-     * carry one, which in practice means an album off the device's files.
-     */
+    /** By the file's own track-number tag — only offered on a page whose rows carry one. */
     TRACK_NUMBER,
     TITLE_ASC,
     TITLE_DESC,
@@ -139,9 +119,7 @@ enum class SongSort {
     DATE_ADDED_DESC,
 }
 
-/** App settings, backed by SharedPreferences and exposed as flows. PlaybackService runs in the same
- * process as the UI, so it observes these same flows and applies changes to the live ExoPlayer
- * instance immediately — no restart, no rebinding. */
+/** App settings, backed by SharedPreferences and exposed as flows. */
 object AppSettings {
 
     private lateinit var prefs: SharedPreferences
@@ -152,15 +130,11 @@ object AppSettings {
     /** Encrypted store for Discord, WebDAV, SMB, proxy and other credentials. */
     private lateinit var authStore: AuthStore
 
-    /** Quality ceilings, one per kind of connection — the point of the split is that Wi-Fi can stay
-     * on Lossless while mobile data is capped. Both default to Lossless; the mobile plan is the
-     * user's to budget, not ours to assume. */
+    /** Quality ceilings, one per kind of connection. */
     val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
     val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
 
-    /** The app-wide proxy. Host and port are ordinary preferences; the password is in [authStore]
-     * with the other credentials. [proxyConfig] is the snapshot handed to [ProxyRouter] after
-     * every change. */
+    /** The app-wide proxy. */
     val proxyEnabled = MutableStateFlow(false)
     val proxyProtocol = MutableStateFlow(ProxyProtocol.HTTP)
     val proxyHost = MutableStateFlow("")
@@ -181,43 +155,30 @@ object AppSettings {
     /** Allowed duration difference when replacing a playing stream with one from a source. */
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
 
-    /** What a saved file should be, answered on its own terms. Kept apart from the two ceilings
-     * above on purpose. */
+    /** What a saved file should be, answered on its own terms. */
     val downloadQuality = MutableStateFlow(DownloadQuality.LOSSLESS)
 
     /** Refuse to start a download while the connection charges for data. */
     val wifiOnlyDownloads = MutableStateFlow(true)
 
-    /** Keep ordinary downloads in Music/LilyBloom Music where other music apps can see them. Off
-     * (the default) keeps downloads in this app's private storage. HLS downloads always stay
-     * private because they are a playlist package, not one portable audio file. */
+    /** Keep ordinary downloads in Music/LilyBloom Music where other music apps can see them. */
     val exportDownloads = MutableStateFlow(false)
 
-    /** Check the playlists downloaded whole for newly added songs and download them, in the
-     * background. Off by default: it spends data and storage without being asked each time. See
-     * [com.lilybloom.music.download.PlaylistSync]. */
+    /** Check the playlists downloaded whole for newly added songs and download them. */
     val syncDownloadedPlaylists = MutableStateFlow(false)
 
-    /** Keep every liked song downloaded: the account's Liked Music is fetched whole once, then each
-     * new like follows it. */
+    /** Keep every liked song downloaded: the account's Liked Music is fetched whole once. */
     val downloadLikedSongs = MutableStateFlow(false)
 
     /** Whether the active network charges for data. `null` while offline. */
     val meteredConnection = MutableStateFlow<Boolean?>(null)
 
-    // `losslessAudio` used to live here, behind a "Prefer lossless" switch on the Sources screen.
-
     val crossfadeSeconds = MutableStateFlow(0)
 
-    /** Lets Automix's analyzer decide the transition's timing and length from each track's tempo,
-     * energy and structure, replacing the fixed [crossfadeSeconds] window rather than needing it
-     * set to anything first. */
+    /** Lets Automix's analyzer decide the transition's timing and length from each track's. */
     val smartFadeEnabled = MutableStateFlow(false)
 
-    /**
-     * LilyBloom Music's own haptic switch. On by default, like the controls that were
-     * already buzzing; the system touch-feedback switch still has to be on too.
-     */
+    /** LilyBloom Music's own haptic switch. */
     val hapticFeedbackEnabled = MutableStateFlow(true)
 
     private val _autoMixArtwork = MutableStateFlow(AutoMixArtworkPreferences())
@@ -237,43 +198,31 @@ object AppSettings {
     /** Unprocessed output to a DAC; see [BitPerfectMode]. */
     val bitPerfectMode = MutableStateFlow(BitPerfectMode.OFF)
 
-    /** Lets direct USB play to a DAC with no volume control LilyBloom Music can set: full scale,
-     * with the DAC's own knob (if any) the only volume. Off unless the listener accepts a second
-     * warning. */
+    /** Lets direct USB play to a DAC with no volume control LilyBloom Music can set. */
     val usbAllowFixedVolume = MutableStateFlow(false)
 
-    /** Lets the exclusive output convert a track its DAC can't take as it is, to the DAC's highest
-     * format. Off, such a track goes to normal output and no sample on the exclusive path is ever
-     * changed. */
+    /** Lets the exclusive output convert a track its DAC can't take as it is. */
     val convertForLimitedDac = MutableStateFlow(false)
 
-    /** Level every track to the same loudness, using YouTube's own normalization figure for it —
-     * see [com.lilybloom.music.playback.PlaybackService.setupLoudnessEnhancer]. */
+    /** Level every track to the same loudness, using YouTube's own normalization figure for it. */
     val loudnessNormalization = MutableStateFlow(true)
 
     /** Skip loudness normalization while the active output is the phone's own speaker. */
     val loudnessOffOnSpeaker = MutableStateFlow(true)
 
-    /** Whether a source offering a Dolby Atmos rendition is allowed to serve it. On by default:
-     * where the device can decode it, Atmos is the premium rendition the catalogue holds and the
-     * one most people are paying a subscription for. */
+    /** Whether a source offering a Dolby Atmos rendition is allowed to serve it. */
     val dolbyAtmos = MutableStateFlow(true)
 
-    /** Play a YouTube-queued track straight from an addon ranked above YouTube, rather than
-     * starting it on YouTube and swapping up mid-song. */
+    /** Play a YouTube-queued track straight from an addon ranked above YouTube. */
     val directSourceStream = MutableStateFlow(false)
 
-    /** The listener's word that their YouTube account has Premium, and that YouTube playback should
-     * take the signed-in route that reaches Premium's ~256kbps Opus (itag 774) instead of the
-     * anonymous 251 — the route age-restricted tracks already take. */
+    /** The listener's word that their YouTube account has Premium. */
     val youtubePremiumAudio = MutableStateFlow(false)
 
-    /** Widens stereo output via [com.lilybloom.music.playback.SpatialAudioProcessor], a stereo
-     * widening + cross-feed effect running inside ExoPlayer's own pipeline. */
+    /** Widens stereo output via [com.lilybloom.music.playback.SpatialAudioProcessor]. */
     val spatialAudio = MutableStateFlow(false)
 
-    /** The app's own equaliser, master switch. Separate from the system equaliser row beside it,
-     * which is still there and still opens the device's panel. */
+    /** The app's own equaliser, master switch. */
     val equalizerEnabled = MutableStateFlow(false)
 
     /** Which tab is driving it. */
@@ -288,20 +237,16 @@ object AppSettings {
     /** Tone pad bandwidth: Broad when false, Focused when true. */
     val equalizerFocused = MutableStateFlow(false)
 
-    /** Left/right trim, -1 hard left to +1 hard right. Applies to every tab. */
+    /** Left/right trim, -1 hard left to +1 hard right. */
     val equalizerBalance = MutableStateFlow(0f)
 
-    /** Tone tab tempo, in whole percent around 0: +10 plays a tenth faster at the same pitch. Only
-     * in force while the equaliser is on and the Tone tab is the one driving — see
-     * [com.lilybloom.music.playback.toneFactors]. */
+    /** Tone tab tempo, in whole percent around 0: +10 plays a tenth faster at the same pitch. */
     val equalizerTempoPercent = MutableStateFlow(0)
 
     /** Tone tab pitch, in whole percent around 0, at the same tempo. */
     val equalizerPitchPercent = MutableStateFlow(0)
 
-    /** Tone tab sample rate, in whole percent around 0. This is a resample factor, not a claim
-     * about the output rate: it scales tempo and pitch together, exactly as playing the samples
-     * back at a different rate would. */
+    /** Tone tab sample rate, in whole percent around 0. */
     val equalizerSampleRatePercent = MutableStateFlow(0)
 
     /** The manual tab's seven gains, in decibels, low to high. */
@@ -312,13 +257,13 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
 
-    /** Karaoke is on. For this session only: it starts off at every launch. */
+    /** Karaoke is on. */
     val karaokeEnabled = MutableStateFlow(false)
 
     /** Karaoke offered at all (Settings, in beta): without it the lyrics view has no mic. */
     val karaokeFeature = MutableStateFlow(false)
 
-    /** Karaoke's four levels (vocals, drums, bass, other), 1 as recorded and 0 as much out as the stems find. */
+    /** Karaoke's four levels (vocals, drums, bass, other). */
     val karaokeMix = MutableStateFlow(com.lilybloom.music.ui.player.KaraokeMix())
 
     /** What Karaoke is doing, for the button; written by the playback service. */
@@ -344,10 +289,7 @@ object AppSettings {
     /** Put the playing track's codec, bitrate and sample rate on the player. */
     val showNerdStats = MutableStateFlow(false)
 
-    /**
-     * The "Best Part" button on the player's artwork, which skips to the part of
-     * the song listeners replay most. On unless turned off.
-     */
+    /** The "Best Part" button on the player's artwork. */
     val showBestPart = MutableStateFlow(true)
 
     /** Show the output / Listen Together pill under the player's transport. */
@@ -359,12 +301,10 @@ object AppSettings {
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
 
-    /** Whether the welcome pages (party name, then YouTube sign-in) have been through. Absent
-     * rather than true for anyone updating from a build that had no onboarding, so they get it
-     * once too — they have no party name yet. */
+    /** Whether the welcome pages (party name, then YouTube sign-in) have been through. */
     val onboardingComplete = MutableStateFlow(false)
 
-    /** Requests a sustained high-refresh UI. Off keeps Android's automatic policy. */
+    /** Requests a sustained high-refresh UI. */
     val highPerformanceMode = MutableStateFlow(false)
 
     /** Preferred UI refresh rate while [highPerformanceMode] is enabled. */
@@ -376,7 +316,7 @@ object AppSettings {
     /** Hides the drag handle at the top of the main player; dragging down still closes it. */
     val hidePlayerHandle = MutableStateFlow(false)
 
-    /** Hides the device status bar (clock, battery, notifications) while the main player is open. */
+    /** Hides the device status bar (clock, battery. */
     val hideStatusBarInPlayer = MutableStateFlow(false)
 
     /** Hides the "Playing from" / "Played by" caption at the top of the main player. */
@@ -396,9 +336,7 @@ object AppSettings {
     /** Once a song has been suggested or played this session, AutoPlay won't offer it again. */
     val dontRepeatSuggestions = MutableStateFlow(false)
 
-    /** Music videos are replaced by their audio track, from an installed addon when one has it and
-     * YouTube Music's own audio version otherwise — see
-     * [com.lilybloom.music.playback.MusicOnlyPlayback]. */
+    /** Music videos are replaced by their audio track. */
     val preferMusicOnly = MutableStateFlow(false)
 
     /** Home's Recents shelf. */
@@ -410,47 +348,37 @@ object AppSettings {
     /** Home's Top Picks for You shelf. */
     val hideTopPicks = MutableStateFlow(false)
 
-    /** Speed dial on Home: YouTube's Listen again — what the account plays most, the shelf YouTube
-     * Music's own apps now call Speed dial — drawn as a grid at the head of Home. Off keeps it as
-     * the feed sends it. */
+    /** Speed dial on Home: YouTube's Listen again. */
     val homeSpeedDial = MutableStateFlow(false)
 
     /** Home's row of category chips (Podcasts, Romance, Relax…) at the top of the feed. */
     val hideHomeChips = MutableStateFlow(false)
 
-    /** Home's Find Your Mood shelf. Explore's moods are a page the listener opened, so they stay. */
+    /** Home's Find Your Mood shelf. */
     val hideHomeMoods = MutableStateFlow(false)
 
-    /** The listener's own order and visibility for Home's rows. An empty layout is the default —
-     * the feed's own order, every row shown — and is what "Restore default" returns to. */
+    /** The listener's own order and visibility for Home's rows. */
     val homeLayout = MutableStateFlow(HomeLayout.Default)
 
-    /** Music videos are square wherever they show — see [com.lilybloom.music.ui.components.VideoThumbnails]. */
+    /** Music videos are square wherever they show. */
     val squareVideoThumbnails = MutableStateFlow(false)
 
     /** Analyzes audio waveform/envelope to align matching playback moment between versions. */
     val smartVersionAlignment = MutableStateFlow(true)
 
-    /** Drops haze blur (status bar, mini player, bottom fade, lyrics focus) for a solid-fill look. */
+    /** Drops haze blur (status bar, mini player, bottom fade. */
     val reduceDynamicBlur = MutableStateFlow(false)
 
-    /**
-     * Draws the player's glyphs and text, and the dark menus' rows, in plain white
-     * over what is behind them instead of blending the artwork's colour into them.
-     */
+    /** Draws the player's glyphs and text, and the dark menus' rows. */
     val disableBlendEffects = MutableStateFlow(false)
 
-    /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
+    /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar. */
     val liquidGlass = MutableStateFlow(false)
 
-    /** Frosts the glass instead of refracting it, for phones the lens shader is too much for: the
-     * bar's rim, shadow, tint and motion all stay. A Liquid Glass option, honoured only while
-     * [liquidGlass] is on. */
+    /** Frosts the glass instead of refracting it. */
     val glassPerformance = MutableStateFlow(false)
 
-    /** Blurs what scrolls under the status bar and the top controls, easing out just below them,
-     * instead of fading it to the page colour. A Liquid Glass option, honoured only while
-     * [liquidGlass] is on. Off by default: it costs frames. */
+    /** Blurs what scrolls under the status bar and the top controls. */
     val progressiveBlur = MutableStateFlow(false)
 
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
@@ -459,17 +387,13 @@ object AppSettings {
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
-    /** How the sung line moves, one choice for the player, the fullscreen panel, the floating
-     * lyrics and the lyric video alike. */
+    /** How the sung line moves, one choice for the player, the fullscreen panel. */
     val lyricMotionStyle = MutableStateFlow(LyricMotionStyle.KaraokeSweep)
 
-    /** How far the lyric video's code editor screen leans, as a signed percent: 0 stands it
-     * upright, the ends lean it fully either way. It opens leaning, the way the reference video
-     * stages it, and the studio's slider moves it from there. */
+    /** How far the lyric video's code editor screen leans. */
     val lyricCodeTiltPercent = MutableStateFlow(DEFAULT_LYRIC_CODE_TILT_PERCENT)
 
-    /** How strongly the lyric video's code editor screen is staged in depth, as a signed percent: 0
-     * flat, the ends at full perspective either way, negative mirroring it. */
+    /** How strongly the lyric video's code editor screen is staged in depth. */
     val lyricCodeDepthPercent = MutableStateFlow(DEFAULT_LYRIC_CODE_DEPTH_PERCENT)
 
     /** How the lyric video's code camera moves, persisted by name. */
@@ -480,13 +404,11 @@ object AppSettings {
     /** Which language the lyrics translate button translates *into*. */
     val translationLanguage = MutableStateFlow("")
 
-    /** Plays a looping video behind the cover art on the player when one is published for the track
-     * — Spotify's Canvas, Apple's motion artwork. */
+    /** Plays a looping video behind the cover art on the player when one is published for the. */
     val animatedCanvas = MutableStateFlow(true)
     val disableArtistVideo = MutableStateFlow(false)
 
-    /** Whether [animatedCanvas] is allowed to actually stream on a metered connection, as distinct
-     * from the switch that turns the feature off altogether. */
+    /** Whether [animatedCanvas] is allowed to actually stream on a metered connection. */
     val canvasOverCellular = MutableStateFlow(false)
 
     val disableSpotifyCanvas = MutableStateFlow(false)
@@ -504,24 +426,17 @@ object AppSettings {
         effectivePrioritizeSpotifyCanvas.value = prioritizeSpotifyCanvas.value && !disableSpotifyCanvas.value
     }
 
-    /** Secondary artist art: a user-hosted artist-signature API used only when Apple Music has no
-     * title logo. Blank URL means unconfigured and the lookup is skipped entirely — there is no
-     * hosted default. */
+    /** Secondary artist art: a user-hosted artist-signature API used only when Apple Music has. */
     val signatureApiEnabled = MutableStateFlow(false)
     val signatureApiUrl = MutableStateFlow("")
 
-    /** Blows the player's cover art out to a full-bleed banner running off the top of the screen,
-     * rather than sitting it in a square card. */
+    /** Blows the player's cover art out to a full-bleed banner running off the top of the. */
     val fullBleedArtwork = MutableStateFlow(false)
 
-    /** The player's sleeve as a vinyl record: circular, grooved, turning while the track plays and
-     * holding its angle while paused. Off is the square album sleeve. Overrides [fullBleedArtwork]
-     * while on: a disc has no banner shape to blow out to. */
+    /** The player's sleeve as a vinyl record: circular, grooved. */
     val vinylArtwork = MutableStateFlow(false)
 
-    /** Optional effects for the vinyl sleeve, each its own switch and all off by default. They only
-     * ever draw on the still-sleeve disc: a music video or an animated cover replaces the disc,
-     * and with it every effect. */
+    /** Optional effects for the vinyl sleeve, each its own switch and all off by default. */
     /** The disc pulses gently, like a beat, while the track plays. */
     val vinylBeatPulse = MutableStateFlow(false)
 
@@ -534,57 +449,38 @@ object AppSettings {
     /** Rings ripple out from the disc's edge while the track plays. */
     val vinylRippleRings = MutableStateFlow(false)
 
-    /** The album and playlist page's answer to [fullBleedArtwork]: the sleeve runs edge to edge off
-     * the top of the screen and dissolves into the page colour, instead of sitting framed in the
-     * middle. */
+    /** The album and playlist page's answer to [fullBleedArtwork]. */
     val fullBleedDetailArtwork = MutableStateFlow(false)
 
     /** Shows the track's total duration at the end of the player scrubber. */
     val showTotalDuration = MutableStateFlow(false)
 
-    /** What the main player stands on below the artwork. [PlayerTheme.DEFAULT] because that is the
-     * look people asked to have back. */
+    /** What the main player stands on below the artwork. */
     val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
 
-    /** Time-synced lyrics on the player, lit up as they are sung. On by default — it is most of the
-     * point of the player screen — but it reaches third-party lyric databases for every track
-     * played, so it stays a switch. */
+    /** Time-synced lyrics on the player, lit up as they are sung. */
     val syncedLyrics = MutableStateFlow(true)
 
-    /** The databases [syncedLyrics] may ask. Empty is the same as off. */
+    /** The databases [syncedLyrics] may ask. */
     val lyricsSources = MutableStateFlow(LyricsSource.offered.toSet())
 
-    /** The order [lyricsSources] are asked in — see
-     * [LyricsRepository][com.lilybloom.music.data.lyrics.LyricsRepository]: every enabled source
-     * is asked at once. */
+    /** The order [lyricsSources] are asked in — see. */
     val lyricsSourceOrder = MutableStateFlow<List<LyricsSource>>(LyricsSource.offered)
 
-    /** Off, the highest-priority source to answer at all is taken as the lyrics, word-synced or
-     * not. */
+    /** Off, the highest-priority source to answer at all is taken as the lyrics. */
     val prioritizeSyllableSync = MutableStateFlow(false)
 
-    /**
-     * Disk budget for cached audio. [AudioCache][com.lilybloom.music.playback.AudioCache] evicts past it.
-     * [UNLIMITED_CACHE_LIMIT_BYTES] means no ceiling of the app's own.
-     */
+    /** Disk budget for cached audio. */
     val audioCacheLimitBytes = MutableStateFlow(DEFAULT_CACHE_LIMIT_BYTES)
 
-    /** Whether Library's "On device" shelf carries the Cached songs folder — the YouTube and
-     * JioSaavn tracks the song cache is holding. On by default, like BitChord: the cache folder
-     * sits in Library unless the listener hides it in Settings. */
+    /** Whether Library's "On device" shelf carries the Cached songs folder. */
     val showCacheFolder = MutableStateFlow(true)
 
-    // ── Replay ──────────────────────────────────────────────────────────────
-
-    /** Whether Replay may work out a genre chart. Its own switch because it is the one part of
-     * Replay that isn't purely local: everything else on that page is counted on this device and
-     * never leaves it, while a genre has to be looked up by artist name. */
+    /** Whether Replay may work out a genre chart. */
     val replayGenres = MutableStateFlow(true)
-
-    // ── Library ─────────────────────────────────────────────────────────────
 
     /** Hides short clips, recorder output and non-music formats from Local Music. */
     val filterNonMusicAudio = MutableStateFlow(true)
@@ -596,39 +492,29 @@ object AppSettings {
     /** Layout used by the Recents shelf on Play; compact tracks are the default. */
     val librarySort = MutableStateFlow(LibrarySort.DEFAULT)
 
-    /** Each album/playlist page's track-list order, keyed by browse id — Spotify-style, every page
-     * keeps its own. A page never touched reads as [SongSort.DEFAULT]. */
+    /** Each album/playlist page's track-list order, keyed by browse id. */
     val detailSongSorts = MutableStateFlow<Map<String, SongSort>>(emptyMap())
 
     /** Empty means every MediaStore folder; otherwise this is a persisted SAF tree URI. */
     val localMusicFolderUri = MutableStateFlow("")
 
-    // ── WebDAV ────────────────────────────────────────────────────────────
-
-    /** Remote music library over WebDAV (e.g. Nextcloud's Music folder). */
+    /** Remote music library over WebDAV (e.g. */
     val webdavUrl = MutableStateFlow("")
     val webdavUsername = MutableStateFlow("")
     val webdavPassword = MutableStateFlow("")
 
-    // ── SMB ───────────────────────────────────────────────────────────────
-
-    /** Remote music library on an SMB file share (a NAS, a Windows box). Stored like the WebDAV
-     * settings: host, share, base folder and username in plain prefs, the password mirrored out of
-     * [AuthStore] so it stays encrypted at rest and out of backup exports. */
+    /** Remote music library on an SMB file share (a NAS, a Windows box). */
     val smbHost = MutableStateFlow("")
     val smbShare = MutableStateFlow("")
     val smbBasePath = MutableStateFlow("")
     val smbUsername = MutableStateFlow("")
     val smbPassword = MutableStateFlow("")
 
-    /** Browse ids of the playlists pinned to the top of the Library tab, in the order they were
-     * pinned. */
+    /** Browse ids of the playlists pinned to the top of the Library tab. */
     val pinnedPlaylists = MutableStateFlow<List<String>>(emptyList())
 
     /** How many playlists [pinnedPlaylists] can hold at once. */
     const val MAX_PINNED_PLAYLISTS = 5
-
-    // ── Scrobbling ──────────────────────────────────────────────────────
 
     /** One release gate shared by the settings UI and the playback service. */
     val scrobblingAvailable = true
@@ -648,9 +534,7 @@ object AppSettings {
     val listenBrainzEnabled = MutableStateFlow(false)
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
-    /** Self-hosted Resonance scrobbling. There is deliberately no default server or API key: a
-     * scrobble is the listener's history leaving the device, so the destination is theirs to type
-     * in — [resonanceServer]. */
+    /** Self-hosted Resonance scrobbling. */
     val resonanceEnabled = MutableStateFlow(false)
     val resonanceServer = MutableStateFlow("")
     val resonanceUsername = MutableStateFlow("")
@@ -660,15 +544,10 @@ object AppSettings {
     val resonanceThresholdPercent = MutableStateFlow(DEFAULT_RESONANCE_THRESHOLD_PERCENT)
     val spotifySpdcToken = MutableStateFlow("")
 
-    // ── Discord Rich Presence ───────────────────────────────────────────
-
-    /** The connected Discord account's token, mirrored out of [AuthStore] so
-     * [PlaybackService][com.lilybloom.music.playback.PlaybackService] can pick up a login without
-     * polling for one. Empty means not connected. */
+    /** The connected Discord account's token, mirrored out of [AuthStore] so. */
     val discordToken = MutableStateFlow("")
 
-    /** Who the token belongs to, cached at login. Kept so the settings screen can show the account
-     * without a round trip every time it opens, and can still show it offline. */
+    /** Who the token belongs to, cached at login. */
     val discordUsername = MutableStateFlow("")
     val discordName = MutableStateFlow("")
     val discordAvatar = MutableStateFlow("")
@@ -687,7 +566,7 @@ object AppSettings {
     val discordStatus = MutableStateFlow("online")
     val discordActivityType = MutableStateFlow("listening")
 
-    /** Overrides the "Listening to ___" line; empty means the app's own name. */
+    /** Overrides the "Listening to _" line; empty means the app's own name. */
     val discordActivityName = MutableStateFlow("")
 
     val discordButton1Text = MutableStateFlow("")
@@ -701,53 +580,41 @@ object AppSettings {
     /** Published by PlaybackService so the UI can open the system equalizer. */
     val audioSessionId = MutableStateFlow(0)
 
-    /** True only while a Automix transition that is actually *mixing* is audible — one that
-     * beat-matched, cued the incoming track into its arrangement, or rode a filter. */
+    /** True only while a Automix transition that is actually *mixing* is audible. */
     val smartMixInProgress = MutableStateFlow(false)
 
-    /** The Automix blend in flight — its progress and the beat it runs on — or null between blends.
-     * Published by the crossfade controller every fade tick; read it in draw, not in composition. */
+    /** The Automix blend in flight — its progress and the beat it runs on. */
     val smartMixBlend = MutableStateFlow<MixBlend?>(null)
 
     /** The Automix blend in flight laid out for the mix popup, or null between blends. */
     val smartMixView = MutableStateFlow<MixTransitionView?>(null)
 
-    /** How far through [smartMixView]'s blend playback is, 0..1. Read it in draw. */
+    /** How far through [smartMixView]'s blend playback is, 0..1. */
     val smartMixProgress = MutableStateFlow(0f)
 
-    /** The *next* Automix transition laid out for the mix popup, as the plan stands right now — for
-     * a popup opened by hand from the player's menu between blends. Only published while
-     * [mixViewOpen], and null whenever [smartMixView] has a blend to show instead. */
+    /** The *next* Automix transition laid out for the mix popup. */
     val smartMixPreview = MutableStateFlow<MixTransitionView?>(null)
 
-    /** The mix popup is up. Written by the player; tells the crossfade controller someone is looking. */
+    /** The mix popup is up. */
     val mixViewOpen = MutableStateFlow(false)
 
-    /** True while a version switch is fetching and analysing the other cut before playback actually
-     * moves. */
+    /** True while a version switch is fetching and analysing the other cut before playback. */
     val versionAlignmentInProgress = MutableStateFlow(false)
 
 
-    /** How much of the *upcoming* transition has been analysed, for stats for nerds. Published by
-     * the crossfade controller, which is the only thing that knows which two tracks the next
-     * transition is between. */
+    /** How much of the *upcoming* transition has been analysed, for stats for nerds. */
     val smartAnalysis = MutableStateFlow(SmartAnalysis())
 
-    /** Automix's detailed line for stats for nerds: each song's analysis while it waits, then the
-     * planned mix (a loop mix's loops and tempo ramp, a blend's length and stretch, or why the
-     * pair isn't beatmatched). */
+    /** Automix's detailed line for stats for nerds: each song's analysis while it waits. */
     val automixDetail = MutableStateFlow<String?>(null)
 
     /** The phone is too hot for Automix to start analysing; see TrackAnalyzer's `overheated`. */
     val automixCooling = MutableStateFlow(false)
 
-    /** Where on the *playing* track the next transition is planned to happen, as fractions of its
-     * duration, or null when there is nothing worth drawing. */
+    /** Where on the *playing* track the next transition is planned to happen. */
     val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
 
-    /** A temporary cap on [effectiveAudioQuality], for as long as something other than this phone's
-     * own speaker is playing — the LilyBloom Music watch app, whose audio goes over a Bluetooth
-     * link that cannot keep up with lossless. */
+    /** A temporary cap on [effectiveAudioQuality]. */
     val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
 
     /** The ceiling that applies to a stream started right now. */
@@ -759,10 +626,7 @@ object AppSettings {
             override = streamCeilingOverride.value,
         )
 
-    /**
-     * [effectiveAudioQuality] from values a caller already holds — a screen
-     * that collected the four flows so it recomposes when any of them moves.
-     */
+    /** [effectiveAudioQuality] from values a caller already holds. */
     fun ceilingFor(
         wifi: AudioQuality,
         cellular: AudioQuality,
@@ -774,15 +638,11 @@ object AppSettings {
         return if (chosen.ordinal > cap.ordinal) cap else chosen
     }
 
-    /** Whether a download may start on the connection in hand. A null [meteredConnection] means
-     * there is no active network, and that is deliberately allowed through: a download with
-     * nothing to download over fails on the network and says so, which is true. */
+    /** Whether a download may start on the connection in hand. */
     val downloadsAllowedNow: Boolean
         get() = !wifiOnlyDownloads.value || meteredConnection.value != true
 
-    /** [authStore] is the application's own, passed in rather than opened again: each open of the
-     * encrypted store is a keystore round trip, and a second one here was a measurable slice of
-     * cold start. */
+    /** [authStore] is the application's own, passed in rather than opened again. */
     fun init(context: Context, authStore: AuthStore) {
         prefs = context.getSharedPreferences("lilybloom_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
@@ -796,17 +656,13 @@ object AppSettings {
         watchConnection(context)
     }
 
-    /** Re-reads every setting off disk. The one caller is an import
-     * ([Backup][com.lilybloom.music.data.stats.Backup]), which writes the whole preference file
-     * underneath these flows. */
+    /** Re-reads every setting off disk. */
     fun reload() {
         if (!this::prefs.isInitialized) return
         readAll()
     }
 
-    /** Saves the app-wide proxy and applies it to new connections. One setter rather than six: a
-     * form is saved as a whole, and applying the six fields one at a time would briefly route
-     * through a half-written endpoint. */
+    /** Saves the app-wide proxy and applies it to new connections. */
     fun setProxyConfig(config: ProxyConfig) {
         if (!this::prefs.isInitialized) return
         val normalized = config.normalized()
@@ -829,12 +685,10 @@ object AppSettings {
         if (previous != normalized) Http.evictConnections()
     }
 
-    /** Clears the app-wide proxy. Per-source overrides are left alone. */
+    /** Clears the app-wide proxy. */
     fun clearProxy() = setProxyConfig(ProxyConfig())
 
-    /** Credentials ([SECRETS]) live in [authStore]'s encrypted file, not this one: this file is in
-     * Android's Auto Backup, so a scrobbler session key or the Spotify cookie kept here was copied
-     * to the cloud in plain text and came back on any phone restored. */
+    /** Credentials ([SECRETS]) live in [authStore]'s encrypted file. */
     private fun moveSecretsOutOfSettings() {
         val stale = SECRETS.filter { prefs.contains(it) }
         if (stale.isEmpty()) return
@@ -997,8 +851,6 @@ object AppSettings {
             com.lilybloom.music.ui.lyricvideo.LyricCodeCamera.fromName(
                 prefs.getString(KEY_LYRIC_CODE_CAMERA, null),
             )
-        // Hebrew is no longer offered as a translation target; a stored
-        // pick from before its removal falls back to the app language.
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "")
             .orEmpty()
             .takeUnless { it == "iw" || it == "he" }
@@ -1024,7 +876,6 @@ object AppSettings {
         vinylRippleRings.value = prefs.getBoolean(KEY_VINYL_RIPPLE_RINGS, false)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
-        // The old legacy mesh switch answers until a theme has been picked.
         playerTheme.value = runCatching {
             PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
         }.getOrElse {
@@ -1115,8 +966,7 @@ object AppSettings {
         discordInfoDismissed.value = prefs.getBoolean(KEY_DISCORD_INFO_DISMISSED, false)
     }
 
-    /** True the first time this is called after [currentVersionCode] rises above whatever was last
-     * recorded — i.e. once per update, on the first launch after it installs. */
+    /** True the first time this is called after [currentVersionCode] rises above whatever was. */
     fun consumeVersionUpdate(currentVersionCode: Int): Boolean {
         val last = prefs.getInt(KEY_LAST_VERSION_CODE, currentVersionCode)
         if (last != currentVersionCode) {
@@ -1125,9 +975,7 @@ object AppSettings {
         return currentVersionCode > last
     }
 
-    /** A ceiling saved when there was only one applies to both connections. Someone who picked Low
-     * to protect a data plan would not thank us for quietly putting Wi-Fi *and* mobile back on
-     * High. */
+    /** A ceiling saved when there was only one applies to both connections. */
     private fun migrateSingleQuality() {
         val legacy = prefs.getString(KEY_QUALITY_LEGACY, null) ?: return
         prefs.edit()
@@ -1142,12 +990,9 @@ object AppSettings {
         return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(AudioQuality.LOSSLESS)
     }
 
-    /** Write down what the download path was already doing, before it starts being asked instead. */
+    /** Write down what the download path was already doing. */
     private fun migrateDownloadQuality() {
         if (prefs.contains(KEY_QUALITY_DOWNLOAD)) return
-        // Was derived from the old `losslessAudio` switch, which defaulted to
-        // on; LOSSLESS is what that produced for all but the few installs that
-        // had turned it off, and is the default a fresh install gets anyway.
         prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.LOSSLESS.name).apply()
     }
 
@@ -1156,8 +1001,7 @@ object AppSettings {
         return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.LOSSLESS)
     }
 
-    /** Track the active network so [effectiveAudioQuality] can answer without touching
-     * ConnectivityManager. */
+    /** Track the active network so [effectiveAudioQuality] can answer without touching. */
     private fun watchConnection(context: Context) {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
         val refresh = {
@@ -1272,8 +1116,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, value).apply()
     }
 
-    // At either edge, skip the generation already in flight. Even a rapid
-    // off/on round trip cannot revive the artwork on a renderer just mounting.
     private fun artworkCutoff(previous: Long): Long =
         maxOf(previous, AutoMixVisualFeed.state.value?.generation ?: 0L)
 
@@ -1305,7 +1147,6 @@ object AppSettings {
     fun setYoutubePremiumAudio(value: Boolean) {
         youtubePremiumAudio.value = value
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
-        // Remembered URLs were picked under the old route; the next play asks again.
         StreamResolver.forgetResolved()
     }
 
@@ -1386,7 +1227,7 @@ object AppSettings {
         prefs.edit().putString(KEY_EQ_BANDS, clamped.joinToString(",")).apply()
     }
 
-    /** Applies a preset's curve. [EqualizerPreset.CUSTOM] carries none, so it does nothing. */
+    /** Applies a preset's curve. */
     fun setEqualizerPreset(preset: EqualizerPreset) {
         if (preset == EqualizerPreset.CUSTOM) return
         setEqualizerBands(preset.bands)
@@ -1397,8 +1238,6 @@ object AppSettings {
             ?.split(",")
             ?.mapNotNull { it.trim().toFloatOrNull() }
             .orEmpty()
-        // Padded rather than rejected: a backup written by a build with a
-        // different number of bands should restore the ones it does have.
         return List(EqLayout.MANUAL_COUNT) {
             stored.getOrElse(it) { 0f }.coerceIn(-EqLayout.MANUAL_RANGE_DB, EqLayout.MANUAL_RANGE_DB)
         }
@@ -1550,7 +1389,7 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_HIDE_HOME_MOODS, value).apply()
     }
 
-    /** Saves the listener's Home order and visibility. An empty layout restores the default. */
+    /** Saves the listener's Home order and visibility. */
     fun setHomeLayout(layout: HomeLayout) {
         homeLayout.value = layout
         prefs.edit()
@@ -1678,16 +1517,11 @@ object AppSettings {
         lyricsSources.value = value
         prefs.edit()
             .putString(KEY_LYRICS_SOURCES, value.joinToString(",") { it.name })
-            // Everything that was on the list this choice was made from, so a
-            // later build can tell a source the user turned off from one they
-            // have never been shown. See [readLyricsSources].
             .putString(KEY_LYRICS_SOURCES_SEEN, LyricsSource.offered.joinToString(",") { it.name })
             .apply()
     }
 
-    /** Stored as a joined list of names rather than a string set: a name that no longer exists — a
-     * source dropped in a later build — has to fall out quietly, and the default when nothing has
-     * been saved is "all of them". */
+    /** Stored as a joined list of names rather than a string set. */
     private fun readLyricsSources(): Set<LyricsSource> {
         val stored = prefs.getString(KEY_LYRICS_SOURCES, null)
             ?: return LyricsSource.offered.toSet()
@@ -1701,8 +1535,7 @@ object AppSettings {
     private fun List<String>.toSources(): Set<LyricsSource> =
         mapNotNull { name -> LyricsSource.entries.firstOrNull { it.name == name } }.toSet()
 
-    /** The sources that existed before [KEY_LYRICS_SOURCES_SEEN] was written. Fixed forever: it
-     * describes what an old build could have saved, so it does not grow when [LyricsSource] does. */
+    /** The sources that existed before [KEY_LYRICS_SOURCES_SEEN] was written. */
     private val LEGACY_SOURCES = setOf(
         LyricsSource.LYRICS_PLUS,
         LyricsSource.BETTER_LYRICS,
@@ -1717,9 +1550,7 @@ object AppSettings {
         prefs.edit().putString(KEY_LYRICS_SOURCE_ORDER, value.joinToString(",") { it.name }).apply()
     }
 
-    /** A named source dropped from the stored order — an upgrade removed or hid it since it was
-     * saved — falls out on read; one added since slots in after its declared neighbour (see
-     * [LyricsSource.ordered]). */
+    /** A named source dropped from the stored order. */
     private fun readLyricsSourceOrder(): List<LyricsSource> {
         val stored = prefs.getString(KEY_LYRICS_SOURCE_ORDER, null)
             ?: return LyricsSource.offered
@@ -1733,9 +1564,7 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, value).apply()
     }
 
-    /** Puts the source list, its order and [prioritizeSyllableSync] back the way a fresh install
-     * finds them. [syncedLyrics] itself is left alone — this is "start over on *which* lyrics",
-     * not "turn lyrics off". */
+    /** Puts the source list, its order and [prioritizeSyllableSync] back the way a fresh. */
     fun resetLyricsSourceSettings() {
         setLyricsSources(LyricsSource.offered.toSet())
         setLyricsSourceOrder(LyricsSource.offered)
@@ -1838,10 +1667,7 @@ object AppSettings {
         prefs.edit().putString(KEY_LAST_PLAYER_SCREEN, value.name).apply()
     }
 
-    /**
-     * Clamped to [DEFAULT_CACHE_LIMIT_BYTES]..[MAX_CACHE_LIMIT_BYTES] — the floor is the default, not zero.
-     * Anything past [MAX_CACHE_LIMIT_BYTES] is [UNLIMITED_CACHE_LIMIT_BYTES].
-     */
+    /** Clamped to [DEFAULT_CACHE_LIMIT_BYTES]..[MAX_CACHE_LIMIT_BYTES]. */
     fun setAudioCacheLimitBytes(value: Long) {
         val clamped = clampCacheLimit(value)
         audioCacheLimitBytes.value = clamped
@@ -1870,9 +1696,6 @@ object AppSettings {
     fun setLastfmSessionKey(value: String) {
         lastfmSessionKey.value = value
         putSecret(KEY_LASTFM_SESSION_KEY, value)
-        // Disconnecting is a sign-out: the listens waiting to be delivered
-        // belong to the account that just left and must not be sent under the
-        // next one, nor left on disk for it to find.
         if (value.isBlank()) ScrobbleRetry.clearLastFm()
     }
 
@@ -2300,19 +2123,13 @@ object AppSettings {
         setDiscordAccount("", "", null)
     }
 
-    // ── Backup ──────────────────────────────────────────────────────────────
-
-    /** Every stored preference, for an export. Read off the preference file wholesale rather than
-     * assembled from the flows above, so a setting added in a later build is in the backup the day
-     * it is added instead of the day somebody remembers to list it here. */
+    /** Every stored preference, for an export. */
     fun exportPrefs(): Map<String, Any?> {
         if (!this::prefs.isInitialized) return emptyMap()
         return prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
     }
 
-    /** Replaces the preference file with [values] and re-reads it. A replace, not a merge: a
-     * partial restore leaves a device holding half of one configuration and half of another, which
-     * is the one outcome nobody asked for. */
+    /** Replaces the preference file with [values] and re-reads it. */
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
         val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
@@ -2348,8 +2165,7 @@ object AppSettings {
         KEY_PROXY_PASSWORD,
     )
 
-    /** Preferences that describe *this device* rather than this configuration, and so are neither
-     * exported nor overwritten by an import. */
+    /** Preferences that describe *this device* rather than this configuration. */
     private val DEVICE_LOCAL = setOf(
         "downloaded_tracks",
         "downloaded_tracks_metadata",

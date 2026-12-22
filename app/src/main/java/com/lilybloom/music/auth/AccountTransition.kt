@@ -1,18 +1,13 @@
 package com.lilybloom.music.auth
 
-/** A persisted, in-flight account switch. Stored in [AuthStore]'s encrypted prefs so that a process
- * death in the middle of a switch is detectable on the next launch instead of leaving the two
- * accounts' state interleaved in the shared session. */
+/** A persisted, in-flight account switch. */
 data class AccountTransition(
     val from: String?,
     val to: String,
     val startedAt: Long,
 )
 
-/**
- * Pure helpers for the transition state machine, kept free of Android so they can be exercised
- * directly.
- */
+/** Pure helpers for the transition state machine. */
 object AccountTransitionRules {
 
     /** A transition is complete only when the target account is the active one. */

@@ -34,8 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 
-/** The iOS switch, copied at its real proportions: a 51x31 green capsule and a round white thumb,
- * which stretches a little toward where it is going while pressed. */
+/** The iOS switch, copied at its real proportions. */
 @Composable
 fun IosSwitch(
     checked: Boolean,
@@ -60,7 +59,6 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            // iOS green when on, in both themes, with a white thumb.
             checked -> Color(0xFF34C759)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
@@ -69,7 +67,6 @@ fun IosSwitch(
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
     val haptics = rememberHaptics()
-    // Skips the first run, so a switch scrolling into view stays quiet.
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(checked) {
         if (settled) haptics.play(if (checked) Haptic.ToggleOn else Haptic.ToggleOff)
@@ -104,8 +101,6 @@ fun IosSwitch(
                     val travel = (TrackWidth - ThumbWidth - ThumbPadding * 2).toPx()
                     val x = ThumbPadding.toPx() + travel * position
                     translationX = if (ltr) x else -x
-                    // Grows from the edge it is leaving, so the stretch reads
-                    // as reaching toward the other side.
                     transformOrigin = TransformOrigin(if (checked == ltr) 1f else 0f, 0.5f)
                     scaleX = stretch
                 }

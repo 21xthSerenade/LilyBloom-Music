@@ -4,8 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** Word-timed lyrics from BetterLyrics — the backend behind the YouTube Music browser extension of
- * the same name. */
+/** Word-timed lyrics from BetterLyrics — the backend behind the YouTube Music browser. */
 object BetterLyrics {
 
     private const val BASE = "https://lyrics-api.boidu.dev/getLyrics"

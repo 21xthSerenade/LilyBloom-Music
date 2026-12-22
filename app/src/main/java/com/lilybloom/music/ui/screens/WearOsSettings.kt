@@ -50,10 +50,7 @@ import com.lilybloom.music.wear.WatchInstaller
 import com.lilybloom.music.wear.WatchPairingState
 import com.lilybloom.music.wear.WatchUpdateState
 
-/**
- * Settings' way in: one row, with what is true of the watches right now on the
- * right, opening [WearOsScreen].
- */
+/** Settings' way in: one row, with what is true of the watches right now on the right. */
 @Composable
 internal fun WearOsSettingsRow(onClick: () -> Unit) {
     val context = LocalContext.current
@@ -75,8 +72,7 @@ internal fun WearOsSettingsRow(onClick: () -> Unit) {
     )
 }
 
-/** Settings → LilyBloom Music for Wear OS, a page of its own: every watch paired with this phone,
- * whether it has this build of LilyBloom Music, and the one action that makes it so. */
+/** Settings → LilyBloom Music for Wear OS, a page of its own. */
 @Composable
 fun WearOsScreen(contentPadding: PaddingValues, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -204,9 +200,7 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
     }
 }
 
-/** The first install: what to switch on, on the watch, and the six digits. Everything else —
- * finding the watch on the Wi-Fi, pairing, installing, opening it — is done here, the way `adb
- * pair` and `adb install` would from a computer. */
+/** The first install: what to switch on, on the watch, and the six digits. */
 @Composable
 private fun InstallSteps(nodeId: String, watchName: String, onDone: () -> Unit) {
     val context = LocalContext.current

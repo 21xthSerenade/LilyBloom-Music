@@ -31,7 +31,7 @@ private const val LOGIN_URL =
 
 private const val TAG = "LilyBloom Music"
 
-/** In-app Google sign-in for YouTube Music, and the way to change which channel it listens as. */
+/** In-app Google sign-in for YouTube Music, and the way to change which channel it listens. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun YtMusicLoginScreen(
@@ -40,10 +40,7 @@ fun YtMusicLoginScreen(
     initialCookie: String? = null,
     onCaptured: (CapturedSession) -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * Raise to take the session from the page as it stands. Ignored at its
-     * initial value, so arriving on the screen doesn't capture anything.
-     */
+    /** Raise to take the session from the page as it stands. */
     captureRequest: Int = 0,
     /** Told when a capture was asked for and there was no session to take. */
     onCaptureUnavailable: () -> Unit = {},
@@ -83,9 +80,6 @@ fun YtMusicLoginScreen(
 
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
-                        // Reaching the Music origin only enables confirmation. A multi-channel
-                        // login can still be waiting for the listener to choose an identity on
-                        // this very page.
                         currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
                     }
                 }
@@ -108,9 +102,6 @@ private fun captureFrom(
         onUnavailable()
         return
     }
-    // Flushed here rather than left to the WebView's own schedule: the screen
-    // is usually closing in the next frame, and a cookie jar written after
-    // that is a jar the next sign-in reads instead of this one.
     CookieManager.getInstance().flush()
 
     view.evaluateJavascript(YTCFG_PROBE) { raw ->
@@ -127,8 +118,6 @@ private fun captureFrom(
         onCaptured(
             CapturedSession(
                 cookie = cookies,
-                // A delegated identity is the most specific answer the live
-                // page can give. Otherwise normalise its DATASYNC_ID.
                 dataSyncId = pageId ?: normalizeDataSyncId(config.string("dataSyncId")),
                 pageId = pageId,
                 authUser = config.string("authUser"),
@@ -140,9 +129,7 @@ private fun captureFrom(
     }
 }
 
-/** The identity of the page as the page itself has it. Returns an object rather than a string so
- * the WebView serialises it — a probe that stringified its own result would come back
- * double-encoded. */
+/** The identity of the page as the page itself has it. */
 private const val YTCFG_PROBE = """
 (function () {
   try {

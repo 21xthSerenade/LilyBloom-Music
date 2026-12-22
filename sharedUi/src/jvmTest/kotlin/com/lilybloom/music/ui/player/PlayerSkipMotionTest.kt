@@ -16,13 +16,11 @@ class PlayerSkipMotionTest {
 
         assertTrue(incoming > 0.01f)
         assertTrue(outgoing > 0.01f)
-        // A continuous deceleration must not launch a second move at the middle.
         assertTrue(outgoing <= incoming)
     }
 
     @Test
     fun `front retains visible size and opacity through early and middle contraction`() {
-        // 36ms and 105ms of the 210ms FRONT interval in the 600ms cycle.
         val early = playerSkipPose(0.06f)
         assertTrue(early.frontScale > 0.85f)
         assertTrue(early.frontAlpha > 0.98f)
@@ -38,8 +36,6 @@ class PlayerSkipMotionTest {
 
     @Test
     fun `front contraction has gentler consecutive samples at supported refresh rates`() {
-        // Scale-change limits distinguish the old 180ms contraction. These are
-        // theoretical frame-clock samples, not measured display frame rates.
         for ((hz, firstLimit, stepLimit) in listOf(
             Triple(60, 0.020f, 0.120f),
             Triple(80, 0.011f, 0.090f),

@@ -11,10 +11,9 @@ import {
 /** How long a dropped event port waits before reconnecting, while the page is visible. */
 const RECONNECT_MS = 2000;
 
-/** Firefox has no externally_connectable for web pages, so this relays the page's window messages
- * to the background and posts the answers back (prompt §4.2). */
+/** Firefox has no externally_connectable for web pages. */
 export default defineContentScript({
-  matches: ['http://localhost/*'],
+  matches: ['http:
   include: ['firefox'],
   runAt: 'document_start',
   main() {

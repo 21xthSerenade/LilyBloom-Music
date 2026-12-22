@@ -3,9 +3,7 @@ package com.lilybloom.music.playback
 import com.lilybloom.music.data.model.Song
 import java.util.Locale
 
-/** Builds the station that plays on after a one-off song. Shared: Android and the desktop assemble
- * the same station from the same watch queue, so the de-duplication and the per-artist caps are
- * one implementation rather than two that drift. */
+/** Builds the station that plays on after a one-off song. */
 object QueueBuilder {
 
     /** No more than this many tracks by one artist in a single batch. */
@@ -17,19 +15,13 @@ object QueueBuilder {
     /** Fewer videos than this in a mix and a video station plays on with its songs too. */
     const val MIN_VIDEO_STATION = 3
 
-    /**
-     * The subset of [candidates] worth appending after [existing]: nothing
-     * already queued, nothing repeated, at most [limit] tracks.
-     */
+    /** The subset of [candidates] worth appending after [existing]: nothing already queued. */
     fun extend(existing: List<Song>, candidates: List<Song>, limit: Int, preferVideos: Boolean = false): List<Song> {
         val taken = existing.toMutableList()
         val perArtist = mutableMapOf<String, Int>()
         val seedArtists = existing.lastOrNull()?.artist?.let(::artistSet).orEmpty()
         val out = mutableListOf<Song>()
 
-        // A mix pairs all but every track with its own music-video upload — the same recording
-        // under a different id, titled far enough apart ("Dildaara (Stand By Me)" against "Lyrical
-        // Video: Dildara Song") that no title match will catch it.
         val songsOnly = candidates.filterNot { it.isVideo }
         val videosOnly = candidates.filter { it.isVideo }
         val ordered = when {
@@ -61,25 +53,17 @@ object QueueBuilder {
         return out
     }
 
-    /**
-     * Whether two entries are the same recording. Ids differ between the audio
-     * and video cuts of a track, which is exactly the case id equality misses.
-     */
+    /** Whether two entries are the same recording. */
     fun isSameRecording(a: Song, b: Song): Boolean {
         if (a.videoId == b.videoId) return true
         val title = normalisedTitle(a.title)
         if (title.isEmpty() || title != normalisedTitle(b.title)) return false
-        // One shared name is enough. The two cuts of a track get billed in
-        // whatever order the upload used — "Pritam, Arijit Singh & Shilpa Rao"
-        // against "Shilpa Rao, Arijit Singh, & Pritam" is one song, twice.
         val left = artistSet(a.artist)
         val right = artistSet(b.artist)
         return left.isEmpty() || right.isEmpty() || left.any { it in right }
     }
 
-    /** `Kesariya (From "Brahmastra") | Official Video` and `Kesariya` are one recording as far as a
-     * queue is concerned. Remix and cover markers are deliberately left in — those really are
-     * different tracks. */
+    /** `Kesariya (From "Brahmastra") | Official Video` and `Kesariya` are one recording as far. */
     fun normalisedTitle(raw: String): String = raw.lowercase(Locale.ROOT)
         .substringBefore(" | ")
         .replace(NOISE, " ")

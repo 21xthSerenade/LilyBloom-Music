@@ -19,8 +19,7 @@ import com.lilybloom.music.ui.player.lyricSongAudioFor
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** The song segment under the lyric video preview, on a player of its own so the preview leaves no
- * trace in the queue, the history or the notification. */
+/** The song segment under the lyric video preview. */
 @UnstableApi
 internal class LyricVideoAudio(private val context: Context) {
 
@@ -39,8 +38,7 @@ internal class LyricVideoAudio(private val context: Context) {
     private var totalMs = 0L
     private var ready = false
 
-    /** The edge fades, as a volume ramp read off the player's own position — the same ramps the
-     * exporter bakes in, so the preview sounds like the file. */
+    /** The edge fades, as a volume ramp read off the player's own position. */
     private val fadeHandler = Handler(Looper.getMainLooper())
     private val fadeTick = object : Runnable {
         override fun run() {
@@ -54,9 +52,6 @@ internal class LyricVideoAudio(private val context: Context) {
 
     private val playerDelegate = lazy {
         ExoPlayer.Builder(context.applicationContext)
-            // Same as the main player: dynamic scheduling leaves the
-            // reported position stale, and the preview sweep reads
-            // that as stutter and delay.
             .experimentalSetDynamicSchedulingEnabled(false)
             .build().apply {
             setAudioAttributes(
@@ -87,9 +82,7 @@ internal class LyricVideoAudio(private val context: Context) {
     }
     private val player: ExoPlayer by playerDelegate
 
-    /** Load [song]'s segment for [timeline] and start it at [fromOutputMs] when [play] is set.
-     * False when the song's audio cannot be had at all; the studio then runs its silent clock and
-     * says so. */
+    /** Load [song]'s segment for [timeline] and start it at [fromOutputMs] when [play] is set. */
     suspend fun load(
         song: Song,
         timeline: ShareTimeline,
@@ -102,8 +95,6 @@ internal class LyricVideoAudio(private val context: Context) {
             fadeHandler.removeCallbacks(fadeTick)
             return false
         }
-        // A newer timeline may have replaced this load while the source
-        // was being found; never let the stale segment sound.
         currentCoroutineContext().ensureActive()
         val (factory, uri) = source
         val mediaSourceFactory = if (factory != null) {
@@ -135,7 +126,6 @@ internal class LyricVideoAudio(private val context: Context) {
         seekToOutput(fromOutputMs)
         player.prepare()
         ready = true
-        // Off the requested start, not the not-yet-landed seek.
         player.volume = fadeGainAt(fromOutputMs)
         if (play) {
             player.play()
@@ -150,8 +140,7 @@ internal class LyricVideoAudio(private val context: Context) {
     /** Whether a segment is loaded and playable. */
     val isReady: Boolean get() = ready && playerDelegate.isInitialized()
 
-    /** Whether the segment is actually sounding right now, as opposed to loading or buffering with
-     * play requested. */
+    /** Whether the segment is actually sounding right now. */
     val isPlaying: Boolean
         get() = playerDelegate.isInitialized() && player.isPlaying
 
@@ -167,8 +156,6 @@ internal class LyricVideoAudio(private val context: Context) {
         fadeHandler.removeCallbacks(fadeTick)
         if (playerDelegate.isInitialized()) runCatching {
             player.pause()
-            // Settled for the paused position, so resuming mid-segment
-            // is full level and resuming at an edge still ramps.
             if (isReady) applyFadeGain() else player.volume = 1f
         }
     }
@@ -188,8 +175,6 @@ internal class LyricVideoAudio(private val context: Context) {
     private fun fadeGainAt(positionMs: Long): Float {
         if (totalMs <= 0L) return 1f
         val position = positionMs.coerceIn(0L, totalMs)
-        // A very short segment fades over a share of itself rather
-        // than never reaching full level.
         val fadeIn = minOf(EDGE_FADE_IN_MS, totalMs / 4).coerceAtLeast(1L)
         val fadeOut = minOf(EDGE_FADE_OUT_MS, totalMs / 2).coerceAtLeast(1L)
         var gain = 1f
@@ -216,16 +201,12 @@ internal class LyricVideoAudio(private val context: Context) {
             player.seekTo(segments.lastIndex, (segments.last().second - segments.last().first - 1L)
                 .coerceAtLeast(0L))
         }
-        // The volume for where the seek lands, settled now rather than at the next poll: a seek
-        // back to the start ramps in again, a seek to the middle is full level at once.
         if (totalMs > 0L) player.volume = fadeGainAt(outputMs)
     }
 
     /** Where the segment has reached, in output milliseconds. */
     fun outputPositionMs(): Long {
         if (!playerDelegate.isInitialized() || segments.isEmpty()) return 0L
-        // Asked every frame by the preview clock: a table lookup, not
-        // a walk over the segments building a sublist each time.
         val index = player.currentMediaItemIndex.coerceIn(0, segments.lastIndex)
         val segmentLength = (segments[index].second - segments[index].first)
             .coerceAtLeast(0L)

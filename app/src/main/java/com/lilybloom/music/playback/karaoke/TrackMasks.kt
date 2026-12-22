@@ -5,8 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** One track's stems, worked out a model segment at a time just ahead of where the sink is asking,
- * and let go of once it has passed them. */
+/** One track's stems, worked out a model segment at a time just ahead of where the sink is. */
 class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSource {
 
     class Window(val startSeconds: Double, val stems: StemSeparator.Stems) {
@@ -33,7 +32,7 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
     /** Nothing more to compute: every window to the end of the track is done. */
     val ended: Boolean get() = neededIndices().none { it <= lastIndex && !windows.containsKey(it) }
 
-    /** Where the player is, from the service, so windows are worked out ahead of it before the sink asks. */
+    /** Where the player is, from the service, so windows are worked out ahead of it before the. */
     fun playheadAt(seconds: Double) {
         wantedSeconds = seconds
     }
@@ -67,8 +66,6 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
         val stems = window.stems
         val frame = ((seconds - window.startSeconds) * MODEL_FPS).roundToInt()
         if (frame !in 0 until stems.frames) return false
-        // The cut's bins are at the stream's rate, the model's at 44.1 kHz: each takes the
-        // model bin nearest its frequency.
         val scale = sampleRate / MODEL_RATE
         val bins = StemSeparator.BINS
         for (bin in 0 until bins) {
@@ -80,10 +77,7 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
         return true
     }
 
-    /**
-     * The window under the sink and the two after it, ~15 s of song in hand; or, with the
-     * sink already past what is done, the three from where it will be once one more is.
-     */
+    /** The window under the sink and the two after it, ~15 s of song in hand. */
     private fun neededIndices(): IntRange {
         val ahead = if (windowFor(wantedSeconds) != null) 0.0 else computeSeconds
         val first = indexAt(wantedSeconds + ahead)

@@ -6,8 +6,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-/* LilyBloom Music for Wear OS: a remote for the phone app, not a second player. */
-
 val signing = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -21,16 +19,13 @@ android {
 
     defaultConfig {
         applicationId = "com.lilybloom.music"
-        // Wear OS 3, the oldest a Galaxy Watch 4 ever shipped with.
         minSdk = 30
         targetSdk = 36
-        // The phone's version — see the root build.gradle.kts.
         versionCode = rootProject.extra["lilybloomVersionCode"] as Int
         versionName = rootProject.extra["lilybloomVersionName"] as String
     }
 
     sourceSets {
-        // The phone <-> watch protocol, shared with :app. See WearProtocol.
         getByName("main") { java.srcDir("protocol") }
     }
 
@@ -48,7 +43,6 @@ android {
     }
 
     signingConfigs {
-        // The phone's keystore, found the same way app/build.gradle.kts finds it.
         val store = signing.getProperty("storeFile")?.let { rootProject.file(it) }
         if (store != null && store.exists()) {
             create("release") {
@@ -61,9 +55,6 @@ android {
     }
 
     buildTypes {
-        /* Debug is shrunk and non-debuggable too, unlike the phone's. It still signs with the
-         * debug key — that is the part pairing depends on — but a debuggable, un-R8'd Compose app
-         * is the slow kind. */
         debug {
             if (betaSuffix.isNotEmpty()) versionNameSuffix = "-$betaSuffix"
             val debuggable = providers.gradleProperty("lilybloom.wearDebuggable").orNull == "true"
@@ -83,8 +74,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Null without a keystore, like the phone: an unsigned APK rather
-            // than a build failure.
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -112,14 +101,10 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        // Media3's custom DataSource and session APIs are all marked unstable.
         optIn.add("androidx.media3.common.util.UnstableApi")
     }
 }
 
-// Named after the phone APKs (LilyBloom Music-v1.8.apk) but with their own prefix, so
-// the phone's updater — which only takes assets starting "LilyBloom Music-" — can never
-// pick a watch APK by mistake.
 base.archivesName.set("LilyBloomWear")
 
 dependencies {
@@ -128,21 +113,14 @@ dependencies {
     implementation("androidx.wear.compose:compose-navigation:1.6.2")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
-    // AmbientLifecycleObserver: the always-on player.
     implementation("androidx.wear:wear:1.4.0")
-    // NowPlayingListener: our icon on the watch face, opening our player.
     implementation("androidx.wear:wear-ongoing:1.1.0")
 
-    // The watch as the speaker: a player reading from the phone, in a session
-    // so it plays on with the screen off. Same Media3 as the phone app.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
 
-    // The Data Layer: state from the phone, commands to it.
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
-    // Lets a sideloaded install use the baseline profiles Compose ships with,
-    // instead of starting every screen interpreted.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }

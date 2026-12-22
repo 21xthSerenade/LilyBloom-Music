@@ -3,8 +3,7 @@ package com.lilybloom.music.playback.loopmix
 import androidx.media3.common.C
 import java.util.concurrent.atomic.AtomicLong
 
-/** One player's side of the loop mix, inside its audio sink
- * ([com.lilybloom.music.playback.audio.PrecisionAudioSink]). */
+/** One player's side of the loop mix, inside its audio sink. */
 class LoopMixPort {
 
     class OutArm(
@@ -51,8 +50,6 @@ class LoopMixPort {
         generation++
     }
 
-    // ---- What the sink publishes ---------------------------------------------------------
-
     /** The sink's format, as last configured: a loop mix needs linear PCM, stereo. */
     @Volatile var sampleRate: Int = 0
     @Volatile var channelCount: Int = 0
@@ -69,8 +66,7 @@ class LoopMixPort {
     /** Set by a flush or a reset: whatever was armed is gone (a seek, a stop). */
     @Volatile var interrupted: Boolean = false
 
-    /** The last position reading, in track µs, and when it was taken ([System.nanoTime]); the
-     * player's own clock, at sub-millisecond resolution, read on every renderer tick. */
+    /** The last position reading, in track µs, and when it was taken ([System.nanoTime]). */
     @Volatile var positionUs: Long = C.TIME_UNSET
     @Volatile var positionNanos: Long = 0L
 
@@ -82,22 +78,17 @@ class LoopMixPort {
         return position / 1e6 + elapsed
     }
 
-    // ---- The incoming side's alignment ------------------------------------------------------
-
-    /** Frames to drop (positive) or of silence to insert (negative), applied before the handover. */
+    /** Frames to drop (positive) or of silence to insert (negative). */
     val pendingShift = AtomicLong()
 
-    /** The track position the sink has processed up to, µs: a shift lands there, not where it's heard. */
+    /** The track position the sink has processed up to, µs: a shift lands there. */
     @Volatile var processedUs: Long = C.TIME_UNSET
 
     fun requestShift(frames: Long) {
         pendingShift.addAndGet(frames)
     }
 
-    // ---- The splice, checked ---------------------------------------------------------------
-
-    /** The song's own audio and the renderer's, mono, over the [SPLICE_CAPTURE] frames before mix
-     * frame 0 — the same stretch of the same song from two decoders. */
+    /** The song's own audio and the renderer's, mono. */
     val spliceSong = FloatArray(SPLICE_CAPTURE)
     val spliceDeck = FloatArray(SPLICE_CAPTURE)
     @Volatile var spliceCaptured = false
@@ -108,8 +99,7 @@ class LoopMixPort {
         spliceDeck.fill(0f)
     }
 
-    /** The lag (frames, positive: the deck late) at which the deck's pre-roll best matches the song
-     * it takes over from, and the correlation there. Null before the capture, or for silence. */
+    /** The lag (frames, positive: the deck late) at which the deck's pre-roll best matches the. */
     fun spliceLag(maxLag: Int = 960): Pair<Int, Double>? {
         if (!spliceCaptured) return null
         var best = 0

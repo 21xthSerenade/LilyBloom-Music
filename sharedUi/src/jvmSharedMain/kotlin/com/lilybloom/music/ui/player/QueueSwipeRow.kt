@@ -58,9 +58,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class QueueSwipeAction { REMOVE, QUEUE }
 
-/** Finger motion is immediate; only release motion uses an animation. The identity captured at
- * touch-slop is carried through both animations, never a cached index. A caller must resolve that
- * identity again immediately before mutating the queue. */
+/** Finger motion is immediate; only release motion uses an animation. */
 @Composable
 internal fun QueueSwipeRow(
     track: QueueTrack,
@@ -91,8 +89,6 @@ internal fun QueueSwipeRow(
     val currentCanCommit by rememberUpdatedState(canCommit)
     val currentCommit by rememberUpdatedState(onCommit)
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    // The swipes, offered to TalkBack and Switch Access as actions: with the
-    // row's remove button gone, a swipe was the only way to take a song out.
     val swipeToPlayNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     val removeLabel = stringResource(Res.string.remove_from_queue)
     val queueLabel = stringResource(if (swipeToPlayNext) Res.string.play_next else Res.string.add_to_queue)
@@ -129,8 +125,6 @@ internal fun QueueSwipeRow(
                         offset = value
                     }
                     height.animateTo(0f, tween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing))
-                    // Lock/visibility/identity/target may all have changed mid-flight.
-                    // Do not suspend between final validation and entering the callback.
                     arrival.snapTo(0f)
                     val accepted = if (currentEnabled && currentCanCommit(releasedTrack, action)) {
                         try {
@@ -142,9 +136,6 @@ internal fun QueueSwipeRow(
                         }
                     } else false
                     if (accepted && action == QueueSwipeAction.QUEUE) {
-                        // A move inside the manual section retains its lazy key. Reset
-                        // that surviving row invisibly, then fade it in at its new slot.
-                        // Cross-section moves dispose this scope instead.
                         withFrameNanos { }
                         height.snapTo(1f)
                         motion.snapTo(0f)
@@ -153,9 +144,6 @@ internal fun QueueSwipeRow(
                         return@launch
                     }
                     if (accepted) {
-                        // Removal retains the existing fire-and-forget callback.
-                        // Keep its old slot hidden until the snapshot disposes it;
-                        // recover without retrying if no removal ever arrives.
                         delay(2_000)
                     }
                     arrival.snapTo(1f)
@@ -165,10 +153,7 @@ internal fun QueueSwipeRow(
                     offset = value
                 }
             } finally {
-                // An interrupted snap-back must not unlock a newer release.
                 if (releaseId == id) {
-                    // Also restore a still-composed row if an awaited command
-                    // propagates cancellation. Never swallow cancellation or retry.
                     offset = 0f
                     committing = false
                     settling = false
@@ -200,13 +185,9 @@ internal fun QueueSwipeRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Clip outside the measuring modifier: its reported (collapsing)
-            // height, not the child's unchanged natural height, is the viewport.
             .clip(RoundedCornerShape(8.dp))
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                // One invisible pixel keeps a collapsed first-visible lazy item
-                // alive while its asynchronous command/arrival is outstanding.
                 val visibleFraction = if (committing) height.value else 1f
                 val collapsedHeight = (placeable.height * visibleFraction).roundToInt()
                 layout(placeable.width, collapsedHeight.coerceAtLeast(if (committing) 1 else 0)) {
@@ -222,8 +203,6 @@ internal fun QueueSwipeRow(
             }
             .pointerInput(track.key, enabled, committing, ltr) {
                 if (!enabled || committing) return@pointerInput
-                // Main-pass horizontal slop yields to the existing child handle's
-                // consumed drag, vertical list scrolling and long-press consumption.
                 detectHorizontalDragGestures(
                     onDragStart = {
                         ++releaseId

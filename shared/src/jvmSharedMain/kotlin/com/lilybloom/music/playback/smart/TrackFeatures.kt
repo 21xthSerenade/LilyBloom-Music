@@ -30,21 +30,16 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Whole-track envelope, structure and key analysis, from the native DSP analyzer
- * (`native/analyzer/audio_analysis.cpp`). */
+/** Whole-track envelope, structure and key analysis. */
 object TrackFeatures {
 
-    /** True when the native library loaded. Analysis is optional, so this is a fact, not a fault. */
+    /** True when the native library loaded. */
     val available: Boolean get() = NativeAnalysisLibrary.available
 
-    /** The rate the analyzer's window and hop constants assume, deliberately low, because envelope
-     * and structure work needs time resolution rather than bandwidth, and an eighth of the samples
-     * is an eighth of the work. */
+    /** The rate the analyzer's window and hop constants assume, deliberately low. */
     val sampleRate: Double by lazy { if (available) nativeSampleRate() else 11_025.0 }
 
-    /** Analyses [samples], which must be mono float PCM at [sampleRate]. Returns null when the
-     * native library is missing or the analyzer declined the input. Callers treat that as "no
-     * evidence", which the policy already degrades on. */
+    /** Analyses [samples], which must be mono float PCM at [sampleRate]. */
     fun analyze(samples: FloatArray, durationSeconds: Double): Features? {
         if (!available || samples.isEmpty()) return null
         val json = runCatching { nativeAnalyze(samples, sampleRate, durationSeconds) }
@@ -55,8 +50,7 @@ object TrackFeatures {
             .getOrNull()
     }
 
-    /** Converts mono float PCM from [inputRate] to [sampleRate] (or any other target), with an
-     * anti-aliasing windowed-sinc filter — see `native/analyzer/resampler.cpp`. */
+    /** Converts mono float PCM from [inputRate] to [sampleRate] (or any other target). */
     fun resample(samples: FloatArray, inputRate: Double, outputRate: Double = sampleRate): FloatArray? {
         if (!available || samples.isEmpty() || inputRate <= 0 || outputRate <= 0) return null
         return nativeResample(samples, inputRate, outputRate).takeIf { it.isNotEmpty() }

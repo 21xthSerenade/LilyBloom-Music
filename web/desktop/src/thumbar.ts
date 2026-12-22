@@ -175,9 +175,7 @@ function glyphSample(glyph: ThumbarGlyph, px: number, py: number): number {
   }
 }
 
-/** Rasterizes an anti-aliased premultiplied BGRA bitmap for a Windows thumbnail toolbar button
- * (`nativeImage.createFromBitmap`). Inactive toggle states are drawn at reduced opacity so active
- * shuffle/repeat stand out clearly. */
+/** Rasterizes an anti-aliased premultiplied BGRA bitmap for a Windows thumbnail toolbar. */
 export function renderThumbarBitmap(glyph: ThumbarGlyph, darkBackground: boolean, size = THUMBAR_ICON_SIZE): Buffer {
   const buf = Buffer.alloc(size * size * 4);
   const channel = darkBackground ? 255 : 24;
@@ -253,8 +251,7 @@ export interface ThumbarController {
   dispose(): void;
 }
 
-/** Attaches Windows taskbar thumbnail hover controls: Shuffle / Previous / Play-Pause / Next /
- * Repeat. No-ops on non-Windows platforms. */
+/** Attaches Windows taskbar thumbnail hover controls. */
 export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarController {
   if (process.platform !== 'win32') {
     return { attach() {}, update() {}, apply() {}, dispose() {} };
@@ -296,7 +293,6 @@ export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarCont
   const applyWithRetry = (attempt = 0) => {
     clearRetry();
     const win = getWindow();
-    // Never call setThumbarButtons before the window is visible (show() creates the taskbar button).
     if (!win || win.isDestroyed() || !win.isVisible()) return;
 
     const icons = iconsForTheme();
@@ -332,8 +328,6 @@ export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarCont
     ];
 
     const applied = win.setThumbarButtons(buttons);
-    // Windows Explorer creates the taskbar HWND button asynchronously after show();
-    // retry cleanly if setThumbarButtons returns false before TaskbarButtonCreated.
     if (!applied && attempt < RETRY_DELAYS_MS.length) {
       retryTimer = setTimeout(() => applyWithRetry(attempt + 1), RETRY_DELAYS_MS[attempt]);
     }

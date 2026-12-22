@@ -23,10 +23,7 @@ import java.io.EOFException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * The stock extractors plus [DsdExtractor] ahead of them. Media3 has no DSD
- * support of any kind, so without this a `.dsf` or `.dff` fails to sniff.
- */
+/** The stock extractors plus [DsdExtractor] ahead of them. */
 @UnstableApi
 class DsdExtractorsFactory(private val delegate: ExtractorsFactory = DefaultExtractorsFactory()) : ExtractorsFactory {
     override fun createExtractors(): Array<Extractor> = arrayOf(DsdExtractor(), *delegate.createExtractors())
@@ -94,7 +91,6 @@ class DsdExtractor : Extractor {
         val f = format ?: return
         val frame = f.seekFrame(timeUs)
         val requestedByte = f.prerollByte(frame)
-        // DST frames can only be decoded whole, so start at the one holding the preroll.
         val sourceByte = if (dstFrames.isNotEmpty()) requestedByte / DST_FRAME_BYTES * DST_FRAME_BYTES else requestedByte
         decoder?.reset(sourceByte, frame)
         if (dstFrames.isNotEmpty()) {

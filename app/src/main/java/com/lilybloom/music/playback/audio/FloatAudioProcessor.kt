@@ -2,22 +2,16 @@ package com.lilybloom.music.playback.audio
 
 /** Common contract for high-precision, in-place Float32 audio DSP processors. */
 interface FloatAudioProcessor {
-    /**
-     * Configures the processor for the specified [sampleRate] and [channelCount].
-     */
+    /** Configures the processor for the specified [sampleRate] and [channelCount]. */
     fun configure(sampleRate: Int, channelCount: Int = AudioBlock.DEFAULT_CHANNELS)
 
     /** Processes audio frames in [block] in-place. */
     fun process(block: AudioBlock)
 
-    /**
-     * Flushes internal filter states and histories (e.g. on seek or stream boundary).
-     */
+    /** Flushes internal filter states and histories (e.g. on seek or stream boundary). */
     fun flush()
 
-    /**
-     * Resets internal states and releases sample buffers.
-     */
+    /** Resets internal states and releases sample buffers. */
     fun reset()
 }
 
@@ -45,7 +39,7 @@ fun com.lilybloom.music.playback.EqualizerProcessor.asFloatAudioProcessor(): Flo
         override fun reset() = this@asFloatAudioProcessor.reset()
     }
 
-/** Adapts [com.lilybloom.music.playback.TransitionFilterProcessor] to [FloatAudioProcessor]. */
+/** Adapts [com.lilybloom.music.playback.TransitionFilterProcessor] to. */
 fun com.lilybloom.music.playback.TransitionFilterProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =

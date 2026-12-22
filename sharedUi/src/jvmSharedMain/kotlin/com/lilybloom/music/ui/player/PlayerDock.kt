@@ -17,26 +17,21 @@ import androidx.compose.ui.unit.toSize
 /** The mini player the expanded player docks into, for a host that has one. */
 @Stable
 class PlayerDock {
-    /** The mini player's cover, as last laid out. Held as coordinates rather than as a rect, and
-     * only turned into one when the player asks: the bar moves on every scroll that folds it. */
+    /** The mini player's cover, as last laid out. */
     private var miniArt: LayoutCoordinates? = null
     private var miniArtCorner: Dp = 8.dp
 
-    /** How far the player sheet sits below fully open, in pixels. Set by the host while the sheet
-     * is up, null while it is not. `NaN` before the sheet has been laid out. */
+    /** How far the player sheet sits below fully open, in pixels. */
     var sheetOffset: (() -> Float)? by mutableStateOf(null)
 
     /** How far the sheet travels from fully open to gone, in pixels. */
     var sheetTravel by mutableFloatStateOf(0f)
 
-    /** Whether the player on screen takes part. Only its portrait shape does — a landscape player
-     * has no sleeve that could become a cover, and keeps the plain slide. */
+    /** Whether the player on screen takes part. */
     var attached by mutableStateOf(false)
         internal set
 
-    /** The vinyl disc's angle, shared by the sleeve and the mini cover so the hand-off between them
-     * does not snap the artwork to a different turn (the flash on minimise). Written from the
-     * sleeve's layer, read by the mini cover when it takes over. */
+    /** The vinyl disc's angle, shared by the sleeve and the mini cover so the hand-off between. */
     var vinylAngle by mutableFloatStateOf(0f)
 
     /** Reported by the mini player's cover whenever it is placed. */
@@ -52,9 +47,7 @@ class PlayerDock {
 
     internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true
 
-    /** Both corners mapped through every transform above the cover, not its position plus its
-     * laid-out size: the glass bar draws its player scaled, and the artwork landed on a cover a
-     * fifth bigger than the one on screen. */
+    /** Both corners mapped through every transform above the cover. */
     internal fun miniArtOnScreen(): Rect? {
         val coordinates = miniArt?.takeIf { it.isAttached } ?: return null
         val size = coordinates.size.toSize()
@@ -69,10 +62,7 @@ class PlayerDock {
     /** The sheet's offset this frame, or null with no sheet laid out. */
     internal fun offset(): Float? = sheetOffset?.invoke()?.takeUnless { it.isNaN() }
 
-    /**
-     * 1 with the player fully open, 0 down on the mini player. 0 too while
-     * there is no sheet yet, which is where an opening player starts.
-     */
+    /** 1 with the player fully open, 0 down on the mini player. */
     fun openFraction(): Float {
         val travel = sheetTravel
         val offset = offset() ?: return 0f
@@ -80,13 +70,10 @@ class PlayerDock {
         return (1f - offset / travel).coerceIn(0f, 1f)
     }
 
-    /** Whether the mini player's own cover should stand aside, because the player's is on its way
-     * to or from it. */
+    /** Whether the mini player's own cover should stand aside. */
     val coversMiniArt: Boolean
         get() = coversMiniArtState.value
 
-    // Derived, so a reader hears about it twice a transition — when it flips — rather than on
-    // every frame of the sheet's travel.
     private val coversMiniArtState = derivedStateOf { attached && openFraction() > 0f }
 }
 

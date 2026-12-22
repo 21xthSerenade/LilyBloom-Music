@@ -1,7 +1,3 @@
-// The player bar's icons, taken from Apple Music's web player (music.apple.com), as the sidebar's
-// are (NavIcons.tsx): its MusicKit player icons (player-shuffle, player-next, player-repeat,
-// player-repeat-1), the chrome's play/pause.
-
 import { useState, type SVGProps } from 'react';
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'children'> & { size?: number };
@@ -19,7 +15,6 @@ function icon(viewBox: string, d: string[]) {
   };
 }
 
-// MusicKit's transport glyphs are drawn in a 32×28 box; the square crop keeps them centred.
 const TRANSPORT = '2 0 28 28';
 
 const FORWARD_FULL =
@@ -83,7 +78,6 @@ const reducedMotion = () =>
 
 /** Skip Next: conveyor belt of 3 triangles when `pulse` changes. */
 export function ForwardIcon({ size = 24, pulse = 0, ...props }: AnimatedIconProps) {
-  // The pulse whose belt has finished (or that was already counted when this mounted).
   const [settled, setSettled] = useState(pulse);
   const animating = pulse !== settled && !reducedMotion();
   return (
@@ -93,7 +87,6 @@ export function ForwardIcon({ size = 24, pulse = 0, ...props }: AnimatedIconProp
       ) : (
         <g
           key={pulse}
-          // skip-mid is the longest of the three (with skip-in); its end is the belt's.
           onAnimationEnd={(e) => e.animationName === 'skip-mid' && setSettled(pulse)}
         >
           <g className="animate-skip-in" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
@@ -116,7 +109,7 @@ export function BackwardIcon({ pulse = 0, ...props }: AnimatedIconProps) {
   return <ForwardIcon pulse={pulse} {...props} style={{ transform: 'scaleX(-1)', ...props.style }} />;
 }
 
-/** Shuffle DNA flow: two crossing stroked strands draw along pathLength={1}, staggered 70ms. */
+/** Shuffle DNA flow: two crossing stroked strands draw along pathLength={1}. */
 export function ShuffleIcon({ size = 24, pulse = 0, ...props }: AnimatedIconProps) {
   return (
     <svg width={size} height={size} viewBox={TRANSPORT} fill="currentColor" aria-hidden="true" {...props}>
@@ -184,7 +177,7 @@ export function RepeatIcon({ size = 24, pulse = 0, ...props }: AnimatedIconProps
   );
 }
 
-/** Repeat One: arrows spin around (16.14, 13.94) while the "1" badge pops in with a delayed spring. */
+/** Repeat One: arrows spin around (16.14, 13.94) while the "1" badge pops in with a. */
 export function RepeatOneIcon({ size = 24, pulse = 0, ...props }: AnimatedIconProps) {
   return (
     <svg width={size} height={size} viewBox={TRANSPORT} fill="currentColor" aria-hidden="true" {...props}>
@@ -230,10 +223,7 @@ export const StarFilledIcon = icon('0 0 64 64', [
   'M13.559 60.051c1.102.86 2.5.565 4.166-.645l14.218-10.455L46.19 59.406c1.666 1.21 3.037 1.505 4.166.645 1.102-.833 1.344-2.204.672-4.166l-5.618-16.718 14.353-10.32c1.666-1.183 2.338-2.42 1.908-3.764-.43-1.29-1.693-1.935-3.763-1.908l-17.605.108-5.348-16.8C34.308 4.496 33.34 3.5 31.944 3.5c-1.372 0-2.34.995-2.984 2.984L23.61 23.283l-17.605-.108c-2.07-.027-3.333.618-3.763 1.908-.457 1.344.242 2.58 1.909 3.763l14.352 10.321-5.617 16.718c-.672 1.962-.43 3.333.672 4.166Z',
 ]);
 
-/**
- * Minimal concentric speaker icon: softly tinted cone with two true-radial arcs
- * (dimming the outer arc below half volume, and swapping to a crisp × when muted).
- */
+/** Minimal concentric speaker icon: softly tinted cone with two true-radial arcs (dimming. */
 export function VolumeIcon({ level, size = 24, ...props }: IconProps & { level: number }) {
   const muted = level <= 0;
   const high = level >= 0.5;

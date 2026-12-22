@@ -22,12 +22,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-/** One shared OkHttp transport for the whole app, with a WebDAV-authenticated wrapper for the
- * configured WebDAV server. Both clients share the dispatcher, connection pool and DNS. */
+/** One shared OkHttp transport for the whole app. */
 object Http {
 
-    // ---- Temporary data-usage instrumentation -------------------------- Added to answer, with
-    // real numbers instead of code-reading.
     private const val USAGE_LOGGING_ENABLED = false
     private const val USAGE_TAG = "BCDataUsage"
     private val usageTotals = ConcurrentHashMap<String, AtomicLong>()
@@ -75,11 +72,8 @@ object Http {
             response.newBuilder().body(CountedBody(body, counting)).build()
         }
     }
-    // ---- End temporary instrumentation ----------------------------------
 
-    /** Adds the WebDAV Basic credential to requests aimed at the configured server, so both
-     * PROPFIND listings and ExoPlayer's media fetches (which share this client via
-     * OkHttpDataSource) authenticate the same way. */
+    /** Adds the WebDAV Basic credential to requests aimed at the configured server. */
     private val webDavInterceptor = okhttp3.Interceptor { chain ->
         val request = chain.request()
         if (request.header("Authorization") == null &&
@@ -95,8 +89,7 @@ object Http {
         chain.proceed(request)
     }
 
-    /** The resolver every client derived from this transport shares, and the switch behind the IPv4
-     * fallback. */
+    /** The resolver every client derived from this transport shares. */
     private val ipv4FallbackDns = Ipv4FallbackDns()
 
     private val baseClient: OkHttpClient = OkHttpClient.Builder()
@@ -105,33 +98,22 @@ object Http {
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
-        // One resolver for the whole transport, so the IPv4 fallback moves
-        // resolve, probe and media fetch together — the address-family
-        // match this file's header is about.
         .dns(ipv4FallbackDns)
-        // The selector is asked once per connection, so a proxy change takes
-        // effect for new connections without rebuilding every client that was
-        // derived from this one.
         .proxySelector(ProxyRouter.selector)
         .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
         .addInterceptor(ProxyRouter.failClosedInterceptor)
         .apply { if (USAGE_LOGGING_ENABLED) addNetworkInterceptor(usageInterceptor) }
         .build()
 
-    /** Shared transport without ambient WebDAV credentials. Untrusted and third-party endpoints
-     * must use this client. */
+    /** Shared transport without ambient WebDAV credentials. */
     val transportClient: OkHttpClient = baseClient
 
-    /** The shared client plus the WebDAV credential for requests aimed at the configured server.
-     * WebDAV listings, its media fetches and WebDAV cover loads use this client; addon and module
-     * endpoints use [transportClient]. */
+    /** The shared client plus the WebDAV credential for requests aimed at the configured. */
     val client: OkHttpClient = baseClient.newBuilder()
         .addInterceptor(webDavInterceptor)
         .build()
 
-    /** A dispatcher whose executor belongs to one subsystem alone. Ktor's OkHttp engine builds its
-     * client from the preconfigured one and closing that Ktor client shuts its dispatcher's
-     * executor down. */
+    /** A dispatcher whose executor belongs to one subsystem alone. */
     fun isolatedDispatcher(
         name: String,
         maxRequests: Int = 64,
@@ -157,9 +139,7 @@ object Http {
         }
     }
 
-    /** Spotify's own transport: its own dispatcher and connection pool, so connecting an account,
-     * paging a library, matching a playlist and fetching canvases can never occupy the connections
-     * or the executor that YouTube Music search and playback resolve. */
+    /** Spotify's own transport: its own dispatcher and connection pool. */
     val spotifyClient: OkHttpClient = baseClient.newBuilder()
         .dispatcher(isolatedDispatcher("spotify", maxRequests = 32, maxRequestsPerHost = 8))
         .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
@@ -168,9 +148,7 @@ object Http {
     /** Whether the shared resolver is currently handing out IPv4 answers only. */
     val isForcingIpv4: Boolean get() = ipv4FallbackDns.isForcing
 
-    /** A YouTube stream connection was refused: force IPv4 for the next [IPV4_FALLBACK_WINDOW_MS]
-     * and drop pooled sockets, which were opened to whatever family DNS handed out before and
-     * would bypass the switch. */
+    /** A YouTube stream connection was refused: force IPv4 for the next. */
     fun noteConnectionRefused(): Boolean {
         if (!ipv4FallbackDns.arm(IPV4_FALLBACK_WINDOW_MS)) return false
         evictConnections()
@@ -178,9 +156,7 @@ object Http {
         return true
     }
 
-    /** Whether [error] is a refused connection, however many layers wrapped it on the way up —
-     * OkHttp throws [ConnectException] bare, Ktor and Media3 wrap it, and InnerTubeX may carry it
-     * as a cause. */
+    /** Whether [error] is a refused connection, however many layers wrapped it on the way up. */
     fun isConnectionRefused(error: Throwable): Boolean {
         var cause: Throwable? = error
         while (cause != null) {
@@ -193,22 +169,16 @@ object Http {
 
     private const val TAG = "LilyBloom Music"
 
-    /** How long IPv4 stays forced after a refusal. Long enough that a whole listening session on a
-     * broken-IPv6 network does not re-pay the refusal per track; short enough that moving to a
-     * healthy network heals itself without a restart. */
+    /** How long IPv4 stays forced after a refusal. */
     private const val IPV4_FALLBACK_WINDOW_MS = 10 * 60 * 1000L
 
-    /** Drops pooled connections after a proxy change. A kept-alive socket was opened through the
-     * old route; reusing it would quietly send the next request around the proxy the user just
-     * selected. */
+    /** Drops pooled connections after a proxy change. */
     fun evictConnections() {
         client.connectionPool.evictAll()
     }
 }
 
-/** [Dns] that can be told to hand out IPv4 answers only, for a bounded window — see
- * [Http.noteConnectionRefused] for why, and why it lives on the shared transport rather than on a
- * retry-only client. */
+/** [Dns] that can be told to hand out IPv4 answers only, for a bounded window. */
 internal class Ipv4FallbackDns(
     private val system: Dns = Dns.SYSTEM,
     private val nowMs: () -> Long = { MonotonicClock.nowMs() },

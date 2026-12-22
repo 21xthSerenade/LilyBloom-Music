@@ -94,7 +94,6 @@ internal fun QueueHeadingLayout(
         val endGap = textEndGap.roundToPx()
         val textWidth = (constraints.maxWidth - targetWidth - endGap).coerceAtLeast(0)
         val visibleWidth = (constraints.maxWidth - actionStrip.width - endGap).coerceAtLeast(0)
-        // The live width is a paint gate, not a text constraint or a moving clip.
         val widths = QueueHeadingWidths(target = textWidth, available = visibleWidth)
         val copy = subcompose("text") { Box { text(widths) } }.single().measure(loose)
         val height = maxOf(copy.height, actionStrip.height).coerceIn(constraints.minHeight, constraints.maxHeight)
@@ -112,7 +111,7 @@ private data class QueueTextKey(
 
 private data class QueueTextFrame(val key: QueueTextKey, val layout: TextLayoutResult)
 
-/** Fade through zero with one painted label, and make room for its complete layout before revealing it. */
+/** Fade through zero with one painted label, and make room for its complete layout before. */
 @Composable
 internal fun QueueHeadingText(
     text: String,
@@ -139,14 +138,12 @@ internal fun QueueHeadingText(
     val opacity = remember { Animatable(1f) }
     val height = remember { Animatable(measured.size.height.toFloat()) }
     val available by rememberUpdatedState(width.available)
-    // A resize which leaves line breaks intact keeps the label, including the primary title, in place.
     val frame = if (shown.key == target.key) target else shown
     SideEffect { if (shown.key == target.key) shown = target }
 
     LaunchedEffect(target.key, width.target, measured.size.height) {
         val targetHeight = target.layout.size.height.toFloat()
         if (shown.key != target.key) {
-            // Grow before the handoff. On shrink, keep the old line's space until its last visible frame.
             coroutineScope {
                 launch {
                     height.animateTo(maxOf(height.value, targetHeight), tween(QUEUE_HANDOFF_OUT_MS, easing = queueGeometryEasing))
@@ -160,8 +157,6 @@ internal fun QueueHeadingText(
                 height.animateTo(targetHeight, tween(QUEUE_HANDOFF_IN_MS, easing = queueGeometryEasing))
             }
             if (opacity.value < 1f) {
-                // On interruption the buttons may still occupy part of this endpoint. Wait for the
-                // real bounds, not a timer, and never paint a truncated intermediate label.
                 snapshotFlow { available >= target.layout.size.width }.first { it }
                 opacity.animateTo(1f, tween(QUEUE_HANDOFF_IN_MS, easing = queueGeometryEasing))
             }
@@ -194,7 +189,6 @@ internal fun QueueHeadingAction(
         if (visible) Box(modifier) { content(true) }
         return
     }
-    // Leaving buttons release width before the handoff; arriving buttons take width after it.
     val occupancy = animateFloatAsState(
         if (visible) 1f else 0f,
         tween(
@@ -215,7 +209,6 @@ internal fun QueueHeadingAction(
         layout(w, h) {
             if (fraction == 1f) button.placeRelative(0, 0)
             else if (w > 0 && h > 0 && button.width > 0 && button.height > 0) {
-                // Scale the whole fading action inside its footprint instead of slicing through its text/icon.
                 button.placeRelativeWithLayer(w - button.width, (h - button.height) / 2) {
                     alpha = fraction
                     scaleX = w.toFloat() / button.width

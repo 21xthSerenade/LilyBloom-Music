@@ -7,9 +7,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
 
-/** Debug-only deterministic transfer used by the process-death integration test. The fixture is a
- * properties file in the app's own files directory, so it survives the process kill along with the
- * persisted download journal. */
+/** Debug-only deterministic transfer used by the process-death integration test. */
 internal object DownloadTestRoute {
 
     private const val FIXTURE = "download-test-fixture.properties"

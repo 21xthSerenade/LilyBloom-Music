@@ -12,8 +12,7 @@ import com.lilybloom.music.ui.components.ConfirmationAlert
 import com.lilybloom.music.ui.components.InfoAlert
 import dev.chrisbanes.haze.HazeState
 
-/** Settings' question before Karaoke (beta) goes on: Automix stops, the phone may run hot, and a
- * slower phone may not manage it. */
+/** Settings' question before Karaoke (beta) goes on: Automix stops, the phone may run hot. */
 object KaraokeAlert {
     var asking by mutableStateOf(false)
 }

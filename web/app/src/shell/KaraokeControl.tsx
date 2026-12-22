@@ -3,9 +3,7 @@ import { setKaraokeLevel, setKaraokeOn, useKaraoke } from '@/playback/karaoke/st
 import { usePlayer } from '@/state/player';
 import { rangeLook } from './VolumeControl';
 
-/** Karaoke in the lyrics panel, after Apple Music's Sing (SPEC.md): a microphone that turns it on,
- * and while it is on a slider for how much of the original vocal stays. Offered only for lyrics
- * timed word by word. */
+/** Karaoke in the lyrics panel, after Apple Music's Sing (SPEC.md). */
 export function KaraokeControl({ singable }: { singable: boolean }) {
   const on = useKaraoke((s) => s.on);
   const status = useKaraoke((s) => s.status);
@@ -39,7 +37,7 @@ export function KaraokeControl({ singable }: { singable: boolean }) {
   );
 }
 
-/** Under the lyrics' header while Karaoke is on: why it can't cut, or that the mix is paused. */
+/** Under the lyrics' header while Karaoke is on: why it can't cut. */
 export function KaraokeNote({ singable }: { singable: boolean }) {
   const on = useKaraoke((s) => s.on);
   const status = useKaraoke((s) => s.status);

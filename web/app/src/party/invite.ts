@@ -1,8 +1,6 @@
-/** Party invites (JamInviteLink.kt): `https://lilybloom.kushagrasingh.in/invite/<CODE>`, optionally
- * `?server=<custom server>`, and `lilybloom://party/<CODE>`. On the web the first is a route of
- * this app (`/invite/:code`). */
+/** Party invites (JamInviteLink.kt): `https://lilybloom.kushagrasingh.in/invite/<CODE>`. */
 
-export const INVITE_ORIGIN = 'https://lilybloom.kushagrasingh.in';
+export const INVITE_ORIGIN = 'https:
 export const CODE_LENGTH = 6;
 
 /** Letters and digits only, upper case; null unless it's six of them. */
@@ -14,7 +12,7 @@ export function cleanCode(raw: string): string | null {
 export function sanitizeServerUrl(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim().replace(/\/+$/, '');
   if (!trimmed) return null;
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const withScheme = /^https?:\/\
   try {
     return new URL(withScheme).host ? withScheme : null;
   } catch {
@@ -39,7 +37,7 @@ export function parseInvite(value: string): { code: string; serverUrl: string | 
   return null;
 }
 
-/** The link to share (JamInviteLink.url): a custom server's own invite page, else the public site's. */
+/** The link to share (JamInviteLink.url): a custom server's own invite page. */
 export function inviteUrl(code: string, customServer: string | null): string {
   const base = customServer?.trim().replace(/\/+$/, '');
   const origin = base && base.toLowerCase() !== INVITE_ORIGIN ? base : INVITE_ORIGIN;

@@ -63,9 +63,7 @@ private val DefaultHighlight = { Highlight.Default }
 private val DefaultShadow = { Shadow.Default }
 private val DefaultOnDrawBackdrop: DrawScope.(DrawScope.() -> Unit) -> Unit = { it() }
 
-/** Opt-in shared blur: every surface sampling the same [LayerBackdrop] with an equal [key] reuses
- * one blurred copy of the union of their rects (plus [marginPx] of real neighbours for the blur to
- * sample). */
+/** Opt-in shared blur: every surface sampling the same [LayerBackdrop] with an equal [key]. */
 class SharedBlurSpec(
     val key: Any,
     val marginPx: Float,
@@ -126,13 +124,7 @@ fun Modifier.drawBackdrop(
     onDrawBackdrop: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = DefaultOnDrawBackdrop,
     onDrawSurface: (DrawScope.() -> Unit)? = null,
     onDrawFront: (DrawScope.() -> Unit)? = null,
-    // Vendored addition: records the backdrop into a layer at this fraction of the surface
-    // resolution and draws it scaled back up, so the RenderEffect chain processes far fewer
-    // pixels.
     backdropScale: Float = 1f,
-    // Vendored addition: share one blurred copy with sibling surfaces; see
-    // [SharedBlurSpec]. The shared stage's pixel parameters follow the same
-    // pre-multiplication rule as [effects].
     sharedBlur: SharedBlurSpec? = null
 ): Modifier {
     val shapeProvider = ShapeProvider(shape)
@@ -222,9 +214,6 @@ private class DrawBackdropElement(
     }
 
     override fun update(node: DrawBackdropNode) {
-        // Only an input the effect chain actually reads earns a cache
-        // invalidation; rebuilding the RenderEffect chain on every
-        // recomposition was the glass surfaces' main cost.
         val effectsChanged = node.effects !== effects ||
             node.backdropScale != backdropScale ||
             node.shapeProvider.shapeBlock !== shapeProvider.shapeBlock
@@ -246,9 +235,6 @@ private class DrawBackdropElement(
         node.onDrawSurface = onDrawSurface
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
-        // An effects change is a new RenderEffect chain over the same captured pixels, never a
-        // reason to re-capture them: the chain is reapplied to the recorded layer, and a padding
-        // or scale change still re-records through the recorded-size check.
         if (effectsChanged) node.refreshEffects()
     }
 
@@ -323,9 +309,6 @@ private class DrawBackdropNode(
 
     private var graphicsLayer: GraphicsLayer? = null
 
-    // Cached blur: the recorded backdrop layer is reused between draws and only re-recorded on a
-    // slow cadence (or when size/effects/backdrop change), instead of re-running the capture and
-    // effect chain on every frame a glass surface draws.
     internal var forceRecord = true
     private var lastRecordNanos = 0L
     private var recordedSize: IntSize? = null
@@ -370,8 +353,6 @@ private class DrawBackdropNode(
         if (padding != 0f) {
             canvas.translate(padding, padding)
         }
-        // Vendored addition: draw the backdrop content downscaled so the recorded
-        // layer (and therefore the RenderEffect chain) covers fewer pixels.
         if (scale != 1f) {
             canvas.scale(scale, scale)
         }
@@ -408,9 +389,6 @@ private class DrawBackdropNode(
                 ?.let { runCatching { it.positionInWindowCompat() }.getOrNull() }
             val movedFar = position != null && recordedPosition != null &&
                 (position - recordedPosition!!).getDistance() > CACHE_MOVE_PX
-            // Surfaces share one frame budget: a static surface whose cadence lands in the same
-            // frame as another surface's record waits for its scheduled refresh instead of
-            // stacking captures into one frame. A moved or resized surface is never held back.
             val sourceChanged = backdrop.contentVersion.let {
                 it < 0L || it != recordedVersion
             }
@@ -436,9 +414,6 @@ private class DrawBackdropNode(
                 recordedVersion = backdrop.contentVersion
                 forceRecord = false
             } else if (!refreshPending) {
-                // One delayed refresh so the cached blur catches up with the content behind it,
-                // without recording every frame. Over a still source that check is rare: it only
-                // has to notice the source moving again, and the move itself usually redraws this
                 scheduleRefresh(
                     if (sourceChanged) {
                         (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
@@ -464,8 +439,6 @@ private class DrawBackdropNode(
         if (layer != null) {
             val scale = backdropScale
             if (scale != 1f) {
-                // Vendored addition: stretch the low resolution layer back over the
-                // full surface; the blur in the effect chain masks the upscaling.
                 scale(1f / scale, pivot = Offset.Zero) {
                     drawLayer(layer)
                 }
@@ -509,9 +482,6 @@ private class DrawBackdropNode(
     }
 
     private fun onBackdropVersion() {
-        // Fired from inside the source's own draw: never draw here, only
-        // wake this surface, at most once per shared cadence. A covered
-        // page does not draw, so it never wakes the glass behind it.
         if (!isAttached) return
         val cadenceMs = sharedBlur?.cadenceMs ?: return
         val lastRecord = sharedEntry?.lastRecordNanos ?: 0L
@@ -530,9 +500,7 @@ private class DrawBackdropNode(
         }
     }
 
-    /** Draw from the shared blurred copy, recording it first when this surface is not covered yet
-     * or the source moved past the cadence. False when the shared path cannot place this surface,
-     * leaving the per-surface recording to draw exactly as it always has. */
+    /** Draw from the shared blurred copy, recording it first when this surface is not covered. */
     private fun DrawScope.drawSharedBackdrop(): Boolean {
         val spec = sharedBlur ?: return false
         val layerBackdrop = backdrop as? LayerBackdrop ?: return false
@@ -557,8 +525,6 @@ private class DrawBackdropNode(
             layerCoordinates.size.width.toFloat(),
             layerCoordinates.size.height.toFloat()
         )
-        // A union far larger than the source means the coordinates are not
-        // in the space this expects; the old path is the safe answer.
         if (rect.width > bounds.width + spec.marginPx * 2 ||
             rect.height > bounds.height + spec.marginPx * 2
         ) {
@@ -571,9 +537,6 @@ private class DrawBackdropNode(
         } ?: obtainSharedEntry(layerBackdrop, spec).also { sharedEntry = it }
         val now = System.nanoTime()
         entry.participants[this@DrawBackdropNode] = SharedParticipant(rect, now)
-        // Surfaces that stopped drawing (covered, behind a sheet) stop
-        // holding the union open; they rejoin with a synchronous record
-        // before their next draw, so nothing shows an uncovered edge.
         entry.participants.entries.removeAll {
             it.key !== this@DrawBackdropNode &&
                 now - it.value.lastSeenNanos > PARTICIPANT_STALE_NS
@@ -599,8 +562,6 @@ private class DrawBackdropNode(
             var target = when {
                 recorded == null -> needed.inflatedBy(headroom)
                 !covered -> recorded.unionWith(needed.inflatedBy(headroom))
-                // Shrink back once the surfaces that needed the wide union
-                // are gone, instead of blurring the whole page forever.
                 recorded.areaPx > needed.areaPx * 2f -> needed.inflatedBy(headroom)
                 else -> recorded
             }
@@ -611,8 +572,6 @@ private class DrawBackdropNode(
         val union = entry.recordedUnion ?: return false
         val layer = entry.layer ?: return false
         forceRecord = false
-        // Before the blit: a surface coming off the fallback chain must not
-        // draw its shared crop through the full chain for one frame.
         setUsingShared(true)
 
         if (spec.directDraw) {
@@ -624,9 +583,6 @@ private class DrawBackdropNode(
             lastSharedRect = rect
             lastSharedSize = currentSize
         } else {
-            // Lens mode: crop the shared copy into this surface's own
-            // layer, where its lens effect runs. The crop re-records only
-            // when the shared copy or the window onto it actually moved.
             val ownLayer = graphicsLayer ?: return false
             val scale = backdropScale
             val pad = padding
@@ -789,9 +745,6 @@ private class DrawBackdropNode(
     }
 
     override fun onObservedReadsChanged() {
-        // A state the effects read moved (an animated lens amount):
-        // reapply the chain to the cached capture. The capture
-        // itself refreshes on its own cadence below.
         refreshEffects()
     }
 
@@ -812,9 +765,6 @@ private class DrawBackdropNode(
     private fun updateEffects() {
         if (!isRenderEffectSupported()) return
 
-        // Shared surfaces carry only their own stage (the lens); the blur
-        // already happened in the shared copy. Off that copy, the full
-        // chain stands in so the surface is never sharp for a frame.
         val chain = if (!usingShared) sharedBlur?.fallbackEffects ?: effects else effects
         effectScope.apply(chain)
         graphicsLayer?.renderEffect = effectScope.renderEffect
@@ -863,9 +813,6 @@ private class SharedBlurEntry(
 ) {
     var layer: GraphicsLayer? = null
     var layerContext: GraphicsContext? = null
-    // The shared copy is a rectangular union crop and its stage is only
-    // colour controls and blur, neither of which reads the shape; the
-    // shape-reading lens stays per surface, on that surface's own scope.
     val effectScope = object : BackdropEffectScopeImpl() {
 
         override val shape: Shape get() = RectangleShape
@@ -877,10 +824,7 @@ private class SharedBlurEntry(
     val participants = mutableMapOf<DrawBackdropNode, SharedParticipant>()
 }
 
-/**
- * Live shared blurs, by backdrop and spec key. Draw-phase only, so plain
- * main-thread access; an entry is released when its last surface leaves.
- */
+/** Live shared blurs, by backdrop and spec key. */
 private val sharedBlurEntries = mutableMapOf<Pair<Backdrop, Any>, SharedBlurEntry>()
 
 private fun releaseSharedEntry(entry: SharedBlurEntry) {

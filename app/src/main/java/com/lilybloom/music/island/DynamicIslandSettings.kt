@@ -116,15 +116,10 @@ internal fun DynamicIslandSettingsSection() {
         DynamicIslandResolvedHost.ACCESSIBILITY -> !accessibilityEnabled
     }
 
-    // Returning from a system permission screen is the moment the answer
-    // changes, so that is when it is re-read and the island started.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                // Each read is guarded on its own so one failing can
-                // never stop the overlay re-read and engine start that
-                // returning from the grant screen exists to trigger.
                 runCatching {
                     accessibilityEnabled =
                         DynamicIslandController.isAccessibilityEnabled(context)
@@ -163,8 +158,6 @@ internal fun DynamicIslandSettingsSection() {
     }
 
     if (showPermissionDialog) {
-        // The popup rule: the updater alert's card, never a stock
-        // Android AlertDialog.
         val systemHost = resolvedHost == DynamicIslandResolvedHost.SYSTEM_OVERLAY
         IosAlertPopup(onDismiss = { showPermissionDialog = false }) {
             Column(
@@ -222,9 +215,6 @@ internal fun DynamicIslandSettingsSection() {
                     } else {
                         DynamicIslandController.accessibilitySettingsIntent()
                     }
-                    // Normally the composition context is the activity and this opens in its task,
-                    // so Back returns here and ON_RESUME starts the engine. If a wrapped or
-                    // non-activity context ever refuses that, retry in a new task rather than
                     val launched = runCatching {
                         context.startActivity(intent)
                     }.isSuccess
@@ -459,8 +449,7 @@ internal fun DynamicIslandSettingsSection() {
     }
 }
 
-/** One island state's complete style group: the mini pill and the expanded card each get this,
- * bound to their own persisted style, with a live preview of exactly that state at the top. */
+/** One island state's complete style group: the mini pill and the expanded card each get. */
 @Composable
 private fun IslandStateStyleGroup(
     title: String,
@@ -632,8 +621,6 @@ private fun IslandStateStyleGroup(
             onCheckedChange = { onStyle(style.copy(liquidGlass = it)) },
         )
         if (!isMini) {
-            // Gradient is expanded-card only; the mini pill stays solid AMOLED with no gradient at
-            // all.
             SettingsRow(
                 icon = SfIcons.Gradient,
                 title = stringResource(R.string.island_gradient_source),
@@ -965,10 +952,6 @@ private fun ExpandedPreview(style: IslandStateStyle) {
             }
             if (style.showLyric) {
                 Spacer(Modifier.height(12.dp))
-                // The card wraps the sung line over two reserved rows
-                // and shrinks it to fit rather than ellipsizing, so
-                // the preview reserves the same two rows, centred the
-                // way a short line centres in the card's slot.
                 Box(
                     modifier = Modifier.height((style.lyricFontSizeSp * 2.8f).dp),
                     contentAlignment = Alignment.CenterStart,
@@ -986,7 +969,6 @@ private fun ExpandedPreview(style: IslandStateStyle) {
             }
             if (style.showProgress) {
                 Spacer(Modifier.height(12.dp))
-                // Neutral theme ink, as the card itself draws it.
                 ProgressPreview(style.progressStyle, onBackground, onBackground)
             }
             if (style.showTransport) {
@@ -1022,9 +1004,7 @@ private fun ExpandedPreview(style: IslandStateStyle) {
     }
 }
 
-/** One preview surface, matching the island itself: solid tint by default, and with liquid glass
- * the same fake glass the overlay draws (tint and opacity floors, diagonal specular gradient,
- * bright rim, inner refraction edge). */
+/** One preview surface, matching the island itself: solid tint by default. */
 @Composable
 private fun Modifier.islandSurface(
     style: IslandStateStyle,
@@ -1038,16 +1018,9 @@ private fun Modifier.islandSurface(
         .clip(shape)
         .background(background)
     if (gradient && style.gradientPreset != IslandGradientPreset.NONE) {
-        // The expanded card's aurora, as the island draws it. Artwork
-        // aurora previews in the brand palette; on the card it takes
-        // the playing cover's colours.
         val colors = style.gradientColors(emptyList()).map { Color(it) }
         val intensity = style.gradientIntensity
         val direction = style.gradientDirection
-        // The preview aurora drifts like the card's, on the same slow
-        // turn. The phase is read inside drawBehind, so each frame is
-        // draw-phase only and the settings around it never recompose.
-        // The mini preview passes gradient = false and stays solid.
         val transition = rememberInfiniteTransition(label = "auroraPreview")
         val phase by transition.animateFloat(
             initialValue = 0f,
@@ -1326,8 +1299,7 @@ private fun ColorSwatches(
     }
 }
 
-/** The expanded card's gradient source, named in words: Automatic (artwork) first and selected by
- * default, then the fixed presets, custom colours, and no gradient. */
+/** The expanded card's gradient source, named in words. */
 @Composable
 private fun GradientSourcePopup(
     style: IslandStateStyle,
@@ -1636,8 +1608,6 @@ private fun ColorSlider(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(96.dp),
         )
-        // Same neutral liquid slider as everywhere else; the Material
-        // default was green in light theme and white in dark.
         LiquidBubbleSlider(
             value = value,
             onValueChange = onValue,
@@ -1647,8 +1617,7 @@ private fun ColorSlider(
     }
 }
 
-/** The lyric font dropdown for one island state: searchable, with system fonts, the app's bundled
- * fonts and the imported TTF/OTF in one elegant popup. */
+/** The lyric font dropdown for one island state: searchable, with system fonts. */
 @Composable
 private fun LyricFontPopup(
     selected: IslandLyricFont,
@@ -1987,10 +1956,7 @@ private fun ChoicePopup(
     }
 }
 
-/**
- * One calibration value with tenth-of-a-dp steps: a tap moves 0.1 dp for
- * lining the capsule up over the camera, a long press moves 1.0 dp.
- */
+/** One calibration value with tenth-of-a-dp steps. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CalibrationRow(

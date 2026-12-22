@@ -19,8 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** [TrackMasks] for the playing track and the next one, their stems worked out on one background
- * thread while Karaoke is on. */
+/** [TrackMasks] for the playing track and the next one. */
 class KaraokeMasks(context: Context) {
     data class Item(val id: String, val uri: Uri, val durationSeconds: Double)
 
@@ -28,8 +27,6 @@ class KaraokeMasks(context: Context) {
     private val resolver = appContext.contentResolver
     private val separator = StemSeparator(
         modelPath = { AutomixModels.path(AutomixModels.STEMS) },
-        // One thread: slower, but the lightest footprint. A segment peaks near 0.85 GB;
-        // safety over speed so a modest phone degrades to a popup, never a force close.
         threads = 1,
     )
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -68,14 +65,12 @@ class KaraokeMasks(context: Context) {
         job?.cancel()
         job = null
         order = emptyList()
-        // On the same single thread, so after any segment still running.
         scope.launch { separator.close() }
     }
 
     private fun window(item: Item, index: Int): Result = try {
         windowInner(item, index)
     } catch (t: Throwable) {
-        // Native/ONNX errors and OOM land here: fail this track, keep music playing.
         Log.w(TAG, "Karaoke window failed safely", t)
         separator.close()
         Result.Failed
@@ -92,7 +87,6 @@ class KaraokeMasks(context: Context) {
         val start = index * TrackMasks.STEP_SECONDS
         if (item.durationSeconds > 0 && start >= item.durationSeconds) return Result.PastEnd
         if (runCatching { AutomixModels.path(AutomixModels.STEMS) }.isFailure) {
-            // path() has already asked for the download; this makes sure a recent failure doesn't hold it back.
             awaitingModel = true
             AutomixModels.downloadKaraoke()
             return Result.NotYet
@@ -106,23 +100,19 @@ class KaraokeMasks(context: Context) {
         val began = System.currentTimeMillis()
         val end = start + WINDOW_SECONDS
         val decoded = copy.open()?.use { AudioDecoder.decodeRegionStereo(it, start, end) }
-            // A whole copy that won't decode here: past its end, unless it's the first window.
             ?: return if (!copy.complete) Result.NotYet else if (index > 0) Result.PastEnd else Result.Failed
         val (pcm, realStart) = decoded
-        val decodedAt = System.currentTimeMillis() // TEMP-TIMING
+        val decodedAt = System.currentTimeMillis()
         val left = MelSpectrogram.resample(pcm.left, pcm.sampleRate, TrackMasks.MODEL_RATE) ?: return Result.Failed
         val right = MelSpectrogram.resample(pcm.right, pcm.sampleRate, TrackMasks.MODEL_RATE) ?: return Result.Failed
         Log.i(TAG, "TEMP-TIMING decode ${decodedAt - began} ms, resample ${System.currentTimeMillis() - decodedAt} ms at ${pcm.sampleRate}")
         val wanted = ((minOf(end, item.durationSeconds.takeIf { it > 0 } ?: end) - realStart) *
             TrackMasks.MODEL_RATE).toInt()
-        // Short of what was asked for with more still to download: the rest isn't on disk yet.
         if (!copy.complete && left.size < wanted * 0.98) return Result.NotYet
         val samples = minOf(left.size, StemSeparator.SEGMENT_SAMPLES)
         if (samples == 0) return if (index > 0) Result.PastEnd else Result.Failed
         val result = separator.separate(left.copyOf(samples), right.copyOf(samples))
             ?: return Result.Failed.also { Log.w(TAG, "No stems for ${item.id} window $index") }
-        // No performance gate: every phone may try Karaoke. A slower phone simply
-        // prepares windows more slowly; the model is never deleted for being slow.
         return Result.Ready(TrackMasks.Window(realStart, result.stems))
     }
 

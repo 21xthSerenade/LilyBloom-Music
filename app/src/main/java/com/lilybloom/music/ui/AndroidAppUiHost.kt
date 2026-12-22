@@ -20,8 +20,7 @@ object AndroidAppUiHost : AppUiHost {
     override val pinnedPlaylists = AppSettings.pinnedPlaylists
     override val librarySort = AppSettings.librarySort
 
-    /** The downloaded ids as one snapshot state, bridged from [Downloads.saved] by a single
-     * process-lifetime collector. */
+    /** The downloaded ids as one snapshot state, bridged from [Downloads.saved] by a single. */
     private val downloadedIdState = mutableStateOf<Set<String>>(emptySet())
 
     init {
@@ -38,8 +37,7 @@ object AndroidAppUiHost : AppUiHost {
         return CanvasRepository.canvasForAlbum(album, artist)
     }
 
-    /** The clip the artist page plays, off the same proven Apple lookup — so opening the artist
-     * from the card costs nothing more, and a card never moves with somebody else's face. */
+    /** The clip the artist page plays, off the same proven Apple lookup. */
     override suspend fun artistMotion(browseId: String, artistName: String): CanvasArtwork? {
         if (!AppSettings.animatedCanvas.value || AppSettings.disableArtistVideo.value) return null
         val art = AppleArtistArtRepository.artFor(browseId, artistName) {

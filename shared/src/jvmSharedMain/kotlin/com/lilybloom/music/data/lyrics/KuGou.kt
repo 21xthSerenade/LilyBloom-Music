@@ -9,9 +9,7 @@ import java.util.Base64
 import kotlin.math.abs
 import kotlin.math.min
 
-/** Line-synced lyrics from KuGou's public mobile/lyrics endpoints — a Chinese catalogue, but one
- * that also carries a great many English and Hindi tracks that the other four sources simply don't
- * have. */
+/** Line-synced lyrics from KuGou's public mobile/lyrics endpoints. */
 object KuGou {
 
     private const val DURATION_TOLERANCE_SECONDS = 8
@@ -34,9 +32,7 @@ object KuGou {
         LrcLib.parseLrc(lrc).takeIf { it.isNotEmpty() }
     }
 
-    /** Song hashes worth trying, restricted to cuts within [DURATION_TOLERANCE_SECONDS] of the
-     * track being played — otherwise the first result for a common title is as likely to be a
-     * cover or a remix as the right recording — and ordered closest match first. */
+    /** Song hashes worth trying, restricted to cuts within [DURATION_TOLERANCE_SECONDS] of the. */
     private fun searchSongs(keyword: Keyword, seconds: Int): List<String>? {
         val url = "https://mobileservice.kugou.com/api/v3/search/song".toHttpUrl().newBuilder()
             .addQueryParameter("version", "9108")
@@ -104,9 +100,7 @@ object KuGou {
     private fun String.stripParenthetical(): String =
         replace(Regex("""[(（].*?[)）]"""), "").trim().ifBlank { this }
 
-    /** KuGou's lyric files open and close with uncredited lines — songwriter, composer, arranger —
-     * that carry a real timestamp and would otherwise be sung as the first and last lines of the
-     * song. */
+    /** KuGou's lyric files open and close with uncredited lines. */
     fun String.stripCredits(): String {
         val lines = lineSequence().filter { STAMPED.matches(it) }.toList()
         if (lines.isEmpty()) return ""
@@ -118,16 +112,13 @@ object KuGou {
         return body.dropLast(tailCut).joinToString("\n")
     }
 
-    /** For a song it has no words for, KuGou still hands back a "lyric" — a single stamped
-     * "纯音乐，请欣赏" ("pure music, please enjoy") or a longer variant of it. */
+    /** For a song it has no words for, KuGou still hands back a "lyric". */
     fun String.isInstrumentalNotice(): Boolean {
         val lines = lineSequence().map { it.replace(STAMP, "").trim() }.filter { it.isNotEmpty() }.toList()
         return lines.isNotEmpty() && lines.all { INSTRUMENTAL.containsMatchIn(it) }
     }
 
-    /** The same notice once parsed, from whichever source relays KuGou's or QQ's catalogue
-     * (BetterLyrics Portato is QQ's): [LyricsRepository] asks this of every answer, so none of
-     * them sings it. */
+    /** The same notice once parsed, from whichever source relays KuGou's or QQ's catalogue. */
     fun isInstrumentalNotice(lines: List<LyricLine>): Boolean {
         val sung = lines.map { it.text.trim() }.filter { it.isNotEmpty() }
         return sung.isNotEmpty() && sung.all { INSTRUMENTAL.containsMatchIn(it) }

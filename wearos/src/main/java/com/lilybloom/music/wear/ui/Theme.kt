@@ -12,9 +12,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Typography
 import com.lilybloom.music.wear.R
 
-/** SF Pro Display, as on the phone — subset to Latin for the watch (the phone's files are 2.3 MB a
- * weight; these are ~50 KB). Anything outside the subset, a Hindi or Japanese title, falls back to
- * the system face glyph by glyph. */
+/** SF Pro Display, as on the phone — subset to Latin for the watch (the phone's files are. */
 val SFPro = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_medium, FontWeight.W500),

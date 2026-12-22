@@ -13,7 +13,6 @@ import (
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/config"
 )
 
-// PartyError represents an error with an HTTP status code and wire error code.
 type PartyError struct {
 	Status  int    `json:"status"`
 	Code    string `json:"error"`
@@ -28,7 +27,6 @@ func NewPartyError(status int, code, message string) *PartyError {
 	return &PartyError{Status: status, Code: code, Message: message}
 }
 
-// Track represents a song with metadata needed for display and synchronization.
 type Track struct {
 	VideoId      string  `json:"videoId"`
 	Title        string  `json:"title"`
@@ -86,7 +84,6 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 	}
 }
 
-// PlaybackState tracks playhead, playback mode, anchor timestamps, and queue sequencing.
 type PlaybackState struct {
 	Track         *Track   `json:"track"`
 	Queue         []*Track `json:"-"`
@@ -220,10 +217,6 @@ func (p *PlaybackState) SetTrack(
 }
 
 func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex int) {
-	// The sender's own index wins when it names the playing track. Searching
-	// from the top instead found the copy of that track already in history
-	// whenever it had played before, and every device then showed what came
-	// after that old copy as still to come.
 	if p.Track != nil {
 		if queueIndex < 0 || queueIndex >= len(queue) || queue[queueIndex].VideoId != p.Track.VideoId {
 			queueIndex = nearestIndexOf(queue, p.Track.VideoId, queueIndex)
@@ -257,8 +250,6 @@ func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex in
 	p.touchQueue(memberId)
 }
 
-// nearestIndexOf finds videoId in queue closest to around: the slot right after it first (the
-// queue moving on), then the one before it (going back), then the nearest copy either way.
 func nearestIndexOf(queue []*Track, videoId string, around int) int {
 	if around+1 >= 0 && around+1 < len(queue) && queue[around+1].VideoId == videoId {
 		return around + 1
@@ -274,7 +265,6 @@ func nearestIndexOf(queue []*Track, videoId string, around int) int {
 		}
 		distance := i - around
 		if distance < 0 {
-			// Behind the needle costs a little more than ahead of it.
 			distance = -distance*2 + 1
 		}
 		if best == -1 || distance < bestDistance {
@@ -285,8 +275,6 @@ func nearestIndexOf(queue []*Track, videoId string, around int) int {
 	return best
 }
 
-// withoutQueuedAutoplay drops AutoPlay suggestions that are already waiting after the current
-// track, or repeated within the batch.
 func withoutQueuedAutoplay(queue []*Track, queueIndex int, tracks []*Track) []*Track {
 	waiting := make(map[string]bool)
 	for i := queueIndex + 1; i < len(queue); i++ {
@@ -328,9 +316,6 @@ func (p *PlaybackState) AddUpcoming(memberId *string, tracks []*Track, playNext 
 
 	toAdd := withoutQueuedAutoplay(p.Queue, p.QueueIndex, tracks)
 	if len(toAdd) == 0 && len(tracks) > 0 {
-		// Every suggestion is already waiting in the queue: a second supplier,
-		// or the same one retrying before its first batch came back. Nothing to
-		// do is not a refusal, so the sender's echo wait still completes.
 		return true, ""
 	}
 	if len(toAdd) > slotsLeft {
@@ -355,9 +340,6 @@ func (p *PlaybackState) AddUpcoming(memberId *string, tracks []*Track, playNext 
 	return true, ""
 }
 
-// upcomingIndexOf finds videoId after the current track. The queue keeps its
-// history, so a track that played earlier can also be waiting to play again,
-// and the copy already played is never the one being removed or moved.
 func (p *PlaybackState) upcomingIndexOf(videoId string) int {
 	for i := p.QueueIndex + 1; i < len(p.Queue); i++ {
 		if i >= 0 && p.Queue[i].VideoId == videoId {
@@ -398,7 +380,6 @@ func (p *PlaybackState) ClearUpcoming(memberId *string) bool {
 }
 
 func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, videoId string) bool {
-	// Trust fromIdx when it already points at this upcoming track, so the right copy of a repeat moves.
 	if videoId != "" && !(fromIdx > p.QueueIndex && fromIdx < len(p.Queue) && p.Queue[fromIdx].VideoId == videoId) {
 		match := p.upcomingIndexOf(videoId)
 		if match == -1 {
@@ -463,8 +444,6 @@ func (p *PlaybackState) ToWire(serverMs int64) map[string]interface{} {
 	}
 }
 
-// SetAutoplay changes the party-wide AutoPlay choice. It belongs to playback
-// state so a replacement AutoPlay supplier can continue after the host leaves.
 func (p *PlaybackState) SetAutoplay(memberId *string, enabled bool) {
 	if p.AutoplayEnabled == enabled {
 		return
@@ -482,7 +461,6 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 	}
 }
 
-// Member represents a joined device.
 type Member struct {
 	MemberId           string  `json:"memberId"`
 	UserId             string  `json:"userId"`
@@ -513,16 +491,12 @@ func (m *Member) ToWire() map[string]interface{} {
 	}
 }
 
-// Party holds members and playback state for a single room code.
 type Party struct {
 	mu         sync.Mutex
 	Code       string
 	Members    map[string]*Member
 	Playback   *PlaybackState
 	MaxMembers int
-	// HostOnlyControl restricts every playback and queue action to the host. Deliberately on Party
-	// rather than on PlaybackState: it changes rarely and PlaybackState.ToWire rides the heartbeat to
-	// every device every few seconds.
 	HostOnlyControl bool
 	CreatedAtMs     int64
 	TouchedAtMs     int64
@@ -566,15 +540,12 @@ func (p *Party) Host() *Member {
 	return nil
 }
 
-// Join creates a member, or returns the existing one when the device is already in the party.
 func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, rejoinToken string) (*Member, error) {
 	now := clock.NowMs()
 	// Rejoining device check
 	for _, m := range p.Members {
 		if m.DeviceId == deviceId {
 			if subtle.ConstantTimeCompare([]byte(m.Token), []byte(rejoinToken)) != 1 {
-				// Nothing is mutated on this path: a wrong or missing credential
-				// must leave the membership exactly as it was.
 				return nil, NewPartyError(401, "rejoin_denied", "This device is already in that party. Rejoin from the app it was joined from.")
 			}
 			m.DisplayName = displayName
@@ -626,9 +597,6 @@ func (p *Party) SetMaxMembers(member *Member, maxMembers int) error {
 	return nil
 }
 
-// SetHostOnlyControl restricts the music to the host, or hands it back to
-// everyone. Host-only, like SetMaxMembers: a listener who could turn this off
-// is not restricted by it.
 func (p *Party) SetHostOnlyControl(member *Member, enabled bool) error {
 	if !member.IsHost {
 		return NewPartyError(403, "host_only", "Only the host can change who controls the music.")
@@ -641,7 +609,6 @@ func (p *Party) SetHostOnlyControl(member *Member, enabled bool) error {
 	return nil
 }
 
-// MayControl reports whether this member is allowed to drive playback and the queue right now.
 func (p *Party) MayControl(member *Member) bool {
 	return !p.HostOnlyControl || member.IsHost
 }
@@ -690,8 +657,6 @@ func (p *Party) SpendControlBudget(member *Member) bool {
 	return true
 }
 
-// SpendFrameBudget limits every received WebSocket frame, not just controls.
-// This prevents ping/sync frames from bypassing the control rate limit.
 func (p *Party) SpendFrameBudget(member *Member) bool {
 	now := clock.NowMs()
 	elapsedS := float64(now-member.FrameBudgetAtMs) / 1000.0
@@ -780,7 +745,6 @@ func (p *Party) ToWire() map[string]interface{} {
 	}
 }
 
-// PartyStore holds all live parties in process memory.
 type PartyStore struct {
 	mu      sync.RWMutex
 	parties map[string]*Party
@@ -798,8 +762,6 @@ func (s *PartyStore) Len() int {
 	return len(s.parties)
 }
 
-// MemberCount is the number of members across every live party. Parties are
-// copied out first so no party lock is ever taken under the store lock.
 func (s *PartyStore) MemberCount() int {
 	s.mu.RLock()
 	parties := make([]*Party, 0, len(s.parties))
@@ -820,8 +782,6 @@ func (s *PartyStore) Create() (*Party, error) {
 	return s.CreateWithLimit(0)
 }
 
-// CreateWithLimit atomically rejects creation once the service-wide room limit
-// is reached. A non-positive limit means unlimited (used by unit tests).
 func (s *PartyStore) CreateWithLimit(maxParties int) (*Party, error) {
 	return s.CreateWithLimits(maxParties, config.MaxMembers)
 }

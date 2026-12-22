@@ -36,7 +36,6 @@ class SquirclePillShape(val exponent: Float = SQUIRCLE_PILL_EXPONENT) :
         val w = size.width
         val h = size.height
         val path = Path()
-        // Clockwise from the top edge; each quarter centred `r` in from its corner.
         path.moveTo(r, 0f)
         path.lineTo(w - r, 0f)
         path.quarter(w - r, r, 1f, -1f, r, towardEdge = false)
@@ -50,9 +49,7 @@ class SquirclePillShape(val exponent: Float = SQUIRCLE_PILL_EXPONENT) :
         return Outline.Generic(path)
     }
 
-    /** One quarter of the superellipse round ([cx], [cy]), from the point on its vertical through
-     * the centre to the one on its horizontal, or the reverse when [towardEdge] — toward the top
-     * or bottom edge. */
+    /** One quarter of the superellipse round ([cx], [cy]). */
     private fun Path.quarter(cx: Float, cy: Float, sx: Float, sy: Float, r: Float, towardEdge: Boolean) {
         val power = 2f / exponent
         for (i in 1..QUARTER_STEPS) {
@@ -71,10 +68,7 @@ class SquirclePillShape(val exponent: Float = SQUIRCLE_PILL_EXPONENT) :
     override fun toString(): String = "SquirclePillShape(exponent = $exponent)"
 }
 
-/**
- * How squircle the pill is: 2 is a plain capsule. Tuned by eye on device, where
- * even 2.2 read a little boxy.
- */
+/** How squircle the pill is: 2 is a plain capsule. */
 const val SQUIRCLE_PILL_EXPONENT = 2.1f
 
 /** Segments in each quarter of an end: past what any pill's edge shows as facets. */

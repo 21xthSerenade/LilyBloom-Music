@@ -23,11 +23,10 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 
-/** The DJ-style three-band waveform the Automix popup draws: lows, mids and highs as separate peak
- * envelopes over a short region of one track. */
+/** The DJ-style three-band waveform the Automix popup draws: lows. */
 object MixWaveform {
 
-    /** [decodedFrom] is where the decoder really started, for telling a working seek from one that read the file from the top. */
+    /** [decodedFrom] is where the decoder really started. */
     class Bands(val low: FloatArray, val mid: FloatArray, val high: FloatArray, val decodedFrom: Double = 0.0)
 
     /** Below this is the bass layer. */
@@ -51,8 +50,6 @@ object MixWaveform {
         val mid = FloatArray(bins)
         val high = FloatArray(bins)
         val span = toSeconds - fromSeconds
-        // Two one-pole stages per split: a gentle 12 dB/octave, which is all a
-        // picture needs and keeps this cheap enough to run at full rate.
         var lowA = 0f
         var highA = 0f
         var configuredRate = 0
@@ -60,8 +57,6 @@ object MixWaveform {
         var l2 = 0f
         var h1 = 0f
         var h2 = 0f
-        // Filters settle in a few ms; audio further ahead of the window than
-        // this is skipped whole rather than filtered for nothing.
         val warmFrom = fromSeconds - WARM_UP_SECONDS
         val binsPerSecond = bins / span
         val decoded = AudioDecoder.streamRegion(BlockBuffered(source), max(0.0, warmFrom), toSeconds, abort) { samples, at, rate ->
@@ -148,8 +143,7 @@ object MixWaveform {
         }
     }
 
-    /** Scales a band so its loud passages reach [ceiling], judged by a high percentile rather than
-     * the single biggest peak, which one transient would otherwise set for the whole picture. */
+    /** Scales a band so its loud passages reach [ceiling]. */
     private fun normalize(band: FloatArray, ceiling: Float) {
         val sorted = band.filter { it > 0f }.sorted()
         if (sorted.isEmpty()) return

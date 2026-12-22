@@ -75,7 +75,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 
-/** The app's own equaliser, in the two shapes people have already been taught to read one in. */
+/** The app's own equaliser, in the two shapes people have already been taught to read one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EqualizerScreen(
@@ -131,7 +131,6 @@ fun EqualizerScreen(
             )
         }
 
-        // Off, the whole apparatus below reads as unavailable rather than merely idle.
         val settingsAlpha by animateFloatAsState(
             targetValue = if (enabled) 1f else 0.38f,
             animationSpec = tween(220),
@@ -210,9 +209,6 @@ fun EqualizerScreen(
                 }
 
                 EqualizerMode.TONE -> {
-                    // Tempo and pitch as sliders up top, sample rate and balance as knobs under
-                    // them. The balance knob is the same trim the other tabs show as a slider
-                    // below, so that group stands down while this tab is up rather than showing
                     SettingsGroup(
                         header = stringResource(R.string.equalizer_tone),
                         footer = stringResource(R.string.equalizer_tone_footer),
@@ -284,9 +280,6 @@ fun EqualizerScreen(
                 }
             }
 
-            // A stream that never gets decoded to linear PCM — a passthrough or offload bitstream
-            // — reaches the output as the bytes it arrived as, and there is no sample for a filter
-            // to touch.
             if (!outputStatus.dspAvailable) {
                 SettingsGroup(footer = stringResource(R.string.equalizer_bitstream_footer)) {
                     SettingsRow(
@@ -299,9 +292,6 @@ fun EqualizerScreen(
 
         }
 
-        // Outside the dimmed block on purpose: the device's own panel works
-        // whether or not ours is switched on, and greying out a route to
-        // somebody else's equaliser would be claiming ground we do not hold.
         SettingsGroup(footer = stringResource(R.string.system_equalizer_footer)) {
             SettingsRow(
                 icon = SfIcons.GraphicEq,
@@ -315,11 +305,7 @@ fun EqualizerScreen(
     }
 }
 
-// ---- Tone pad --------------------------------------------------------------
-
-/** The dot grid and its puck. Drawn rather than composed: eleven by eleven is 121 dots, and 121
- * layout nodes re-measured on every frame of a drag is a stutter on the exact gesture that has to
- * feel direct. */
+/** The dot grid and its puck. */
 @Composable
 private fun TonePad(
     x: Int,
@@ -333,16 +319,10 @@ private fun TonePad(
     val shadowColor = Color.Black.copy(alpha = 0.16f)
     val steps = EqLayout.TONE_STEPS
 
-    // The gesture block below is keyed on something that never changes, so it is
-    // started once and captures whatever was in scope then. Read through these
-    // and a second gesture begins from where the puck actually is, rather than
-    // from where it was the first time this screen composed.
     val latestX by rememberUpdatedState(x)
     val latestY by rememberUpdatedState(y)
     val currentOnChange by rememberUpdatedState(onChange)
 
-    // Spring, not tween: the puck has to keep up with a fast drag and still
-    // settle rather than arrive and stop dead.
     val animatedX by animateFloatAsState(
         targetValue = x.toFloat(),
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessHigh),
@@ -362,10 +342,6 @@ private fun TonePad(
             .pointerInput(steps, enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    // Claimed on the way down, before the scrolling parent gets
-                    // to count this as the start of a fling. Everything in this
-                    // screen scrolls; a pad that only took the gesture once it
-                    // had moved would lose every vertical drag to the page.
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     var lastX = latestX
@@ -403,9 +379,6 @@ private fun TonePad(
 
         for (column in 0..columns) {
             for (row in 0..columns) {
-                // The row and column through dead centre are drawn up, so the
-                // origin is findable without a reading — the same job the
-                // detent does on a balance slider.
                 val onAxis = column == steps || row == steps
                 drawCircle(
                     color = dotColor.copy(alpha = if (onAxis) 0.55f else 0.3f),
@@ -422,8 +395,6 @@ private fun TonePad(
             inset + usableWidth * (animatedX + steps) / columns,
             inset + usableHeight * (steps - animatedY) / columns,
         )
-        // Three soft rings instead of a blur: a real shadow pass on a view this
-        // small costs more than the circles it would be shading.
         for (ring in 3 downTo 1) {
             drawCircle(
                 color = shadowColor.copy(alpha = shadowColor.alpha / ring),
@@ -442,7 +413,6 @@ private fun stepAt(offset: Offset, size: Size, inset: Float, steps: Int): Pair<I
     val fractionX = ((offset.x - inset) / usableWidth).coerceIn(0f, 1f)
     val fractionY = ((offset.y - inset) / usableHeight).coerceIn(0f, 1f)
     val x = (fractionX * steps * 2).roundToInt() - steps
-    // Screen coordinates grow downwards and the control does not: up is more.
     val y = steps - (fractionY * steps * 2).roundToInt()
     return x to y
 }
@@ -526,11 +496,7 @@ private fun ChoiceRow(
     }
 }
 
-// ---- Manual bands ----------------------------------------------------------
-
-/** Seven vertical faders, drawn. Material's `Slider` rotated a quarter turn keeps its horizontal
- * touch geometry and its horizontal thumb, which is why every Compose equaliser built that way
- * feels wrong under the finger. */
+/** Seven vertical faders, drawn. */
 @Composable
 private fun BandSliders(
     bands: List<Float>,
@@ -591,10 +557,6 @@ private fun BandFader(
     val fillColor = MaterialTheme.colorScheme.onSurface
     val knobColor = Color.White
     val range = EqLayout.MANUAL_RANGE_DB
-    // See [TonePad]: the gesture block outlives the composition that made it.
-    // [onChange] too, and that one matters most: the caller's lambda closes
-    // over the whole band list, so a stale copy writes every *other* band
-    // back to whatever it was when this fader first composed.
     val latest by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
 
@@ -615,8 +577,6 @@ private fun BandFader(
                         val raw = (1f - fraction * 2f) * range
                         val snapped = snapGain(raw, range)
                         if (abs(snapped - last) > 0.001f) {
-                            // A tick per step, and the step at zero is the one
-                            // people are aiming for when they undo a band.
                             haptics.play(Haptic.Tick)
                             last = snapped
                             currentOnChange(snapped)
@@ -659,7 +619,6 @@ private fun BandFader(
                 cornerRadius = CornerRadius(trackWidth / 2),
             )
         }
-        // The zero line, drawn over the track so it survives a full-scale fill.
         drawLine(
             color = trackColor.copy(alpha = 0.9f),
             start = Offset(centreX - trackWidth, centreY),
@@ -676,9 +635,7 @@ private fun BandFader(
     }
 }
 
-/** Half-decibel steps, with a wider one at zero. Flat is the value a band gets dragged back to far
- * more often than any other, and it is the one value a finger cannot hit reliably on a 150 dp
- * travel. */
+/** Half-decibel steps, with a wider one at zero. */
 private fun snapGain(raw: Float, range: Float): Float {
     if (abs(raw) < ZERO_DETENT_DB) return 0f
     return ((raw * 2f).roundToInt() / 2f).coerceIn(-range, range)
@@ -705,8 +662,6 @@ private fun formatFrequency(hz: Float): String = when {
     else -> String.format(Locale.getDefault(), "%.1fk", hz / 1_000f)
 }
 
-// ---- Tone ------------------------------------------------------------------
-
 /** "+10%", "0%", "-10%": the sign is the direction, so zero wears none. */
 private fun signedPercent(percent: Int): String = when {
     percent > 0 -> "+$percent%"
@@ -718,9 +673,7 @@ private fun signedPercent(percent: Int): String = when {
 private fun percentAt(fraction: Float): Int =
     ((fraction.coerceIn(0f, 1f) * 2f - 1f) * EqLayout.TONE_PERCENT_RANGE).roundToInt()
 
-/** One of the Tone tab's percent sliders: label and reading over a centre-out track, in whole
- * percent with a detent at 0 for the same reason [snapGain] has one — centre is where this spends
- * its life and the one value a drag cannot land on by aim alone. */
+/** One of the Tone tab's percent sliders: label and reading over a centre-out track. */
 @Composable
 private fun PercentSliderRow(
     label: String,
@@ -733,7 +686,6 @@ private fun PercentSliderRow(
     val fillColor = MaterialTheme.colorScheme.onSurface
     val knobColor = Color.White
     val range = EqLayout.TONE_PERCENT_RANGE
-    // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(percent)
     val currentOnChange by rememberUpdatedState(onChange)
 
@@ -816,7 +768,6 @@ private fun PercentSliderRow(
                     cornerRadius = CornerRadius(trackHeight / 2),
                 )
             }
-            // The zero tick, over the track so it survives a full-scale fill.
             drawLine(
                 color = trackColor.copy(alpha = 0.9f),
                 start = Offset(centreX, centreY - trackHeight),
@@ -834,9 +785,7 @@ private fun PercentSliderRow(
     }
 }
 
-/** A rotary knob for the Tone tab's lower pair, turned by dragging vertically — the gesture every
- * software knob has settled on, because a finger following the arc covers the reading it is trying
- * to set. */
+/** A rotary knob for the Tone tab's lower pair, turned by dragging vertically. */
 @Composable
 private fun KnobControl(
     label: String,
@@ -850,7 +799,6 @@ private fun KnobControl(
     val fillColor = MaterialTheme.colorScheme.onSurface
     val knobColor = Color.White
     val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
-    // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(fraction)
     val currentOnChange by rememberUpdatedState(onFractionChange)
 
@@ -960,11 +908,7 @@ private fun KnobControl(
     }
 }
 
-// ---- Balance ---------------------------------------------------------------
-
-/** L and R with the trim between them, and a detent at centre for the same reason [snapGain] has
- * one: dead centre is where this spends its life, and it is the one position a drag cannot land on
- * by aim alone. */
+/** L and R with the trim between them, and a detent at centre for the same reason. */
 @Composable
 private fun BalanceControl(
     balance: Float,
@@ -975,7 +919,6 @@ private fun BalanceControl(
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.onSurface
     val knobColor = Color.White
-    // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
 
@@ -1070,12 +1013,7 @@ private fun BalanceControl(
     }
 }
 
-// ---- Presets ---------------------------------------------------------------
-
-/**
- * The preset curves as a page of their own, opened from the Preset row. A pick
- * applies at once and [onChosen] then leaves the page.
- */
+/** The preset curves as a page of their own, opened from the Preset row. */
 @Composable
 fun EqualizerPresetPage(
     onChosen: () -> Unit,
@@ -1091,8 +1029,6 @@ fun EqualizerPresetPage(
     ) {
         SettingsPageTitle(stringResource(R.string.equalizer_preset))
         ChoiceGroup(
-            // Custom is a state the bands can be in, not a curve anyone can
-            // choose, so it is only ever listed when it is the one in force.
             options = EqualizerPreset.entries.filter { it != EqualizerPreset.CUSTOM || selected == EqualizerPreset.CUSTOM },
             selected = selected,
             label = { it.localizedLabel() },

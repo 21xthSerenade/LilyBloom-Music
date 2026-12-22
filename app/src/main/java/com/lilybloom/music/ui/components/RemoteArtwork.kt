@@ -10,8 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.remote.RemoteArtworkStore
 
-/** A drawable art URL for [song]: its own thumbnail when it has one, else the embedded picture
- * pulled out of the remote file and cached — else null. */
+/** A drawable art URL for [song]: its own thumbnail when it has one. */
 @Composable
 fun rememberRemoteArtworkUrl(song: Song?): String? {
     val context = LocalContext.current

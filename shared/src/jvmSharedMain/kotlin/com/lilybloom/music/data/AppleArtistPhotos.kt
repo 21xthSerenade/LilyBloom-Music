@@ -15,9 +15,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** An artist's photo as Apple Music shows it — the square portrait on their artist page — found
- * from nothing but their name. Top Picks draws its artists with these rather than YouTube's
- * channel art. */
+/** An artist's photo as Apple Music shows it — the square portrait on their artist page. */
 object AppleArtistPhotos {
 
     private const val TAG = "AppleArtistPhotos"
@@ -25,16 +23,10 @@ object AppleArtistPhotos {
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36"
 
-    /**
-     * [KEY_PREFIX] + normalised name → photo, or "" for an artist Apple has no
-     * (proven) photo of.
-     */
+    /** [KEY_PREFIX] + normalised name → photo, or "" for an artist Apple has no (proven) photo. */
     private val known = ConcurrentHashMap<String, String>()
 
-    /**
-     * Marks answers made with the catalogue check. Answers stored before it
-     * were matched on name alone, so [seed] drops anything without it.
-     */
+    /** Marks answers made with the catalogue check. */
     private const val KEY_PREFIX = "v2|"
 
     private val client by lazy {
@@ -96,7 +88,7 @@ object AppleArtistPhotos {
      * somebody else and is never counted against [MATCHES_TRIED].
      */
     private fun lookup(artistName: String, key: String, titles: Set<String>): String? {
-        val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
+        val url = "https:
             "&entity=musicArtist&limit=5"
         val body = client.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build())
             .execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return null
@@ -135,9 +127,7 @@ object AppleArtistPhotos {
             null
         }
 
-    /** A portrait rather than a stand-in. Apple's artist photos live under `Features…` or
-     * `AMCArtistImages…`; an artist it has no photo of gets the cover of one of their records
-     * instead (`Music…`), which on a card billed "Featuring" reads as a film poster. */
+    /** A portrait rather than a stand-in. */
     private fun isArtistPhoto(url: String): Boolean {
         val bucket = url.substringAfter("mzstatic.com/image/thumb/", "").substringBefore('/')
         return bucket.startsWith("Features") || bucket.startsWith("AMCArtistImages")

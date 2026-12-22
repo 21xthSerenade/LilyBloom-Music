@@ -37,7 +37,6 @@ class JioSaavnSource(
             val primaryArtists = raw.moreInfo.artistMap.primaryArtists.joinToString(", ") { it.name }
             val artistName = primaryArtists.ifBlank { "Unknown Artist" }
             
-            // Generate higher quality thumbnail link (e.g. 500x500)
             val thumbnail = raw.image
                 .replace(Regex("150x150|50x50"), "500x500")
                 .replace(Regex("^http://"), "https://")
@@ -46,15 +45,8 @@ class JioSaavnSource(
                 videoId = SourceRegistry.trackKey(config.id, raw.id),
                 title = raw.title,
                 artist = artistName,
-                // Keep the release identity JioSaavn already gave us. Its
-                // catalogue contains different recordings under the same
-                // title and artist (notably the two "Brown Rang" rows), so
-                // dropping this left duration to choose between them.
                 albumName = raw.moreInfo.album.ifBlank { null },
                 thumbnailUrl = thumbnail,
-                // JioSaavn provides duration in seconds, but Song expects durationText ("M:SS")
-                // Alternatively, Song.durationMillis() will parse durationText. Let's just 
-                // format it since LilyBloom Music uses string duration.
                 durationText = raw.moreInfo.duration.toIntOrNull()?.let { seconds ->
                     val m = seconds / 60
                     val s = seconds % 60
@@ -73,8 +65,6 @@ class JioSaavnSource(
             TrackLog.w(TAG, "  ✗ JioSaavn had no stream URL for $trackId")
             return null
         }
-        // A rendition this thin is worse than the YouTube stream it would be replacing — see
-        // [SourceKind.YOUTUBE], which lands around 160kbps Opus.
         if (stream.kbps != null && stream.kbps <= MIN_USABLE_KBPS) {
             TrackLog.w(
                 TAG,
@@ -85,17 +75,12 @@ class JioSaavnSource(
         TrackLog.d(TAG, "  ✓ JioSaavn ${stream.kbps ?: "?"}kbps ${stream.url.take(96)}")
         return SourceStream(
             url = stream.url,
-            // The rate the URL will really serve, not a flat 320 — see
-            // [JioSaavnService.bestStream]. `mp4` is the container; the codec
-            // inside is AAC, which the decoder reports for itself.
             format = StreamFormat(codec = "mp4", kbps = stream.kbps),
         )
     }
 
     private companion object {
-        /** The lowest rendition worth taking over YouTube. JioSaavn files a track at 48, 96, 160 or
-         * 320. The first two are below what YouTube already serves, so taking one is a downgrade
-         * dressed as an upgrade. */
+        /** The lowest rendition worth taking over YouTube. */
         const val MIN_USABLE_KBPS = 96
     }
 }

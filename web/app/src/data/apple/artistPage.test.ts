@@ -1,28 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { parseArtistPage, parseCatalogArtist } from './artistPage';
 
-/** The shape AppleArtistArt.kt reads: the header sits somewhere in the page's hydration JSON. */
+/** The shape AppleArtistArt.kt reads: the header sits somewhere in the page's hydration. */
 function page(header: object): string {
   const data = [{ intent: {}, data: { sections: [{ id: 'header', items: [header] }] } }];
   return `<html><script type="application/json" id="serialized-server-data">${JSON.stringify(data)}</script></html>`;
 }
 
-const hero = { url: 'https://is1-ssl.mzstatic.com/image/thumb/a/{w}x{h}{c}.{f}', width: 4320, height: 1080, bgColor: '1a2b3c', textColor1: 'f0e0d0' };
+const hero = { url: 'https:
 
 describe('parseArtistPage', () => {
   it('reads the full Mac/TV resolution photo, the title logo and Apple’s colours', () => {
     const art = parseArtistPage(
       page({
-        artistLogo: { dictionary: { url: 'https://is1-ssl.mzstatic.com/image/thumb/logo/{w}x{h}{c}.{f}', width: 2000, height: 500 } },
+        artistLogo: { dictionary: { url: 'https:
         artwork: { dictionary: hero },
         keyColor: 'FA2D48',
       }),
     );
     expect(art).toEqual({
-      heroUrl: 'https://is1-ssl.mzstatic.com/image/thumb/a/4320x1080bb.jpg',
+      heroUrl: 'https:
       heroAspect: 4,
       motion: null,
-      logoUrl: 'https://is1-ssl.mzstatic.com/image/thumb/logo/2000x500bb.png',
+      logoUrl: 'https:
       logoAspect: 4,
       background: '#1a2b3c',
       accent: '#f0e0d0',
@@ -38,19 +38,19 @@ describe('parseArtistPage', () => {
         videoArtwork: {
           dictionary: {
             motionArtistWide16x9: {
-              video: 'https://mvod.itunes.apple.com/wide.m3u8',
+              video: 'https:
               previewFrame: { bgColor: '090a0b', textColor1: 'ffffff' },
             },
             motionArtistSquare1x1: {
-              video: 'https://mvod.itunes.apple.com/square.m3u8',
+              video: 'https:
             },
           },
         },
       }),
     );
     expect(art?.motion).toEqual({
-      url: 'https://mvod.itunes.apple.com/wide.m3u8',
-      fallbackUrl: 'https://mvod.itunes.apple.com/square.m3u8',
+      url: 'https:
+      fallbackUrl: 'https:
     });
     expect(art?.background).toBe('#090a0b');
     expect(art?.accent).toBe('#ffffff');
@@ -75,13 +75,13 @@ describe('parseArtistPage', () => {
         artwork: { dictionary: hero },
         videoArtwork: {
           dictionary: {
-            motionArtistSquare1x1: { video: 'https://mvod.itunes.apple.com/square.m3u8' },
+            motionArtistSquare1x1: { video: 'https:
           },
         },
         wideVideoArtwork: {
           dictionary: {
             motionArtistWide16x9: {
-              video: 'https://mvod.itunes.apple.com/wide16x9.m3u8',
+              video: 'https:
               previewFrame: { bgColor: '40585a', textColor1: 'd3f6ea' },
             },
           },
@@ -89,8 +89,8 @@ describe('parseArtistPage', () => {
       }),
     );
     expect(art?.motion).toEqual({
-      url: 'https://mvod.itunes.apple.com/wide16x9.m3u8',
-      fallbackUrl: 'https://mvod.itunes.apple.com/square.m3u8',
+      url: 'https:
+      fallbackUrl: 'https:
     });
     expect(art?.background).toBe('#40585a');
   });
@@ -110,17 +110,17 @@ describe('parseCatalogArtist', () => {
           id: '479756766',
           attributes: {
             editorialArtwork: {
-              bannerUber: { url: 'https://is1-ssl.mzstatic.com/image/thumb/uber/{w}x{h}{c}.{f}', width: 3840, height: 2160, bgColor: '112233', textColor1: 'eeeeee' },
+              bannerUber: { url: 'https:
             },
             editorialVideo: {
-              motionArtistWide16x9: { video: 'https://mvod.itunes.apple.com/tv.m3u8' },
+              motionArtistWide16x9: { video: 'https:
             },
           },
         },
       ],
     });
-    expect(art?.heroUrl).toBe('https://is1-ssl.mzstatic.com/image/thumb/uber/3840x2160bb.jpg');
-    expect(art?.motion).toEqual({ url: 'https://mvod.itunes.apple.com/tv.m3u8', fallbackUrl: null });
+    expect(art?.heroUrl).toBe('https:
+    expect(art?.motion).toEqual({ url: 'https:
     expect(art?.background).toBe('#112233');
   });
 });

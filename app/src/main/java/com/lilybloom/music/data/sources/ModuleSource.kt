@@ -18,8 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 
-/** A [MusicSource] backed by one or more compatible JS module plugins. The [config]'s
- * [SourceConfig.baseUrl] points at a module-index JSON (e.g. `https://example.com/index.json`). */
+/** A [MusicSource] backed by one or more compatible JS module plugins. */
 class ModuleSource(
     override val config: SourceConfig,
 ) : MusicSource, SourceRegistry.ConfigBacked {
@@ -28,12 +27,8 @@ class ModuleSource(
     override val kind: SourceKind get() = SourceKind.MODULE
     override val displayName: String get() = config.displayName
 
-    /** One manager per source instance. The manager's in-memory module cache survives across
-     * successive search calls on the same instance, which is what keeps the QuickJS engines alive
-     * between a search and the stream call for a result it returned. */
+    /** One manager per source instance. */
     private val manager = ModuleManager(config.id)
-
-    // ── Health ────────────────────────────────────────────────────────────
 
     override suspend fun health(): SourceHealth = withContext(Dispatchers.IO) {
         if (config.baseUrl.isBlank()) {
@@ -53,10 +48,7 @@ class ModuleSource(
         }
     }
 
-    // ── Search ────────────────────────────────────────────────────────────
-
-    /** Every module in the index, asked at once, answers interleaved, and nobody waited on past the
-     * point of usefulness. */
+    /** Every module in the index, asked at once, answers interleaved. */
     override suspend fun search(
         query: String,
         limit: Int,
@@ -84,11 +76,7 @@ class ModuleSource(
                         if (songs.isNotEmpty()) first.complete(Unit)
                     }
                 }
-                // Everyone gets until someone useful answers, and a short grace period after that.
                 if (waitForAll) {
-                    // Patient, not indefinite. A flat join on everyone made the *slowest* module
-                    // the price of every single track — and on a batch download, where this path
-                    // runs once per track back to back.
                     withTimeoutOrNull(SEARCH_PATIENT_MS) {
                         withTimeoutOrNull(SEARCH_BUDGET_MS) { first.await() }
                         withTimeoutOrNull(SEARCH_PATIENT_GRACE_MS) { jobs.joinAll() }
@@ -120,7 +108,6 @@ class ModuleSource(
         }
         return searchResponse.tracks.map { track ->
             Song(
-                // Encode module id + upstream id so stream() can route back.
                 videoId = SourceRegistry.trackKey(config.id, "${module.id}$MOD_SEPARATOR${track.id}"),
                 title = track.title,
                 artist = track.artist,
@@ -133,9 +120,7 @@ class ModuleSource(
         }
     }
 
-    /** What this row can be had at, from what the module said about *it*. Precedence is the whole
-     * point. A row stating `format: flac` or `FLAC 16-bit / 44.1kHz` is describing the copy it
-     * holds, and is worth believing. */
+    /** What this row can be had at, from what the module said about *it*. */
     private fun rowTier(track: ModuleSearchResult): String? =
         qualityTier("${track.audioQuality} ${track.format}")
             ?: track.availableQualities
@@ -153,8 +138,6 @@ class ModuleSource(
         return merged
     }
 
-    // ── Stream ────────────────────────────────────────────────────────────
-
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? =
         withContext(Dispatchers.IO) {
             // trackId is "<moduleId>::<upstreamId>"
@@ -166,8 +149,6 @@ class ModuleSource(
             val moduleId = trackId.substring(0, cut)
             val upstreamId = trackId.substring(cut + MOD_SEPARATOR.length)
 
-            // Find the module in the index, load it (cache hit after search),
-            // then ask for the stream URL.
             val modules = manager.fetchIndex(config.baseUrl).getOrElse { e ->
                 TrackLog.w(TAG, "${config.displayName}: index fetch failed — ${e.message}")
                 return@withContext null
@@ -226,26 +207,19 @@ class ModuleSource(
             SourceStream(url = url, format = format)
         }
 
-    /** What is really on the other end of [url], as far as anything says it. Three sources, and
-     * nothing invented between them. The mime type is the only one stated outright, and most
-     * modules don't send it. */
+    /** What is really on the other end of [url], as far as anything says it. */
     private fun codecOf(mimeType: String?, quality: String?, url: String): String? {
         mimeType?.substringAfterLast('/')?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
             ?.takeIf { it.isNotEmpty() }
             ?.let { return it }
         val qualityText = quality.orEmpty().uppercase(Locale.ROOT)
-        // Tidal's MAX endpoint identifies its Dolby Atmos HLS rendition as
-        // EAC3_JOC. Older module responses expose only "Dolby Atmos", so
-        // preserve its real codec instead of reducing the stream to unknown.
         if ("ATMOS" in qualityText || "EAC3_JOC" in qualityText || "EC-3" in qualityText) return "eac3-joc"
         if (qualityTier(quality.orEmpty()) == LOSSLESS) return "flac"
         return url.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT)
             .takeIf { it in AUDIO_EXTENSIONS }
     }
 
-    /** The bitrate a module has committed to, from the number in its label, the number in the URL,
-     * or the tier's own published meaning — the multi-source module offers exactly `128kbps → LOW`
-     * and `320kbps → HIGH` in its settings. */
+    /** The bitrate a module has committed to, from the number in its label. */
     private fun kbpsFor(quality: String?, url: String): Int? =
         kbpsIn(quality) ?: kbpsIn(url) ?: when (qualityTier(quality.orEmpty())) {
             HIGH -> 320
@@ -260,14 +234,10 @@ class ModuleSource(
         return found.groupValues[1].toIntOrNull()?.takeIf { it in 8..2_000 }
     }
 
-    /** The settings a module is handed for this request. `fallbackMode` is the important one, and
-     * `strict` is the right answer whenever lossless was actually asked for. */
+    /** The settings a module is handed for this request. `fallbackMode` is the important one. */
     private fun settingsFor(request: StreamRequest): Map<String, String> = mapOf(
         "quality" to request.tier,
         "fallbackMode" to if (request is StreamRequest.Lossless) "strict" else "flexible",
-        // Whether an immersive rendition is wanted at all, which the tier above cannot express:
-        // `LOSSLESS` is a statement about bit-exactness and Atmos is not bit-exact, so a module
-        // reading only the tier has to guess which of the two the listener meant.
         "dolbyAtmos" to DeviceCodecs.atmosWanted.toString(),
     )
 
@@ -283,12 +253,7 @@ class ModuleSource(
 
         /** Whether a module's stream URL is one no server could answer, decided without asking one. */
         fun malformed(url: String): Boolean {
-            // The gate the player itself will apply, asked here where refusing
-            // is free. Restricting modules to http(s) as a side effect is not
-            // unwelcome: a module cannot hand the player `file:///data/data/…`
-            // and have it read local storage on the module's behalf.
             if (url.toHttpUrlOrNull() == null) return true
-            // Parseable, and dead anyway.
             val schemeEnd = url.indexOf("://")
             if (schemeEnd < 0) return false
             val originEnd = url.indexOf('/', schemeEnd + 3)
@@ -300,22 +265,18 @@ class ModuleSource(
         internal fun unplayable(format: StreamFormat, atmosAllowed: Boolean): Boolean =
             format.isDolbyAtmos && !atmosAllowed
 
-        /** The three tiers every compatible module speaks, whatever it calls them on the way out:
-         * `LOSSLESS`, `FLAC 16-bit / 44.1kHz` and `hires-96` are one tier; `320kbps` and `HIGH`
-         * are another. */
+        /** The three tiers every compatible module speaks. */
         const val LOSSLESS = "LOSSLESS"
         const val HIGH = "HIGH"
         const val LOW = "LOW"
 
-        /** A row that is the immersive mix, whatever bitrate label it carries. Deliberately not a
-         * rung on the same ladder as the other three. */
+        /** A row that is the immersive mix, whatever bitrate label it carries. */
         const val DOLBY = "DOLBY"
 
         /** Worst to best, so a row's best available tier can be picked out by index. */
         val TIERS = listOf(LOW, HIGH, LOSSLESS)
 
-        /** Which tier a module's free-text quality label describes, or null when it doesn't
-         * describe one. */
+        /** Which tier a module's free-text quality label describes. */
         fun qualityTier(label: String): String? {
             val text = label.uppercase(Locale.ROOT)
             return when {
@@ -342,23 +303,17 @@ class ModuleSource(
         private val KBPS_LABEL = Regex("""(\d{2,4})\s*kbps""", RegexOption.IGNORE_CASE)
         private val KBPS_URL = Regex("""\.(\d{2,4})\.(?:mp3|m4a|aac|ogg)""", RegexOption.IGNORE_CASE)
 
-        /** How long the fan-out waits for a first useful answer, and how much longer the rest then
-         * get. Both are latency the listener spends staring at a paused player, so neither is
-         * generous. */
+        /** How long the fan-out waits for a first useful answer. */
         const val SEARCH_BUDGET_MS = 8_000L
         const val SEARCH_GRACE_MS = 2_500L
 
-        /** The budget for the background pass, which runs while a track is already playing and is
-         * therefore allowed to be slow. This is where the module dropped at [SEARCH_GRACE_MS] gets
-         * its hearing — and it is routinely the one holding the lossless copy. */
+        /** The budget for the background pass, which runs while a track is already playing and is. */
         const val SEARCH_PATIENT_MS = 25_000L
 
         /** How long the stragglers get once someone useful has answered, on the patient path. */
         const val SEARCH_PATIENT_GRACE_MS = 8_000L
 
-        /** Delimiter between the module id and the upstream track id inside the packed
-         * [Song.videoId]. Must not appear in either component; `::` is safe because module ids use
-         * alphanumeric-plus-hyphen naming and upstream ids don't include `::`. */
+        /** Delimiter between the module id and the upstream track id inside the packed. */
         const val MOD_SEPARATOR = "::"
     }
 }

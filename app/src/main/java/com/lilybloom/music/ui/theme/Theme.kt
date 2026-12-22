@@ -39,8 +39,6 @@ import androidx.compose.ui.unit.sp
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppFont
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
 val LilyTeal = Color(0xFF39C5BB)
@@ -73,8 +71,7 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFE5E5EA),
 )
 
-/** SF Pro Display, the face Apple Music itself is set in, drawn one weight lighter than it is asked
- * for. */
+/** SF Pro Display, the face Apple Music itself is set in. */
 val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_regular, FontWeight.W500),
@@ -83,8 +80,6 @@ val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_bold, FontWeight.W800),
 )
 
-/* Letter spacing measured off Apple Music's own screens: the spacing the bundled Display cut
- * needs, at the weight it draws, to set a line to the width Apple sets it. */
 private val LilyBloomTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
@@ -97,8 +92,7 @@ private val LilyBloomTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
 ).withFamily(SFProDisplay)
 
-/** SF Pro Display as the app first shipped it, before [SFProDisplay] moved every weight a cut
- * lighter: each weight draws its own cut, Heavy included. Kept for [AppFont.LEGACY]. */
+/** SF Pro Display as the app first shipped it. */
 val SFProDisplayLegacy = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_medium, FontWeight.W500),
@@ -107,7 +101,6 @@ val SFProDisplayLegacy = FontFamily(
     Font(R.font.sf_pro_display_heavy, FontWeight.W800),
 )
 
-// Heavy, tight typography — the original scale [AppFont.LEGACY] restores.
 private val LegacyTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.8).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.7).sp),
@@ -155,8 +148,7 @@ fun LilyBloomTheme(
     )
 }
 
-/** Draws the status and navigation bar glyphs dark or light. `enableEdgeToEdge()` decides this from
- * the *system* dark-mode setting. */
+/** Draws the status and navigation bar glyphs dark or light. `enableEdgeToEdge()` decides. */
 @Composable
 fun SystemBarIcons(dark: Boolean) {
     val view = LocalView.current
@@ -172,24 +164,17 @@ fun SystemBarIcons(dark: Boolean) {
 
 
 
-/** The chrome backdrop's colours: brand teal [LilyTeal] (#39C5BB) into purple, deep in dark theme
- * and pastel in light. */
+/** The chrome backdrop's colours: brand teal [LilyTeal] (#39C5BB) into purple. */
 fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
     if (darkTheme) listOf(Color.Black, Color.Black) else listOf(Color.White, Color.White)
 
-/** Subtle drifting gradients over a plain base: AMOLED black in dark theme, white in light. Only a
- * few soft aurora blobs near the edges move, at low alpha, so most of the page stays plain and
- * content keeps its contrast. */
+/** Subtle drifting gradients over a plain base: AMOLED black in dark theme, white in light. */
 @Composable
 fun Modifier.lilyGradientBackground(
     darkTheme: Boolean,
     animated: Boolean = true,
     songColors: List<Color> = emptyList(),
 ): Modifier {
-    // Aurora colours ease toward the playing song's artwork palette over
-    // four seconds, quantized before anything reads them: the states are
-    // read only inside the draw below, so a colour step invalidates draw,
-    // never composition of the page.
     val blobColors: List<State<Color>> = DRIFT_PALETTE.indices.map { index ->
         val crossfade = animateColorAsState(
             targetValue = songColors.getOrNull(index % songColors.size.coerceAtLeast(1))
@@ -200,9 +185,6 @@ fun Modifier.lilyGradientBackground(
         remember(crossfade) { derivedStateOf { crossfade.value.quantized() } }
     }
     val grain = remember { grainPoints() }
-    // Where the drift sits in its cycle, 0..1, and which way it is
-    // travelling. Held across [animated] toggles so the blobs resume
-    // from where they parked instead of jumping back to a fixed pose.
     var drift by remember { mutableFloatStateOf(0.5f) }
     val driftDirection = remember { floatArrayOf(1f) }
     LaunchedEffect(animated) {
@@ -221,9 +203,6 @@ fun Modifier.lilyGradientBackground(
         }
     }
     return this.drawWithCache {
-        // Grain offsets in pixels for this size, bucketed by strength so
-        // each bucket is one drawPoints call at one alpha. Rebuilt only
-        // when the layer is resized.
         val grainBuckets = Array(GRAIN_ALPHA_STEPS) { mutableListOf<Offset>() }
         var g = 0
         while (g < grain.size) {
@@ -232,8 +211,6 @@ fun Modifier.lilyGradientBackground(
             grainBuckets[bucket].add(Offset(grain[g] * size.width, grain[g + 1] * size.height))
             g += 3
         }
-        // One cached unit radial brush per blob, keyed by its quantized colour and the theme
-        // alpha.
         val blobBrushes = arrayOfNulls<Brush>(DRIFT_BLOBS.size / 5)
         val blobBrushKeys = arrayOfNulls<Pair<Color, Float>>(DRIFT_BLOBS.size / 5)
         onDrawBehind {
@@ -271,7 +248,6 @@ fun Modifier.lilyGradientBackground(
                 }
                 i += 5
             }
-            // Very fine static grain over the plain base for depth.
             val grainColor = if (darkTheme) Color.White else Color.Black
             val grainAlpha = if (darkTheme) 0.045f else 0.035f
             for (bucket in grainBuckets.indices) {
@@ -288,9 +264,7 @@ fun Modifier.lilyGradientBackground(
     }
 }
 
-/** This colour with each channel rounded to a [COLOR_STEPS]th, so a slow crossfade read through it
- * changes in steps instead of every frame. On a blob drawn at a quarter alpha under a blur, a step
- * is invisible. */
+/** This colour with each channel rounded to a [COLOR_STEPS]th. */
 private fun Color.quantized(): Color {
     fun step(channel: Float) = (channel * COLOR_STEPS).toInt() / COLOR_STEPS
     return Color(red = step(red), green = step(green), blue = step(blue), alpha = alpha)
@@ -316,14 +290,11 @@ private fun grainPoints(): FloatArray {
     return points
 }
 
-/** Drift steps per half cycle. The blobs travel at most a few pixels a second, so a step every
- * [DRIFT_STEP_MS] moves one by about a pixel — under a gradient hundreds of pixels wide,
- * indistinguishable from continuous motion, at a fraction of the redraws. */
+/** Drift steps per half cycle. */
 private const val DRIFT_STEPS = 96f
 private const val DRIFT_STEP_MS = 375L
 
-/** A handful of large, soft aurora blobs anchored near the edges, so only their faint tails drift
- * across the plain base. */
+/** A handful of large, soft aurora blobs anchored near the edges. */
 private val DRIFT_BLOBS = floatArrayOf(
     -0.08f, 0.04f, 0.62f, 0f, 0.035f,
     1.06f, 0.22f, 0.58f, 1.7f, 0.03f,

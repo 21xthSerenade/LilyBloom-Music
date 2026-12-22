@@ -13,18 +13,14 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.pow
 
-/** Which service a queued listen is on its way to. A listen that is destined for both Last.fm and
- * ListenBrainz is two events, not one with two targets: one service being down must not hold the
- * other's submission behind it. */
+/** Which service a queued listen is on its way to. */
 enum class ScrobbleProvider {
     LASTFM,
     LISTENBRAINZ,
     RESONANCE,
 }
 
-/** A listen that has been accepted by the player but not yet by its service. Everything needed to
- * finish the submission is here, including the timestamp the service will use to recognise the
- * play. */
+/** A listen that has been accepted by the player but not yet by its service. */
 @Serializable
 data class PendingScrobble(
     val provider: ScrobbleProvider,
@@ -43,7 +39,7 @@ data class PendingScrobble(
     val nextAttemptAtMs: Long = 0L,
     val lastError: String? = null,
 ) {
-    /** What makes two records the same listen. The timestamp is in the key on purpose. */
+    /** What makes two records the same listen. */
     val key: String
         get() = listOf(provider.name, account, artist, track, timestampSeconds.toString())
             .joinToString("\u0000")
@@ -51,20 +47,20 @@ data class PendingScrobble(
 
 /** What one attempt to deliver a queued listen came to. */
 sealed interface ScrobbleDelivery {
-    /** The service accepted it. The event leaves the queue. */
+    /** The service accepted it. */
     data object Sent : ScrobbleDelivery
 
-    /** The service may accept it later. Keep it and back off. */
+    /** The service may accept it later. */
     data class Transient(
         val reason: String,
         val retryAfterMs: Long? = null,
     ) : ScrobbleDelivery
 
-    /** The service will never accept it. Drop it rather than retry forever. */
+    /** The service will never accept it. */
     data class Permanent(val reason: String) : ScrobbleDelivery
 }
 
-/** Where the queue is kept. Its only job is to carry one opaque string. */
+/** Where the queue is kept. */
 interface ScrobbleStore {
     fun read(): String?
 
@@ -79,7 +75,7 @@ data class DrainResult(
     val remaining: Int,
 )
 
-/** The durable queue of listens waiting for their service. Why this exists */
+/** The durable queue of listens waiting for their service. */
 class ScrobbleOutbox(
     private val store: ScrobbleStore,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -97,9 +93,7 @@ class ScrobbleOutbox(
 
     private var events = mutableListOf<PendingScrobble>()
 
-    /** Accepts [event] for delivery. Returns false when an identical listen is already queued —
-     * that is a duplicate callback, not a failure, and the caller should not schedule anything for
-     * it. */
+    /** Accepts [event] for delivery. */
     fun enqueue(event: PendingScrobble): Boolean =
         synchronized(lock) {
             loadLocked()
@@ -132,13 +126,10 @@ class ScrobbleOutbox(
 
     fun clearProvider(provider: ScrobbleProvider): Int = removeWhere { it.provider == provider }
 
-    /** Forgets every listen belonging to an account that is no longer signed in. Called before a
-     * drain with the accounts currently configured. */
+    /** Forgets every listen belonging to an account that is no longer signed in. */
     fun retainAccounts(accounts: Set<String>): Int = removeWhere { it.account !in accounts }
 
-    /** Attempts delivery of every due listen for [currentAccounts]. [send] is called outside the
-     * lock, one event at a time, so a slow service cannot block [enqueue] and the ordering within
-     * an account is stable. */
+    /** Attempts delivery of every due listen for [currentAccounts]. */
     suspend fun drain(
         currentAccounts: Set<String>,
         send: suspend (PendingScrobble) -> ScrobbleDelivery,
@@ -181,8 +172,6 @@ class ScrobbleOutbox(
                     is ScrobbleDelivery.Transient -> {
                         val attempts = events[index].attempts + 1
                         if (attempts >= maxAttempts) {
-                            // Out of attempts. Keeping it would grow the queue
-                            // forever on a service that is never coming back.
                             events.removeAt(index)
                             dropped++
                         } else {
@@ -212,9 +201,7 @@ class ScrobbleOutbox(
         )
     }
 
-    /** Delay before attempt number [attempt] (1-based). Doubling from [baseBackoffMs], capped, with
-     * a little jitter so a service coming back up does not receive every user's backlog in the
-     * same second. */
+    /** Delay before attempt number [attempt] (1-based). */
     internal fun backoffMs(
         attempt: Int,
         retryAfterMs: Long? = null,
@@ -236,8 +223,7 @@ class ScrobbleOutbox(
             removed
         }
 
-    /** Drops the oldest rows once the queue is over [capacity]. Bounded on purpose: a phone that is
-     * offline for a month should not carry an unbounded history of what someone listened to. */
+    /** Drops the oldest rows once the queue is over [capacity]. */
     private fun trimLocked() {
         val limit = capacity.coerceAtLeast(1)
         if (events.size <= limit) return
@@ -255,9 +241,7 @@ class ScrobbleOutbox(
         runCatching { store.write(payload.toString()) }
     }
 
-    /** Reads the queue, salvaging whatever is readable. A single unreadable row must not cost the
-     * others: a truncated write, an older format or one field that no longer parses is skipped
-     * rather than turning the whole backlog into zero. */
+    /** Reads the queue, salvaging whatever is readable. */
     private fun loadLocked() {
         if (loaded) return
         loaded = true
@@ -271,7 +255,6 @@ class ScrobbleOutbox(
                     json.decodeFromJsonElement(PendingScrobble.serializer(), element)
                 }.getOrNull()
             }
-        // A queued duplicate is still a duplicate after a restart.
         val unique = LinkedHashMap<String, PendingScrobble>()
         recovered.forEach { unique[it.key] = it }
         events = unique.values.toMutableList()
@@ -293,9 +276,7 @@ class ScrobbleOutbox(
                 encodeDefaults = true
             }
 
-        /** A stable, non-reversible id for a credential. The queue needs to know which account a
-         * listen belongs to, and it must be able to say so without writing the session key or
-         * token to disk. */
+        /** A stable, non-reversible id for a credential. */
         fun fingerprint(secret: String): String {
             if (secret.isEmpty()) return ""
             val digest = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))

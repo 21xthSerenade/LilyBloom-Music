@@ -39,9 +39,7 @@ internal class PosterRenderer(
     /** Sleeve bitmaps by song video id; a missing one draws a lettered tile. */
     artwork: Map<String, Bitmap>,
 ) {
-    /** The scene being drawn. The editor updates this in place instead of building a new renderer
-     * on every slider move and drag frame, so the palette, the blurred backdrop and the cached
-     * background below survive an edit that does not touch them. */
+    /** The scene being drawn. */
     @Volatile
     private var sceneState: PosterScene = scene
 
@@ -63,9 +61,7 @@ internal class PosterRenderer(
             artworkState = value
         }
 
-    /** One lock for every cache below, held for a whole frame. The preview draws on its own
-     * background thread and exporters take [snapshot] with caches of their own, so the lock is
-     * never actually contended for long. */
+    /** One lock for every cache below, held for a whole frame. */
     private val lock = Any()
 
     /** Guards only the deck jitter roll, which hit tests also read. */
@@ -90,48 +86,28 @@ internal class PosterRenderer(
     private var blurredArtworkSmallSide: Int = -1
     private var blurredArtworkOutW: Int = -1
     private var blurredArtworkOutH: Int = -1
-    // One card's finished drawing, reused while only its bob, sway and place in the frame change:
-    // redrawing every card's gradients, sleeve shader, sheen clip and type sixty times a second
-    // was the preview's main cost on a weak phone.
     private val cardCache = LinkedHashMap<CardFaceKey, Bitmap>(16, 0.75f, true)
-    // The watermark pill at one frame size, and the person scaled to the height they are actually
-    // drawn at: both were rebuilt or resampled from full resolution on every preview frame. The
-    // watermark pill alone, at pill size.
     private var watermarkCache: Bitmap? = null
     private var watermarkCacheW: Int = -1
     private var watermarkCacheH: Int = -1
-    // The position the cached pill was placed for: a position change at
-    // the same frame size must move the pill, not blit it where it was.
     private var watermarkCachePosition: WatermarkPosition? = null
     private var watermarkCacheLeft: Float = 0f
     private var watermarkCacheTop: Float = 0f
-    // The person with halo and foot shadow, as one display-size layer:
-    // three large gradient ovals plus the cut-out resample, drawn once
-    // per size and choice, then one blit per frame.
     private var personLayer: Bitmap? = null
     private var personLayerKey: PersonLayerKey? = null
-    // Card shadows as sprites, keyed by card size bucket and strength.
     private val shadowCache = LinkedHashMap<ShadowKey, Bitmap>(8, 0.75f, true)
     private var personScaled: Bitmap? = null
     private var personScaledFor: Bitmap? = null
     private var personScaledHeight: Int = -1
-    // The split photo's subject at the size it stands on screen, held per cut-out and size bucket:
-    // the layer blits over the moving cards every frame.
     private var splitSubjectScaled: Bitmap? = null
     private var splitSubjectScaledFor: Bitmap? = null
     private var splitSubjectScaledWidth: Int = -1
     private var splitSubjectScaledHeight: Int = -1
-    // The subject blended into the background, held against the cut-out
-    // it was made from, the blend amount in twentieths and the tint it
-    // borrowed: feathering walks every pixel, so it runs once per
-    // choice, never per preview frame.
     private var personBlended: Bitmap? = null
     private var personBlendedFor: Bitmap? = null
     private var personBlendedAmount: Int = -1
     private var personBlendedTint: Int = 0
     private var personBlendedHeight: Int = -1
-    // Seeded effect layouts, rolled once per design instead of re-rolled
-    // from a fresh Random on every frame.
     private var sparkleSeed: Long = Long.MIN_VALUE
     private var sparkles: List<Sparkle> = emptyList()
     private var bokehSeed: Long = Long.MIN_VALUE
@@ -139,10 +115,6 @@ internal class PosterRenderer(
     private var blurredBackdrop: Bitmap? = null
     private var blurredBackdropFor: Bitmap? = null
     private var blurredBackdropAmount: Float = -1f
-    // The split photo's blurred background layer in a slot of its
-    // own: in split mode the chosen ground and the photo's
-    // background layer blur in the same pass, and one shared slot
-    // would evict the other at every slider step.
     private var blurredSplitPhoto: Bitmap? = null
     private var blurredSplitPhotoFor: Bitmap? = null
     private var blurredSplitPhotoAmount: Float = -1f
@@ -153,18 +125,12 @@ internal class PosterRenderer(
     private var faceKey: Pair<PosterFont, String?>? = null
     private var faceRegular: Typeface? = null
     private var faceBold: Typeface? = null
-    // The watermark mark pre-rendered at four times its drawn size, held against that supersampled
-    // size: this renderer serves the preview and, through a snapshot, the export, so the mark is
-    // rebuilt when the frame size it was rendered for changes.
     private var watermarkLogo: Bitmap? = null
     private var watermarkLogoW: Int = -1
     private var watermarkLogoH: Int = -1
     private val watermarkLogoPaint = Paint(
         Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG,
     )
-    // Paints and paths the per frame drawing reuses instead of
-    // allocating sixty times a second. Each is only ever touched under
-    // [lock], and none is held across a nested draw that reuses it.
     private val blitPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val facePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val brightnessPaint = Paint()
@@ -175,55 +141,32 @@ internal class PosterRenderer(
     private var grainShift: Float = Float.NaN
     private val cardRect = RectF()
     private val clipPath = Path()
-    // Static effect sprites, drawn once and blitted scaled and tinted per frame: the glow, the
-    // bokeh lights and the shimmer band were full-frame gradient shaders rasterised in software
-    // thirty times a second in the preview and once per encoded frame in an.
     private var glowSprite: Bitmap? = null
     private var bokehSprite: Bitmap? = null
     private var shimmerSprite: Bitmap? = null
     private val spritePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val tintFilters = HashMap<Int, android.graphics.PorterDuffColorFilter>()
-    // The vignette as a half-size static layer, and the matte card
-    // finish (which never moves) as a cached overlay per card size.
     private var vignetteLayer: Bitmap? = null
     private var vignetteLayerKey: List<Any?>? = null
     private val matteCache = LinkedHashMap<List<Any?>, Bitmap>(4, 0.75f, true)
-    // Paints the animated card finishes reuse instead of allocating
-    // one per card per frame.
     private val effectPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val effectPaint2 = Paint(Paint.ANTI_ALIAS_FLAG)
-    // The backdrop photo at a size the frame can actually show, held per source and frame bucket:
-    // drawing cover from a 3072 or 4096 pixel original into a preview frame resampled sixteen
-    // megapixels in software every time the background cache turned over.
     private var backdropDrawFor: Bitmap? = null
     private var backdropDrawCap: Int = -1
     private var backdropDraw: Bitmap? = null
-    // The split photo's capped copy in a slot of its own: while the
-    // layers are split it is drawn in the same background pass as the
-    // chosen ground, whose photograph holds the slot above, and one
-    // shared slot would re-shrink both pictures at every drag step.
     private var splitPhotoDrawFor: Bitmap? = null
     private var splitPhotoDrawCap: Int = -1
     private var splitPhotoDraw: Bitmap? = null
-    // The blur pipeline's capped starting copy, held per source so a
-    // blur slider drag does not re-shrink the original photo at every
-    // fortieth step before the blur itself even starts.
     private var blurCappedFor: Bitmap? = null
     private var blurCapped: Bitmap? = null
-    // The lead sleeve centre cropped to the frame shape, held per
-    // sleeve and aspect for the blurred artwork ground.
     private var croppedArtworkFor: Bitmap? = null
     private var croppedArtworkAspect: Int = -1
     private var croppedArtwork: Bitmap? = null
-    // The deck's seeded jitter and tilt per card, rolled once per
-    // seed, scatter and count instead of from a fresh Random on every
-    // frame the preview and the hit test place the cards.
     private var deckSeed: Long = Long.MIN_VALUE
     private var deckScatter: Float = Float.NaN
     private var deckJitter: List<FloatArray> = emptyList()
 
-    /** The drawn background at one size, reused frame to frame: it never animates, so redrawing its
-     * gradients and photo cover sixty times a second only heated the phone. */
+    /** The drawn background at one size, reused frame to frame: it never animates. */
     private var backgroundCache: Bitmap? = null
     private var backgroundCacheKey: BackgroundKey? = null
 
@@ -234,10 +177,6 @@ internal class PosterRenderer(
         val background: PosterBackground,
         val customColor: Int,
         val customGradient: Boolean,
-        // Quantised steps, never the raw slider floats: a drag fires
-        // far more values than the eye can tell apart, and each raw
-        // value used to redraw the whole background, photo cover,
-        // colour filter and blur included, on the preview thread.
         val customGradientAngleStep: Int,
         val blurStep: Int,
         val hueStep: Int,
@@ -245,9 +184,6 @@ internal class PosterRenderer(
         val lead: Bitmap?,
         val personSizeStep: Int,
         val personShiftStep: Int,
-        // Split layers stand the whole photo over the chosen ground at its own free size and
-        // place, with the ground's brightness washed under it rather than over it, so the photo,
-        // its transform and that brightness all name this background too.
         val splitActive: Boolean,
         val splitPhoto: Bitmap?,
         val splitScaleStep: Int,
@@ -291,19 +227,11 @@ internal class PosterRenderer(
         refreshPalette()
     }
 
-    /** Recomputes the artwork palette only when the lead sleeve or the hue turn actually changed.
-     * Palette extraction walks the whole sleeve, so running it per drag frame was the editor's
-     * worst stall. */
+    /** Recomputes the artwork palette only when the lead sleeve or the hue turn actually. */
     private fun refreshPalette() {
         val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
-        // The hue turn in whole degrees. A hue slider drag used to re-turn the palette, repaint
-        // every card face (the accent is in their cache key) and redraw the background on every
-        // tick of the drag; a degree is below what the eye separates.
         val hue = scene.design.hueShift.roundToInt().toFloat()
         if (paletteReady && lead === paletteLead && hue == paletteHue) return
-        // Palette extraction quantises the whole sleeve. It runs once per
-        // sleeve; a hue slider tick only re-turns the four held colours.
-        // Re-extracting on every tick was a severe preview stall.
         if (!paletteReady || lead !== paletteLead) {
             basePalette = com.lilybloom.music.ui.replay.paletteOf(lead)
             blurredArtwork = null
@@ -345,8 +273,6 @@ internal class PosterRenderer(
     }
 
     private fun renderIntoLocked(bitmap: Bitmap, timeSeconds: Float, mode: Mode) {
-        // One scene for the whole frame, however many edits land while
-        // it draws; the next frame picks the newest one up whole.
         activeScene.set(sceneState)
         activeArtwork.set(artworkState)
         try {
@@ -362,10 +288,6 @@ internal class PosterRenderer(
         val canvas = Canvas(bitmap)
         val w = bitmap.width.toFloat()
         val h = bitmap.height.toFloat()
-        // Only the overlay starts from transparency. Every drawn
-        // background is opaque, so clearing the whole frame first was
-        // a full frame pass the background blit then painted over,
-        // sixty times a second on the preview thread.
         if (mode == Mode.OVERLAY) {
             canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
         }
@@ -373,10 +295,7 @@ internal class PosterRenderer(
         if (mode == Mode.BACKGROUND) return
         if (mode == Mode.OVERLAY && scene.overlayBrightness) drawBrightness(canvas, w, h)
         if (scene.design.effect == PosterEffect.GLOW) drawGlow(canvas, w, h, timeSeconds)
-        // One frame list for both layer passes, so the deck is placed once.
         val frames = cardFrames(w, h)
-        // Only an explicit in-front layer choice puts a card over the subject; behind and
-        // never-chosen both draw under them.
         drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = false)
         if (scene.splitActive) {
             scene.person?.let { drawSplitSubject(canvas, it, w, h) }
@@ -385,11 +304,8 @@ internal class PosterRenderer(
         }
         drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = true)
         drawEffect(canvas, w, h, timeSeconds)
-        // The LilyBloom Music mark is mandatory on every finished poster.
         drawWatermark(canvas, w, h)
     }
-
-    // ---- Background -------------------------------------------------------
 
     /** The background through its cache: drawn once, blitted every frame. */
     private fun drawCachedBackground(canvas: Canvas, width: Int, height: Int) {
@@ -430,17 +346,12 @@ internal class PosterRenderer(
             backgroundCacheKey = key
         }
         canvas.drawBitmap(cached, 0f, 0f, null)
-        // Brightness rides outside the cached background: it is one wash of colour, and keeping it
-        // in the key redrew the whole ground, photo cover and blur included, on every tick of its
-        // slider.
         if (!scene.splitActive) {
             drawBrightness(canvas, width.toFloat(), height.toFloat())
         }
     }
 
-    /** The split photo's transform in the quantised steps the background cache key names, so the
-     * photo layer drawn into the cache and the subject layer drawn over the cards land in the very
-     * same rectangle: a drag step too small to redraw the ground is also. */
+    /** The split photo's transform in the quantised steps the background cache key names. */
     private fun splitScaleStep(): Int =
         (scene.splitPhotoScale.coerceIn(SPLIT_PHOTO_MIN_SCALE, SPLIT_PHOTO_MAX_SCALE) * 200f)
             .roundToInt()
@@ -453,20 +364,14 @@ internal class PosterRenderer(
         (scene.splitPhotoOffsetY.coerceIn(-SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET) *
             400f).roundToInt()
 
-    /** The blur slider in fortieths. A drag fires far more values than the eye can tell apart, and
-     * each distinct one used to re-blur the backdrop and redraw the background; the settled value
-     * lands within half a step of where the finger left it. */
+    /** The blur slider in fortieths. */
     private fun quantisedBlur(amount: Float): Float =
         (amount.coerceIn(0f, 1f) * 40f).roundToInt() / 40f
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
         if (scene.splitActive) {
-            // The ground the background tab chose, governed by that tab alone: its preset, its
-            // photograph or artwork and its brightness land here, behind the photo.
             drawDesignBackground(canvas, w, h)
             drawBrightness(canvas, w, h)
-            // The split photo's background layer: the original photo whole and in its own shape,
-            // at the free size and place its transform gives it.
             val photo = scene.photo ?: return
             val frame = splitPhotoFrame(w, h) ?: return
             val capMultiplier = if (splitScaleStep() > 300) 3f else 1.5f
@@ -480,16 +385,12 @@ internal class PosterRenderer(
         }
         val backdrop = scene.backdrop
         if (backdrop != null) {
-            // The real photo, as picked: only the user's own blur and brightness choices touch it,
-            // plus a foot gradient so the watermark and the person's shadow sit on something.
             val ground = if (quantisedBlur(scene.design.backgroundBlur) > 0.01f) {
                 blurred(backdrop, scene.design.backgroundBlur)
             } else {
                 backdropDrawSource(backdrop, w, h)
             }
             if (scene.backdropIsOriginalPhoto) {
-                // The same quantised framing the cache key names, so
-                // what is drawn is what the key promises.
                 drawCover(
                     canvas, ground, w, h,
                     scale = (scene.personSize * 100f).roundToInt() / 100f,
@@ -512,14 +413,8 @@ internal class PosterRenderer(
         drawDesignBackground(canvas, w, h)
     }
 
-    /** The ground the background tab chose, drawn whole across the frame: every preset exactly as
-     * that tab has always drawn it, the photograph picked for the background alone on its photo
-     * preset, and the blur slider over the photographic and artwork grounds. */
+    /** The ground the background tab chose, drawn whole across the frame. */
     private fun drawDesignBackground(canvas: Canvas, w: Float, h: Float) {
-        // The background tab's own photograph, held only while split
-        // or while no main photo stands in front of it; the scene's
-        // backdrop names it in exactly those states. Its blur is the
-        // background tab's, over this ground alone.
         val backdrop = scene.backdrop
         if (backdrop != null) {
             val ground = if (quantisedBlur(scene.design.backgroundBlur) > 0.01f) {
@@ -570,8 +465,6 @@ internal class PosterRenderer(
             }
             PosterBackground.AURORA -> {
                 canvas.drawColor(dim(palette[0], 0.30f))
-                // Slow ribbons of sleeve colour over a deep sky, kept dim
-                // enough that the dark cards and white type still lead.
                 val ribbon = Paint(Paint.ANTI_ALIAS_FLAG)
                 listOf(0.16f, 0.34f, 0.52f).forEachIndexed { index, fy ->
                     val colour = palette[index % palette.size]
@@ -689,8 +582,7 @@ internal class PosterRenderer(
         }
     }
 
-    /** [backdrop] at a size the frame can show: capped at one and a half times the frame's long
-     * side, held per source and cap. */
+    /** [backdrop] at a size the frame can show: capped at one and a half times the frame's. */
     private fun backdropDrawSource(backdrop: Bitmap, w: Float, h: Float): Bitmap {
         val cap = (maxOf(w, h) * 1.5f).roundToInt().coerceAtLeast(1)
         if (maxOf(backdrop.width, backdrop.height) <= cap) return backdrop
@@ -711,8 +603,7 @@ internal class PosterRenderer(
         return scaled
     }
 
-    /** The split photo at a size the frame can actually show, held in its own slot per source and
-     * cap exactly as [backdropDrawSource] holds the ground's photograph. */
+    /** The split photo at a size the frame can actually show. */
     private fun splitPhotoDrawSource(
         photo: Bitmap,
         w: Float,
@@ -738,8 +629,7 @@ internal class PosterRenderer(
         return scaled
     }
 
-    /** The lead sleeve across the whole frame, centre cropped: blurred smooth, sharp as
-     * photographed, or sharp in black and white. */
+    /** The lead sleeve across the whole frame, centre cropped: blurred smooth. */
     private fun drawArtworkBackground(canvas: Canvas, w: Float, h: Float) {
         val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
         if (lead == null) {
@@ -752,10 +642,6 @@ internal class PosterRenderer(
         val source: Bitmap
         val filter: ColorMatrixColorFilter?
         if (blurredGround || amount > 0.01f) {
-            // The blurred ground is blurred even at rest, deepening with
-            // the slider; the sharp grounds only blur as far as the
-            // slider is pushed. Either way the small side the sleeve is
-            // taken down to is what sets the softness.
             val smallSide = if (blurredGround) {
                 (44f - amount * 34f).roundToInt().coerceAtLeast(10)
             } else {
@@ -765,8 +651,6 @@ internal class PosterRenderer(
             filter = when {
                 background == PosterBackground.MONO_ARTWORK ->
                     ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-                // Blurred colour goes grey at the edges; a little
-                // saturation back keeps the sleeve's own mood.
                 else -> ColorMatrixColorFilter(
                     ColorMatrix().apply { setSaturation(1.18f) },
                 )
@@ -792,8 +676,7 @@ internal class PosterRenderer(
         canvas.drawRect(0f, h * 0.62f, w, h, foot)
     }
 
-    /** [lead] centre cropped to the frame and blurred smooth: taken down to [smallSide] across in
-     * halving steps, then brought back up in doubling steps, every step filtered. */
+    /** [lead] centre cropped to the frame and blurred smooth. */
     private fun blurredArtworkBitmap(lead: Bitmap, w: Float, h: Float, smallSide: Int): Bitmap {
         val scale = minOf(1f, 960f / maxOf(w, h))
         val outW = (w * scale).roundToInt().coerceAtLeast(1)
@@ -837,9 +720,7 @@ internal class PosterRenderer(
         return result
     }
 
-    /** [source] resampled to [targetW] by [targetH] in steps of at most two to one, each filtered,
-     * so neither a deep shrink nor a long stretch ever asks one bilinear pass to do the whole
-     * journey. */
+    /** [source] resampled to [targetW] by [targetH] in steps of at most two to one. */
     private fun steppedScale(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
         var current = source
         while (true) {
@@ -874,8 +755,7 @@ internal class PosterRenderer(
         canvas.drawRect(0f, 0f, w, h, brightnessPaint)
     }
 
-    /** [source] blurred by [amount], cached against the quantised amount so a slider drag re-blurs
-     * in fortieths rather than per tick. */
+    /** [source] blurred by [amount], cached against the quantised amount so a slider drag. */
     private fun blurred(
         source: Bitmap,
         amount: Float,
@@ -895,9 +775,6 @@ internal class PosterRenderer(
         ) {
             return cached
         }
-        // The result is capped at 960px, so the walk starts from a copy
-        // no larger than that needs: stepping a 4096px photo down on the
-        // preview thread for every blur step was pure waste.
         val heldCapped = blurCapped
         val capped = if (maxOf(source.width, source.height) <= 1280) {
             source
@@ -944,9 +821,6 @@ internal class PosterRenderer(
         shiftX: Float = 0f,
         colorFilter: ColorMatrixColorFilter? = null,
     ) {
-        // Cover, never letterboxed: the user's framing scale only ever
-        // crops closer, and the shift slides the crop across the photo
-        // without opening a gap at either edge.
         val frame = posterCoverFrame(w, h, bitmap.width, bitmap.height, scale, shiftX)
         drawCoverInto(canvas, bitmap, frame, colorFilter)
     }
@@ -958,9 +832,6 @@ internal class PosterRenderer(
         frame: FloatArray,
         colorFilter: ColorMatrixColorFilter? = null,
     ) {
-        // Filtered at full colour depth. No dither: the blit lands in
-        // an ARGB_8888 frame at the same depth it left, so dithering
-        // only bought a per pixel noise pass in software.
         facePaint.colorFilter = colorFilter
         canvas.drawBitmap(
             bitmap, null,
@@ -970,8 +841,7 @@ internal class PosterRenderer(
         facePaint.colorFilter = null
     }
 
-    /** The rectangle the split photo stands in at [w] by [h], under its own free size and travel at
-     * the same quantised steps the background cache key names. */
+    /** The rectangle the split photo stands in at [w] by [h]. */
     private fun splitPhotoFrame(w: Float, h: Float): FloatArray? {
         val photo = scene.photo ?: return null
         return posterSplitPhotoFrame(
@@ -982,11 +852,7 @@ internal class PosterRenderer(
         )
     }
 
-    // ---- Cards ------------------------------------------------------------
-
-    /** One card's place in a frame of [width] by [height]: centre, size and tilt, with the user's
-     * drag and pinch already applied. The editor hit tests against these very frames, so a finger
-     * lands where the card is. */
+    /** One card's place in a frame of [width] by [height]: centre, size and tilt. */
     internal data class CardFrame(
         val videoId: String,
         val centerX: Float,
@@ -999,14 +865,9 @@ internal class PosterRenderer(
     )
 
     internal fun cardFrames(w: Float, h: Float): List<CardFrame> {
-        // One scene snapshot for the whole placement: a hit test on the
-        // editor thread and a frame on the render thread can interleave
-        // freely and each still places one consistent deck.
         val scene = this.scene
         val count = scene.songs.size.coerceAtLeast(1)
         val wide = w > h * 1.05f
-        // One tall player card at every count: a square sleeve over the
-        // title, progress and transport, never a wide crop of the artwork.
         val aspect = 1.42f
         val widthShare = when {
             wide -> 0.40f
@@ -1024,16 +885,9 @@ internal class PosterRenderer(
         val anchorX = if (wide && scene.personInFront) w * 0.40f else w * 0.50f
         val anchorY = when {
             wide -> h * 0.50f
-            // The split photo stands where the restored photo stood, so
-            // the deck keeps its anchor while the layers are split even
-            // though the photo is no longer the backdrop itself.
             scene.personInFront || scene.splitActive || scene.backdrop != null -> h * 0.40f
             else -> h * 0.47f
         }
-        // The seeded shares behind the jitter, rolled once per seed,
-        // scatter and count. Placing the deck runs on every preview
-        // frame and every hit test; a fresh Random and its three
-        // rolls a card were small, constant and pointless.
         val jitter = synchronized(deckLock) {
             if (deckSeed != scene.design.seed || deckScatter != scene.design.scatter ||
                 deckJitter.size < scene.songs.size
@@ -1048,8 +902,6 @@ internal class PosterRenderer(
             deckJitter
         }
         return scene.songs.mapIndexed { index, song ->
-            // A fanned deck: the lead card in front, the rest peeking out
-            // behind it at alternating tilts, ready to be dragged apart.
             val fanSign = if (index % 2 == 0) 1f else -1f
             val shares = jitter[index]
             val jitterX = (shares[0] - 0.5f) * w * 0.05f * scene.design.scatter
@@ -1080,7 +932,6 @@ internal class PosterRenderer(
         frames: List<CardFrame>,
         frontOfPhoto: Boolean,
     ) {
-        // Back of the deck first, so the lead card floats in front.
         for (index in frames.indices.reversed()) {
             val frame = frames[index]
             val transform = scene.cardTransforms[frame.videoId] ?: PosterCardTransform()
@@ -1090,8 +941,6 @@ internal class PosterRenderer(
             canvas.save()
             canvas.translate(frame.centerX, frame.centerY + bob)
             canvas.rotate(frame.rotation + sway)
-            // A soft shadow from translucent layers instead of a shadow layer: a software blur
-            // under every card, every frame, was a measurable share of the preview's cost.
             fun castShadow(offsetX: Float, offsetY: Float, strength: Float) {
                 val sprite = shadowSprite(frame.width, frame.height, strength)
                 val expand = frame.width * 0.034f
@@ -1111,9 +960,6 @@ internal class PosterRenderer(
             // the card width, so the preview and the export project identically.
             if (transform.tilt3d != 0f) {
                 canvas.concat(perspectiveMatrix(frame.width, frame.height, transform.tilt3d))
-                // A turned card casts its shadow in its own projected shape, thrown a little down
-                // and away from the edge that stands toward the viewer, deepening as the turn
-                // grows.
                 val turnStrength = (kotlin.math.abs(transform.tilt3d) / 45f)
                     .coerceIn(0f, 1f)
                 val castX = (if (transform.tilt3d > 0f) 1f else -1f) *
@@ -1122,23 +968,15 @@ internal class PosterRenderer(
                 castShadow(castX, castY, 0.85f + 0.45f * turnStrength)
             }
             canvas.translate(-frame.width / 2f, -frame.height / 2f)
-            // The card's face from its cache: the bob, sway, shadow and
-            // 3D projection above still run every frame exactly as
-            // before, but the gradients, sleeve, sheen and type inside
-            // the card are drawn once per choice, not once per frame.
             val face = cardFace(index, frame)
             cardRect.set(0f, 0f, frame.width, frame.height)
             canvas.drawBitmap(face, null, cardRect, facePaint)
-            // The card's animated finish over its face, inside the same placement and 3D
-            // projection and on the same clock, so the preview, still, GIF, motion photo and video
-            // all carry the identical effect at the identical moment.
             drawCardEffect(canvas, frame, index, timeSeconds)
             canvas.restore()
         }
     }
 
-    /** One card shadow at a size bucket: the card silhouette grown in four lightening layers,
-     * widest and palest first, so the shadow feathers around the shape it belongs to. */
+    /** One card shadow at a size bucket: the card silhouette grown in four lightening layers. */
     private fun shadowSprite(cardW: Float, cardH: Float, strength: Float): Bitmap {
         val bucketW = ((cardW / 8f).roundToInt() * 8).coerceAtLeast(8)
         val bucketH = ((cardH / 8f).roundToInt() * 8).coerceAtLeast(8)
@@ -1174,8 +1012,7 @@ internal class PosterRenderer(
         return sprite
     }
 
-    /** A turn of [tiltDegrees] around the vertical axis through the card's centre, as a perspective
-     * mapping of its four corners. Positive turns bring the left edge toward the viewer. */
+    /** A turn of [tiltDegrees] around the vertical axis through the card's centre. */
     private fun perspectiveMatrix(cardW: Float, cardH: Float, tiltDegrees: Float): Matrix {
         val turn = Math.toRadians(tiltDegrees.toDouble())
         val cosTurn = cos(turn).toFloat()
@@ -1184,7 +1021,6 @@ internal class PosterRenderer(
         val halfW = cardW / 2f
         val halfH = cardH / 2f
         fun project(x: Float, y: Float): Pair<Float, Float> {
-            // Depth grows away from the viewer on the side turning back.
             val depth = -x * sinTurn
             val scale = focal / (focal + depth)
             return (x * cosTurn * scale) to (y * scale)
@@ -1204,8 +1040,7 @@ internal class PosterRenderer(
         return Matrix().apply { setPolyToPoly(src, 0, dst, 0, 4) }
     }
 
-    /** One card's finished face at [frame]'s size, from the cache when nothing it reads has
-     * changed. */
+    /** One card's finished face at [frame]'s size. */
     private fun cardFace(index: Int, frame: CardFrame): Bitmap {
         val song = scene.songs[index]
         val transform = scene.cardTransforms[song.videoId] ?: PosterCardTransform()
@@ -1213,9 +1048,6 @@ internal class PosterRenderer(
         val bucketW = ((frame.width / 8f).roundToInt() * 8).coerceAtLeast(8)
         val bucketH = ((frame.height / 8f).roundToInt() * 8).coerceAtLeast(8)
         val sleeve = artwork[song.videoId]
-        // A structured key compared field by field: building a joined
-        // string for every card on every frame was allocation the
-        // preview paid sixty times a second for no new information.
         val key = CardFaceKey(
             song.videoId, index, bucketW, bucketH, style,
             (transform.tilt3d / 2f).roundToInt(),
@@ -1244,14 +1076,8 @@ internal class PosterRenderer(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val style = (scene.cardTransforms[song.videoId] ?: PosterCardTransform())
             .resolvedStyle(scene.design)
-        // The shading and slab edge in two degree steps, matching the
-        // face cache key, so a tilt slider drag repaints the face in
-        // steps instead of on every tick. The projection itself, drawn
-        // outside the face, still turns continuously.
         val tilt3d = ((scene.cardTransforms[song.videoId]?.tilt3d ?: 0f) / 2f)
             .roundToInt() * 2f
-        // The card's thickness, peeking out on the side turning away, so a
-        // turned card reads as a slab floating over the poster.
         if (tilt3d != 0f) {
             val edge = cardW * 0.014f * kotlin.math.abs(sin(Math.toRadians(tilt3d.toDouble()))).toFloat()
             val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE614141C.toInt() }
@@ -1273,9 +1099,6 @@ internal class PosterRenderer(
                 paint.shader = null
             }
             PosterCardStyle.GLASS -> {
-                // Liquid glass: a pale translucent wash at the top falling into a dark tint at the
-                // foot, so the background glows through the sleeve end while the white type at the
-                // bottom keeps its contrast over any photo.
                 paint.shader = LinearGradient(
                     0f, 0f, cardW * 0.25f, cardH,
                     intArrayOf(
@@ -1311,9 +1134,6 @@ internal class PosterRenderer(
                 canvas.drawRoundRect(rect, radius, radius, paint)
             }
         }
-        // The specular sweep liquid glass carries: a soft diagonal band of
-        // light across the top, clipped to the card, strongest on glass and
-        // a whisper on the other surfaces.
         run {
             val sheenAlpha = if (style == PosterCardStyle.GLASS) 64 else 26
             val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1343,7 +1163,6 @@ internal class PosterRenderer(
             else -> 0x59FFFFFF
         }
         canvas.drawRoundRect(rect, radius, radius, paint)
-        // The bright inner rim along the top edge, where glass catches light.
         if (style == PosterCardStyle.GLASS) {
             val inset = (cardW * 0.006f).coerceAtLeast(1f)
             paint.strokeWidth = (cardW * 0.0035f).coerceAtLeast(1f)
@@ -1354,8 +1173,6 @@ internal class PosterRenderer(
             )
         }
         paint.style = Paint.Style.FILL
-        // Light falls across a turned card: the far edge shades down, the
-        // near edge catches a soft highlight, so the 3D turn reads at once.
         if (tilt3d != 0f) {
             val strength = (kotlin.math.abs(tilt3d) / 45f).coerceIn(0f, 1f)
             val darkAlpha = (strength * 92).roundToInt()
@@ -1385,9 +1202,6 @@ internal class PosterRenderer(
 
         val pad = cardW * 0.065f
         val artW = cardW - pad * 2f
-        // The sleeve keeps its own square shape, centre cropped, so faces
-        // and type on the artwork are never squashed into a wide band. The
-        // room under it is reserved first, so the square always fits.
         val belowArt = cardW * 0.485f
         val artH = minOf(artW, (cardH - pad - belowArt).coerceAtLeast(cardW * 0.30f))
         drawArtworkRect(canvas, artwork[song.videoId], song.title, pad, pad, artW, artH)
@@ -1399,8 +1213,6 @@ internal class PosterRenderer(
         if (style == PosterCardStyle.GLASS || style == PosterCardStyle.MINIMAL ||
             style == PosterCardStyle.OUTLINE
         ) {
-            // White type over a translucent surface gets a soft shadow, so it
-            // reads over a bright photo as well as a dark one.
             titlePaint.setShadowLayer(cardW * 0.012f, 0f, cardW * 0.004f, 0x99000000.toInt())
             artistPaint.setShadowLayer(cardW * 0.010f, 0f, cardW * 0.003f, 0x99000000.toInt())
         }
@@ -1430,7 +1242,6 @@ internal class PosterRenderer(
         val total = song.durationText?.takeIf { it.isNotBlank() } ?: formatClock(duration ?: 210)
         canvas.drawText(total, pad + textW - timePaint.measureText(total), y, timePaint)
 
-        // Transport: previous, pause, next, drawn as shapes, never emoji.
         val controlsY = cardH - pad - cardW * 0.055f
         drawSkip(canvas, cardW * 0.30f, controlsY, cardW * 0.052f, forward = false)
         paint.color = accent
@@ -1458,8 +1269,6 @@ internal class PosterRenderer(
         val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clip)
-        // The thickness itself: a band of pale glass around the edge,
-        // brighter where light enters at the top, deeper at the foot.
         val band = cardW * 0.030f
         val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -1472,8 +1281,6 @@ internal class PosterRenderer(
             )
         }
         canvas.drawRoundRect(rect, radius, radius, bandPaint)
-        // Refraction line where the thick rim ends and the face begins:
-        // a bright inner edge with a hair of shade just inside it.
         val inner = band
         val refract = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -1502,8 +1309,6 @@ internal class PosterRenderer(
             (radius - shadeInset).coerceAtLeast(1f),
             innerShade,
         )
-        // Specular streak across the upper corner of the rim, and a
-        // caustic glow pooled along the foot where the glass bends light.
         val specular = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, cardW * 0.85f, cardH * 0.42f,
@@ -1523,8 +1328,6 @@ internal class PosterRenderer(
         }
         canvas.drawCircle(cardW * 0.5f, cardH * 1.02f, cardW * 0.62f, caustic)
         canvas.restore()
-        // The outer rim light: brightest along the top edge, present all
-        // the way round so the slab reads against any background.
         val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = (cardW * 0.006f).coerceAtLeast(1f)
@@ -1542,9 +1345,7 @@ internal class PosterRenderer(
         )
     }
 
-    /** One card's animated finish over its face, clipped to the card's own rounded shape and driven
-     * by [timeSeconds] at the card's own intensity and speed. Every card in the deck runs a little
-     * out of step with its neighbours, so the fan never pulses as one. */
+    /** One card's animated finish over its face, clipped to the card's own rounded shape and. */
     private fun drawCardEffect(
         canvas: Canvas,
         frame: CardFrame,
@@ -1561,7 +1362,6 @@ internal class PosterRenderer(
         val cardH = frame.height
         val radius = cardW * 0.075f
         val rect = RectF(0f, 0f, cardW, cardH)
-        // The card's own moment: neighbours offset, speed scales time.
         val t = timeSeconds * speed + index * 0.83f
         canvas.save()
         clipPath.reset()
@@ -1576,15 +1376,12 @@ internal class PosterRenderer(
             PosterCardEffect.MATTE -> drawMatte(canvas, rect, radius, cardW, cardH, intensity)
         }
         canvas.restore()
-        // The rim's outer glow lives outside the clip, around the edge.
         if (effect == PosterCardEffect.RIM) {
             drawRimGlow(canvas, rect, radius, cardW, t, intensity)
         }
     }
 
-    /** A band of light looping diagonally across the card, bright at its heart and feathered at
-     * both edges, with a thinner companion band behind it: liquid glass catching the light as it
-     * floats. */
+    /** A band of light looping diagonally across the card. */
     private fun drawGlassShine(
         canvas: Canvas,
         cardW: Float,
@@ -1592,10 +1389,6 @@ internal class PosterRenderer(
         t: Float,
         intensity: Float,
     ) {
-        // One sweep every 3.2 seconds at speed one, resting off-card
-        // for the last stretch of the loop so the shine breathes. The
-        // loop starts a third in, so the still image and the motion
-        // photo's key frame already carry the shine on the card.
         val phase = ((t / 3.2f + 0.35f) % 1f + 1f) % 1f
         val travel = -0.55f + phase * 2.1f
         val centerX = cardW * travel
@@ -1636,8 +1429,7 @@ internal class PosterRenderer(
         canvas.restore()
     }
 
-    /** Soft bubbles rising inside the card and looping back to the foot, each with a bright rim and
-     * a small highlight. */
+    /** Soft bubbles rising inside the card and looping back to the foot. */
     private fun drawCardBubbles(
         canvas: Canvas,
         cardW: Float,
@@ -1650,7 +1442,6 @@ internal class PosterRenderer(
         val fill = effectPaint.apply { style = Paint.Style.FILL; shader = null }
         val rim = effectPaint2.apply { style = Paint.Style.STROKE; shader = null }
         for (i in 0 until count) {
-            // Deterministic pseudo-random shares from the bubble number.
             val seedA = fract(sin((i * 127.1f + index * 311.7f)) * 43758.547f)
             val seedB = fract(sin((i * 269.5f + index * 183.3f)) * 28001.838f)
             val seedC = fract(sin((i * 113.5f + index * 271.9f)) * 12543.123f)
@@ -1660,7 +1451,6 @@ internal class PosterRenderer(
             val wobble = sin(t * (1.1f + seedB) + i * 1.7f) * cardW * 0.012f
             val x = cardW * (0.08f + seedB * 0.84f) + wobble
             val y = cardH * yShare
-            // Bubbles fade in at the foot and out at the top of the loop.
             val fade = sin(yShare * PI.toFloat()).coerceIn(0f, 1f)
             val alpha = ((36 + 90 * seedC) * intensity * fade).roundToInt()
                 .coerceIn(0, 255)
@@ -1688,9 +1478,7 @@ internal class PosterRenderer(
         }
     }
 
-    /** Iridescent foil: a rainbow wash whose hues travel with time under fine diagonal lines that
-     * drift the other way, the way a holographic card turns in the hand. Kept translucent so the
-     * sleeve and type stay legible under the foil. */
+    /** Iridescent foil: a rainbow wash whose hues travel with time under fine diagonal lines. */
     private fun drawHologram(
         canvas: Canvas,
         cardW: Float,
@@ -1707,8 +1495,6 @@ internal class PosterRenderer(
         val paint = effectPaint.apply {
             style = Paint.Style.FILL
             shader = LinearGradient(
-                // The wash sways rather than jumps, so the foil never
-                // pops back to its start mid-loop.
                 -cardW * 0.4f + (0.5f + 0.5f * sin(t * 0.35f)) * cardW * 0.8f, 0f,
                 cardW * 1.2f, cardH,
                 colours,
@@ -1717,7 +1503,6 @@ internal class PosterRenderer(
             )
         }
         canvas.drawRect(0f, 0f, cardW, cardH, paint)
-        // Fine foil lines drifting against the wash.
         val linePaint = effectPaint2.apply {
             style = Paint.Style.STROKE
             shader = null
@@ -1733,7 +1518,6 @@ internal class PosterRenderer(
             canvas.drawLine(x, cardH, x + cardH * 0.5f, 0f, linePaint)
             x += spacing
         }
-        // A soft specular streak so the foil still reads as a surface.
         val streakX = cardW * (0.5f + 0.34f * sin(t * 0.7f))
         val streak = effectPaint.apply {
             style = Paint.Style.FILL
@@ -1828,9 +1612,7 @@ internal class PosterRenderer(
         }
     }
 
-    /** A matte laminate over the whole card: a flat soft veil that takes the gloss down, a gentle
-     * inner shadow at the edges and no shine anywhere, the way a matte print holds light instead
-     * of throwing it back. Still on the clock only through its intensity. */
+    /** A matte laminate over the whole card: a flat soft veil that takes the gloss down. */
     private fun drawMatte(
         canvas: Canvas,
         rect: RectF,
@@ -1899,7 +1681,6 @@ internal class PosterRenderer(
             )
         }
         canvas.drawRoundRect(rect, radius, radius, veil)
-        // Soft inner shadow so the matte surface sits into the poster.
         val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = ColorUtils.setAlphaComponent(
@@ -2007,14 +1788,9 @@ internal class PosterRenderer(
     private fun formatClock(seconds: Int): String =
         "%d:%02d".format(seconds / 60, seconds % 60)
 
-    // ---- Person, effects, watermark ----------------------------------------
-
     /** Where the person stands in a frame, for the editor's drag and pinch. */
     internal fun personFrame(w: Float, h: Float): RectF? {
         val scene = this.scene
-        // While the layers are split the thing the photo tab drags is the whole photo at its free
-        // size and place, subject locked inside it, so its frame is that rectangle itself: a
-        // finger on the shrunk photo takes it.
         if (scene.splitActive) {
             val frame = splitPhotoFrame(w, h) ?: return null
             return RectF(frame[0], frame[1], frame[2], frame[3])
@@ -2036,13 +1812,9 @@ internal class PosterRenderer(
         return RectF(centerX - personW / 2f, top, centerX + personW / 2f, top + personH)
     }
 
-    /** The split photo's subject layer: the cut-out laid back into the photo at exactly the place
-     * it occupies there, over the cards behind it and under the cards in front. */
+    /** The split photo's subject layer: the cut-out laid back into the photo at exactly the. */
     private fun drawSplitSubject(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
         val bounds = scene.subjectBounds ?: return
-        // The same rectangle the photo layer was drawn into, at the
-        // same quantised transform, so the subject stands in its photo
-        // at every free size and place the photo was carried to.
         val photoFrame = splitPhotoFrame(w, h) ?: return
         val frame = posterSubjectFrame(photoFrame, bounds)
         val targetWidth = (frame[2] - frame[0]).roundToInt().coerceAtLeast(1)
@@ -2076,17 +1848,11 @@ internal class PosterRenderer(
 
     private fun drawPerson(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
         val frame = personFrame(w, h) ?: return
-        // The optional subject blend: off, the crisp cut-out stands as it always has; on, the
-        // feathered, light-matched copy stands in the same frame over a soft halo of the
-        // background's own colour, so the subject belongs to the scene behind them.
         val blendAmount = if (scene.design.subjectBlend) {
             scene.design.subjectBlendAmount.coerceIn(0f, 1f)
         } else {
             0f
         }
-        // Halo, foot shadow and the cut-out itself are one cached layer at the size on screen:
-        // three large gradient ovals and a full cut-out resample per preview frame cost more than
-        // the cards.
         val layerLeft = frame.centerX() - frame.width() * 0.72f
         val layerTop = frame.top - frame.height() * 0.06f
         val layerW = frame.width() * 1.44f
@@ -2151,8 +1917,6 @@ internal class PosterRenderer(
                 halo,
             )
         }
-        // A soft pool of shadow where they meet the foot of the poster,
-        // softer still while the subject is blended into the scene.
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 centerX, h * 0.985f, frame.width() * 0.42f,
@@ -2187,8 +1951,7 @@ internal class PosterRenderer(
         canvas.drawBitmap(shown, null, frame, facePaint)
     }
 
-    /** The blended subject, made once per cut-out, amount step, tint and display height and held
-     * for every frame after. */
+    /** The blended subject, made once per cut-out, amount step. */
     private fun blendedPerson(person: Bitmap, amount: Float, targetHeight: Int): Bitmap {
         val step = (amount * 20f).roundToInt()
         val cached = personBlended
@@ -2275,9 +2038,6 @@ internal class PosterRenderer(
             PosterEffect.SHIMMER -> drawShimmer(canvas, w, h, timeSeconds)
             PosterEffect.BOKEH -> drawBokeh(canvas, w, h, timeSeconds)
             PosterEffect.VIGNETTE -> {
-                // A static finish, held as a half-size layer and blitted scaled: the gradient
-                // never moves, so rasterising it full-frame on every frame was pure repetition.
-                // Half size is invisible for a falloff this soft, in the preview and in the export
                 val key = listOf<Any?>(w, h, (effectFactor() * 40f).roundToInt())
                 var layer = vignetteLayer
                 if (layer == null || vignetteLayerKey != key) {
@@ -2308,9 +2068,6 @@ internal class PosterRenderer(
                 canvas.drawBitmap(layer, null, cardRect, blitPaint)
             }
             PosterEffect.GRAIN -> {
-                // One repeating shader fill for the whole frame instead of a grid of tile blits;
-                // the shift still animates it. The shader and its matrix are held and only
-                // re-aimed when the shift steps, twelve times a second, instead of rebuilt on
                 val tile = grainTile ?: makeGrainTile().also { grainTile = it }
                 val shift = ((timeSeconds * 12).roundToInt() % 64).toFloat()
                 var shader = grainShader
@@ -2331,10 +2088,7 @@ internal class PosterRenderer(
         }
     }
 
-    /**
-     * Four-point stars in white and pale gold, twinkling on the poster's
-     * clock: a finish, not confetti, so sizes stay small and alpha low.
-     */
+    /** Four-point stars in white and pale gold, twinkling on the poster's clock: a finish. */
     private data class Sparkle(
         val xShare: Float, val yShare: Float, val baseShare: Float, val gold: Boolean,
     )
@@ -2345,9 +2099,6 @@ internal class PosterRenderer(
     )
 
     private fun drawSparkles(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
-        // The layout is rolled once per design; only the twinkle is
-        // per frame. Re-rolling forty-six stars from a fresh Random on
-        // every frame was pure waste on the preview's clock.
         if (sparkleSeed != scene.design.seed) {
             sparkleSeed = scene.design.seed
             val random = Random(scene.design.seed + 99)
@@ -2369,14 +2120,10 @@ internal class PosterRenderer(
             val twinkle = 0.5f + 0.5f * sin(timeSeconds * 2.2f + index * 1.9f)
             val r = base * (0.55f + twinkle * 0.75f)
             paint.color = if (gold) 0xFFFFD98A.toInt() else Color.WHITE
-            // A translucent halo instead of a shadow layer: forty-six
-            // software blurs a frame cost more than the stars themselves.
             paint.alpha = ((20 + 70 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
             canvas.drawCircle(x, y, r * 1.15f, paint)
             paint.alpha = ((36 + 190 * twinkle) * effectFactor()).roundToInt().coerceIn(0, 255)
             val waist = r * 0.16f
-            // One held path, rewound per star: forty-six fresh paths
-            // a frame was allocation churn on top of the drawing.
             sparklePath.reset()
             sparklePath.moveTo(x, y - r)
             sparklePath.quadTo(x + waist, y - waist, x + r, y)
@@ -2392,20 +2139,13 @@ internal class PosterRenderer(
         }
     }
 
-    /**
-     * A slow band of light crossing the poster diagonally, pale gold at its
-     * heart: a sheen over the finish, never a wash over the type.
-     */
+    /** A slow band of light crossing the poster diagonally. */
     private fun drawShimmer(canvas: Canvas, w: Float, h: Float, timeSeconds: Float) {
         val factor = effectFactor()
         if (factor <= 0f) return
         val travel = ((timeSeconds * 0.07f) % 1.6f) - 0.3f
         val centerX = w * travel
         val band = w * 0.34f
-        // The band as one held sprite: white at the edges, pale gold at
-        // the heart, alphas normalised so the paint alpha carries the
-        // strength. Blitted rotated and scaled, it travels exactly as
-        // the gradient did without re-rasterising a full frame of it.
         val sprite = shimmerSprite ?: run {
             val made = Bitmap.createBitmap(256, 8, Bitmap.Config.ARGB_8888)
             val paint = Paint().apply {
@@ -2484,14 +2224,8 @@ internal class PosterRenderer(
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
     }
 
-    /** The LilyBloom mark as a small dark pill, mandatory on every poster: large enough to read
-     * after a social app recompresses the poster, and the same on a bright background as on a dark
-     * one. */
+    /** The LilyBloom mark as a small dark pill, mandatory on every poster. */
     private fun drawWatermark(canvas: Canvas, w: Float, h: Float) {
-        // The pill alone, cached at pill size and blitted at its place:
-        // within one position it never moves, and the old full-frame
-        // transparent cache cost a whole frame of overdraw on every
-        // preview frame.
         val position = scene.watermarkPosition
         val cacheW = w.roundToInt().coerceAtLeast(1)
         val cacheH = h.roundToInt().coerceAtLeast(1)
@@ -2499,8 +2233,6 @@ internal class PosterRenderer(
         if (cached != null && watermarkCacheW == cacheW && watermarkCacheH == cacheH &&
             watermarkCachePosition == position
         ) {
-            // Filtered, not a null paint: the pill lands on a
-            // fractional offset, and nearest sampling there shimmers.
             canvas.drawBitmap(cached, watermarkCacheLeft, watermarkCacheTop, blitPaint)
             return
         }
@@ -2509,9 +2241,6 @@ internal class PosterRenderer(
         val label = "LilyBloom Music"
         val textW = paint.measureText(label)
         val logoH = textSize * 1.28f
-        // The mark keeps its own aspect (ic_lily_white is 512x440):
-        // the guessed 1.5 box stretched the lily flat (gepeng), the
-        // same fault the lyric video's footer carried.
         val logoW = logoH * (512f / 440f)
         val gap = textSize * 0.42f
         val padX = textSize * 0.78f
@@ -2574,10 +2303,6 @@ internal class PosterRenderer(
         canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, fill)
         val logoLeft = pill.left + padX
         watermarkLogoBitmap(logoW, logoH)?.let { logo ->
-            // A float destination rect at the mark's true aspect,
-            // centred in the pill, not integer drawable bounds:
-            // rounding each edge on its own could shave a pixel off
-            // one side of a mark only a few dozen pixels wide.
             canvas.drawBitmap(
                 logo, null,
                 RectF(
@@ -2587,8 +2312,6 @@ internal class PosterRenderer(
                 watermarkLogoPaint,
             )
         }
-        // The words centred on the same line as the mark, by the
-        // face's own ascent and descent rather than a guessed offset.
         val metrics = paint.fontMetrics
         canvas.drawText(
             label,
@@ -2598,8 +2321,7 @@ internal class PosterRenderer(
         )
     }
 
-    /** The watermark mark, pre-rendered once at four times its drawn size for exactly this frame,
-     * the same fix the lyric video's footer took. */
+    /** The watermark mark, pre-rendered once at four times its drawn size for exactly this. */
     private fun watermarkLogoBitmap(logoW: Float, logoH: Float): Bitmap? {
         val targetW = (logoW * 4f).roundToInt().coerceAtLeast(1)
         val targetH = (logoH * 4f).roundToInt().coerceAtLeast(1)
@@ -2613,16 +2335,11 @@ internal class PosterRenderer(
                 context.resources,
                 R.drawable.ic_lily_white,
                 BitmapFactory.Options().apply {
-                    // The drawable is nodpi; say so outright, so no
-                    // density scaling ever reshapes the mark.
                     inScaled = false
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 },
             ) ?: return@runCatching null
             var current = source
-            // Halve until within twice the supersampled size, then
-            // land exactly on it: each filtered step averages its
-            // neighbourhood, so no aliasing survives into the pill.
             while (current.width > targetW * 2 || current.height > targetH * 2) {
                 val next = Bitmap.createScaledBitmap(
                     current,
@@ -2644,9 +2361,7 @@ internal class PosterRenderer(
         return watermarkLogo
     }
 
-    /** Type in the chosen face. The app face keeps the bundled display cuts it has always used;
-     * every other choice, imported included, is resolved once and cached, with a synthesised bold
-     * where the family carries no true bold cut. */
+    /** Type in the chosen face. */
     private fun textPaint(size: Float, color: Int, bold: Boolean = false): Paint {
         if (scene.design.font == PosterFont.APP) return fonts.body(size, color, bold)
         resolveFace()
@@ -2692,8 +2407,7 @@ internal class PosterRenderer(
     }
 }
 
-/** Sleeves for [songs], loaded side by side and shared by preview and export. The editor asks only
- * for sleeves it does not already hold, so picking a fifth song never reloads the first four. */
+/** Sleeves for [songs], loaded side by side and shared by preview and export. */
 internal suspend fun loadPosterArtwork(
     context: Context,
     songs: List<com.lilybloom.music.data.model.Song>,
@@ -2707,8 +2421,7 @@ internal suspend fun loadPosterArtwork(
     }.awaitAll().filterNotNull().toMap()
 }
 
-/** A soft placeholder from a sleeve already in hand: the small copy the rows and player cached,
- * blurred smooth, standing on the card and the artwork ground until the full sleeve lands over it. */
+/** A soft placeholder from a sleeve already in hand. */
 internal fun blurredPlaceholder(source: Bitmap): Bitmap {
     val smallSide = 40
     val scale = smallSide.toFloat() / maxOf(source.width, source.height)
@@ -2736,9 +2449,7 @@ internal fun blurredPlaceholder(source: Bitmap): Bitmap {
     return Bitmap.createScaledBitmap(up, source.width, source.height, true)
 }
 
-/** The user's photo with the chosen enhancement applied, on device. SHARP is a plain unsharp
- * convolution; HD first upscales smoothly, then sharpens and lifts colour a little. Neither
- * invents detail the photo does not hold. */
+/** The user's photo with the chosen enhancement applied, on device. */
 internal fun enhancePhoto(source: Bitmap, enhance: PosterEnhance): Bitmap {
     if (enhance == PosterEnhance.OFF) return source
     var bitmap = source

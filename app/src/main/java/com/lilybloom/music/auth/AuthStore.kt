@@ -3,8 +3,7 @@ package com.lilybloom.music.auth
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Encrypted-at-rest storage for credentials. Two live here: the YouTube Music session cookie, and
- * — if the user turns on the Discord integration — that account's own bearer token. */
+/** Encrypted-at-rest storage for credentials. */
 class AuthStore(context: Context) {
 
     private val prefs: SharedPreferences =
@@ -28,8 +27,7 @@ class AuthStore(context: Context) {
         get() = prefs.getString(KEY_COOKIE, null)
         set(value) = prefs.edit().putString(KEY_COOKIE, value).apply()
 
-    /** The durable account registry. Credentials remain in this encrypted store; the old
-     * single-cookie entry is migrated lazily so an update never logs a listener out. */
+    /** The durable account registry. */
     var sessions: List<GoogleAccountSession>
         get() {
             val saved = sessionsFromJson(prefs.getString(KEY_SESSIONS, null))
@@ -96,13 +94,12 @@ class AuthStore(context: Context) {
     val isSignedIn: Boolean
         get() = activeSession?.cookie?.let { hasApiSid(it) } == true
 
-    /** The Discord account's bearer token. See DiscordRPC for why a user token. */
+    /** The Discord account's bearer token. */
     var discordToken: String?
         get() = prefs.getString(KEY_DISCORD_TOKEN, null)
         set(value) = prefs.edit().putString(KEY_DISCORD_TOKEN, value).apply()
 
-    /** A credential that belongs to a setting: a scrobbler session key, the Spotify session cookie,
-     * a lyrics API key. */
+    /** A credential that belongs to a setting: a scrobbler session key. */
     fun settingSecret(key: String): String? = prefs.getString(SETTING_PREFIX + key, null)
 
     fun setSettingSecret(key: String, value: String?) {
@@ -119,8 +116,7 @@ class AuthStore(context: Context) {
         get() = prefs.getString(KEY_WEBDAV_PASSWORD, null)
         set(value) = prefs.edit().putString(KEY_WEBDAV_PASSWORD, value).apply()
 
-    /** The SMB share password. Encrypted like every other credential here: exports carry the
-     * server, share and username in plain prefs, but never this. */
+    /** The SMB share password. */
     var smbPassword: String?
         get() = prefs.getString(KEY_SMB_PASSWORD, null)
         set(value) = prefs.edit().putString(KEY_SMB_PASSWORD, value).apply()
@@ -147,9 +143,7 @@ class AuthStore(context: Context) {
         .putString(KEY_CHANNEL_AUTH_USER, authUser)
         .apply()
 
-    /** The chosen channel's name, once something knows it. Separate from [selectChannel] because
-     * the two are learned at different times: a channel picked in the in-app browser is identified
-     * by ids the moment it is picked. */
+    /** The chosen channel's name, once something knows it. */
     fun setChannelName(name: String?) =
         prefs.edit().putString(KEY_CHANNEL_NAME, name).apply()
 
@@ -161,21 +155,14 @@ class AuthStore(context: Context) {
         .remove(KEY_CHANNEL_AUTH_USER)
         .apply()
 
-    /**
-     * A fresh login lands here. The cookie is new, so any channel chosen under
-     * the old one names an identity this session cannot act as.
-     */
+    /** A fresh login lands here. */
     fun onNewSession(cookie: String) {
         this.cookie = cookie
         clearChannel()
     }
 
-    /**
-     * Signs out of YouTube Music only — the Discord login is a separate account.
-     */
-    /** Persisted account-transition state. An account switch is not instantaneous: detaching the
-     * old account's session, clearing its WebView state and activating the new one are separate
-     * steps, and the process can die between them. */
+    /** Signs out of YouTube Music only — the Discord login is a separate account. */
+    /** Persisted account-transition state. */
     fun beginTransition(from: String?, to: String) = transitionJournal.begin(from, to)
 
     fun clearTransition() = transitionJournal.clear()
@@ -189,16 +176,11 @@ class AuthStore(context: Context) {
             .remove(KEY_ACTIVE_ACCOUNT).remove(KEY_ACTIVE_PROFILE).apply()
         clearChannel()
         clearTransition()
-        // The in-app browser keeps its own copy of the Google login, and a
-        // sign-out that leaves it in place is not one: the next sign-in is
-        // waved straight through as the account just signed out of, with no
-        // opportunity to choose another. See [BrowserSession].
         BrowserSession.clearGoogleCookies()
     }
 
     companion object {
-        /** Whether a cookie header carries a secret Innertube requests can be signed with. Matched
-         * on the cookie *name*, which reads as pedantry and is not. */
+        /** Whether a cookie header carries a secret Innertube requests can be signed with. */
         fun hasApiSid(cookieHeader: String): Boolean =
             cookieHeader.split(';').any { entry ->
                 val name = entry.substringBefore('=').trim()

@@ -1,7 +1,4 @@
-/** The addon protocol's wire shapes (AddonModels.kt). An addon is an ordinary HTTP server answering
- * `/manifest.json`, `/search?q=` and `/stream/{id}` with JSON; nothing of it ever runs here. */
-
-// ── Lenient readers ─────────────────────────────────────────────────────────
+/** The addon protocol's wire shapes (AddonModels.kt). */
 
 type Json = Record<string, unknown>;
 
@@ -14,14 +11,14 @@ const num = (v: unknown): number | null => {
 };
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
 
-/** A scalar as the string that would go in a query parameter (`320` stays `320`); null for null or a composite. */
+/** A scalar as the string that would go in a query parameter (`320` stays `320`). */
 export function queryValue(v: unknown): string | null {
   if (typeof v === 'string') return v.trim() ? v : null;
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
   return null;
 }
 
-/** A manifest switch however it was written: 1/0, true/false, either as a string. Null is "use the default". */
+/** A manifest switch however it was written: 1/0, true/false, either as a string. */
 export function asFlag(v: unknown): boolean | null {
   if (typeof v === 'boolean') return v;
   if (typeof v === 'number') return v !== 0;
@@ -32,8 +29,6 @@ export function asFlag(v: unknown): boolean | null {
   const n = Number(t);
   return t && Number.isFinite(n) ? n !== 0 : null;
 }
-
-// ── Manifest ─────────────────────────────────────────────────────────────────
 
 export interface AddonSetting {
   key: string;
@@ -87,22 +82,20 @@ export function declares(manifest: AddonManifest, resource: string): boolean {
   return manifest.resources.some((r) => r.toLowerCase() === resource.toLowerCase());
 }
 
-/** Only `search` is required, and only when the addon said what it does at all (AddonManifest.isPlayable). */
+/** Only `search` is required, and only when the addon said what it does at all. */
 export function isPlayable(manifest: AddonManifest): boolean {
   return manifest.resources.length === 0 || declares(manifest, 'search');
 }
 
 export const displayNameOf = (manifest: AddonManifest) => manifest.name.trim() || manifest.id;
 
-/** The renditions the listener can choose between, from a declared `quality` select; empty for fewer than two. */
+/** The renditions the listener can choose between, from a declared `quality` select. */
 export function qualityOptions(manifest: AddonManifest): AddonQualityOption[] {
   const options = manifest.settings.find((s) => s.key === QUALITY_KEY)?.options ?? [];
   const seen = new Set<string>();
   const distinct = options.filter((o) => !seen.has(o.value) && seen.add(o.value));
   return distinct.length > 1 ? distinct : [];
 }
-
-// ── Search ───────────────────────────────────────────────────────────────────
 
 export interface AddonTrack {
   id: string;
@@ -146,8 +139,6 @@ export function parseSearch(raw: unknown): AddonTrack[] {
     };
   });
 }
-
-// ── Stream ───────────────────────────────────────────────────────────────────
 
 export interface AddonStream {
   url: string;
@@ -217,10 +208,8 @@ export function parseStream(raw: unknown): AddonStream {
     mimeType: optStr(o.mimeType),
     transport: transportOf(o),
     isEncrypted,
-    // Some publishers state kHz where the field is specified in Hz.
     sampleRateHz: rate && rate > 0 ? Math.trunc(rate < 1000 ? rate * 1000 : rate) : labelKhz > 0 ? Math.trunc(labelKhz * 1000) : null,
     bits: depth && depth > 0 ? Math.trunc(depth) : labelBits >= 8 && labelBits <= 32 ? labelBits : null,
-    // Bits per second or kbps, whichever the addon used: nothing played here exceeds 3000 kbps.
     kbps: bitrate && bitrate > 0 ? Math.trunc(bitrate > 3000 ? bitrate / 1000 : bitrate) : labelKbps > 0 ? labelKbps : null,
     isDolbyAtmos: ATMOS_HINT.test(`${qualityText} ${modes} ${statedCodec ?? ''}`),
     error: optStr(o.error),

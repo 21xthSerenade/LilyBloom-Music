@@ -15,16 +15,14 @@ import com.lilybloom.music.playback.loopmix.LoopMixPort
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Precision audio sink intercepting decoder PCM buffers before Media3's internal processing
- * pipeline can bypass LilyBloom Music's custom DSP chain. */
+/** Precision audio sink intercepting decoder PCM buffers before Media3's internal. */
 @androidx.annotation.OptIn(UnstableApi::class)
 class PrecisionAudioSink(
     private val delegate: AudioSink,
     val dspChain: DspChain,
     private val enableFloatOutput: Boolean,
     private val preferredOutputEncodingProvider: ((Format) -> PcmEncoding?)? = null,
-    /** Whether this sink is the one the listener can currently hear. A crossfade keeps two players
-     * alive, each with its own sink, both writing into the process-wide [AudioOutputStatus]. */
+    /** Whether this sink is the one the listener can currently hear. */
     private val isAudible: () -> Boolean = { true },
 ) : ForwardingAudioSink(delegate) {
 
@@ -59,21 +57,15 @@ class PrecisionAudioSink(
     private var pendingPresentationTimeUs: Long = C.TIME_UNSET
     private var pendingAccessUnitCount: Int = 0
 
-    /** Frames already emitted from the decoder buffer currently being drained, and the timestamp
-     * that identifies it. */
+    /** Frames already emitted from the decoder buffer currently being drained. */
     private var timestampedInputTimeUs: Long = C.TIME_UNSET
     private var framesEmittedForInput: Long = 0L
 
-    /** Whether audio has flowed since the last flush — which is what tells a gapless track boundary
-     * apart from a skip. */
+    /** Whether audio has flowed since the last flush. */
     private var streaming = false
 
-    /** End of the last block the DSP chain processed, in the renderer's timebase — the same one
-     * [getCurrentPositionUs] answers in, so the gap between the two is how far ahead of the
-     * speaker the chain is running. */
+    /** End of the last block the DSP chain processed, in the renderer's timebase. */
     private var processedEndUs: Long = C.TIME_UNSET
-
-    // ---- The Automix loop mix (see [LoopMixPort]) -----------------------------------------
 
     private val loop: LoopMixPort get() = dspChain.transition.loop
 
@@ -91,8 +83,7 @@ class PrecisionAudioSink(
     /** Incoming: a block has been processed since it was armed. */
     private var loopInStarted = false
 
-    /** What the delegate's timeline is ahead of the track's by, µs: silence inserted adds to it,
-     * frames dropped take from it. */
+    /** What the delegate's timeline is ahead of the track's by. */
     private var delegateOffsetUs = 0L
 
     private val loopScratch = FloatArray(AudioBlock.DEFAULT_CAPACITY_FRAMES * 2)
@@ -110,7 +101,6 @@ class PrecisionAudioSink(
                 // 1. Configure the Float32 DSP chain
                 dspChain.configure(sampleRate, channelCount)
 
-                // 2. Ensure internal buffers are sized for max frames and channel count
                 ensureBuffers(channelCount)
                 configuredSampleRate = sampleRate
 
@@ -157,7 +147,6 @@ class PrecisionAudioSink(
                     )
                     return
                 } catch (e: Exception) {
-                    // If the Float32 delegate config failed, try PCM16 before aborting precision
                     if (targetEncoding != PcmEncoding.PCM_16BIT) {
                         try {
                             val fallbackPcm16Config = AudioSink.AudioSinkConfig.Builder(pcm16Format)
@@ -183,7 +172,6 @@ class PrecisionAudioSink(
                             )
                             return
                         } catch (e2: Exception) {
-                            // Delegate configuration failed completely; fall back safely
                         }
                     }
                     isPrecisionActive = false
@@ -193,10 +181,6 @@ class PrecisionAudioSink(
             }
         }
 
-        // Fallback / legacy mode: forward configuration unchanged. A passthrough
-        // or offload bitstream reaches here, in which case nothing of ours is
-        // altering samples — but nothing of ours can vouch for them either, and
-        // no DSP stage can run on a stream that was never decoded to PCM.
         isPrecisionActive = false
         inputPcmEncoding = null
         targetOutputEncoding = null
@@ -256,7 +240,6 @@ class PrecisionAudioSink(
         if (outArm != null && loopGenerating) return generateLoop(outArm, outEncoding)
         val inArm = port.inArm
 
-        // 1. Drain pending output from previous cycle if delegate had backpressure
         if (outputByteBuffer.hasRemaining()) {
             val consumed = delegate.handleBuffer(
                 outputByteBuffer,
@@ -269,15 +252,12 @@ class PrecisionAudioSink(
             }
         }
 
-        // Output buffer is drained; process available input in blocks.
         if (presentationTimeUs != timestampedInputTimeUs) {
             timestampedInputTimeUs = presentationTimeUs
             framesEmittedForInput = 0L
         }
         while (inputBuffer.remaining() >= bytesPerFrame) {
             if (inArm != null) {
-                // Lining up with the deck, while this player is still silent:
-                // frames dropped, or silence written in their place.
                 val shift = port.pendingShift.get()
                 if (shift != 0L && canShift(inArm, presentationTimeUs)) {
                     if (shift > 0) {
@@ -336,12 +316,10 @@ class PrecisionAudioSink(
                 silenceUntilHandover(inArm, loopBlockUs, decodedFrames)
             }
 
-            // Process normalized Float32 samples through custom DSP chain
             dspChain.karaoke.blockTrackUs =
                 if (loopBlockUs == C.TIME_UNSET) C.TIME_UNSET else loopBlockUs - loop.streamOffsetUs
             dspChain.process(audioBlock)
 
-            // Encode processed samples to target PCM output buffer (Float32 or PCM16)
             outputByteBuffer.clear()
             PcmBoundary.encode(
                 sourceBlock = audioBlock,
@@ -355,8 +333,6 @@ class PrecisionAudioSink(
             if (blockTimeUs != C.TIME_UNSET && configuredSampleRate > 0) {
                 processedEndUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
             }
-            // The access-unit count describes the whole decoder buffer, so it is
-            // reported once, on the first piece of it.
             val blockAccessUnits = if (framesEmittedForInput == 0L) encodedAccessUnitCount else 0
             pendingPresentationTimeUs = blockTimeUs
             pendingAccessUnitCount = blockAccessUnits
@@ -368,8 +344,6 @@ class PrecisionAudioSink(
                     Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
             }
             if (tookOverHere) {
-                // From here the mix is what plays: the rest of the song's input
-                // stays where it is, and the renderer's blocks follow on.
                 loopGenerating = true
                 loopNextUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
                 loop.tookOver = true
@@ -382,13 +356,11 @@ class PrecisionAudioSink(
             )
 
             if (!consumed || outputByteBuffer.hasRemaining()) {
-                // Delegate could not accept all output frames in this cycle
                 return false
             }
             if (tookOverHere) return false
         }
 
-        // Drop any incomplete trailing frame bytes so we don't stall
         if (inputBuffer.remaining() in 1 until bytesPerFrame) {
             inputBuffer.position(inputBuffer.limit())
         }
@@ -404,22 +376,17 @@ class PrecisionAudioSink(
         return presentationTimeUs + Util.sampleCountToDurationUs(frames, configuredSampleRate)
     }
 
-    /** Called by the renderer as the output side moves onto the next stream — after the outgoing
-     * track's last buffer, before the incoming one's first. */
+    /** Called by the renderer as the output side moves onto the next stream. */
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
         if (streaming) dspChain.onStreamBoundary()
         loop.streamOffsetUs = outputStreamOffsetUs
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }
 
-    /** Passed straight through, noting on the way how far the DSP chain is running ahead of it —
-     * see [com.lilybloom.music.playback.TransitionFilterProcessor.leadUs]. The renderer polls this
-     * on every clock tick, so the lead stays current for free. */
+    /** Passed straight through, noting on the way how far the DSP chain is running ahead of it. */
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         val delegatePosition = super.getCurrentPositionUs(sourceEnded)
         if (delegatePosition == AudioSink.CURRENT_POSITION_NOT_SET) return delegatePosition
-        // The delegate counts any silence the loop mix inserted, and none of the
-        // frames it dropped; the player is told the track's own position.
         val position = delegatePosition - delegateOffsetUs
         val processed = processedEndUs
         if (processed != C.TIME_UNSET) {
@@ -430,11 +397,8 @@ class PrecisionAudioSink(
             port.positionUs = position - port.streamOffsetUs
             port.positionNanos = System.nanoTime()
         }
-        // Karaoke holds the audio back a fixed amount; the player is told what is heard.
         return position - dspChain.karaoke.latencyUs
     }
-
-    // ---- The Automix loop mix ---------------------------------------------------------------
 
     private fun publishLoopFormat(sampleRate: Int, channelCount: Int, precision: Boolean) {
         loop.sampleRate = sampleRate
@@ -453,9 +417,7 @@ class PrecisionAudioSink(
         port.resetSplice()
     }
 
-    /** The outgoing side, block by block until the loop start: renders the mix from its decks'
-     * pre-roll on, and from 25 ms before mix frame 0 crosses the song's own audio over to it. True
-     * once the block reaches frame 0. */
+    /** The outgoing side, block by block until the loop start. */
     private fun spliceLoop(arm: LoopMixPort.OutArm, blockUs: Long, frames: Int): Boolean {
         if (blockUs == C.TIME_UNSET || frames <= 0 || audioBlock.channelCount != 2) return false
         val trackUs = blockUs - loop.streamOffsetUs
@@ -463,7 +425,6 @@ class PrecisionAudioSink(
         val end = start + frames
         if (end <= arm.firstFrame) return false
         if (!loopRendering && start > arm.firstFrame + frames) {
-            // Armed too late to pre-roll the decks: no splice at all, rather than a cut.
             loop.interrupted = true
             return false
         }
@@ -494,9 +455,7 @@ class PrecisionAudioSink(
         return false
     }
 
-    /** The outgoing side after the takeover: the renderer's mix, block after block, for as long as
-     * the delegate takes it. The song's own input is never consumed again (false, always), so the
-     * renderer keeps coming back. */
+    /** The outgoing side after the takeover: the renderer's mix, block after block. */
     private fun generateLoop(arm: LoopMixPort.OutArm, outEncoding: PcmEncoding): Boolean {
         if (outputByteBuffer.hasRemaining()) {
             val consumed = delegate.handleBuffer(outputByteBuffer, pendingPresentationTimeUs, 0)
@@ -529,7 +488,6 @@ class PrecisionAudioSink(
         val rate = configuredSampleRate
         val start = blockUs - loop.streamOffsetUs
         val handoverFrames = HANDOVER_SECONDS * rate
-        // Frames from the handover to this block's start (negative: still before it).
         val past = (start - arm.handoverUs) * rate / 1_000_000.0
         if (past >= handoverFrames) return
         val channels = audioBlock.channelCount
@@ -569,7 +527,6 @@ class PrecisionAudioSink(
         delegateOffsetUs += Util.sampleCountToDurationUs(frames.toLong(), configuredSampleRate)
         pendingPresentationTimeUs = blockUs
         pendingAccessUnitCount = 0
-        // Accepted or not, the frames are the delegate's now (a partial write drains next call).
         delegate.handleBuffer(outputByteBuffer, blockUs, 0)
         return true
     }
@@ -624,9 +581,7 @@ class PrecisionAudioSink(
         delegate.reset()
     }
 
-    /** A flush or a reset drops everything queued: a loop mix this sink had started on is over (the
-     * controller reads [LoopMixPort.interrupted]). One merely armed, with nothing processed yet,
-     * survives: the incoming player's own start-up seek lands here. */
+    /** A flush or a reset drops everything queued. */
     private fun loopInterrupted() {
         val port = loop
         if ((port.outArm != null && loopRendering) || (port.inArm != null && loopInStarted)) {
@@ -666,9 +621,7 @@ class PrecisionAudioSink(
     override fun supportsFormat(format: Format): Boolean =
         getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
 
-    /** How well this sink can carry [format], which Media3 reads for more than a yes/no:
-     * `MediaCodecAudioRenderer.getMediaFormat` asks about a PCM-float format and requests float
-     * decoder output *only* when the answer is. */
+    /** How well this sink can carry [format], which Media3 reads for more than a yes/no. */
     override fun getFormatSupport(format: Format): Int {
         if (shouldActivatePrecision(format)) {
             val pcm16Format = format.buildUpon()
@@ -689,9 +642,6 @@ class PrecisionAudioSink(
                 }
             }
             if (floatIsNative || pcm16Playable) {
-                // PrecisionAudioSink natively consumes every supported linear PCM input
-                // encoding (Float32, PCM16, PCM24, PCM32) straight into its canonical
-                // Float32 AudioBlock, without requiring Media3 to transcode first.
                 return AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
             }
         }
@@ -703,9 +653,7 @@ class PrecisionAudioSink(
         enableFloatOutput &&
             delegate.getFormatSupport(floatFormat) == AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
 
-    /** The encoding handed to the delegate, which is only ever float or 16-bit. [OutputNegotiator]
-     * can name PCM_24BIT_PACKED when a route advertises packed 24-bit, and that used to be passed
-     * straight through. */
+    /** The encoding handed to the delegate, which is only ever float or 16-bit. */
     private fun resolveTargetEncoding(preferred: PcmEncoding?, floatFormat: Format): PcmEncoding {
         val wantsAbove16Bit = when (preferred) {
             PcmEncoding.PCM_16BIT -> return PcmEncoding.PCM_16BIT
@@ -724,9 +672,6 @@ class PrecisionAudioSink(
         if (sampleMimeType != null && sampleMimeType != MimeTypes.AUDIO_RAW) return false
         if (!Util.isEncodingLinearPcm(format.pcmEncoding)) return false
         if (mapToPcmEncoding(format.pcmEncoding) == null) return false
-        // Any channel layout the decoder produces, not just mono and stereo. A Dolby (E-AC-3 JOC)
-        // stream decodes to 5.1, and capping this at two channels was what silently dropped the
-        // whole DSP chain — equaliser included — for every immersive track.
         if (format.channelCount !in 1..MAX_CHANNELS) return false
         if (format.sampleRate <= 0) return false
         return true
@@ -747,14 +692,12 @@ class PrecisionAudioSink(
         outputByteBuffer.flip()
     }
 
-    /** Reports whether the decoder's samples survive the trip to AudioTrack. This is the *encoding*
-     * half of bit-exactness — whether anything is being lost between [PcmBoundary] and the track. */
+    /** Reports whether the decoder's samples survive the trip to AudioTrack. */
     private fun publishOutputExactness(source: PcmEncoding, target: PcmEncoding) {
         val exact = when (source) {
             PcmEncoding.PCM_16BIT -> target == PcmEncoding.PCM_16BIT
             PcmEncoding.PCM_24BIT_PACKED -> target == PcmEncoding.PCM_FLOAT
             PcmEncoding.PCM_FLOAT -> target == PcmEncoding.PCM_FLOAT
-            // 24 bits of significand cannot hold 32.
             PcmEncoding.PCM_32BIT -> false
         }
         val sourceLabel = encodingLabel(mapFromPcmEncoding(source))
@@ -811,9 +754,7 @@ class PrecisionAudioSink(
         /** An alignment shift stops this far (processed) before the incoming player's handover. */
         private const val SHIFT_MARGIN_US = 300_000L
 
-        /** Widest channel layout the precision path will take on. Eight covers 7.1, which is the
-         * most any decoder here produces; the cap exists so a nonsense channel count cannot size a
-         * buffer without bound. */
+        /** Widest channel layout the precision path will take on. */
         const val MAX_CHANNELS: Int = 8
 
         /** Human-readable name for a Media3 PCM encoding constant. */

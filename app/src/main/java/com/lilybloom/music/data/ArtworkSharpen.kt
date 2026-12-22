@@ -2,8 +2,7 @@ package com.lilybloom.music.data
 
 import android.graphics.Bitmap
 
-/** A mild unsharp mask for artwork that had to be upscaled to the size it is drawn at — a 480px
- * sleeve in a 720px widget, a small embedded cover on the ambient screen. */
+/** A mild unsharp mask for artwork that had to be upscaled to the size it is drawn at. */
 internal object ArtworkSharpen {
 
     const val DEFAULT_AMOUNT = 0.35f
@@ -11,9 +10,7 @@ internal object ArtworkSharpen {
     /** Above this many pixels the loop costs more than the softness does. */
     private const val MAX_PIXELS = 1_600_000
 
-    /** [source] sharpened in place when it is a mutable software bitmap, or a sharpened copy when
-     * it is not. Returns [source] itself when there is nothing sensible to do (too small to have
-     * neighbours, or larger than [MAX_PIXELS]). */
+    /** [source] sharpened in place when it is a mutable software bitmap. */
     fun sharpen(source: Bitmap, amount: Float = DEFAULT_AMOUNT): Bitmap {
         val w = source.width
         val h = source.height

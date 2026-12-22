@@ -1,7 +1,6 @@
 package com.lilybloom.music.wear
 
-/** The LilyBloom Music watch app as one of this phone's outputs, for the output sheet. Kept apart
- * from WearBridge so the TV build, which replaces that file, still has the type. */
+/** The LilyBloom Music watch app as one of this phone's outputs, for the output sheet. */
 data class WatchOutputState(
     /** A watch with LilyBloom Music on it is in reach. */
     val available: Boolean = false,

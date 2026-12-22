@@ -1,8 +1,6 @@
 package com.lilybloom.music.data.settings
 
-/** Stream bitrate ceiling on the YouTube fallback path — MEDIUM, HIGH and LOSSLESS all mean
- * "whatever the best available Opus format is" there; what actually tells them apart is which
- * other sources are allowed to answer *before* YouTube gets asked. */
+/** Stream bitrate ceiling on the YouTube fallback path. */
 enum class AudioQuality(
     val maxKbps: Int,
     val label: String,

@@ -89,8 +89,6 @@ fun AccountChannelDialog(
                         )
                     },
                 )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -153,10 +151,6 @@ fun AccountChannelDialog(
             }
 
             AlertRule()
-            // The route that cannot be wrong about what exists. YouTube's own
-            // Accounts list is the authority on which channels this login has,
-            // and picking there means the session is read from a page already
-            // showing the chosen channel rather than assembled from ids.
             AlertAction(
                 label = stringResource(R.string.choose_in_youtube_music),
                 emphasised = channels.isEmpty(),
@@ -222,8 +216,6 @@ private fun ChannelRow(channel: AccountChannel, selected: Boolean, onClick: () -
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The handle when there is one; otherwise what kind of channel it
-            // is, which is the part a listener with two of them is choosing by.
             val subtitle = channel.subtitle.ifBlank {
                 if (channel.pageId != null) stringResource(R.string.brand_channel) else stringResource(R.string.your_channel)
             }

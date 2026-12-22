@@ -26,11 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 
-// The player's lyrics and queue, standing on their own outside it: what a window shows in a column
-// beside the page, the way Apple Music's sidebar does, while the player itself stays closed.
-
-/** The lyric sheet with its provider line and its romanization and translation toggles — the
- * landscape player's lyrics pane, without the player around it. */
+/** The lyric sheet with its provider line and its romanization and translation toggles. */
 @Composable
 fun LyricsSidePanel(
     song: Song,
@@ -63,7 +59,6 @@ fun LyricsSidePanel(
         haptics = haptics,
     )
     val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
-    // The provider drawer frosts this column, not the page beside it.
     val haze = remember { HazeState() }
     var showLyricsProviders by remember { mutableStateOf(false) }
 
@@ -90,9 +85,6 @@ fun LyricsSidePanel(
                     reduceMotion = lyricsTranslation.reduceMotion,
                     modifier = panelModifier,
                 ) { particleProgress ->
-                    // Controls always open, as in the landscape player: there
-                    // is no transport hidden behind these lines for a tap to
-                    // bring back.
                     LyricsPanel(
                         lines = lyrics.orEmpty(),
                         subLines = lyricsTranslation.subLines,

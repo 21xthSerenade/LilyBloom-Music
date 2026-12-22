@@ -67,8 +67,7 @@ import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.CARD_ART_PX
 import org.jetbrains.compose.resources.stringResource
 
-/** YouTube Music's "Mixed for you" cards, laid out the way Apple Music lays out its stations rather
- * than as the web player's one undivided grid. */
+/** YouTube Music's "Mixed for you" cards, laid out the way Apple Music lays out its. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MixesScreen(
@@ -89,8 +88,6 @@ fun MixesScreen(
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
-    // The genre chip in force: null for All. A mood that a refresh took away
-    // falls back to All rather than leaving the page empty.
     var selectedGenre by remember { mutableStateOf<String?>(null) }
     val activeGenre = selectedGenre?.takeIf { genre -> sections?.moods?.any { it.key == genre } == true }
     PullToRefresh(
@@ -111,8 +108,6 @@ fun MixesScreen(
                         text = title,
                         style = MaterialTheme.typography.displayLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        // Explore's exact spacing, so the heading stays put when
-                        // switching between the tabs that carry one.
                         modifier = Modifier.padding(
                             start = PAGE_GUTTER,
                             end = PAGE_GUTTER,
@@ -132,8 +127,6 @@ fun MixesScreen(
                     }
                 }
             }
-            // Every mix here is made from an account's listening; signed out
-            // there is nothing to show but the way in.
             if (!signedIn) {
                 item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
                 return@LazyColumn
@@ -171,9 +164,6 @@ fun MixesScreen(
                                 )
                             }
                         }
-                        // A row of glass station cards per mood, its Supermix
-                        // first — narrowed to the one mood when a genre chip
-                        // is in force.
                         sections.moods
                             .filter { activeGenre == null || it.key == activeGenre }
                             .forEach { mood ->
@@ -193,10 +183,7 @@ fun MixesScreen(
     }
 }
 
-/**
- * The moods as neutral genre chips: All first, then one per mood. The chip
- * in force is solid white with black text; the rest are plain glass.
- */
+/** The moods as neutral genre chips: All first, then one per mood. */
 @Composable
 private fun GenreChips(
     moods: List<MoodMixes>,
@@ -246,10 +233,7 @@ private fun GenreChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * The named mixes as square tiles, three across (six on a wide screen), the
- * way Apple Music opens with its stations.
- */
+/** The named mixes as square tiles, three across (six on a wide screen). */
 @Composable
 private fun StationGrid(
     items: List<ShelfItem>,
@@ -264,9 +248,6 @@ private fun StationGrid(
     ) {
         val columns = if (maxWidth >= WIDE_GRID_WIDTH) 4 else 2
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-            // Only the top six stations are vinyl; everything below
-            // them is a plain square-artwork glass card, the original
-            // BitChord shape.
             items.chunked(columns).forEachIndexed { rowIndex, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
                     row.forEachIndexed { columnIndex, item ->
@@ -278,7 +259,6 @@ private fun StationGrid(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    // Keeps a short last row's tiles the same size as the rest.
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -286,9 +266,7 @@ private fun StationGrid(
     }
 }
 
-/** One named mix, as a station card: a vinyl of its artwork on a neutral card, its name and credit
- * along the foot. No blurred wash and no colour veil — flat neutrals only, so the grid costs
- * nothing to draw. */
+/** One named mix, as a station card: a vinyl of its artwork on a neutral card. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StationTile(
@@ -358,9 +336,7 @@ private fun StationTile(
     }
 }
 
-/** Station cards at a fixed width, so a tablet shows more of them rather than the same few blown
- * up. These rows sit under the six vinyl stations, so the cards stand a step smaller than they
- * once did, in proportion. */
+/** Station cards at a fixed width, so a tablet shows more of them rather than the same few. */
 @Composable
 private fun FeatureCarousel(
     title: String,
@@ -386,8 +362,7 @@ private fun FeatureCarousel(
     }
 }
 
-/** One mix as a station card: square artwork on a glass card, name and credit under it, the
- * original BitChord card shape at the smaller size the rows below the vinyl six now stand at. */
+/** One mix as a station card: square artwork on a glass card, name and credit under it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeatureCard(
@@ -407,8 +382,6 @@ private fun FeatureCard(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Below the top six stations the cards go back to the original
-        // square artwork on a glass card; no vinyl down here.
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null,
@@ -435,8 +408,6 @@ private fun FeatureCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            // Two lines held even when the credit is short, so every card
-            // in the row stands the same height.
             minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -445,14 +416,10 @@ private fun FeatureCard(
     }
 }
 
-/** The liquid-glass card fill below the vinyl stations: a translucent neutral with a bright top
- * edge settling to a deeper foot, over the drifting background. A brush, not a backdrop capture,
- * so a shelf of these costs nothing extra to draw. */
+/** The liquid-glass card fill below the vinyl stations. */
 @Composable
 private fun glassCardBrush(): Brush {
     val scheme = MaterialTheme.colorScheme
-    // Held against the two colours it is cut from: a fresh brush per
-    // tile recomposition is a fresh shader per tile.
     return remember(scheme.onBackground, scheme.surfaceVariant) {
         Brush.verticalGradient(
             listOf(
@@ -476,14 +443,11 @@ internal class MixSections(
     val isEmpty: Boolean get() = stations.isEmpty() && yours.isEmpty() && moods.isEmpty()
 }
 
-/** Sorts the "Mixed for you" cards by name, since the page itself lists them in one undivided run. */
+/** Sorts the "Mixed for you" cards by name, since the page itself lists them in one. */
 internal fun groupMixes(mixes: List<KeyedMix>): MixSections {
     val unique = mixes.distinctBy { it.item.browseId ?: it.item.title }
     val stations = mutableListOf<Pair<Int, ShelfItem>>()
     val yours = mutableListOf<ShelfItem>()
-    // Keyed by the lower-cased English name; the value keeps the English
-    // name as the page first spelled it. A Supermix sorts ahead of the
-    // numbered mixes, as number zero.
     val moods = LinkedHashMap<String, Pair<String, MutableList<Pair<Int, ShelfItem>>>>()
     fun addMood(name: String, order: Int, item: ShelfItem) {
         moods.getOrPut(name.lowercase()) { name to mutableListOf() }.second += order to item
@@ -517,8 +481,7 @@ internal fun groupMixes(mixes: List<KeyedMix>): MixSections {
     )
 }
 
-/** A mood row's heading, in the language its mixes are shown in. Shown in English, it is the mood's
- * own name ("Feel Good"). */
+/** A mood row's heading, in the language its mixes are shown in. */
 private fun moodHeading(
     englishName: String,
     members: List<Pair<Int, ShelfItem>>,
@@ -532,8 +495,6 @@ private fun moodHeading(
         numbered.size == 1 -> numbered.single()
         else -> members.firstOrNull()?.second?.title?.trim().orEmpty()
     }.trimEnd { !it.isLetter() }
-    // Too little left to name anything — titles that differ before the
-    // number does. The first mix's own title still says which mood it is.
     return heading.takeIf { it.length >= 2 }
         ?: members.firstOrNull()?.second?.title?.trim()
         ?: englishName
@@ -558,7 +519,6 @@ private val WIDE_GRID_WIDTH = 600.dp
 private val COMPACT_TILE_ART = 76.dp
 private val COMPACT_TILE_CORNER = 20.dp
 
-/** One fixed width on every screen, for the rows under the vinyl six: about three quarters of the
- * width these cards once stood at, artwork and type shrunk in proportion with it. */
+/** One fixed width on every screen, for the rows under the vinyl six. */
 private val FEATURE_CARD_WIDTH = 176.dp
 private val FEATURE_CORNER = 20.dp

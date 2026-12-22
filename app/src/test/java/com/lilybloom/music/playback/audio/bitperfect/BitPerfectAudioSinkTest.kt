@@ -38,10 +38,7 @@ class BitPerfectAudioSinkTest {
         var released = false
         var failOnWrite = false
 
-        /**
-         * Accept this many bytes, then fail in the same call: a device that
-         * takes a prefix of a block and is gone before the rest.
-         */
+        /** Accept this many bytes, then fail in the same call. */
         var acceptBytesThenFail = -1
 
         override fun write(buffer: ByteBuffer): Int {
@@ -155,7 +152,6 @@ class BitPerfectAudioSinkTest {
         val transport = outputs.opened.single()
         assertTrue(transport.playing)
         val out = ByteBuffer.wrap(transport.bytes.toByteArray()).order(ByteOrder.LITTLE_ENDIAN)
-        // 16-bit samples left-aligned into the 24-bit wire format.
         repeat(8) { index ->
             val sample = (out.get().toInt() and 255) or ((out.get().toInt() and 255) shl 8) or (out.get().toInt() shl 16)
             assertEquals(index shl 8, sample)
@@ -184,7 +180,6 @@ class BitPerfectAudioSinkTest {
         sink.play()
         sink.configure(config(format()))
         assertTrue(sink.handleBuffer(pcm16(441), 0, 1))
-        // The next track: a new configure, same stream shape.
         sink.configure(config(format().buildUpon().setId("next").build()))
         assertTrue(sink.handleBuffer(pcm16(441), 10_000, 1))
         assertEquals(1, outputs.opened.size)
@@ -240,7 +235,6 @@ class BitPerfectAudioSinkTest {
         val transport = outputs.opened.single()
         assertEquals(8192, transport.written)
         transport.advance(8192)
-        // Re-handed the same buffer, as the renderer does.
         while (!sink.handleBuffer(big, 0, 1)) transport.advance(8192)
         assertEquals(20_000L, transport.written)
         assertFalse(big.hasRemaining())
@@ -303,7 +297,6 @@ class BitPerfectAudioSinkTest {
         assertEquals(96000, status.sourceRateHz)
         assertEquals(24, status.sourceBits)
 
-        // The clock runs at the DAC's rate: half the output frames is 50 ms of the track.
         transport.advance(2400)
         assertEquals(50_000, sink.getCurrentPositionUs(false))
         assertFalse(sink.isEnded())
@@ -369,8 +362,6 @@ class BitPerfectAudioSinkTest {
         }
     }
 
-    // ---- Idle release ---------------------------------------------------------------------
-
     @Test
     fun longPauseReleasesTheDeviceAndResumesAtTheSameFrame() {
         var now = 0L
@@ -383,7 +374,6 @@ class BitPerfectAudioSinkTest {
         first.advance(1200)
         sink.pause()
 
-        // Paused, Media3 keeps offering buffers: taken while there is room, the device kept open.
         now = BitPerfectAudioSink.IDLE_RELEASE_MS - 1
         val more = pcm16(4800, start = 9600)
         assertFalse(sink.handleBuffer(more, 100_000, 1))
@@ -398,13 +388,11 @@ class BitPerfectAudioSinkTest {
         assertFalse(sink.isEnded())
 
         sink.play()
-        // The kept 8192 frames fill the new device; the 208 converted after them wait.
         assertFalse(sink.handleBuffer(more, 100_000, 1))
         val second = outputs.opened.last()
         assertEquals(2, outputs.opened.size)
         assertTrue(second.playing)
         assertEquals(25_000, sink.getCurrentPositionUs(false))
-        // The new device starts with exactly what the old one had not played.
         val kept = first.bytes.toByteArray().copyOfRange(1200 * first.frameBytes, first.bytes.size())
         assertTrue(kept.contentEquals(second.bytes.toByteArray()))
 
@@ -425,7 +413,6 @@ class BitPerfectAudioSinkTest {
         sink.configure(config(format(rate = 48000)))
         sink.play()
 
-        // More than the fake DAC's 8192-frame queue: the tail stays in the sink.
         assertFalse(sink.handleBuffer(pcm16(10_000), 0, 1))
         val transport = outputs.opened.single()
         assertEquals(8192L, transport.written)
@@ -528,8 +515,6 @@ class BitPerfectAudioSinkTest {
         assertTrue(byteArrayOf(6, 7, 8, 9, 10, 11).contentEquals(out.array()))
     }
 
-    // ---- Routing --------------------------------------------------------------------------
-
     /** Just enough of an AudioSink to see what the router hands it. */
     private class RecordingSink : AudioSink by NoOpSink() {
         var configured: Format? = null
@@ -585,11 +570,9 @@ class BitPerfectAudioSinkTest {
         val normal = RecordingSink()
         val router = BitPerfectRoutingSink(normal, BitPerfectAudioSink(outputs))
         router.play()
-        // A lossy stream on the normal path, still playing out its tail...
         router.configure(config(format(delay = 1105)))
         router.handleBuffer(pcm16(10), 0, 1)
         normal.pending = true
-        // ...when a lossless track arrives.
         router.configure(config(format()))
         assertFalse(router.handleBuffer(pcm16(10), 1_000, 1))
         assertTrue(outputs.opened.isEmpty())
@@ -614,7 +597,6 @@ class BitPerfectAudioSinkTest {
         router.configure(config(surround))
         assertFalse(router.isBitPerfect)
         val sixChannels = ByteBuffer.allocateDirect(12 * 4).order(ByteOrder.LITTLE_ENDIAN)
-        // The stereo tail plays out on the DAC first.
         assertFalse(router.handleBuffer(sixChannels, 1_000, 1))
         outputs.opened.single().advance(10)
         assertTrue(router.handleBuffer(sixChannels, 1_000, 1))

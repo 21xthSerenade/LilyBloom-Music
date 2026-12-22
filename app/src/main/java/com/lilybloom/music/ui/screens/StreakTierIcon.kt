@@ -87,8 +87,7 @@ private fun DrawScope.lily(
     }
 }
 
-/** The streak stage mark, drawn clean at any size: coloured, soft light behind it, one flower
- * family growing from seed to galaxy. */
+/** The streak stage mark, drawn clean at any size: coloured, soft light behind it. */
 @Composable
 internal fun StreakTierIcon(
     stage: Int,
@@ -102,7 +101,6 @@ internal fun StreakTierIcon(
         val w = this.size.width
         val h = this.size.height
         fun at(x: Float, y: Float) = Offset(w * x, h * y)
-        // Soft light, kept quiet so it reads as an icon, not a poster.
         drawCircle(
             color.copy(alpha = 0.16f * alpha),
             radius = w * 0.44f,
@@ -111,7 +109,7 @@ internal fun StreakTierIcon(
         val green = Color(0xFF3E9B5F).copy(alpha = alpha)
         val leaf = Color(0xFF58B368).copy(alpha = alpha)
         when (stage) {
-            0 -> { // Golden seed with a fresh sprout.
+            0 -> {
                 withTransform({ rotate(-24f, at(0.46f, 0.58f)) }) {
                     drawOval(
                         Color(0xFFB97A3C).copy(alpha = alpha),
@@ -129,7 +127,7 @@ internal fun StreakTierIcon(
                 petal(at(0.66f, 0.20f), h * 0.16f, w * 0.09f, -48f, leaf)
                 petal(at(0.66f, 0.20f), h * 0.14f, w * 0.08f, 52f, leaf)
             }
-            1 -> { // Two-leaf sprout.
+            1 -> {
                 stem(at(0.5f, 0.88f), at(0.5f, 0.46f), green, w * 0.055f)
                 petal(at(0.5f, 0.50f), h * 0.38f, w * 0.20f, -58f, leaf)
                 petal(
@@ -137,7 +135,7 @@ internal fun StreakTierIcon(
                     Color(0xFF74C98A).copy(alpha = alpha),
                 )
             }
-            2 -> { // Pink bud, not yet open.
+            2 -> {
                 stem(at(0.5f, 0.90f), at(0.5f, 0.52f), green, w * 0.05f)
                 petal(at(0.5f, 0.78f), h * 0.26f, w * 0.11f, -62f, leaf)
                 petal(at(0.5f, 0.78f), h * 0.26f, w * 0.11f, 62f, leaf)
@@ -150,7 +148,7 @@ internal fun StreakTierIcon(
                     Color(0xFFF8C3D2).copy(alpha = alpha),
                 )
             }
-            3 -> { // Bright bloom opening.
+            3 -> {
                 stem(at(0.5f, 0.92f), at(0.5f, 0.58f), green, w * 0.05f)
                 petal(at(0.5f, 0.82f), h * 0.24f, w * 0.10f, -62f, leaf)
                 petal(at(0.5f, 0.82f), h * 0.24f, w * 0.10f, 62f, leaf)
@@ -166,13 +164,13 @@ internal fun StreakTierIcon(
                     center = at(0.5f, 0.52f),
                 )
             }
-            4 -> { // White and gold lily, fully open.
+            4 -> {
                 stem(at(0.5f, 0.94f), at(0.5f, 0.62f), green, w * 0.05f)
                 petal(at(0.5f, 0.86f), h * 0.22f, w * 0.10f, -64f, leaf)
                 petal(at(0.5f, 0.86f), h * 0.22f, w * 0.10f, 64f, leaf)
                 lily(at(0.5f, 0.60f), h * 0.44f, Color(0xFFFFF6E8), alpha)
             }
-            5 -> { // Emerald garden of three lilies.
+            5 -> {
                 val emerald = Color(0xFF2FA37C).copy(alpha = alpha)
                 petal(at(0.5f, 0.94f), h * 0.34f, w * 0.13f, -38f, emerald)
                 petal(at(0.5f, 0.94f), h * 0.34f, w * 0.13f, 38f, emerald)
@@ -183,7 +181,7 @@ internal fun StreakTierIcon(
                 lily(at(0.70f, 0.52f), h * 0.26f, Color(0xFFDFF5E9), alpha)
                 lily(at(0.5f, 0.44f), h * 0.32f, Color(0xFFFFFFFF), alpha)
             }
-            6 -> { // Purple meadow under small flowers.
+            6 -> {
                 val hill = Path().apply {
                     moveTo(0f, h * 0.72f)
                     quadraticBezierTo(w * 0.5f, h * 0.48f, w, h * 0.72f)
@@ -212,7 +210,7 @@ internal fun StreakTierIcon(
                     )
                 }
             }
-            7 -> { // Sunrise over a gold lily.
+            7 -> {
                 val sun = Color(0xFFF59A4B).copy(alpha = alpha)
                 listOf(-60f, -30f, 0f, 30f, 60f).forEach { angle ->
                     val rad = Math.toRadians(angle.toDouble())
@@ -242,7 +240,7 @@ internal fun StreakTierIcon(
                 petal(at(0.5f, 0.90f), h * 0.20f, w * 0.09f, 64f, leaf)
                 lily(at(0.5f, 0.72f), h * 0.34f, Color(0xFFFFE0B0), alpha)
             }
-            else -> { // Galaxy: violet lily inside a star ring.
+            else -> {
                 withTransform({ rotate(-18f, at(0.5f, 0.52f)) }) {
                     drawOval(
                         Color(0xFF8B7CF0).copy(alpha = alpha),

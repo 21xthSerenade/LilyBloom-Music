@@ -3,7 +3,7 @@ import { artworkAtPixels } from './artwork';
 export type Rgb = [number, number, number];
 /** Normalized 0..1 RGB triple for WebGL uniforms. */
 export type Vec3 = [number, number, number];
-/** Reduced 3-colour Apple TV-style mood palette: velvety dark base, saturated dominant tone, glowing accent. */
+/** Reduced 3-colour Apple TV-style mood palette: velvety dark base. */
 export interface BackdropTrio {
   deep: Vec3;
   prim: Vec3;
@@ -64,7 +64,7 @@ function hslToRgb(h: number, s: number, l: number): Vec3 {
   return [clamp(hue(h + 1 / 3), 0, 1), clamp(hue(h), 0, 1), clamp(hue(h - 1 / 3), 0, 1)];
 }
 
-/** Shapes an HSL colour so perceptual Rec.709 luminance stays consistent across hues (yellow vs blue/red). */
+/** Shapes an HSL colour so perceptual Rec.709 luminance stays consistent across hues. */
 function shapeHsl(h: number, s: number, targetLuma: number): Vec3 {
   let l = targetLuma;
   let rgb = hslToRgb(h, s, l);
@@ -76,9 +76,7 @@ function shapeHsl(h: number, s: number, targetLuma: number): Vec3 {
   return rgb;
 }
 
-/** Reduces raw RGBA cover pixels into a cohesive 3-colour Apple TV mood palette: ignores
- * white/black borders via midtone-chroma weighting, picks up to 2 main hues, and shapes saturation
- * & lightness so white lyrics stay legible without muddiness. */
+/** Reduces raw RGBA cover pixels into a cohesive 3-colour Apple TV mood palette. */
 export function trioFromPixels(data: ArrayLike<number>): BackdropTrio {
   const BINS = 12;
   const bins = Array.from({ length: BINS }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
@@ -121,7 +119,6 @@ export function trioFromPixels(data: ArrayLike<number>): BackdropTrio {
   }
   const best = bins[bestIdx]!;
 
-  // Achromatic / black-and-white cover: keep refined neutral charcoal tones.
   if (best.w / count < 0.012 || avgS < 0.08) {
     const [nh, ns] = rgbToHsl(sumR / count, sumG / count, sumB / count);
     const s = Math.min(ns, 0.07);
@@ -135,7 +132,6 @@ export function trioFromPixels(data: ArrayLike<number>): BackdropTrio {
 
   const [ph, ps, pl] = rgbToHsl(best.r / best.w, best.g / best.w, best.b / best.w);
 
-  // Pick a distinct harmonious secondary hue (>= 60 deg away) if prominent enough; otherwise analogous shift.
   let secondIdx = -1;
   for (let i = 0; i < BINS; i++) {
     const dist = Math.min(Math.abs(i - bestIdx), BINS - Math.abs(i - bestIdx));
@@ -194,9 +190,7 @@ export async function loadBackdropTrio(url: string): Promise<BackdropTrio> {
   return trio;
 }
 
-/** Pushes a cell's colour toward something white text stands on: a little more saturated, and no
- * brighter than a mid-dark tone. Dark cells stay as they are, so a mostly black sleeve still makes
- * a mostly black backdrop. */
+/** Pushes a cell's colour toward something white text stands on: a little more saturated. */
 function shape([r, g, b]: Rgb): Rgb {
   const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const saturated = [r, g, b].map((v) => gray + (v - gray) * 1.3) as Rgb;
@@ -205,15 +199,12 @@ function shape([r, g, b]: Rgb): Rgb {
   return saturated.map((v) => Math.round(Math.min(255, Math.max(0, v * k)))) as Rgb;
 }
 
-/** The artwork's colours, roughly where and in the proportions they are on the sleeve, as GRID²
- * cells read row by row (the approach of the desktop's ArtworkMeshBackdrop.kt; no quantiser, so
- * nine-tenths black stays black). */
+/** The artwork's colours, roughly where and in the proportions they are on the sleeve. */
 async function measure(url: string): Promise<Rgb[]> {
   const image = new Image();
   image.crossOrigin = 'anonymous';
   image.referrerPolicy = 'no-referrer';
   image.decoding = 'async';
-  // 60px: a size YouTube's pages request, so the CDN has it cached (lib/artwork.ts).
   image.src = artworkAtPixels(url, 60);
   await image.decode();
   const side = GRID * 3;

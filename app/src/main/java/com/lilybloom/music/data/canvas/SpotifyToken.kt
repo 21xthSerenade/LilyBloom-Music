@@ -30,9 +30,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Base64
 import com.lilybloom.music.data.web.QuietWebChromeClient
 
-/** The bearer token behind Spotify's own web player, minted from the listener's session cookie
- * ([AppSettings.spotifySpdcToken]) rather than an app credential — there is no public API for a
- * track's Canvas. */
+/** The bearer token behind Spotify's own web player. */
 private val SPOTIFY_ORIGINS = listOf(
     "https://open.spotify.com",
     "https://accounts.spotify.com",
@@ -79,9 +77,7 @@ object SpotifyToken {
         clientTokenExpiresAtMs = 0L
     }
 
-    /** The current bearer token, or null when there is no cookie to mint one from, [init] was never
-     * called, or the harvest failed. Cached until shortly before it expires so a skip through a
-     * queue doesn't pay for this per track. */
+    /** The current bearer token, or null when there is no cookie to mint one from. */
     suspend fun accessToken(): String? {
         val cookie = AppSettings.spotifySpdcToken.value
         if (cookie.isBlank()) return null
@@ -113,9 +109,7 @@ object SpotifyToken {
         }
     }
 
-    /** Spotify retired the endpoint this used to hit directly with a signed request; its
-     * replacement (`/api/token`) checks a TOTP the web player computes from a secret buried in its
-     * own JS bundle. */
+    /** Spotify retired the endpoint this used to hit directly with a signed request. */
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun harvestViaWebView(context: Context, cookie: String): HarvestedToken? {
         val deferred = CompletableDeferred<HarvestedToken?>()
@@ -126,17 +120,11 @@ object SpotifyToken {
             setCookie("https://accounts.spotify.com/", "sp_dc=$cookie; Domain=.spotify.com; Path=/; Secure")
             flush()
         }
-        // The player caches its token in web storage and skips a fresh /api/token request if a
-        // live one is already sitting there, leaving the hook with nothing to see — wipe storage
-        // so every harvest forces a real mint.
         runCatching {
             val storage = WebStorage.getInstance()
             SPOTIFY_ORIGINS.forEach { storage.deleteOrigin(it) }
         }
 
-        // Written by the WebView client on the UI thread, read by the bridge on
-        // WebView's JavaBridge thread: an AtomicReference, so the origin check
-        // never sees a stale URL.
         val pageUrl = java.util.concurrent.atomic.AtomicReference<String?>(null)
         var webView: WebView? = null
         return try {
@@ -161,8 +149,6 @@ object SpotifyToken {
                     override fun onPageFinished(view: WebView, url: String?) {
                         super.onPageFinished(view, url)
                         pageUrl.set(url)
-                        // Re-assert in case the player navigated client-side
-                        // after the onPageStarted injection ran.
                         view.evaluateJavascript(HOOK_SCRIPT, null)
                     }
                 }
@@ -190,17 +176,12 @@ object SpotifyToken {
         @JavascriptInterface
         fun onTokenPayload(payload: String?) {
             if (payload.isNullOrBlank() || deferred.isCompleted) return
-            // A page that navigated off Spotify must not be able to feed the
-            // bridge a token, even if it can reach the injected interface.
             if (!isAllowedSpotifyWebUrl(pageUrl())) return
             runCatching {
                 val root = json.parseToJsonElement(payload).jsonObject
                 val token = root["accessToken"]?.jsonPrimitive?.contentOrNull
                 val anonymous = root["isAnonymous"]?.jsonPrimitive?.contentOrNull
                     ?.toBooleanStrictOrNull() ?: false
-                // The player also mints an anonymous token before the cookie
-                // takes effect; that one can't read canvases, so keep waiting
-                // for the logged-in one.
                 if (token.isNullOrBlank() || anonymous) return
                 val expiresAt = root["accessTokenExpirationTimestampMs"]?.jsonPrimitive?.contentOrNull
                     ?.toLongOrNull()?.takeIf { it > System.currentTimeMillis() }
@@ -256,9 +237,7 @@ object SpotifyToken {
         })();
     """.trimIndent()
 
-    /** The second header these endpoints have started demanding alongside the bearer token —
-     * api.spotify.com and spclient both turn away a request that only carries [accessToken] with a
-     * 429. */
+    /** The second header these endpoints have started demanding alongside the bearer token. */
     @Synchronized
     fun clientToken(): String? {
         val now = System.currentTimeMillis()
@@ -286,8 +265,6 @@ object SpotifyToken {
             }
         }
 
-        // The ByteArray overload, deliberately: the String overload of toRequestBody rewrites a
-        // charset-less MediaType to "application/json; charset=utf-8".
         val request = Request.Builder()
             .url("https://clienttoken.spotify.com/v1/clienttoken")
             .post(payload.toString().toByteArray(Charsets.UTF_8).toRequestBody("application/json".toMediaType()))
@@ -332,9 +309,7 @@ object SpotifyToken {
         return token
     }
 
-    /** [SessionInfo.clientVersion] and [SessionInfo.deviceId] both come off the plain,
-     * unauthenticated web player page — the client version from a JSON blob it embeds for itself,
-     * the device id from the `sp_t` cookie it hands out to every visitor. */
+    /** [SessionInfo.clientVersion] and [SessionInfo.deviceId] both come off the plain. */
     private fun session(): SessionInfo? {
         cachedSession?.let { return it }
 

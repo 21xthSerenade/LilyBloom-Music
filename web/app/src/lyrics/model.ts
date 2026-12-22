@@ -1,8 +1,6 @@
-/** The lyric model, as shared/…/data/lyrics/LyricLine.kt has it: the data only. Drawing is
- * am-lyrics' job (prompt §10.2); these types exist so every provider's answer can be compared,
- * cleaned up and written out as TTML. */
+/** The lyric model, as shared/…/data/lyrics/LyricLine.kt has it: the data only. */
 
-/** One separately timed piece of a word: characters [startChar, endChar) sung from startMs to endMs. */
+/** One separately timed piece of a word: characters. */
 export interface LyricSyllable {
   startMs: number;
   endMs: number;
@@ -21,7 +19,7 @@ export interface LyricWord {
 
 export type LyricAlignment = 'start' | 'end';
 
-/** One line. A blank text is an instrumental stretch; words only where the provider timed them. */
+/** One line. */
 export interface LyricLine {
   timeMs: number;
   text: string;
@@ -51,13 +49,13 @@ export function isInstrumentalNotice(lines: LyricLine[]): boolean {
 /** Whether anything said when the singing stops (LyricLine.hasKnownEnd). */
 export const hasKnownEnd = (l: LyricLine) => l.words.length > 0 || l.sungUntilMs !== null;
 
-/** When the last word finishes, or the stated end, or the start; the answering vocal counts. */
+/** When the last word finishes, or the stated end, or the start. */
 export function endMs(l: LyricLine): number {
   const lead = l.words.at(-1)?.endMs ?? l.sungUntilMs ?? l.timeMs;
   return Math.max(lead, l.background ? endMs(l.background) : lead);
 }
 
-/** LyricSyllable.normalized: in order, end to end, covering the word; empty when there's nothing to split. */
+/** LyricSyllable.normalized: in order, end to end, covering the word. */
 export function normalizedSyllables(parts: LyricSyllable[], length: number): LyricSyllable[] {
   const usable = parts.filter((p) => p.endChar > p.startChar && p.startChar < length).sort((a, b) => a.startChar - b.startChar);
   if (usable.length < 2) return [];
@@ -69,9 +67,7 @@ export function normalizedSyllables(parts: LyricSyllable[], length: number): Lyr
   }));
 }
 
-// ---- SyllableRuns.kt --------------------------------------------------------------------
-
-/** One stamped run as a provider wrote it, spacing untouched: a word, or one syllable of one. */
+/** One stamped run as a provider wrote it, spacing untouched: a word. */
 export interface TimedRun {
   startMs: number;
   endMs: number;
@@ -81,8 +77,7 @@ export interface TimedRun {
 const UNSPACED = /[㐀-鿿぀-ヿ　-〿＀-￯฀-๿]/;
 const isWhitespace = (c: string | undefined) => c !== undefined && /\s/.test(c);
 
-/** Glues runs into words. A run that neither ends in whitespace nor is followed by one starting
- * with it is the front of a word that carries on. */
+/** Glues runs into words. */
 export function wordsFromRuns(runs: TimedRun[], spacingIsExplicit = false): LyricWord[] {
   const glue = spacingIsExplicit || runs.some((run) => /\s/.test(run.raw));
   const words: LyricWord[] = [];
@@ -119,12 +114,10 @@ export function wordsFromRuns(runs: TimedRun[], spacingIsExplicit = false): Lyri
   return words;
 }
 
-// ---- LyricGaps.kt ---------------------------------------------------------------------
-
 /** Shorter instrumental breaks aren't worth interrupting the line for. */
 export const MIN_GAP_MS = 4000;
 
-/** Blank lines for the instrumental stretches, only where a line says when its singing stopped. */
+/** Blank lines for the instrumental stretches. */
 export function withInstrumentalGaps(lines: LyricLine[]): LyricLine[] {
   if (!lines.length) return lines;
   const out: LyricLine[] = [];
@@ -138,8 +131,6 @@ export function withInstrumentalGaps(lines: LyricLine[]): LyricLine[] {
   });
   return out;
 }
-
-// ---- BackgroundVocals.kt ----------------------------------------------------------------
 
 function bracketStart(text: string): number | null {
   if (!text.endsWith(')')) return null;
@@ -186,11 +177,9 @@ export function withBackgroundVocals(lines: LyricLine[]): LyricLine[] {
   });
 }
 
-// ---- LyricAlignments.kt ---------------------------------------------------------------------
-
 const MOSTLY_RIGHT = 0.85;
 
-/** Which side each line is sung from, alternating as the voice changes; group lines stay left. */
+/** Which side each line is sung from, alternating as the voice changes. */
 export function lineAlignments(singers: (string | null | undefined)[], types: Record<string, string>): LyricAlignment[] {
   let left = true;
   let lastVoice: string | null = null;

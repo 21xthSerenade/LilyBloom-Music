@@ -14,8 +14,6 @@ class HttpDispatcherTest {
         val spotify = Http.isolatedDispatcher("spotify-test")
         val innertube = Http.isolatedDispatcher("innertube-test")
         try {
-            // The teardown that used to kill search, Home and playback for
-            // the rest of the process: one subsystem's executor shut down.
             spotify.executorService.shutdown()
             assertTrue(spotify.executorService.isShutdown)
             assertFalse(innertube.executorService.isShutdown)

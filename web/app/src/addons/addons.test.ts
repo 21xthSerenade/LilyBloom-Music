@@ -19,18 +19,18 @@ describe('addon URLs', () => {
   });
 
   it('accepts the root, with or without a trailing slash', () => {
-    expect(normalizeBase('https://addon.example/abc/')).toBe('https://addon.example/abc');
-    expect(normalizeBase(' https://addon.example ')).toBe('https://addon.example');
-    expect(normalizeBase('https://addon.example/x/addon.json')).toBe('https://addon.example/x');
+    expect(normalizeBase('https:
+    expect(normalizeBase(' https:
+    expect(normalizeBase('https:
   });
 
   it('puts an id in one path segment, so a / or ? in it cannot change the endpoint', () => {
-    const url = endpoint('https://addon.example/t?sources=tidal', ['stream', 'tidal:1/../x?y'], { quality: 'LOSSLESS' });
-    expect(url).toBe('https://addon.example/t/stream/tidal%3A1%2F..%2Fx%3Fy?sources=tidal&quality=LOSSLESS');
+    const url = endpoint('https:
+    expect(url).toBe('https:
   });
 
   it('hides path and query (they hold the token) in logs', () => {
-    expect(redact(`https://addon.example/${TOKEN}/quality?sources=tidal`)).toBe('https://addon.example/***');
+    expect(redact(`https://addon.example/${TOKEN}/quality?sources=tidal`)).toBe('https:
   });
 });
 
@@ -41,7 +41,6 @@ describe('addon answers (captured from a live addon)', () => {
     expect(manifest.resources).toContain('search');
     expect(manifest.requiresLilyBloomAuth).toBe(false);
     expect(manifest.settings.find((s) => s.key === 'atmos_codec')?.defaultValue).toBe('off');
-    // Its only select is Atmos, not quality: nothing to pick.
     expect(qualityOptions(manifest)).toEqual([]);
   });
 
@@ -73,7 +72,7 @@ describe('addon answers (captured from a live addon)', () => {
 
 describe('formats', () => {
   it('reads quality from labels when the fields are missing', () => {
-    const stream = parseStream({ url: 'https://cdn.example/a.flac', quality: 'Hi-Res FLAC 24-bit 96kHz' });
+    const stream = parseStream({ url: 'https:
     expect(formatOf(stream, stream.url)).toMatchObject({ codec: 'flac', bitDepth: 24, sampleRateHz: 96000 });
   });
 

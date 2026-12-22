@@ -9,46 +9,34 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 
-/** The lyrics already sitting inside a downloaded file. The read side of what the download path
- * wrote — see `MediaTagger`, and the three taggers under it. */
+/** The lyrics already sitting inside a downloaded file. */
 object EmbeddedLyrics {
 
     private const val TAG = "LilyBloom Music"
 
-    /** Most bytes worth pulling to find a tag. A cap rather than a size: this reads whatever region
-     * of the file holds the metadata, and that region is small in all three containers — but its
-     * length is stated *by the file*. */
+    /** Most bytes worth pulling to find a tag. */
     private const val MAX_TAG_BYTES = 8 * 1024 * 1024
 
-    /** The lyrics inside [uriString], or null when it has none worth showing. Touches the
-     * filesystem, so it runs on [Dispatchers.IO] regardless of where it is called from. */
+    /** The lyrics inside [uriString], or null when it has none worth showing. */
     suspend fun forUri(context: Context, uriString: String): List<LyricLine>? =
         withContext(Dispatchers.IO) {
             val raw = runCatching { read(context, Uri.parse(uriString)) }
                 .onFailure { Log.d(TAG, "no embedded lyrics in $uriString: ${it.message}") }
                 .getOrNull()
                 ?: return@withContext null
-            // The same last pass the network sources get, so a downloaded track
-            // and a streamed one draw their backing vocals the same way.
             linesOf(raw)?.withBackgroundVocals()
         }
 
-    /** [raw] as lines: LRC where it is stamped, else the words as plain, unsynced lines — which is
-     * how most taggers store lyrics, and what an MP3's `USLT` usually holds (#1020). Null when
-     * there is nothing to show. */
+    /** [raw] as lines: LRC where it is stamped, else the words as plain, unsynced lines. */
     internal fun linesOf(raw: String): List<LyricLine>? {
         val synced = LrcLib.parseLrc(raw).takeIf { lines -> lines.any { it.text.isNotBlank() } }
         if (synced != null) return synced
-        // An LRC header with no stamped lines under it (`[ar:…]`, `[ti:…]`,
-        // `[length:…]`) is metadata, not words to sing.
         return raw.lineSequence().map { it.trim() }
             .filter { it.isNotEmpty() && !LRC_ID_TAG.matches(it) }
             .map { LyricLine(0L, it) }.toList().ifEmpty { null }
     }
 
-    /** Whether [lines] carry timing. Only timed lyrics from the file end the lookup; plain ones are
-     * a fallback a network source may still beat with synced lines, as every MP3 got before its
-     * `USLT` was read. */
+    /** Whether [lines] carry timing. */
     fun isSynced(lines: List<LyricLine>): Boolean = lines.any { it.timeMs > 0L }
 
     /** The raw LRC text for the file, preferring this app's word-timed field. */
@@ -61,8 +49,6 @@ object EmbeddedLyrics {
         val playlist = path?.let(::File)?.takeIf { it.name.endsWith(".m3u8", ignoreCase = true) }
             ?: return null
         val file = File(playlist.parentFile ?: return null, "lyrics.lrc")
-        // Bounded for the same reason [MAX_TAG_BYTES] is: this is read into a
-        // string, and the size on disk is the only thing that says how big one.
         if (!file.isFile || file.length() !in 1..MAX_TAG_BYTES.toLong()) return null
         return runCatching { file.readText() }
             .onFailure { Log.d(TAG, "could not read $file: ${it.message}") }
@@ -89,22 +75,15 @@ object EmbeddedLyrics {
             context.contentResolver.openInputStream(uri)
         }
 
-    // ---- MP4 / M4A ----------------------------------------------------------
-
     /** The `©lyr` atom's text, or this app's freeform one where it is present. */
     private fun mp4(bytes: ByteArray): String? {
         val moov = topLevelBox(bytes, "moov") ?: return null
-        // Exclusive, and deliberately so: the lyrics are the last item written
-        // into `ilst`, so their value ends exactly on `moov`'s own end — an
-        // inclusive bound here rejects the one atom this is looking for.
         val end = moov.last + 1
         return ilstText(bytes, moov.first, end, freeform = true)
             ?: ilstText(bytes, moov.first, end, freeform = false)
     }
 
-    /** The bounds of a top-level box, without walking into it. `moov` is not required to come
-     * before the audio — a file written without the faststart pass puts it after `mdat` — so this
-     * steps box to box rather than assuming a position. */
+    /** The bounds of a top-level box, without walking into it. `moov` is not required to come. */
     private fun topLevelBox(bytes: ByteArray, type: String): IntRange? {
         var pos = 0
         while (pos + 8 <= bytes.size) {
@@ -126,41 +105,29 @@ object EmbeddedLyrics {
         return null
     }
 
-    /** The text of the lyrics item inside [within]. [freeform] picks which of the two: this app's
-     * `----` item, whose name is carried in a `name` box beside the value, or the standard `©lyr`,
-     * whose four-byte type *is* the name. */
+    /** The text of the lyrics item inside [within]. */
     private fun ilstText(bytes: ByteArray, from: Int, endExclusive: Int, freeform: Boolean): String? {
         val marker = if (freeform) WORD_LYRICS_FIELD.toByteArray(Charsets.UTF_8) else LYR_ATOM
         var at = from
         while (true) {
             val found = bytes.indexOf(marker, at, endExclusive) ?: return null
-            // The value is the first `data` box after the name, in both layouts:
-            // a freeform item is mean/name/data, a standard one is type/data.
             val data = bytes.indexOf(DATA_ATOM, found, endExclusive) ?: return null
             dataText(bytes, data, endExclusive)?.let { return it }
             at = found + marker.size
         }
     }
 
-    /** An iTunes `data` box's payload as text. The box is version/flags(4) + locale(4) + the value,
-     * and the length in front of it is what says where the value stops — a lyric sheet has
-     * newlines in it and nothing else terminates it. */
+    /** An iTunes `data` box's payload as text. */
     private fun dataText(bytes: ByteArray, dataAt: Int, endExclusive: Int): String? {
         val start = dataAt - 4
         if (start < 0 || dataAt + 12 > endExclusive) return null
         val size = readU32(bytes, start).toInt()
         if (size <= 16 || start + size > endExclusive) return null
-        // Type indicator 1 is UTF-8 text; a cover's 13/14 is the other thing a
-        // `data` box holds, and decoding a JPEG as a string is not a lyric.
         if (readU32(bytes, dataAt + 4).toInt() != 1) return null
         return String(bytes, dataAt + 12, start + size - (dataAt + 12), Charsets.UTF_8)
     }
 
-    // ---- FLAC ---------------------------------------------------------------
-
-    /** The `LYRICS` (or [WORD_LYRICS_FIELD]) comment out of the `VORBIS_COMMENT` block. Every
-     * length in the block is little-endian — it reuses Ogg Vorbis' layout, which is the one part
-     * of FLAC that isn't big-endian. */
+    /** The `LYRICS` (or [WORD_LYRICS_FIELD]) comment out of the `VORBIS_COMMENT` block. */
     private fun flac(bytes: ByteArray): String? {
         var pos = FLAC_MAGIC.size
         while (pos + 4 <= bytes.size) {
@@ -199,19 +166,13 @@ object EmbeddedLyrics {
             pos += length
             val name = entry.substringBefore('=').uppercase()
             val value = entry.substringAfter('=', "")
-            // This app's own field wins outright; the standard one is held in
-            // case it turns out to be the only one there.
             if (name == WORD_LYRICS_FIELD && value.isNotBlank()) return value
             if (name == "LYRICS" && plain == null && value.isNotBlank()) plain = value
         }
         return plain
     }
 
-    // ---- Matroska / WebM ----------------------------------------------------
-
-    /** The `LYRICS` SimpleTag's string. Scanned for rather than walked down to: the tags a download
-     * writes are appended after everything else (see `WebmTagger`), so reaching them properly
-     * would mean parsing the whole Segment — every cluster of audio. */
+    /** The `LYRICS` SimpleTag's string. */
     private fun matroska(bytes: ByteArray): String? {
         var plain: String? = null
         for (name in listOf(WORD_LYRICS_FIELD, "LYRICS")) {
@@ -220,8 +181,6 @@ object EmbeddedLyrics {
             while (true) {
                 val at = bytes.indexOf(needle, from, bytes.size) ?: break
                 from = at + needle.size
-                // The name element's own header sits immediately in front of it:
-                // id(2) + a one-byte length for a name this short.
                 if (at < 3 || bytes[at - 3] != ID_TAGNAME[0] || bytes[at - 2] != ID_TAGNAME[1]) continue
                 if ((bytes[at - 1].toInt() and 0x7F) != needle.size) continue
                 val string = bytes.indexOf(ID_TAGSTRING, from, bytes.size) ?: continue
@@ -239,10 +198,7 @@ object EmbeddedLyrics {
 
     private class Vint(val value: Long, val width: Int)
 
-    /**
-     * An EBML variable-length integer: the highest set bit of the first byte
-     * gives the width, and the bits after it are the value.
-     */
+    /** An EBML variable-length integer: the highest set bit of the first byte gives the width. */
     private fun readVint(bytes: ByteArray, offset: Int): Vint? {
         if (offset >= bytes.size) return null
         val first = bytes[offset].toInt() and 0xFF
@@ -259,8 +215,6 @@ object EmbeddedLyrics {
         return Vint(value, width)
     }
 
-    // ---- Bytes --------------------------------------------------------------
-
     /** Reads up to [max] bytes, which is all of a normal file and a prefix of a huge one. */
     private fun InputStream.readAtMost(max: Int): ByteArray {
         val out = ByteArrayOutputStream(minOf(max, 1 shl 16))
@@ -275,17 +229,13 @@ object EmbeddedLyrics {
         return out.toByteArray()
     }
 
-    // ---- MP3 (ID3v2) ---------------------------------------------------------
-
-    /** The first `USLT` frame's text (`ULT` in ID3v2.2): the lyrics field every MP3 tagger writes,
-     * and the one other players read (#1020). */
+    /** The first `USLT` frame's text (`ULT` in ID3v2.2). */
     private fun id3(head: ByteArray): String? {
         if (head.size < 10) return null
         val major = head[3].toInt()
         if (major !in 2..4) return null
         val flags = head[5].toInt()
         val tagEnd = minOf(head.size, 10 + syncsafe(head, 6))
-        // v2.2 and v2.3 may unsynchronise the whole tag: FF 00 stands for FF.
         val bytes = if (flags and 0x80 != 0 && major < 4) deUnsync(head, 10, tagEnd) else head.copyOfRange(10, tagEnd)
         var at = 0
         if (flags and 0x40 != 0 && major >= 3 && bytes.size >= 4) {
@@ -295,7 +245,7 @@ object EmbeddedLyrics {
         val headerLength = if (major == 2) 6 else 10
         val wanted = if (major == 2) "ULT" else "USLT"
         while (at in 0..bytes.size - headerLength) {
-            if (bytes[at] == 0.toByte()) break // padding
+            if (bytes[at] == 0.toByte()) break
             val id = String(bytes, at, idLength, Charsets.ISO_8859_1)
             val size = when (major) {
                 2 -> ((bytes[at + 3].toInt() and 0xFF) shl 16) or ((bytes[at + 4].toInt() and 0xFF) shl 8) or
@@ -323,7 +273,6 @@ object EmbeddedLyrics {
         }
         val wide = charset == Charsets.UTF_16 || charset == Charsets.UTF_16BE
         var at = from + 4
-        // Skip the description up to and past its terminator.
         while (at < until) {
             if (!wide && bytes[at] == 0.toByte()) { at += 1; break }
             if (wide && at + 1 < until && bytes[at] == 0.toByte() && bytes[at + 1] == 0.toByte()) { at += 2; break }

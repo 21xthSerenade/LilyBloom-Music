@@ -47,9 +47,7 @@ internal val ALERT_WIDTH = 270.dp
 internal val ALERT_CORNER = 14.dp
 internal val ACTION_HEIGHT = 44.dp
 
-/** The dim behind the alert. Flat on purpose — the glass is the card, and blurring the wallpaper
- * *behind* it too leaves nothing for the card to be frosted against, which is what made this read
- * as a grey box before. */
+/** The dim behind the alert. */
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
 
 private val DOWNLOAD_ROW_HEIGHT = 4.dp
@@ -57,9 +55,7 @@ private val DOWNLOAD_ROW_HEIGHT = 4.dp
 /** How much of the card's height the release notes are allowed to fill before scrolling. */
 private val NOTES_MAX_HEIGHT = 220.dp
 
-/** Once-per-launch nudge that a newer build is on GitHub Releases — the top bar's
- * [Icons.Rounded.Upgrade][androidx.compose.material.icons.rounded.Upgrade] icon is the quiet,
- * always-there version of this; this is the one-time. */
+/** Once-per-launch nudge that a newer build is on GitHub Releases. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
@@ -81,10 +77,6 @@ fun UpdateAvailableDialog(
         modifier = modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            // Tapping the scrim reads the same as Remind Me Later — nothing
-            // about this update is mandatory, so backing out of it should be as
-            // easy as getting into it. Mid-download it only closes the sheet;
-            // the download keeps going and the top-bar icon reopens this.
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -106,8 +98,6 @@ fun UpdateAvailableDialog(
                         )
                     },
                 )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -149,9 +139,6 @@ fun UpdateAvailableDialog(
                     textAlign = TextAlign.Center,
                 )
 
-                // The download's progress, drawn as a thin fill across a
-                // hairline track — same weight as [AlertRule], so it reads as
-                // part of the card rather than a widget bolted onto it.
                 val downloading = state as? AppUpdateChecker.DownloadState.Downloading
                 if (downloading != null || state is AppUpdateChecker.DownloadState.Failed) {
                     Box(
@@ -183,10 +170,6 @@ fun UpdateAvailableDialog(
                     )
                 }
 
-                // The release's own notes, rendered as Markdown rather than
-                // dumped as raw text — GitHub release bodies lean on headings,
-                // bullet lists and bold for the changelog, and those are the
-                // whole point of reading this before installing.
                 if (!notes.isNullOrBlank()) {
                     AlertRule(modifier = Modifier.padding(top = 12.dp))
                     Text(
@@ -207,9 +190,6 @@ fun UpdateAvailableDialog(
                             .heightIn(max = NOTES_MAX_HEIGHT)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        // RichText's Material3 Text leans on LocalContentColor, which nothing here
-                        // provides — this card is a plain Column.background(...), not a Surface,
-                        // so without this the notes render at LocalContentColor's black default
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             RichText(style = RichTextStyle.Default) {
                                 Markdown(notes)
@@ -244,9 +224,7 @@ fun UpdateAvailableDialog(
     }
 }
 
-/** Full-bleed action row. Tinted rather than filled, so the two read as equals in weight and only
- * the font differentiates the default action — the alert's whole point is that neither choice is a
- * trap. */
+/** Full-bleed action row. */
 @Composable
 internal fun AlertAction(
     label: String,
@@ -261,7 +239,6 @@ internal fun AlertAction(
         modifier = Modifier
             .fillMaxWidth()
             .height(ACTION_HEIGHT)
-            // iOS washes the whole row instead of drawing a ripple inside it.
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
@@ -285,7 +262,7 @@ internal fun AlertAction(
     }
 }
 
-/** Hairline separator — [HorizontalDivider][androidx.compose.material3.HorizontalDivider]'s 1dp reads as a bar at this scale. */
+/** Hairline separator —. */
 @Composable
 internal fun AlertRule(modifier: Modifier = Modifier) {
     Box(

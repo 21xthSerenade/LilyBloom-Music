@@ -29,8 +29,7 @@ import com.lilybloom.music.ui.tv.components.tvLift
 import com.lilybloom.music.ui.tv.components.tvPlatter
 import com.lilybloom.music.ui.tv.theme.TvGlass
 
-/** The phone's action row, as icon-only circles: Shuffle, a larger Play, and — on an artist — a
- * star to subscribe. */
+/** The phone's action row, as icon-only circles: Shuffle, a larger Play, and. */
 @Composable
 internal fun TvActionRow(
     canPlay: Boolean,
@@ -75,7 +74,7 @@ internal fun TvActionRow(
     }
 }
 
-/** One circle in [TvActionRow]: translucent (or [resting]) at rest, the white platter on focus. */
+/** One circle in [TvActionRow]: translucent (or [resting]) at rest. */
 @Composable
 private fun TvCircleAction(
     icon: ImageVector,

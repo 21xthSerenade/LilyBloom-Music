@@ -29,7 +29,6 @@ class MusicOnlyConversionTest {
     fun convertedRowIsAnOrdinaryAudioRow() {
         val converted = audio.copy(isVideoOrigin = true).asMusicOnlyOf(video)
 
-        // Both flags off is what lets Automix and the source upgrade take it.
         assertFalse(converted.isVideo)
         assertFalse(converted.isVideoOrigin)
         assertEquals("audio", converted.videoId)
@@ -48,9 +47,7 @@ class MusicOnlyConversionTest {
         assertEquals("PL1", converted.playbackSourceId)
     }
 
-    /** An addon row is often a bare title and artist. The queue still has to keep the artwork,
-     * credits and playlist identity it was given, or the replacement looks like a different entry
-     * and can no longer be removed from the list it came from. */
+    /** An addon row is often a bare title and artist. */
     @Test
     fun convertedRowKeepsWhatTheAudioRowDoesNotCarry() {
         val richVideo = video.copy(

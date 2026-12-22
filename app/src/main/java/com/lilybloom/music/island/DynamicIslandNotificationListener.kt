@@ -16,8 +16,7 @@ internal object DynamicIslandNotificationSignal {
     var onNotificationPosted: (() -> Unit)? = null
 }
 
-/** Optional notification access for one job: when another app posts a notification, the expanded
- * island folds back into its pill so the two do not collide at the top of the screen. */
+/** Optional notification access for one job: when another app posts a notification. */
 class DynamicIslandNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
@@ -28,9 +27,7 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
         publishAmbientIcons()
     }
 
-    /** The active set, as the ambient player draws it: other apps only, group summaries folded into
-     * the notification they summarise. Guarded because the active set is only readable while
-     * connected, and a throw here would take the island's signal down with it. */
+    /** The active set, as the ambient player draws it: other apps only. */
     private fun publishAmbientIcons() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         AmbientNotifications.publish(
@@ -47,11 +44,7 @@ class DynamicIslandNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         publishAmbientIcons()
-        // Our own playback notification reposts as the track changes; folding
-        // the island for it would fold it for the music it exists to show.
         if (sbn == null || sbn.packageName == packageName) return
-        // A group summary rides along with the notification it summarises, so
-        // counting it too would only fold an already folded island.
         if (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
         DynamicIslandNotificationSignal.onNotificationPosted?.invoke()
     }

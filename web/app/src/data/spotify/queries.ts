@@ -25,7 +25,7 @@ export function useSpotifyPlaylistInfo(playlistId: string) {
   });
 }
 
-/** How many tracks are looked up on YouTube Music at once (MainViewModel.SPOTIFY_MATCH_PARALLELISM). */
+/** How many tracks are looked up on YouTube Music at once. */
 const MATCH_PARALLELISM = 6;
 
 export interface SpotifyRows {
@@ -38,9 +38,7 @@ export interface SpotifyRows {
   matching: number;
 }
 
-/** One playlist's rows and their matches (MainViewModel.openSpotifyPage). The rows go up as soon as
- * they are read, marked as still matching, and are swapped in place as their YouTube Music songs
- * are found. */
+/** One playlist's rows and their matches (MainViewModel.openSpotifyPage). */
 class PlaylistJob {
   state: SpotifyRows = { status: 'loading', error: null, rows: [], total: 0, matching: 0 };
   private source: SpotifyTrack[] = [];
@@ -73,7 +71,6 @@ class PlaylistJob {
       this.fetching = true;
       fetchSpotifyTracks(this.playlistId, (soFar, total) => {
         this.source = soFar;
-        // Rows already matched keep their match; new ones join as pending.
         const rows = soFar.map((t, i) => this.state.rows[i] ?? pendingTrack(t));
         this.emit({ rows, total });
         this.pump();

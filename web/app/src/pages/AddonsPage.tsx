@@ -31,7 +31,7 @@ const SLACK_CHOICES = Array.from({ length: MAX_LENGTH_SLACK_SEC - MIN_LENGTH_SLA
   return { value: sec, label: `${sec} s${sec === DEFAULT_LENGTH_SLACK_SEC ? ' (default)' : ''}` };
 });
 
-/** Addons (the phone's Sources screen, for addons): add, test, order, switch off, pick a quality. */
+/** Addons (the phone's Sources screen, for addons): add, test, order, switch off. */
 export default function AddonsPage() {
   const loaded = useAddons((s) => s.loaded);
   const sources = useAddons((s) => s.sources);
@@ -64,7 +64,6 @@ export default function AddonsPage() {
             checked={playFromAddons}
             onChange={setPlayFromAddons}
           />
-          {/* Off for the length of a party, as on the phone: a sync must never wait on an addon. */}
           <Toggle
             label="Direct Source Stream"
             detail={
@@ -198,7 +197,7 @@ function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean
 
 const iconButton = 'grid size-7 place-items-center rounded-full text-secondary hover:bg-quaternary disabled:opacity-30 disabled:hover:bg-transparent';
 
-/** The phone's "Add an addon" row: a popup asks for the URL and identifies the addon before saving it. */
+/** The phone's "Add an addon" row: a popup asks for the URL and identifies the addon. */
 function AddAddon() {
   const [open, setOpen] = useState(false);
   return (

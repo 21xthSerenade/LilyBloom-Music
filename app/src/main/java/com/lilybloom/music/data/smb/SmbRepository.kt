@@ -6,8 +6,7 @@ import com.lilybloom.music.data.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** SMB library as [Song] rows, shaped like every other library in the app so the same Songs /
- * Artists / Albums view can draw it. */
+/** SMB library as [Song] rows, shaped like every other library in the app so the same. */
 object SmbRepository {
 
     fun isConfigured(): Boolean =
@@ -38,8 +37,6 @@ object SmbRepository {
         entry: SmbClient.Entry,
         siblings: List<SmbClient.Entry>,
     ): Song {
-        // Entry paths accumulate from the base folder down, so they are
-        // already share-rooted.
         val fullPath = entry.path
         val album = fullPath.substringBeforeLast('/', "").substringAfterLast('/').trim()
             .takeIf { it.isNotBlank() }

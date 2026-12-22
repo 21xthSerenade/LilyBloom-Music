@@ -62,8 +62,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/** Getting a finished poster out of the app: a still image, a motion photo (a JPEG still with the
- * rendered MP4 appended, described by XMP), an animated GIF, or a video with the song on it. */
+/** Getting a finished poster out of the app: a still image. */
 
 internal data class PosterExportResult(
     val file: File,
@@ -74,15 +73,10 @@ internal data class PosterExportResult(
      * encoder refused the requested rate and the export fell back; the editor says so instead of
      * hiding it. */
     val frameRateUsed: Int = 0,
-    /** The frame the moving half actually encoded at. The requested size unless this device's
-     * encoder refused every budgeted configuration at that size and the ladder stepped the video
-     * down; the editor says so instead of hiding it. */
+    /** The frame the moving half actually encoded at. */
     val widthUsed: Int = 0,
     val heightUsed: Int = 0,
-    /**
-     * True for a motion photo, so the gallery save keeps the MP filename
-     * pattern readers look for and the JPEG type galleries index.
-     */
+    /** True for a motion photo, so the gallery save keeps the MP filename pattern readers look. */
     val motionPhoto: Boolean = false,
 )
 
@@ -113,9 +107,7 @@ internal const val MOTION_PHOTO_AUDIO_BITRATE = 96_000
 /** AAC bitrate inside a plain poster video. */
 internal const val POSTER_VIDEO_AUDIO_BITRATE = 128_000
 
-/** A motion photo is budgeted whole, and the budget is hard. A gallery motion photo is a few
- * seconds of gentle motion; a poster the user stretched to thirty seconds at 1080p and 60 fps used
- * to encode at 24 Mbps and land as a 91 MB JPEG no gallery wants. */
+/** A motion photo is budgeted whole, and the budget is hard. */
 internal const val MOTION_PHOTO_BUDGET_BYTES = 8_000_000L
 
 /** The moving half's own sub-cap inside the whole-file budget. */
@@ -124,12 +116,11 @@ internal const val MOTION_PHOTO_VIDEO_BUDGET_BYTES = 6_000_000L
 /** Bytes held back for the MP4 container, the XMP packet and slack. */
 internal const val MOTION_PHOTO_CONTAINER_RESERVE_BYTES = 64_000L
 
-/** Estimated JPEG still size at [MOTION_PHOTO_JPEG_QUALITY] for a frame of [width] by [height]: a
- * photographic poster with type and card edges lands near a fifth of a byte a pixel. */
+/** Estimated JPEG still size at [MOTION_PHOTO_JPEG_QUALITY] for a frame of [width] by. */
 internal fun motionPhotoStillEstimateBytes(width: Int, height: Int): Long =
     (width.toLong() * height.toLong() * 0.22f).toLong()
 
-/** H.264 bitrate for a poster frame of [width] by [height] at [frameRate] over [durationSeconds]. */
+/** H.264 bitrate for a poster frame of [width] by [height] at [frameRate] over. */
 internal fun posterVideoBitrate(
     width: Int,
     height: Int,
@@ -152,15 +143,11 @@ internal fun posterVideoBitrate(
     } else {
         bitrate = minOf(bitrate, 12_000_000f)
     }
-    // Rounded down for a motion photo: rounding up spent two bytes
-    // past the budget at exactly the boundary, and hard means hard.
     val rounded = if (motionPhoto) floor(bitrate).toInt() else bitrate.roundToInt()
     return rounded.coerceAtLeast(200_000)
 }
 
-/** The most a motion photo's video may spend per second and stay inside the whole-file budget: what
- * is left after the still, the song and the container reserve are paid for, never more than the
- * moving half's own sub-cap. */
+/** The most a motion photo's video may spend per second and stay inside the whole-file. */
 internal fun motionPhotoBudgetBitrate(
     width: Int,
     height: Int,
@@ -187,9 +174,7 @@ internal fun motionPhotoBudgetBitrate(
     return floor(videoBudgetBytes * 8f / seconds).toInt()
 }
 
-/** The bitrate a motion photo re-encodes at after landing over budget: the video's share scaled by
- * how far the whole file overshot, with a tenth held back for the encoder's own drift. Pure, so
- * the retry arithmetic is testable without a device encoder. */
+/** The bitrate a motion photo re-encodes at after landing over budget. */
 internal fun motionPhotoRetryBitrate(
     currentBitrate: Int,
     actualFileBytes: Long,
@@ -249,9 +234,7 @@ internal fun posterExportEstimateBytes(
     return video + audio + still + container
 }
 
-/** The still poster at the chosen quality, written to the share folder. JPEG at high quality: the
- * poster is opaque, and PNG compression of a 1080 by 1920 frame took seconds on a weak phone for a
- * file several times larger, with no progress to show for it. */
+/** The still poster at the chosen quality, written to the share folder. */
 internal suspend fun exportPosterImage(
     context: Context,
     renderer: PosterRenderer,
@@ -289,9 +272,7 @@ internal fun posterGifBudgetBytes(durationSeconds: Int): Long {
         .coerceIn(2_500_000L, 12_000_000L)
 }
 
-/** One rung of the GIF plan ladder: the frame's short side, its frame rate, how many colours the
- * one global palette may hold (the slot after them is transparency), the ordered dither's
- * peak-to-peak amplitude in channel units. */
+/** One rung of the GIF plan ladder: the frame's short side, its frame rate. */
 internal data class PosterGifPlan(
     val shortSide: Int,
     val fps: Int,
@@ -300,9 +281,7 @@ internal data class PosterGifPlan(
     val diffTolerance: Int,
 )
 
-/** The ladder, richest first. Short stretches keep a 480 to 540 short side at twelve frames a
- * second, which is where the poster stops looking burik; the rungs below trade rate, then frame,
- * then colours and dither, in that order. */
+/** The ladder, richest first. */
 private val POSTER_GIF_PLANS = listOf(
     PosterGifPlan(540, 12, 255, 14, 6),
     PosterGifPlan(480, 12, 255, 12, 7),
@@ -316,9 +295,7 @@ private val POSTER_GIF_PLANS = listOf(
     PosterGifPlan(256, 6, 63, 0, 20),
 )
 
-/** Typical diff-frame cost in bytes a pixel at the reference settings (255 colours, dither
- * amplitude 12, tolerance 7, twelve frames a second), for the estimate the editor shows before
- * anything has rendered. */
+/** Typical diff-frame cost in bytes a pixel at the reference settings (255 colours. */
 private const val GIF_TYPICAL_DIFF_BPP = 0.16
 
 /** Full first frame cost in bytes a pixel at the reference settings. */
@@ -334,8 +311,7 @@ internal fun gifTableBits(colors: Int): Int {
     return bits
 }
 
-/** Modelled finished size of a GIF at [plan] over [durationSeconds], from a diff-frame cost of
- * [diffBytesPerPixel] measured or assumed at the reference settings. */
+/** Modelled finished size of a GIF at [plan] over [durationSeconds]. */
 internal fun posterGifModelBytes(
     plan: PosterGifPlan,
     width: Int,
@@ -356,8 +332,7 @@ internal fun posterGifModelBytes(
     return header + (first + diff).roundToLong()
 }
 
-/** The richest plan whose modelled size fits inside [GIF_BUDGET_FILL] of the hard budget for
- * [durationSeconds] at [ratio]. */
+/** The richest plan whose modelled size fits inside [GIF_BUDGET_FILL] of the hard budget. */
 internal fun posterGifChoosePlan(
     durationSeconds: Int,
     ratio: PosterRatio,
@@ -388,14 +363,12 @@ internal fun posterGifEstimateBytes(durationSeconds: Int, ratio: PosterRatio): L
     )
 }
 
-/** Delay of frame [frame] at [fps] in centiseconds, by cumulative rounding, so twelve frames a
- * second alternates eight and nine centiseconds and a ten second GIF lasts ten seconds rather than
- * the eight and a third a flat eight would give it. */
+/** Delay of frame [frame] at [fps] in centiseconds, by cumulative rounding. */
 internal fun gifFrameDelayCs(frame: Long, fps: Int): Int =
     (((frame + 1) * 100.0 / fps).roundToLong() -
         (frame * 100.0 / fps).roundToLong()).toInt().coerceAtLeast(2)
 
-/** The writer guard's lean level for the frames still to come, from what the file has spent so far. */
+/** The writer guard's lean level for the frames still to come. */
 internal fun posterGifGuardLevel(
     level: Int,
     bytesWritten: Long,
@@ -417,8 +390,7 @@ internal fun posterGifGuardLevel(
 internal fun posterGifHeldReserveBytes(remainingDelayCs: Long): Long =
     ((remainingDelayCs + 999L) / 1000L).coerceAtLeast(1L) * 40L + 16L
 
-/** Whether one encoded frame may be written and still leave the reserve that guarantees the rest of
- * the stretch fits. */
+/** Whether one encoded frame may be written and still leave the reserve that guarantees. */
 internal fun posterGifFrameFits(
     bytesWritten: Long,
     frameBytes: Int,
@@ -433,9 +405,7 @@ private class GifProbe(
     val measuredDiffBpp: Double,
 )
 
-/** Renders a handful of sample frames across the stretch, cuts the one global palette from them,
- * and encodes three real diff frames at the reference settings to measure what this poster's
- * motion actually costs a pixel. */
+/** Renders a handful of sample frames across the stretch. */
 private fun probePosterGif(
     snapshot: PosterRenderer,
     ratio: PosterRatio,
@@ -514,9 +484,7 @@ private fun probePosterGif(
     }
 }
 
-/** The animated GIF of the poster's own animation. GIF is what every gallery and chat app plays
- * inline; its frame, rate, colours and dithering follow the plan the probe chose inside the hard
- * budget, and one global palette serves every frame. */
+/** The animated GIF of the poster's own animation. */
 internal suspend fun exportPosterGif(
     context: Context,
     renderer: PosterRenderer,
@@ -533,8 +501,6 @@ internal suspend fun exportPosterGif(
         val plan = probe.plan
         val (w, h) = ratio.size(plan.shortSide)
         val fps = plan.fps
-        // A custom duration can be long; count frames in Long so the loop
-        // itself never overflows, however long the user asked for.
         val frames = durationSeconds.toLong() * fps
         require(frames > 0L) { "duration must be positive" }
         val totalDelayCs = (frames * 100.0 / fps).roundToLong()
@@ -578,10 +544,6 @@ internal suspend fun exportPosterGif(
                         gif.bytesWritten +
                         posterGifHeldReserveBytes(remainingDelay) >= budget
                     ) {
-                        // The budget is spent: hold the displayed frame
-                        // for the rest of the stretch. The duration the
-                        // user chose is kept whole; only the motion
-                        // stops, and the file stays inside the budget.
                         pending.await()
                         gif.writeHeld(remainingDelay)
                         onProgress(95)
@@ -670,8 +632,7 @@ internal suspend fun exportPosterGif(
     }.getOrNull()
 }
 
-/** The poster as a video. [userVideo] plays behind the cards when given; otherwise the poster's own
- * scene is encoded frame by frame through the hardware MediaCodec encoder on a background thread. */
+/** The poster as a video. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal suspend fun exportPosterVideo(
     context: Context,
@@ -687,8 +648,6 @@ internal suspend fun exportPosterVideo(
     audioStartMs: Long,
     onProgress: (Int) -> Unit,
     motionPhoto: Boolean = false,
-    // A motion photo budgets from its still's exact size, and a retry
-    // after an overshoot names the leaner bitrate outright.
     stillBytes: Long = -1L,
     videoBitrateOverride: Int? = null,
 ): PosterExportResult? {
@@ -713,19 +672,12 @@ internal suspend fun exportPosterVideo(
                 frameRate = frameRate,
                 videoBitrate = videoBitrate,
                 audioBitrate = posterAudioBitrate(motionPhoto),
-                // Constant bitrate for a motion photo: the budget is
-                // a hard file size, and variable bitrate is exactly
-                // the freedom to drift past it. A plain video keeps
-                // variable bitrate and spends where the motion is.
                 constantBitrate = motionPhoto,
                 iFrameIntervalSeconds = if (motionPhoto) 2 else 1,
                 audio = audio,
                 audioStartMs = audioStartMs,
                 out = out,
                 onProgress = onProgress,
-                // The ladder may raise a reluctant encoder's floor
-                // as far as the budget ceiling, and no further on
-                // its budgeted rungs.
                 bitrateCeiling = if (motionPhoto) {
                     maxOf(
                         videoBitrate,
@@ -763,9 +715,7 @@ internal suspend fun exportPosterVideo(
     )
 }
 
-/** The Transformer path: the user's clip behind the cards, or the fallback when the direct encoder
- * cannot run on this device. One attempt with the song, one silent attempt if the audio is what
- * failed, and a frame rate step-down only on an encoder refusal. */
+/** The Transformer path: the user's clip behind the cards. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private suspend fun exportPosterVideoViaTransformer(
     context: Context,
@@ -788,8 +738,6 @@ private suspend fun exportPosterVideoViaTransformer(
 ): PosterExportResult? {
     val durationMs = durationSeconds * 1000L
     val folder = out.parentFile ?: context.cacheDir
-    // The still backdrop is written once as JPEG, which the decoder
-    // opens far faster than the PNG this used to be.
     val backdropFile: File? = if (userVideo == null) {
         withContext(Dispatchers.IO) {
             runCatching {
@@ -812,8 +760,6 @@ private suspend fun exportPosterVideoViaTransformer(
     }
 
     fun baseSequence(fps: Int): EditedMediaItemSequence = if (userVideo != null) {
-        // The user's clip, cut or repeated to the chosen length, muted: the
-        // song (or silence) is the poster's sound, never the clip's own.
         val clipMs = if (userVideoDurationMs > 0) minOf(userVideoDurationMs, durationMs) else durationMs
         val repeats = if (userVideoDurationMs > 0 && userVideoDurationMs < durationMs) {
             ((durationMs + userVideoDurationMs - 1) / userVideoDurationMs).toInt()
@@ -880,10 +826,6 @@ private suspend fun exportPosterVideoViaTransformer(
             sequences += EditedMediaItemSequence.Builder(item).build()
             source.factory?.let { songFactory = DefaultMediaSourceFactory(it) }
         }
-        // One presentation at exactly the picked ratio, after the
-        // overlay. The base sequence used to carry its own presentation
-        // as well, so every frame was scaled twice through the effect
-        // chain before it reached the encoder.
         val composition = Composition.Builder(sequences)
             .setEffects(
                 Effects(
@@ -905,9 +847,6 @@ private suspend fun exportPosterVideoViaTransformer(
                 ),
             )
             .build()
-        // Portrait frames encoded as portrait, upright in the file itself. A device whose encoder
-        // refuses true portrait falls back to the rotation-flag default rather than failing the
-        // export.
         val portrait = transformPoster(
             context, composition, songFactory, out, config.bitrate, audioBitrate,
             iFrameIntervalSeconds, true, onProgress, config.mode,
@@ -924,16 +863,12 @@ private suspend fun exportPosterVideoViaTransformer(
     }
 
     var withAudio = audio != null
-    // The same ladder the direct encoder walks, minus constant quality, which Transformer cannot
-    // be handed a quality for.
     val ladder = posterEncodeLadder(
         width, height, frameRate, videoBitrate, constantBitrate,
     ).filter { it.mode != PosterBitrateMode.CQ }
     for (config in ladder) {
         var outcome = attempt(withAudio, config)
         if (!outcome.success && withAudio && !outcome.encoderRefusal) {
-            // The audio is what failed; the same rung silent is the
-            // one retry that can change the answer.
             recordPosterExportError("video audio: ${outcome.error}; exporting silent")
             withAudio = false
             outcome = attempt(false, config)
@@ -984,17 +919,11 @@ internal suspend fun exportPosterMotionPhoto(
 ): PosterExportResult? {
     clearPosterExportError()
     val (width, height) = ratio.size(shortSide)
-    // The still first, on a background thread through a snapshot: one
-    // frame, quick, and a still that cannot render fails before the
-    // long video encode starts instead of after it.
     onProgress(2)
     val jpeg = withContext(Dispatchers.Default) {
         runCatching {
             val still = stillRenderer.snapshot().render(width, height, timeSeconds = 0f)
             ByteArrayOutputStream().use { sink ->
-                // Quality 88, not the still image export's 95: the still shares the file with a
-                // whole video, and at 1080 by 1920 the last seven points roughly double the JPEG
-                // for a difference a gallery preview never shows.
                 check(
                     still.compress(
                         Bitmap.CompressFormat.JPEG, MOTION_PHOTO_JPEG_QUALITY, sink,
@@ -1033,8 +962,6 @@ internal suspend fun exportPosterMotionPhoto(
             stillBytes = jpeg.size.toLong(),
             videoBitrateOverride = bitrateOverride,
             onProgress = { progress ->
-                // A retry holds the bar near the top instead of
-                // rewinding it; the first pass owns most of the bar.
                 if (attempt == 1) {
                     onProgress(8 + (progress * 84) / 100)
                 } else {
@@ -1047,16 +974,10 @@ internal suspend fun exportPosterMotionPhoto(
                 check(video.file.length() > 0L) { "empty video" }
                 val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
                 val file = File(folder, "poster.MP.jpg")
-                // Streamed wrap: the MP4 is copied through a buffer,
-                // never held whole in memory beside a second wrapped
-                // copy. A long or high-rate motion photo used to need
-                // both, which is where weak phones ran out of heap.
                 file.outputStream().buffered().use { out ->
                     writeMotionPhoto(out, jpeg, video.file, presentationTimestampUs = 0L)
                 }
                 check(file.length() > video.file.length()) { "wrapped file is short" }
-                // The plain MP4 was only the motion photo's moving
-                // half; it does not linger beside the finished file.
                 runCatching { video.file.delete() }
                 PosterExportResult(
                     file = file,
@@ -1075,9 +996,6 @@ internal suspend fun exportPosterMotionPhoto(
         val actualBytes = result.file.length()
         if (actualBytes <= MOTION_PHOTO_BUDGET_BYTES || attempt >= 2) {
             if (actualBytes > MOTION_PHOTO_BUDGET_BYTES) {
-                // The encoder floor was reached and the device still
-                // overshot: say so in the log rather than pretending
-                // the budget held, and hand over the leanest attempt.
                 recordPosterExportError(
                     "motion photo $actualBytes bytes over the " +
                         "$MOTION_PHOTO_BUDGET_BYTES budget after retry",
@@ -1113,9 +1031,7 @@ internal suspend fun exportPosterMotionPhoto(
     }
 }
 
-/** [jpeg] and the MP4 in [mp4File] written to [out] as one motion photo: the XMP APP1 segment after
- * the start-of-image marker, the still whole, then the MP4 streamed directly behind its end
- * marker. The declared video length is the file's exact length. */
+/** [jpeg] and the MP4 in [mp4File] written to [out] as one motion photo. */
 internal fun writeMotionPhoto(
     out: OutputStream,
     jpeg: ByteArray,
@@ -1165,8 +1081,7 @@ internal fun motionPhotoHeader(
     return out.toByteArray()
 }
 
-/** The Motion Photo XMP packet for a video of [videoLength] bytes whose still matches the frame at
- * [presentationTimestampUs]. */
+/** The Motion Photo XMP packet for a video of [videoLength] bytes whose still matches the. */
 internal fun motionPhotoXmp(videoLength: Long, presentationTimestampUs: Long): String =
     """<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="LilyBloom Music">
@@ -1193,9 +1108,7 @@ internal fun motionPhotoXmp(videoLength: Long, presentationTimestampUs: Long): S
 </x:xmpmeta>
 <?xpacket end="w"?>"""
 
-/** [jpeg] and [mp4] as one motion photo file: the XMP packet inserted as an APP1 segment
- * immediately after the JPEG start-of-image marker, then the MP4 appended directly behind the JPEG
- * end-of-image marker with nothing between them. */
+/** [jpeg] and [mp4] as one motion photo file. */
 internal fun wrapMotionPhoto(
     jpeg: ByteArray,
     mp4: ByteArray,
@@ -1239,8 +1152,7 @@ private object PosterSongAudio
 
 internal class PosterAudio(val factory: DataSource.Factory?, val uri: Uri)
 
-/** Where the first song's audio is read from: a device file directly, a YouTube track through the
- * same Opus share source the lyrics video cuts from. */
+/** Where the first song's audio is read from: a device file directly. */
 internal fun posterAudioFor(song: Song): PosterAudio? {
     song.localUri?.let { return PosterAudio(null, Uri.parse(it)) }
     val id = song.videoId
@@ -1365,12 +1277,7 @@ private suspend fun transformPoster(
             )
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(context)
-                    // Encoder fallback on, so a refused format steps to
-                    // one the device accepts instead of failing whole.
                     .setEnableFallback(true)
-                    // The bitrate [posterVideoBitrate] chose for this frame, rate and duration;
-                    // the encoder still has the last word. The audio rate is named too, so a
-                    // motion photo's song cannot quietly take a camera sized share of a budgeted
                     .setRequestedVideoEncoderSettings(
                         VideoEncoderSettings.Builder()
                             .setBitrate(videoBitrate.coerceAtLeast(200_000))
@@ -1413,10 +1320,6 @@ private suspend fun transformPoster(
                 ) {
                     handler.removeCallbacks(progressRunnable)
                     if (continuation.isActive) {
-                        // The error code and cause are the difference
-                        // between an encoder refusal a lower rate can
-                        // fix and a source failure it cannot; both are
-                        // kept instead of discarded into a bare false.
                         val detail = buildString {
                             append("code ")
                             append(exportException.errorCode)
@@ -1447,8 +1350,6 @@ private suspend fun transformPoster(
     }
 }
 
-// ---- Handing the file out ---------------------------------------------------
-
 /** Copies an exported poster into Pictures or Movies, where galleries look. */
 internal suspend fun savePosterToGallery(
     context: Context,
@@ -1463,8 +1364,6 @@ internal suspend fun savePosterToGallery(
             "image/jpeg" -> "jpg"
             else -> "png"
         }
-        // A motion photo keeps the MP filename pattern the format specification asks writers for;
-        // readers may ignore the appended video when the name does not carry it.
         val cleanLabel = label.lowercase(Locale.ROOT)
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
@@ -1511,8 +1410,6 @@ internal suspend fun savePosterToGallery(
                     uri,
                     ContentValues().apply {
                         put(MediaStore.Images.Media.IS_PENDING, 0)
-                        // Restated at publish: the copy above can
-                        // restamp the row from the file it read.
                         put(MediaStore.Images.Media.DATE_TAKEN, stamp)
                         put(MediaStore.Images.Media.DATE_ADDED, stamp / 1000)
                         put(MediaStore.Images.Media.DATE_MODIFIED, stamp / 1000)
@@ -1551,10 +1448,7 @@ internal fun sharePoster(context: Context, result: PosterExportResult, chooserTi
     }.getOrDefault(false)
 }
 
-/**
- * Straight into Instagram's story composer when Instagram is installed;
- * the plain share sheet when it is not, so the button never dead-ends.
- */
+/** Straight into Instagram's story composer when Instagram is installed. */
 internal fun sharePosterToInstagramStory(
     context: Context,
     result: PosterExportResult,
@@ -1575,11 +1469,7 @@ internal fun sharePosterToInstagramStory(
     }.getOrDefault(false) || sharePoster(context, result, chooserTitle)
 }
 
-// ---- Animated GIF -----------------------------------------------------------
-
-/** A small GIF89a writer around one global colour table: the palette is cut once from sample frames
- * across the whole stretch and every frame shares it, with the slot after the palette reserved for
- * transparency. */
+/** A small GIF89a writer around one global colour table. */
 internal class GifWriter(
     private val out: OutputStream,
     private val width: Int,
@@ -1611,19 +1501,15 @@ internal class GifWriter(
         writeBytes("GIF89a".toByteArray(Charsets.US_ASCII))
         writeShort(width)
         writeShort(height)
-        // Global colour table present, eight-bit colour resolution,
-        // table size in the low bits. No local tables follow: every
-        // frame draws from this one palette.
         writeByte(0xF0 or (minCodeSize - 1))
-        writeByte(0) // background colour index
-        writeByte(0) // pixel aspect ratio
+        writeByte(0)
+        writeByte(0)
         for (i in 0 until tableSize) {
             val colour = if (i < palette.size) palette[i] else 0
             writeByte((colour shr 16) and 0xFF)
             writeByte((colour shr 8) and 0xFF)
             writeByte(colour and 0xFF)
         }
-        // NETSCAPE2.0 loop extension, forever.
         writeByte(0x21)
         writeByte(0xFF)
         writeByte(11)
@@ -1641,8 +1527,7 @@ internal class GifWriter(
         writeSubBlocks(frame.encoded)
     }
 
-    /** Holds the displayed frame for [delayCentiseconds] with a single transparent pixel, split
-     * into chunks no decoder has to guess at. */
+    /** Holds the displayed frame for [delayCentiseconds] with a single transparent pixel. */
     fun writeHeld(delayCentiseconds: Long) {
         var remaining = delayCentiseconds
         while (remaining > 0L) {
@@ -1663,10 +1548,6 @@ internal class GifWriter(
         writeByte(0x21)
         writeByte(0xF9)
         writeByte(4)
-        // Disposal one, leave the frame in place, with transparency:
-        // the next diff paints over what this one left, and the
-        // transparent pixels inside a diff rectangle let the held
-        // background show through untouched.
         writeByte(0x05)
         writeShort(delayCentiseconds)
         writeByte(transparentIndex)
@@ -1679,7 +1560,7 @@ internal class GifWriter(
         writeShort(top)
         writeShort(width)
         writeShort(height)
-        writeByte(0) // no local colour table, not interlaced
+        writeByte(0)
         writeByte(minCodeSize)
     }
 
@@ -1720,9 +1601,7 @@ internal class GifDiffFrame(
     val changedCount: Int,
 )
 
-/** Encodes [current] as a diff against the [displayed] indices: a pixel is repainted only when its
- * new index differs from the shown one and the shown colour is farther than [tolerance] from the
- * source pixel. */
+/** Encodes [current] as a diff against the [displayed] indices. */
 internal fun gifEncodeDiffFrame(
     current: ByteArray,
     displayed: ByteArray,
@@ -1798,8 +1677,7 @@ internal fun gifApplyDiffFrame(
     }
 }
 
-/** The global palette and the ordered dithering for one GIF frame width, with every buffer held
- * across frames. */
+/** The global palette and the ordered dithering for one GIF frame width. */
 internal class GifQuantizer(private val width: Int) {
     private val counts = IntArray(1 shl 15)
     private val sums = IntArray((1 shl 15) * 3)
@@ -1837,14 +1715,11 @@ internal class GifQuantizer(private val width: Int) {
             get() = population.toLong() * widestRange
     }
 
-    /** The adaptive palette for [pixels] as packed RGB ints, at most [maxColors] entries. A frame
-     * with fewer distinct colours than that keeps every one of them exactly. */
+    /** The adaptive palette for [pixels] as packed RGB ints, at most [maxColors] entries. */
     fun palette(pixels: IntArray, maxColors: Int = 256): IntArray =
         palette(listOf(pixels), maxColors, stride = 1)
 
-    /** The adaptive palette cut from every sample in [samples] together, taking every [stride]th
-     * pixel of each: the global palette for a whole stretch, spent where the stretch's colours are
-     * rather than where its first frame's were. */
+    /** The adaptive palette cut from every sample in [samples] together. */
     fun palette(samples: List<IntArray>, maxColors: Int, stride: Int): IntArray {
         val distinct = IntArray(1 shl 15)
         var distinctCount = 0
@@ -1901,8 +1776,6 @@ internal class GifQuantizer(private val width: Int) {
             palette[i] = (((r / count).toInt()) shl 16) or
                 (((g / count).toInt()) shl 8) or (b / count).toInt()
         }
-        // The histogram is scratch for the next palette: only the
-        // bins these samples touched need clearing.
         for (bin in bins) {
             counts[bin] = 0
             val base = bin * 3
@@ -1920,8 +1793,6 @@ internal class GifQuantizer(private val width: Int) {
             box.gMax - box.gMin -> 5
             else -> 0
         }
-        // Counting sort by the channel's 5-bit value: linear in the
-        // box, no comparator, no boxing, however many bins it holds.
         val buckets = IntArray(32)
         for (bin in box.bins) buckets[(bin shr channel) and 31]++
         var offset = 0
@@ -1949,8 +1820,7 @@ internal class GifQuantizer(private val width: Int) {
             Box(secondBins, secondBins.sumOf { counts[it] })
     }
 
-    /** [pixels] of [height] rows mapped onto [palette] into [indices] with ordered Bayer dithering
-     * of the given peak-to-peak [amplitude]. */
+    /** [pixels] of [height] rows mapped onto [palette] into [indices] with ordered Bayer. */
     fun quantizeOrdered(
         pixels: IntArray,
         height: Int,
@@ -2036,7 +1906,7 @@ internal class GifQuantizer(private val width: Int) {
 internal fun gifAdaptivePalette(pixels: IntArray, maxColors: Int = 256): IntArray =
     GifQuantizer(1).palette(pixels, maxColors)
 
-/** [pixels] mapped onto [palette] with ordered dithering; see [GifQuantizer.quantizeOrdered]. */
+/** [pixels] mapped onto [palette] with ordered dithering. */
 internal fun gifDitherFrame(
     pixels: IntArray,
     width: Int,
@@ -2049,9 +1919,7 @@ internal fun gifDitherFrame(
     return indices
 }
 
-/** GIF LZW over palette indices. The dictionary is a flat array indexed by (prefix, next) with a
- * generation stamp per entry, so clearing it between frames is one increment instead of a hash map
- * rebuilt from empty. */
+/** GIF LZW over palette indices. */
 internal class GifLzw {
     private val table = IntArray(4096 * 256)
     private val stamps = IntArray(4096 * 256)

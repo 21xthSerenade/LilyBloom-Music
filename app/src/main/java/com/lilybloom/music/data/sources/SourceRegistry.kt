@@ -30,50 +30,38 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import java.util.UUID
 
-/** One configured source: which protocol, which index. Stored in encrypted prefs — [baseUrl] is a
- * module index the user called "for my private use", not something to leave sitting in plain-text
- * SharedPreferences on a device someone else might get into. */
+/** One configured source: which protocol, which index. */
 @Serializable
 data class SourceConfig(
     val id: String = UUID.randomUUID().toString(),
     val kind: SourceKind,
-    /** What the user called it. Blank falls back to the server's host, or the kind's own label. */
+    /** What the user called it. */
     val label: String = "",
     val baseUrl: String = "",
-    /** This source's own proxy decision. INHERIT follows the app-wide setting, DIRECT is an
-     * explicit bypass, and CUSTOM names an endpoint. Stored in this encrypted file, so a custom
-     * proxy's credentials are encrypted with the rest of the source configuration. */
+    /** This source's own proxy decision. */
     val proxy: SourceProxy = SourceProxy(),
     /** JioSaavn is opt-in because catalogue matches can select the wrong recording. */
     val enabled: Boolean = kind != SourceKind.JIOSAAVN,
-    /** The addon's `allowDownloads`, as its manifest last said. Stored rather than asked each time
-     * so the answer is there without a request — see [checkValidLossless] for why that matters. */
+    /** The addon's `allowDownloads`, as its manifest last said. */
     val allowDownloads: Boolean = true,
-    /** The addon's `checkValidLossless`, as its manifest last said. Has to be stored: the promise
-     * is that a gated addon is not contacted at all while no lossless output is connected, and
-     * asking it for its manifest would already break that. */
+    /** The addon's `checkValidLossless`, as its manifest last said. */
     val checkValidLossless: Boolean = false,
-    /** The addon's `quality` choices, as its manifest last said. Stored for the same reason as
-     * [checkValidLossless]: the editor has to be able to list them for a gated addon without
-     * contacting it. */
+    /** The addon's `quality` choices, as its manifest last said. */
     val qualityOptions: List<AddonQualityOption> = emptyList(),
     /** Which of [qualityOptions] the user chose, or null for the first one listed. */
     val pickedQuality: String? = null,
-    /** Whether the addon's manifest declares `lilybloomAuth`, as it last said; null until it has
-     * been read. Addons that don't are out of date. */
+    /** Whether the addon's manifest declares `lilybloomAuth`, as it last said. */
     val lilybloomAuth: Boolean? = null,
 ) {
-    /** The entry of [qualityOptions] in force: the pick while the addon still lists it, else its first. */
+    /** The entry of [qualityOptions] in force: the pick while the addon still lists it. */
     val activeQuality: AddonQualityOption?
         get() = qualityOptions.firstOrNull { it.value == pickedQuality } ?: qualityOptions.firstOrNull()
 
-    /** Whether this source is shut out right now because it needs an output that isn't connected. */
+    /** Whether this source is shut out right now because it needs an output that isn't. */
     val awaitsLosslessOutput: Boolean
         get() = checkValidLossless && !LosslessOutput.capable
 
-    /** Whether this is an addon known to be out of date: its manifest doesn't declare
-     * `lilybloomAuth`, or it has no manifest at all. Not yet knowing (null) doesn't count. Only
-     * flagged, never gated on: see [lilybloomAuth]. */
+    /** Whether this is an addon known to be out of date. */
     val needsAddonUpdate: Boolean
         get() = kind == SourceKind.ADDON && lilybloomAuth == false
 
@@ -86,7 +74,7 @@ data class SourceConfig(
             lilybloomAuth = other.lilybloomAuth,
         )
 
-    /** What the sources screen and the player show. Never blank. */
+    /** What the sources screen and the player show. */
     val displayName: String
         get() = label.ifBlank {
             baseUrl.takeIf { it.isNotBlank() }
@@ -99,8 +87,7 @@ data class SourceConfig(
         get() = !kind.needsServer || baseUrl.isNotBlank()
 }
 
-/** The user's sources, always tried in the fixed order [SourceKind] declares: their own addons
- * first, then JioSaavn, then YouTube Music. */
+/** The user's sources, always tried in the fixed order [SourceKind] declares. */
 object SourceRegistry {
 
     private const val TAG = "LilyBloom Music"
@@ -116,17 +103,12 @@ object SourceRegistry {
     private var instances: Map<String, MusicSource> = emptyMap()
 
     fun init(context: Context) {
-        // Same repair and degradation as AuthStore; see EncryptedPrefs.
         prefs = EncryptedPrefs.open(context, "lilybloom_sources", "lilybloom_sources_plain")
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
         val jioOptInMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_OPT_IN_V1, false)
         val after = sourcesForInit(stored, forceJioSaavnOff = !jioOptInMigrationDone)
 
-        // Publish state and the migration marker in one preferences edit. If a
-        // process dies after recording the marker but before recording the
-        // disabled source, the next launch would otherwise believe the forced
-        // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
         if (after != stored || !jioOptInMigrationDone) {
             prefs.edit()
@@ -136,22 +118,15 @@ object SourceRegistry {
         }
     }
 
-    /** Built-in seeding and one-time source migrations, kept pure for tests. [forceJioSaavnOff] is
-     * true exactly once for every install that first runs this version, including upgrades whose
-     * stored config currently says on. */
+    /** Built-in seeding and one-time source migrations, kept pure for tests. */
     internal fun sourcesForInit(
         stored: List<SourceConfig>,
         forceJioSaavnOff: Boolean,
     ): List<SourceConfig> {
-        // Seeded rather than persisted-on-first-write, so a build adding a new
-        // built-in kind picks it up for existing installs too. SourceConfig's
-        // default is the policy: JioSaavn off, YouTube on.
         val seeded = stored + BUILT_IN_KINDS
             .filter { kind -> stored.none { it.kind == kind } }
             .map { SourceConfig(kind = it) }
 
-        // The retired built-in module is removed, while a custom module entered
-        // by the user is preserved.
         return seeded
             .filterNot { it.kind == SourceKind.MODULE }
             .map { config ->
@@ -163,9 +138,7 @@ object SourceRegistry {
             }
     }
 
-    /** Decodes a stored source list one entry at a time rather than as a single list, so one entry
-     * naming a kind this build no longer has — left over from before a kind was retired — doesn't
-     * take every other entry down with it. */
+    /** Decodes a stored source list one entry at a time rather than as a single list. */
     private fun decodeStored(raw: String): List<SourceConfig> {
         val elements = runCatching { json.parseToJsonElement(raw).jsonArray }
             .getOrElse { return emptyList() }
@@ -176,32 +149,21 @@ object SourceRegistry {
         }
     }
 
-    /** The enabled sources, module first and YouTube last, however they're stored. The user's
-     * standing choice and nothing else. Both playback and downloads start here, so disabling
-     * JioSaavn or an addon excludes it from both. */
+    /** The enabled sources, module first and YouTube last, however they're stored. */
     fun active(): List<MusicSource> {
         val unverified = AddonAuth.standingRefusal() != null
         return enabledConfigs(configs.value)
-            // Not in the walk at all while it would be refused anyway: an addon
-            // that asked for a lossless output costs nothing — not even a timed
-            // out search — while there isn't one. See [SourceConfig.checkValidLossless].
             .filterNot { it.awaitsLosslessOutput }
-            // Nor, for an addon that asks for auth, while this device was just
-            // refused verification: back in the walk once the backoff lapses,
-            // when the next resolve asks the auth service again.
             .filterNot { unverified && it.kind == SourceKind.ADDON && it.lilybloomAuth == true }
             .sortedBy { it.kind.rank }
             .mapNotNull { instances[it.id] }
     }
 
-    /**
-     * [active], minus the addons whose manifest said `allowDownloads: 0`. A
-     * download walks this instead, so the next source in line serves it.
-     */
+    /** [active], minus the addons whose manifest said `allowDownloads: 0`. */
     fun activeForDownload(): List<MusicSource> =
         active().filter { config(it.configId)?.allowDownloads != false }
 
-    /** Why an enabled addon has no part in downloads right now — see [addonsLeftOutOfDownloads]. */
+    /** Why an enabled addon has no part in downloads right now. */
     enum class DownloadExclusion {
         /** Its manifest says `allowDownloads: 0`. */
         DOWNLOADS_NOT_ALLOWED,
@@ -210,9 +172,7 @@ object SourceRegistry {
         NEEDS_LOSSLESS_OUTPUT,
     }
 
-    /** The enabled addons [activeForDownload] leaves out, and why. Both are the addon's own rules,
-     * and both used to be applied in silence: a listener with an addon connected watched downloads
-     * arrive from JioSaavn or YouTube with nothing to say the addon had. */
+    /** The enabled addons [activeForDownload] leaves out, and why. */
     fun addonsLeftOutOfDownloads(): List<Pair<SourceConfig, DownloadExclusion>> =
         enabledConfigs(configs.value)
             .filter { it.kind == SourceKind.ADDON }
@@ -224,8 +184,7 @@ object SourceRegistry {
                 }
             }
 
-    /** Records what an addon's manifest said about downloads, lossless output and its quality
-     * choices, if it changed. */
+    /** Records what an addon's manifest said about downloads. */
     fun updatePolicy(
         configId: String,
         allowDownloads: Boolean,
@@ -263,9 +222,7 @@ object SourceRegistry {
         )
     }
 
-    /** Records that an addon is out of date because it has no usable manifest, and so cannot
-     * declare `lilybloomAuth`. The other stored policy is left as it was: there is nothing new to
-     * replace it with. */
+    /** Records that an addon is out of date because it has no usable manifest. */
     fun markAddonOutdated(configId: String) {
         val current = config(configId) ?: return
         if (current.lilybloomAuth == false) return
@@ -277,16 +234,13 @@ object SourceRegistry {
     internal fun enabledConfigs(configs: List<SourceConfig>): List<SourceConfig> =
         configs.filter { it.enabled && it.isComplete }
 
-    /** [active], minus the sources the ceiling on the connection in hand does not pay for — see
-     * [AudioQuality.permits]. */
+    /** [active], minus the sources the ceiling on the connection in hand does not pay for. */
     fun activeForPlayback(): List<MusicSource> {
         val ceiling = AppSettings.effectiveAudioQuality
         return active().filter { ceiling.permits(it.kind) }
     }
 
-    /** Whether a stream [configId] served may still be played under the ceiling in force — the same
-     * test as [activeForPlayback], asked of a stream that was found earlier, under whatever
-     * ceiling applied then. */
+    /** Whether a stream [configId] served may still be played under the ceiling in force. */
     fun permitsForPlayback(
         configId: String?,
         ceiling: AudioQuality = AppSettings.effectiveAudioQuality,
@@ -299,16 +253,12 @@ object SourceRegistry {
 
     fun config(configId: String): SourceConfig? = configs.value.firstOrNull { it.id == configId }
 
-    /** Drops completed addon track answers for an explicit quality retry. Empty responses are
-     * normally legitimate and cached, but an addon whose upstream was temporarily down can express
-     * that outage as HTTP 200 with no rows. */
+    /** Drops completed addon track answers for an explicit quality retry. */
     fun clearCompletedAddonTrackCalls() {
         instances.values
             .filterIsInstance<AddonSource>()
             .forEach(AddonSource::clearCompletedTrackCalls)
     }
-
-    // ── Editing ─────────────────────────────────────────────────────────
 
     fun add(config: SourceConfig) = publish(configs.value + config.tidied())
 
@@ -334,8 +284,7 @@ object SourceRegistry {
         publish(configs.value.filterNot { it.id == configId })
     }
 
-    /** Turns one source on or off. YouTube is not switchable and silently ignores a request to
-     * disable it. */
+    /** Turns one source on or off. */
     fun setEnabled(configId: String, enabled: Boolean) {
         if (!enabled && config(configId)?.kind == SourceKind.YOUTUBE) return
         publish(configs.value.map { if (it.id == configId) it.copy(enabled = enabled) else it })
@@ -368,17 +317,11 @@ object SourceRegistry {
                 }
             }
         if (ProxyRouter.setSourceRoutes(proxyRoutes)) Http.evictConnections()
-        // Rebuilt against the previous map so that an untouched source keeps
-        // the instance it already had, rather than being replaced by an
-        // identical-but-cold one every time an unrelated row is toggled.
         val previous = instances
         instances = next.associate { config ->
             val existing = previous[config.id]?.takeIf { it.configuredBy(config) }
             config.id to (existing ?: build(config))
         }
-        // Whatever the rebuild above left behind, told so. An addon that was edited or removed is
-        // holding a manifest, a set of search answers and a handful of stream URLs that all
-        // describe the server it used to point at.
         previous.values.filterNot { it in instances.values }
             .filterIsInstance<AddonSource>()
             .forEach { it.release() }
@@ -389,8 +332,7 @@ object SourceRegistry {
         }
     }
 
-    /** Works out what is at [url] and returns a config that speaks to it, or a refusal saying what
-     * was found instead. */
+    /** Works out what is at [url] and returns a config that speaks to it. */
     suspend fun identify(url: String, existing: SourceConfig? = null): Result<SourceConfig> {
         val detected = SourceFormats.identify(url).getOrElse { return Result.failure(it) }
         return when (detected) {
@@ -403,8 +345,6 @@ object SourceRegistry {
                     checkValidLossless = detected.manifest.requiresLosslessOutput,
                     qualityOptions = detected.manifest.qualityOptions,
                     lilybloomAuth = detected.manifest.requiresLilyBloomAuth,
-                    // The address may now name a different addon, whose list
-                    // this pick was never on.
                     pickedQuality = existing?.pickedQuality?.takeIf { picked ->
                         detected.manifest.qualityOptions.any { it.value == picked }
                     },
@@ -413,8 +353,6 @@ object SourceRegistry {
             is DetectedFormat.ModuleIndex -> Result.success(
                 (existing ?: SourceConfig(kind = SourceKind.CUSTOM_MODULE)).copy(
                     kind = SourceKind.CUSTOM_MODULE,
-                    // The index URL itself, not a base: a module index is the
-                    // document, where an addon's manifest only points at one.
                     baseUrl = detected.url,
                     label = existing?.label.orEmpty(),
                     qualityOptions = emptyList(),
@@ -448,29 +386,25 @@ object SourceRegistry {
 
     private fun build(config: SourceConfig): MusicSource = when (config.kind) {
         SourceKind.ADDON -> AddonSource(config)
-        // Same protocol, same implementation — the kinds differ only in rank.
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MODULE -> ModuleSource(config)
         SourceKind.JIOSAAVN -> JioSaavnSource(config)
         SourceKind.YOUTUBE -> YouTubeSource(config)
     }
 
-    /** Whether an already-built instance still matches its stored config — false after an edit that
-     * changes where it points, which is exactly when the warm instance must be thrown away. */
+    /** Whether an already-built instance still matches its stored config. */
     private fun MusicSource.configuredBy(config: SourceConfig): Boolean =
         this is ConfigBacked && this.config.withPolicyOf(config) == config
 
-    /** Implemented by sources that carry their [SourceConfig], so [publish] can tell a real edit from a no-op. */
+    /** Implemented by sources that carry their [SourceConfig]. */
     internal interface ConfigBacked {
         val config: SourceConfig
     }
 
-    // ── Track identity ──────────────────────────────────────────────────
-
     /** A source-backed track's id, as it travels through the queue. */
     fun trackKey(configId: String, trackId: String) = "$PREFIX$configId$SEPARATOR$trackId"
 
-    /** The `(configId, trackId)` inside a [trackKey], or null if this is an ordinary YouTube id. */
+    /** The `(configId, trackId)` inside a [trackKey]. */
     fun parseTrackKey(key: String): Pair<String, String>? = SourceTrackKeys.parse(key)
 
     /** The playback URI for a source-backed track; [PlaybackService] resolves it at open time. */

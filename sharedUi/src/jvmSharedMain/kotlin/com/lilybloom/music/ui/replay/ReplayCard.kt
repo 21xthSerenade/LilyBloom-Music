@@ -42,14 +42,14 @@ import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import java.util.Locale
 
-/** One headline number, as a card you could keep in a wallet. Why a card */
+/** One headline number, as a card you could keep in a wallet. */
 @Composable
 fun ReplayCreditCard(
     label: String,
     value: String,
     detail: String?,
     artworkUrl: String?,
-    /** Whose card it is. Empty falls back to the localized listener label. */
+    /** Whose card it is. */
     holder: String,
     /** `MM/YY`, or null when there is nothing to date it from. */
     memberSince: String?,
@@ -70,9 +70,6 @@ fun ReplayCreditCard(
             blurRadius = 34.dp,
             animated = false,
         )
-        // Deepened towards the foot, where the embossed lines are: the mesh is
-        // built to be bright and those lines are pale, and without this the
-        // cardholder name lands on whichever blob happened to drift under it.
         Box(
             Modifier
                 .fillMaxSize()
@@ -86,8 +83,6 @@ fun ReplayCreditCard(
         )
 
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            // The two things a card says about itself, at the two corners a card says them from:
-            // what it is on the left, whose it is on the right.
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     text = stringResource(Res.string.your_listening_experience).uppercase(Locale.getDefault()),
@@ -129,9 +124,6 @@ fun ReplayCreditCard(
                 color = Color.White.copy(alpha = 0.65f),
             )
 
-            // Weighted either side rather than pinned to the foot, so the figure
-            // sits where a card's number sits — across the middle — instead of
-            // leaving the whole upper half of a full-width card empty.
             Spacer(Modifier.weight(0.85f))
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
@@ -160,9 +152,6 @@ fun ReplayCreditCard(
                             lineHeight = 8.sp,
                             letterSpacing = 0.8.sp,
                             color = Color.White.copy(alpha = 0.55f),
-                            // Both lines to the right edge, not just the block. Column alignment
-                            // places the text *box*; inside it the two lines still set from the
-                            // left, which left "MEMBER / SINCE" hanging a few pixels off the date
                             textAlign = TextAlign.End,
                         )
                         Embossed(text = memberSince, size = 12.sp)
@@ -173,9 +162,7 @@ fun ReplayCreditCard(
     }
 }
 
-/** A line pressed into the card rather than printed on it. Monospaced and widely tracked because
- * that is what a card embosser produces — fixed-pitch dies on a fixed-pitch wheel — and it is more
- * of the recognition than the shadow is. */
+/** A line pressed into the card rather than printed on it. */
 @Composable
 private fun Embossed(text: String, size: TextUnit) {
     Text(
@@ -193,10 +180,7 @@ private fun Embossed(text: String, size: TextUnit) {
     )
 }
 
-/**
- * A rank badge. Number one is the accent; the rest are quiet, because a chart
- * where every position shouts has no first place.
- */
+/** A rank badge. */
 @Composable
 fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
     Text(
@@ -212,9 +196,7 @@ fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
     )
 }
 
-/** A stand-in cover for a row that has no artwork — a genre, which is a word rather than a release.
- * Its initial on a colour derived from the word itself, so the same genre is the same colour every
- * time the page is opened. */
+/** A stand-in cover for a row that has no artwork. */
 @Composable
 fun InitialTile(text: String, size: Dp, shape: Shape) {
     val hue = (text.hashCode().toFloat() % 360f + 360f) % 360f

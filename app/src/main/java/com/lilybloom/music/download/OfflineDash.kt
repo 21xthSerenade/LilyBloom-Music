@@ -13,11 +13,10 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 
-/** An offline copy of an MPEG-DASH audio manifest, saved as an HLS package. Why DASH exists here at
- * all */
+/** An offline copy of an MPEG-DASH audio manifest, saved as an HLS package. */
 internal object OfflineDash {
 
-    /** Whether [url] is a manifest this can save, judged the way the app judges every other one — on the extension. */
+    /** Whether [url] is a manifest this can save. */
     fun handles(url: String): Boolean =
         url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
 
@@ -30,10 +29,6 @@ internal object OfflineDash {
         lyrics: LyricsTag.Embeddable?,
         artwork: MediaTagger.Artwork?,
     ): Uri = withContext(Dispatchers.IO) {
-        // The same directory the HLS packages live in, and the same layout, so
-        // that everything which reads one reads both. The name is historical
-        // and is left alone on purpose: it is a path already stored in the
-        // download records of every device that has one.
         val root = File(File(context.filesDir, "offline-hls"), offlinePackageDirName(id))
         root.deleteRecursively()
         if (!root.mkdirs()) error("Could not create offline package")
@@ -48,9 +43,6 @@ internal object OfflineDash {
             val plan = parse(manifest)
             val base = url.toHttpUrlOrNull() ?: error("Invalid DASH URL")
 
-            // The initialisation segment is segment-00000 so the numbering
-            // matches what OfflineHls produces for the same stream — the
-            // `#EXT-X-MAP` fragment is index 0 there too.
             val remotes = listOf(plan.initialization) + plan.media
             remotes.forEachIndexed { index, remote ->
                 coroutineContext.ensureActive()
@@ -83,8 +75,7 @@ internal object OfflineDash {
         val seconds: List<Double>,
     )
 
-    /** The segment list a manifest describes. Read with regexes rather than an XML parser, and
-     * narrowly: this is not a general DASH implementation and should not read like one. */
+    /** The segment list a manifest describes. */
     internal fun parse(manifest: String): Plan {
         if (Regex("<ContentProtection", RegexOption.IGNORE_CASE).containsMatchIn(manifest)) {
             error("Encrypted DASH cannot be saved")
@@ -92,10 +83,6 @@ internal object OfflineDash {
         if (Regex("<Period[\\s>]").findAll(manifest).count() > 1) {
             error("Multi-period DASH cannot be saved")
         }
-        // Tidal lists every rendition of the track in one manifest — HE-AAC,
-        // then AAC-LC, then FLAC — and reading the first SegmentTemplate in the
-        // file took HE-AAC every time: 97kbps saved under a FLAC badge. The
-        // player never showed it because Media3 picks the best one itself.
         val rendition = best(manifest)
         val scope = rendition?.body?.takeIf { Regex("<SegmentTemplate", RegexOption.IGNORE_CASE).containsMatchIn(it) }
             ?: manifest

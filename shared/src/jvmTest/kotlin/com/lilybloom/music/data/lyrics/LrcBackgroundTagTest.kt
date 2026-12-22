@@ -22,7 +22,6 @@ class LrcBackgroundTagTest {
         assertEquals(listOf("Lead words here", "Next lead"), lines.map { it.text })
         val answering = lines[0].background!!
         assertEquals("echoed words", answering.text)
-        // Its own stamp, so it opens on its own clock under the lead.
         assertEquals(11_500L, answering.timeMs)
         assertNull(lines[1].background)
     }

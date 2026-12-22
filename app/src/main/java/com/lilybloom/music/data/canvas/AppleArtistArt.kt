@@ -17,9 +17,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
 
-/** What Apple Music's artist page shows at the top: a hero photograph, usually the artist's title
- * logo drawn over it as a separate image, and for some artists a looping video that stands in for
- * the photograph. */
+/** What Apple Music's artist page shows at the top: a hero photograph. */
 data class AppleArtistArt(
     val heroUrl: String,
     val logoUrl: String?,
@@ -35,8 +33,7 @@ data class AppleArtistArt(
 /** Apple's colours for this artist, in the form the palette takes. */
 fun AppleArtistArt.keyColors() = ArtworkKeyColors(Color(background), Color(accent))
 
-/** Finds [AppleArtistArt] from nothing but an artist's name. Two public, unauthenticated requests:
- * the iTunes search API turns the name into an Apple Music artist id. */
+/** Finds [AppleArtistArt] from nothing but an artist's name. */
 object AppleArtistArtRepository {
 
     private const val TAG = "AppleArtistArt"
@@ -56,19 +53,14 @@ object AppleArtistArtRepository {
 
     private val _updates = MutableStateFlow(0)
 
-    /** Ticks whenever a lookup settles. The page that asked for the art is not the only thing
-     * coloured by it — the bars above and below the page are drawn from outside it — so anything
-     * that reads [cached] re-reads on this. */
+    /** Ticks whenever a lookup settles. */
     val updates: StateFlow<Int> = _updates
 
-    /** What is already known for the YouTube artist [browseId], without a request — null for a page
-     * never looked up *and* for one known to have nothing, which is the same thing to a caller
-     * that is only deciding what to draw first. */
+    /** What is already known for the YouTube artist [browseId], without a request. */
     fun cached(browseId: String): AppleArtistArt? =
         synchronized(cache) { cache[browseId] }?.art
 
-    /** The header art for the YouTube artist [browseId], billed as [artistName], or null when Apple
-     * has none — or none that provably is this artist. */
+    /** The header art for the YouTube artist [browseId], billed as [artistName]. */
     suspend fun artFor(
         browseId: String,
         artistName: String,
@@ -80,8 +72,6 @@ object AppleArtistArtRepository {
         val titles = AppleCatalogue.keys(runCatching { catalogue() }.getOrDefault(emptyList()))
         if (titles.isEmpty()) return null
 
-        // Null here is a network hiccup, not an answer — only a settled result
-        // (including a genuine "no logo") is worth remembering.
         val entry = withContext(Dispatchers.IO) {
             runCatching { lookup(artistName, key, titles) }
                 .onFailure { Log.d(TAG, "lookup failed for $artistName: $it") }
@@ -103,14 +93,10 @@ object AppleArtistArtRepository {
             val r = results.getJSONObject(i)
             if (r.optString("artistName").normalized() != key) continue
             val id = r.optLong("artistId").takeIf { it > 0 } ?: continue
-            // Every same-named candidate is checked, not just the first: the one
-            // Apple ranks highest is often the wrong one of two.
             if (!AppleCatalogue.sharesTitles(id, titles)) {
                 Log.d(TAG, "$artistName: Apple ${r.optString("artistName")} ($id) shares no titles, skipped")
                 continue
             }
-            // The link carries the artist's slug; the bare id answers with
-            // a redirect to it, one more round trip for the same page.
             page = r.optString("artistLinkUrl").substringBefore('?').takeIf { it.isNotBlank() }
                 ?: "https://music.apple.com/us/artist/$id"
             break
@@ -130,7 +116,6 @@ object AppleArtistArtRepository {
         val header = findHeader(JSONObject(html.substring(start, end).let { "{\"d\":$it}" }).get("d"))
             ?: return null
 
-        // Absent for most artists: the key is there and null.
         val logo = header.optJSONObject("artistLogo")?.optJSONObject("dictionary")
         val hero = (header.optJSONObject("artwork") ?: header.optJSONObject("colorBackdropArtwork"))
             ?.optJSONObject("dictionary") ?: return null
@@ -151,8 +136,6 @@ object AppleArtistArtRepository {
         val clip = header.optJSONObject("videoArtwork")?.optJSONObject("dictionary")
             ?.optJSONObject("motionArtistSquare1x1")
         val video = clip?.optString("video")?.takeIf { it.startsWith("http") }
-        // The clip is a different picture from the still, with its own colours
-        // — the page has to match whichever one is on screen.
         val colours = clip?.optJSONObject("previewFrame")?.takeIf { video != null } ?: hero
         val background = colours.optString("bgColor").toArgb()
             ?: hero.optString("bgColor").toArgb() ?: return null
@@ -209,9 +192,6 @@ object AppleArtistArtRepository {
     private fun String.normalized(): String = AppleCatalogue.matchKey(this)
 }
 
-/**
- * The titles an artist page vouches for, as the evidence
- * [AppleArtistArtRepository.artFor] checks Apple's artist against.
- */
+/** The titles an artist page vouches for, as the evidence. */
 fun DetailPage.appleCatalogue(): List<String> =
     AppleCatalogue.titlesOf((songs as? UiState.Success)?.data.orEmpty(), sections)

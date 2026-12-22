@@ -22,15 +22,13 @@ import com.lilybloom.music.playback.audio.TransportType
 import com.lilybloom.music.playback.audio.bluetooth.BluetoothTelemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Live facts about the Android output route and negotiated audio pipeline, kept separate from
- * source-format statistics. */
+/** Live facts about the Android output route and negotiated audio pipeline. */
 object AudioOutputStatus {
     data class Snapshot(
         val sink: String = "AudioTrack",
         val requestedPcmMode: OutputPcmMode = OutputPcmMode.PCM_16,
         val deviceName: String = "System default",
-        /** The [AudioDeviceInfo.getId] of whatever [deviceName] names — the exact device the player
-         * resolved and is rendering to, not a second guess at it. */
+        /** The [AudioDeviceInfo.getId] of whatever [deviceName] names. */
         val activeDeviceId: Int? = null,
         val sampleRatesHz: IntArray = IntArray(0),
         val encodings: IntArray = IntArray(0),
@@ -48,9 +46,7 @@ object AudioOutputStatus {
         val bufferSize: Int? = null,
         val decoderOutputEncoding: String? = null,
         val dspFormat: String = "Float32",
-        /** Whether the DSP chain can run on the playing track at all. False only on the sink's
-         * legacy path, which a stream that was never decoded to linear PCM takes — a passthrough
-         * or offload bitstream. */
+        /** Whether the DSP chain can run on the playing track at all. */
         val dspAvailable: Boolean = true,
         val directSupport: DirectAudioProbe.DirectSupport? = null,
         val directPlaybackSupported: Boolean = false,
@@ -62,19 +58,13 @@ object AudioOutputStatus {
         val halFormat: String? = null,
         val usbEndpointFormat: String? = null,
         val bluetoothTelemetry: BluetoothTelemetry? = null,
-        /** The Bluetooth transport profile the active sink actually uses ("A2DP", "LE Audio"), or
-         * null when the route is not Bluetooth. */
+        /** The Bluetooth transport profile the active sink actually uses ("A2DP", "LE Audio"). */
         val bluetoothProfile: String? = null,
         val negotiationResult: OutputNegotiationResult? = null,
-        /** Whether the output encoding carries the decoder's samples intact. Only the encoding half
-         * of bit-exactness: it says the trip from `PcmBoundary` to AudioTrack loses nothing, not
-         * that the listener has every DSP stage switched off. */
+        /** Whether the output encoding carries the decoder's samples intact. */
         val outputExact: Boolean = false,
         val outputExactDetail: String? = null,
-        /**
-         * Gain loudness normalization is applying to the playing track, in dB,
-         * or null when it is off or YouTube offered no figure for this track.
-         */
+        /** Gain loudness normalization is applying to the playing track, in dB. */
         val loudnessGainDb: Float? = null,
         /** YouTube's own normalization figure for the playing track, in dB, when known. */
         val loudnessLufs: Float? = null,
@@ -252,8 +242,6 @@ object AudioOutputStatus {
             floatFallback = fallback,
             fallbackReason = reason,
             fallbackDetail = detail,
-            // Only a measured mixer rate is published. A 48 kHz guess here was
-            // indistinguishable from a real measurement in the UI.
             systemMixerRateHz = systemMixerRateHz,
             directSupport = directSupport,
             directPlaybackSupported = directSupport?.isDirectSupported == true,
@@ -291,17 +279,11 @@ object AudioOutputStatus {
             fallbackReason = result.output.fallbackReason,
             fallbackDetail = result.output.fallbackDetail,
             systemMixerRateHz = result.output.systemMixerRateHz,
-            // decoderOutputEncoding and dspFormat are deliberately not taken from the negotiation.
-            // The negotiator predicts a route; it never sees a decoder buffer, so both of those
-            // fields are constants there ("Float32").
         )
         current.value = evaluateActualPath(baseSnapshot)
     }
 
-    /**
-     * Resets track-specific statistics upon transition to a new track so the previous track's
-     * decoder name, encoding, loudness metrics, and exactness flags do not linger across track boundaries.
-     */
+    /** Resets track-specific statistics upon transition to a new track so the previous track's. */
     fun onTrackTransition() {
         current.value = current.value.copy(
             decoderName = null,
@@ -329,9 +311,7 @@ object AudioOutputStatus {
         )
     }
 
-    /** Whether the output encoding carries the decoder's samples intact, and why not when it
-     * doesn't. Written only by the sink the listener can hear — see
-     * `PrecisionAudioSink.isAudible`. */
+    /** Whether the output encoding carries the decoder's samples intact. */
     fun publishOutputExactness(exact: Boolean, detail: String?) {
         current.value = current.value.copy(
             outputExact = exact,
@@ -339,8 +319,7 @@ object AudioOutputStatus {
         )
     }
 
-    /** What loudness normalization is doing to the playing track. Nulls mean "nothing" — off, or
-     * YouTube offered no figure for this track — and are what the readout shows as inactive. */
+    /** What loudness normalization is doing to the playing track. */
     fun publishLoudness(gainDb: Float?, lufs: Float?) {
         val snapshot = current.value
         if (snapshot.loudnessGainDb == gainDb && snapshot.loudnessLufs == lufs) return
@@ -358,10 +337,7 @@ object AudioOutputStatus {
         current.value = evaluateActualPath(baseSnapshot)
     }
 
-    /**
-     * Authoritative runtime verification of whether the active AudioTrack path is genuinely direct
-     * and bypassing AudioFlinger mixer, versus being rejected by AudioPolicy and placed on a MixerThread.
-     */
+    /** Authoritative runtime verification of whether the active AudioTrack path is genuinely. */
     internal fun evaluateActualPath(snapshot: Snapshot): Snapshot {
         val directSupport = snapshot.directSupport
             ?: snapshot.negotiationResult?.route?.directSupport
@@ -397,9 +373,6 @@ object AudioOutputStatus {
             snapshot.negotiationResult?.route?.advertisedEncodings?.toIntArray() ?: intArrayOf()
         }
 
-        // An unresolved rate/encoding means "not measured yet", not "unsupported":
-        // vetoing direct playback here would flash a false rejection before the
-        // first AudioTrack publish lands.
         val rateMatchesDescriptors = sampleRates.isEmpty() ||
             sampleRate == null ||
             sampleRates.contains(sampleRate)
@@ -407,8 +380,6 @@ object AudioOutputStatus {
             encoding == null ||
             encodings.contains(encoding)
 
-        // Unknown telemetry stays unknown; the HAL format is not queryable
-        // through a public Android API, so it must never be asserted.
         val measuredMixerRate = snapshot.systemMixerRateHz
 
         return when (snapshot.routeKind) {
@@ -425,9 +396,6 @@ object AudioOutputStatus {
                 )
             }
             AudioRouting.Kind.USB -> {
-                // A runtime direct-support probe outranks the device's static USB
-                // descriptors: the descriptors cap what the device claims, the probe
-                // reports what AudioPolicy will actually accept.
                 val sampleRateSupported = rateMatchesDescriptors || directSupported
                 val encodingSupported = encodingMatchesDescriptors || directSupported
 
@@ -445,8 +413,6 @@ object AudioOutputStatus {
                     null
                 }
 
-                // Float32 is a direct encoding like any integer one; excluding
-                // it made a working direct-float DAC look rejected.
                 val isGenuineDirect = requestedDirect &&
                     directSupported &&
                     sampleRateSupported &&

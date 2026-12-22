@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 
 internal actual fun uptimeMillis(): Long = SystemClock.uptimeMillis()
 
-// RenderEffect, API 31+; `Modifier.blur` is a no-op below it.
 internal actual val renderEffectBlurSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -41,8 +40,7 @@ internal actual fun appLanguageTag(): String {
         ?: context.resources.configuration.locales.get(0).toLanguageTag()
 }
 
-/** Back goes to [onBack] while [enabled], ahead of the sheet the player is drawn in. The
- * BackHandler can't do that on its own. */
+/** Back goes to [onBack] while [enabled], ahead of the sheet the player is drawn in. */
 @Composable
 actual fun PlayerBackHandler(enabled: Boolean, onBack: () -> Unit) {
     BackHandler(enabled = enabled, onBack = onBack)
@@ -55,8 +53,7 @@ actual fun PlayerBackHandler(enabled: Boolean, onBack: () -> Unit) {
     }
 }
 
-/** A back callback that outranks whatever else the window has registered — here, the sheet the
- * player is drawn in. See the call site in [NowPlayingScreen] for why it takes that. */
+/** A back callback that outranks whatever else the window has registered. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private object OverlayBack {
     /** The registered callback, to hand back to [unregister]; null if it couldn't be. */
@@ -76,9 +73,7 @@ private object OverlayBack {
     }
 }
 
-/** A touch drag is the only thing that can move this platform's drawer, and a drag is also how the
- * list inside it scrolls — so a finger that runs out of list has to take the drawer with it. See
- * [PlayerDrawer]. */
+/** A touch drag is the only thing that can move this platform's drawer. */
 internal actual val drawerFollowsListScroll: Boolean get() = true
 
 internal actual fun DrawScope.clipShiftedDown(

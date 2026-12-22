@@ -4,21 +4,20 @@ import { getVideoElement, qualityLabel, setVideoQuality, useVideo, type VideoQua
 import { trackLog } from '../trackLog';
 import type { YouTubeEngine } from './engine';
 
-/** A music video's picture, as Apple Music plays one: a second Shaka player, video only and muted,
- * on the shared <video> element (state/video.ts), held to the audio element of the deck in front. */
+/** A music video's picture, as Apple Music plays one: a second Shaka player. */
 
 /** Past this the picture jumps to the audio; under it, its rate is nudged. */
 const SEEK_DRIFT_SEC = 0.35;
 const IGNORE_DRIFT_SEC = 0.02;
 const SYNC_EVERY_MS = 250;
 
-/** Miniplayer cap: lowest-memory 144p stream with minimal MSE buffer when only the 60×34 pill is visible. */
+/** Miniplayer cap: lowest-memory 144p stream with minimal MSE buffer when only the 60×34. */
 export const MINI_VIDEO_MAX_HEIGHT = 144;
 const MINI_START_BPS = 150_000;
 const MINI_BUFFER_GOAL_SEC = 8;
 const MINI_BUFFER_BEHIND_SEC = 4;
 
-/** Fullscreen Auto parameters: capped to 1080p H.264 with trimmed MSE buffers to contain memory. */
+/** Fullscreen Auto parameters: capped to 1080p H.264 with trimmed MSE buffers to contain. */
 const AUTO_START_BPS = 6_000_000;
 const AUTO_MAX_HEIGHT = 1080;
 const FULL_BUFFER_GOAL_SEC = 20;
@@ -26,7 +25,7 @@ const FULL_BUFFER_BEHIND_SEC = 10;
 
 let player: shaka.Player | null = null;
 let source: { engine: YouTubeEngine; audio: HTMLAudioElement } | null = null;
-/** The video whose manifest is loaded (or loading) in the picture player, and at which quality/tier. */
+/** The video whose manifest is loaded (or loading) in the picture player. */
 let loaded: string | null = null;
 let loadedQuality: VideoQuality | null = null;
 let loadedMini: boolean | null = null;
@@ -39,9 +38,6 @@ async function ensurePlayer(): Promise<shaka.Player> {
   const created = new shaka.Player();
   created.configure({
     manifest: { disableAudio: true, disableText: true, disableThumbnails: true },
-    // H.264 first: every browser decodes it in hardware. A picked height above
-    // the H.264 ladder arrives as a manifest with only that height in it
-    // (engine.videoStream), so this falls through to VP9 or AV1 there.
     preferredVideoCodecs: ['avc1', 'vp9', 'av01'],
     preferredDecodingAttributes: ['smooth', 'powerEfficient'],
     streaming: {
@@ -56,7 +52,6 @@ async function ensurePlayer(): Promise<shaka.Player> {
     const error = (event as unknown as { detail: shaka.util.Error }).detail;
     trackLog.d(`video: Shaka error ${error.code} (severity ${error.severity})`, loaded);
   });
-  // Auto moves between renditions as it measures the connection; the switcher shows where it landed.
   for (const event of ['adaptation', 'variantchanged'] as const) {
     created.addEventListener(event, () => reportActive(created));
   }
@@ -64,7 +59,7 @@ async function ensurePlayer(): Promise<shaka.Player> {
   return created;
 }
 
-/** Holds the picture at [quality] or caps cleanly to 144p when only the miniplayer surface is showing. */
+/** Holds the picture at [quality] or caps cleanly to 144p when only the miniplayer surface. */
 function configureQuality(target: shaka.Player, quality: VideoQuality, miniOnly: boolean) {
   target.configure({
     streaming: {
@@ -136,8 +131,6 @@ async function refresh(): Promise<void> {
     return;
   }
   if (stream.videoId === loaded && quality === loadedQuality && miniOnly === loadedMini) return;
-  // A quality or mini/full tier change reloads the same picture, picking up where it was.
-  // Its surface stays on screen through the swap so we avoid flashing back to static art.
   const resumeAt = wanted!.audio.currentTime;
   await unload(stream.videoId === loaded);
   loaded = stream.videoId;
@@ -166,7 +159,6 @@ async function refresh(): Promise<void> {
     loadedQuality = null;
     loadedMini = null;
     useVideo.setState({ videoId: null });
-    // A height this machine can't decode shouldn't cost the picture: back to Auto, which is H.264.
     if (!miniOnly && quality !== 'auto') {
       trackLog.w(`video: ${qualityLabel(quality)} wouldn't play; back to Auto`, stream.videoId);
       setVideoQuality('auto');
@@ -174,7 +166,7 @@ async function refresh(): Promise<void> {
   }
 }
 
-/** Stops the picture player; [keepPicture] keeps Shaka attached for a seamless same-video reload. */
+/** Stops the picture player; [keepPicture] keeps Shaka attached for a seamless same-video. */
 async function unload(keepPicture = false): Promise<void> {
   if (timer) clearInterval(timer);
   timer = null;
@@ -221,7 +213,6 @@ function sync() {
     if (Math.abs(drift) > IGNORE_DRIFT_SEC) video.currentTime = audio.currentTime;
     video.playbackRate = audio.playbackRate;
   } else {
-    // Catch up (or wait) over about a second, rather than jumping.
     const nudge = Math.abs(drift) > IGNORE_DRIFT_SEC ? Math.max(-0.1, Math.min(0.1, -drift)) : 0;
     video.playbackRate = audio.playbackRate * (1 + nudge);
   }

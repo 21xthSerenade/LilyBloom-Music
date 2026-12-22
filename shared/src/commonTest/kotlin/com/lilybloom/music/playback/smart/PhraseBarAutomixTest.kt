@@ -4,12 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The fixed-length phrase mode: when the listener picks 8 or 16 bars, the overlap is exactly that
- * many bars of the outgoing grid with both edges on the beat, and picking nothing (0) leaves the
- * adaptive plan untouched. */
+/** The fixed-length phrase mode: when the listener picks 8 or 16 bars. */
 class PhraseBarAutomixTest {
 
-    /** A synthetic, fully analysed track on a steady grid, matching [AdvancedAutomixPlannerTest]. */
+    /** A synthetic, fully analysed track on a steady grid. */
     private fun track(
         id: String,
         bpm: Double,

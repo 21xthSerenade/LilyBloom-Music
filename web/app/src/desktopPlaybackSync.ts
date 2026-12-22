@@ -17,9 +17,7 @@ export interface ResumeChoice {
   source?: QueueSource | null;
 }
 
-/** Chooses the track to display on the miniplayer when signed in to YouTube: - Uses YouTube's
- * latest played track on that account. - Keeps the local saved position if it matches the exact
- * same track/account.. */
+/** Chooses the track to display on the miniplayer when signed in to YouTube. */
 export function chooseSignedInResume(
   ytTrack: Track | null,
   localSaved: SavedPlayback | null,
@@ -90,9 +88,7 @@ function capturePlaybackSnapshot(): SavedPlayback | null {
   };
 }
 
-/** Desktop-only track sync & persistence: 1. Immediately shows the last song from
- * config/playback.json on the miniplayer so startup never waits on the network. 2. Saves the
- * playing/paused track to config/playback.json during playback and before close. 3. */
+/** Desktop-only track sync & persistence: 1. */
 export function useDesktopPlaybackSync(): void {
   const authStatus = useYtAuth();
   const authReady = authStatus.state !== 'checking';
@@ -122,7 +118,6 @@ export function useDesktopPlaybackSync(): void {
     }
   };
 
-  // Immediate local restore + playback persistence (runs at mount without waiting for auth/network).
   useEffect(() => {
     const playbackApi = desktop?.playback;
     if (!playbackApi) return;
@@ -212,7 +207,6 @@ export function useDesktopPlaybackSync(): void {
     };
   }, []);
 
-  // Windows taskbar thumbnail preview controls (Shuffle / Previous / Play-Pause / Next / Repeat).
   useEffect(() => {
     const playbackApi = desktop?.playback;
     if (!playbackApi?.updateThumbar || !playbackApi?.onThumbarAction) return;
@@ -258,7 +252,6 @@ export function useDesktopPlaybackSync(): void {
     };
   }, []);
 
-  // Fast YouTube track sync + background audio prefetch when auth/extension is ready.
   useEffect(() => {
     const playbackApi = desktop?.playback;
     if (!playbackApi || !authReady) return;

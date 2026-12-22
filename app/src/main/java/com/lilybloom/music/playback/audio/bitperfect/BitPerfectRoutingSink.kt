@@ -73,7 +73,6 @@ internal class BitPerfectRoutingSink(
             if (playing) active.play()
         }
         if (active !== bitPerfect) {
-            // Straight after direct USB, until the DAC is an Android output again.
             if (bitPerfect.holdsNormalOutput()) return false
             return active.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         }
@@ -145,8 +144,7 @@ internal class BitPerfectRoutingSink(
     override fun supportsFormat(format: Format): Boolean =
         bitPerfect.canAccept(format) || normal.supportsFormat(format)
 
-    /** Answered for the exclusive output first: this is what tells a FLAC decoder it may emit
-     * float, the only form in which Android's decoders hand over a 24-bit sample intact. */
+    /** Answered for the exclusive output first: this is what tells a FLAC decoder it may emit. */
     override fun getFormatSupport(format: Format): Int =
         if (bitPerfect.canAccept(format)) {
             AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
@@ -196,7 +194,6 @@ internal class BitPerfectRoutingSink(
         val outgoing = active
         active = target
         if (outgoing.hasPendingData()) {
-            // Gapless boundary: let the previous track finish where it is playing.
             retiring = outgoing
         } else {
             outgoing.reset()

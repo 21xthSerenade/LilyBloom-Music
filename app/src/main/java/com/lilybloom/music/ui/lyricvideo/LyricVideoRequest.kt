@@ -12,9 +12,7 @@ import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** How loading the studio's lyrics ended. [NoLyrics] and [Failed] are kept apart so the loading
- * popup can say which one happened — a song with no lyrics anywhere is not a failure, and a failed
- * fetch is worth a retry where a song without lyrics is not. */
+/** How loading the studio's lyrics ended. */
 internal sealed interface LyricVideoLoad {
     data class Loaded(
         val request: LyricsShareRequest,
@@ -25,9 +23,7 @@ internal sealed interface LyricVideoLoad {
     data object Failed : LyricVideoLoad
 }
 
-/** Builds the lyric video studio's request for one song: the same lines the lyrics share flow would
- * hand it, fetched the same way the island fetches them (embedded first for a device file, then
- * the listener's chosen sources in the listener's order). */
+/** Builds the lyric video studio's request for one song. */
 internal suspend fun loadLyricVideo(
     context: Context,
     song: Song,
@@ -35,9 +31,6 @@ internal suspend fun loadLyricVideo(
     positionMs: Long,
     onSource: (String?) -> Unit = {},
 ): LyricVideoLoad {
-    // The request's identity, settled once: the video id the id-keyed sources match on, the title
-    // and artist the name-keyed ones search by (the credited artists when the row's byline came
-    // back blank, as playlist rows sometimes do).
     val staged = lyricVideoSongWithMetadata(
         song,
         durationMs.takeIf { it > 0L } ?: song.durationMillis(),
@@ -73,9 +66,6 @@ internal suspend fun loadLyricVideo(
         )
     }
 
-    // The passage being sung now, or the opening lines before the first
-    // stamp: four lines is a verse worth staging, and the studio's own line
-    // list is where it gets trimmed or extended.
     val current = if (synced) {
         found.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
     } else {
@@ -92,8 +82,7 @@ internal suspend fun loadLyricVideo(
     return LyricVideoLoad.Loaded(request, selected)
 }
 
-/** The name the lyrics sources are asked by: the title as stated, and the artist — the credited
- * artists when the row's byline came back blank, as playlist rows sometimes do. */
+/** The name the lyrics sources are asked by: the title as stated, and the artist. */
 internal fun lyricVideoIdentity(song: Song): Pair<String, String> {
     val title = song.title.trim()
     val artist = song.artist.trim().ifBlank {
@@ -102,8 +91,7 @@ internal fun lyricVideoIdentity(song: Song): Pair<String, String> {
     return title to artist
 }
 
-/** [song] completed from its own catalogue metadata, but only where the row that led here left a
- * gap the fetch feels: no artist to search by, no length to match against, or no sleeve to draw. */
+/** [song] completed from its own catalogue metadata. */
 internal suspend fun lyricVideoSongWithMetadata(song: Song, lengthMs: Long): Song {
     if (song.localUri != null || song.videoId.isBlank()) return song
     val (_, artist) = lyricVideoIdentity(song)
@@ -140,9 +128,7 @@ private val metadataCache = object : LinkedHashMap<String, Song>(32, 0.75f, true
 /** How long a metadata answer may hold the lyrics fetch; past it, search as-is. */
 private const val METADATA_TIMEOUT_MS = 4_000L
 
-/** The network half of [loadLyricVideo]: every source the listener left enabled, in their order,
- * first against the stated length and then — only if that found nothing — once more with no length
- * stated. */
+/** The network half of [loadLyricVideo]: every source the listener left enabled. */
 internal suspend fun fetchLyricVideoLyrics(
     song: Song,
     title: String,
@@ -153,9 +139,6 @@ internal suspend fun fetchLyricVideoLyrics(
     val sources = AppSettings.lyricsSources.value
     if (sources.isEmpty()) return null
     val order = AppSettings.lyricsSourceOrder.value
-    // The popup names sources in the listener's order as the race reaches
-    // them; the repository reports each start, and the latest name is
-    // the one still being waited on.
     suspend fun pass(durationMs: Long): List<LyricLine>? =
         LyricsRepository.lyrics(
             videoId = song.videoId,
@@ -178,8 +161,7 @@ private const val PRESELECTED_LINES = 4
 private const val FALLBACK_LINE_MS = 5_000L
 private const val MAX_LINE_MS = 9_000L
 
-/** The longest a line's own stated end may hold it for. A held final note is real; a provider stamp
- * minutes past the line is a glitch, and the video must not play silence chasing it. */
+/** The longest a line's own stated end may hold it for. */
 private const val MAX_SUNG_LINE_MS = 30_000L
 
 /** Each line's stretch of the track, start to end, for the timeline the preview and the export both

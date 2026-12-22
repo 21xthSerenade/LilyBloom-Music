@@ -1,7 +1,6 @@
 package com.lilybloom.music.data
 
-/** Milliseconds on a monotonic clock. The phone installs `SystemClock.elapsedRealtime`, which keeps
- * counting through deep sleep; the desktop keeps the JVM's own. */
+/** Milliseconds on a monotonic clock. */
 object MonotonicClock {
     private val origin = System.nanoTime()
 

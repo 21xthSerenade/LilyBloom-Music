@@ -5,8 +5,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/** Shared plumbing for the lyric providers. They are all raced against each other by
- * [LyricsRepository], so a provider that hangs holds up the whole lookup. */
+/** Shared plumbing for the lyric providers. */
 private const val LYRICS_TIMEOUT_SECONDS = 6L
 
 internal const val LYRICS_AGENT = "LilyBloom Music (https://github.com/lilybloom)"
@@ -14,8 +13,6 @@ internal const val LYRICS_AGENT = "LilyBloom Music (https://github.com/lilybloom
 val lyricsJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 private val client by lazy {
-    // Derived from the shared client, so the connection pool and DNS stay
-    // common — only the deadline differs.
     Http.client.newBuilder()
         .callTimeout(LYRICS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .connectTimeout(3, TimeUnit.SECONDS)
@@ -25,9 +22,7 @@ private val client by lazy {
 /** Body of a successful GET, or null for any failure at all. */
 internal fun lyricsGet(url: String): String? = lyricsGet(url, emptyMap())
 
-/** The same, with extra headers for a host that wants them. [NetEase]'s web endpoints answer a bare
- * request today, but they are a web player's calls and have historically wanted the player's own
- * referer. */
+/** The same, with extra headers for a host that wants them. */
 internal fun netEaseGet(url: String): String? =
     lyricsGet(url, mapOf("Referer" to "https://music.163.com"))
 

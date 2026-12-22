@@ -42,8 +42,7 @@ import com.lilybloom.music.ui.player.PlayerSettings
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
-/** Apple's segmented control: a squircle track in the tertiary fill, and the selected segment a
- * squircle pill that slides between the others. */
+/** Apple's segmented control: a squircle track in the tertiary fill. */
 @Composable
 fun PillSegmentedControl(
     options: List<String>,
@@ -109,8 +108,6 @@ fun PillSegmentedControl(
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 
         val scroll = rememberScrollState()
-        // The selection centred, as far as the ends allow: there at once the
-        // first time, slid there after.
         val placed = remember { booleanArrayOf(false) }
         LaunchedEffect(selected, natural, viewport) {
             if (!scrolls || selected == null) return@LaunchedEffect
@@ -125,8 +122,6 @@ fun PillSegmentedControl(
                 .fillMaxWidth()
                 .then(
                     if (scrolls) {
-                        // Out at whichever edge has more beyond it, deepening as
-                        // that edge's overflow grows to a fade's width.
                         val fadePx = with(density) { EDGE_FADE.toPx() }
                         Modifier
                             .fadingEdges(
@@ -149,8 +144,6 @@ fun PillSegmentedControl(
                     Box(
                         Modifier
                             .matchParentSize()
-                            // Read here rather than in composition, so the slide
-                            // relays this box out and recomposes nothing.
                             .layout { measurable, constraints ->
                                 val width = pillWidth.roundToInt().coerceAtLeast(0)
                                 val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))

@@ -6,13 +6,9 @@ enum class LyricsSource(
     val detail: String,
     /** Whether it can return per-word timings, or only whole lines. */
     val wordSynced: Boolean,
-    /** Kept in code but off the list: not shown in Settings or the provider picker, and never asked
-     * — even by someone whose saved choices still name it. */
+    /** Kept in code but off the list: not shown in Settings or the provider picker. */
     val hidden: Boolean = false,
 ) {
-    // Declaration order is the default priority — [AppSettings.lyricsSourceOrder] and
-    // [AppSettings.lyricsSources] both fall back to [LyricsSource.entries] verbatim, so this list
-    // *is* the out-of-the-box experience.
     LRC_RED(
         label = "lrc.red",
         detail = "Apple timings by recording, syllable by syllable",
@@ -75,10 +71,6 @@ enum class LyricsSource(
         detail = "Whole lines only, and always up",
         wordSynced = false,
     ),
-    // Behind LRCLIB, ahead of Genius: the Japanese, Korean and Chinese
-    // catalogue the sources above routinely miss, with whole-line timing —
-    // so a track none of them answer still gets synced lines before the
-    // plain-text fallback.
     NETEASE(
         label = "NetEase",
         detail = "Whole lines, strong on Japanese, Korean and Chinese tracks",
@@ -95,9 +87,7 @@ enum class LyricsSource(
         /** Every source a listener can see and choose, in default priority. */
         val offered: List<LyricsSource> = entries.filterNot { it.hidden }
 
-        /** A saved order brought up to date with this build: hidden sources dropped, and any source
-         * added since it was saved slotted in right after the one it is declared behind — at the
-         * very top if nothing is declared ahead of it. */
+        /** A saved order brought up to date with this build: hidden sources dropped. */
         fun ordered(saved: List<LyricsSource>): List<LyricsSource> {
             val result = saved.filter { it in offered }.distinct().toMutableList()
             offered.forEachIndexed { index, source ->

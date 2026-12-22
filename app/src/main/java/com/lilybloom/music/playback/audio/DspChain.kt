@@ -8,8 +8,7 @@ import com.lilybloom.music.playback.LoudnessProcessor
 import com.lilybloom.music.playback.SpatialAudioProcessor
 import com.lilybloom.music.playback.TransitionFilterProcessor
 
-/** Composite DSP chain executing LilyBloom Music's custom audio processors in their canonical
- * sequence. */
+/** Composite DSP chain executing LilyBloom Music's custom audio processors in their. */
 class DspChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
@@ -64,10 +63,6 @@ class DspChain(
         spatial.process(block)
         equalizer.process(block)
         transition.process(block)
-        // The equaliser leaves its overs in place for the stages after it to
-        // see; the loudness stage's limiter is what catches whatever survives.
-        // Spatial width, transition filtering and echo can all push the mix
-        // past full scale; keep the end-of-chain limiter engaged for them too.
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
             spatialEnabled = spatial.enabled,

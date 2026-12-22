@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { config } from '@/config';
 import { useExtension } from './useExtension';
 
-/** Where a published zip is served: the site's downloads folder, its name escaped (it has spaces and brackets). */
+/** Where a published zip is served: the site's downloads folder. */
 export function downloadUrl(name: string): string {
   return new URL(encodeURIComponent(name), new URL(config.extensionManifestUrl, location.origin)).toString();
 }
 
-/** What `pnpm package` last published next to the zips (web/extension/scripts/publish-to-site.mjs). */
+/** What `pnpm package` last published next to the zips. */
 export interface PublishedExtension {
   version: string;
   builtAt: string;

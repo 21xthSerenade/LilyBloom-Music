@@ -6,8 +6,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 
-/** Karaoke's mixer: sets drums, bass, other and vocals to their own levels in a stream of
- * interleaved PCM, frame by frame, from each stem's share of every bin ([StemSeparator]). */
+/** Karaoke's mixer: sets drums, bass, other and vocals to their own levels in a stream of. */
 class StemCut(private val channels: Int = 2) {
     /** The sliders, in [StemSeparator]'s stem order: 1 as recorded, 0 gone. */
     val levels = FloatArray(STEMS) { 1f }
@@ -101,7 +100,6 @@ class StemCut(private val channels: Int = 2) {
         }
         if (cut) cutFrames = FFT / HOP
         for (c in 0 until channels) {
-            // The block leaving now is covered by this frame and the three before it.
             (if (cutFrames > 0) sum[c] else history[c]).copyInto(ready[c], 0, 0, HOP)
             sum[c].copyInto(sum[c], 0, HOP, FFT)
             sum[c].fill(0f, FFT - HOP, FFT)

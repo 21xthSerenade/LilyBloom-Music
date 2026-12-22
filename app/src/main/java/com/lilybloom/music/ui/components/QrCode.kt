@@ -33,8 +33,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A party invite as a square somebody else can point a camera at. Drawn rather than decoded into a
- * bitmap. */
+/** A party invite as a square somebody else can point a camera at. */
 @Composable
 fun QrCode(
     content: String,
@@ -57,8 +56,6 @@ fun QrCode(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(16.dp))
-            // Painted even before the code is ready, so the sheet does not
-            // reflow around a square appearing a frame or two in.
             .background(background)
             .padding(quietZone),
     ) {
@@ -74,9 +71,7 @@ fun QrCode(
     }
 }
 
-/** Encodes and paints [content], entirely off the main thread. Safe to call from a background
- * dispatcher: [ImageBitmap] here is a software bitmap, and [CanvasDrawScope] holds no state from
- * the composition it came from — only the [Density] it is handed. */
+/** Encodes and paints [content], entirely off the main thread. */
 private fun renderQr(
     content: String,
     sidePx: Int,
@@ -92,8 +87,6 @@ private fun renderQr(
             QR_MATRIX_SIZE,
             mapOf(
                 EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-                // Ours, drawn as padding by the caller, so ZXing does not also
-                // reserve a margin inside the matrix and shrink the modules.
                 EncodeHintType.MARGIN to 0,
                 EncodeHintType.CHARACTER_SET to "UTF-8",
             ),
@@ -107,9 +100,6 @@ private fun renderQr(
     val side = sidePx.toFloat()
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(side, side)) {
         val cell = side / modules
-        // Slightly smaller than the cell so neighbouring modules read as
-        // separate dots rather than merging into a solid block, which is what
-        // makes a rounded code still scan.
         val dot = cell * 0.86f
         val radius = CornerRadius(dot * 0.3f, dot * 0.3f)
         val inset = (cell - dot) / 2f
@@ -128,6 +118,5 @@ private fun renderQr(
     return image
 }
 
-/** The requested matrix size handed to ZXing. Not the drawn size: the encoder rounds up to whatever
- * QR version actually fits the content, so this is only a floor. */
+/** The requested matrix size handed to ZXing. */
 private const val QR_MATRIX_SIZE = 256

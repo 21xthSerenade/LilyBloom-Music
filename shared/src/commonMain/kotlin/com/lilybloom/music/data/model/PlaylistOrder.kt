@@ -1,11 +1,9 @@
 package com.lilybloom.music.data.model
 
-/** One step of a playlist reorder: put the entry [setVideoId] directly before [before], or at the
- * very end of the playlist when [before] is null. */
+/** One step of a playlist reorder: put the entry [setVideoId] directly before [before]. */
 data class PlaylistMove(val setVideoId: String, val before: String?)
 
-/** The moves that turn the playlist [current] into [target], both given as set-video-ids, fewest
- * first. */
+/** The moves that turn the playlist [current] into [target], both given as set-video-ids. */
 fun playlistMoves(current: List<String>, target: List<String>): List<PlaylistMove> {
     if (current == target) return emptyList()
     if (current.size != target.size || current.toSet() != target.toSet() || current.toSet().size != current.size) {
@@ -26,7 +24,6 @@ fun playlistMoves(current: List<String>, target: List<String>): List<PlaylistMov
 /** Indices into [values] of one longest strictly increasing subsequence. */
 private fun longestIncreasingRun(values: List<Int>): List<Int> {
     if (values.isEmpty()) return emptyList()
-    // tails[k]: index of the smallest tail of an increasing run of length k + 1.
     val tails = IntArray(values.size)
     val previous = IntArray(values.size) { -1 }
     var length = 0

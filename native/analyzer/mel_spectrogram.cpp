@@ -34,14 +34,9 @@ constexpr double kPi = 3.14159265358979323846;
 
 constexpr double kMinHz = 30.0;
 constexpr double kMaxHz = 11000.0;
-// The model was trained on log1p(1000 * magnitude); the multiplier is what
-// spreads quiet detail across the network's useful input range, so it is
-// part of the model contract rather than a taste setting.
 constexpr double kLogMultiplier = 1000.0;
 constexpr double kAmplitudeFloor = 1e-10;
 
-// Unnormalized in-place radix-2 FFT. kBeatSpectrogramFft is a power of two,
-// so no generic padding is performed.
 void Fft(std::vector<std::complex<double>>& values) {
   const size_t size = values.size();
   for (size_t index = 1, swapped = 0; index < size; ++index) {
@@ -65,9 +60,6 @@ void Fft(std::vector<std::complex<double>>& values) {
   }
 }
 
-// Slaney mel scale: linear below 1 kHz, logarithmic above. This is the
-// variant torchaudio uses by default, and it is not interchangeable with
-// the HTK formula -- picking the wrong one silently shifts every filter.
 double HzToMel(double hz) {
   constexpr double f_sp = 200.0 / 3.0;
   constexpr double min_log_hz = 1000.0;
@@ -86,16 +78,11 @@ double MelToHz(double mel) {
   return f_sp * mel;
 }
 
-// One triangular mel filter, stored as the run of FFT bins it actually covers.
 struct MelFilter {
   size_t first_bin = 0;
   std::vector<double> weights;
 };
 
-// Triangular filters, deliberately *not* area-normalized: torchaudio's
-// `norm=None` default leaves the triangles at unit peak, and the model was
-// trained on that. Slaney-normalizing here would scale every band by its
-// own width and quietly change the input distribution.
 std::vector<MelFilter> MelFilterbank(double sample_rate) {
   const size_t bins = kBeatSpectrogramFft / 2 + 1;
   const double mel_min = HzToMel(kMinHz);
@@ -113,7 +100,6 @@ std::vector<MelFilter> MelFilterbank(double sample_rate) {
     const double left = edges[mel];
     const double centre = edges[mel + 1];
     const double right = edges[mel + 2];
-    // The triangle is non-zero strictly between its outer edges.
     const auto to_bin = [&](double hz) {
       return hz * kBeatSpectrogramFft / sample_rate;
     };
@@ -135,9 +121,6 @@ std::vector<MelFilter> MelFilterbank(double sample_rate) {
   return filters;
 }
 
-// Periodic Hann, matching torch.hann_window(periodic=True): the divisor is
-// the window length, not length - 1. The symmetric variant used elsewhere in
-// this addon would be a different window and a different spectrum.
 std::vector<double> HannWindow(size_t size) {
   std::vector<double> window(size);
   for (size_t index = 0; index < size; ++index) {
@@ -146,7 +129,7 @@ std::vector<double> HannWindow(size_t size) {
   return window;
 }
 
-}  // namespace
+}
 
 BeatSpectrogram ComputeBeatSpectrogram(
   const std::vector<float>& samples,
@@ -155,9 +138,6 @@ BeatSpectrogram ComputeBeatSpectrogram(
   BeatSpectrogram result;
   if (std::abs(sample_rate - kBeatSpectrogramSampleRate) > 1.0) return result;
 
-  // torchaudio's stft(center=True, pad_mode="reflect") centres frame f on
-  // sample f * hop, which is what puts a predicted beat at f / 50 seconds
-  // rather than half a window later.
   const size_t pad = kBeatSpectrogramFft / 2;
   if (samples.size() <= pad + 1) return result;
 
@@ -175,8 +155,6 @@ BeatSpectrogram ComputeBeatSpectrogram(
   const auto window = HannWindow(kBeatSpectrogramFft);
   const auto filters = MelFilterbank(sample_rate);
   const size_t bins = kBeatSpectrogramFft / 2 + 1;
-  // torchaudio's `normalized=True` divides the transform by the square root
-  // of the window length.
   const double normalization = std::sqrt(static_cast<double>(kBeatSpectrogramFft));
 
   result.frames = frames;
@@ -209,4 +187,4 @@ BeatSpectrogram ComputeBeatSpectrogram(
   return result;
 }
 
-}  // namespace lilybloom::smart
+}

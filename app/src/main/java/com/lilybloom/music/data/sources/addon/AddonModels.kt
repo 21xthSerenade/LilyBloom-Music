@@ -7,34 +7,22 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
-/** The wire shapes of the addon protocol this app speaks. An addon is an ordinary HTTP server, not
- * code: it answers `/manifest.json`, `/search?q=` and `/stream/{id}` with JSON, and nothing is
- * ever executed on this side. */
+/** The wire shapes of the addon protocol this app speaks. */
 
-// ── Manifest ─────────────────────────────────────────────────────────────
-
-/** What an addon says it is and what it can do. [resources] is the part that decides anything, and
- * only barely: see [isPlayable] for why `search` is the one thing required and why an addon that
- * declares nothing at all is still given the benefit of the. */
+/** What an addon says it is and what it can do. */
 @Serializable
 data class AddonManifest(
     @SerialName("id") val id: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("version") val version: String = "",
     @SerialName("resources") val resources: List<String> = emptyList(),
-    /** The settings schema the addon declares, when it declares one. Read mostly for its
-     * *defaults*. */
+    /** The settings schema the addon declares, when it declares one. */
     @SerialName("settings") val settings: List<AddonSetting> = emptyList(),
-    /** `allowDownloads` — whether the addon lets its streams be saved. `0` keeps it to playback
-     * only: a download skips it and takes the next source. Absent means allowed. Read through
-     * [downloadsAllowed]. */
+    /** `allowDownloads` — whether the addon lets its streams be saved. `0` keeps it to. */
     @SerialName("allowDownloads") val allowDownloads: JsonElement? = null,
-    /** `checkValidLossless` — whether the addon is only to be used when the phone has an output
-     * that can carry lossless audio (wired, USB, HDMI, or Bluetooth on LDAC/LHDC/aptX Lossless).
-     * Absent means no such requirement. Read through [requiresLosslessOutput]. */
+    /** `checkValidLossless` — whether the addon is only to be used when the phone has an. */
     @SerialName("checkValidLossless") val checkValidLossless: JsonElement? = null,
-    /** `lilybloomAuth`: the addon only serves the genuine LilyBloom Music app, so every request has
-     * to carry [AddonAuth]'s token and proof. Absent means nothing is sent. */
+    /** `lilybloomAuth`: the addon only serves the genuine LilyBloom Music app. */
     @SerialName("lilybloomAuth") val lilybloomAuth: JsonElement? = null,
 ) {
     val requiresLilyBloomAuth: Boolean get() = lilybloomAuth.asFlag() ?: false
@@ -43,9 +31,7 @@ data class AddonManifest(
 
     val requiresLosslessOutput: Boolean get() = checkValidLossless.asFlag() ?: false
 
-    /** The renditions the listener can choose between, from a declared `quality` select. Empty when
-     * there is no choice to offer: no such setting, or a setting enumerating fewer than two usable
-     * values. */
+    /** The renditions the listener can choose between, from a declared `quality` select. */
     val qualityOptions: List<AddonQualityOption>
         get() = settings.firstOrNull { it.key == AddonClient.QUALITY_KEY }
             ?.options.orEmpty()
@@ -60,17 +46,14 @@ data class AddonManifest(
     fun declares(resource: String): Boolean =
         resources.any { it.equals(resource, ignoreCase = true) }
 
-    /** Whether this addon is worth asking anything. Only `search` is required, and only when the
-     * addon said what it does at all. */
+    /** Whether this addon is worth asking anything. */
     val isPlayable: Boolean get() = resources.isEmpty() || declares("search")
 
     /** What to show when the user did not name the addon themselves. */
     val displayName: String get() = name.ifBlank { id }
 }
 
-/** One declared setting, reduced to the two things this app does with it. [default] is what gets
- * sent, and [options] is what a `quality` request is matched against and what its picker lists —
- * see [AddonClient.settingsFor]. */
+/** One declared setting, reduced to the two things this app does with it. */
 @Serializable
 data class AddonSetting(
     @SerialName("key") val key: String = "",
@@ -81,7 +64,7 @@ data class AddonSetting(
     val defaultValue: String? get() = default?.asQueryValue()
 }
 
-/** One choice in a select. Only the value travels; the label is the host's to draw. */
+/** One choice in a select. */
 @Serializable
 data class AddonSettingOption(
     @SerialName("value") val value: JsonElement? = null,
@@ -93,21 +76,14 @@ data class AddonSettingOption(
     val labelText: String? get() = label?.asQueryValue()
 }
 
-/**
- * One entry of an addon's quality picker, as stored with the source — see
- * [SourceConfig.qualityOptions][com.lilybloom.music.data.sources.SourceConfig.qualityOptions].
- */
+/** One entry of an addon's quality picker, as stored with the source. */
 @Serializable
 data class AddonQualityOption(
     val value: String,
     val label: String,
 )
 
-// ── Search ───────────────────────────────────────────────────────────────
-
-/** A search answer. Every array is optional — the spec is explicit that an addon returns "only what
- * you have" — and only [tracks] is read, because a
- * [MusicSource][com.lilybloom.music.data.sources.MusicSource] is asked for tracks and nothing */
+/** A search answer. */
 @Serializable
 data class AddonSearchResponse(
     @SerialName("tracks") val tracks: List<AddonTrack> = emptyList(),
@@ -119,7 +95,7 @@ data class AddonTrack(
     @SerialName("title") val title: String = "",
     @SerialName("artist") val artist: String = "",
     @SerialName("album") val album: String = "",
-    /** Seconds. Read as a double so an addon sending `240.0` is not a parse failure. */
+    /** Seconds. */
     @SerialName("duration") val duration: Double? = null,
     @SerialName("artworkURL") val artworkURL: String? = null,
     @SerialName("albumArtworkURL") val albumArtworkURL: String? = null,
@@ -127,16 +103,12 @@ data class AddonTrack(
     @SerialName("format") val format: String = "",
     /** Not in the spec, but several addons send it and it says the same thing. */
     @SerialName("audioQuality") val audioQuality: String = "",
-    /** How the recording is mixed, when the catalogue distinguishes: `STEREO`, `DOLBY_ATMOS`,
-     * `SONY_360RA`. Read because for at least one backend it is the *only* thing that tells an
-     * immersive row apart — see [isDolbyAtmos]. */
+    /** How the recording is mixed, when the catalogue distinguishes: `STEREO`, `DOLBY_ATMOS`. */
     @SerialName("audioMode") val audioMode: String? = null,
     @SerialName("audioModes") val audioModes: List<String> = emptyList(),
     /** Some addons state it outright instead of, or as well as, in [audioModes]. */
     @SerialName("atmos") val atmos: Boolean? = null,
-    /** A stream URL for the row itself. When present the spec says the host skips the `/stream`
-     * call entirely, and so does this app — one round trip saved on the path that has to finish
-     * before audio starts. */
+    /** A stream URL for the row itself. */
     @SerialName("streamURL") val streamURL: String? = null,
 ) {
     val durationSec: Int? get() = duration?.takeIf { it > 0 }?.toInt()
@@ -160,15 +132,11 @@ private val HI_RES_HINT = Regex("""hi[-_ ]?res|24[-_ ]?bit""", RegexOption.IGNOR
 /** The spellings an addon uses for an immersive mix, in any free-text field. */
 private val ATMOS_HINT = Regex("""atmos|dolby|eac3[_-]?joc|ec-?3""", RegexOption.IGNORE_CASE)
 
-// ── Stream ───────────────────────────────────────────────────────────────
-
-/** What is on the end of a `/stream/{id}` call. The routing fields — [codec], [container],
- * [manifest], [encrypted], [sampleRate], [bitDepth] — are the reason this protocol is a better fit
- * for this app than the one it replaces. */
+/** What is on the end of a `/stream/{id}` call. */
 @Serializable
 data class AddonStream(
     @SerialName("url") val url: String = "",
-    /** Free text: `mp3`, `flac`, `dash`. Describes the audio, not the transport. */
+    /** Free text: `mp3`, `flac`, `dash`. */
     @SerialName("format") val format: String = "",
     @SerialName("quality") val quality: String = "",
     /** Non-standard spellings of [quality] that addons in the wild send instead. */
@@ -183,7 +151,7 @@ data class AddonStream(
     /** An older spelling some addons send in place of [manifest]. */
     @SerialName("mediaType") val mediaType: String? = null,
     @SerialName("mimeType") val mimeType: String? = null,
-    /** `false`, or the name of a DRM scheme. Anything but false is refused. */
+    /** `false`, or the name of a DRM scheme. */
     @SerialName("encrypted") val encrypted: JsonElement? = null,
     @SerialName("sampleRate") val sampleRate: Double? = null,
     @SerialName("bitDepth") val bitDepth: Double? = null,
@@ -191,8 +159,7 @@ data class AddonStream(
     @SerialName("bitrate") val bitrate: Double? = null,
     @SerialName("audioMode") val audioMode: String? = null,
     @SerialName("audioModes") val audioModes: List<String> = emptyList(),
-    /** Why there is no [url], when the addon bothered to say. Not in the spec, which has an addon
-     * answer a failure with a status code. */
+    /** Why there is no [url], when the addon bothered to say. */
     @SerialName("error") val error: String? = null,
 ) {
     /** Whichever codec field the addon filled in, lowercased. */
@@ -206,9 +173,7 @@ data class AddonStream(
     /** Every free-text quality field at once, for the label readers to scan. */
     val qualityText: String get() = "$quality $streamQuality $audioQuality $format"
 
-    /** Whether this rendition is behind a DRM scheme. The spec is unambiguous that an addon must
-     * "never send `drm` unless the request carried `?drm=`", and this app never sends one — so an
-     * encrypted answer here is an addon ignoring the protocol. */
+    /** Whether this rendition is behind a DRM scheme. */
     val isEncrypted: Boolean
         get() {
             val element = encrypted as? JsonPrimitive ?: return false
@@ -218,8 +183,7 @@ data class AddonStream(
                 !element.content.equals("none", ignoreCase = true)
         }
 
-    /** The transport the addon declares, normalised, or null when it says the URL is the audio
-     * itself — or says nothing at all. */
+    /** The transport the addon declares, normalised. */
     val transport: String?
         get() {
             val stated = manifest?.ifBlank { null }
@@ -233,12 +197,9 @@ data class AddonStream(
             }
         }
 
-    /** The sample rate, from the field if the addon filled it in and from its own quality label if
-     * it did not. */
+    /** The sample rate, from the field if the addon filled it in and from its own quality. */
     val sampleRateHz: Int?
         get() = sampleRate?.takeIf { it > 0 }?.let {
-            // Tolerated because a module in the old system did exactly this:
-            // some publishers state kHz where the field is specified in Hz.
             if (it < 1000) (it * 1000).toInt() else it.toInt()
         } ?: KHZ_LABEL.find(qualityText)?.groupValues?.get(1)?.toDoubleOrNull()
             ?.takeIf { it > 0 }?.let { (it * 1000).toInt() }
@@ -249,9 +210,7 @@ data class AddonStream(
             ?: BIT_DEPTH_LABEL.find(qualityText)?.groupValues?.get(1)?.toIntOrNull()
                 ?.takeIf { it in 8..32 }
 
-    /** The bitrate in kbps, whichever unit the addon used. The spec does not name a unit for
-     * `bitrate`, and addons send both: a FLAC at `1411` and an MP3 at `320000` are the same claim
-     * in different units. */
+    /** The bitrate in kbps, whichever unit the addon used. */
     val kbps: Int?
         get() = bitrate?.takeIf { it > 0 }?.let { if (it > 3_000) (it / 1000).toInt() else it.toInt() }
             ?: KBPS_LABEL.find(qualityText)?.groupValues?.get(1)?.toIntOrNull()
@@ -273,9 +232,7 @@ data class AddonStream(
 }
 
 /** A JSON scalar as the string that would go in a query parameter. */
-/** A manifest switch, however the addon wrote it: `1`/`0`, `true`/`false`, or either as a string.
- * Null — "use the default" — for absent, `null`, or anything else, so a typo cannot silently flip
- * a policy the wrong way. */
+/** A manifest switch, however the addon wrote it: `1`/`0`, `true`/`false`. */
 internal fun JsonElement?.asFlag(): Boolean? {
     val primitive = this as? JsonPrimitive ?: return null
     if (primitive is JsonNull) return null

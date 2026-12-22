@@ -66,10 +66,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * The picked lines on the share video's clock: which stretches of the track
- * play, back to back, and when each line is lit in the result.
- */
+/** The picked lines on the share video's clock: which stretches of the track play. */
 internal class ShareTimeline(
     /** Start and end of each stretch of the track, in track milliseconds. */
     val segments: List<Pair<Long, Long>>,
@@ -80,9 +77,7 @@ internal class ShareTimeline(
     /** Where in the track the video is at [outputUs]: the stretches laid end to end. */
     fun trackMsAt(outputUs: Long): Long = trackMsAtFloat(outputUs).roundToLong()
 
-    /** The same, keeping the sub-millisecond part of [outputUs]. Frame timestamps rarely land on
-     * whole milliseconds — at 60 fps they step 16.667 ms — so truncating to whole milliseconds
-     * made the karaoke sweep advance in alternating 16 and 17 ms steps. */
+    /** The same, keeping the sub-millisecond part of [outputUs]. */
     fun trackMsAtFloat(outputUs: Long): Float {
         var leftUs = outputUs.coerceAtLeast(0L)
         for ((start, end) in segments) {
@@ -96,9 +91,7 @@ internal class ShareTimeline(
 
 internal class LineWindow(val line: Int, val fromUs: Long, val toUs: Long)
 
-/** The timeline for [lines], or null when they carry no timing (unsynced lyrics). Lines that run on
- * from each other share one stretch, so a verse plays as one take; a skip ("(...)" on the card)
- * cuts straight to the next. */
+/** The timeline for [lines], or null when they carry no timing (unsynced lyrics). */
 internal fun shareTimeline(
     lines: List<LyricsShareLine>,
     /** The safety stop; the lyric video studio lifts it, its length is chosen. */
@@ -116,22 +109,15 @@ internal fun shareTimeline(
             ?: (if (line.isGap) lines.drop(index + 1).firstOrNull { !it.isGap && it.startMs != null }?.startMs else null)
             ?: return@forEachIndexed
 
-        // A safety stop, not a story length: every line a listener realistically picks plays in
-        // full (lines past a minute were once left out of the video while still on the card).
         val room = maxMs - cursor
         if (room <= 0L) return@forEachIndexed
         var end = minOf(rawEnd, start + room)
-        // A very short stamp is still a sung line ("yeah!", a backing shout): give it the minimum
-        // span instead of dropping the line and its audio from the video altogether, which is how
-        // a pick could lose a word entirely.
         if (end - start < MIN_LINE_MS) {
             end = maxOf(end, minOf(start + MIN_LINE_MS, start + room))
         }
         if (end <= start) return@forEachIndexed
         val last = segments.lastOrNull()
         if (last != null && start <= last.second) {
-            // The line starts inside the stretch already playing: a background vocal running past
-            // the next stamp, a held note the next line enters over, or the minimum span above.
             val mergedEnd = maxOf(last.second, end)
             val windowFrom = cursor - (last.second - start)
             windows += LineWindow(
@@ -151,9 +137,7 @@ internal fun shareTimeline(
     return paddedTimeline(segments, windows, cursor, maxMs)
 }
 
-/** Air around every stretch the timeline cuts, so the song is never clipped flush against a lyric
- * stamp: a stamp lands on or just after the vocal's onset, and a line's stated end is where the
- * next line starts or the word stops. */
+/** Air around every stretch the timeline cuts. */
 private fun paddedTimeline(
     segmentsIn: List<Pair<Long, Long>>,
     windowsIn: List<LineWindow>,
@@ -173,22 +157,16 @@ private fun paddedTimeline(
     tailPad[count - 1] = take(TAIL_PAD_MS)
     headPad[0] = take(minOf(HEAD_PAD_MS, segmentsIn[0].first.coerceAtLeast(0L)))
     for (i in 0 until count - 1) {
-        // Positive by construction: overlapping stretches merged above.
         val gap = segmentsIn[i + 1].first - segmentsIn[i].second
         if (gap <= HEAD_PAD_MS + TAIL_PAD_MS && gap <= budget) {
             mergeGap[i] = gap
             budget -= gap
         } else {
-            // The tail first — the dying word matters more than the
-            // next onset — then the next head from what gap is left.
             tailPad[i] = take(minOf(TAIL_PAD_MS, gap))
             headPad[i + 1] = take(minOf(HEAD_PAD_MS, gap - tailPad[i]))
         }
     }
 
-    // Where each stretch sits in output time before padding, and how
-    // much inserted time precedes it, so every window shifts with the
-    // stretch it belongs to.
     val segmentOutStart = LongArray(count)
     val shiftBefore = LongArray(count)
     var outCursor = 0L
@@ -208,9 +186,6 @@ private fun paddedTimeline(
         val segmentOutEndUs = segmentOutStart[segment] * 1000 +
             (segmentsIn[segment].second - segmentsIn[segment].first)
                 .coerceAtLeast(0L) * 1000
-        // The line that ends a stretch stays lit through its tail
-        // (and through a merged gap), rather than going dark while
-        // its last word is still ringing.
         val heldUs = if (window.toUs >= segmentOutEndUs) {
             (tailPad[segment] + mergeGap[segment]) * 1000
         } else {
@@ -239,16 +214,12 @@ internal interface ShareFramePainter {
     /** The frame at [positionMs] (track time; null for the still frame). */
     fun render(positionMs: Long?, into: Bitmap? = null): Bitmap
 
-    /** The frame at [positionMs] with its sub-millisecond part kept, for painters whose karaoke
-     * timing can use it. The default rounds to the nearest millisecond — never truncates, which
-     * biased every frame early by up to a millisecond. */
+    /** The frame at [positionMs] with its sub-millisecond part kept. */
     fun renderPrecise(positionMs: Float?, into: Bitmap? = null): Bitmap =
         render(positionMs?.roundToLong(), into)
 }
 
-/** The lyrics card as an MP4, ready for a story. Under the card: the song's animated cover when
- * [clip] is given — Spotify's Canvas or Apple's motion artwork, cropped to the frame, blurred and
- * dimmed a little so white type stays legible. */
+/** The lyrics card as an MP4, ready for a story. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal suspend fun exportLyricsVideo(
     context: Context,
@@ -261,17 +232,14 @@ internal suspend fun exportLyricsVideo(
     onProgress: ((Int) -> Unit)? = null,
     /** Encoder bitrate; the lyric video studio asks by its quality choice. */
     bitrate: Int = VIDEO_BITRATE,
-    /** A ready-made still for under the painter, when the painter draws its own opaque background
-     * (the lyric video does) and the card backdrop would only be painted over. */
+    /** A ready-made still for under the painter, when the painter draws its own opaque. */
     backdropBitmap: Bitmap? = null,
     fileName: String = VIDEO_FILE_NAME,
     /** Told whether the song itself made it in, so silence is never a surprise. */
     onAudioUsed: ((Boolean) -> Unit)? = null,
     /** Frames per second; the lyric video studio offers 24 to 120, ungated. */
     frameRate: Int = FRAME_RATE,
-    /** The stretches that play, when the caller has already settled them (the lyric video studio
-     * trims or holds its passage to a chosen length). Null builds the timeline from the request's
-     * lines as before. */
+    /** The stretches that play, when the caller has already settled them (the lyric video. */
     timelineOverride: ShareTimeline? = null,
     /** How long an unsynced still is held, when the caller chose a length. */
     lengthOverrideMs: Long? = null,
@@ -279,7 +247,6 @@ internal suspend fun exportLyricsVideo(
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, fileName)
     val timeline = timelineOverride ?: shareTimeline(request.lines)
-    // H.264 wants even sides; the card's height is whatever its lines came to.
     val width = painter.width and 1.inv()
     val height = painter.height and 1.inv()
     val overlay = SyncedOverlay(painter, timeline, width, height)
@@ -302,7 +269,6 @@ internal suspend fun exportLyricsVideo(
         listOfNotNull(it.portraitUrl.takeIf { portrait }, it.url, it.fallbackUrl).distinct()
     }
 
-    // Looked up once: for an addon or JioSaavn row it is a YouTube search.
     val opus = timeline?.let { lyricSongAudioFor(request.song) }?.let { (factory, uri) ->
         ShareAudio(factory, uri, timeline)
     }
@@ -329,7 +295,6 @@ internal suspend fun exportLyricsVideo(
                 .setEffects(clipEffects(width, height))
                 .build()
             val video = if (audio != null) {
-                // The song sets the length; the cover loops under it.
                 EditedMediaItemSequence.Builder(item).setIsLooping(true).build()
             } else {
                 val length = probeLengthMs(context, url) ?: continue
@@ -355,8 +320,7 @@ internal suspend fun exportLyricsVideo(
 private fun fit(width: Int, height: Int) =
     Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
 
-/** Blurred at a quarter of the size and scaled back up: the same picture as blurring the full frame
- * with four times the radius, for a sixteenth of the pixels. Then dimmed, under white type. */
+/** Blurred at a quarter of the size and scaled back up. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private fun clipEffects(width: Int, height: Int) = Effects(
     emptyList(),
@@ -368,8 +332,7 @@ private fun clipEffects(width: Int, height: Int) = Effects(
     ),
 )
 
-/** The card over every frame, drawn at the moment of the song that frame plays — the sweep, the
- * lifts and the held words moving exactly as they do in the player. */
+/** The card over every frame, drawn at the moment of the song that frame plays. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class SyncedOverlay(
     private val painter: ShareFramePainter,
@@ -381,9 +344,6 @@ private class SyncedOverlay(
     private var drawnAtUs: Long? = Long.MIN_VALUE
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        // Redrawn for every distinct frame timestamp, at that timestamp's exact track moment: the
-        // encoded frame's karaoke state is the state at its own PTS, on the chosen frame rate's
-        // grid, never a whole-millisecond neighbour of it.
         val key = if (timeline == null) null else presentationTimeUs
         if (key != drawnAtUs) {
             painter.renderPrecise(timeline?.trackMsAtFloat(presentationTimeUs), bitmap)
@@ -393,9 +353,7 @@ private class SyncedOverlay(
     }
 }
 
-/** Which items are the song: those go through the player's chain, everything else — the cover clip,
- * Apple's HLS — through a plain one, so the clip never lands in the audio cache or in front of the
- * stream resolver. */
+/** Which items are the song: those go through the player's chain, everything else. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class RoutingSourceFactory(
     private val plain: MediaSource.Factory,
@@ -528,16 +486,9 @@ private suspend fun transform(
         songFactory = audio.factory?.let { DefaultMediaSourceFactory(it) }
             ?: DefaultMediaSourceFactory(context)
     }
-    // The card goes on over the whole composition, so its clock is the
-    // video's own — the same however many times the cover has looped.
-    // The card over the whole frame, then a final presentation at exactly
-    // the picked ratio, so the encoded frame is the preview's shape.
     val composition = Composition.Builder(sequences)
         .setEffects(
             Effects(
-                // The cut's edges faded, over the whole composition so the joins between stretches
-                // keep their level and only the video's very start and end ramp. The timeline's
-                // head and tail pads are what the fades spend themselves on, not the vocal.
                 if (audio != null) {
                     listOf(EdgeFadeAudioProcessor(audio.timeline.durationMs))
                 } else {
@@ -553,10 +504,6 @@ private suspend fun transform(
         )
         .build()
 
-    // Portrait frames encoded as portrait, upright in the file itself;
-    // Media3's default stores them landscape with a rotation flag that some
-    // players ignore, showing the video sideways. An encoder that refuses
-    // true portrait falls back to that default instead of failing.
     if (runTransform(context, composition, songFactory, out, true, onProgress, bitrate)) {
         return true
     }
@@ -641,7 +588,6 @@ private suspend fun runTransform(
             transformer.start(composition, out.path)
             handler.post(progressRunnable)
 
-            // The sheet closed mid-export: stop encoding, on the thread it runs on.
             cont.invokeOnCancellation {
                 handler.removeCallbacks(progressRunnable)
                 Handler(Looper.getMainLooper()).post { transformer.cancel() }
@@ -650,9 +596,7 @@ private suspend fun runTransform(
     }
 }
 
-/** Fades the exported song in over its first [EDGE_FADE_IN_MS] and out over its last
- * [EDGE_FADE_OUT_MS], counted in sample frames from the start of the composition, whose length the
- * timeline already states. */
+/** Fades the exported song in over its first [EDGE_FADE_IN_MS] and out over its last. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class EdgeFadeAudioProcessor(private val durationMs: Long) : BaseAudioProcessor() {
 
@@ -675,8 +619,6 @@ private class EdgeFadeAudioProcessor(private val durationMs: Long) : BaseAudioPr
         channelCount = inputAudioFormat.channelCount
         encoding = inputAudioFormat.encoding
         val rate = inputAudioFormat.sampleRate.toLong()
-        // A very short clip fades over a share of itself rather than
-        // never reaching full level.
         fadeInFrames = (minOf(EDGE_FADE_IN_MS, durationMs / 4) * rate / 1000).coerceAtLeast(1L)
         fadeOutFrames = (minOf(EDGE_FADE_OUT_MS, durationMs / 2) * rate / 1000).coerceAtLeast(1L)
         fadeOutStartFrame = (durationMs * rate / 1000 - fadeOutFrames).coerceAtLeast(0L)
@@ -704,7 +646,6 @@ private class EdgeFadeAudioProcessor(private val durationMs: Long) : BaseAudioPr
         if (bytesPerFrame == 0) return
         val frameCount = inputBuffer.remaining() / bytesPerFrame
         if (frameCount == 0) return
-        // Outside both ramps the audio passes through untouched.
         if (frame >= fadeInFrames && frame + frameCount <= fadeOutStartFrame) {
             val output = replaceOutputBuffer(frameCount * bytesPerFrame)
             val limit = inputBuffer.limit()
@@ -735,8 +676,6 @@ private class EdgeFadeAudioProcessor(private val durationMs: Long) : BaseAudioPr
     }
 
     override fun onFlush() {
-        // A second attempt (the portrait fallback) replays the whole
-        // composition through this same processor.
         frame = 0L
     }
 
@@ -747,7 +686,7 @@ private class EdgeFadeAudioProcessor(private val durationMs: Long) : BaseAudioPr
     }
 }
 
-/** [video] handed to another app, through the same FileProvider folder the card goes through. */
+/** [video] handed to another app, through the same FileProvider folder the card goes. */
 internal fun shareVideoIntent(context: Context, video: File): Intent? = runCatching {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", video)
     Intent(Intent.ACTION_SEND)
@@ -757,8 +696,7 @@ internal fun shareVideoIntent(context: Context, video: File): Intent? = runCatch
 }.getOrNull()
 
 
-/** The exported MP4 with its movie, track and media header creation and modification times
- * restamped to [nowMs]. */
+/** The exported MP4 with its movie, track and media header creation and modification times. */
 internal fun mp4Restamped(bytes: ByteArray, nowMs: Long): ByteArray {
     val out = bytes.copyOf()
     val macSeconds = nowMs / 1000 + 2_082_844_800L
@@ -792,8 +730,6 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = context.contentResolver
-                // Pending while it is written: the gallery doesn't list a row until it is cleared,
-                // so "Saved" never names a half-copied file.
                 val nowMs = stampMs
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, name)
@@ -816,8 +752,6 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                         uri,
                         ContentValues().apply {
                             put(MediaStore.Video.Media.IS_PENDING, 0)
-                            // Restated at publish: the copy above can
-                            // restamp the row from the file it read.
                             put(MediaStore.Video.Media.DATE_TAKEN, nowMs)
                             put(MediaStore.Video.Media.DATE_ADDED, nowMs / 1000)
                             put(MediaStore.Video.Media.DATE_MODIFIED, nowMs / 1000)
@@ -862,8 +796,7 @@ internal const val HEAD_PAD_MS = 150L
 /** Air after a cut stretch, for the last word's tail and reverb. */
 internal const val TAIL_PAD_MS = 300L
 
-/** The export's edge fades, matched by the preview player's volume ramp: long enough to swallow the
- * click a mid-waveform cut makes, short enough to leave the padded head and tail audible. */
+/** The export's edge fades, matched by the preview player's volume ramp. */
 internal const val EDGE_FADE_IN_MS = 80L
 internal const val EDGE_FADE_OUT_MS = 200L
 
@@ -875,10 +808,7 @@ private const val PROBE_TIMEOUT_MS = 10_000L
 /** At quarter size: about the blur the preview draws at full size. */
 private const val BLUR_SIGMA = 12f
 
-/**
- * The clip at 60%: about as dark as the player's own backdrop, so a bright
- * Canvas sits under the words the way the gradient does.
- */
+/** The clip at 60%: about as dark as the player's own backdrop. */
 private const val DIM = 0.6f
 
 /** Comfortably past what Instagram re-encodes a 1080p story to. */

@@ -40,9 +40,7 @@ object VocalSpectrogram {
     val fftSize: Int by lazy { if (available) nativeFftSize() else 4096 }
     val frameRate: Double get() = sampleRate / hop
 
-    /** Computes the magnitude STFT for planar stereo at [sampleRate]. Returns null when the library
-     * is missing, the rate is wrong, or the input is shorter than one padded frame, all of which
-     * mean "no mask available" rather than an error. */
+    /** Computes the magnitude STFT for planar stereo at [sampleRate]. */
     fun compute(left: FloatArray, right: FloatArray, rate: Double = sampleRate): Spectrogram? {
         if (!available || left.isEmpty() || left.size != right.size) return null
         val values = nativeCompute(left, right, rate)
@@ -68,11 +66,9 @@ object VocalSpectrogram {
     @JvmStatic private external fun nativeFftSize(): Int
 }
 
-/** Vocal-presence tracking with open-unmix's "vocals" target (Stöter & Liutkus, Inria/SigSep). */
+/** Vocal-presence tracking with open-unmix's "vocals" target (Stöter & Liutkus. */
 class VocalTracker(
-    /** Where the model lives, resolved lazily. A path rather than a [Context]: this is the only
-     * thing the tracker ever wanted the platform for, and each application already knows how to
-     * put its own copy of the weights somewhere readable. */
+    /** Where the model lives, resolved lazily. */
     private val modelPath: () -> String,
     /** How many threads inference may use; the vocal-activity pass is the expensive one. */
     private val inferenceThreads: () -> Int,
@@ -91,7 +87,6 @@ class VocalTracker(
             session = null
             return runCatching {
                 val path = File(modelPath()).absolutePath
-                // Same fallback as BeatTracker, for the same reduced Android runtime.
                 runCatching { open(path, threads, OrtSession.SessionOptions.OptLevel.ALL_OPT) }
                     .recoverCatching {
                         AnalysisLog.warn("Vocal model failed at ALL_OPT; retrying at BASIC_OPT", it)
@@ -111,23 +106,17 @@ class VocalTracker(
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(threads)
             setOptimizationLevel(level)
-            // Same reasoning as BeatTracker: the arena retains every block it allocates for
-            // the life of the session, which a backgrounded music player cannot justify.
             setCPUArenaAllocator(false)
             setMemoryPatternOptimization(false)
         }
         return OrtEnvironment.getEnvironment().createSession(path, options)
     }
 
-    /** Returns one vocal-presence value per STFT frame in [0, 1], or null when unavailable. The
-     * model's input width is fixed at [FIXED_FRAMES] (~22.8 s), which was chosen upstream to cover
-     * a transition overlap plus padding. */
+    /** Returns one vocal-presence value per STFT frame in [0, 1], or null when unavailable. */
     fun track(left: FloatArray, right: FloatArray, rate: Double): FloatArray? =
         infer(left, right, rate, ::reduceToBandCurve)
 
-    /** The whole per-bin vocal mask for one window, for Karaoke, or null when unavailable. Same
-     * window limit as [track]; frame `f` is centred on sample `f * hop` of the window at the
-     * model's rate. */
+    /** The whole per-bin vocal mask for one window, for Karaoke, or null when unavailable. */
     fun mask(left: FloatArray, right: FloatArray, rate: Double): VocalMask? =
         infer(left, right, rate) { mix, target, bins, frames ->
             val values = ByteArray(VocalSpectrogram.CHANNELS * bins * frames)
@@ -141,9 +130,7 @@ class VocalTracker(
             VocalMask(values, frames, bins)
         }
 
-    /** 8 bits a cell (0 none of the bin is voice, 255 all of it), `[channel][bin][frame]` over the
-     * window's real frames only: a whole-track mask is held a window or two at a time, and float32
-     * would be four times the memory for precision no ear can hear. */
+    /** 8 bits a cell (0 none of the bin is voice, 255 all of it). */
     class VocalMask(val values: ByteArray, val frames: Int, val bins: Int) {
         fun at(channel: Int, bin: Int, frame: Int): Float =
             (values[(channel * bins + bin) * frames + frame].toInt() and 0xFF) / 255f
@@ -170,9 +157,6 @@ class VocalTracker(
 
         return runCatching {
             val bins = spectrogram.bins
-            // Direct, and sized for the model rather than for the input, so the ~16MB of mix never
-            // lands on the Java heap and ORT reads it where it lies instead of copying it into
-            // native memory.
             val backing = ByteBuffer
                 .allocateDirect(VocalSpectrogram.CHANNELS * bins * FIXED_FRAMES * Float.SIZE_BYTES)
                 .order(ByteOrder.nativeOrder())
@@ -180,14 +164,8 @@ class VocalTracker(
             val environment = OrtEnvironment.getEnvironment()
             val shape = longArrayOf(1, VocalSpectrogram.CHANNELS.toLong(), bins.toLong(), FIXED_FRAMES.toLong())
 
-            // A fresh view per reader rather than rewinding one: FloatBuffer's own rewind() and
-            // position(int) are Java 9 covariant overrides that Android's FloatBuffer does not
-            // declare.
             OnnxTensor.createTensor(environment, backing.asFloatBuffer(), shape).use { tensor ->
                 active.run(mapOf(active.inputNames.first() to tensor)).use { outputs ->
-                    // The output tensor's buffer, not `outputs.get(0).value`: that property boxes
-                    // this [1, 2, bins, FIXED_FRAMES] result into one FloatArray per bin per
-                    // channel — 4098 objects and ~16MB per call — when the only thing read from it
                     val target = (outputs.get(0) as OnnxTensor).floatBuffer
                     val result = read(backing.asFloatBuffer(), target, bins, spectrogram.frames)
                     AnalysisLog.warn("vocal mask ${spectrogram.frames} frames in " +
@@ -199,9 +177,7 @@ class VocalTracker(
         }.onFailure { AnalysisLog.warn("Vocal inference failed", it) }.getOrNull()
     }
 
-    /** Writes the spectrogram into the model's fixed width, zero-padding each bin's tail. The
-     * stride changes as well as the length: the source is stored at `frames` per bin and the model
-     * wants [FIXED_FRAMES], so this is a re-stride rather than an append. */
+    /** Writes the spectrogram into the model's fixed width, zero-padding each bin's tail. */
     private fun fillFixedFrames(into: FloatBuffer, values: FloatArray, bins: Int, frames: Int) {
         if (frames == FIXED_FRAMES) {
             into.put(values)
@@ -235,9 +211,6 @@ class VocalTracker(
             var count = 0
             for (channel in 0 until VocalSpectrogram.CHANNELS) {
                 for (bin in lowBin..highBin) {
-                    // Both buffers carry the model's [1, 2, bins, FIXED_FRAMES]
-                    // layout, so one index reads the same cell of each. Absolute
-                    // get, so neither view's position matters.
                     val index = (channel * bins + bin) * FIXED_FRAMES + frame
                     val mixValue = mix.get(index)
                     if (mixValue <= 1e-6f) continue

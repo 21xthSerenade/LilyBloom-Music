@@ -216,10 +216,7 @@ function LatestReleaseCard({ item }: { item: MusicItem }) {
   );
 }
 
-/**
- * Shared horizontal scroller pairing Latest Release with Top Songs on desktop
- * so scrolling right glides Latest Release out alongside the track columns.
- */
+/** Shared horizontal scroller pairing Latest Release with Top Songs on desktop so. */
 function LatestAndTopSongs({
   latestRelease,
   tracks,
@@ -270,9 +267,7 @@ function SignedByCaption({ name, className = '' }: { name: string; className?: s
   );
 }
 
-/** The name, Apple's title logo, or (when configured and no Apple logo exists) the artist's
- * handwritten signature with a "Signed by" caption underneath. Until the image draws, the name
- * stands in so the header is never empty. */
+/** The name, Apple's title logo, or (when configured and no Apple logo exists) the. */
 function ArtistName({
   name,
   apple,
@@ -332,7 +327,7 @@ function ArtistName({
   );
 }
 
-/** Handwritten signature shown at the end of the About section when Apple's logo owns the hero. */
+/** Handwritten signature shown at the end of the About section when Apple's logo owns the. */
 function AboutSignature({
   signature,
   name,
@@ -475,7 +470,6 @@ export default function ArtistPage() {
 
   return (
     <>
-      {/* The hero (report §4): full-bleed, tracks wide animation aspect when playing so it isn't stretched or clipped. */}
       <header
         className="relative w-full min-h-[340px] max-h-[min(704px,82vh)] overflow-hidden"
         style={{ aspectRatio: String(heroAspect) }}
@@ -509,7 +503,6 @@ export default function ArtistPage() {
               }}
             />
           )}
-          {/* Apple's Mac/TV-quality photograph (and motion loop when available) fades in over YouTube's once it arrives. */}
           {apple && (
             <img
               key={apple.heroUrl}
@@ -545,7 +538,6 @@ export default function ArtistPage() {
             />
           )}
         </div>
-        {/* Melt the left edge of the hero/animation cleanly into the page tint so no hard vertical seam shows beside the sidebar. */}
         <div
           className="pointer-events-none absolute inset-0 z-1 [backdrop-filter:blur(24px)] [mask-image:linear-gradient(90deg,#000_0%,#000_4%,transparent_16%)] max-sm:hidden"
           aria-hidden="true"
@@ -554,7 +546,6 @@ export default function ArtistPage() {
           className="pointer-events-none absolute inset-0 z-1 bg-[linear-gradient(90deg,var(--page-tint,var(--pageBG))_0%,color-mix(in_srgb,var(--page-tint,var(--pageBG))_86%,transparent)_3%,color-mix(in_srgb,var(--page-tint,var(--pageBG))_48%,transparent)_8%,color-mix(in_srgb,var(--page-tint,var(--pageBG))_14%,transparent)_13%,transparent_18%)] max-sm:hidden"
           aria-hidden="true"
         />
-        {/* The image melts into the page at the bottom (Apple's masked blur frame), into Apple's colour when the page is tinted with it. */}
         <div
           className="pointer-events-none absolute inset-0 z-1 bg-[linear-gradient(180deg,transparent_45%,color-mix(in_srgb,var(--page-tint,var(--pageBG))_70%,transparent)_80%,var(--page-tint,var(--pageBG))_100%)]"
           aria-hidden="true"
@@ -563,10 +554,7 @@ export default function ArtistPage() {
           <ArtistName name={data.name} apple={apple} signature={signature} darkSurface={darkSurface} />
           {data.audience && <p className="type-callout-emphasized text-secondary">{data.audience}</p>}
           <button
-            // The 56px key-colour play button.
             className="mt-2.5 grid size-14 place-items-center rounded-full bg-(--play-fill,var(--keyColorBG)) text-(--play-glyph,#fff) shadow-[0_2px_6px_-4px_#0006,inset_0_0_2px_#ffffff1a] disabled:opacity-40 enabled:hover:scale-[1.04]"
-            // Apple's fill for the Play circle, with the triangle in the page's colour,
-            // as the phone cuts it out of the circle; white without a key colour.
             style={
               apple
                 ? ({
@@ -582,12 +570,10 @@ export default function ArtistPage() {
             <PlayIcon size={26} />
           </button>
           {!apple && appleUngranted.length > 0 && (
-            // The lyrics panel's permission notice, as a pill over the photograph.
             <div className="mt-3 flex items-center gap-2.5 rounded-pill bg-[#0000004d] py-1.5 pr-2 pl-3.5 type-callout text-[#ffffffcc] [backdrop-filter:blur(20px)_saturate(1.6)]">
               <span>Apple Music artist art needs the extension’s permission.</span>
               <button
                 className="flex-none rounded-pill bg-[#ffffff26] px-2.5 py-1 type-callout-emphasized text-white hover:bg-[#ffffff40]"
-                // Stays until the extension confirms the grant (checked when this tab comes back).
                 onClick={requestAppleAccess}
               >
                 Allow

@@ -26,9 +26,7 @@ internal val WatermarkPosition.labelRes: Int
         WatermarkPosition.TOP_RIGHT -> R.string.watermark_position_top_right
     }
 
-/** The one watermark position both studios read and write. Stored by enum name in its own
- * preferences file; an absent or unknown value reads as [WatermarkPosition.BOTTOM_CENTER], the
- * place the mark has always sat. */
+/** The one watermark position both studios read and write. */
 internal object WatermarkPreference {
 
     private const val PREFS_NAME = "watermark"
@@ -51,8 +49,7 @@ internal object WatermarkPreference {
     }
 }
 
-/** The pill's top-left corner for [position] in a [frameWidth] by [frameHeight] frame, as a
- * left/top pair. */
+/** The pill's top-left corner for [position] in a [frameWidth] by [frameHeight] frame. */
 internal fun watermarkPillOrigin(
     frameWidth: Float,
     frameHeight: Float,

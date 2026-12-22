@@ -21,8 +21,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.web.QuietWebChromeClient
 
-/** Reads the token out of a completed login by dropping an iframe into the page and alerting
- * `localStorage.token` from it. */
+/** Reads the token out of a completed login by dropping an iframe into the page and. */
 private const val TOKEN_SNIPPET = """
     (function () {
       try {
@@ -37,8 +36,7 @@ private const val TOKEN_SNIPPET = """
     })()
 """
 
-/** The token only lands in `localStorage` once the client has finished booting, which is a moment
- * or two after it starts navigating to `/app`, so the first read usually comes back empty. */
+/** The token only lands in `localStorage` once the client has finished booting. */
 private const val MAX_TOKEN_ATTEMPTS = 12
 private const val TOKEN_RETRY_MS = 500L
 
@@ -49,8 +47,7 @@ internal fun isAllowedDiscordWebUrl(url: String?): Boolean {
         host == "discordapp.com" || host.endsWith(".discordapp.com")
 }
 
-/** Forgets the Discord login held by the in-app WebView. Discord keeps cookies and WebStorage
- * separately from the app's encrypted token. */
+/** Forgets the Discord login held by the in-app WebView. */
 fun clearDiscordWebSession() {
     val cookies = runCatching { CookieManager.getInstance() }.getOrNull()
     if (cookies != null) {
@@ -79,10 +76,7 @@ private val DISCORD_SESSION_ORIGINS = listOf(
     "https://discordapp.com",
 )
 
-/**
- * Discord user tokens are three dot-separated segments. This is a shape check,
- * not authentication: it keeps arbitrary alert text out of the credential store.
- */
+/** Discord user tokens are three dot-separated segments. */
 internal fun isDiscordTokenShape(token: String): Boolean =
     token.length >= 50 &&
         token.none { it.isWhitespace() } &&
@@ -90,10 +84,7 @@ internal fun isDiscordTokenShape(token: String): Boolean =
 
 private val WEBVIEW_VERSION_TOKEN = Regex("""Version/\d+(\.\d+)*\s*""")
 
-/**
- * Used only if the platform hands us a user agent we don't recognise, so that a
- * blank login page can never be the outcome of the string being unparseable.
- */
+/** Used only if the platform hands us a user agent we don't recognise. */
 private const val FALLBACK_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14; SM-S921U; Build/UP1A.231005.007) " +
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36"
@@ -108,16 +99,14 @@ internal fun browserUserAgent(platformUserAgent: String?): String {
     return stripped?.takeIf { it.contains("Chrome/") } ?: FALLBACK_USER_AGENT
 }
 
-/** True once the page has left the sign-in flow, which is the point the token is in `localStorage`
- * and worth reading. */
+/** True once the page has left the sign-in flow. */
 private fun isSignedIn(url: String?): Boolean =
     url != null &&
         url.startsWith("https://discord.com/") &&
         !url.contains("/login") &&
         !url.contains("/register")
 
-/** In-app Discord sign-in for Rich Presence. Loads discord.com/login and lets the real page handle
- * authentication — 2FA, passkeys, the lot. */
+/** In-app Discord sign-in for Rich Presence. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun DiscordLoginScreen(
@@ -131,9 +120,6 @@ fun DiscordLoginScreen(
         modifier = modifier.fillMaxSize(),
         factory = { context ->
             WebView(context).apply {
-                // Not cosmetic, and not redundant with the modifier above. A WebView whose
-                // LayoutParams height is WRAP_CONTENT — which is what Compose hands a bare view —
-                // makes Chromium set force_zero_layout_height.
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -168,9 +154,7 @@ fun DiscordLoginScreen(
                         return false
                     }
 
-                    /** The one hook that also fires for `pushState`. Discord's client routes itself
-                     * from the login form to the app without a real navigation, so
-                     * [shouldOverrideUrlLoading] alone can miss the moment the token appears. */
+                    /** The one hook that also fires for `pushState`. */
                     override fun doUpdateVisitedHistory(
                         view: WebView?,
                         url: String?,
@@ -194,8 +178,6 @@ fun DiscordLoginScreen(
                     ): Boolean {
                         result.confirm()
                         if (captured) return true
-                        // Any page can call alert(). Only a Discord page, and
-                        // only a token-shaped payload, may be captured.
                         if (!isAllowedDiscordWebUrl(view.url) || !isDiscordTokenShape(message)) {
                             view.postDelayed({ harvestToken() }, TOKEN_RETRY_MS)
                             return true
@@ -205,16 +187,12 @@ fun DiscordLoginScreen(
                             it.isBlank() || it == "null" || it == "undefined"
                         }
                         if (token == null) {
-                            // Client still booting — the key isn't written yet.
                             view.postDelayed({ harvestToken() }, TOKEN_RETRY_MS)
                             return true
                         }
 
                         captured = true
                         TrackLog.d("Discord", "token captured after $attempts read(s)", about = null)
-                        // Hide before handing the token over, so the Discord
-                        // client we're sitting on doesn't flash up as the
-                        // overlay tears down.
                         view.visibility = View.GONE
                         onTokenCaptured(token)
                         return true

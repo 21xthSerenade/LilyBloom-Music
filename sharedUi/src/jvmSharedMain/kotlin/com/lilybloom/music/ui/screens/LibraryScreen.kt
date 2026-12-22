@@ -71,8 +71,7 @@ import com.lilybloom.music.ui.components.SHELF_CARD_WIDTH
 import com.lilybloom.music.ui.components.libraryGrid
 import com.lilybloom.music.ui.components.librarySkeleton
 
-/** The signed-in library: the saved collections, as shelves of cards. Deliberately only the
- * collections. */
+/** The signed-in library: the saved collections, as shelves of cards. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
@@ -83,13 +82,9 @@ fun LibraryScreen(
     onShelfItemLongPress: (ShelfItem) -> Unit,
     onNewPlaylist: () -> Unit,
     onImportSpotifyPlaylist: (() -> Unit)? = null,
-    /** A shelf's "Show all" — every shelf's row here stops at five cards (see [LibraryGridShelf]),
-     * so this is the only way to reach whatever didn't fit. */
+    /** A shelf's "Show all" — every shelf's row here stops at five cards (see. */
     onShowAll: (HomeShelf) -> Unit,
-    /**
-     * The way in to Replay at the head of the page — the row of Replay cards,
-     * their placeholders while the history is read, or nothing at all.
-     */
+    /** The way in to Replay at the head of the page. */
     replay: @Composable () -> Unit,
     onSignIn: () -> Unit,
     onRetry: () -> Unit,
@@ -98,29 +93,19 @@ fun LibraryScreen(
     pullState: PullToRefreshState,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
-    /** The device's folders — downloads, local files, the remote libraries this build supports —
-     * drawn as a list under the Replay cards. Built by the app, since which of those exist is the
-     * platform's business. */
+    /** The device's folders — downloads, local files. */
     links: List<LibraryLink>,
-    /**
-     * The "On device" shelf under that list: the releases kept on this device
-     * whole. Left off the page entirely while there are none.
-     */
+    /** The "On device" shelf under that list: the releases kept on this device whole. */
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     /** The full listening streak panel, built by the app. */
     streak: @Composable () -> Unit = {},
-    /** The connected Spotify account's playlists, built by the app and drawn inline on this page —
-     * not only behind the Spotify folder row — so both libraries are visible together. */
+    /** The connected Spotify account's playlists. */
     spotifyPlaylists: @Composable () -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
-    // The counts at the head of the page: playlists once the library has
-    // loaded, then whichever device folders know their size. A folder that
-    // cannot count itself yet (no permission, history not read) is left out
-    // rather than shown as a misleading zero.
     val playlistCount = (state as? UiState.Success)?.data?.shelves
         ?.firstOrNull { it.title == PLAYLISTS }?.items?.size
     val stats = buildList {
@@ -204,10 +189,6 @@ fun LibraryScreen(
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
-                    // A fresh account has no Playlists shelf at all, and that
-                    // is exactly the account most in need of the button that
-                    // makes one — so the row is drawn either way, empty but
-                    // for the tile that creates the first playlist.
                     val shelves = state.data.shelves
                     if (shelves.none { it.title == PLAYLISTS }) {
                         item(key = "shelf:$PLAYLISTS") {
@@ -263,10 +244,7 @@ data class LibraryLink(
     val count: Int? = null,
 )
 
-/**
- * A section heading for Library and Radio: title, optional subtitle, and a
- * neutral "Show all" — no coloured accent bar.
- */
+/** A section heading for Library and Radio: title, optional subtitle. */
 @Composable
 internal fun NeutralSectionHeader(
     title: String,
@@ -313,10 +291,7 @@ internal fun NeutralSectionHeader(
     }
 }
 
-/**
- * The counts at the head of the page, in one neutral strip: a number over
- * its label, hairlines between, no colour anywhere.
- */
+/** The counts at the head of the page, in one neutral strip: a number over its label. */
 @Composable
 private fun LibraryStats(stats: List<Pair<String, Int>>) {
     val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
@@ -367,15 +342,11 @@ private fun LibraryStats(stats: List<Pair<String, Int>>) {
 /** The folders that get a large tile; everything else stays a plain row. */
 private val PRIMARY_LINK_IDS = setOf("local:downloads", "local:all", "local:cache", "app:history")
 
-/** The device folders: Downloads, Local Music, Cached Songs and History as large neutral tiles with
- * their counts, two across, and any further library (WebDAV, SMB, Spotify) as a plain row under
- * them so nothing the page used to reach is lost. */
+/** The device folders: Downloads, Local Music. */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
     val tiles = links.filter { it.item.browseId in PRIMARY_LINK_IDS }
     val rows = links.filter { it.item.browseId !in PRIMARY_LINK_IDS }
-    // Breathing room under the stats strip and Replay cards above, so
-    // the tiles do not sit stuck to them.
     Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 18.dp, bottom = 24.dp)) {
         tiles.chunked(2).forEach { rowLinks ->
             Row(
@@ -517,8 +488,7 @@ private fun LibraryLinkGlyph(link: LibraryLink) {
     }
 }
 
-/** Small vinyl artwork: solid black centre (10% of the diameter), cover ring out to 70%, glossy
- * black outer ring (30%). Drawn flat, no blur, so it costs nothing on a slow phone. */
+/** Small vinyl artwork: solid black centre (10% of the diameter), cover ring out to 70%. */
 @Composable
 internal fun VinylArtwork(thumbnailUrl: String?, size: androidx.compose.ui.unit.Dp) {
     Box(
@@ -563,8 +533,7 @@ private val LINK_ICON_GAP = 14.dp
 /** Every Library card's corner: shelves, grid and the folder list alike. */
 private val LIBRARY_CARD_CORNER = 24.dp
 
-/** The glass frame a Library card sits in — the shelf card itself is Home's, shared with the feed,
- * so the Library's rounding and wash live here around it rather than in the card. */
+/** The glass frame a Library card sits in — the shelf card itself is Home's. */
 @Composable
 private fun LibraryCardFrame(
     modifier: Modifier = Modifier,
@@ -582,8 +551,7 @@ private fun LibraryCardFrame(
     }
 }
 
-/** The one shelf on this page that can be written to, as rows rather than cards: a small vinyl of
- * each playlist's cover, its name and credit, and a chevron. */
+/** The one shelf on this page that can be written to. */
 @Composable
 private fun PlaylistShelf(
     shelf: HomeShelf,
@@ -758,8 +726,7 @@ private fun PlaylistRow(
 /** A Library shelf's preview row never swipes past this many cards. */
 private const val LIBRARY_ROW_MAX_ITEMS = 6
 
-/** A Library shelf: a sideways-scrolling row of [SHELF_CARD_WIDTH] cards, the same as every other
- * shelf, but stopped at [LIBRARY_ROW_MAX_ITEMS] rather than left to run the shelf's whole length. */
+/** A Library shelf: a sideways-scrolling row of [SHELF_CARD_WIDTH] cards. */
 @Composable
 internal fun LibraryGridShelf(
     shelf: HomeShelf,
@@ -779,8 +746,6 @@ internal fun LibraryGridShelf(
             subtitle = shelf.subtitle,
             onShowAll = onShowAll.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
         )
-        // Beautified BitChord-style grid running down the page, not a
-        // horizontal shelf.
         Column(
             Modifier.padding(horizontal = PAGE_GUTTER),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -807,9 +772,7 @@ internal fun LibraryGridShelf(
     }
 }
 
-/** One key per card in a shelf row, unique however the cards repeat. A lazy row throws on a key it
- * has seen twice, and two cards can share a browse id (a shelf that lists one twice) or, with
- * none, a title. */
+/** One key per card in a shelf row, unique however the cards repeat. */
 internal fun shelfCardKeys(items: List<ShelfItem>): List<String> {
     val seen = HashMap<String, Int>()
     return items.map { item ->
@@ -820,10 +783,7 @@ internal fun shelfCardKeys(items: List<ShelfItem>): List<String> {
     }
 }
 
-/**
- * Everything a Library shelf's "Show all" opens onto — the same cards, at the
- * same [libraryGrid] width, run down the screen instead of stopping at one row.
- */
+/** Everything a Library shelf's "Show all" opens onto. */
 @Composable
 fun LibraryGridPage(
     shelf: HomeShelf,
@@ -834,21 +794,11 @@ fun LibraryGridPage(
     modifier: Modifier = Modifier,
     onNewPlaylist: (() -> Unit)? = null,
 ) {
-    // Re-read live rather than trusting [shelf] to already be sorted: this page
-    // is opened from a snapshot (see `AppRoute.LibraryShowAll`), and a
-    // pin toggled from this page's own long-press menu must move the card
-    // immediately rather than waiting for the row underneath to be revisited.
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
-    // Pinning wins over the default order, but an explicit sort is a stronger,
-    // more deliberate signal than a pin and is left to reorder the whole grid,
-    // pinned cards included. Remembered: sorting a large playlist shelf on
-    // every recomposition of the page is work only its inputs can change.
     val sortedShelf = remember(shelf, pinnedPlaylists, librarySort) {
         shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
     }
-    // Playlists read as vinyl rows here too, the same as on the Library page
-    // itself; every other shelf keeps its grid of covers.
     if (onNewPlaylist != null) {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
@@ -919,8 +869,7 @@ fun LibraryGridPage(
     }
 }
 
-/** Moves whichever of this shelf's cards are in [pinned] to the front, in the order they were
- * pinned, leaving everything else in its existing order behind them. */
+/** Moves whichever of this shelf's cards are in [pinned] to the front. */
 private fun HomeShelf.pinnedFirst(pinned: List<String>): HomeShelf {
     if (pinned.isEmpty()) return this
     val byId = items.filter { it.browseId != null }.associateBy { it.browseId }
@@ -930,10 +879,7 @@ private fun HomeShelf.pinnedFirst(pinned: List<String>): HomeShelf {
     return copy(items = pinnedItems + items.filter { it !in pinnedSet })
 }
 
-/**
- * A card's title is all a Library shelf carries, so [LibrarySort.DEFAULT] is
- * the only option that isn't alphabetical — everything else sorts on it.
- */
+/** A card's title is all a Library shelf carries. */
 private fun HomeShelf.sortedForLibrary(sort: LibrarySort): HomeShelf = when (sort) {
     LibrarySort.DEFAULT -> this
     LibrarySort.TITLE_ASC -> copy(items = items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }))

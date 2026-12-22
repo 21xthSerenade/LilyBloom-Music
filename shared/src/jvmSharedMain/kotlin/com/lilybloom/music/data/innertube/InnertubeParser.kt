@@ -33,11 +33,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.util.Locale
 
-/** Innertube responses are deeply nested and their shape drifts between layouts (single-column vs
- * two-column browse, shelf vs carousel). */
+/** Innertube responses are deeply nested and their shape drifts between layouts. */
 object InnertubeParser {
-
-    // ---- Search -------------------------------------------------------------
 
     fun parseSearchSongs(response: JsonObject): List<Song> =
         parseSearch(response).filterIsInstance<SearchResult.Track>().map { it.song }
@@ -45,16 +42,10 @@ object InnertubeParser {
     /** One page of search rows, plus the token for the next page if YouTube offers one. */
     data class SearchPage(val rows: List<SearchResult>, val continuation: String?)
 
-    /** Search results are heterogeneous: songs carry a videoId, while albums, artists and playlists
-     * carry a browseId plus a page type. Both arrive as `musicResponsiveListItemRenderer`, so each
-     * row is classified on the way out. */
+    /** Search results are heterogeneous: songs carry a videoId, while albums. */
     fun parseSearch(response: JsonObject): List<SearchResult> = parseSearchPage(response).rows
 
     fun parseSearchPage(response: JsonObject, includeVideos: Boolean = false): SearchPage {
-        // The "All" tab spreads results across several shelf types (card shelf
-        // for the top result, then one shelf per category). Its promoted top
-        // result lives on the card itself, not in a responsive row, so read it
-        // first before walking the ordinary result rows.
         val topResults: List<SearchResult> = if (includeVideos) emptyList() else {
             collectRenderers(response, "musicCardShelfRenderer")
                 .mapNotNull { card ->
@@ -64,10 +55,6 @@ object InnertubeParser {
         }
         val rows = collectRenderers(response, "musicResponsiveListItemRenderer")
 
-        // The rows tucked inside an artist's promoted card, paired with the
-        // credit that card bills them to — see [cardShelfCredit]. Matched by
-        // identity below, because these are the same renderer objects the walk
-        // above already found; a card row is just a row that also sits here.
         val cardCredits: List<Pair<JsonObject, Credits>> = if (includeVideos) emptyList() else {
             collectRenderers(response, "musicCardShelfRenderer").flatMap { card ->
                 val credit = cardShelfCredit(card) ?: return@flatMap emptyList()
@@ -80,8 +67,6 @@ object InnertubeParser {
             topResults.forEach { result ->
                 when (result) {
                     is SearchResult.TopTrack -> {
-                        // The mixed All page stays music-only; music-video uploads
-                        // belong exclusively to the dedicated Videos tab.
                         if (!result.song.isVideo && seen.add("v:${result.song.videoId}")) add(result)
                     }
                     is SearchResult.Browse -> {
@@ -91,17 +76,12 @@ object InnertubeParser {
                 }
             }
             rows.forEach { renderer ->
-            // Browse rows are tested first: an album row also carries a
-            // "play album" videoId in its overlay, so checking for a track
-            // first would misread every album as a single song.
                 val browse = parseBrowseItem(renderer)
                 if (browse != null) {
                     if (seen.add("b:${browse.browseId}")) add(SearchResult.Browse(browse))
                 } else {
                     val fallback = cardCredits.firstOrNull { it.first === renderer }?.second
                     parseResponsiveListItem(renderer, fallback ?: Credits())?.let { song ->
-                        // The mixed All page stays music-only; the dedicated Videos
-                        // filter is the one place music-video uploads belong.
                         if (song.isVideo == includeVideos && seen.add("v:${song.videoId}")) {
                             add(SearchResult.Track(song))
                         }
@@ -112,8 +92,7 @@ object InnertubeParser {
         return SearchPage(parsed, continuationToken(response))
     }
 
-    /** The typeahead queries out of a `music/get_search_suggestions` response. Two sections come
-     * back. The first is what this reads: query strings, as `searchSuggestionRenderer`. */
+    /** The typeahead queries out of a `music/get_search_suggestions` response. */
     fun parseSearchSuggestions(response: JsonObject): List<String> =
         collectRenderers(response, "searchSuggestionRenderer")
             .mapNotNull { renderer ->
@@ -123,8 +102,7 @@ object InnertubeParser {
             }
             .distinct()
 
-    /** The songs, artists and albums a `music/get_search_suggestions` response lists under its
-     * query strings — YouTube Music's own live cards for a half-typed query. */
+    /** The songs, artists and albums a `music/get_search_suggestions` response lists under its. */
     fun parseSearchSuggestionEntities(response: JsonObject): List<SearchResult> =
         parseSearchPage(response).rows
 
@@ -158,9 +136,6 @@ object InnertubeParser {
 
         val subtitle = columns.getOrNull(1)
             .o("musicResponsiveListItemFlexColumnRenderer").o("text").runs()
-        // A playlist/album billed as a video chart/compilation — "N videos" in the subtitle, or
-        // "video" right in the title, e.g. "Daily Top Music Videos" — would have every row dropped
-        // by parseResponsiveListItem anyway.
         if (VIDEO_WORD.containsMatchIn(title) || VIDEO_WORD.containsMatchIn(subtitle)) return null
 
         return BrowseItem(
@@ -178,8 +153,6 @@ object InnertubeParser {
         )
     }
 
-    // ---- Home feed ----------------------------------------------------------
-
     fun parseHome(response: JsonObject): List<HomeShelf> {
         val sections = response.o("contents")
             .o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
@@ -192,8 +165,7 @@ object InnertubeParser {
         }
     }
 
-    /** The chips across the top of Home. Each one's navigation endpoint is FEmusic_home again, with
-     * the params that narrow it to that chip. */
+    /** The chips across the top of Home. */
     fun parseHomeChips(response: JsonObject): List<HomeChip> =
         response.o("contents")
             .o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
@@ -210,9 +182,7 @@ object InnertubeParser {
             }
             .distinctBy { it.title }
 
-    /** The Moods & genres browse page is a set of navigation-button grids, not a normal carousel.
-     * Keep the browse params on every button: they select the playlist shelves that belong to that
-     * exact mood or genre. */
+    /** The Moods & genres browse page is a set of navigation-button grids. */
     fun parseMoodAndGenres(response: JsonObject): List<MoodGenreSection> {
         val sections = response.o("contents")
             .o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
@@ -246,9 +216,7 @@ object InnertubeParser {
         }
     }
 
-    /** More Home shelves off a continuation response. Unlike the first page, a continuation
-     * envelope doesn't repeat the tabs/section-list wrapper [parseHome] reads off a fixed path —
-     * so the shelves are walked out wherever they land instead. */
+    /** More Home shelves off a continuation response. */
     fun parseHomeContinuation(root: JsonElement): List<HomeShelf> {
         val out = mutableListOf<HomeShelf>()
         fun walk(node: JsonElement) {
@@ -279,14 +247,8 @@ object InnertubeParser {
                     ?.let { song ->
                         ShelfItem(song.title, song.artist, song.thumbnailUrl, song.videoId, null, isVideo = song.isVideo)
                     }
-                // A chart row with nothing to play — "Top artists" lists the
-                // artist alone, no track — falls through parseResponsiveListItem
-                // (it demands a videoId) and used to drop the whole shelf.
                 ?: parseArtistRow(item.o("musicResponsiveListItemRenderer"))
         }
-        // A shelf billed as videos ("Video charts", "Recommended music videos")
-        // keeps the videos it can play and loses the video compilations, which
-        // open onto pages with nothing on them.
         val items = if (VIDEO_WORD.containsMatchIn(title)) parsed.filter { it.videoId != null } else parsed
         if (items.isEmpty()) return null
         val shelfTitle = title.ifBlank { "For you" }
@@ -304,8 +266,7 @@ object InnertubeParser {
         return HomeShelf(shelfTitle, items, layout = shelfLayoutFor(shelfTitle, items, fromList = true))
     }
 
-    /** Artist landing page: a "Top songs" shelf (only ~5 rows, but its header links to a playlist
-     * with the full list) plus carousels for Albums, Singles & EPs and friends. */
+    /** Artist landing page: a "Top songs" shelf (only ~5 rows. */
     fun parseArtistPage(response: JsonObject): ArtistPage {
         val sections = response.o("contents")
             .o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
@@ -316,8 +277,6 @@ object InnertubeParser {
         var moreSongs: String? = null
         val shelves = mutableListOf<HomeShelf>()
         val header = response["header"]
-        // "Top songs" rows are billed by the page they sit on: the subtitle
-        // beside them counts plays where a search row names the artist.
         val credit = Credits(artistName = artistName(header))
 
         sections.forEach { section ->
@@ -334,8 +293,6 @@ object InnertubeParser {
             section.o("musicCarouselShelfRenderer")?.let { carousel ->
                 val header = carousel.o("header").o("musicCarouselShelfBasicHeaderRenderer")
                 val title = header.o("title").runs()
-                // Releases and playlists open their pages; the Videos shelf's
-                // cards play, now that the player can show them.
                 val items = carousel.a("contents").orEmpty().mapNotNull {
                     parseTwoRowItem(it.o("musicTwoRowItemRenderer"))
                 }.filter { it.browseId != null || it.isVideo }
@@ -377,8 +334,7 @@ object InnertubeParser {
         )
     }
 
-    /** The queue behind one of the artist header's buttons — `startRadioButton` is Mix (an `RDEM…`
-     * radio), `playButton` is Shuffle (`RDAO…`). */
+    /** The queue behind one of the artist header's buttons. */
     private fun headerWatchTarget(header: JsonElement?, button: String): WatchTarget? {
         val endpoint = header.o("musicImmersiveHeaderRenderer").o(button)
             .o("buttonRenderer").o("navigationEndpoint").o("watchEndpoint")
@@ -391,26 +347,17 @@ object InnertubeParser {
         )
     }
 
-    /** Every card on a page of two-row items, wherever it sits — a carousel on Home, a grid on a
-     * "More" page such as Mixed for you. Used where the caller wants the cards and not the shelves
-     * they came in. */
+    /** Every card on a page of two-row items, wherever it sits. */
     fun parseTwoRowItemsDeep(root: JsonElement): List<ShelfItem> =
         collectRenderers(root, "musicTwoRowItemRenderer").mapNotNull(::parseTwoRowItem)
 
-    /** The header's subscribe button, as state rather than as a label — see [SubscriptionState].
-     * Same two shapes [subscriberCount] has to cope with, and read in the same order. */
+    /** The header's subscribe button, as state rather than as a label. */
     private fun subscription(header: JsonElement?): SubscriptionState? {
         val immersive = header.o("musicImmersiveHeaderRenderer") ?: return null
-        // Both shapes are tried rather than the first one found being trusted:
-        // the newer button is sometimes only the count, and a page that ships
-        // both is one where the state is on the other one.
         return listOfNotNull(
             immersive.o("subscriptionButton2").o("subscribeButtonRenderer"),
             immersive.o("subscriptionButton").o("subscribeButtonRenderer"),
         ).firstNotNullOfOrNull { button ->
-            // Absent on a signed-out response, where the button is only ever an
-            // invitation to sign in and toggling it would be a write with
-            // nothing behind it.
             val subscribed = (button["subscribed"] as? JsonPrimitive)?.booleanOrNull
                 ?: return@firstNotNullOfOrNull null
             val channelId = button.s("channelId")
@@ -423,9 +370,7 @@ object InnertubeParser {
         }
     }
 
-    /** "1.2M subscribers" off the artist header's subscribe button — YouTube ships two shapes of it
-     * depending on how the page was served, and the button itself carries the count under one of
-     * three different keys across those shapes. */
+    /** "1.2M subscribers" off the artist header's subscribe button. */
     private fun subscriberCount(header: JsonElement?): String? {
         val immersive = header.o("musicImmersiveHeaderRenderer") ?: return null
         val button2 = immersive.o("subscriptionButton2").o("subscribeButtonRenderer")
@@ -439,8 +384,7 @@ object InnertubeParser {
     private fun monthlyListeners(header: JsonElement?): String? =
         header.o("musicImmersiveHeaderRenderer").o("monthlyListenerCount").firstRunText()
 
-    /** The name the page bills itself under. A track credited to a trio hands its callers all three
-     * names at once, so the page's own header is what says which of them is actually open. */
+    /** The name the page bills itself under. */
     private fun artistName(header: JsonElement?): String? {
         val renderer = header.o("musicImmersiveHeaderRenderer")
             ?: header.o("musicVisualHeaderRenderer")
@@ -448,8 +392,7 @@ object InnertubeParser {
         return renderer.o("title").runs().takeIf { it.isNotBlank() }
     }
 
-    /** The artist's own picture, off whichever header shape came back — the immersive header serves
-     * it as `thumbnail`, the visual header as `foregroundThumbnail` over a banner. */
+    /** The artist's own picture, off whichever header shape came back. */
     private fun artistThumbnail(header: JsonElement?): String? {
         if (header == null) return null
         val immersive = header.o("musicImmersiveHeaderRenderer")
@@ -459,20 +402,13 @@ object InnertubeParser {
                 ?: visual.o("foregroundThumbnail")
                 ?: visual.o("thumbnail")
             ).o("musicThumbnailRenderer")
-            // Header shapes drift; fall back to the first image anywhere under
-            // the header rather than to the caller's album art.
             ?: collectRenderers(header, "musicThumbnailRenderer").firstOrNull()
         return renderer.o("thumbnail").a("thumbnails").best()
     }
 
-    // ---- Generic / robust ---------------------------------------------------
-
-    /** Walks the whole response collecting any `musicResponsiveListItemRenderer` that carries a
-     * videoId. Layout-agnostic, so it survives the differences between playlist, album, library
-     * and history pages. */
+    /** Walks the whole response collecting any `musicResponsiveListItemRenderer` that carries. */
     fun collectSongsDeep(root: JsonElement, show: String? = null): List<Song> {
         val out = LinkedHashMap<String, Song>()
-        // A release's own rows are credited by its header, not one by one.
         val pageCredit = pageCredit(root)
         fun walk(node: JsonElement) {
             when (node) {
@@ -495,23 +431,17 @@ object InnertubeParser {
         return out.values.toList()
     }
 
-    /** The show a podcast page lists episodes for, off its own header — or null on a page that
-     * lists no episodes. */
+    /** The show a podcast page lists episodes for, off its own header. */
     fun podcastShow(root: JsonElement): String? {
         if (collectRenderers(root, "musicMultiRowListItemRenderer").isEmpty()) return null
         return parseBrowseHeader(root)?.title
     }
 
-    /** A playlist page's own tracks, the ones YouTube suggests adding, and the token for the rest. */
+    /** A playlist page's own tracks, the ones YouTube suggests adding. */
     data class PlaylistShelfPage(val songs: List<Song>, val suggested: List<Song>, val continuation: String?)
 
-    /** A playlist page's own track list, scoped rather than walked — plus whatever YouTube offers
-     * alongside it to round the playlist out. */
+    /** A playlist page's own track list, scoped rather than walked. */
     fun parsePlaylistShelf(root: JsonElement): PlaylistShelfPage? {
-        // A later page of the playlist's own rows can also come appended by an
-        // action, with no `continuationContents` at all: the shape a long
-        // playlist's second page now has. Read as nothing, a reorder saw only
-        // the first 100 rows (#947).
         val appended = root.a("onResponseReceivedActions")?.firstNotNullOfOrNull { it.o("appendContinuationItemsAction") }
         val scope: JsonElement = root.o("continuationContents")
             ?: appended
@@ -536,10 +466,6 @@ object InnertubeParser {
             .mapNotNull { parseResponsiveListItem(it, pageCredit) }
             .filterNot { it.videoId in knownSongs }
             .distinctBy { it.videoId }
-        // The "Suggestions" shelf's own continuation reloads it with a fresh
-        // batch rather than paging it (see its "Refresh" button, wired to a
-        // `reloadContinuationData` token). Only the playlist shelf's own
-        // continuation means more real tracks.
         val token = playlistScope?.let { continuationToken(it) }
         return PlaylistShelfPage(songs, suggested, token)
     }
@@ -566,9 +492,7 @@ object InnertubeParser {
         return LibraryItemPage(out.values.toList(), continuationToken(root))
     }
 
-    /** Token for the next page of a paged response, or null once it has run out. Two token formats
-     * are in circulation. The older one: continuationItemRenderer → continuationEndpoint →
-     * continuationCommand → token */
+    /** Token for the next page of a paged response, or null once it has run out. */
     fun continuationToken(root: JsonElement): String? {
         val endpoint = collectRenderers(root, "continuationItemRenderer").firstOrNull()
             .o("continuationEndpoint")
@@ -580,12 +504,7 @@ object InnertubeParser {
         return collectRenderers(root, "nextContinuationData").firstOrNull().s("continuation")
     }
 
-    // ---- Renderers ----------------------------------------------------------
-
-    /**
-     * One track row. [fallback] is what the page it came from is billed to —
-     * see [pageCredit] — and is used only where the row itself says nothing.
-     */
+    /** One track row. */
     private fun parseResponsiveListItem(
         renderer: JsonObject?,
         fallback: Credits = Credits(),
@@ -609,34 +528,22 @@ object InnertubeParser {
             .o("musicResponsiveListItemFlexColumnRenderer").o("text").a("runs").orEmpty()
         val subtitle = subtitleRuns.joinToString("") { it.s("text").orEmpty() }
         val parts = subtitle.split(" • ").filter { it.isNotBlank() }
-        // A search row states its runtime in the subtitle; an album's own rows do not — the
-        // release is billed once in the header and the per-track duration sits in a `fixedColumns`
-        // entry off to the right instead.
         val duration = parts.lastOrNull()?.takeIf { it.matches(DURATION) }
             ?: renderer.a("fixedColumns").orEmpty().firstNotNullOfOrNull { column ->
                 column.o("musicResponsiveListItemFixedColumnRenderer")
                     .o("text").runs().takeIf { it.matches(DURATION) }
             }
-        // On the "All" tab the first segment is the row type ("Song", "Video"),
-        // not the artist — skip those so the subtitle reads like a credit.
         val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }?.lowercase(Locale.ROOT)
-        // A track row on an album lists its play count where a search row
-        // lists the artist, so a segment that reads as a tally is no credit.
         val artist = parts.firstOrNull {
             !it.matches(DURATION) && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY)
         }
 
-        // The artist/album names in the subtitle carry browse endpoints; pull
-        // them out so the long-press menu can open those pages.
         val credits = creditsOf(
             columns.flatMap {
                 it.o("musicResponsiveListItemFlexColumnRenderer").o("text").a("runs").orEmpty()
             },
         )
         val creditedArtists = artistNamesFromRuns(subtitleRuns)
-        // A podcast episode is billed to its show — "Episode • Sep 1 • Huberman Lab" — and the
-        // show links to a podcast page, not an artist, so neither credit reader above finds it and
-        // the date stood in instead.
         val show = showNameFromRuns(subtitleRuns)
         val episode = rowType == "episode" || show != null
 
@@ -651,10 +558,6 @@ object InnertubeParser {
         return Song(
             videoId = videoId,
             title = title,
-            // Preserve the whole artist segment even when only some of its
-            // names link to artist pages. The "All" tab can list only
-            // "Song • 4:30" instead, and an album's own rows can carry no
-            // credit at all, so retain the linked and page-level fallbacks.
             artist = creditedArtists
                 ?: credits.artistName?.takeIf { it.isNotBlank() }
                 ?: show
@@ -667,23 +570,15 @@ object InnertubeParser {
             artists = completeArtistCredits(artist.orEmpty(), credits.artists.ifEmpty { fallback.artists }),
             albumId = credits.albumId ?: fallback.albumId,
             albumName = credits.albumName ?: fallback.albumName,
-            // Only playlist rows carry one; on an album or a search hit this
-            // is simply absent, which is what makes "remove from playlist"
-            // offer itself exactly where it means something.
             setVideoId = renderer.o("playlistItemData").s("playlistSetVideoId"),
-            // The row type word is the clean signal when present ("All" tab). YouTube also states
-            // the kind on the play endpoint, and that is the one to trust over art: a music video
-            // can carry a square thumbnail, while a catalogue track can carry a widescreen one.
             isVideo = !episode && (rowType == "video" || (videoType ?: thumbnails.isNotSquare())),
             isPodcast = episode,
             isExplicit = renderer.hasExplicitBadge(),
-            // Extract the "Remove from history" feedback token from the row's menu, if present.
             feedbackToken = extractFeedbackToken(renderer),
         )
     }
 
-    /** One podcast episode, as a show page lists them (`musicMultiRowListItemRenderer`) — the only
-     * rows on it, so before this was read a show opened onto nothing to list and nothing to play. */
+    /** One podcast episode, as a show page lists them (`musicMultiRowListItemRenderer`). */
     private fun parseMultiRowListItem(renderer: JsonObject?, show: String?): Song? {
         if (renderer == null) return null
         val videoId = renderer.o("onTap").o("watchEndpoint").s("videoId")
@@ -712,9 +607,7 @@ object InnertubeParser {
         )
     }
 
-    /** "2 hr 43 min" as the "2:43:00" every other row states its runtime in, which is what
-     * [com.lilybloom.music.data.model.durationMillis] reads. Null for anything it can't read, such
-     * as another language's units. */
+    /** "2 hr 43 min" as the "2:43:00" every other row states its runtime in. */
     private fun episodeRuntime(text: String): String? {
         var seconds = 0L
         RUNTIME_PART.findAll(text).forEach { part ->
@@ -785,16 +678,13 @@ object InnertubeParser {
         )
     }
 
-    /** Who the rows inside a promoted card are by, or null if the card isn't one that bills them. */
+    /** Who the rows inside a promoted card are by. */
     private fun cardShelfCredit(card: JsonObject): Credits? {
         val endpoint = card.o("onTap").o("browseEndpoint") ?: return null
         val pageType = endpoint.o("browseEndpointContextSupportedConfigs")
             .o("browseEndpointContextMusicConfig").s("pageType").orEmpty()
         if ("ARTIST" !in pageType) return null
         val name = card.o("title").runs().takeIf { it.isNotBlank() } ?: return null
-        // Deliberately no album: the card says who the song is by and nothing
-        // about which release it came off, and a guess there would show up as a
-        // wrong "go to album" in the row's own long-press menu.
         return Credits(artistId = endpoint.s("browseId"), artistName = name)
     }
 
@@ -804,8 +694,6 @@ object InnertubeParser {
         val browseId = endpoint.s("browseId") ?: return null
         val pageType = endpoint.o("browseEndpointContextSupportedConfigs")
             .o("browseEndpointContextMusicConfig").s("pageType").orEmpty()
-        // An upload YouTube never matched to the catalogue, billed as an "Episode" and opening an
-        // `MPED…` page.
         if ("NON_MUSIC_AUDIO_TRACK" in pageType) return null
         val title = renderer.o("title").runs()
         if (title.isBlank()) return null
@@ -827,9 +715,7 @@ object InnertubeParser {
         )
     }
 
-    /** A chart row that names an artist rather than a track — "Top artists" on the Charts page
-     * lists 40 of them with no song attached, so there is no `videoId` for
-     * [parseResponsiveListItem] to key off and it returns null for every one. */
+    /** A chart row that names an artist rather than a track. */
     private fun parseArtistRow(renderer: JsonObject?): ShelfItem? {
         if (renderer == null) return null
         val endpoint = renderer.o("navigationEndpoint").o("browseEndpoint")
@@ -866,9 +752,7 @@ object InnertubeParser {
         val albumName: String? = null,
     )
 
-    /** The artist and album a run list links out to, and every credited artist. A byline states one
-     * navigation endpoint per artist, so a collaboration arrives here as several runs rather than
-     * as one run with a longer name. */
+    /** The artist and album a run list links out to, and every credited artist. */
     private fun creditsOf(runs: List<JsonElement>): Credits {
         var credits = Credits()
         val artists = mutableListOf<ArtistRef>()
@@ -894,9 +778,7 @@ object InnertubeParser {
         return if (artists.isEmpty()) credits else credits.copy(artists = artists)
     }
 
-    /** Every name in the artist segment, including names without a browse link. YouTube alternates
-     * name and separator runs inside a bullet-delimited segment, but only some names are
-     * guaranteed to carry an artist endpoint. */
+    /** Every name in the artist segment, including names without a browse link. */
     private fun artistNamesFromRuns(runs: List<JsonElement>): String? {
         val groups = mutableListOf<MutableList<JsonElement>>(mutableListOf())
         runs.forEach { run ->
@@ -920,19 +802,12 @@ object InnertubeParser {
         }.distinct().joinToString(", ").ifBlank { null }
     }
 
-    /** Who a release page is billed to, off its own header. An album or single doesn't repeat the
-     * credit on every track — it says "Single • Dhanda Nyoliwala" once at the top and then lists
-     * bare titles. */
+    /** Who a release page is billed to, off its own header. */
     private fun pageCredit(root: JsonElement): Credits {
         val header = HEADER_RENDERERS.firstNotNullOfOrNull {
             collectRenderers(root, it).firstOrNull()
         } ?: return Credits()
-        // The current header hangs the artist off a strapline above the title;
-        // the older one packs it into the subtitle, "Album • Artist • 2024".
         val lines = HEADER_CREDIT_LINES.map { header.o(it).a("runs").orEmpty() }
-        // Split per line, not across them: the strapline and the subtitle are
-        // separate sentences, and running them together would weld the artist
-        // onto the word that says this is a release at all.
         val parts = lines.flatMap { line ->
             line.joinToString("") { it.s("text").orEmpty() }.split(" • ", " · ").map(String::trim)
         }
@@ -941,8 +816,6 @@ object InnertubeParser {
         val credits = creditsOf(lines.flatten())
         val creditedArtists = lines.firstNotNullOfOrNull(::artistNamesFromRuns)
         if (creditedArtists != null) return credits.copy(artistName = creditedArtists)
-        // An artist YouTube has no page for is named in the same line without
-        // a link to follow, leaving the name as the only thing to go on.
         val name = parts.firstOrNull {
             it.isNotBlank() && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY) &&
                 !it.matches(YEAR) && !it.matches(DURATION)
@@ -958,17 +831,13 @@ object InnertubeParser {
         val thumbnailUrl: String?,
     )
 
-    /** What a release or playlist page calls itself. Every other way into a detail page comes from
-     * a card that already carried the name and the cover, so nothing used to have to ask. */
+    /** What a release or playlist page calls itself. */
     fun parseBrowseHeader(root: JsonElement): BrowseHeader? {
         val header = HEADER_RENDERERS.firstNotNullOfOrNull {
             collectRenderers(root, it).firstOrNull()
         } ?: return null
         val title = header.o("title").runs()
         if (title.isBlank()) return null
-        // Current headers split the artist and release details across these two lines: the
-        // strapline has the artist, while the subtitle holds "Album • 2024". Keep both; taking
-        // only the first silently loses the release year on album pages.
         val subtitle = HEADER_CREDIT_LINES
             .map { header.o(it).runs() }
             .filter { it.isNotBlank() }
@@ -977,16 +846,12 @@ object InnertubeParser {
         return BrowseHeader(
             title = title,
             subtitle = subtitle,
-            // Header shapes drift — a cropped square here, a plain thumbnail
-            // there — so the first image under the header is the cover.
             thumbnailUrl = collectRenderers(header, "musicThumbnailRenderer").firstOrNull()
                 .o("thumbnail").a("thumbnails").best(),
         )
     }
 
-    /** The playlist that contains a catalogue album's complete track listing. Album browse pages
-     * can expose only a short preview even though their header reports the release's full song
-     * count. */
+    /** The playlist that contains a catalogue album's complete track listing. */
     fun parseAlbumPlaylistId(root: JsonElement): String? {
         val header = HEADER_RENDERERS.firstNotNullOfOrNull {
             collectRenderers(root, it).firstOrNull()
@@ -1000,8 +865,6 @@ object InnertubeParser {
                 ?.let { return it }
         }
 
-        // Some album layouts omit the header play button but repeat the same
-        // playlist in the canonical album URL.
         val canonical = root.o("microformat").o("microformatDataRenderer").s("urlCanonical")
             ?: return null
         return canonical.substringAfter("list=", missingDelimiterValue = "")
@@ -1017,8 +880,7 @@ object InnertubeParser {
             ?: endpoint.o("watchEndpoint").s("playlistId")
     }
 
-    /** The editorial blurb YouTube Music writes for a release or an artist — "About the album" /
-     * "About the artist" on the web player. */
+    /** The editorial blurb YouTube Music writes for a release or an artist. */
     fun parseDescription(root: JsonElement): String? {
         val shelf = collectRenderers(root, "musicDescriptionShelfRenderer")
             .firstOrNull()?.o("description").runs()
@@ -1031,8 +893,7 @@ object InnertubeParser {
         return onHeader
     }
 
-    /** The account header buried in the `account_menu` popup. Not every client gets an `email` back
-     * — some return only the @handle — so whichever is present is used as the secondary line. */
+    /** The account header buried in the `account_menu` popup. */
     fun parseAccount(response: JsonElement): Account? {
         val header = collectRenderers(response, "activeAccountHeaderRenderer").firstOrNull()
             ?: return null
@@ -1070,9 +931,7 @@ object InnertubeParser {
             )
         }.distinctBy { it.key }
 
-    /** How many rows of a watch queue YouTube paired with their other version (a
-     * `playlistPanelVideoWrapperRenderer`), and how many of those pairs offered an audio track —
-     * for the debug log, since signed-out responses carry no pairs at all. */
+    /** How many rows of a watch queue YouTube paired with their other version (a. */
     fun watchQueuePairs(root: JsonElement): Pair<Int, Int> {
         val wrappers = collectRenderers(root, "playlistPanelVideoWrapperRenderer")
         return wrappers.size to wrappers.count { wrapper -> wrapperRenderers(wrapper).any { it.isAudioTrack() } }
@@ -1085,9 +944,7 @@ object InnertubeParser {
     /** A catalogue song (ATV), as opposed to a music video upload. */
     private fun JsonObject.isAudioTrack(): Boolean = musicVideoType() == MUSIC_VIDEO_TYPE_ATV
 
-    /** The kind YouTube says this row is, where it says so. A track row states it on the play
-     * button's watch endpoint rather than on a top-level `navigationEndpoint`, so both placements
-     * are read. */
+    /** The kind YouTube says this row is, where it says so. */
     private fun JsonObject.musicVideoType(): String? =
         o("navigationEndpoint").o("watchEndpoint").watchMusicVideoType()
             ?: o("overlay").o("musicItemThumbnailOverlayRenderer").o("content")
@@ -1112,8 +969,6 @@ object InnertubeParser {
     /** Tracks of a watch queue (`next` response) — the AutoPlay radio mix. */
     fun parseWatchQueue(root: JsonElement, preferAudio: Boolean = false, preferVideo: Boolean = false): List<Song> {
         val out = LinkedHashMap<String, Song>()
-        // Each pair stands in the queue as one row: the audio half where
-        // there is one, and the other half dropped.
         val replacements = HashMap<String, JsonObject>()
         val dropped = HashSet<String>()
         if (preferAudio || preferVideo) {
@@ -1141,13 +996,9 @@ object InnertubeParser {
         val videoId = renderer.s("videoId") ?: return null
         val title = renderer.o("title").runs()
         if (title.isBlank()) return null
-        // The byline packs artist, views and likes into one run list; only
-        // the leading runs before the first bullet are the credit.
         val bylineRuns = renderer.o("longBylineText").a("runs").orEmpty()
         val byline = bylineRuns.map { it.s("text").orEmpty() }
         val artist = byline.takeWhile { !it.contains("•") }.joinToString("").trim()
-        // Those same runs link out to the artist and album pages, which is
-        // how a track started from the queue knows where it came from.
         val credits = creditsOf(bylineRuns)
         return Song(
             videoId = videoId,
@@ -1159,20 +1010,14 @@ object InnertubeParser {
             artists = completeArtistCredits(artist.orEmpty(), credits.artists),
             albumId = credits.albumId,
             albumName = credits.albumName,
-            // A catalogue track is credited "Artist • Album • Year"; the
-            // matching music video is "Artist • 417M views • 2.4M likes".
             isVideo = byline.any { it.contains("views", ignoreCase = true) },
             isPodcast = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_PODCAST_EPISODE,
             isExplicit = renderer.hasExplicitBadge(),
         )
     }
 
-    /** The other version of [videoId] as YouTube Music itself pairs it — the song for an official
-     * video when [wantAudio], the video for a song otherwise — with the time map its Song/Video
-     * switch uses, when the response carries one. */
+    /** The other version of [videoId] as YouTube Music itself pairs it. */
     fun parseVersionPair(root: JsonElement, videoId: String, wantAudio: Boolean): VersionPair? {
-        // A row whose type YouTube left out is still the other half of a pair;
-        // only a row that says it is the wrong kind is turned away.
         fun JsonObject.fits(): Boolean = musicVideoType()?.let { (it == MUSIC_VIDEO_TYPE_ATV) == wantAudio } ?: true
 
         collectRenderers(root, "playlistPanelVideoWrapperRenderer").forEach { wrapper ->
@@ -1193,9 +1038,7 @@ object InnertubeParser {
         return null
     }
 
-    /** A counterpart's `segmentMap`: primary-side start, counterpart-side start and length of every
-     * stretch the two share. The numbers are int64s, which protobuf's JSON mapping writes as
-     * strings, so both forms are read. */
+    /** A counterpart's `segmentMap`: primary-side start. */
     private fun timeMapOf(counterpart: JsonObject): VersionTimeMap? {
         val segments = counterpart.o("segmentMap").a("segment").orEmpty().mapNotNull { segment ->
             val from = segment.s("primaryVideoStartTimeMilliseconds")?.toLongOrNull() ?: return@mapNotNull null
@@ -1207,36 +1050,27 @@ object InnertubeParser {
         return segments.takeIf { it.isNotEmpty() }?.let(::VersionTimeMap)
     }
 
-    /**
-     * The "Remove from history" feedback token on a history row's menu, or
-     * null. Only accepts items with icon type REMOVE_FROM_HISTORY or DELETE.
-     */
+    /** The "Remove from history" feedback token on a history row's menu, or null. */
     private fun extractFeedbackToken(renderer: JsonObject): String? {
         val items = renderer.o("menu")?.o("menuRenderer")?.a("items") ?: return null
 
         for (item in items) {
             val rendererKey = (item as? JsonObject)?.keys?.firstOrNull() ?: continue
-            // Skip toggle items (like, dislike, library add/remove, etc.)
             if (rendererKey == "toggleMenuServiceItemRenderer") continue
 
             val service = item.o("menuServiceItemRenderer") ?: continue
 
-            // Check icon type — accept both the old DELETE and the current REMOVE_FROM_HISTORY.
             val iconType = service.o("icon")?.s("iconType")
                 ?: service.o("defaultIcon")?.s("iconType")
             if (iconType != "DELETE" && iconType != "REMOVE_FROM_HISTORY") continue
 
-            // Find the token at any depth inside this item's subtree.
             return findFeedbackTokenInSubtree(service)
         }
 
         return null
     }
 
-    /**
-     * Search [root]'s subtree for a `feedbackEndpoint.feedbackToken` string
-     * at any depth. JSON trees have no cycles, so unbounded recursion is safe.
-     */
+    /** Search [root]'s subtree for a `feedbackEndpoint.feedbackToken` string at any depth. */
     private fun findFeedbackTokenInSubtree(root: JsonElement?): String? {
         if (root == null) return null
         if (root is JsonObject) {
@@ -1257,16 +1091,12 @@ object InnertubeParser {
         return null
     }
 
-    /** The account's own state for one track, read off the watch queue's row menu: the thumbs
-     * rating, and the tokens that toggle library membership. */
+    /** The account's own state for one track, read off the watch queue's row menu. */
     fun parseSongMenu(root: JsonElement, videoId: String): SongMenu? {
         val row = collectRenderers(root, "playlistPanelVideoRenderer")
             .firstOrNull { it.s("videoId") == videoId }
             ?: return null
 
-        // Null, not INDIFFERENT, for anything this row doesn't actually say —
-        // see [SongMenu.likeStatus]. A missing like button and a stated
-        // "no rating" are different answers and must not collapse into one.
         val likeStatus = when (
             collectRenderers(row, "likeButtonRenderer").firstOrNull().s("likeStatus")
         ) {
@@ -1276,13 +1106,8 @@ object InnertubeParser {
             else -> null
         }
 
-        // A row's menu carries several toggles that all hang a feedback token off the same
-        // endpoint — "Don't recommend this", "Remove from history".
         val toggle = collectRenderers(row, "toggleMenuServiceItemRenderer")
             .firstOrNull { it.feedbackToken("defaultServiceEndpoint") != null && it.isLibraryToggle }
-        // A toggle states the action available *now* as its default and the
-        // way back as its toggled half, so which icon leads also says whether
-        // the track is in the library already.
         val defaultAdds = toggle.o("defaultIcon").s("iconType") == "LIBRARY_ADD"
         val defaultToken = toggle.feedbackToken("defaultServiceEndpoint")
         val toggledToken = toggle.feedbackToken("toggledServiceEndpoint")
@@ -1298,10 +1123,7 @@ object InnertubeParser {
     private fun JsonElement?.feedbackToken(endpoint: String): String? =
         this.o(endpoint).o("feedbackEndpoint").s("feedbackToken")
 
-    /**
-     * Whether a toggle menu item is the library one, told by its icons rather
-     * than by its label — the label is localised, the icon type never is.
-     */
+    /** Whether a toggle menu item is the library one. */
     private val JsonElement?.isLibraryToggle: Boolean
         get() = LIBRARY_ICONS.any {
             o("defaultIcon").s("iconType") == it || o("toggledIcon").s("iconType") == it
@@ -1309,8 +1131,7 @@ object InnertubeParser {
 
     private val LIBRARY_ICONS = setOf("LIBRARY_ADD", "LIBRARY_REMOVE", "LIBRARY_SAVED")
 
-    /** Whether the album or playlist a browse response describes is in the library, and the id that
-     * would change that — see [LibraryState]. */
+    /** Whether the album or playlist a browse response describes is in the library. */
     fun parseLibraryState(root: JsonElement): LibraryState? {
         val buttons = collectRenderers(root, "musicResponsiveHeaderRenderer")
             .firstOrNull()
@@ -1319,36 +1140,25 @@ object InnertubeParser {
         val save = buttons.firstNotNullOfOrNull { it.o("toggleButtonRenderer")?.takeIf { b -> b.isSaveToggle } }
             ?: return null
         if (save.s("isDisabled") == "true") return null
-        // A play button states the release as a playlist, which is the one
-        // thing on the page that names what saving would act on.
         val play = buttons.firstNotNullOfOrNull { it.o("musicPlayButtonRenderer").o("playNavigationEndpoint") }
         return LibraryState(
             playlistId = play.o("watchPlaylistEndpoint").s("playlistId")
                 ?: play.o("watchEndpoint").s("playlistId")
                 ?: return null,
-            // The toggle carries the answer directly, rather than the
-            // which-icon-leads reading a menu toggle needs: a button that is
-            // *shown* toggled is one whose release is already saved.
             saved = save.s("isToggled") == "true",
         )
     }
 
-    /** Whether a header toggle is the save-to-library one rather than the description's expander,
-     * told by its icons for the same reason [isLibraryToggle] is: the label is localised, the icon
-     * type never is. */
+    /** Whether a header toggle is the save-to-library one rather than the description's. */
     private val JsonElement?.isSaveToggle: Boolean
         get() = o("defaultIcon").s("iconType") == "BOOKMARK_BORDER" ||
             o("toggledIcon").s("iconType") == "BOOKMARK"
 
-    /** Whether a playlist page is one the account *made*, rather than one it merely saved — null
-     * when the response doesn't say either way. */
+    /** Whether a playlist page is one the account *made*, rather than one it merely saved. */
     fun parsePlaylistOwned(root: JsonElement): Boolean? {
         if (collectRenderers(root, "musicEditablePlaylistDetailHeaderRenderer").isNotEmpty()) {
             return true
         }
-        // Scoped to the header, not walked for: every track row on the page
-        // carries its own menu, and a row's "Remove from playlist" would
-        // answer for the row rather than for the playlist.
         val header = collectRenderers(root, "musicResponsiveHeaderRenderer").firstOrNull()
             ?: return null
         if (collectRenderers(header, "menuNavigationItemRenderer")
@@ -1362,9 +1172,7 @@ object InnertubeParser {
     /** Header menu icons only the playlist's owner is offered. */
     private val OWNER_ICONS = setOf("DELETE", "EDIT")
 
-    /** The playlists the account can be asked to add a track to. `FEmusic_liked_playlists` also
-     * carries the "New playlist" tile (no browse id, so it never survives [parseLibraryItems]),
-     * the Liked Music auto-playlist and YouTube's own generated mixes. */
+    /** The playlists the account can be asked to add a track to. `FEmusic_liked_playlists`. */
     fun parseUserPlaylists(root: JsonElement): List<UserPlaylist> =
         parseUserPlaylists(parseLibraryItems(root))
 
@@ -1387,24 +1195,16 @@ object InnertubeParser {
         if (title.isBlank()) return null
         val endpoint = renderer.o("navigationEndpoint")
         val browseId = endpoint.o("browseEndpoint").s("browseId")
-        // History/"Listen again" cards for tracks YouTube never catalogued
-        // as a proper Song carry no watchEndpoint at all — just a browseId
-        // to a "non-music audio track page" prefixed MPED<videoId>. That's
-        // the actual video id, not a real browsable page.
         val videoId = endpoint.o("watchEndpoint").s("videoId")
             ?: browseId?.takeIf { it.startsWith("MPED") }?.removePrefix("MPED")
         val resolvedBrowseId = browseId?.takeUnless { it.startsWith("MPED") }
         val thumbnails = renderer.o("thumbnailRenderer").o("musicThumbnailRenderer")
             .o("thumbnail").a("thumbnails")
         val subtitle = renderer.o("subtitle").runs()
-        // A card with no browse target is a playable track, not an album, playlist or artist.
         val videoType = renderer.musicVideoType().asVideoOrNull()
         val widescreen = thumbnails.isNotSquare() ||
             renderer.s("aspectRatio")?.contains("16_9") == true
         val isVideo = resolvedBrowseId == null && videoId != null && (videoType ?: widescreen)
-        // An album/playlist billed as a video chart/compilation — "N videos" in the subtitle, or
-        // "video" in the card's own title (e.g. "Daily Top Music Videos") — is the same dead-end
-        // as in parseBrowseItem.
         if (resolvedBrowseId != null &&
             !resolvedBrowseId.startsWith("VL") &&
             !resolvedBrowseId.startsWith("PL") &&
@@ -1424,9 +1224,7 @@ object InnertubeParser {
         )
     }
 
-    /** The credit out of a shelf card's subtitle, which reads "Song • Chelsea Wolfe" rather than
-     * just the artist — [parseTwoRowItem] keeps the whole line because the card shows it as
-     * billed. */
+    /** The credit out of a shelf card's subtitle. */
     fun artistFromSubtitle(subtitle: String): String {
         val parts = subtitle.split(" • ").map(String::trim).filter { it.isNotBlank() }
         return parts.firstOrNull {
@@ -1434,9 +1232,7 @@ object InnertubeParser {
         } ?: subtitle
     }
 
-    /** Playlist-id prefixes nothing can be added to: `LM` is Liked Music (a song joins it by being
-     * liked), `SE` is Episodes for Later, `RD` is a generated radio mix, and `OLAK`/`MPRE` are
-     * albums wearing a playlist id. */
+    /** Playlist-id prefixes nothing can be added to. */
     private val NOT_EDITABLE = listOf("LM", "SE", "RD", "OLAK", "MPRE")
 
     /** YouTube nests this badge differently across search, album and queue renderers. */
@@ -1472,12 +1268,9 @@ object InnertubeParser {
         "song", "video", "album", "single", "ep", "artist",
         "playlist", "podcast", "episode",
     )
-    /** Flags a browse card as video content: "50 videos" in a subtitle (instead of "50 songs"), or
-     * the word right in a title like "Daily Top Music Videos". */
+    /** Flags a browse card as video content: "50 videos" in a subtitle (instead of "50. */
     private val VIDEO_WORD = Regex("""\bvideos?\b""", RegexOption.IGNORE_CASE)
 }
-
-// ---- Tiny JSON navigation helpers (null-safe, never throw) ------------------
 
 private fun JsonElement?.o(key: String): JsonObject? =
     (this as? JsonObject)?.get(key) as? JsonObject
@@ -1488,10 +1281,7 @@ private fun JsonElement?.a(key: String): JsonArray? =
 private fun JsonElement?.s(key: String): String? =
     ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull
 
-/**
- * The first string under [key] anywhere in the subtree, by name rather than by
- * path — for a value whose position is not promised. See [InnertubeParser.parseAccountChannels].
- */
+/** The first string under [key] anywhere in the subtree, by name rather than by path. */
 private fun JsonElement?.findString(key: String): String? = when (this) {
     is JsonObject -> {
         (this[key] as? JsonPrimitive)?.contentOrNull
@@ -1524,13 +1314,10 @@ private fun JsonElement?.runs(): String =
 private fun JsonElement?.firstRunText(): String? =
     this.a("runs")?.firstOrNull().s("text")
 
-/** Last thumbnail is the largest, taken exactly as offered. This used to rewrite the size hint up
- * to 544px on the way past, on the reasoning that YouTube will serve any size asked for and bigger
- * is better. */
+/** Last thumbnail is the largest, taken exactly as offered. */
 private fun JsonArray?.best(): String? = this?.lastOrNull().s("url")
 
-/** Catalogue art is always square; a music-video upload's thumbnail is widescreen. Missing
- * dimensions default to "square" so a row is never dropped just because the field wasn't present. */
+/** Catalogue art is always square; a music-video upload's thumbnail is widescreen. */
 private fun JsonArray?.isNotSquare(): Boolean {
     val last = this?.lastOrNull()
     val width = last.s("width")?.toDoubleOrNull() ?: return false

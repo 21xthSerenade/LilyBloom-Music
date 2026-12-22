@@ -1,16 +1,13 @@
 package com.lilybloom.music.data.lyrics
 
-/** One word of a line, with the stretch of the song it is sung over. Apple's TTML splits long words
- * into syllables. */
+/** One word of a line, with the stretch of the song it is sung over. */
 data class LyricWord(
     val startMs: Long,
     val endMs: Long,
     val text: String,
     val syllables: List<LyricSyllable> = emptyList(),
 ) {
-    /** How many of [text]'s characters have been sung at [positionMs], as a fraction. Each syllable
-     * fills its own characters over its own time, and a pause between two of them rests on the
-     * boundary rather than creeping into the next one before it is sung. */
+    /** How many of [text]'s characters have been sung at [positionMs], as a fraction. */
     fun charsSungAt(positionMs: Long): Float {
         if (positionMs <= startMs) return 0f
         if (positionMs >= endMs) return text.length.toFloat()
@@ -29,11 +26,9 @@ data class LyricWord(
         return text.length.toFloat()
     }
 
-    /** This word with every character [drop] matches taken out of its text, and the syllables moved
-     * to keep covering the same letters. Null if nothing is left. */
+    /** This word with every character [drop] matches taken out of its text. */
     fun withoutChars(drop: (Char) -> Boolean): LyricWord? {
         if (text.none(drop)) return this
-        // Where each old offset lands once the dropped characters are gone.
         val moved = IntArray(text.length + 1)
         val kept = StringBuilder()
         text.forEachIndexed { index, char ->
@@ -55,10 +50,7 @@ data class LyricWord(
     }
 }
 
-/**
- * One separately timed piece of a [LyricWord]: the characters [startChar]
- * until [endChar] of the word's text, sung from [startMs] to [endMs].
- */
+/** One separately timed piece of a [LyricWord]. */
 data class LyricSyllable(
     val startMs: Long,
     val endMs: Long,
@@ -66,9 +58,7 @@ data class LyricSyllable(
     val endChar: Int,
 ) {
     companion object {
-        /** Tidies a word's syllables, as a parser collected them, into what [LyricWord.charsSungAt]
-         * expects: in order, end to end with no characters between them, and covering the whole of
-         * a [length]-character word. */
+        /** Tidies a word's syllables, as a parser collected them. */
         fun normalized(parts: List<LyricSyllable>, length: Int): List<LyricSyllable> {
             val usable = parts
                 .filter { it.endChar > it.startChar && it.startChar < length }
@@ -86,13 +76,10 @@ data class LyricSyllable(
     }
 }
 
-/** Which side of the panel a line is sung from. A duet is written in TTML as a `ttm:agent` per
- * line, and Apple lays the two voices out on opposite sides so a call-and-response reads as two
- * people rather than one long verse. */
+/** Which side of the panel a line is sung from. */
 enum class LyricAlignment { Start, End }
 
-/** One synced line. [timeMs] is when it starts; a blank [text] is an instrumental stretch — LRC
- * files mark those with a bare timestamp. */
+/** One synced line. */
 data class LyricLine(
     val timeMs: Long,
     val text: String,
@@ -107,9 +94,7 @@ data class LyricLine(
 
     val isWordSynced: Boolean get() = words.isNotEmpty()
 
-    /** Where each of [words] sits in [text], as character ranges. Walked from where the last one
-     * ended rather than searched from the start, so a word repeated in the line lines up with its
-     * own occurrence — the same walk [revealedChars] does. */
+    /** Where each of [words] sits in [text], as character ranges. */
     val wordSpans: List<IntRange> by lazy(LazyThreadSafetyMode.NONE) {
         var offset = 0
         words.map { word ->
@@ -120,9 +105,7 @@ data class LyricLine(
         }
     }
 
-    /** Where each separately timed piece of the line sits in [text]: a word's syllables where the
-     * provider split it, the word itself where it did not. The sweep crosses each of these at a
-     * steady pace of its own. */
+    /** Where each separately timed piece of the line sits in [text]. */
     val sweepSpans: List<IntRange> by lazy(LazyThreadSafetyMode.NONE) {
         words.flatMapIndexed { index, word ->
             val span = wordSpans[index]
@@ -138,14 +121,10 @@ data class LyricLine(
     fun isLifted(positionMs: Long): Boolean {
         val first = words.firstOrNull() ?: return false
         if (positionMs <= first.startMs) return false
-        // A word animated letter by letter runs on past the ordinary fall — its
-        // last letter only starts moving as the word ends. Stopping at the fall
-        // would drop that letter back to the line mid-swell.
         return positionMs < words.last().endMs + RISE_MS || isGrowing(positionMs)
     }
 
-    /** The stretch of the song over which anything drawn for this line moves — the sweep, the lift
-     * and its settle, a held word's letters — from [animatesFromMs] to [animatesUntilMs]. */
+    /** The stretch of the song over which anything drawn for this line moves. */
     val animatesFromMs: Long by lazy(LazyThreadSafetyMode.NONE) {
         minOf(timeMs, words.firstOrNull()?.startMs ?: timeMs)
     }
@@ -157,8 +136,7 @@ data class LyricLine(
         maxOf(endMs, settled, grown)
     }
 
-    /** How far the word covering [positionMs] has lifted, 0..1. Apple Music's words don't only
-     * light up, they rise as they land and settle back once they are past. */
+    /** How far the word covering [positionMs] has lifted, 0..1. */
     fun wordLift(index: Int, positionMs: Long): Float {
         val word = words.getOrNull(index) ?: return 0f
         val riseMs = (word.endMs - word.startMs).toFloat().coerceIn(RISE_MIN_MS, RISE_MS)
@@ -167,21 +145,17 @@ data class LyricLine(
         return liftHeight(word) * smooth(minOf(rising, falling))
     }
 
-    /** Whether anything actually told us when the singing stops, rather than only when it starts.
-     * Word timings carry it, and so does a provider that stamps the line's own end
-     * ([sungUntilMs]). */
+    /** Whether anything actually told us when the singing stops. */
     val hasKnownEnd: Boolean get() = words.isNotEmpty() || sungUntilMs != null
 
-    /** When the last word finishes — or the line's own end where the provider gave one, or [timeMs]
-     * when nothing did. Check [hasKnownEnd] before reading a silence out of this. */
+    /** When the last word finishes — or the line's own end where the provider gave one. */
     val endMs: Long
         get() {
             val lead = words.lastOrNull()?.endMs ?: sungUntilMs ?: timeMs
             return maxOf(lead, background?.endMs ?: lead)
         }
 
-    /** How far through the line the singing has got, 0..1, as a fractional index into [text]. The
-     * sweep reveals up to this character. */
+    /** How far through the line the singing has got, 0..1, as a fractional index into [text]. */
     fun revealedChars(positionMs: Long): Float {
         timingSource?.let { source ->
             if (source.text.isEmpty()) return 0f
@@ -191,15 +165,10 @@ data class LyricLine(
         if (words.isEmpty()) return if (positionMs >= timeMs) text.length.toFloat() else 0f
         var offset = 0
         words.forEachIndexed { index, word ->
-            // Where this word sits in [text]. Built by walking rather than
-            // searching, so a word repeated in the line still lines up.
             val start = text.indexOf(word.text, offset).takeIf { it >= 0 } ?: offset
             val end = start + word.text.length
             if (positionMs < word.startMs) return start.toFloat()
             if (positionMs < word.endMs) return start + word.charsSungAt(positionMs)
-            // Past this word: the trailing space fills over the pause before
-            // the next one, so the highlight keeps creeping instead of resting
-            // on the word's last letter.
             val next = words.getOrNull(index + 1)
             if (next != null && positionMs < next.startMs) {
                 val gapStart = text.indexOf(next.text, end).takeIf { it >= 0 } ?: end
@@ -212,9 +181,7 @@ data class LyricLine(
         return text.length.toFloat()
     }
 
-    /** How much of a word's lift is left at [positionMs] — its full [liftHeight] while it is being
-     * sung, easing to 0 over [RISE_MS] once it is past. Carries the height so a letter-by-letter
-     * word comes to rest at exactly the lift [wordLift] hands it over to. */
+    /** How much of a word's lift is left at [positionMs]. */
     fun wordFall(index: Int, positionMs: Long): Float {
         val word = words.getOrNull(index) ?: return 0f
         val falling = (1f - (positionMs - word.endMs) / RISE_MS).coerceIn(0f, 1f)
@@ -232,9 +199,7 @@ data class LyricLine(
     fun growingAt(index: Int): GrowingWord? =
         growingWords.firstOrNull { it.index == index }
 
-    /** Whether any word on this line is mid-flight at [positionMs]. Answered without touching the
-     * words themselves, so the lines that have no held word — which is most of them — settle it in
-     * a comparison. */
+    /** Whether any word on this line is mid-flight at [positionMs]. */
     fun isGrowing(positionMs: Long): Boolean = growingWords.any {
         positionMs >= it.startMs && positionMs <= it.restsAtMs
     }
@@ -260,23 +225,16 @@ class GrowingWord internal constructor(
 
     init {
         val held = (endMs - startMs).coerceAtLeast(1L).toFloat()
-        // How much of the full treatment this word has earned. Cubed, so the
-        // difference between a word held for a second and one held for three is
-        // most of the range and everything under a second is barely anything —
-        // the alternative reads as every word twitching.
         val earned = ((held - GROW_RAMP_MIN_MS) / (GROW_RAMP_MAX_MS - GROW_RAMP_MIN_MS))
             .coerceIn(0f, 1f)
             .let { it * it * it }
         val decay = decayRate(chars, held)
-        // A word barely over the line glows less than one held twice as long,
-        // and a long word spreads what it has over more letters.
         val bloomPace = minOf(GROW_BLOOM_PACE_MAX, held / GROW_BLOOM_PACE_MS)
         val bloomSpread = when {
             chars <= 3 -> GROW_BLOOM_SHORT
             chars >= 6 -> GROW_BLOOM_LONG
             else -> 1f
         }
-        // Short words swell a little more, having fewer letters to do it with.
         val base = if (chars <= 3) GROW_BASE_SHORT else GROW_BASE_LONG
         val liftPace = (held / GROW_LIFT_PACE_MS).coerceIn(GROW_LIFT_FLOOR, 1f)
 
@@ -286,12 +244,7 @@ class GrowingWord internal constructor(
             val scale = 1f + base + reach * GROW_SCALE_RANGE
             scalePeak[i] = scale * GROW_SCALE_TRIM
             bloomPeak[i] = (GROW_BLOOM_FLOOR + reach * GROW_BLOOM_RANGE) * bloomPace * bloomSpread
-            // The lift is read off the swell rather than set on its own: a
-            // letter that grows more rises further, which is what keeps the two
-            // reading as one movement instead of two.
             risePeak[i] = ((scale - 1f) / GROW_SCALE_CEILING) * liftPace
-            // Letters lean away from the middle of the word as it swells, so it
-            // opens outwards rather than every letter sliding the same way.
             val centre = (i + 0.5f) / chars
             shiftPeak[i] = (centre - 0.5f) * 2f * (scale - 1f) * GROW_SHIFT_EM * GROW_SCALE_TRIM
         }
@@ -300,9 +253,7 @@ class GrowingWord internal constructor(
         restsAtMs = startMs + (held * last).toLong()
     }
 
-    /** Where letter [charIndex] has got to at [positionMs], written into [into] rather than
-     * returned: this runs for every letter of the word on every frame, three times over — dim
-     * copy, lit copy and bloom. */
+    /** Where letter [charIndex] has got to at [positionMs]. */
     fun sampleInto(charIndex: Int, positionMs: Long, into: CharGrowth) {
         val span = (endMs - startMs).coerceAtLeast(1L).toFloat()
         val elapsed = positionMs - startMs - charIndex * span * GROW_STAGGER
@@ -341,7 +292,7 @@ class GrowingWord internal constructor(
 
 /** Where one letter of a [GrowingWord] is, filled in by [GrowingWord.sampleInto]. */
 class CharGrowth {
-    /** Swell, about the letter's own centre. 1 is the letter as laid out. */
+    /** Swell, about the letter's own centre. */
     var scale: Float = 1f
 
     /** Lean away from the middle of the word, in ems. */
@@ -360,9 +311,7 @@ private const val RISE_MS = 700f
 /** The quickest a word ever rises: a 90 ms syllable snapping up reads as a twitch. */
 private const val RISE_MIN_MS = 250f
 
-/** How far up a word goes, as a share of the full lift, from how long it is held. A word sung in
- * [LIFT_QUICK_MS] or less only nudges up by [LIFT_FLOOR]; one held for [LIFT_HELD_MS] or more goes
- * the whole way. */
+/** How far up a word goes, as a share of the full lift, from how long it is held. */
 private fun liftHeight(word: LyricWord): Float {
     val held = (word.endMs - word.startMs).toFloat()
     val through = ((held - LIFT_QUICK_MS) / (LIFT_HELD_MS - LIFT_QUICK_MS)).coerceIn(0f, 1f)
@@ -376,7 +325,7 @@ private const val LIFT_FLOOR = 0.25f
 /** Ease in and out of the ends, so the lift has no corners on it. */
 private fun smooth(fraction: Float) = fraction * fraction * (3f - 2f * fraction)
 
-/** Whether this word is held long enough, and is short enough, to be animated a letter at a time. */
+/** Whether this word is held long enough, and is short enough. */
 private fun LyricWord.canGrow(): Boolean {
     val length = text.length
     if (length == 0 || length > GROW_MAX_CHARS) return false
@@ -390,9 +339,7 @@ private fun LyricWord.canGrow(): Boolean {
     }
 }
 
-/** How much of the movement is taken back off the later letters of a word. Two reasons to hold
- * back. A long word is a lot of letters to run a wave through, and left flat the tail of it is
- * still swelling well after the singer has moved on. */
+/** How much of the movement is taken back off the later letters of a word. */
 private fun decayRate(length: Int, heldMs: Float): Float {
     val long = length > GROW_DECAY_LONG_CHARS
     val quick = heldMs < GROW_DECAY_QUICK_MS
@@ -434,10 +381,7 @@ private const val GROW_DECAY_QUICK = 0.3f
 private const val GROW_DECAY_QUICK_TINY = 0.1f
 private const val GROW_DECAY_MAX = 0.7f
 
-/**
- * Each letter starts this far — as a share of the word's own length — after the
- * one before it, so the swell travels rather than pulsing.
- */
+/** Each letter starts this far — as a share of the word's own length. */
 private const val GROW_STAGGER = 0.09f
 
 /** The whole move runs half again as long as the word is held. */

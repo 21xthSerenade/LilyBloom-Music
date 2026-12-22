@@ -14,8 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 
-/** What stands in for a cover that isn't there: a device folder, a playlist with nothing on it yet,
- * an album whose files carry no picture. */
+/** What stands in for a cover that isn't there: a device folder. */
 @Composable
 fun CoverPlaceholder(
     icon: ImageVector,

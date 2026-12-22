@@ -23,7 +23,7 @@ sealed interface DownloadProgress {
     val settled: Boolean get() = this is Done || this is Failed
 }
 
-/** Everything downloaded since the app was opened, and whether the user has looked at it yet. */
+/** Everything downloaded since the app was opened. */
 object DownloadSession {
 
     data class Item(
@@ -51,9 +51,7 @@ object DownloadSession {
         /** Whether anything is still queued or running. */
         val busy: Boolean get() = waiting > 0
 
-        /** How far through the whole batch this is, counting a settled track as a whole one
-         * whichever way it settled — a failure is not progress, but it is finished, and a bar that
-         * can never fill because one track died reads as a download that is still going. */
+        /** How far through the whole batch this is, counting a settled track as a whole one. */
         val fraction: Float
             get() {
                 if (items.isEmpty()) return 0f
@@ -74,14 +72,12 @@ object DownloadSession {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    /** A logical clock, shared by the ask order and the two timestamps. Not a wall clock, and not
-     * [System.nanoTime] either. */
+    /** A logical clock, shared by the ask order and the two timestamps. */
     private val clock = AtomicLong(0L)
 
     private fun tick(): Long = clock.incrementAndGet()
 
-    /** A track has been accepted into the queue — or refused before it got there, which is still
-     * something the user asked for and is owed an answer about. */
+    /** A track has been accepted into the queue — or refused before it got there. */
     fun queued(song: Song, from: String? = null) {
         update { state ->
             val existing = state.items.indexOfFirst { it.videoId == song.videoId }
@@ -97,8 +93,6 @@ object DownloadSession {
             } else {
                 state.items + item
             }
-            // Not settledAt: nothing has settled. But a new ask does mean the
-            // batch the user last signed off on is no longer the batch in hand.
             state.copy(items = items)
         }
     }
@@ -110,9 +104,7 @@ object DownloadSession {
 
     fun failed(videoId: String, reason: String) = set(videoId, DownloadProgress.Failed(reason))
 
-    /** Swap in the track that is actually being fetched. A music-video row is replaced by the
-     * catalogue track behind it on the way down (see [Downloads.run]), and that changes the title
-     * and the cover but not the id this list is keyed by. */
+    /** Swap in the track that is actually being fetched. */
     fun retitle(videoId: String, song: Song) {
         update { state ->
             val index = state.items.indexOfFirst { it.videoId == videoId }
@@ -130,9 +122,6 @@ object DownloadSession {
         update { state ->
             val items = state.items.filterNot { it.videoId == videoId }
             if (items.size == state.items.size) return@update state
-            // Removing the last unsettled row is the queue going quiet, and it
-            // has to count as such or the indicator would linger over a list
-            // that no longer has anything in it to report.
             state.copy(
                 items = items,
                 settledAt = if (items.none { !it.progress.settled }) tick() else state.settledAt,
@@ -157,10 +146,6 @@ object DownloadSession {
             val items = state.items.toMutableList().also {
                 it[index] = it[index].copy(progress = progress)
             }
-            // Only the *last* one settling closes the batch off. Marking each
-            // one would have a forty-track album go quiet thirty-nine times,
-            // and the indicator is meant to report on the batch rather than on
-            // whichever track happened to finish while nobody was looking.
             val quiet = items.none { !it.progress.settled }
             state.copy(
                 items = items,
@@ -169,8 +154,7 @@ object DownloadSession {
         }
     }
 
-    /** Read-modify-write on [_state], atomically. A plain `_state.value = block(_state.value)` was
-     * safe while one download ran at a time. */
+    /** Read-modify-write on [_state], atomically. */
     private inline fun update(block: (State) -> State) {
         _state.update(block)
     }

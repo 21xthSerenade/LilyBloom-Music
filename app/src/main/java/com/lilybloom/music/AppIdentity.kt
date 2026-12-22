@@ -19,7 +19,7 @@ import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The listener's own name and image for the app, and the honest limits Android puts on both. */
+/** The listener's own name and image for the app. */
 object AppIdentity {
 
     /** Longest custom name kept; launchers truncate well before this. */
@@ -35,18 +35,14 @@ object AppIdentity {
     /** Side of the stored square image; ample for every launcher density. */
     private const val IMAGE_SIDE = 512
 
-    /** Side of the adaptive-bitmap canvas handed to the launcher. An adaptive layer is 108 units
-     * across, of which only the inner 72 sit in the masked viewport and the outer 18 on each side
-     * are reserved for the mask and motion effects. */
+    /** Side of the adaptive-bitmap canvas handed to the launcher. */
     private const val ADAPTIVE_CANVAS_SIDE = IMAGE_SIDE * 3 / 2
     private const val ADAPTIVE_INSET = (ADAPTIVE_CANVAS_SIDE - IMAGE_SIDE) / 2
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The custom name, or null when the default stands. A name that is blank, or the default name
-     * typed back in, is no custom name at all, so resetting and retyping the default behave the
-     * same. */
+    /** The custom name, or null when the default stands. */
     fun customName(context: Context): String? {
         val stored = prefs(context).getString(KEY_CUSTOM_NAME, null)
             ?.trim()
@@ -84,9 +80,7 @@ object AppIdentity {
     fun customImageFile(context: Context): File =
         File(File(context.filesDir, IMAGE_DIR), IMAGE_FILE)
 
-    /** Stores [uri] as the custom image: decoded upright (EXIF honoured), centre-cropped square and
-     * bounded to [IMAGE_SIDE], written beside the old one and renamed over it so a failed write
-     * keeps the image that was already chosen. */
+    /** Stores [uri] as the custom image: decoded upright (EXIF honoured). */
     suspend fun saveCustomImage(context: Context, uri: Uri): Boolean =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -121,8 +115,6 @@ object AppIdentity {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        // Sample by powers of two while the shorter side stays at or
-        // above twice the stored side, so the crop keeps clean edges.
         var sample = 1
         while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= IMAGE_SIDE * 2) {
             sample *= 2
@@ -170,9 +162,7 @@ object AppIdentity {
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
     }
 
-    /** The picked image as a full-bleed adaptive shortcut icon. A plain bitmap icon is a legacy
-     * icon to the launcher, which shrinks it inside the adaptive mask and fills the rest of the
-     * mask with white: the photo ends up as a small square floating in a white. */
+    /** The picked image as a full-bleed adaptive shortcut icon. */
     private fun adaptiveCustomIcon(source: Bitmap): Icon {
         val side = minOf(source.width, source.height)
         val square = if (side == source.width && side == source.height) {
@@ -186,8 +176,6 @@ object AppIdentity {
                 side,
             )
         }
-        // A bitmap shader cannot read a hardware bitmap; the stored
-        // image decodes to a software one, so this is only a guard.
         val software = if (square.config == Bitmap.Config.HARDWARE) {
             square.copy(Bitmap.Config.ARGB_8888, false) ?: square
         } else {
@@ -234,14 +222,10 @@ object AppIdentity {
         shortcutManager(context)?.pinnedShortcuts?.any { it.id == SHORTCUT_ID } == true
     }.getOrDefault(false)
 
-    /** The shortcut as it should look right now: the custom name (or the default), the picked image
-     * or the built-in icon currently enabled, opening [MainActivity] directly so it keeps working
-     * whichever alias is enabled later. */
+    /** The shortcut as it should look right now: the custom name (or the default). */
     private fun shortcutInfo(context: Context): ShortcutInfo {
         val icon = if (usesCustomImage(context)) {
             customImageBitmap(context)?.let { bitmap ->
-                // Full-bleed adaptive icon; the plain bitmap remains
-                // only as a fallback if composing it ever fails.
                 runCatching { adaptiveCustomIcon(bitmap) }
                     .getOrElse { Icon.createWithBitmap(bitmap) }
             }
@@ -272,10 +256,7 @@ object AppIdentity {
         data object Unsupported : PinResult
     }
 
-    /**
-     * Places the custom shortcut, or updates it when it is already
-     * placed. The enabled launcher alias is never touched here.
-     */
+    /** Places the custom shortcut, or updates it when it is already placed. */
     fun pinOrUpdate(context: Context): PinResult {
         val manager = shortcutManager(context) ?: return PinResult.Unsupported
         if (isPinned(context)) {
@@ -291,9 +272,7 @@ object AppIdentity {
         return if (requested) PinResult.Requested else PinResult.Unsupported
     }
 
-    /** Brings an already-placed shortcut along when the name or image changes. A shortcut that was
-     * never placed stays unplaced: saving a name is not a request to add anything to the home
-     * screen. */
+    /** Brings an already-placed shortcut along when the name or image changes. */
     private fun refreshPinnedShortcut(context: Context) {
         if (!isPinned(context)) return
         runCatching {

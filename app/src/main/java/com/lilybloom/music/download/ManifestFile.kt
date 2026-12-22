@@ -13,8 +13,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.OutputStream
 
-/** A manifest's segments joined back into one ordinary file, so a lossless download is a `.flac`
- * whether it stays in the app or is exported. */
+/** A manifest's segments joined back into one ordinary file. */
 internal object ManifestFile {
 
     /** The extensions this can produce; a manifest bound for anything else stays declined. */
@@ -51,7 +50,6 @@ internal object ManifestFile {
 
         val init = fetch(resolve(initRef))
         onProgress(1, total)
-        // Lazy, so a hi-res track is never more than one segment in memory.
         val scope = coroutineContext
         val media = mediaRefs.asSequence().mapIndexed { i, ref ->
             scope.ensureActive()
@@ -78,7 +76,7 @@ internal object ManifestFile {
         }
     }
 
-    /** The init segment and media segments of an HLS media playlist, refusing what [OfflineHls] refuses. */
+    /** The init segment and media segments of an HLS media playlist. */
     internal fun hlsSegments(playlist: String): Pair<String, List<String>> {
         if (!playlist.startsWith("#EXTM3U")) error("Invalid HLS playlist")
         if (playlist.contains("#EXT-X-KEY:") && !playlist.contains("METHOD=NONE")) {

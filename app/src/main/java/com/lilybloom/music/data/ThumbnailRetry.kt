@@ -8,8 +8,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** Retries a failed artwork or thumbnail download a few times, with a growing wait between tries,
- * instead of leaving a blank hole where the cover should be. */
+/** Retries a failed artwork or thumbnail download a few times. */
 class ThumbnailRetry : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
@@ -41,8 +40,7 @@ private val RETRY_WAITS_MS = longArrayOf(700L, 1_800L, 4_000L)
 private const val MAX_RETRY_AFTER_MS = 10_000L
 private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429, 500, 502, 503, 504)
 
-/** How long to wait before retry number [attempt] (0-based) of [url] after it failed with
- * [throwable], or null when the failure should not be retried at all. */
+/** How long to wait before retry number [attempt] (0-based) of [url] after it failed with. */
 internal fun thumbnailRetryDelayMs(attempt: Int, throwable: Throwable, url: String): Long? {
     if (attempt >= MAX_RETRIES) return null
     if (throwable is CancellationException) return null
@@ -59,15 +57,11 @@ internal fun thumbnailRetryDelayMs(attempt: Int, throwable: Throwable, url: Stri
         else -> return null
     }
     if (retryAfterMs != null) return retryAfterMs
-    // Jitter from the URL, so covers that failed together do not all
-    // retry in the same instant, while one cover's waits stay stable.
     val jitterMs = ((url.hashCode() * 31 + attempt * 131) and 0x7fffffff) % 351L
     return RETRY_WAITS_MS[attempt] + jitterMs
 }
 
-/** A shared allowance of [maxRetries] retries per [windowMs], so a whole screen of covers failing
- * at once on a dead network cannot turn into a retry storm. The window restarts once it has fully
- * passed. */
+/** A shared allowance of [maxRetries] retries per [windowMs]. */
 internal class RetryBudget(
     private val maxRetries: Int,
     private val windowMs: Long,

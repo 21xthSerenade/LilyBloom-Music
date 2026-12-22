@@ -1,6 +1,6 @@
 package com.lilybloom.music.data.sources
 
-/** The kinds of source this build knows how to talk to. Fixed and small on purpose. */
+/** The kinds of source this build knows how to talk to. */
 enum class SourceKind(
     val label: String,
     val detail: String,
@@ -10,17 +10,12 @@ enum class SourceKind(
     val needsServer: Boolean,
     /** Whether this kind can serve bit-exact audio when asked. */
     val canServeLossless: Boolean,
-    /** Whether this kind answers quickly enough to be worth asking *before* a track is played, so
-     * its copy can be pinned and cached ahead of time. */
+    /** Whether this kind answers quickly enough to be worth asking *before* a track is played. */
     val worthPrefetching: Boolean = false,
-    /** Where this kind sits in the walk, low first. Separate from [ordinal] because two kinds share
-     * a position: an addon and a module index are both sources the user added on purpose, and
-     * which of *those* is asked first is theirs to set by dragging. */
+    /** Where this kind sits in the walk, low first. */
     val rank: Int,
 ) {
-    /** An addon server the user pointed at themselves. The one kind that can be added on the
-     * sources screen, and the answer to "who supplies the catalogue" now that it is nobody this
-     * app ships with. */
+    /** An addon server the user pointed at themselves. */
     ADDON(
         label = "Addon",
         detail = "An addon server you host or were given a link to. Searched and streamed over " +
@@ -28,26 +23,20 @@ enum class SourceKind(
         labels = listOf("FLAC", "Lossless", "Hi-Res"),
         needsServer = true,
         canServeLossless = true,
-        // Literal, not [USER_ADDED]: an enum entry is constructed before
-        // its own companion exists.
         rank = 0,
     ),
 
-    /** A module index the user pointed at themselves. Legacy, and no longer offered: the sources
-     * screen has no way to add one and [ADDON] is what that entry point creates now. */
+    /** A module index the user pointed at themselves. */
     CUSTOM_MODULE(
         label = "Custom module",
         detail = "Your own compatible module index. Tried before the built-in one.",
         labels = listOf("FLAC", "Lossless", "Hi-Res", "Plugins"),
         needsServer = true,
         canServeLossless = true,
-        // Literal, not [USER_ADDED]: an enum entry is constructed before
-        // its own companion exists.
         rank = 0,
     ),
 
-    /** A URL to a compatible module-index JSON. The index lists JS plugin descriptors; each plugin
-     * ships a JS file that exports `searchTracks()` and `getTrackStreamUrl()`. */
+    /** A URL to a compatible module-index JSON. */
     MODULE(
         label = "Module source",
         detail = "A URL to a compatible module index. Modules are JS plugins that " +
@@ -68,9 +57,7 @@ enum class SourceKind(
         rank = 2,
     ),
 
-    /** The source the app was built on, listed here so it always has a fixed place: second, behind
-     * the module source. It cannot be removed — see [SourceRegistry]. Nothing else in the app can
-     * supply a home feed, a radio station or a related-tracks queue. */
+    /** The source the app was built on, listed here so it always has a fixed place: second. */
     YOUTUBE(
         label = "YouTube Music",
         detail = "The full catalogue, at Opus up to about 171 kbps. Lossy — there is no " +
@@ -86,10 +73,7 @@ enum class SourceKind(
     val isUserAdded: Boolean get() = rank == USER_ADDED
 
     companion object {
-        /**
-         * The shared rank of every source the user added. Their order among
-         * themselves is the stored list order, which is what a drag rewrites.
-         */
+        /** The shared rank of every source the user added. */
         const val USER_ADDED = 0
     }
 }

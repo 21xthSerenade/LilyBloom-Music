@@ -2,7 +2,7 @@ package com.lilybloom.music.ui.player
 
 import kotlin.math.abs
 
-/** One reading and its transport state, consumed identically by the observer and the frame loop. */
+/** One reading and its transport state, consumed identically by the observer and the frame. */
 internal data class LyricClockReading(
     val positionMs: Long,
     val sampledAtMs: Double,
@@ -10,8 +10,7 @@ internal data class LyricClockReading(
     val isPlaying: Boolean,
 )
 
-/** The lyric playhead: a clock that runs on its own frames and is *steered* by the player's
- * readings rather than set by them. */
+/** The lyric playhead: a clock that runs on its own frames and is *steered* by the. */
 internal class LyricClock(startMs: Long) {
     /** Where the lyrics are drawn, in song milliseconds. */
     var displayedMs: Double = startMs.toDouble()
@@ -19,26 +18,22 @@ internal class LyricClock(startMs: Long) {
 
     private var lastNowMs = Double.NaN
 
-    // The newest reading seen, to tell a new one from the same one again.
     private var lastReportMs = Long.MIN_VALUE
     private var lastSampledAtMs = Double.NaN
 
-    /** When playback was last seen stopped; a reading taken before then was taken standing still. */
+    /** When playback was last seen stopped; a reading taken before then was taken standing. */
     private var heldAtMs = Double.NEGATIVE_INFINITY
     private var heldDiscontinuity: Long? = null
 
     private var lastDiscontinuity: Long? = null
     private var jumpPending = false
 
-    // The newest reading believed: where the song was, and when.
     private var anchorAtMs = Double.NaN
     private var anchorMs = 0.0
 
     /** The playback rate, learned from how far the song moves between readings. */
     private var rate = 1.0
 
-    // Readings believed since the playhead last jumped, oldest first: what the
-    // rate is measured across. See [learnRate].
     private val historyAt = DoubleArray(HISTORY)
     private val historyMs = DoubleArray(HISTORY)
     private var historySize = 0
@@ -46,8 +41,6 @@ internal class LyricClock(startMs: Long) {
     /** Whether the rate has been measured across a long enough stretch to be trusted. */
     private var rateSettled = false
 
-    // A reading that disagreed with the anchor, kept until the next one says
-    // whether the song really moved or the reading was wrong.
     private var suspectAtMs = Double.NaN
     private var suspectMs = 0L
     private var rejections = 0
@@ -56,10 +49,7 @@ internal class LyricClock(startMs: Long) {
     private var glideOffsetMs = 0.0
     private var correctionGlide = false
 
-    /**
-     * Forget the run so far: frames stopped arriving — playback paused, or the
-     * app left the screen — and the next [frame] starts a new one.
-     */
+    /** Forget the run so far: frames stopped arriving. */
     fun restart() {
         lastNowMs = Double.NaN
         jumpPending = false
@@ -67,10 +57,7 @@ internal class LyricClock(startMs: Long) {
         clearSuspect()
     }
 
-    /**
-     * Playback is not moving as of [nowMs]. [preserveDisplay] freezes the active visual baseline;
-     * initialization and announced jumps instead settle on [positionMs] outright.
-     */
+    /** Playback is not moving as of [nowMs]. */
     fun hold(
         positionMs: Long,
         nowMs: Double,
@@ -83,9 +70,7 @@ internal class LyricClock(startMs: Long) {
         heldDiscontinuity = discontinuity
     }
 
-    /** Freeze an active stopped display, except for initialization and announced jumps. A running
-     * reading is never paused truth, even if the observer was started before the UI learned
-     * playback had resumed. */
+    /** Freeze an active stopped display, except for initialization and announced jumps. */
     fun observe(reading: LyricClockReading, nowMs: Double, active: Boolean = true): Long? {
         if (reading.isPlaying) {
             if (active) return null
@@ -122,41 +107,25 @@ internal class LyricClock(startMs: Long) {
             lastNowMs = nowMs
             val resuming = heldDiscontinuity == discontinuity
             heldDiscontinuity = null
-            // Taken while playback stood still — the last reading before a
-            // pause, or one made during it — it is where the song still is now,
-            // however long ago it was taken. Taken while playing, the song has
-            // moved on since by exactly how long ago that was.
             val takenAt = when {
                 sampledAtMs.isNaN() || sampledAtMs <= heldAtMs -> nowMs
                 else -> minOf(sampledAtMs, nowMs)
             }
             anchor(takenAt, reportedMs)
             val target = targetAt(nowMs)
-            // A newer resume estimate can be behind the stopped position without a seek. Keep the
-            // held display for this handoff; subsequent frames steer towards the new anchor using
-            // the normal correction path. A changed discontinuity still lands at its actual target.
             if (!resuming || target >= displayedMs) displayedMs = target
             return displayedMs.toLong()
         }
 
-        // Carried up to this frame on what was known before it, and only then
-        // corrected by anything new: a jump folded in first would be advanced
-        // by this frame a second time.
         val dt = (nowMs - lastNowMs).coerceAtLeast(0.0)
         lastNowMs = nowMs
         advance(nowMs, dt)
 
         if (isNew) {
-            // A stamp from the future is a frame clock running a hair behind
-            // the reading; one from before the anchor is out of order, and says
-            // nothing the anchor does not.
             val takenAt = if (sampledAtMs.isNaN()) nowMs else minOf(sampledAtMs, nowMs)
             val previousTarget = targetAt(nowMs)
             if (takenAt >= anchorAtMs || jumpPending) take(nowMs, takenAt, reportedMs)
             if (correctionGlide && !glideStartMs.isNaN() && targetAt(nowMs) < previousTarget) {
-                // An automatic forward glide's offset belongs to its old target. A lower anchor
-                // would pull the next frame back; return to steering without replacing the display.
-                // Announced seek glides are deliberate position changes and retain their timing.
                 glideStartMs = Double.NaN
             }
         }
@@ -166,7 +135,6 @@ internal class LyricClock(startMs: Long) {
     /** Folds one new reading in — or holds it back, if it disagrees with the song so far. */
     private fun take(nowMs: Double, takenAt: Double, reportedMs: Long) {
         if (jumpPending) {
-            // The reading the jump was announced with: where the song landed.
             jumpPending = false
             clearSuspect()
             anchor(takenAt, reportedMs)
@@ -179,15 +147,11 @@ internal class LyricClock(startMs: Long) {
             anchor(takenAt, reportedMs, continues = true)
             return
         }
-        // Off with nothing announced. One reading like that is a bad reading; a second agreeing
-        // with it is the song somewhere else.
         val sinceSuspect = takenAt - suspectAtMs
         val agrees = !suspectAtMs.isNaN() && sinceSuspect >= 0 &&
             abs(reportedMs - (suspectMs + sinceSuspect * rate)) <= tolerance(sinceSuspect)
         rejections++
         if (agrees) {
-            // The two agree with each other, so between them they are the
-            // start of the song's new stretch — and its first rate measurement.
             val firstAt = suspectAtMs
             val first = suspectMs
             clearSuspect()
@@ -196,24 +160,17 @@ internal class LyricClock(startMs: Long) {
         } else if (rejections > MAX_REJECTIONS) {
             clearSuspect()
             anchor(takenAt, reportedMs)
-            // From here [advance] closes the gap: ahead of the words it glides
-            // forward; behind them it slows down — still never backwards.
         } else {
             suspectAtMs = takenAt
             suspectMs = reportedMs
         }
     }
 
-    /** How far a reading [elapsedMs] after the last may stray before it is doubted: a fixed
-     * allowance for the player's own noise, and a little more the longer the gap, for a rate not
-     * yet learned exactly. */
+    /** How far a reading [elapsedMs] after the last may stray before it is doubted. */
     private fun tolerance(elapsedMs: Double): Double =
         OUTLIER_MS + abs(elapsedMs) * if (rateSettled) RATE_SLACK else UNSETTLED_RATE_SLACK
 
-    /**
-     * Believes a reading. [continues] says it carries on from the one before —
-     * the song has not jumped between them — so the two can measure the rate.
-     */
+    /** Believes a reading. */
     private fun anchor(atMs: Double, positionMs: Long, continues: Boolean = false) {
         anchorAtMs = atMs
         anchorMs = positionMs.toDouble()
@@ -241,8 +198,6 @@ internal class LyricClock(startMs: Long) {
             rateSettled = true
             return
         }
-        // Not enough of a stretch yet: a rough step from the last two, so the
-        // first second of a song at 1.5x is not spent believing it is at 1x.
         val pairSpan = historyAt[newest] - historyAt[newest - 1]
         if (!rateSettled && pairSpan >= MIN_PAIR_SPAN_MS) {
             val measured = ((historyMs[newest] - historyMs[newest - 1]) / pairSpan)
@@ -258,8 +213,6 @@ internal class LyricClock(startMs: Long) {
 
     private fun advance(nowMs: Double, dt: Double) {
         val target = targetAt(nowMs)
-        // What this frame moves the words by on its own, and how far from the
-        // song that leaves them.
         val step = dt * rate
         val error = target - (displayedMs + step)
         when {
@@ -269,30 +222,22 @@ internal class LyricClock(startMs: Long) {
                     displayedMs = target
                     glideStartMs = Double.NaN
                 } else {
-                    // The offset eases out while the target keeps moving, so the
-                    // glide lands on a playhead that is still running.
                     displayedMs = target + glideOffsetMs * (1.0 - smoothstep(progress))
                 }
             }
-            // Confirmed, unannounced, and far: the song is somewhere else
-            // entirely and no amount of slowing down will get there.
             error <= -LOST_MS || error >= LOST_MS -> displayedMs = target
             error >= GLIDE_FROM_MS -> {
                 startGlide(nowMs - dt, displayedMs - (target - step), correction = true)
                 displayedMs = target + glideOffsetMs * (1.0 - smoothstep(dt / GLIDE_MS))
             }
             else -> {
-                // Behind runs fast, ahead runs slow — and slow is floored well
-                // above zero, so the words never stop to wait. The share of the
-                // gap closed grows with the frame but never reaches all of it, so
-                // a long frame after a stall cannot carry the words past the song.
                 val closing = error * (dt / (dt + CORRECTION_MS))
                 displayedMs += step + closing.coerceIn(-MAX_SLOW * step, MAX_SLEW * step)
             }
         }
     }
 
-    /** An announced jump: rolled to over [GLIDE_MS] when it is near, taken at once when it is not. */
+    /** An announced jump: rolled to over [GLIDE_MS] when it is near. */
     private fun jumpTo(nowMs: Double) {
         val offset = displayedMs - targetAt(nowMs)
         if (abs(offset) > GLIDE_MAX_MS) {
@@ -318,23 +263,17 @@ private fun smoothstep(fraction: Double): Double {
     return t * t * (3.0 - 2.0 * t)
 }
 
-/** A dated reading this far off where the song should be is not noise. Dated properly, readings
- * land within a few tens of milliseconds; this is several times that, and well inside anything a
- * listener would call out of sync. */
+/** A dated reading this far off where the song should be is not noise. */
 private const val OUTLIER_MS = 250.0
 
-/** Extra allowance per millisecond between readings, for a rate not known exactly — and a wider one
- * until it has been measured at all, or a song at 1.5x looks like a run of jumps while the clock
- * still thinks it is at 1x. */
+/** Extra allowance per millisecond between readings, for a rate not known exactly. */
 private const val RATE_SLACK = 0.2
 private const val UNSETTLED_RATE_SLACK = 0.75
 
 /** Readings refused in a row before the next is taken whatever it says. */
 private const val MAX_REJECTIONS = 2
 
-/** The rate is measured across readings at least [MIN_RATE_SPAN_MS] and at most [RATE_WINDOW_MS]
- * apart: closer, the player's own jitter is most of what the measurement says; further, a real
- * change of rate is followed too late. */
+/** The rate is measured across readings at least [MIN_RATE_SPAN_MS] and at most. */
 private const val MIN_RATE_SPAN_MS = 900.0
 private const val RATE_WINDOW_MS = 4_000.0
 private const val HISTORY = 16
@@ -347,8 +286,7 @@ private const val PAIR_LEARNING = 0.5
 private const val MIN_RATE = 0.25
 private const val MAX_RATE = 4.0
 
-/** The gap closes with a time constant of [CORRECTION_MS] — 60 ms behind runs about 10 % fast —
- * capped at [MAX_SLEW] faster and [MAX_SLOW] slower. */
+/** The gap closes with a time constant of [CORRECTION_MS]. */
 private const val CORRECTION_MS = 600.0
 private const val MAX_SLEW = 0.25
 private const val MAX_SLOW = 0.5

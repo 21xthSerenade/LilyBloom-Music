@@ -29,9 +29,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * Modified by Zion Huang
- */
+/** Modified by Zion Huang */
 open class KizzyRPC(
     private val token: String,
     os: String = "Android",
@@ -57,8 +55,7 @@ open class KizzyRPC(
         return discordWebSocket.isWebSocketConnected()
     }
 
-    /** Tells the gateway that conditions have changed and it is worth trying again now — a network
-     * coming back, typically. */
+    /** Tells the gateway that conditions have changed and it is worth trying again now. */
     fun wakeUp() {
         discordWebSocket.connect()
         discordWebSocket.retryNow()
@@ -89,9 +86,6 @@ open class KizzyRPC(
         status: String? = "online",
         since: Long? = null,
     ) {
-        // Kicked off before the artwork is mirrored below, so a handshake the
-        // push is going to need anyway overlaps the round trip to Discord's CDN
-        // instead of queueing behind it. A no-op when a session is already up.
         discordWebSocket.connect()
         discordWebSocket.retryNow()
 
@@ -173,8 +167,6 @@ open class KizzyRPC(
                     header("X-Super-Properties", superPropertiesBase64)
                 }
             }.bodyAsText()
-            // kotlinx rather than org.json: this module is shared with the
-            // desktop, which has no Android JSON on its classpath.
             val json = Json { ignoreUnknownKeys = true }
                 .parseToJsonElement(response).jsonObject
             fun field(name: String): String? =

@@ -1,8 +1,6 @@
 import type { OnBeforeSendHeadersListenerDetails, OnHeadersReceivedListenerDetails, Session } from 'electron';
 
-/** The slice of declarativeNetRequest the extension's rules use (lib/rules.ts, lib/lyricsFetch.ts,
- * lib/spotify.ts, lib/discord.ts), applied through Electron's webRequest: `modifyHeaders` rules
- * matched by `urlFilter`, `initiatorDomains`. */
+/** The slice of declarativeNetRequest the extension's rules use (lib/rules.ts. */
 
 type Rule = Browser.declarativeNetRequest.Rule;
 type HeaderInfo = Browser.declarativeNetRequest.ModifyHeaderInfo;
@@ -18,15 +16,12 @@ interface Compiled {
 const dynamicRules = new Map<number, Compiled>();
 const sessionRules = new Map<number, Compiled>();
 
-/**
- * `||host/path*part` → a regex over the whole URL (DNR's urlFilter syntax:
- * `||` anchors a domain, `|` the start or end, `*` is anything, `^` a separator).
- */
+/** `||host/path*part` → a regex over the whole URL (DNR's urlFilter syntax. */
 export function compileUrlFilter(filter: string): RegExp {
   let source = '';
   let rest = filter;
   if (rest.startsWith('||')) {
-    source = '^[a-z][a-z0-9+.-]*://(?:[^/?#]*\\.)?';
+    source = '^[a-z][a-z0-9+.-]*:
     rest = rest.slice(2);
   } else if (rest.startsWith('|')) {
     source = '^';
@@ -56,7 +51,7 @@ export function updateRules(
   for (const rule of options.addRules ?? []) rules.set(rule.id, compile(rule));
 }
 
-/** Electron's resourceType → DNR's. Fetches from workers come through as `other`. */
+/** Electron's resourceType → DNR's. */
 function resourceTypeOf(type: string): string {
   switch (type) {
     case 'xhr':
@@ -110,10 +105,7 @@ function matching(request: RequestContext): Rule[] {
   return found.sort((a, b) => (b.priority ?? 1) - (a.priority ?? 1));
 }
 
-/**
- * Applies `infos` to `headers` (case-insensitively), skipping headers a
- * higher-priority rule already changed: DNR lets the first one win.
- */
+/** Applies `infos` to `headers` (case-insensitively). */
 function apply(headers: Record<string, string | string[]>, infos: HeaderInfo[], touched: Set<string>): void {
   for (const info of infos) {
     const name = info.header.toLowerCase();
@@ -152,7 +144,7 @@ export interface EngineOptions {
   extraResponseHeaders?(request: RequestContext, headers: Record<string, string[]>): void;
 }
 
-/** Which page a request came from: the app's window, or else the Origin or Referer it carries. */
+/** Which page a request came from: the app's window. */
 function contextOf(
   details: OnBeforeSendHeadersListenerDetails | OnHeadersReceivedListenerDetails,
   options: EngineOptions,
@@ -172,7 +164,7 @@ function contextOf(
   return { url: details.url, resourceType: details.resourceType, own, initiator };
 }
 
-/** Request ids of the main process's own requests, so their responses match `tabIds: [-1]` too. */
+/** Request ids of the main process's own requests. */
 const ownRequests = new Set<number>();
 
 export function installEngine(session: Session, options: EngineOptions): void {

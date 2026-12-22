@@ -17,10 +17,7 @@ class WebDavCoilAuth : Interceptor {
     }
 
     companion object {
-        /**
-         * The credential for [data]'s URL, or null when this request wants
-         * nothing added. Pure so it stays unit-testable without a request.
-         */
+        /** The credential for [data]'s URL, or null when this request wants nothing added. */
         fun authHeaderFor(data: Any?, headers: NetworkHeaders = NetworkHeaders.EMPTY): String? {
             if (headers["Authorization"] != null) return null
             val url = (data as? String)?.takeIf { it.startsWith("http") } ?: return null

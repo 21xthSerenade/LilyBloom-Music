@@ -9,9 +9,7 @@ private const val OTHER = "other"
 private const val GROUP_AGENT = "v1000"
 private const val OTHER_AGENT = "v2000"
 
-/** Past this share of lines on the right, the whole song is flipped — see [lineAlignments]. Not
- * 100%: a chorus or two sung by the group lands on the left and would otherwise be enough to call
- * it a genuine duet. */
+/** Past this share of lines on the right, the whole song is flipped — see [lineAlignments]. */
 private const val MOSTLY_RIGHT = 0.85f
 
 /** Which side of the panel each line is sung from, given the voice that sang it. */
@@ -26,7 +24,6 @@ internal fun lineAlignments(
 
     val sides = singers.map { singer ->
         if (singer.isNullOrEmpty()) return@map LyricAlignment.Start
-        // Apple's two reserved ids carry no declaration of their own.
         val type = types[singer] ?: when (singer) {
             GROUP_AGENT -> GROUP
             OTHER_AGENT -> OTHER

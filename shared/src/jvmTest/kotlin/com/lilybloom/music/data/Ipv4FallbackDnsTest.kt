@@ -9,9 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The IPv4 fallback behind [Http.noteConnectionRefused]: after a refused stream connection the
- * shared resolver hands out IPv4 answers only, for a bounded window, so the one retry — and the
- * fetch after it — agree on the address family. */
+/** The IPv4 fallback behind [Http.noteConnectionRefused]. */
 class Ipv4FallbackDnsTest {
 
     private val ipv4 = InetAddress.getByAddress(byteArrayOf(192.toByte(), 0, 2, 1))
@@ -39,7 +37,6 @@ class Ipv4FallbackDnsTest {
 
     @Test
     fun aNameWithNoIpv4AnswerKeepsItsIpv6() {
-        // Forcing must never turn a reachable host into an unreachable one.
         val dns = dnsOf(ipv6)
         dns.arm(60_000L)
         assertEquals(listOf(ipv6), dns.lookup("example.com"))
@@ -47,8 +44,6 @@ class Ipv4FallbackDnsTest {
 
     @Test
     fun armingTwiceIsRefusedSoTheRetryIsBounded() {
-        // The second refusal happened on IPv4 already; arming again would
-        // extend the window forever on a network that is simply down.
         var now = 0L
         val dns = dnsOf(ipv4, nowMs = { now })
         assertTrue(dns.arm(60_000L))
@@ -56,7 +51,6 @@ class Ipv4FallbackDnsTest {
         assertFalse(dns.arm(60_000L))
         now = 60_001L
         assertFalse(dns.isForcing)
-        // Once the window lapses, a fresh refusal may arm it again.
         assertTrue(dns.arm(60_000L))
     }
 

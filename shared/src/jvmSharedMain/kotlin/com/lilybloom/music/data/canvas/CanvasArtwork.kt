@@ -3,12 +3,10 @@ package com.lilybloom.music.data.canvas
 import java.text.Normalizer
 import java.util.Locale
 
-/** Which provider a clip came from — read in one place, by
- * [CanvasArtworkPlayer][com.lilybloom.music.ui.player.CanvasArtworkPlayer]'s caller. */
+/** Which provider a clip came from — read in one place. */
 enum class CanvasSource { SPOTIFY, APPLE, OTHER }
 
-/** A looping video that stands in for a track's cover art — what Spotify calls a Canvas and Apple
- * calls motion artwork. */
+/** A looping video that stands in for a track's cover art. */
 data class CanvasArtwork(
     val url: String,
     val fallbackUrl: String? = null,
@@ -16,13 +14,10 @@ data class CanvasArtwork(
     val artist: String? = null,
     val album: String? = null,
     val source: CanvasSource = CanvasSource.OTHER,
-    /** The same clip framed 3:4, when the provider has one. Only the phone player takes it (it runs
-     * the clip under the whole screen); everywhere else keeps the square [url]. */
+    /** The same clip framed 3:4, when the provider has one. */
     val portraitUrl: String? = null,
 ) {
-    /** Whether this clip really belongs to the track we asked about. Title and artists must match
-     * exactly once punctuation, case and accents are stripped — a near miss here is a different
-     * song by the same artist, which is the one failure mode users notice. */
+    /** Whether this clip really belongs to the track we asked about. */
     fun matches(wantTitle: String, wantArtist: String, wantAlbum: String?): Boolean {
         val titleOk = title == null || wantTitle.isBlank() ||
             title.normalizeForMatch() == wantTitle.normalizeForMatch()
@@ -40,9 +35,7 @@ data class CanvasArtwork(
     }
 }
 
-/** Case, accents and punctuation all differ between YouTube Music, Apple and Tidal for the same
- * release — "Beyoncé - CRAZY IN LOVE (feat. JAY-Z)" against "Beyonce Crazy in Love feat Jay Z".
- * Fold all three away before comparing. */
+/** Case, accents and punctuation all differ between YouTube Music. */
 fun String.normalizeForMatch(): String =
     Normalizer.normalize(this, Normalizer.Form.NFD)
         .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
@@ -51,9 +44,7 @@ fun String.normalizeForMatch(): String =
         .replace(Regex("\\s+"), " ")
         .trim()
 
-/** One credit string into its individual artists. Every service picks its own separator — commas,
- * ampersands, "feat.", a bare "x" between collaborators — so comparing the joined strings would
- * fail on formatting alone. */
+/** One credit string into its individual artists. */
 fun splitArtists(raw: String): List<String> =
     raw.split(ARTIST_SEPARATORS)
         .map { it.normalizeForMatch() }

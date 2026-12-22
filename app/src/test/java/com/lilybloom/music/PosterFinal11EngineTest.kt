@@ -16,17 +16,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The final11 poster engine's pure halves: the motion photo container bytes, bulk style and effect
- * apply with per-card overrides preserved, and the subject blend feather. Drawing itself is the
- * renderer's, on the same clock for preview and every export. */
+/** The final11 poster engine's pure halves: the motion photo container bytes. */
 class PosterFinal11EngineTest {
 
     private fun fakeJpeg(): ByteArray = byteArrayOf(
-        0xFF.toByte(), 0xD8.toByte(), // start of image
-        0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10, // JFIF APP0 header start
+        0xFF.toByte(), 0xD8.toByte(),
+        0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10,
         0x4A, 0x46, 0x49, 0x46, 0x00,
         0x11, 0x22, 0x33,
-        0xFF.toByte(), 0xD9.toByte(), // end of image
+        0xFF.toByte(), 0xD9.toByte(),
     )
 
     private fun fakeMp4(): ByteArray =
@@ -39,7 +37,6 @@ class PosterFinal11EngineTest {
         val mp4 = fakeMp4()
         val wrapped = wrapMotionPhoto(jpeg, mp4, presentationTimestampUs = 0L)
 
-        // Start of image, then the APP1 XMP segment immediately after.
         assertEquals(0xFF.toByte(), wrapped[0])
         assertEquals(0xD8.toByte(), wrapped[1])
         assertEquals(0xFF.toByte(), wrapped[2])
@@ -64,8 +61,6 @@ class PosterFinal11EngineTest {
         assertTrue(xmp.contains("Item:Semantic=\"MotionPhoto\""))
         assertTrue(xmp.contains("Item:Length=\"${mp4.size}\""))
 
-        // The original JPEG follows the segment whole, end marker
-        // included, and the MP4 sits directly behind it to end of file.
         val jpegStart = 2 + 2 + segmentLength
         assertTrue(wrapped.copyOfRange(jpegStart, jpegStart + jpeg.size - 2)
             .contentEquals(jpeg.copyOfRange(2, jpeg.size)))
@@ -82,7 +77,6 @@ class PosterFinal11EngineTest {
         val wrapped = wrapMotionPhoto(jpeg, mp4, presentationTimestampUs = 500_000L)
         val xmp = motionPhotoXmp(mp4.size.toLong(), 500_000L)
         assertTrue(xmp.contains("MotionPhotoPresentationTimestampUs=\"500000\""))
-        // No trailing junk between the still and the video.
         val mp4Start = wrapped.size - mp4.size
         assertEquals(0xD9.toByte(), wrapped[mp4Start - 1])
     }
@@ -104,8 +98,6 @@ class PosterFinal11EngineTest {
         val next = applyCardLookToAll(
             design, PosterCardStyle.GLASS, PosterCardEffect.BUBBLES, 0.9f, 1.5f,
         )
-        // The shared look moved; the override card kept its own, and the
-        // following card picked the new look up.
         assertEquals(PosterCardStyle.OUTLINE, transforms.getValue("a").resolvedStyle(next))
         assertEquals(PosterCardEffect.RIM, transforms.getValue("a").resolvedEffect(next))
         assertEquals(PosterCardStyle.GLASS, transforms.getValue("b").resolvedStyle(next))
@@ -128,8 +120,6 @@ class PosterFinal11EngineTest {
         assertEquals(0.3f, a.offsetX)
         assertEquals(20f, a.tilt3d)
         assertEquals(true, a.frontOfPhoto)
-        // A selected card with no transform yet gains one; the
-        // unselected card is untouched.
         assertEquals(PosterCardStyle.MINIMAL, next.getValue("c").style)
         assertEquals(transforms.getValue("b"), next.getValue("b"))
     }
@@ -156,8 +146,6 @@ class PosterFinal11EngineTest {
     @Test
     fun subjectBlendDefaultsOffAndFeatherKeepsInterior() {
         assertEquals(false, PosterDesign().subjectBlend)
-        // Deep inside the subject the alpha is untouched; at the edge
-        // it fades; outside stays outside.
         assertEquals(255, featheredAlpha(255, 255, 1f))
         assertTrue(featheredAlpha(255, 128, 1f) in 1..200)
         assertEquals(0, featheredAlpha(0, 128, 1f))

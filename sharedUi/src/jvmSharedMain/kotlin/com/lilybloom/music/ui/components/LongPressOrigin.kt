@@ -37,16 +37,12 @@ class HeldItem internal constructor(
         internal set
 }
 
-/** The last hold, for a menu that wants to lift the held item out of its list rather than slide a
- * sheet up from the bottom. */
+/** The last hold, for a menu that wants to lift the held item out of its list rather than. */
 object LongPressOrigin {
     private var held: HeldItem? = null
     private var recordedAt = 0L
 
-    /**
-     * The held item's bounds for as long as its picture is being taken, so
-     * the ⋮ inside it can step out of the shot — see [leftOutOfHeldPicture].
-     */
+    /** The held item's bounds for as long as its picture is being taken. */
     internal var capturing: Rect? by mutableStateOf(null)
 
     internal fun record(item: HeldItem) {
@@ -81,9 +77,6 @@ fun Modifier.longPressMenuClickable(
     val longClick = onLongClick?.let { held ->
         {
             capture.coordinates?.takeIf { it.isAttached }?.let { coordinates ->
-                // Not clipped to what shows: a card half off the screen is
-                // lifted whole, rather than its whole picture squeezed into the
-                // slice of it that was on screen.
                 val whole = Rect(coordinates.positionInWindow(), coordinates.size.toSize())
                 with(density) {
                     capture.trimLeft = liftPadding.calculateLeftPadding(layoutDirection).toPx()
@@ -93,8 +86,6 @@ fun Modifier.longPressMenuClickable(
                     Rect(whole.left + capture.trimLeft, whole.top, whole.right - capture.trimRight, whole.bottom),
                 )
                 LongPressOrigin.record(item)
-                // Before the frame that records it, so the row's ⋮ is
-                // already out of the row when it does.
                 LongPressOrigin.capturing = item.bounds
                 capture.pending = item
                 capture.requests++
@@ -107,8 +98,6 @@ fun Modifier.longPressMenuClickable(
         .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = longClick)
         .drawWithContent {
             drawContent()
-            // Reading the counter is what subscribes this draw to a hold;
-            // nothing state-backed is written back from inside the draw.
             val request = capture.requests
             if (request == capture.handled) return@drawWithContent
             capture.handled = request
@@ -125,8 +114,6 @@ fun Modifier.longPressMenuClickable(
                     item.image = layer.toImageBitmap()
                 } finally {
                     graphicsContext.releaseGraphicsLayer(layer)
-                    // Only once rendered: the row goes back to the layout
-                    // with its ⋮ the frame after this.
                     if (LongPressOrigin.capturing == item.bounds) LongPressOrigin.capturing = null
                 }
             }

@@ -10,15 +10,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Finds the looping video that belongs behind a track's or a release's cover art — Spotify's
- * Canvas, Apple's motion artwork. */
+/** Finds the looping video that belongs behind a track's or a release's cover art. */
 object CanvasRepository {
 
     private const val TAG = "CanvasRepository"
     private const val CACHE_SIZE = 64
 
-    /** A settled answer for one track or release. [withAlbum] records whether the album name was
-     * known when this was worked out. */
+    /** A settled answer for one track or release. */
     private class Entry(val artwork: CanvasArtwork?, val withAlbum: Boolean)
 
     private val cache = object : LinkedHashMap<String, Entry>(CACHE_SIZE, 0.75f, true) {
@@ -26,26 +24,16 @@ object CanvasRepository {
             size > CACHE_SIZE
     }
 
-    // Skipping through a queue fires a lookup per track. Serialising them
-    // keeps three providers' worth of requests off the wire at once, and means
-    // a track that was already resolved by the time its turn comes up is
-    // answered from the cache instead of fetched again.
     private val lock = Mutex()
 
-    /** The canvas for [song], or null when there isn't one. Never throws. A local file with no
-     * catalogue identity (no [Song.videoId]) is answered as a miss without a request — there is
-     * nothing to search on. */
+    /** The canvas for [song], or null when there isn't one. */
     suspend fun canvasFor(song: Song): CanvasArtwork? {
-        // Only skip when there is no catalogue identity to search on.
         if (song.videoId.isBlank() && (song.localUri != null || song.localPath != null)) return null
 
         val title = song.title.cleaned()
         val artist = song.artist.cleaned()
         if (title.isBlank() || artist.isBlank()) return null
 
-        // Keyed on the track alone. The album is deliberately not part of this: it arrives after
-        // the player opens, and keying on it made the late arrival look like a different question
-        // and run the whole chain a second time.
         val album = song.albumName
         val spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value
         val spotifyDisabled = AppSettings.disableSpotifyCanvas.value
@@ -158,14 +146,11 @@ object CanvasRepository {
         found
     }
 
-    /** Whether this answer can stand in for a lookup that now knows [withAlbum]. A hit is a hit —
-     * the album could only have confirmed it. */
+    /** Whether this answer can stand in for a lookup that now knows [withAlbum]. */
     private fun Entry.reusable(withAlbum: Boolean): Boolean =
         artwork != null || this.withAlbum || !withAlbum
 
-    /** The first source that answers with something that survives [accept]. Sources are passed
-     * unevaluated so each is only reached — and only paid for — if the ones before it came up
-     * empty. */
+    /** The first source that answers with something that survives [accept]. */
     private suspend fun firstHit(
         vararg sources: suspend () -> CanvasArtwork?,
         accept: (CanvasArtwork) -> Boolean,
@@ -184,9 +169,7 @@ object CanvasRepository {
         return null
     }
 
-    /** YouTube Music titles carry packaging the catalogue services never see — "| Official Video",
-     * bracketed tags, "(Lyrical)". Searching with it finds nothing and matching against it rejects
-     * everything, so it comes off before either. */
+    /** YouTube Music titles carry packaging the catalogue services never see. */
     private fun String.cleaned(): String = replace(NOISE, " ")
         .substringBefore(" | ")
         .replace(Regex("\\s+"), " ")

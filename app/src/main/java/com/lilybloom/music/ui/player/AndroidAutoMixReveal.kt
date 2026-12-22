@@ -23,7 +23,6 @@ import com.lilybloom.music.playback.AutoMixArtworkTuning as Tuning
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-// UI thread only. A driver/shader failure must not be retried on every transition.
 private var revealFailed = false
 private var cachedBlur: BlurSteps? = null
 
@@ -64,7 +63,6 @@ internal fun androidAutoMixIncomingReveal(
 
 @RequiresApi(Build.VERSION_CODES.S)
 private class BlurSteps(val density: Float) {
-    // Immutable effects are safe to share. Only instantiate the radii actually drawn.
     private val effects = arrayOfNulls<RenderEffect>(Tuning.BLUR_RADIUS_STEPS + 1)
 
     fun at(eased: Float): RenderEffect? {
@@ -108,8 +106,6 @@ private class IncomingMask(generation: Long) {
             val height = size.height
             if (width <= 0f || height <= 0f) return@drawIntoCanvas
             val useMask = !revealFailed && !reducedMotion() && canvas.isHardwareAccelerated && runCatching {
-                // Each uniform write discards Android's native shader instance.
-                // This mask belongs to one layer and can reuse unchanged inputs.
                 if (width != appliedWidth || height != appliedHeight) {
                     mask.setFloatUniform("bounds", width, height)
                     appliedWidth = width

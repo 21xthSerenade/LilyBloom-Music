@@ -15,9 +15,7 @@ import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFHeart
 import com.composables.sfsymbols.monochrome.SFHeartFill
 
-/** A broken heart, for Dislike: SF Symbols has a heart with a slash through it but no broken one,
- * so this is the SF heart split down the middle along a zigzag crack, the two halves pulled a hair
- * apart. */
+/** A broken heart, for Dislike: SF Symbols has a heart with a slash through it but no. */
 object BrokenHeart {
     val Outline: ImageVector by lazy { broken(SfSymbols.Monochrome.SFHeart, "bc_broken_heart", outline = true) }
     val Fill: ImageVector by lazy { broken(SfSymbols.Monochrome.SFHeartFill, "bc_broken_heart_fill", outline = false) }
@@ -40,7 +38,6 @@ object BrokenHeart {
 
     /** [regular] is Apple's own Regular heart, outline or filled. */
     private fun broken(regular: ImageVector, name: String, outline: Boolean): ImageVector {
-        // Padded the way [SfIcons] pads its symbols.
         val pad = SfIcons.BOLD_STROKE / 2f
         val width = regular.viewportWidth + pad * 2f
         val height = regular.viewportHeight + pad * 2f
@@ -48,10 +45,8 @@ object BrokenHeart {
         val right = width + 2f
         val bottom = height + 2f
         val heartShape = heartFillNodes()
-        // An outline's edges are as thick as the outline itself.
         val edgeWidth = REGULAR_LINE + WEIGHT
 
-        // On the same canvas as every other symbol — see [SfIcons.CANVAS].
         return SfIcons.canvas(name, width, height) {
             for (side in listOf(-1f, 1f)) {
                 val shift = side * HALF_GAP
@@ -60,7 +55,6 @@ object BrokenHeart {
                 SfIcons.copyInto(this, regular.root, extraStroke = WEIGHT)
                 clearGroup()
                 if (outline) {
-                    // The crack's edge on this half, kept inside the heart.
                     addGroup(translationX = pad, translationY = pad, clipPathData = heartShape)
                     path(
                         stroke = SolidColor(Color.Black),

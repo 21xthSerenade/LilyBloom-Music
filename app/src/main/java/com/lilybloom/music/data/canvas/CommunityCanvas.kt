@@ -7,8 +7,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** A community-curated `song + artist -> looping video` index, published as one JSON file and
- * mirrored by whoever maintains it. */
+/** A community-curated `song + artist -> looping video` index. */
 object CommunityCanvas {
 
     private const val TAG = "CommunityCanvas"
@@ -34,10 +33,6 @@ object CommunityCanvas {
         val wantArtist = artist.normalizeForMatch()
         val wantAlbum = album?.normalizeForMatch()
 
-        // Contributors write titles as they please — "Song" against "Song
-        // (Official Video)" — so this side matches on containment rather than
-        // equality. That is looser than the catalogue providers get, and the
-        // album check is what keeps it honest when we know one.
         val hit = index.firstOrNull { entry ->
             val song = entry.song.normalizeForMatch()
             val credited = entry.artist.normalizeForMatch()
@@ -59,9 +54,7 @@ object CommunityCanvas {
         )
     }
 
-    /** Any clip contributed for this release, for the album page. The index is keyed by song, so
-     * this takes the first track of the album someone has covered — every clip on a release is
-     * usually the same loop anyway. */
+    /** Any clip contributed for this release, for the album page. */
     fun searchAlbum(album: String, artist: String): CanvasArtwork? {
         val index = manifest().ifEmpty { return null }
 
@@ -92,8 +85,6 @@ object CommunityCanvas {
 
         val body = canvasGet(MANIFEST, mapOf("User-Agent" to CANVAS_UA))
         if (body == null) {
-            // Serve whatever we already have rather than losing canvas
-            // entirely for the next half hour because one fetch failed.
             fetchedAtMs = now
             return entries
         }

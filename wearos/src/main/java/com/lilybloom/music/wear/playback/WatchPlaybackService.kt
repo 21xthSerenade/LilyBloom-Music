@@ -33,8 +33,6 @@ class WatchPlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    // Start as soon as ExoPlayer normally would; hold more than
-                    // usual once going.
                     .setBufferDurationsMs(30_000, 90_000, 1_000, 2_000)
                     .build(),
             )

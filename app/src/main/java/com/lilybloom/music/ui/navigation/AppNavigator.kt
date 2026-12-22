@@ -7,8 +7,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.screens.SettingsCategory
 import com.lilybloom.music.ui.screens.SettingsChoiceKind
 
-/** A page pushed over the tabs: Settings and every page under it, and the handful of pages a tab
- * opens that are not a release. */
+/** A page pushed over the tabs: Settings and every page under it. */
 sealed interface AppRoute {
     data object Settings : AppRoute
     data object AccountScrobbling : AppRoute
@@ -19,14 +18,10 @@ sealed interface AppRoute {
     data object Equalizer : AppRoute
     data object Replay : AppRoute
 
-    /** The song poster editor, seeded with the playing song when opened from the player, or with
-     * the songs picked from a playlist — up to five, in pick order — when opened from a playlist's
-     * create shortcut. [seeds] wins over [seed] where both are set. */
+    /** The song poster editor, seeded with the playing song when opened from the player. */
     data class Poster(val seed: Song? = null, val seeds: List<Song> = emptyList()) : AppRoute
 
-    /** The lyric video studio for one song, opened as its own full-screen page like the poster
-     * editor. The route is pushed at once and the lyrics and artwork load behind its loading
-     * popup, so opening it never waits on the network with nothing on screen. */
+    /** The lyric video studio for one song, opened as its own full-screen page like the poster. */
     data class LyricVideo(
         val song: Song,
         val durationMs: Long,
@@ -46,9 +41,7 @@ sealed interface AppRoute {
     /** A Library shelf's "Show all" — its own cards laid out again as a grid. */
     data class LibraryShowAll(val shelf: HomeShelf) : AppRoute
 
-    /** An artist page's "Show all" for one shelf. Not a page of its own: the artist page draws the
-     * shelf in place, so this only records that it is open — which is what lets an album opened
-     * from it come back to it. */
+    /** An artist page's "Show all" for one shelf. */
     data class ArtistShelf(val browseId: String, val shelf: HomeShelf) : AppRoute
 
     /** Find Your Mood's Show all: every mood and activity, as a grid. */
@@ -67,9 +60,7 @@ sealed interface AppRoute {
 /** One route on the stack. */
 data class RouteEntry(val id: Long, val route: AppRoute, val detailDepth: Int)
 
-/** The one back stack the whole app navigates by. Every page used to be a flag of its own, with a
- * back handler per flag and each handler guessing from the other flags whether its page was the
- * one on top. */
+/** The one back stack the whole app navigates by. */
 @Stable
 class AppNavigator(
     private val detailDepth: () -> Int,
@@ -78,9 +69,6 @@ class AppNavigator(
 ) {
     private val stack = mutableStateListOf<RouteEntry>()
 
-    // Seeded from the clock rather than zero: page state is saved under these
-    // ids, and that survives process death while this navigator does not, so a
-    // fresh one counting from zero would hand a new page an old one's state.
     private var nextId = System.currentTimeMillis()
 
     /** Every route on the stack, bottom first. */
@@ -95,24 +83,20 @@ class AppNavigator(
     /** Whether [route] is anywhere on the stack, on screen or under something. */
     operator fun contains(route: AppRoute): Boolean = stack.any { it.route == route }
 
-    /** Opens [route] over whatever is on screen. Already on screen, it stays put. */
+    /** Opens [route] over whatever is on screen. */
     fun push(route: AppRoute) {
         val depth = detailDepth()
         if (visibleRoute(depth) == route) return
         stack += RouteEntry(nextId++, route, depth)
     }
 
-    /** Opens a path of routes, each over the one before — Settings and then one of its pages, say.
-     * Skipped when the last of them is already on screen, and starts from whichever of them is. */
+    /** Opens a path of routes, each over the one before. */
     fun pushAll(vararg routes: AppRoute) {
         if (routes.isEmpty() || visibleRoute() == routes.last()) return
         routes.forEach(::push)
     }
 
-    /**
-     * One step back: the release page or route on top is closed. False when
-     * nothing is pushed and the tab itself is what is on screen.
-     */
+    /** One step back: the release page or route on top is closed. */
     fun pop(): Boolean {
         val top = stack.lastOrNull()
         if (detailDepth() > (top?.detailDepth ?: 0)) return popDetail()
@@ -133,9 +117,7 @@ class AppNavigator(
         routes.forEach(::push)
     }
 
-    /** Release pages can go without back being pressed — a playlist deleted while its page is open,
-     * say. A route that counted them under it would then hide the next release opened over it, so
-     * its count comes down with the stack. */
+    /** Release pages can go without back being pressed. */
     fun onDetailStackShrunk(depth: Int) {
         for (i in stack.indices) {
             val entry = stack[i]

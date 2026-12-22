@@ -64,9 +64,7 @@ class DownloadDrainSupervisorTest {
         )
     }
 
-    /** A scope on the test's own scheduler. Deliberately not `backgroundScope`: work launched there
-     * did not run under [advanceUntilIdle] in this setup, which made every assertion below pass or
-     * fail for reasons that had nothing to do with the supervisor. */
+    /** A scope on the test's own scheduler. */
     private fun TestScope.drainScope(): CoroutineScope =
         CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
 
@@ -91,8 +89,6 @@ class DownloadDrainSupervisorTest {
     @Test
     fun `work arriving during shutdown restarts the drain and its progress reporting`() = runTest {
         val harness = Harness()
-        // The first finish sees a track that landed after the workers' last
-        // empty poll; the second sees the queue genuinely empty.
         harness.workAnswers.addAll(listOf(true, false))
         val scope = drainScope()
         val supervisor = harness.supervisor(scope)
@@ -134,8 +130,6 @@ class DownloadDrainSupervisorTest {
     @Test
     fun `a newer start request that beats the stop decision keeps a drain running`() = runTest {
         val harness = Harness()
-        // The platform refuses the stop: a start intent with a higher id is
-        // pending. The service is alive and would otherwise have nothing in it.
         harness.stopAnswers.add(false)
         val scope = drainScope()
         val supervisor = harness.supervisor(scope)
@@ -163,7 +157,6 @@ class DownloadDrainSupervisorTest {
         advanceUntilIdle()
         assertEquals(1, harness.passes)
 
-        // Concurrent enqueues: each starts the service again.
         supervisor.onStartCommand(2)
         supervisor.onStartCommand(3)
         advanceUntilIdle()
@@ -221,8 +214,6 @@ class DownloadDrainSupervisorTest {
 
         harness.gate!!.complete(Unit)
         advanceUntilIdle()
-        // The cancelled pass must not resurrect itself, and no stop happens for
-        // a drain that no longer exists.
         assertEquals(1, harness.passes)
         assertEquals(listOf(9), harness.stops)
         scope.cancel()

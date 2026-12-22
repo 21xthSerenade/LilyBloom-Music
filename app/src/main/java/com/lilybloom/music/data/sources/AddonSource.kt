@@ -18,9 +18,7 @@ import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.Locale
 
-/** A [MusicSource] backed by one addon server the user pointed at. The [config]'s
- * [SourceConfig.baseUrl] is the addon's own URL — the thing pasted on the sources screen, token
- * and all. */
+/** A [MusicSource] backed by one addon server the user pointed at. */
 class AddonSource(
     override val config: SourceConfig,
 ) : MusicSource, SourceRegistry.ConfigBacked {
@@ -29,32 +27,27 @@ class AddonSource(
     override val kind: SourceKind get() = config.kind
     override val displayName: String get() = config.displayName
 
-    /** Holds the pick for this instance's life: changing it is an edit, and [SourceRegistry] rebuilds on one. */
+    /** Holds the pick for this instance's life: changing it is an edit. */
     private val client = AddonClient(config.baseUrl, config.pickedQuality)
 
-    /** Rows this addon has recently handed over, by their own track id. Two things need them after
-     * the fact and neither is reachable from a bare id. */
+    /** Rows this addon has recently handed over, by their own track id. */
     private val rows = Collections.synchronizedMap(
         object : LinkedHashMap<String, AddonTrack>(64, 0.75f, true) {
             override fun removeEldestEntry(eldest: Map.Entry<String, AddonTrack>) = size > MAX_ROWS
         },
     )
 
-    // ── Manifest policy ───────────────────────────────────────────────────
-
-    /** The stored config as it is now: the manifest switches change without this source being rebuilt. */
+    /** The stored config as it is now: the manifest switches change without this source being. */
     private val live: SourceConfig get() = SourceRegistry.config(config.id) ?: config
 
-    /** True while this addon asked for a lossless output (`checkValidLossless`) and none is
-     * connected. */
+    /** True while this addon asked for a lossless output (`checkValidLossless`) and none is. */
     private fun shutOut(what: String): Boolean {
         if (!live.awaitsLosslessOutput) return false
         TrackLog.d(TAG, "${config.displayName}: no lossless output connected; not asking it for $what")
         return true
     }
 
-    /** [shutOut], then the manifest's current answer, then [shutOut] again — so an addon that has
-     * just turned the switch on is stopped before the request rather than after it. */
+    /** [shutOut], then the manifest's current answer, then [shutOut] again. */
     private suspend fun admitted(what: String): Boolean {
         if (shutOut(what)) return false
         val declared = refreshPolicy()
@@ -101,10 +94,7 @@ class AddonSource(
             manifest.requiresLilyBloomAuth,
         )
 
-    // ── Health ────────────────────────────────────────────────────────────
-
-    /** Whether this addon is there and is one this app can use. The manifest answers all three
-     * questions at once — reachable, well formed, and declaring the two resources a track needs. */
+    /** Whether this addon is there and is one this app can use. */
     override suspend fun health(): SourceHealth = withContext(Dispatchers.IO) {
         if (config.baseUrl.isBlank()) {
             return@withContext SourceHealth.Rejected("An addon URL is required")
@@ -115,9 +105,6 @@ class AddonSource(
         client.manifest().fold(
             onSuccess = { manifest ->
                 recordPolicy(manifest)
-                // An addon that asks for auth is still not usable if this device can't be
-                // verified. Said here, in the auth service's words, because otherwise the row
-                // reads healthy while every search fails, and the reason is only in the log.
                 if (manifest.requiresLilyBloomAuth) client.checkAuth().exceptionOrNull()?.let { failure ->
                     val reason = failure.message ?: "LilyBloom Music couldn't verify this device"
                     return@fold if (failure is AddonUnavailable) {
@@ -134,8 +121,6 @@ class AddonSource(
                 )
             },
             onFailure = { failure ->
-                // No readable manifest is not the same as no addon: one that never published a
-                // manifest still answers a search, and is healthy the moment it does.
                 if (failure is AddonException) SourceRegistry.markAddonOutdated(config.id)
                 if (client.probeSearch().isSuccess) {
                     TrackLog.d(TAG, "${config.displayName}: no manifest, but search answers")
@@ -152,13 +137,9 @@ class AddonSource(
         )
     }
 
-    /** What the addon calls itself, or null if it has not said yet. The sources screen stores this
-     * into the config's label so the row reads "Unified · Quality First" rather than
-     * "unified-addon.netlify.app". */
+    /** What the addon calls itself, or null if it has not said yet. */
     suspend fun manifestName(): String? =
         if (shutOut("its name")) null else client.manifest().getOrNull()?.displayName?.ifBlank { null }
-
-    // ── Search ────────────────────────────────────────────────────────────
 
     /** One request, one catalogue, in the order the addon returned it. */
     override suspend fun search(
@@ -175,7 +156,6 @@ class AddonSource(
             val tracks = client.search(
                 query,
                 tier,
-                // The track's own metadata, not the query's folded words.
                 title = target?.title.orEmpty(),
                 artist = target?.artist.orEmpty(),
             ).getOrElse { failure ->
@@ -196,9 +176,6 @@ class AddonSource(
                         durationText = track.durationSec?.let {
                             "${it / 60}:${"%02d".format(Locale.ROOT, it % 60)}"
                         },
-                        // Atmos is read before the tier label and not from it. Tidal publishes its
-                        // immersive rows as `audioQuality: LOW`, so a row scored on that label
-                        // alone sorts the one mix the listener turned Atmos on for *below* every
                         sourceQuality = if (track.isDolbyAtmos) {
                             ModuleSource.DOLBY
                         } else {
@@ -210,14 +187,10 @@ class AddonSource(
                 .toList()
         }
 
-    // ── Stream ────────────────────────────────────────────────────────────
-
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? =
         stream(trackId, request, stereoOnly = false)
 
-    /** As [stream], for a row the listener picked from the Addons search. [stereoOnly] is that row
-     * being the stereo mix, and it withholds the `?atmos=auto` every other request carries — see
-     * [AddonClient.stream]. */
+    /** As [stream], for a row the listener picked from the Addons search. */
     suspend fun stream(trackId: String, request: StreamRequest, stereoOnly: Boolean): SourceStream? =
         withContext(Dispatchers.IO) {
             if (!admitted("a stream")) return@withContext null
@@ -226,10 +199,6 @@ class AddonSource(
             val answer = result.getOrNull()
 
             if (answer == null) {
-                // A 404 is the addon saying it does not hold this recording,
-                // which is a miss and belongs in no log. Anything else is a
-                // fault worth a line, and both end the same way: whatever the
-                // search row had, else null so [SourceResolver] moves on.
                 val failure = result.exceptionOrNull()
                 if (failure !is AddonNotFound) {
                     TrackLog.w(TAG, "${config.displayName}: stream failed for $trackId — ${failure?.message}")
@@ -238,9 +207,6 @@ class AddonSource(
             }
 
             val url = answer.url.ifBlank { null } ?: run {
-                // The addon answered, and said it has nothing for this one. Its own words when it
-                // gave any: some report a backend that came up empty, others a credential the user
-                // has to go and set on the addon's own setup page.
                 TrackLog.w(
                     TAG,
                     "${config.displayName}: no stream for $trackId" +
@@ -260,9 +226,7 @@ class AddonSource(
             }
         }
 
-    /** The stream the search row carried, when the `/stream` call had nothing. The spec allows a
-     * row to publish its own `streamURL` and says a host may skip the stream call entirely when
-     * one is present. */
+    /** The stream the search row carried, when the `/stream` call had nothing. */
     private fun fromRow(trackId: String, tier: String): SourceStream? {
         val row = rows[trackId] ?: return null
         val url = row.streamURL?.ifBlank { null } ?: return null
@@ -270,8 +234,7 @@ class AddonSource(
         return openable(url, AddonStream(url = url, format = row.format), trackId, tier)
     }
 
-    /** Everything between a URL the addon named and one the player may open. Three refusals, each
-     * of which is the only place it can be caught. */
+    /** Everything between a URL the addon named and one the player may open. */
     private fun openable(url: String, answer: AddonStream, trackId: String, tier: String): SourceStream? {
         if (ModuleSource.malformed(url)) {
             TrackLog.w(
@@ -298,14 +261,8 @@ class AddonSource(
             return null
         }
 
-        // Said out loud rather than left to be sniffed. An addon serving an HLS playlist from an
-        // extensionless path — which the reference addon does, at `/dash/{id}` — is the exact
-        // shape that reaches a progressive extractor and fails as an unreadable container.
         answer.transport?.let { StreamContainer.declare(url, it) }
 
-        // The URL is usually a CDN, not the addon's own host. Remember it so
-        // the playback and download fetches follow the same proxy decision as
-        // the request that produced it.
         ProxyRouter.rememberStreamHost(config.id, url)
 
         return SourceStream(
@@ -315,9 +272,7 @@ class AddonSource(
         )
     }
 
-    /** What is really on the end of the URL, from what the addon said about it. Ordered by how much
-     * each claim is worth. A stated `codec` is the addon answering the question directly and is
-     * taken as given. */
+    /** What is really on the end of the URL, from what the addon said about it. */
     private fun formatOf(answer: AddonStream, url: String, tier: String): StreamFormat {
         val codec = answer.statedCodec?.takeIf { it in AUDIO_CODECS }
             ?: answer.statedContainer?.takeIf { it in SELF_DESCRIBING_CONTAINERS }
@@ -332,10 +287,6 @@ class AddonSource(
                     .lowercase(Locale.ROOT).takeIf { it in AUDIO_CODECS }
             }
 
-        // The tier's own published meaning is the last resort and only for
-        // the lossy rungs, where "HIGH" is a statement of 320 and the
-        // number is what says "this is not what you asked for". Flagged, so
-        // stats for nerds measures the stream instead of repeating the tier.
         val tierKbps = when (tier) {
             AddonClient.TIER_HIGH -> 320
             AddonClient.TIER_LOW -> 128
@@ -373,20 +324,17 @@ class AddonSource(
     private companion object {
         const val TAG = "LilyBloom Music"
 
-        /** What a gated addon's health says, for the editor's Test line. The sources list draws its own. */
+        /** What a gated addon's health says, for the editor's Test line. */
         const val NEEDS_LOSSLESS_OUTPUT =
             "This addon only works with a lossless output — use a lossless supported device"
 
-        /** How many search rows to remember. A long queue's worth, several times over. */
+        /** How many search rows to remember. */
         const val MAX_ROWS = 256
 
-        /** Containers that name their own codec. A `.flac` holds FLAC and nothing else; an `mp4` or
-         * an `ogg` holds any of several things and says nothing on its own, so those are
-         * deliberately absent. */
+        /** Containers that name their own codec. */
         val SELF_DESCRIBING_CONTAINERS = setOf("flac", "wav", "mp3", "aiff")
 
-        /** What may be believed as a codec, from a field or from a URL's extension. `mp4` is in the
-         * list and is the interesting one. */
+        /** What may be believed as a codec, from a field or from a URL's extension. `mp4` is in. */
         val AUDIO_CODECS = setOf(
             "flac", "alac", "wav", "aiff", "mp3", "aac", "he-aac", "m4a", "mp4",
             "ogg", "opus", "vorbis", "webm", "eac3-joc", "ec3-joc",

@@ -1,5 +1,3 @@
-/* The glass rendering itself is Kyant0/backdrop (Apache-2.0), vendored at
- * [com.lilybloom.music.ui.components.backdrop] — see that package for the upstream attribution. */
 package com.lilybloom.music.ui.components
 
 import android.app.ActivityManager
@@ -43,15 +41,10 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
-/** Where a [liquidGlass] surface composed under it also records the glass it draws — the sampled,
- * blurred and tinted backdrop, without its rim or shadow — so a lens above it can refract that
- * surface rather than the page behind it. */
+/** Where a [liquidGlass] surface composed under it also records the glass it draws. */
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 
-/**
- * The backdrop blur pipeline requires [android.graphics.RenderEffect] on a
- * [android.graphics.RenderNode], available from Android 12 (API 31).
- */
+/** The backdrop blur pipeline requires [android.graphics.RenderEffect] on a. */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
 
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
@@ -69,8 +62,7 @@ private const val GLASS_RESOLUTION_SCALE = 0.12f
 private const val FROST_BLUR_RADIUS_DP = 16f
 private const val FROST_RESOLUTION_SCALE = 0.10f
 
-/** The weak-phone tier: same glass, same choices, only a smaller blur radius sampled from fewer
- * pixels and refreshed less often. */
+/** The weak-phone tier: same glass, same choices. */
 private const val WEAK_BLUR_RADIUS_DP = 6f
 private const val WEAK_RESOLUTION_SCALE = 0.08f
 private const val WEAK_FROST_BLUR_RADIUS_DP = 12f
@@ -94,8 +86,6 @@ internal fun isWeakGlassTier(context: Context): Boolean {
         val totalMem = ActivityManager.MemoryInfo()
             .also { activityManager.getMemoryInfo(it) }.totalMem
         val gib = 1024L * 1024 * 1024
-        // 6 GB class: weak unless the platform vouches for it with a media
-        // performance class on a current Android.
         val performanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Build.VERSION.MEDIA_PERFORMANCE_CLASS
         } else {
@@ -118,20 +108,16 @@ internal fun rememberWeakGlassTier(): Boolean {
     return remember(context) { isWeakGlassTier(context) }
 }
 
-/** The hairline along a bar's edge, and what stands in for the glass rim wherever the glass itself
- * is not drawn. */
+/** The hairline along a bar's edge, and what stands in for the glass rim wherever the. */
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 
-/** Icon and label colour for content sitting on a glass surface. Glass shows whatever is behind it
- * rather than the theme's surface colour, so the usual onSurface greys have nothing dependable to
- * sit against. */
+/** Icon and label colour for content sitting on a glass surface. */
 @Composable
 fun glassContentColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
 
-/** Selected-tab indicator colour for a glass surface: white in both themes. In light theme that is
- * the inverse of [glassContentColor], a bright lift behind a dark glyph. */
+/** Selected-tab indicator colour for a glass surface: white in both themes. */
 @Composable
 fun glassIndicatorColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
@@ -143,9 +129,7 @@ fun glassIndicatorColor(): Color =
 /** The selected tab's pill in dark theme, a step whiter than the bar. */
 private const val DARK_INDICATOR_OPACITY = 0.14f
 
-/** A lightweight visual match for liquid glass over a stable background. This keeps the same
- * translucent tint, directional highlight and hairline as [liquidGlass], but intentionally
- * performs no backdrop capture, blur, lens refraction or shadow rendering. */
+/** A lightweight visual match for liquid glass over a stable background. */
 @Composable
 fun Modifier.lightweightLiquidGlass(
     shape: CornerBasedShape,
@@ -156,9 +140,6 @@ fun Modifier.lightweightLiquidGlass(
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val glassTint = if (light) Color(0xFFFAFAFA) else Color(0xFF121212)
-    // White on dark, as the floating bars wear it; a light surface has
-    // nothing for a white hairline to show against, so light theme takes
-    // the same edge in black.
     val edgeColor = if (light) Color.Black.copy(alpha = 0.10f) else GLASS_EDGE_COLOR
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
 
@@ -184,8 +165,7 @@ fun Modifier.lightweightLiquidGlass(
         .border(GLASS_EDGE_WIDTH, edgeColor, shape)
 }
 
-/** Just the rim of liquid glass — the directional [Highlight] that catches the light along a glass
- * edge — for a control that keeps its own fill. */
+/** Just the rim of liquid glass — the directional [Highlight] that catches the light along. */
 @Composable
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
@@ -198,9 +178,7 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     )
 }
 
-/** Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]: vibrancy, blur
- * and lens refraction, then a theme-adaptive surface tint (light glass on light theme, dark on
- * dark). */
+/** Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]. */
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
@@ -242,14 +220,7 @@ fun Modifier.liquidGlass(
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
 
-    // Every lambda handed to drawBackdrop is remembered. Fresh lambdas on
-    // each recomposition made the modifier element unequal, which invalidated
-    // the draw cache and rebuilt the whole RenderEffect chain (colour matrix,
-    // blur, lens shader) for a surface whose inputs had not changed.
     val shapeLambda = remember(shape) { { shape } }
-    // One blurred copy per backdrop, shared by every glass surface on it: they all ask for the
-    // same radius at the same scale, so each used to record and blur its own crop of the same
-    // page.
     val sharedEffects: BackdropEffectScope.() -> Unit = remember(blurPx) {
         {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
@@ -264,8 +235,6 @@ fun Modifier.liquidGlass(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
                     depthEffect = false,
-                    // Chromatic aberration is a second shader pass for a
-                    // fringe nobody sees at quarter resolution.
                     chromaticAberration = false,
                 )
             }
@@ -286,9 +255,6 @@ fun Modifier.liquidGlass(
             },
             directDraw = !hasLens,
             effects = sharedEffects,
-            // The whole chain, for a frame the shared copy cannot place
-            // this surface yet: blurred from the first frame, never sharp
-            // glass that frosts a frame later.
             fallbackEffects = { sharedEffects(this); effects(this) },
         )
     }

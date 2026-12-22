@@ -14,7 +14,7 @@ object LikeState {
         _overrides.value += (videoId to status)
     }
 
-    /** Records a rating read off a track's own menu, but only when the menu actually states one. */
+    /** Records a rating read off a track's own menu. */
     fun rememberStated(videoId: String, stated: LikeStatus?) {
         if (stated != null && stated != LikeStatus.INDIFFERENT && videoId !in _overrides.value) {
             set(videoId, stated)

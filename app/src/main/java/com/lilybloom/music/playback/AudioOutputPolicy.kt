@@ -2,8 +2,7 @@ package com.lilybloom.music.playback
 
 import com.lilybloom.music.data.settings.OutputPcmMode
 
-/** Decides whether Media3 may open a PCM-float AudioTrack. Float output is not a quality switch
- * that is safe on every Android route. */
+/** Decides whether Media3 may open a PCM-float AudioTrack. */
 internal object AudioOutputPolicy {
     /** Backwards-compatible USB-specific check. */
     fun shouldUseFloatOutput(
@@ -14,9 +13,7 @@ internal object AudioOutputPolicy {
         isPreferredUsbRoute &&
         advertisesPcmFloat
 
-    /** Route-aware float output decision. Built-in phone speaker (PHONE) must remain capped at
-     * 16-bit to prevent OEM mixer issues and distortion on affected device paths. - External
-     * routes. */
+    /** Route-aware float output decision. */
     fun shouldUseFloatOutput(
         requestedMode: OutputPcmMode,
         routeKind: AudioRouting.Kind,

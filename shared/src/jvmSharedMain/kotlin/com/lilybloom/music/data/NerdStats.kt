@@ -7,9 +7,7 @@ import kotlinx.coroutines.flow.update
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Architectural provenance of audio pipeline telemetry statistics.
- */
+/** Architectural provenance of audio pipeline telemetry statistics. */
 enum class TelemetryProvenance {
     AUTHORITATIVE,
     MEASURED,
@@ -17,9 +15,7 @@ enum class TelemetryProvenance {
     UNKNOWN,
 }
 
-/** What the audio decoder is actually being fed, for "stats for nerds". Every figure here is
- * measured rather than inferred, and every label derived from them — "High Quality", "Lossless",
- * "Hi-Res Lossless" — is decided on the measurements alone. */
+/** What the audio decoder is actually being fed, for "stats for nerds". */
 object NerdStats {
 
     class Snapshot(
@@ -33,14 +29,11 @@ object NerdStats {
         val claimed: StreamFormat? = null,
         /** Authoritative source/provider that supplied this stream. */
         val sourceName: String? = null,
-        /**
-         * The file's container where it says something the codec doesn't —
-         * "DSF" or "DFF" for DSD, which reaches the decoder as plain PCM.
-         */
+        /** The file's container where it says something the codec doesn't. */
         val container: String? = null,
         /** Provenance of the displayed source/encoded bitrate. */
         val bitrateProvenance: TelemetryProvenance = TelemetryProvenance.UNKNOWN,
-        /** True PCM throughput (sampleRate * bitDepth * channels / 1000). Never conflated with encoded bitrate. */
+        /** True PCM throughput (sampleRate * bitDepth * channels / 1000). */
         val pcmDataRateKbps: Int? = null,
         /** The queue item this describes; see [publish]. */
         val mediaId: String? = null,
@@ -54,8 +47,7 @@ object NerdStats {
                     (wantedDepth != null && bitDepth != null && bitDepth < wantedDepth)
             }
 
-        /** Whether the decoder is genuinely being fed a lossless codec — the figure the Now Playing
-         * screen's "Lossless" badge is gated on, not just what a source promised. */
+        /** Whether the decoder is genuinely being fed a lossless codec. */
         val isLossless: Boolean
             get() = isLosslessMime(mimeType)
 
@@ -63,64 +55,46 @@ object NerdStats {
         val isDolbyAtmos: Boolean
             get() = isDolbyAtmosMime(mimeType)
 
-        /** Whether this is better than CD quality — the line Tidal, Qobuz and Apple Music all draw
-         * it at: past 16-bit or past 48kHz, not merely lossless. */
+        /** Whether this is better than CD quality — the line Tidal. */
         val isHiRes: Boolean
             get() = isLossless && ((bitDepth ?: 0) > 16 || (sampleRateHz ?: 0) > 48_000)
 
-        /** Whether this is lossy, but at the top of what lossy gets — a 320kbps AAC or MP3 from a
-         * module's HIGH tier, rather than YouTube's 160kbps Opus. */
+        /** Whether this is lossy, but at the top of what lossy gets. */
         val isHiQuality: Boolean
             get() = !isLossless && (bitrateKbps ?: 0) >= HI_QUALITY_KBPS
 
-        /**
-         * Whether this is a medium quality stream (e.g. YouTube Opus ~160kbps, AAC 128-192kbps).
-         * Sits strictly between low-quality (<= 80kbps) and high-quality (>= 256kbps).
-         */
+        /** Whether this is a medium quality stream (e.g. */
         val isMediumQuality: Boolean
             get() = !isLossless && (bitrateKbps ?: 0) in (LOW_QUALITY_MAX_KBPS + 1) until HI_QUALITY_KBPS
 
-        /**
-         * Whether this is a low quality stream (e.g. YouTube Opus 50-70kbps).
-         */
+        /** Whether this is a low quality stream (e.g. */
         val isLowQuality: Boolean
             get() = !isLossless && (bitrateKbps ?: 0) in 1..LOW_QUALITY_MAX_KBPS
     }
 
-    /** What the renderer's input mime type looks like when the bytes behind it are bit-exact.
-     * `audio/raw` is here because that is how Media3 names PCM — a WAV stream reaches the renderer
-     * as raw samples, not as `audio/wav`. */
+    /** What the renderer's input mime type looks like when the bytes behind it are bit-exact.. */
     private val LOSSLESS_CODEC_SUFFIXES = listOf("flac", "alac", "raw")
 
-    /** Whether [mimeType] names a bit-exact codec. Exposed because the decoder's own verdict is
-     * also what decides whether a track playing from the disk cache is worth hunting a better copy
-     * of. */
+    /** Whether [mimeType] names a bit-exact codec. */
     fun isLosslessMime(mimeType: String?): Boolean =
         mimeType != null && (LOSSLESS_CODEC_SUFFIXES.any { mimeType.endsWith(it) } || mimeType.startsWith("audio/dsd"))
 
-    /** A rate of a megahertz or more, as DSD's are named: 2822400 -> "2.8224 MHz". Null below that,
-     * where each caller keeps its own kHz wording. */
+    /** A rate of a megahertz or more, as DSD's are named: 2822400 -> "2.8224 MHz". */
     fun megahertzLabel(hz: Int): String? =
         if (hz < 1_000_000) null
         else java.math.BigDecimal(hz).movePointLeft(6).stripTrailingZeros().toPlainString() + " MHz"
 
-    /** Whether [mimeType] alone proves a Dolby Atmos mix. Only E-AC-3 JOC does: plain E-AC-3 is
-     * Dolby Digital Plus (a 5.1 core with no height objects), and AC-4 likewise carries ordinary
-     * channel audio. */
+    /** Whether [mimeType] alone proves a Dolby Atmos mix. */
     fun isDolbyAtmosMime(mimeType: String?): Boolean =
         mimeType != null && mimeType.endsWith("eac3-joc", ignoreCase = true)
 
     fun isRawPcm(mimeType: String?): Boolean =
         mimeType != null && (mimeType == "audio/raw" || mimeType.endsWith("wav", ignoreCase = true) || mimeType == "audio/x-wav")
 
-    /**
-     * The upper bound in kbps for a low-bitrate / data-saver lossy stream.
-     */
+    /** The upper bound in kbps for a low-bitrate / data-saver lossy stream. */
     const val LOW_QUALITY_MAX_KBPS = 80
 
-    /** The bitrate a lossy stream has to reach to be worth calling out. At 256 an Apple-style AAC
-     * counts and YouTube's Opus, which tops out around 160, does not — which is the distinction
-     * the label exists to draw. */
+    /** The bitrate a lossy stream has to reach to be worth calling out. */
     const val HI_QUALITY_KBPS = 256
 
     fun codecLabel(mimeType: String?): String? {
@@ -148,9 +122,7 @@ object NerdStats {
 
     private val generation = AtomicLong(1L)
 
-    /** Bumped by every [onTrackTransition] and [forgetLastSession]. Read once at the start of
-     * building a [Snapshot] and handed back to [publish], so a build that a track change overtook
-     * is dropped instead of landing. */
+    /** Bumped by every [onTrackTransition] and [forgetLastSession]. */
     val currentGeneration: Long get() = generation.get()
 
     /** The queue item [current] may describe, as of the last [onTrackTransition]. */
@@ -168,26 +140,18 @@ object NerdStats {
         return true
     }
 
-    /** YouTube video ids with a module lookup racing YouTube's own resolve for the stream to
-     * actually play — see [PlaybackService][com.lilybloom.music.playback.PlaybackService]'s
-     * resolving data source. */
+    /** YouTube video ids with a module lookup racing YouTube's own resolve for the stream to. */
     val racingLossless = MutableStateFlow<Set<String>>(emptySet())
 
     fun onLosslessRaceStart(videoId: String) {
-        // Upgrade lookups also run for read-ahead items, so two loader threads can arrive here
-        // together.
         racingLossless.update { it + videoId }
     }
 
     fun onLosslessRaceEnd(videoId: String) {
-        // Atomic for the same reason as start: completing one read-ahead lookup
-        // must not discard a concurrently-started lookup for another track.
         racingLossless.update { it - videoId }
     }
 
-    /** Bitrate in kbps of the stream picked for each videoId. Keyed by track rather than kept as a
-     * single "last picked": the read-ahead resolves the *next* track through the same code, so one
-     * loose value would end up describing the wrong song. */
+    /** Bitrate in kbps of the stream picked for each videoId. */
     private val picked = ConcurrentHashMap<String, Int>()
 
     /** As [picked], for the richer format a non-YouTube source can state. */
@@ -198,7 +162,6 @@ object NerdStats {
 
     fun onStreamPicked(videoId: String, kbps: Int, source: String? = null) {
         if (kbps > 0) {
-            // Enough for the queue in hand; this is a lookup, not a store.
             if (picked.size >= MAX_REMEMBERED) picked.clear()
             picked[videoId] = kbps
         }
@@ -235,8 +198,7 @@ object NerdStats {
 
     fun pickedBitrateKbps(videoId: String?): Int? = videoId?.let { picked[it] }
 
-    /** The bitrate the stream behind [mediaId] is being served at, for when the decoder doesn't
-     * say, and how much that figure is worth. */
+    /** The bitrate the stream behind [mediaId] is being served at. */
     fun sourceBitrate(mediaId: String?, measuredKbps: () -> Int?): Pair<Int, TelemetryProvenance>? {
         val declared = declaredFormat(mediaId)
         declared?.takeUnless { it.kbpsInferred }?.kbps
@@ -250,9 +212,7 @@ object NerdStats {
         return measuredKbps()?.let { it to TelemetryProvenance.MEASURED }
     }
 
-    /** Undoes [onSourceStream] for [trackId]. For when a swap to a claimed-better stream doesn't
-     * pan out and the player falls back to what it had — see
-     * [PlaybackService][com.lilybloom.music.playback.PlaybackService]'s upgrade revert. */
+    /** Undoes [onSourceStream] for [trackId]. */
     fun clearDeclared(trackId: String?) {
         if (trackId != null) {
             declared.remove(trackId)
@@ -260,20 +220,13 @@ object NerdStats {
         }
     }
 
-    /**
-     * @param mediaId the queue's id for the track, which for a source-backed
-     *   one wraps the source's id — unwrapped here so callers don't each have
-     *   to know the key format.
-     */
     fun declaredFormat(mediaId: String?): StreamFormat? {
         val key = mediaId ?: return null
         return declared[key]
             ?: SourceTrackKeys.parse(key)?.second?.let { declared[it] }
     }
 
-    /** [mediaId] has become the playing track. Only [current] goes. What was declared, picked and
-     * sourced for [mediaId] is keyed by the track and was recorded by the resolver before this
-     * point: a read-ahead resolve, or the standby deck's during a crossfade. */
+    /** [mediaId] has become the playing track. */
     fun onTrackTransition(mediaId: String? = null) {
         generation.incrementAndGet()
         activeMediaId = mediaId

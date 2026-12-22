@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The tracks the listener has sent back to YouTube's own upload by hand, and wants kept there. */
+/** The tracks the listener has sent back to YouTube's own upload by hand. */
 object OriginalVersion {
 
     private lateinit var prefs: SharedPreferences
@@ -18,9 +18,6 @@ object OriginalVersion {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        // Stored as one newline-joined string rather than as a string set,
-        // because the order is what the cap below evicts by and a set of
-        // strings comes back from SharedPreferences in no particular order.
         _pinned.value = prefs.getString(KEY_PINNED, null)
             ?.split('\n')
             ?.filter { it.isNotBlank() }
@@ -34,10 +31,6 @@ object OriginalVersion {
     fun pin(videoId: String) {
         if (videoId.isBlank() || isPinned(videoId)) return
         var next = _pinned.value + videoId
-        // Oldest first, because the newest entry is the one the listener just
-        // made. A cap at all is only about not carrying a list that grows for
-        // the life of the install; at this size it is not a limit anyone
-        // reverting songs by hand is going to reach.
         while (next.size > MAX_PINNED) next = next - next.first()
         write(next)
     }
@@ -50,8 +43,6 @@ object OriginalVersion {
 
     private fun write(ids: Set<String>) {
         _pinned.value = ids
-        // The flow is updated either way: a unit test or a not-yet-initialised
-        // process should still behave correctly for as long as it lasts.
         if (!::prefs.isInitialized) return
         prefs.edit().putString(KEY_PINNED, ids.joinToString("\n")).apply()
     }

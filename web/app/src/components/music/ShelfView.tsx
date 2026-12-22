@@ -8,7 +8,6 @@ import { browseHref } from './links';
 import { CircleLockup, SquareLockup, TrackLockup, VideoLockup } from './Lockups';
 import { playList } from './play';
 
-// Arrow buttons (report §2): 28×52 glass pills, only ≥1000px, shown on shelf hover.
 const arrow =
   'absolute top-1/2 z-3 hidden h-13 w-7 -translate-y-1/2 place-items-center rounded-pill bg-thin-material text-secondary opacity-0 transition-[opacity,background-color,color] duration-(--duration-arrow) ease-linear hover:text-primary disabled:pointer-events-none lg:grid lg:enabled:group-hover/shelf:opacity-100 lg:enabled:group-hover/shelf:[backdrop-filter:saturate(180%)_blur(16px)]';
 
@@ -99,10 +98,7 @@ export function ShelfArrows({
   );
 }
 
-/**
- * A shelf's scrolling row with Apple's hover arrows (report §2), around any
- * list items: the shelves below, and the artist page's Top Songs.
- */
+/** A shelf's scrolling row with Apple's hover arrows (report §2). */
 export function ShelfScroller({
   kind,
   className = '',
@@ -155,10 +151,7 @@ export const trackItem = (track: Track): MusicItem => ({
   explicit: track.explicit,
 });
 
-/**
- * Songs in four rows, as the phone's Top Songs and Recently Played: any one
- * plays the whole shelf from there.
- */
+/** Songs in four rows, as the phone's Top Songs and Recently Played. */
 export function TrackShelf({
   title,
   to,
@@ -184,7 +177,7 @@ export function TrackShelf({
   );
 }
 
-/** A titled horizontal shelf (report §2): grid columns per breakpoint, scroll-snap, hover arrows. */
+/** A titled horizontal shelf (report §2): grid columns per breakpoint, scroll-snap. */
 export function ShelfView({ shelf }: { shelf: Shelf }) {
   return (
     <section className={shelfSection} aria-label={shelf.title}>

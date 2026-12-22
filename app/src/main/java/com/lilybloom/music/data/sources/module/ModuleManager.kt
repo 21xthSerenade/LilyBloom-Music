@@ -20,17 +20,14 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.Request
 
-/** A module/index URL with its host hidden, for logging. These URLs point at the module index the
- * build secret supplies — [SourceRegistry][com.lilybloom.music.data.sources.SourceRegistry] never
- * shows it on screen (see the sources settings screen). */
+/** A module/index URL with its host hidden, for logging. */
 internal fun redactModuleUrl(url: String): String =
     runCatching {
         val uri = java.net.URI(url)
         "${uri.scheme}://***${uri.rawPath.orEmpty()}"
     }.getOrDefault("***")
 
-/** Fetches a module index, downloads and loads module JS, and calls the module's exported
- * search/stream functions. */
+/** Fetches a module index, downloads and loads module JS. */
 class ModuleManager(private val sourceId: String) {
 
     private val json = Json {
@@ -39,7 +36,7 @@ class ModuleManager(private val sourceId: String) {
         explicitNulls = false
     }
 
-    /** JS engines, keyed by module id. Delegates to [QuickJsExecutor]'s LRU pool. */
+    /** JS engines, keyed by module id. */
     private val loadedModules = java.util.concurrent.ConcurrentHashMap<String, LoadedModule>()
 
     data class LoadedModule(
@@ -48,16 +45,10 @@ class ModuleManager(private val sourceId: String) {
         val baseUrl: String,
     )
 
-    // ── Sharing one answer between every caller that wants it ──────────────
-
-    /** Where every module call this class makes is started, deliberately *not* the caller's scope,
-     * and why the losers of a race no longer cost the module's server a wasted answer. See
-     * [SharedCalls]. */
+    /** Where every module call this class makes is started. */
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** A cache key from its parts, each one length-prefixed. Not a separator character, because
-     * there isn't a safe one: a query is arbitrary user-adjacent text and a track id is whatever
-     * the module's backend uses. */
+    /** A cache key from its parts, each one length-prefixed. */
     private fun keyOf(vararg parts: String) = parts.joinToString("|") { "${it.length}:$it" }
 
     private val loads = SharedCalls<LoadedModule>(ttlMs = 0, scope = calls, log = ::logReuse)
@@ -66,17 +57,13 @@ class ModuleManager(private val sourceId: String) {
 
     private fun logReuse(line: String) = TrackLog.d(TAG, line)
 
-    // ── Index ─────────────────────────────────────────────────────────────
-
     private class CachedIndex(val modules: List<SpineModule>, val fetchedAtMs: Long)
 
-    /** Parsed indexes, keyed by source URL. Substituting one track asks for the index twice — once
-     * to search, once to turn the match into a stream URL — and every track after it asks again. */
+    /** Parsed indexes, keyed by source URL. */
     private val indexCache = mutableMapOf<String, CachedIndex>()
     private val indexLock = Mutex()
 
-    /** GETs [sourceUrl], parses every `"category:*"` key, returns all modules. Served from
-     * [indexCache] while an earlier answer is still inside [INDEX_TTL_MS]. */
+    /** GETs [sourceUrl], parses every `"category:*"` key, returns all modules. */
     suspend fun fetchIndex(sourceUrl: String): Result<List<SpineModule>> =
         withContext(Dispatchers.IO) {
             indexLock.withLock {
@@ -90,9 +77,6 @@ class ModuleManager(private val sourceId: String) {
 
                 TrackLog.d(TAG, "▶ fetchIndex(${redactModuleUrl(sourceUrl)})")
                 runCatching {
-                    // The registry already knows the source's own host, but
-                    // saying it here too keeps an index moved to a new host
-                    // routed the same way without waiting for a republish.
                     ProxyRouter.rememberStreamHost(sourceId, sourceUrl)
                     val request = Request.Builder().url(sourceUrl).build()
                     ProxyRouter.withSource(sourceId) {
@@ -115,11 +99,7 @@ class ModuleManager(private val sourceId: String) {
             }
         }
 
-    // ── Load ──────────────────────────────────────────────────────────────
-
-    /** Downloads a module's JS and initialises a QuickJS engine for it. [resolveBaseUrl] turns a
-     * relative `module.download` filename into an absolute base — callers pass `{
-     * sourceUrl.substringBeforeLast("/") }`. */
+    /** Downloads a module's JS and initialises a QuickJS engine for it. */
     suspend fun loadModule(
         module: SpineModule,
         resolveBaseUrl: suspend (String) -> String = { it },
@@ -130,9 +110,7 @@ class ModuleManager(private val sourceId: String) {
         loadModuleNow(module, resolveBaseUrl)
     }
 
-    /** The download and engine initialisation itself. Shared only while it is running, never by
-     * time: what it returns depends on whether [QuickJsExecutor] still holds an engine for the
-     * module, and that pool evicts on its own schedule. */
+    /** The download and engine initialisation itself. */
     private suspend fun loadModuleNow(
         module: SpineModule,
         resolveBaseUrl: suspend (String) -> String,
@@ -160,7 +138,6 @@ class ModuleManager(private val sourceId: String) {
             }
 
             TrackLog.d(TAG, "  Resolved download URL: ${redactModuleUrl(downloadUrl)}")
-            // Module JS often comes from a CDN rather than the index host.
             ProxyRouter.rememberStreamHost(sourceId, downloadUrl)
             if (!ModuleSandboxPolicy.allowsModuleDownload(downloadUrl)) {
                 throw Exception("Module ${module.id} must be served over HTTPS (or a local index)")
@@ -168,9 +145,6 @@ class ModuleManager(private val sourceId: String) {
             val request = Request.Builder().url(downloadUrl).build()
             val jsCode = ProxyRouter.withSource(sourceId) {
                 Http.transportClient.newCall(request).execute().use { resp ->
-                    // The client follows redirects, so check where the code really
-                    // came from: an https URL redirecting to http would otherwise
-                    // load module code over plaintext.
                     if (!ModuleSandboxPolicy.allowsModuleDownload(resp.request.url.toString())) {
                         throw Exception("Module ${module.id} redirected to an address that is not HTTPS")
                     }
@@ -195,18 +169,12 @@ class ModuleManager(private val sourceId: String) {
         }
     }
 
-    // ── Search ────────────────────────────────────────────────────────────
-
     suspend fun searchTracks(
         loaded: LoadedModule,
         query: String,
         limit: Int = 50,
         settings: Map<String, String> = emptyMap(),
     ): Result<ModuleSearchResponse> = searches.get(
-        // Everything the module is told, because everything the module is told
-        // can change the answer. The settings belong in the key as much as the
-        // query does: the same search under a different quality tier is a
-        // different question.
         key = keyOf(loaded.module.id, query, limit.toString(), contextArg(settings)),
         describe = { "▶ searchTracks() module=${loaded.module.id} query=\"$query\" limit=$limit" },
     ) {
@@ -236,18 +204,6 @@ class ModuleManager(private val sourceId: String) {
         }
     }
 
-    // ── Stream ────────────────────────────────────────────────────────────
-
-    /**
-     * @param quality the tier to ask for — `LOSSLESS`, `HIGH` or `LOW`.
-     *   Passed as the export's second argument *and* as a setting, because
-     *   modules read it from whichever of the two they were written against:
-     *   `getTrackStreamUrl(id, preferredQuality, context)` takes the argument,
-     *   while the multi-source ones prefer `context.settings.quality.value`
-     *   and treat the argument as a fallback. Sending only one of them left
-     *   the better-featured modules on their own default, which is how a
-     *   request for lossless arrived at the server as no request at all.
-     */
     suspend fun getStreamUrl(
         loaded: LoadedModule,
         trackId: String,
@@ -283,16 +239,10 @@ class ModuleManager(private val sourceId: String) {
         }
     }
 
-    // ── Failure handling ──────────────────────────────────────────────────
-
-    /** Re-throws a cancellation that [runCatching] caught. `runCatching` catches `Throwable`, which
-     * includes the `CancellationException` a coroutine is cancelled with — so a caller giving up
-     * on a lookup came back through here as a *module failure*. */
+    /** Re-throws a cancellation that [runCatching] caught. `runCatching` catches `Throwable`. */
     private fun <T> Result<T>.onCancellation(): Result<T> = also {
         (exceptionOrNull() as? CancellationException)?.let { throw it }
     }
-
-    // ── Context ───────────────────────────────────────────────────────────
 
     /** The `context` argument every export takes. A module reads a setting as
      * `context.settings.<key>.value` — the extra `value` wrapper is there because a module's own
@@ -301,15 +251,12 @@ class ModuleManager(private val sourceId: String) {
 
     internal fun jsString(value: String): String = JsLiteral.encode(value)
 
-    // ── Lifecycle ─────────────────────────────────────────────────────────
-
     fun unloadModule(moduleId: String) {
         loadedModules.remove(moduleId)
         QuickJsExecutor.unload(sourceId, moduleId)
     }
 
-    /** Everything this manager is holding, dropped. The shared answers go with the engines rather
-     * than outliving them. */
+    /** Everything this manager is holding, dropped. */
     fun unloadAll() {
         loadedModules.clear()
         loads.clear()
@@ -321,23 +268,16 @@ class ModuleManager(private val sourceId: String) {
     private companion object {
         const val TAG = "LilyBloom Music"
 
-        /** How long a fetched index is trusted. Long enough that a run of tracks costs one fetch
-         * between them, short enough that a module published or pulled today is picked up without
-         * restarting the app. */
+        /** How long a fetched index is trusted. */
         const val INDEX_TTL_MS = 10 * 60 * 1000L
 
-        /** How long a search answer is trusted, on the same reasoning as [INDEX_TTL_MS] and for a
-         * question that changes even less often: whether a catalogue holds a given recording is
-         * not a fact that turns over minute to minute. */
+        /** How long a search answer is trusted, on the same reasoning as [INDEX_TTL_MS] and for a. */
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
 
-        /** How long a stream URL is reused. Shorter than the rest, because this one has an expiry
-         * that is not ours to set: a module's URL is signed, at around five hours on the
-         * catalogues in use here. */
+        /** How long a stream URL is reused. */
         const val STREAM_TTL_MS = 5 * 60 * 1000L
 
-        /** How many shared answers to keep. A queue's worth of tracks at two queries and a stream
-         * call each, several times over, with room to spare — the point is a bound, not a budget. */
+        /** How many shared answers to keep. */
         const val MAX_SHARED = 128
     }
 }

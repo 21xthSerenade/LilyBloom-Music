@@ -1,12 +1,8 @@
 import type { AppleMotion } from './motion';
 
-/**
- * Reading an Apple Music artist page (no network here, so it can be tested on its own).
- */
+/** Reading an Apple Music artist page (no network here, so it can be tested on its own). */
 
-/** What Apple Music's artist page shows at the top (Mac / Apple TV quality): the full-resolution
- * hero photograph, an optional looping HLS motion header, the artist's title logo drawn over it as
- * a separate transparent image. */
+/** What Apple Music's artist page shows at the top (Mac / Apple TV quality). */
 export interface AppleArtistArt {
   heroUrl: string;
   /** Width over height of the photograph. */
@@ -63,7 +59,7 @@ export function parse(text: string): unknown {
   }
 }
 
-/** Case, accents and punctuation are not what makes two names different (AppleArtistArt.kt's normalized()). */
+/** Case, accents and punctuation are not what makes two names different. */
 export function normalized(name: string): string {
   return name.toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
 }
@@ -81,7 +77,7 @@ function fill(template: unknown, w: number, h: number, format: string): string |
   return url.replace('{w}', String(w)).replace('{h}', String(h)).replace('{c}', 'bb').replace('{f}', format);
 }
 
-/** The first object anywhere in [node] that has an `artistLogo` key: the artist page's header. */
+/** The first object anywhere in [node] that has an `artistLogo` key. */
 function findHeader(node: unknown): Json | null {
   if (Array.isArray(node)) {
     for (const child of node) {
@@ -171,22 +167,16 @@ export function parseArtistPage(html: string): AppleArtistArt | null {
   const header = findHeader(parse(html.slice(start, end)));
   if (!header) return null;
 
-  // Absent for most artists: the key is there and null.
   const logo = obj(obj(header.artistLogo)?.dictionary);
   const hero = obj(obj(header.artwork)?.dictionary) ?? obj(obj(header.colorBackdropArtwork)?.dictionary);
   if (!hero) return null;
-  // Prefer Apple's widescreen desktop header loops (`wideVideoArtwork` -> `motionArtistWide16x9`)
-  // over square mobile loops (`videoArtwork` -> `motionArtistSquare1x1`) while preserving fallback retry.
   const wideVideo = obj(obj(header.wideVideoArtwork)?.dictionary) ?? obj(header.wideVideoArtwork);
   const squareVideo = obj(obj(header.videoArtwork)?.dictionary) ?? obj(header.videoArtwork);
   const videoArtwork = wideVideo || squareVideo ? { ...squareVideo, ...wideVideo } : null;
   return buildArt({ hero, logo, videoArtwork, keyColor: hex(header.keyColor) });
 }
 
-/**
- * Parses an Apple Music Catalog API artist record (`/v1/catalog/.../artists/{id}?extend=editorialArtwork,editorialVideo`)
- * into Mac/TV-quality hero + motion art.
- */
+/** Parses an Apple Music Catalog API artist record. */
 export function parseCatalogArtist(root: unknown): AppleArtistArt | null {
   const record = obj(((obj(root)?.data as unknown[] | undefined) ?? [])[0]);
   const attributes = obj(record?.attributes);

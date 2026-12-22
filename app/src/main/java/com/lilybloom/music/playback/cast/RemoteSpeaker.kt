@@ -4,12 +4,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 
-/** Something other than this phone playing the phone's queue: a Cast receiver, or the LilyBloom
- * Music watch app as the speaker. */
+/** Something other than this phone playing the phone's queue: a Cast receiver. */
 interface RemoteSpeaker {
     var sink: CastSink?
 
-    /** Whether this receiver is the speaker. Everything else is meaningful only while it is. */
+    /** Whether this receiver is the speaker. */
     val active: Boolean
     val playWhenReady: Boolean
     val isPlaying: Boolean
@@ -45,10 +44,7 @@ interface RemoteSpeaker {
     fun onLocalStartedPlaying(player: Player)
 }
 
-/**
- * Every receiver, as one: whichever is the speaker answers, and the phone's
- * moves are told to all of them (each ignores them unless it is active).
- */
+/** Every receiver, as one: whichever is the speaker answers. */
 class Speakers(private val all: List<RemoteSpeaker>) : RemoteSpeaker {
 
     private val current: RemoteSpeaker get() = all.firstOrNull { it.active } ?: all.first()

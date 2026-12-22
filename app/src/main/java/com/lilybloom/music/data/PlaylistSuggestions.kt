@@ -7,8 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import java.util.Locale
 import kotlin.random.Random
 
-/** Songs to round out a playlist YouTube offered nothing for — the app's own playlists, and the
- * user's YouTube playlists whose page carried no suggestion shelf. */
+/** Songs to round out a playlist YouTube offered nothing for. */
 object PlaylistSuggestions {
 
     /** How many suggestions a page shows. */
@@ -32,9 +31,7 @@ object PlaylistSuggestions {
         return merge(stations, playlist)
     }
 
-    /** The newest playable track, then others picked at random. Only tracks YouTube can start a
-     * station from: a file on the device or a source module's track has an id `next` has never
-     * heard of. */
+    /** The newest playable track, then others picked at random. */
     fun seeds(playlist: List<Song>, random: Random = Random.Default): List<Song> {
         val playable = playlist
             .filter { it.localUri == null && !it.isPodcast && it.videoId.length == YOUTUBE_ID_LENGTH }
@@ -44,8 +41,7 @@ object PlaylistSuggestions {
         return listOf(newest) + playable.dropLast(1).shuffled(random).take(SEEDS - 1)
     }
 
-    /** The stations taken in turn, a track from each, skipping anything the playlist holds already
-     * — by id, and by title and artist, since the same recording is often filed under a second id. */
+    /** The stations taken in turn, a track from each. */
     fun merge(stations: List<List<Song>>, playlist: List<Song>): List<Song> {
         val ids = playlist.mapTo(HashSet()) { it.videoId }
         val names = playlist.mapTo(HashSet()) { nameOf(it) }
@@ -63,7 +59,7 @@ object PlaylistSuggestions {
         return out
     }
 
-    /** "Beautiful (feat. Colby O'Donis)" by "Akon, Kardinal" → "beautiful|akon". */
+    /** "Beautiful (feat. */
     private fun nameOf(song: Song): String {
         val title = song.title.lowercase(Locale.ROOT).substringBefore(" (").substringBefore(" [").trim()
         val artist = song.artist.lowercase(Locale.ROOT)

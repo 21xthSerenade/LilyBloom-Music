@@ -5,8 +5,7 @@ import coil3.size.Size
 import coil3.transform.Transformation
 import kotlin.math.roundToInt
 
-/** Turns a scanned signature (dark ink on white paper) into white strokes on transparency, so it
- * reads on the dark artist photo like the tinted SVGs. */
+/** Turns a scanned signature (dark ink on white paper) into white strokes on transparency. */
 object SignatureInkTransformation : Transformation() {
 
     override val cacheKey = "signature-ink-v1"

@@ -17,9 +17,7 @@ import com.lilybloom.music.R
 /** How the ambient player gets itself onto a locked phone without a tap. */
 object AmbientFullScreen {
 
-    /** Why the automatic appearance would not happen right now, in the order the listener can fix
-     * it. Settings names the exact state instead of a generic off, and [post] records it in
-     * [lastBlocked] rather than failing silently. */
+    /** Why the automatic appearance would not happen right now. */
     enum class Blocked {
         /** Everything the platform asks for is in place. */
         NONE,
@@ -40,16 +38,12 @@ object AmbientFullScreen {
         FULL_SCREEN_NOT_ALLOWED,
     }
 
-    /** The reason the last [post] attempt did not alert, or [Blocked.NONE] after a post that went
-     * out. Read by Settings so a blocked ambient is a named state with a way out, never a silent
-     * absence. */
+    /** The reason the last [post] attempt did not alert. */
     @Volatile
     var lastBlocked: Blocked = Blocked.NONE
         private set
 
-    /** The ambient channel: high importance, silent. See [ensureChannel]. v2, not v1: a channel
-     * whose importance was set to none keeps that state when the same id is created again, and
-     * creating it at High cannot raise it back. */
+    /** The ambient channel: high importance, silent. */
     const val CHANNEL_ID = "lilybloom_ambient_v2"
 
     /** The blocked predecessor [ensureChannel] removes. */
@@ -58,22 +52,18 @@ object AmbientFullScreen {
     /** The ambient notification's own id, never the media card's. */
     const val NOTIFICATION_ID = 0xA11C
 
-    /** True while [AmbientActivity] is resumed. Posting a full-screen intent over a player that is
-     * already up would only stack a second alert in the shade for the same screen. */
+    /** True while [AmbientActivity] is resumed. */
     @Volatile
     var isShowing: Boolean = false
 
-    /** Whether the system will honour a full-screen intent from this app right now. Always true
-     * before Android 14, where the permission is granted at install; from 14 it is the listener's
-     * per-app allowance. */
+    /** Whether the system will honour a full-screen intent from this app right now. */
     fun canUse(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < 34) return true
         val manager = context.getSystemService(NotificationManager::class.java)
         return manager?.canUseFullScreenIntent() == true
     }
 
-    /** The system screen where the Android 14 allowance is flipped, opened on this app. Null before
-     * 14, where there is no such screen and nothing to allow. */
+    /** The system screen where the Android 14 allowance is flipped, opened on this app. */
     fun settingsIntent(context: Context): Intent? {
         if (Build.VERSION.SDK_INT < 34) return null
         return Intent(
@@ -82,8 +72,7 @@ object AmbientFullScreen {
         )
     }
 
-    /** Creates the ambient channel at IMPORTANCE_HIGH and silent, and removes the legacy v1
-     * channel. */
+    /** Creates the ambient channel at IMPORTANCE_HIGH and silent. */
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
@@ -102,14 +91,11 @@ object AmbientFullScreen {
         runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
     }
 
-    /** Whether the ambient notification can alert at all: app notifications allowed and this
-     * channel still at High. */
+    /** Whether the ambient notification can alert at all. */
     fun alertsAllowed(context: Context): Boolean =
         channelBlocked(context) == Blocked.NONE
 
-    /** The notification half of the blocked state, exactly: notifications off, the channel missing,
-     * blocked, or merely too quiet are different fixes on different system screens, so they are
-     * reported as different states. */
+    /** The notification half of the blocked state, exactly: notifications off. */
     fun channelBlocked(context: Context): Blocked {
         val manager = context.getSystemService(NotificationManager::class.java)
             ?: return Blocked.NOTIFICATIONS_OFF
@@ -125,8 +111,7 @@ object AmbientFullScreen {
         }
     }
 
-    /** The whole blocked state: the channel first, then the Android 14 full-screen allowance, so
-     * the guide walks the listener through the fixes in the order they unblock each other. */
+    /** The whole blocked state: the channel first, then the Android 14 full-screen allowance. */
     fun blocked(context: Context): Blocked {
         val channel = channelBlocked(context)
         if (channel != Blocked.NONE) return channel
@@ -155,9 +140,8 @@ object AmbientFullScreen {
     fun isLocked(context: Context): Boolean =
         context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
-    /** The intent the notification carries. SingleTop on the activity means a second delivery while
-     * ambient is already up is a no-op rather than a second copy of the screen. */
-    /** The launch itself, shared by the notification, the watcher and the widgets' ambient buttons. */
+    /** The intent the notification carries. */
+    /** The launch itself, shared by the notification. */
     fun activityIntent(context: Context): Intent =
         Intent(context, AmbientActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -174,8 +158,7 @@ object AmbientFullScreen {
         )
     }
 
-    /** Cancels and re-posts the ambient notification so the system treats it as a fresh alert and
-     * launches its full-screen intent. */
+    /** Cancels and re-posts the ambient notification so the system treats it as a fresh alert. */
     fun post(context: Context, title: String?, artist: String?): Boolean {
         if (!AmbientPreferences.isEnabled(context)) return false
         ensureChannel(context)
@@ -192,15 +175,9 @@ object AmbientFullScreen {
                 artist?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.now_playing),
             )
-            // Alarm beside calls is what the platform launches
-            // full-screen; silent on a silent channel, so the
-            // category never makes a sound of its own.
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            // Deliberately not setSilent(true): a silent notification is kept from peeking
-            // whatever its importance, which can also keep its full-screen intent from launching.
-            // The channel itself is silent (no sound, no vibration), so nothing is heard either
             .setOngoing(false)
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
@@ -211,8 +188,6 @@ object AmbientFullScreen {
         val manager = context.getSystemService(NotificationManager::class.java)
             ?: return false
         val posted = runCatching {
-            // Cancel first: an update to a live notification does
-            // not relaunch its full-screen intent, a fresh post does.
             manager.cancel(NOTIFICATION_ID)
             manager.notify(NOTIFICATION_ID, notification)
             true
@@ -229,8 +204,7 @@ object AmbientFullScreen {
         }
     }
 
-    /** The extra lock-screen switch this phone's maker is known to keep, as a string resource.
-     * Matched on the manufacturer the build reports; the generic line covers everyone else. */
+    /** The extra lock-screen switch this phone's maker is known to keep, as a string resource. */
     fun oemGuidanceRes(): Int = when (Build.MANUFACTURER.lowercase()) {
         "xiaomi", "redmi", "poco" -> R.string.ambient_oem_xiaomi
         "oppo", "realme", "oneplus" -> R.string.ambient_oem_coloros

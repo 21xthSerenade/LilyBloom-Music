@@ -7,16 +7,14 @@ import com.lilybloom.music.download.DownloadedCollection
 import com.lilybloom.music.download.Downloads
 import java.util.Locale
 
-/** One album, playlist or artist inside a device folder, opened from the folder's Albums or Artists
- * tab as a page of its own — the same release page an album off YouTube gets, not a list drawn
- * inline in the folder. */
+/** One album, playlist or artist inside a device folder. */
 data class LocalGroup(
     val browseId: String,
     val title: String,
     /** The credit under the title: an album's artist, or blank. */
     val subtitle: String,
     val thumbnailUrl: String?,
-    /** [BrowseType.ALBUM], [BrowseType.PLAYLIST] for a playlist downloaded whole, [BrowseType.OTHER] for an artist. */
+    /** [BrowseType.ALBUM], [BrowseType.PLAYLIST] for a playlist downloaded whole. */
     val type: BrowseType,
     /** In the release's own order — see [sortedForAlbum]. */
     val songs: List<Song>,
@@ -24,12 +22,9 @@ data class LocalGroup(
     val downloadId: String? = null,
 )
 
-/** The albums and artists a device folder's tracks group into, and the page ids those groupings are
- * addressed by. */
+/** The albums and artists a device folder's tracks group into. */
 object LocalGroups {
-    /** Under `local:` like every other page whose tracks are already on the device — which is what
-     * keeps the download button off it — but in a segment of its own, so it is never mistaken for
-     * one of the folders. */
+    /** Under `local:` like every other page whose tracks are already on the device. */
     const val PREFIX = "local:group:"
     private const val ALBUM = "album"
     private const val ARTIST = "artist"
@@ -42,9 +37,6 @@ object LocalGroups {
     /** One directory on the device, by its full path — see [foldersOf]. */
     fun directoryPageId(folderId: String, path: String): String = pageId(FOLDER, folderId, path)
 
-    // `local:group:album:downloads:Some: Name` — the folder id is always
-    // `local:<word>`, so only its word is stored and the name, which may hold
-    // colons of its own, is everything after it.
     private fun pageId(kind: String, folderId: String, name: String) =
         "$PREFIX$kind:${folderId.removePrefix("local:")}:$name"
 
@@ -67,8 +59,6 @@ object LocalGroups {
         parse(browseId)?.let {
             when (it.kind) {
                 ALBUM -> BrowseType.ALBUM
-                // A directory is a list somebody put together by hand, which is
-                // what a playlist is too — and it plays like one.
                 FOLDER -> BrowseType.PLAYLIST
                 else -> BrowseType.OTHER
             }
@@ -78,7 +68,7 @@ object LocalGroups {
 
     fun isDirectory(browseId: String?): Boolean = parse(browseId)?.kind == FOLDER
 
-    /** The rows of [folderSongs] the grouping [browseId] names, in the order its page lists them. */
+    /** The rows of [folderSongs] the grouping [browseId] names. */
     fun songsOf(browseId: String, folderSongs: List<Song>): List<Song> {
         val group = parse(browseId) ?: return emptyList()
         return when (group.kind) {
@@ -88,8 +78,7 @@ object LocalGroups {
         }
     }
 
-    /** The Albums tab: the releases downloaded whole, then whatever else the files' own album tags
-     * group up. */
+    /** The Albums tab: the releases downloaded whole. */
     fun albumsOf(
         folderId: String,
         songs: List<Song>,
@@ -99,8 +88,6 @@ object LocalGroups {
             LocalGroup(
                 browseId = Downloads.pageIdFor(collection.id),
                 title = collection.title,
-                // A playlist's tracks are off forty releases, so the first
-                // one's artist is no credit for it.
                 subtitle = collection.subtitle.ifBlank {
                     if (collection.playlist) "" else collection.songs.firstOrNull()?.artist.orEmpty()
                 },
@@ -114,9 +101,6 @@ object LocalGroups {
         val derived = songs
             .groupBy { it.albumName }
             .mapNotNull { (name, group) ->
-                // Null is every track that never said what release it was off,
-                // and there is no row to draw for "no album" — those are the
-                // Songs tab's and nothing else's.
                 if (name == null || name.lowercase(Locale.ROOT) in claimed) return@mapNotNull null
                 album(folderId, name, group)
             }
@@ -126,17 +110,13 @@ object LocalGroups {
         )
     }
 
-    /**
-     * The Artists tab, by name. No cover of their own: a track's sleeve is not
-     * a picture of whoever made it, so the page opens on a placeholder.
-     */
+    /** The Artists tab, by name. */
     fun artistsOf(folderId: String, songs: List<Song>): List<LocalGroup> =
         songs.groupBy { it.artist }
             .map { (name, group) -> artist(folderId, name, group) }
             .sortedBy { it.title.lowercase(Locale.ROOT) }
 
-    /** The Folders tab: every directory on the device holding any of [songs], the way a file
-     * manager would name it, with where it sits under it. */
+    /** The Folders tab: every directory on the device holding any of [songs]. */
     fun foldersOf(folderId: String, songs: List<Song>): List<LocalGroup> =
         songs.groupBy { it.directory() }
             .mapNotNull { (path, group) ->
@@ -145,8 +125,7 @@ object LocalGroups {
             }
             .sortedWith(compareBy<LocalGroup> { it.title.lowercase(Locale.ROOT) }.thenBy { it.subtitle })
 
-    /** The grouping [browseId] names, rebuilt from [songs] — its own rows, as [songsOf] picks them
-     * — or null if it isn't a grouping. */
+    /** The grouping [browseId] names, rebuilt from [songs]. */
     fun groupOf(browseId: String, songs: List<Song>): LocalGroup? {
         val group = parse(browseId) ?: return null
         return when (group.kind) {
@@ -187,9 +166,7 @@ object LocalGroups {
     private fun Song.directory(): String? =
         localPath?.replace('\\', '/')?.substringBeforeLast('/', "")?.takeIf { it.isNotEmpty() }
 
-    /** `/storage/emulated/0/Music/Rock` as `Music/Rock`: the volume is the same for nearly
-     * everything on a phone and reads as noise. A memory card keeps its name, since that is
-     * exactly what tells its folders apart. */
+    /** `/storage/emulated/0/Music/Rock` as `Music/Rock`. */
     private fun String.readablePath(): String = when {
         startsWith("/storage/emulated/0") -> removePrefix("/storage/emulated/0").trimStart('/')
         startsWith("/storage/") -> removePrefix("/storage/")
@@ -197,8 +174,7 @@ object LocalGroups {
     }
 }
 
-/** Whether this track is a hit for a query typed into a page's filter box — or into the Search tab
- * with its Library source picked, which has to find the same tracks a folder would. */
+/** Whether this track is a hit for a query typed into a page's filter box. */
 fun Song.matchesSearch(query: String): Boolean =
     title.contains(query, ignoreCase = true) ||
         artist.contains(query, ignoreCase = true) ||
@@ -221,9 +197,7 @@ fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = when (order
 private fun List<Song>.sortedByTitle(): List<Song> =
     sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
-/** Release order for one tag-derived album: by the file's own track number, falling back to title
- * only for rows whose tags say nothing. Untagged rows sort after tagged ones rather than
- * interleaving at the head. */
+/** Release order for one tag-derived album: by the file's own track number. */
 fun List<Song>.sortedForAlbum(): List<Song> {
     if (none { it.trackNumber != null }) return this
     return sortedWith(
@@ -232,9 +206,7 @@ fun List<Song>.sortedForAlbum(): List<Song> {
     )
 }
 
-/** Whether a track list is one album's own tracks rather than an artist's mixed rows: every song
- * names the same album and at least one carries a tag number. Only then does a numbered row show
- * the tag's number rather than its place. */
+/** Whether a track list is one album's own tracks rather than an artist's mixed rows. */
 fun List<Song>.useTrackTags(): Boolean {
     if (isEmpty() || none { it.trackNumber != null }) return false
     val album = first().albumName ?: return false

@@ -14,18 +14,15 @@ const storefront = (() => {
   return /^[a-z]{2}$/i.test(region) ? region.toLowerCase() : 'us';
 })();
 
-/**
- * The artist's music.apple.com page (and id), found by exact name.
- */
+/** The artist's music.apple.com page (and id), found by exact name. */
 async function artistRef(name: string): Promise<{ pageUrl: string; artistId: string | null } | null> {
   const key = normalized(name);
-  const itunes = await lyricsGet(urlWith('https://itunes.apple.com/search', { term: name, entity: 'musicArtist', limit: 5 }));
+  const itunes = await lyricsGet(urlWith('https:
   if (itunes) {
     const results = (obj(parse(itunes))?.results as Json[] | undefined) ?? [];
     const hit = results.find((r) => normalized(str(r.artistName)) === key);
     if (!hit) return null;
     const id = num(hit.artistId) ? String(num(hit.artistId)) : null;
-    // The link carries the artist's slug; the bare id answers with a redirect to it.
     const link = str(hit.artistLinkUrl).split('?')[0];
     const pageUrl = link || (id ? `https://music.apple.com/${storefront}/artist/${id}` : null);
     return pageUrl ? { pageUrl, artistId: id } : null;
@@ -80,13 +77,11 @@ export async function fetchAppleArtistArt(name: string): Promise<AppleArtistArt 
   return pageArt;
 }
 
-// Apple's hosts are optional extension permissions: once one is allowed, the lookups it refused run again.
 onGranted(() => void queryClient.invalidateQueries({ queryKey: ['apple', 'artist-art'] }));
 
-export const APPLE_ORIGINS = ['https://music.apple.com', 'https://amp-api.music.apple.com'];
+export const APPLE_ORIGINS = ['https:
 
-/** The Apple hosts the extension refused (ungrantedOrigins, filled by lyricsGet): the artist page
- * offers to allow them. Empty until a lookup has actually been refused. */
+/** The Apple hosts the extension refused (ungrantedOrigins. */
 export function useUngrantedAppleOrigins(): string[] {
   return useSyncExternalStore(
     onUngrantedChange,
@@ -102,15 +97,12 @@ export function requestAppleAccess(): void {
   requestHostAccess(APPLE_ORIGINS);
 }
 
-/** Whether the extension may reach both Apple hosts, for Settings. No Apple Music account is involved. */
+/** Whether the extension may reach both Apple hosts, for Settings. */
 export function useAppleAccess() {
   return useHostAccess(APPLE_ORIGINS);
 }
 
-/**
- * Apple's header art for [name]. Null until (and unless) it arrives: the
- * YouTube header stands in meanwhile, and stays when Apple has nothing.
- */
+/** Apple's header art for [name]. */
 export function useAppleArtistArt(name: string | null | undefined): AppleArtistArt | null {
   const on = useAppleSettings((s) => s.artistArt);
   const query = useQuery({

@@ -20,14 +20,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What the equaliser actually does to a signal. The risk this covers is not that the code throws —
- * it is that a filter is quietly the wrong shape. */
+/** What the equaliser actually does to a signal. */
 class EqualizerProcessorTest {
 
     @Test
     fun `a band lifts its own centre by the decibels it was given`() {
-        // The five interior bands are bells, and a bell's gain at its centre is
-        // the gain it was set to.
         for (band in 1 until EqLayout.MANUAL_COUNT - 1) {
             val gain = measureBand(band, BOOST_DB)
             assertEquals("band $band at +$BOOST_DB dB", BOOST_DB.toDouble(), gain, TOLERANCE_DB)
@@ -42,7 +39,7 @@ class EqualizerProcessorTest {
         }
     }
 
-    /** The two end bands are shelves, not bells — see [com.lilybloom.music.playback.FilterKind]. */
+    /** The two end bands are shelves, not bells — see. */
     @Test
     fun `the end bands are shelves, half way up at their corner and all the way past it`() {
         val low = EqLayout.MANUAL_BANDS_HZ[0].toDouble()
@@ -97,8 +94,6 @@ class EqualizerProcessorTest {
         val broadCurve = toneCurve(0, steps, focused = false)
         val focusedCurve = toneCurve(0, steps, focused = true)
 
-        // An octave below the 1 kHz centre, where the two skirts are furthest
-        // apart: the wide bell is still lifting and the narrow one has let go.
         val broadSkirt = measure(broad, 500.0) - broadCurve.preampDb
         val focusedSkirt = measure(focused, 500.0) - focusedCurve.preampDb
         assertTrue(
@@ -119,9 +114,7 @@ class EqualizerProcessorTest {
         assertTrue("hard left should leave the left channel alone, peaked at $left", left > 7_000)
     }
 
-    /** The make-up only takes back half of a boost, so every band up as far as it goes on a loud
-     * tone runs well past the top of a 16-bit sample. The limiter has to hold it under its ceiling
-     * rather than leave the clamp to square it off. */
+    /** The make-up only takes back half of a boost. */
     @Test
     fun `boosting every band at once does not clip`() {
         val processor = EqualizerProcessor()
@@ -151,9 +144,7 @@ class EqualizerProcessorTest {
         assertArrayEqualsShort(input, run(processor, input))
     }
 
-    /** Switching off mid-track glides down rather than cutting, so the buffers either side of the
-     * change are neither identical nor silent — but once the glide lands, the passthrough has to
-     * be exact again. */
+    /** Switching off mid-track glides down rather than cutting. */
     @Test
     fun `once the switch-off has glided down the passthrough is exact again`() {
         val processor = EqualizerProcessor()
@@ -165,7 +156,6 @@ class EqualizerProcessorTest {
         val chunk = stereoTone(1_000.0, frames = 4_096)
         drain(processor, chunk)
         processor.setTuning(enabled = false, curve = manualCurve(EqualizerPreset.FLAT.bands), balance = 0f)
-        // A second of audio is far longer than the glide needs.
         repeat(12) { drain(processor, chunk) }
         assertArrayEqualsShort(chunk, drain(processor, chunk))
     }
@@ -198,8 +188,6 @@ class EqualizerProcessorTest {
         }
     }
 
-    // ---- Harness -----------------------------------------------------------
-
     /** Sets one band and reports what the cascade did at [atHz], net of make-up. */
     private fun measureBand(
         band: Int,
@@ -221,9 +209,7 @@ class EqualizerProcessorTest {
         return 20 * log10(amplitudeAt(output, hz) / amplitudeAt(input, hz))
     }
 
-    /** Correlation against the generating frequency, over a window holding a whole number of its
-     * cycles. Rejects the quantisation noise and any harmonics an RMS would have counted as
-     * signal. */
+    /** Correlation against the generating frequency. */
     private fun amplitudeAt(samples: ShortArray, hz: Double): Double {
         var real = 0.0
         var imaginary = 0.0

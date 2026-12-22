@@ -22,15 +22,13 @@ export function useReducedMotion(): boolean {
   );
 }
 
-/** Save-Data, or a cellular link where the browser says so (Network Information API, Chromium only). */
+/** Save-Data, or a cellular link where the browser says so (Network Information API. */
 export function metered(): boolean {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
   return !!connection?.saveData || connection?.type === 'cellular';
 }
 
-/** The playing track's Canvas (prompt §7.1): looked up only when it can be shown — signed in to
- * Spotify, the setting on, no reduced motion, and not on a metered connection — and only once per
- * track. */
+/** The playing track's Canvas (prompt §7.1): looked up only when it can be shown. */
 export function useCanvas(): string | null {
   const signedIn = useSpotifySignedIn();
   const enabled = useSpotifySettings((s) => s.canvas);

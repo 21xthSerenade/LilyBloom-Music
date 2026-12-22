@@ -1,7 +1,6 @@
 package com.lilybloom.music.data.settings
 
-/** Stable persisted ordering for a Library "Show all" grid — playlists or albums. A card there only
- * ever carries a title, so unlike `LocalMusicSort` there is nothing date-based to offer. */
+/** Stable persisted ordering for a Library "Show all" grid — playlists or albums. */
 enum class LibrarySort {
     /** Whatever order the shelf itself arrived in — YouTube Music's own. */
     DEFAULT,

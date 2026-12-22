@@ -39,7 +39,7 @@ afterEach(() => {
   pause.mockClear();
 });
 
-const motion = { url: 'https://example.com/clip.m3u8', fallbackUrl: null } as never;
+const motion = { url: 'https:
 const render = (playing: boolean) => act(() => root.render(<MotionArtwork motion={motion} playing={playing} />));
 
 describe('MotionArtwork', () => {

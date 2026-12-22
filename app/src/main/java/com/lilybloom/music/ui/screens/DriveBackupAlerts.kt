@@ -14,8 +14,7 @@ import com.lilybloom.music.ui.components.ConfirmationAlert
 import com.lilybloom.music.ui.components.TextValueAlert
 import dev.chrisbanes.haze.HazeState
 
-/** The questions Google Drive backup asks — disconnect, remove a device, restore as one, rename
- * this phone — as the one piece of state the app's root holds for them. */
+/** The questions Google Drive backup asks — disconnect, remove a device, restore as one. */
 @Stable
 class DriveBackupAlerts {
     var disconnect by mutableStateOf(false)
@@ -26,16 +25,13 @@ class DriveBackupAlerts {
     var renaming by mutableStateOf<String?>(null)
 }
 
-/** Draws whichever of [alerts] is up (and Settings' [KaraokeAlert]), in the app's frosted alert
- * like every other confirmation — which is why it lives at the root, where [hazeState] is, rather
- * than on the pages that raise them. */
+/** Draws whichever of [alerts] is up (and Settings' [KaraokeAlert]). */
 @Composable
 fun DriveBackupAlertsHost(
     alerts: DriveBackupAlerts,
     hazeState: HazeState,
     onRestoreStarted: () -> Unit,
 ) {
-    // Settings' Karaoke question rides along: the root has no room for a host of its own.
     KaraokeAlertHost(hazeState)
     val context = LocalContext.current
 

@@ -63,7 +63,6 @@ private class LayerBackdropNode(
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     override fun ContentDrawScope.draw() {
-        // Vendored change: record once and composite, rather than upstream's draw-then-record.
         if (size.width < 1f || size.height < 1f) {
             drawContent()
             return

@@ -47,7 +47,6 @@ class OfflineQueryMatchesTest {
         val exact = offlineMatchScore("don't stop me now", "Don't Stop Me Now", "Queen")
         val looser = offlineMatchScore("don't stop me now", "Don't Stop", "Queen")
         assertTrue("$exact > $looser", exact > looser)
-        // "On" is not the start of the request "one by u2".
         assertTrue(offlineMatchScore("one by u2", "One", "U2") > offlineMatchScore("one by u2", "On", "U2"))
     }
 

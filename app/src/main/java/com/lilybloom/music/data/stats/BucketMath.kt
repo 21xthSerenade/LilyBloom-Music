@@ -12,7 +12,7 @@ object BucketMath {
         encodeDefaults = true
     }
 
-    /** [a] and [b] added together. Both must be the same month. */
+    /** [a] and [b] added together. */
     fun plus(a: StoredBucket, b: StoredBucket): StoredBucket {
         require(a.month == b.month) { "Can't add ${a.month} to ${b.month}" }
         val tracks = LinkedHashMap<String, TrackEntry>()
@@ -41,8 +41,7 @@ object BucketMath {
         )
     }
 
-    /** What [a] has that [b] doesn't: every counter of [b] taken from [a], never below zero, with
-     * entries left at nothing dropped. */
+    /** What [a] has that [b] doesn't: every counter of [b] taken from [a], never below zero. */
     fun minus(a: StoredBucket, b: StoredBucket): StoredBucket {
         require(a.month == b.month) { "Can't subtract ${b.month} from ${a.month}" }
         val oldTracks = b.tracks.associateBy { it.id }
@@ -76,10 +75,7 @@ object BucketMath {
     fun isEmpty(bucket: StoredBucket): Boolean =
         bucket.tracks.isEmpty() && bucket.hours.all { it == 0L } && bucket.days.values.all { it == 0L }
 
-    /**
-     * The bytes a month is uploaded as, and hashed by. Compact, and in a fixed
-     * field order, so the same month always hashes the same.
-     */
+    /** The bytes a month is uploaded as, and hashed by. */
     fun canonicalBytes(bucket: StoredBucket): ByteArray =
         canonical.encodeToString(StoredBucket.serializer(), bucket).toByteArray()
 
@@ -90,12 +86,7 @@ object BucketMath {
     fun hash(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    // ---- Keys -------------------------------------------------------------
-
-    /**
-     * The same keys [ListeningStats] files entries under once loaded: the lead
-     * artist, lower-cased; an album by its id, or by title and artist.
-     */
+    /** The same keys [ListeningStats] files entries under once loaded: the lead artist. */
     private fun artistKey(entry: NameEntry): String =
         (ListeningStats.primaryArtist(entry.name) ?: entry.name).lowercase(Locale.ROOT)
 
@@ -103,8 +94,6 @@ object BucketMath {
         entry.id ?: (entry.name.lowercase(Locale.ROOT) + SEPARATOR + entry.sub.orEmpty().lowercase(Locale.ROOT))
 
     private val SEPARATOR = Char(31).toString()
-
-    // ---- Plumbing ---------------------------------------------------------
 
     private fun TrackEntry.deepCopy() = copy(days = days.mapValuesTo(mutableMapOf()) { it.value.copy() })
 
@@ -137,8 +126,6 @@ object BucketMath {
 
     private fun addDayMaps(a: Map<String, DayStats>?, b: Map<String, DayStats>?): Map<String, DayStats>? {
         if (a == null && b == null) return null
-        // Copied going in: DayStats counts in place once loaded, and the result
-        // must not share a counter with either argument.
         return addMaps(
             a.orEmpty().mapValues { it.value.copy() },
             b.orEmpty().mapValues { it.value.copy() },

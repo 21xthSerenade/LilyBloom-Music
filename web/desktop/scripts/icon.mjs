@@ -1,6 +1,3 @@
-// Renders the desktop app's icon (build/icon.png, which electron-builder turns into .ico, .icns
-// and the Linux sizes) and its tray icon.
-
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 

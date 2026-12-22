@@ -85,14 +85,10 @@ import kotlin.math.roundToInt
 /** The bar's own height, above whatever inset it is sitting under. */
 val TopBarContentHeight = 52.dp
 
-/**
- * The breathing room between the bar's bottom edge and the first thing under
- * it, so content rests below the glass instead of against it.
- */
+/** The breathing room between the bar's bottom edge and the first thing under it. */
 val TopBarContentGap = 12.dp
 
-/** How much of each end of the bar is spoken for, so a long title truncates instead of running
- * under what sits there. */
+/** How much of each end of the bar is spoken for. */
 private val BackInset = 54.dp
 private val WordmarkInset = 96.dp
 private val ActionsInset = 56.dp
@@ -103,15 +99,12 @@ private val ACCESSORY_GAP = 8.dp
 /** What the leading end of the bar needs: a back button, or the wordmark. */
 private fun leadingInset(hasBack: Boolean): Dp = if (hasBack) BackInset else WordmarkInset
 
-/** How far down the window the bar actually ends: the status bar inset it is pinned under, plus its
- * own height. */
+/** How far down the window the bar actually ends: the status bar inset it is pinned under. */
 @Composable
 fun topBarHeight(): Dp =
     stableStatusBarInsets().asPaddingValues().calculateTopPadding() + TopBarContentHeight
 
-/**
- * Where page content should start: clear of the bar, plus [TopBarContentGap].
- */
+/** Where page content should start: clear of the bar, plus [TopBarContentGap]. */
 @Composable
 fun topBarContentPadding(): Dp = topBarHeight() + TopBarContentGap
 
@@ -119,9 +112,6 @@ fun topBarContentPadding(): Dp = topBarHeight() + TopBarContentGap
 @Composable
 fun FrostedTopBar(
     title: String,
-    // A lambda, not a value: this flips as a feed leaves its very top, and
-    // reading it in the caller would recompose the whole app on that frame of
-    // the scroll.
     scrolled: () -> Boolean,
     modifier: Modifier = Modifier,
     /** Leaves the whole bar transparent so the page's own top gradient is the backdrop. */
@@ -133,12 +123,8 @@ fun FrostedTopBar(
     trailingTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
-    // A lambda, not a value: the drag changes every frame, and reading it in
-    // the caller would recompose the whole app on each one.
     pullFraction: () -> Float = { 0f },
-    /** A page control filling the bar from the leading gutter to [actions] — the Search tab's field
-     * — set on a pill of its own; see [AccessoryPill]. Root tabs have no back button there for it
-     * to collide with. */
+    /** A page control filling the bar from the leading gutter to [actions]. */
     accessory: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
@@ -150,8 +136,6 @@ fun FrostedTopBar(
         animationSpec = tween(220),
         label = "topBarTitleAlpha",
     )
-    // Every bounded bar uses the same hairline, whether its pane is blurred or
-    // solid. A transparent artwork page has no pane edge for a line to mark.
     val dividerColor by animateColorAsState(
         targetValue = MaterialTheme.colorScheme.outline.copy(
             alpha = when {
@@ -178,18 +162,11 @@ fun FrostedTopBar(
                 .windowInsetsPadding(stableStatusBarInsets())
                 .height(TopBarContentHeight),
         ) {
-            /* Temporarily hidden: keep the scrolling center-title implementation intact so it can
-             * be restored without rebuilding its transitions. */
-            // On a pushed page the back affordance is always visible, since
-            // there is no large in-list header to fall back on.
             if (onBack != null) {
                 if (useFloatingChrome) {
                     ArtworkPageBackButton(
                         onClick = onBack,
                         hazeState = backButtonHazeState,
-                        // The surface edge aligns with the floating navbar. The
-                        // padding belongs outside the circle; its icon remains
-                        // centred in the same 44dp control in every material.
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .padding(start = BAR_GUTTER),
@@ -207,18 +184,11 @@ fun FrostedTopBar(
                     }
                 }
             }
-            // No wordmark at the leading end: the root tabs carry it above
-            // their large heading instead (LargePageTitle in :sharedUi).
-            // The accessory takes everything from the leading gutter up to the
-            // actions, which keep their own width at the trailing end.
             val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
-                    // The page's gutter (the navbar keeps Apple's wider one);
-                    // the pill's inset below is internal padding around the
-                    // icons, not extra margin.
                     .padding(end = edge),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -281,31 +251,21 @@ private fun ArtworkPageActions(
     ActionsRow(
         modifier = modifier
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
-            // Keep the right edge fixed while a new action opens room to its
-            // left. The surface itself therefore grows instead of jumping to
-            // its new width in a single frame.
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             )
-            // One profile target with no inset is a true circle, the back
-            // button's size. Once another action exists, Apple's inset opens at
-            // both ends. This is layout padding inside the surface, not an
-            // outer margin, so BAR_GUTTER remains unchanged.
             .artworkActionEdgePadding(),
     ) {
-        // Apple's pill is as tall as its back button, 44pt, where the actions'
-        // own 48dp touch targets stood it 4dp taller than the circle beside it.
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE) {
             content()
         }
     }
 }
 
-/** The actions side by side, centred on the pill's height, with Apple's gap between each and the
- * one before it. */
+/** The actions side by side, centred on the pill's height. */
 @Composable
 private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier) { measurables, constraints ->
@@ -328,8 +288,7 @@ private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
     }
 }
 
-/** The bar's accessory — the Search tab's field — as a squircle pill at the height of the controls
- * beside it, in the field's own solid fill. */
+/** The bar's accessory — the Search tab's field. */
 @Composable
 private fun AccessoryPill(content: @Composable () -> Unit) {
     val shape = remember { SquirclePillShape() }
@@ -344,9 +303,7 @@ private fun AccessoryPill(content: @Composable () -> Unit) {
     }
 }
 
-/** Edge padding that collapses only for the profile-only state. Invisible/animating action slots
- * can measure between zero and a full target, so the natural content width—not the number of
- * emitted composables—is the reliable source of truth. */
+/** Edge padding that collapses only for the profile-only state. */
 private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0))
     val oneActionWidth = TOP_CONTROL_SIZE.roundToPx()
@@ -383,15 +340,10 @@ private fun artworkPageSurface(
                 )
             },
         )
-        // Keep the same explicit hairline as FloatingBottomBar. Liquid glass
-        // also has its refractive highlight, but the navbar retains this edge
-        // so these surfaces do as well.
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
-/** The account affordance at the right end of the bar. It is the signed-in Google account's own
- * photo — the same one YouTube Music shows there — and tapping it opens Settings, where the
- * account lives. */
+/** The account affordance at the right end of the bar. */
 @Composable
 fun TopBarAccountButton(
     account: Account?,
@@ -401,8 +353,6 @@ fun TopBarAccountButton(
 ) {
     val translation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    // Wrapped in an IconButton so it keeps the touch target, the ripple and the
-    // spacing every other action in this bar has.
     IconButton(
         onClick = onClick,
         modifier = modifier
@@ -453,8 +403,7 @@ fun TopBarAccountButton(
     }
 }
 
-/** The refresh indicator: a round puck that slides out from under the bar's bottom edge as the list
- * is pulled, Chrome-style. */
+/** The refresh indicator: a round puck that slides out from under the bar's bottom edge as. */
 @Composable
 private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier: Modifier = Modifier) {
     val currentFraction by rememberUpdatedState(pullFraction)
@@ -477,8 +426,6 @@ private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier
             modifier = Modifier
                 .graphicsLayer {
                     val f = currentFraction().coerceIn(0f, 2f)
-                    // Past the threshold the puck keeps following, but
-                    // reluctantly, like the list under it.
                     val eased = if (f <= 1f) f else 1f + (f - 1f) * 0.35f
                     translationY = travel * eased - PUCK_SIZE.toPx()
                     alpha = (f * 3f).coerceAtMost(1f)
@@ -515,15 +462,10 @@ private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier
 
 private val PUCK_SIZE = 40.dp
 
-/**
- * The floating top controls' height — the back circle and the actions pill
- * alike — and each action's slot in the pill: Apple's 44pt.
- */
+/** The floating top controls' height — the back circle and the actions pill alike. */
 private val TOP_CONTROL_SIZE = 44.dp
 
-/** Between two actions in the pill, and from each end to the action there, measured off Apple
- * Music's share-and-more pill: 101pt wide, its glyphs centred 23.4pt in from the ends and 54pt
- * apart. */
+/** Between two actions in the pill, and from each end to the action there. */
 private val ACTION_GAP = 10.dp
 private val ACTION_EDGE_INSET = 1.5.dp
 
@@ -533,6 +475,5 @@ private val PUCK_REST = 16.dp
 /** Headroom for the damped travel past the threshold. */
 private val PUCK_OVERSHOOT = 20.dp
 
-/** The account photo's diameter. Smaller than an icon's 24dp box: a filled circle carries more
- * weight than a glyph does, and at 24 it sat heavier in the bar than the wordmark opposite it. */
+/** The account photo's diameter. */
 private val AVATAR_SIZE = 28.dp

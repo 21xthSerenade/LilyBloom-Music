@@ -7,9 +7,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 
-/** Network and resource policy for untrusted module JavaScript. A module is remote code. Its
- * `fetch` bridge must not become an SSRF pivot into the phone's LAN or cloud metadata endpoints,
- * and a remote module must not be able to use plain HTTP. */
+/** Network and resource policy for untrusted module JavaScript. */
 internal object ModuleSandboxPolicy {
 
     const val MAX_RESPONSE_BYTES = 8L * 1024 * 1024
@@ -18,9 +16,7 @@ internal object ModuleSandboxPolicy {
     const val MEMORY_LIMIT_BYTES = 64L * 1024 * 1024
     const val EVALUATION_TIMEOUT_MS = 60_000L
 
-    /** [host] as an address when it is an IP literal, else null. Never touches DNS: only
-     * dotted-quad IPv4 and colon-bearing IPv6 forms are parsed, so a domain like `fdroid.org` or
-     * `fcc.gov` is a name, not an fc00::/7 address. */
+    /** [host] as an address when it is an IP literal, else null. */
     fun ipLiteral(host: String): InetAddress? {
         val h = host.removePrefix("[").removeSuffix("]")
         val looksLiteral = ':' in h || IPV4_LITERAL.matches(h)
@@ -37,10 +33,8 @@ internal object ModuleSandboxPolicy {
             is Inet4Address -> {
                 val first = bytes[0].toInt() and 0xff
                 val second = bytes[1].toInt() and 0xff
-                // 100.64.0.0/10 carrier-grade NAT, and 0.0.0.0/8.
                 (first == 100 && second in 64..127) || first == 0
             }
-            // fc00::/7 unique-local (Java's isSiteLocal only covers fec0::/10).
             is Inet6Address -> (bytes[0].toInt() and 0xfe) == 0xfc
             else -> false
         }
@@ -57,9 +51,7 @@ internal object ModuleSandboxPolicy {
 
     fun isLinkLocal(host: String): Boolean = ipLiteral(host)?.let(::isLinkLocalAddress) ?: false
 
-    /** Whether a module may fetch [targetUrl]. Public HTTPS destinations are always allowed. A
-     * private/loopback target is allowed only when the module itself was served from the same host
-     * or from another local/private host. */
+    /** Whether a module may fetch [targetUrl]. */
     fun allowsDestination(targetUrl: String, fetchBase: String): Boolean {
         val target = targetUrl.toHttpUrlOrNull() ?: return false
         if (target.scheme != "http" && target.scheme != "https") return false
@@ -85,9 +77,7 @@ internal object ModuleSandboxPolicy {
         return headers.filterKeys { it.equals("User-Agent", ignoreCase = true) }
     }
 
-    /** Whether a module served from [fetchBase] may reach private addresses: only when that base is
-     * written as a private literal or `localhost`. See [SandboxDns] for why this is never decided
-     * by DNS. */
+    /** Whether a module served from [fetchBase] may reach private addresses. */
     fun baseAllowsPrivate(fetchBase: String): Boolean =
         fetchBase.toHttpUrlOrNull()?.host?.let(::isLocalOrPrivateHost) == true
 
@@ -100,7 +90,7 @@ internal object ModuleSandboxPolicy {
     private val IPV4_LITERAL = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 }
 
-/** The resolver a module's requests go through: the address-level half of [ModuleSandboxPolicy]. */
+/** The resolver a module's requests go through. */
 internal class SandboxDns(
     private val allowPrivate: Boolean,
     private val system: Dns = Dns.SYSTEM,

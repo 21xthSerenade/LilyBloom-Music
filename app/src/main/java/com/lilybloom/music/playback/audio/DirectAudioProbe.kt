@@ -48,8 +48,7 @@ object DirectAudioProbe {
         val channelMasks: List<Int>,
     )
 
-    /** Evaluates direct playback support for the specified audio stream parameters on the active
-     * route. */
+    /** Evaluates direct playback support for the specified audio stream parameters on the. */
     fun probeDirectSupport(
         audioManager: AudioManager?,
         sampleRateHz: Int,
@@ -85,7 +84,6 @@ object DirectAudioProbe {
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
 
-        // 1. Inspect all direct profiles for media attributes
         val directProfilesList = mutableListOf<DirectProfileInfo>()
         try {
             val profiles = audioManager.getDirectProfilesForAttributes(attributes)
@@ -101,7 +99,6 @@ object DirectAudioProbe {
         } catch (_: Throwable) {
         }
 
-        // 2. Query exact support for Float32, PCM24, and PCM16
         val floatFormat = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
             .setSampleRate(sampleRateHz)

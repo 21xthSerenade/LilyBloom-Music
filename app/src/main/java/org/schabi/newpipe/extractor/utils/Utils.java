@@ -1,6 +1,3 @@
-/* Vendored verbatim from NewPipeExtractor v0.26.3 (GPL-3.0-or-later), the version pinned in
- * app/build.gradle.kts, and then changed in exactly two places: [encodeUrlUtf8] and
- * [decodeUrlUtf8]. */
 package org.schabi.newpipe.extractor.utils;
 
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
@@ -31,24 +28,20 @@ public final class Utils {
         // no instance
     }
 
-    /** Encodes a string to URL format using the UTF-8 character set. <p> Upstream calls {@code
-     * URLEncoder.encode(String, Charset)}. */
+    /** Encodes a string to URL format using the UTF-8 character set. <p> Upstream calls {@code. */
     public static String encodeUrlUtf8(final String string) {
         try {
             return URLEncoder.encode(string, StandardCharsets.UTF_8.name());
         } catch (final UnsupportedEncodingException e) {
-            // UTF-8 is guaranteed by the platform, so this is unreachable.
             throw new IllegalStateException("UTF-8 is not supported", e);
         }
     }
 
-    /** Decodes a URL using the UTF-8 character set. <p> Same substitution, and same reason, as
-     * {@link #encodeUrlUtf8(String)}. </p> */
+    /** Decodes a URL using the UTF-8 character set. <p> Same substitution, and same reason. */
     public static String decodeUrlUtf8(final String url) {
         try {
             return URLDecoder.decode(url, StandardCharsets.UTF_8.name());
         } catch (final UnsupportedEncodingException e) {
-            // UTF-8 is guaranteed by the platform, so this is unreachable.
             throw new IllegalStateException("UTF-8 is not supported", e);
         }
     }
@@ -108,8 +101,7 @@ public final class Utils {
         return url;
     }
 
-    /** Get the value of a URL-query by name. <p> If an url-query is give multiple times, only the
-     * value of the first query is returned. </p> */
+    /** Get the value of a URL-query by name. <p> If an url-query is give multiple times. */
     @Nullable
     public static String getQueryValue(@Nonnull final URL url,
                                        final String parameterName) {
@@ -129,14 +121,12 @@ public final class Utils {
         return null;
     }
 
-    /** Convert a string to a {@link URL URL object}. <p> Defaults to HTTP if no protocol is given.
-     * </p> */
+    /** Convert a string to a {@link URL URL object}. <p> Defaults to HTTP if no protocol is. */
     @Nonnull
     public static URL stringToURL(final String url) throws MalformedURLException {
         try {
             return new URL(url);
         } catch (final MalformedURLException e) {
-            // If no protocol is given try prepending "https://"
             if (e.getMessage().equals("no protocol: " + url)) {
                 return new URL(HTTPS + url);
             }
@@ -196,10 +186,8 @@ public final class Utils {
         }
     }
 
-    /** If the provided url is a Google search redirect, then the actual url is extracted from the
-     * {@code url=} query value and returned, otherwise the original url is returned. */
+    /** If the provided url is a Google search redirect. */
     public static String followGoogleRedirectIfNeeded(final String url) {
-        // If the url is a redirect from a Google search, extract the actual URL
         try {
             final URL decoded = stringToURL(url);
             if (decoded.getHost().contains("google") && decoded.getPath().equals("/url")) {
@@ -216,14 +204,12 @@ public final class Utils {
         return str == null || str.isEmpty();
     }
 
-    /** Checks if a collection is null or empty. <p> This method can be also used for {@link
-     * com.grack.nanojson.JsonArray JsonArray}s. </p> */
+    /** Checks if a collection is null or empty. <p> This method can be also used for {@link. */
     public static boolean isNullOrEmpty(final Collection<?> collection) {
         return collection == null || collection.isEmpty();
     }
 
-    /** Checks if a {@link Map map} is null or empty. <p> This method can be also used for {@link
-     * com.grack.nanojson.JsonObject JsonObject}s. </p> */
+    /** Checks if a {@link Map map} is null or empty. <p> This method can be also used for. */
     public static <K, V> boolean isNullOrEmpty(final Map<K, V> map) {
         return map == null || map.isEmpty();
     }
@@ -242,9 +228,7 @@ public final class Utils {
                 .collect(Collectors.joining(delimiter));
     }
 
-    /**
-     * Concatenate all non-null, non-empty and strings which are not equal to <code>"null"</code>.
-     */
+    /** Concatenate all non-null, non-empty and strings which are not equal to. */
     @Nonnull
     public static String nonEmptyAndNullJoin(final CharSequence delimiter,
                                              final String... elements) {
@@ -253,8 +237,7 @@ public final class Utils {
                 .collect(Collectors.joining(delimiter));
     }
 
-    /** Find the result of an array of string regular expressions inside an input on the first group
-     * ({@code 0}). */
+    /** Find the result of an array of string regular expressions inside an input on the first. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final String[] regexes)
@@ -262,8 +245,7 @@ public final class Utils {
         return getStringResultFromRegexArray(input, regexes, 0);
     }
 
-    /** Find the result of an array of {@link Pattern}s inside an input on the first group ({@code
-     * 0}). */
+    /** Find the result of an array of {@link Pattern}s inside an input on the first group. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final Pattern[] regexes)
@@ -271,8 +253,7 @@ public final class Utils {
         return getStringResultFromRegexArray(input, regexes, 0);
     }
 
-    /** Find the result of an array of string regular expressions inside an input on a specific
-     * group. */
+    /** Find the result of an array of string regular expressions inside an input on a specific. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final String[] regexes,

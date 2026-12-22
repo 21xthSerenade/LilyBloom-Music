@@ -21,9 +21,7 @@ import kotlinx.coroutines.withContext
 
 /** The user's photo or video, read on device, and the person cut out of it. */
 
-/** Longest side a picked main photo is decoded to. The cut-out model and the flood-fill both walk
- * every pixel, so the main photo keeps a high but bounded side; a background photo is only ever
- * drawn, so it keeps more of the original (below). */
+/** Longest side a picked main photo is decoded to. */
 internal const val MAX_PHOTO_SIDE = 3072
 
 /** Longest side an uploaded background photo is decoded to. A background fills the whole exported
@@ -34,8 +32,7 @@ internal const val MAX_BACKGROUND_PHOTO_SIDE = 4096
 /** Held-pixel budget for any picked photo, whatever its shape. */
 private const val MAX_PHOTO_PIXELS = 16_000_000L
 
-/** Decodes [uri] upright (EXIF orientation applied, flips included), bounded to [maxSide] and the
- * pixel budget. */
+/** Decodes [uri] upright (EXIF orientation applied, flips included). */
 internal suspend fun loadPosterPhoto(
     context: Context,
     uri: Uri,
@@ -47,8 +44,6 @@ internal suspend fun loadPosterPhoto(
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-            // The largest size the bounds allow: the side bound and the
-            // pixel budget, whichever bites first, aspect untouched.
             var targetW = bounds.outWidth
             var targetH = bounds.outHeight
             val sideScale = maxSide.toFloat() / maxOf(targetW, targetH)
@@ -62,9 +57,6 @@ internal suspend fun loadPosterPhoto(
                 targetW = (targetW * budgetScale).roundToInt().coerceAtLeast(1)
                 targetH = (targetH * budgetScale).roundToInt().coerceAtLeast(1)
             }
-            // Sample by powers of two only while the sampled decode still
-            // stands at or above the target, so the decoder never throws
-            // away resolution the target would have kept.
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= targetW &&
                 bounds.outHeight / (sample * 2) >= targetH
@@ -107,7 +99,6 @@ internal suspend fun loadPosterPhoto(
                 )
                 if (upright !== bitmap) bitmap = upright
             }
-            // Bounds were read unrotated; a quarter turn swaps the target.
             val turned = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
                 orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
                 orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
@@ -121,9 +112,7 @@ internal suspend fun loadPosterPhoto(
         }.getOrNull()
     }
 
-/** Shrinks [source] to fit [targetW] by [targetH] in halving steps before the final size. One
- * bilinear jump from a large photo aliases edges and bands gradients; stepping down keeps the
- * result sharp and full-toned. */
+/** Shrinks [source] to fit [targetW] by [targetH] in halving steps before the final size. */
 private fun scaleDownCleanly(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
     var bitmap = source
     while (bitmap.width > targetW * 2 && bitmap.height > targetH * 2) {
@@ -135,8 +124,6 @@ private fun scaleDownCleanly(source: Bitmap, targetW: Int, targetH: Int): Bitmap
         )
     }
     if (bitmap.width != targetW || bitmap.height != targetH) {
-        // Keep the source aspect: the target was derived from it, so this
-        // only trims the decoder's sampling remainder.
         val scale = minOf(
             targetW.toFloat() / bitmap.width,
             targetH.toFloat() / bitmap.height,
@@ -175,17 +162,13 @@ internal suspend fun loadPosterVideo(context: Context, uri: Uri): PosterVideoInf
         }
     }
 
-/** One separated subject: the cut-out [person], trimmed to their bounds, and [bounds], where those
- * bounds stand inside the original photo. */
+/** One separated subject: the cut-out [person], trimmed to their bounds, and [bounds]. */
 internal data class PosterSubjectCutout(
     val person: Bitmap,
     val bounds: PosterSubjectBounds,
 )
 
-/**
- * The person in [photo] with the background removed, trimmed to their bounds,
- * or null when no subject could be separated. ML Kit first, flood-fill second.
- */
+/** The person in [photo] with the background removed, trimmed to their bounds. */
 internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
     val fromModel = runCatching { mlKitCutout(photo) }.getOrNull()
     val separated = when {
@@ -194,9 +177,6 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
             runCatching { floodFillCutout(photo) }.getOrNull()
         }?.takeIf { hasSubject(it) }
     } ?: return null
-    // The subject's colours are the photo's own, taken back from it under the separation's alpha,
-    // so laying the subject over the photo again rebuilds the photo exactly, feathered edge and
-    // all.
     return withContext(Dispatchers.Default) {
         val exact = runCatching {
             subjectColoursFromPhoto(photo, separated)
@@ -205,7 +185,7 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
     }
 }
 
-/** [separated] with its colours replaced by [photo]'s under the same alpha, pixel for pixel. */
+/** [separated] with its colours replaced by [photo]'s under the same alpha. */
 private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     if (separated.width != photo.width || separated.height != photo.height) {
         return separated
@@ -213,9 +193,6 @@ private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     val width = photo.width
     val height = photo.height
     val exact = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    // In strips of rows, never whole-frame pixel arrays: at the held
-    // photo's largest size one such array is tens of megabytes, and
-    // the photo and the separation are already standing beside it.
     val stripRows = 256
     val photoPixels = IntArray(width * stripRows)
     val subjectPixels = IntArray(width * stripRows)
@@ -243,8 +220,7 @@ private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     return exact
 }
 
-/** Trims fully transparent borders, so the person fills their own frame, and reports where that
- * frame stands inside the untrimmed separation as shares of its size. */
+/** Trims fully transparent borders, so the person fills their own frame. */
 private fun trimToSubject(source: Bitmap): PosterSubjectCutout {
     val width = source.width
     val height = source.height
@@ -252,7 +228,6 @@ private fun trimToSubject(source: Bitmap): PosterSubjectCutout {
     var right = -1
     var top = height
     var bottom = -1
-    // In strips of rows, for the same reason as the colour walk above.
     val stripRows = 256
     val pixels = IntArray(width * stripRows)
     var stripTop = 0
@@ -336,9 +311,7 @@ private suspend fun mlKitCutout(photo: Bitmap): Bitmap? {
     }
 }
 
-/** The fallback: flood-fill inwards from the frame's edges through pixels close to the edge
- * colours, then feather what is left. Works on the plain backgrounds phone portraits usually have;
- * busy scenes keep their photo. */
+/** The fallback: flood-fill inwards from the frame's edges through pixels close to the. */
 private fun floodFillCutout(photo: Bitmap): Bitmap? {
     val width = photo.width
     val height = photo.height
@@ -346,7 +319,6 @@ private fun floodFillCutout(photo: Bitmap): Bitmap? {
     val pixels = IntArray(width * height)
     photo.getPixels(pixels, 0, width, 0, 0, width, height)
 
-    // The background's colours, sampled around the border.
     val seeds = mutableListOf<Int>()
     val step = maxOf(1, minOf(width, height) / 24)
     var x = 0
@@ -403,7 +375,6 @@ private fun floodFillCutout(photo: Bitmap): Bitmap? {
         out[i] = if (background[i]) {
             Color.TRANSPARENT
         } else {
-            // Feather: pixels near a background colour fade by their distance.
             val nearest = seeds.minOfOrNull { distance(pixels[i], it) } ?: threshold
             val alpha = ((nearest - threshold * 0.55f) / (threshold * 0.9f) * 255f)
                 .roundToInt().coerceIn(0, 255)
@@ -413,9 +384,7 @@ private fun floodFillCutout(photo: Bitmap): Bitmap? {
     return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
 }
 
-/** The cut-out subject blended into whatever stands behind them: the silhouette edge feathers
- * inward and the subject takes a touch of the background's own light, so they sit in the scene
- * instead of reading as a sticker pasted over it. */
+/** The cut-out subject blended into whatever stands behind them. */
 internal fun blendSubjectIntoBackground(person: Bitmap, amount: Float, tint: Int): Bitmap {
     val strength = amount.coerceIn(0f, 1f)
     if (strength <= 0f) return person
@@ -446,9 +415,6 @@ internal fun blendSubjectIntoBackground(person: Bitmap, amount: Float, tint: Int
             continue
         }
         val colour = pixels[i]
-        // Ambient light: a small pull toward the background tint over
-        // the whole subject, a little more at the edge where the
-        // background's light wraps around them.
         val edge = 1f - blurred[i] / 255f
         val mix = (0.05f + 0.10f * edge) * strength
         fun channel(value: Int, target: Int): Int =
@@ -463,8 +429,7 @@ internal fun blendSubjectIntoBackground(person: Bitmap, amount: Float, tint: Int
     return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
 }
 
-/** One pixel's alpha after the blend feather: its own alpha scaled by the blurred neighbourhood
- * alpha, raised a little past linear as the strength grows so a full blend really melts the edge. */
+/** One pixel's alpha after the blend feather. */
 internal fun featheredAlpha(alpha: Int, blurredAlpha: Int, amount: Float): Int {
     if (alpha <= 0) return 0
     val neighbourhood = (blurredAlpha.coerceIn(0, 255) / 255f)

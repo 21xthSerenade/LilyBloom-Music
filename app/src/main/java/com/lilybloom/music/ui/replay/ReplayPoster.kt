@@ -30,21 +30,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** The Replay as one picture, drawn to a bitmap you can send. Why this is drawn rather than
- * screenshotted */
+/** The Replay as one picture, drawn to a bitmap you can send. */
 suspend fun renderReplayPoster(
     context: Context,
     summary: ReplaySummary,
     holder: String,
     memberSince: String?,
-    /** Which story card to draw, or null for the whole Replay. A card's share button sends the
-     * card. */
+    /** Which story card to draw, or null for the whole Replay. */
     page: ReplayStoryPage? = null,
 ): Bitmap = coroutineScope {
-    // The artwork this needs is a dozen small fetches that are all in Coil's
-    // disk cache already — the page they came from has been on screen. Started
-    // together rather than in a loop so a cold cache costs one round trip
-    // rather than twelve.
     val songs = summary.songRows(POSTER_ROWS)
     val artists = summary.artistRows(POSTER_ROWS)
     val albums = summary.albumRows(POSTER_ALBUMS)
@@ -61,8 +55,6 @@ suspend fun renderReplayPoster(
         val canvas = Canvas(bitmap)
         val type = Fonts(context)
 
-        // The same cover and the same turn of the colour wheel the card on
-        // screen was drawn with, so the picture is recognisably that card.
         drawBackdrop(canvas, covers[lit], page?.let(::storyHue) ?: 0f)
         var y = drawHeader(canvas, context, type, summary, holder, memberSince)
         if (page == null) {
@@ -79,11 +71,7 @@ suspend fun renderReplayPoster(
     }
 }
 
-// ── One story card ──────────────────────────────────────────────────────────
-
-/** The body of [page], under its headline. Deliberately not a pixel copy of the composable — a card
- * on screen fills its height with weighted spacers and this cannot, since it has no measurement
- * pass to spend. */
+/** The body of [page], under its headline. */
 private fun drawCard(
     canvas: Canvas,
     context: Context,
@@ -230,7 +218,6 @@ private fun drawCollage(
     val squares = summary.songs.mapNotNull { it.song.thumbnailUrl }.distinct().take(3)
     val faces = summary.artists.mapNotNull { it.artworkUrl }.distinct()
         .filterNot { it in squares }.take(3)
-    // Fractions of the content box, so the pile keeps its shape at any size.
     val squareAt = listOf(Triple(0.22f, 0.30f, 500f), Triple(0.02f, 0.06f, 260f), Triple(0.66f, 0.00f, 215f))
     val faceAt = listOf(Triple(0.00f, 0.62f, 185f), Triple(0.72f, 0.32f, 225f), Triple(0.46f, 0.76f, 200f))
     val height = 900f
@@ -244,11 +231,7 @@ private fun drawCollage(
     }
 }
 
-// ── Background ──────────────────────────────────────────────────────────────
-
-/** The mesh, by hand. Four wide radial gradients off the leading sleeve's own colours, laid over a
- * dark base and then flattened under a vertical scrim — the same recipe the player's backdrop
- * uses. */
+/** The mesh, by hand. */
 internal fun drawBackdrop(
     canvas: Canvas,
     lead: Bitmap?,
@@ -285,7 +268,6 @@ internal fun drawBackdrop(
     }
     paint.shader = null
 
-    // Ink, weighted to the foot where the smaller type is.
     paint.shader = android.graphics.LinearGradient(
         0f,
         0f,
@@ -299,9 +281,7 @@ internal fun drawBackdrop(
     paint.shader = null
 }
 
-/** Four colours off the sleeve, saturated and held to a mid lightness so any artwork yields a rich
- * backdrop rather than a muddy or a blown-out one — the same treatment `MeshGradient` gives its
- * own palette. */
+/** Four colours off the sleeve, saturated and held to a mid lightness so any artwork. */
 internal fun paletteOf(bitmap: Bitmap?): List<Int> {
     val fallback = listOf(0xFF3A1C71.toInt(), 0xFFD76D77.toInt(), 0xFF2B5876.toInt(), 0xFFFFAF7B.toInt())
     val source = bitmap ?: return fallback
@@ -338,8 +318,6 @@ private fun dimmed(color: Int): Int {
     return ColorUtils.HSLToColor(hsl)
 }
 
-// ── Bands ───────────────────────────────────────────────────────────────────
-
 private fun drawHeader(
     canvas: Canvas,
     context: Context,
@@ -359,9 +337,6 @@ private fun drawHeader(
         textAlign = Paint.Align.RIGHT
     }
     canvas.drawText("LilyBloom Music", POSTER_W - MARGIN, 132f, brand)
-    // The mark, to the left of the word, exactly as the story header and the
-    // card carry it. Without it the one artefact of this app that ends up in
-    // somebody else's chat was the only place the logo didn't appear.
     val wordWidth = brand.measureText("LilyBloom Music")
     drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
 
@@ -403,9 +378,7 @@ private fun drawTotals(
     return top + 320f
 }
 
-/** The two charts side by side. Songs on the left because that is what people go looking for first,
- * and artists on the right as circles — the one distinction that needs no heading, since every
- * music app on the device makes it. */
+/** The two charts side by side. */
 private fun drawColumns(
     canvas: Canvas,
     context: Context,
@@ -541,10 +514,7 @@ private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
     )
 }
 
-// ── Pieces ──────────────────────────────────────────────────────────────────
-
-/** A cover, cropped square and rounded — or, where one never loaded, the same lettered stand-in the
- * lists use, so a missing sleeve is a deliberate-looking tile rather than a hole. */
+/** A cover, cropped square and rounded — or, where one never loaded. */
 internal fun drawArtwork(
     canvas: Canvas,
     bitmap: Bitmap?,
@@ -589,7 +559,6 @@ private fun drawRuns(
     val bold = type.heading(HEADLINE_SIZE, Color.WHITE)
     val plain = type.body(HEADLINE_SIZE, 0x9EFFFFFF.toInt(), bold = true)
 
-    // Flattened first, with a weight remembered per character, and only then split on whitespace.
     val text = StringBuilder()
     val weights = ArrayList<Boolean>()
     runs.forEach { run ->
@@ -641,8 +610,7 @@ internal fun ellipsised(text: String, paint: Paint, width: Float): String {
     return text.take(end).trimEnd() + "…"
 }
 
-/** The app's own face, on a canvas. The poster is the one thing from this app that ends up
- * somewhere else, so it has more reason than any screen to be set in the type the app is set in. */
+/** The app's own face, on a canvas. */
 internal class Fonts(context: Context) {
     private val heavy = font(context, R.font.sf_pro_display_heavy) ?: Typeface.DEFAULT_BOLD
     private val semibold = font(context, R.font.sf_pro_display_semibold) ?: Typeface.DEFAULT_BOLD
@@ -667,9 +635,7 @@ internal class Fonts(context: Context) {
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
 }
 
-/** One sleeve as a software bitmap at [px]. The default is the poster rung: the poster editor and
- * the lyrics share card draw the sleeve large inside a 1080px export, and the old card rung (480)
- * was upscaled there. */
+/** One sleeve as a software bitmap at [px]. */
 internal suspend fun loadBitmap(
     context: Context,
     url: String,
@@ -678,8 +644,6 @@ internal suspend fun loadBitmap(
     val request = ImageRequest.Builder(context)
         .data(url.artworkAt(px))
         .size(px)
-        // Palette needs pixel access, and a hardware bitmap cannot be drawn
-        // into a software canvas at all — which is the whole of this file.
         .allowHardware(false)
         .build()
     (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
@@ -691,7 +655,7 @@ private const val POSTER_H = 1920
 
 private const val MARGIN = 72f
 
-/** The mark's drawn size. 730×484 in the vector, so this keeps its proportions. */
+/** The mark's drawn size. */
 private const val LOGO_W = 66f
 private const val LOGO_H = 44f
 private const val LOGO_GAP = 20f

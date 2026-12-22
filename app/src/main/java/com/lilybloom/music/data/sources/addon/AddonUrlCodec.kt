@@ -7,8 +7,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.Base64
 
-/** An addon address shared without showing the host. The shareable form is base64url (no padding)
- * of `{"url":"<base url>"}`, e.g. `eyJ1cmwiOiJodHRwczovL2FkZG9uLmV4YW1wbGUuY29tIn0`. */
+/** An addon address shared without showing the host. */
 object AddonUrlCodec {
 
     private val json = Json {
@@ -18,7 +17,7 @@ object AddonUrlCodec {
         coerceInputValues = true
     }
 
-    /** Encodes [baseUrl] to the shareable blob. Inverse of [decode]. */
+    /** Encodes [baseUrl] to the shareable blob. */
     fun encode(baseUrl: String): String {
         val payload = buildJsonObject { put("url", baseUrl.trim()) }
         val raw = json.encodeToString(JsonObject.serializer(), payload)
@@ -26,16 +25,13 @@ object AddonUrlCodec {
             .encodeToString(raw.toByteArray(Charsets.UTF_8))
     }
 
-    /** The base URL inside [raw], or null when [raw] is not an encoded share. Accepts base64url and
-     * standard base64, with or without padding or whitespace, with or without the
-     * `lilybloom-addon://` prefix, plus plain `{"url":"..."}` JSON pasted directly. */
+    /** The base URL inside [raw], or null when [raw] is not an encoded share. */
     fun decode(raw: String): String? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
         if (trimmed.startsWith("{")) return urlFromJson(trimmed)
         var working = trimmed
         if (working.startsWith("lilybloom", ignoreCase = true) && working.contains("://")) {
-            // A share link may arrive as scheme#blob or scheme?c=blob.
             working = working.substringAfter("://").substringAfterLast('#')
             if (working.contains('?')) working = working.substringAfter('=')
         }

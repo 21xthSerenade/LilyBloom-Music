@@ -11,9 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.time.Instant
 
-/** A Resonance server's scrobble endpoints. Resonance is self-hostable, so there is no fixed base
- * URL: the listener types their own server address, username and per-account API key into
- * settings. */
+/** A Resonance server's scrobble endpoints. */
 object ResonanceManager {
     private const val TAG = "ResonanceManager"
 
@@ -56,9 +54,7 @@ object ResonanceManager {
         return Instant.ofEpochSecond(clamped).toString()
     }
 
-    /** How far into a track the scrobble fires: [percent] of [durationMs]. Returns -1 when the
-     * duration is unknown — the caller keeps the end-of-track scrobble as the backstop instead of
-     * guessing. */
+    /** How far into a track the scrobble fires: [percent] of [durationMs]. */
     fun thresholdMs(durationMs: Long, percent: Int): Long {
         if (durationMs <= 0) return -1
         return durationMs * percent.coerceIn(1, 100) / 100
@@ -76,8 +72,6 @@ object ResonanceManager {
         if (!isConfigured(server, username, apiKey) || song == null) return false
         val artist = if (primaryArtistOnly) song.artist.primaryArtist() else song.artist
         val durationMs = durationMsOverride ?: parseDurationMs(song.durationText)
-        // How long the now-playing state should live: the rest of the track,
-        // falling back to a minute for tracks with no known duration.
         val remainingSeconds = ((durationMs - positionMs.coerceAtLeast(0L)) / 1000L).coerceIn(1L, 86400L)
         val expiresIn = if (durationMs > 0) remainingSeconds else 60L
         val bodyJson = buildString {
@@ -89,9 +83,7 @@ object ResonanceManager {
         return post(apiKey, nowPlayingUrl(server, username), bodyJson, "nowplaying") in 200..299
     }
 
-    /**
-     * Submits one finished listen and reports the HTTP status.
-     */
+    /** Submits one finished listen and reports the HTTP status. */
     suspend fun submitListen(
         server: String,
         username: String,
@@ -114,9 +106,7 @@ object ResonanceManager {
         return post(apiKey, listensUrl(server, username), bodyJson, "listen")
     }
 
-    /** Checks a server/username/API-key triple against the profile endpoint. Used to verify
-     * credentials before saving them, so a typo surfaces in the dialog rather than as silently
-     * absent scrobbles. */
+    /** Checks a server/username/API-key triple against the profile endpoint. */
     suspend fun checkCredentials(server: String, username: String, apiKey: String): Boolean {
         if (!isConfigured(server, username, apiKey)) return false
         return get(apiKey, profileUrl(server, username)) in 200..299

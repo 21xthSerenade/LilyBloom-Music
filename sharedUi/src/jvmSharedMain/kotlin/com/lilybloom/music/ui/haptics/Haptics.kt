@@ -2,12 +2,9 @@ package com.lilybloom.music.ui.haptics
 
 import androidx.compose.runtime.Composable
 
-/** What a touch *meant*, not what it should feel like — the shape of the buzz is this file's
- * business, so a screen never has to know what the motor under it can do. */
+/** What a touch *meant*, not what it should feel like. */
 enum class Haptic {
-    /** The lightest single beat, for something that repeats while a finger is still down — a drag
-     * crossing a tab boundary, say. Anything firmer becomes a rattle once it fires ten times in a
-     * row. */
+    /** The lightest single beat, for something that repeats while a finger is still down. */
     Tick,
 
     /** A plain button press with no state behind it: More, Download, Menu. */
@@ -37,32 +34,23 @@ enum class Haptic {
     /** Something growing to fill the screen, e.g. the mini player opening. */
     Expand,
 
-    /**
-     * Something heavy landing on the screen: a full-strength beat with a low
-     * one under it, like a thud. For a story's big reveal, not for controls.
-     */
+    /** Something heavy landing on the screen: a full-strength beat with a low one under it. */
     Slam,
 
-    /** The track changed from outside the app's own controls: a headset button, the notification or
-     * the watch. Softer than [SkipNext], which is the listener pressing a button on the screen
-     * they are holding. */
+    /** The track changed from outside the app's own controls: a headset button. */
     TrackChange,
 }
 
-/** The app-level haptic switch, kept in step with LilyBloom Music's own setting. The system
- * touch-feedback switch is checked separately by the Android implementation. */
+/** The app-level haptic switch, kept in step with LilyBloom Music's own setting. */
 object HapticsSettings {
     @Volatile var enabled: Boolean = true
 }
 
-/** A handle on the device's motor, obtained with [rememberHaptics]. The phone's is the vibrator; a
- * desktop has nothing to buzz, and its handle does nothing. */
+/** A handle on the device's motor, obtained with [rememberHaptics]. */
 expect class Haptics {
     fun play(haptic: Haptic)
 
-    /** Plays a haptic for a playback state change, unless a button press just gave one for the same
-     * action. The player reports a pause a few milliseconds after the control that caused it
-     * already buzzed, and two buzzes read as a fault rather than emphasis. */
+    /** Plays a haptic for a playback state change. */
     fun playPlayback(haptic: Haptic)
 }
 

@@ -4,8 +4,7 @@ import com.lilybloom.music.data.lyrics.WORD_LYRICS_FIELD
 
 import java.io.ByteArrayOutputStream
 
-/** Rewrites a downloaded FLAC's metadata blocks to carry title, artist, album, lyrics and cover
- * art. */
+/** Rewrites a downloaded FLAC's metadata blocks to carry title, artist, album. */
 object FlacTagger {
 
     fun tag(
@@ -23,23 +22,13 @@ object FlacTagger {
             ?: return@runCatching bytes
         val out = ByteArrayOutputStream(done.metadata.size + (bytes.size - done.audioStart))
         out.write(done.metadata)
-        // The frames, verbatim.
         out.write(bytes, done.audioStart, bytes.size - done.audioStart)
         out.toByteArray()
     }.getOrDefault(bytes)
 
-    /** The finished metadata region to put in front of this file's frames, and where those frames
-     * begin in the original. */
+    /** The finished metadata region to put in front of this file's frames. */
     class Rewrite(val metadata: ByteArray, val audioStart: Int)
 
-    /**
-     * @param head the start of the file. It only has to be long enough to
-     *   contain the whole metadata block chain; null comes back if it isn't, so
-     *   a caller that guessed a prefix too short can tell that apart from a file
-     *   this doesn't recognise only by trying again with more of it.
-     * @return null when there is nothing to write, or nothing here recognises
-     *   the shape — in both cases the file is to be left exactly as it is.
-     */
     fun header(
         head: ByteArray,
         title: String,
@@ -52,9 +41,6 @@ object FlacTagger {
     ): Rewrite? {
         if (!head.regionMatches(0, MAGIC)) return null
 
-        // The block chain. Each header is one byte of flags — bit 7 marks the
-        // last block, bits 0-6 are the type — and three big-endian bytes of
-        // payload length.
         val blocks = mutableListOf<Block>()
         var offset = MAGIC.size
         while (true) {
@@ -69,18 +55,12 @@ object FlacTagger {
             offset = start + length
             if (flags and 0x80 != 0) break
         }
-        // Required to be first by the format itself; a file that doesn't have it
-        // there is not one to guess at.
         if (blocks.firstOrNull()?.type != TYPE_STREAMINFO) return null
 
         val additions = listOfNotNull(
             vorbisComment(title, artist, album, lyrics, wordLyrics)?.let { TYPE_VORBIS_COMMENT to it },
             cover?.takeIf { it.isNotEmpty() }?.let { TYPE_PICTURE to picture(it, coverMime) },
         )
-            // A payload past what three bytes of length can describe costs that
-            // one block and nothing else. Only a cover could realistically reach
-            // 16MB — `LyricsTag` caps what it hands over at a small fraction of
-            // it — and losing the cover is a better outcome than losing the tags.
             .filter { it.second.size <= MAX_BLOCK_BYTES }
         if (additions.isEmpty()) return null
 
@@ -96,8 +76,6 @@ object FlacTagger {
             out.write(payload.size and 0xFF)
             out.write(payload)
         }
-        // [offset] is one past the last metadata block, which is where the
-        // frames start.
         return Rewrite(out.toByteArray(), offset)
     }
 
@@ -114,8 +92,6 @@ object FlacTagger {
             if (artist.isNotBlank()) add("ARTIST=$artist")
             if (!album.isNullOrBlank()) add("ALBUM=$album")
             if (!lyrics.isNullOrBlank()) add("LYRICS=$lyrics")
-            // Beside `LYRICS`, never instead of it: an unknown name is skipped
-            // by every reader, so the portable field stays exactly as it was.
             if (!wordLyrics.isNullOrBlank()) add("$WORD_LYRICS_FIELD=$wordLyrics")
         }
         if (fields.isEmpty()) return null
@@ -133,19 +109,18 @@ object FlacTagger {
         return out.toByteArray()
     }
 
-    /** A `PICTURE` payload holding [cover] as the front cover. Big-endian throughout, unlike the
-     * comment block above. */
+    /** A `PICTURE` payload holding [cover] as the front cover. */
     private fun picture(cover: ByteArray, mime: String): ByteArray {
         val out = ByteArrayOutputStream(cover.size + 64)
         val mimeBytes = mime.toByteArray(Charsets.US_ASCII)
         out.writeBe(PICTURE_FRONT_COVER)
         out.writeBe(mimeBytes.size)
         out.write(mimeBytes)
-        out.writeBe(0) // description length; the picture type already says it
-        out.writeBe(0) // width
-        out.writeBe(0) // height
-        out.writeBe(0) // colour depth
-        out.writeBe(0) // colours used — zero for anything that isn't paletted
+        out.writeBe(0)
+        out.writeBe(0)
+        out.writeBe(0)
+        out.writeBe(0)
+        out.writeBe(0)
         out.writeBe(cover.size)
         out.write(cover)
         return out.toByteArray()

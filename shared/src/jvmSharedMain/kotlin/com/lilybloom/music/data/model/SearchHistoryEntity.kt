@@ -29,14 +29,11 @@ enum class EntityType {
     @SerialName("OTHER") OTHER,
 }
 
-/** This entry with its type put right, if an older build got it wrong. Those builds filed every
- * page that wasn't an album, artist or playlist as a TRACK, so a podcast show already in someone's
- * history would go on trying to play its browse id as a video. */
+/** This entry with its type put right, if an older build got it wrong. */
 fun SearchHistoryEntity.withCorrectedType(): SearchHistoryEntity =
     if (entityType == EntityType.TRACK && id.startsWith("MPSPP")) copy(entityType = EntityType.OTHER) else this
 
-/** The track this entry plays, or null when it isn't one. A raw search term is also stored as a
- * TRACK (id "q:<term>") for backwards compatibility, and has no video behind it. */
+/** The track this entry plays, or null when it isn't one. */
 fun SearchHistoryEntity.toSong(): Song? = if (entityType == EntityType.TRACK && !id.startsWith("q:")) {
     Song(
         videoId = id,

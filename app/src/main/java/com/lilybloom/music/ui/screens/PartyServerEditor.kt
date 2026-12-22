@@ -18,9 +18,7 @@ import com.lilybloom.music.ui.components.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
-/** The party server's address, on the card an addon is added with. Mounted from
- * [MainActivity][com.lilybloom.music.MainActivity], not from [ListenTogetherScreen], and it has to
- * stay that way. */
+/** The party server's address, on the card an addon is added with. */
 @Composable
 fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -28,19 +26,12 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
     val customServer by ListenTogether.customServerUrl.collectAsStateWithLifecycle()
     val party by ListenTogether.state.collectAsStateWithLifecycle()
 
-    // Seeded once, at the moment the card opens: this is a draft of the stored
-    // address, and re-seeding it from the store while it is being typed into
-    // would overwrite the typing the first time anything else touched it.
     var input by remember { mutableStateOf(customServer) }
-    // What the last Test or Save said, and whether it was good news. Null until
-    // one of them has run — the card shows its description then.
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     val save: () -> Unit = {
         when (val validation = ListenTogether.parseAndNormalizeServerUrl(input)) {
-            // In the card, where the address being complained about still is. A
-            // toast over a dialog is a sentence about a field it is covering.
             is ServerUrlValidationResult.Invalid ->
                 status = context.getString(validation.error.toMessageRes()) to false
 
@@ -94,16 +85,10 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
         title = stringResource(R.string.listen_together_custom_server),
         description = stringResource(R.string.listen_together_custom_server_footer),
         urlValue = input,
-        // A result describes the address it was run against, so the moment that
-        // address is edited it stops being true and is cleared. Left up, it
-        // would report "Connected" over a URL nobody has tried.
         onUrlChange = {
             input = it
             status = null
         },
-        // Never the default address, even as a placeholder: this box exists to
-        // take somebody else's server, and the one this build uses is not shown
-        // anywhere.
         urlPlaceholder = "https://party.example.com",
         status = status?.first,
         statusIsGood = status?.second == true,
@@ -133,9 +118,6 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
             }
         },
         onSave = save,
-        // Nothing to remove until there is one stored, and never while a party
-        // is live on it: changing the address under a live membership would
-        // leave this device holding a token for a server it no longer talks to.
         onRemove = remove.takeIf { customServer.isNotBlank() && !party.inParty },
         removeLabel = stringResource(R.string.listen_together_remove_server),
         onDismiss = onDismiss,

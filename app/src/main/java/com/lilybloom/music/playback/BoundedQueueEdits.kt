@@ -1,7 +1,6 @@
 package com.lilybloom.music.playback
 
-/** Pending logical edits for a bounded context queue. The service can keep one value of this type
- * while a crossfade is active. */
+/** Pending logical edits for a bounded context queue. */
 data class BoundedQueueEditState(
     val contextGeneration: Long = 0L,
     val desiredShuffle: Boolean? = null,
@@ -29,9 +28,7 @@ data class BoundedQueueSettlement(
         get() = edit != null
 }
 
-/** Pure coalescing and settlement policy for bounded queue edits. Callers should use [defer]
- * whenever a transition is unsafe, and call [settle] from the explicit settled callback with the
- * generation captured by that callback. */
+/** Pure coalescing and settlement policy for bounded queue edits. */
 object BoundedQueueEdits {
 
     fun requestShuffle(
@@ -56,9 +53,7 @@ object BoundedQueueEdits {
         if (!accepted) state else state.copy(topUpPending = true)
     }
 
-    /** Invalidate all work belonging to the old context and advance its token. The returned state
-     * is empty, so no old refresh, top-up, or shuffle can drain after the new context is
-     * installed. */
+    /** Invalidate all work belonging to the old context and advance its token. */
     fun invalidateContext(state: BoundedQueueEditState): BoundedQueueEditState {
         check(state.contextGeneration < Long.MAX_VALUE) { "context generation exhausted" }
         return BoundedQueueEditState(contextGeneration = state.contextGeneration + 1L)
@@ -68,9 +63,7 @@ object BoundedQueueEdits {
     fun defer(state: BoundedQueueEditState): BoundedQueueSettlement =
         BoundedQueueSettlement(state = state, edit = null)
 
-    /** Drain pending work at an explicit safe settlement. A callback for an older context is
-     * deliberately a no-op. Its pending work remains available for the current context's own
-     * settlement. */
+    /** Drain pending work at an explicit safe settlement. */
     fun settle(
         state: BoundedQueueEditState,
         settledGeneration: Long,

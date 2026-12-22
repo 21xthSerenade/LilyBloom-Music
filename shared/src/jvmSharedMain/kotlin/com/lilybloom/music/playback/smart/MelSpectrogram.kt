@@ -24,7 +24,7 @@ package com.lilybloom.music.playback.smart
 /** The log-mel front end the Beat This! model expects, backed by the native analyzer. */
 object MelSpectrogram {
 
-    /** True when the native library loaded. Analysis is optional, so this is a fact, not a fault. */
+    /** True when the native library loaded. */
     val available: Boolean get() = NativeAnalysisLibrary.available
 
     /** Mel bands per frame; the model's input width. */
@@ -39,9 +39,7 @@ object MelSpectrogram {
     /** Frames per second of output, which is what beat times are derived from. */
     val frameRate: Double get() = sampleRate / hop
 
-    /** Computes the spectrogram for contiguous mono float PCM at [sampleRate]. Returns null when
-     * the native library is missing, the rate is wrong, or the input is shorter than one padded
-     * frame. */
+    /** Computes the spectrogram for contiguous mono float PCM at [sampleRate]. */
     fun compute(samples: FloatArray, sampleRate: Double = this.sampleRate): Spectrogram? {
         if (!available || samples.isEmpty()) return null
         val values = nativeCompute(samples, sampleRate)
@@ -49,9 +47,7 @@ object MelSpectrogram {
         return Spectrogram(values = values, frames = values.size / mels, mels = mels)
     }
 
-    /** A flattened spectrogram, row-major over frames: frame `f` band `b` lives at `f * mels + b`.
-     * Flat because the only consumer hands it straight to an ONNX tensor of shape `[1, frames,
-     * mels]`. */
+    /** A flattened spectrogram, row-major over frames. */
     data class Spectrogram(val values: FloatArray, val frames: Int, val mels: Int) {
         /** Seconds covered, useful for turning frame indices back into track times. */
         val durationSeconds: Double get() = frames / (sampleRate / hop)

@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class VideoThumbnailShapeTest {
 
-    /** One track row with a thumbnail of the given shape and, optionally, YouTube's own video type. */
+    /** One track row with a thumbnail of the given shape and, optionally. */
     private fun row(
         videoId: String,
         musicVideoType: String?,
@@ -80,8 +80,7 @@ class VideoThumbnailShapeTest {
         assertTrue(songs[1].isVideo)
     }
 
-    /** YouTube stamps some ordinary music uploads on a non-music audio track page as
-     * PODCAST_EPISODE, billed to an artist rather than a show. */
+    /** YouTube stamps some ordinary music uploads on a non-music audio track page as. */
     @Test
     fun podcastTypeOnAMusicUploadIsStillAVideo() {
         val artist = """
