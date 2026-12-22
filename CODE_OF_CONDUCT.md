@@ -16,7 +16,7 @@ The following behaviors are unacceptable within the project:
 
 ## Reporting
 If you experience or witness unacceptable behavior, report it privately to the project maintainer:
-- Email: `21xth.serenades@gmail.com`
+- Email: `21xth.serenade@gmail.com`
 
 Reports will be handled privately and with appropriate discretion.
 
