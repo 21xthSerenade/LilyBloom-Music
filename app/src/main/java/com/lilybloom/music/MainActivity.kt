@@ -5301,6 +5301,7 @@ private fun LilyBloomApp(
  * JVM 64 KB method-size limit; the holder hands the values back in
  * declaration order so the call site reads as the block it replaced.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 private data class ShellState(
     val homeListState: LazyListState,
     val exploreListState: LazyListState,
