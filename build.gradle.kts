@@ -9,7 +9,7 @@ buildscript {
 extra["lilybloomVersionCode"] = 65
 extra["lilybloomVersionName"] = "2.0.1"
 
-extra["lilybloomBetaSuffix"] = "beta1"
+extra["lilybloomBetaSuffix"] = ""
 
 plugins {
     id("com.android.application") version "8.10.1" apply false
