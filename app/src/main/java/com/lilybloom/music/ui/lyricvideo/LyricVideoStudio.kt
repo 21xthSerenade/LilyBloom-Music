@@ -750,6 +750,12 @@ internal fun LyricVideoStudio(
                             LyricCodeCamera.CINEMATIC to stringResource(
                                 R.string.lyric_video_code_camera_cinematic,
                             ),
+                            LyricCodeCamera.BULLET_TIME to stringResource(
+                                R.string.lyric_video_code_camera_bullet_time,
+                            ),
+                            LyricCodeCamera.DOLLY_ZOOM to stringResource(
+                                R.string.lyric_video_code_camera_dolly_zoom,
+                            ),
                         )
                         StylePickerRow(
                             title = stringResource(

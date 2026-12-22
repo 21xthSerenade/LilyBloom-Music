@@ -2537,4 +2537,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">Орбита bullet time</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Зум-долли (эффект головокружения)</string>
 </resources>

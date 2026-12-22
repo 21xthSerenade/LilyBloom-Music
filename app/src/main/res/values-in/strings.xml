@@ -2463,4 +2463,6 @@
     <string name="lyric_video_code_camera_still">Diam full selayar</string>
     <string name="lyric_video_code_camera_zoom">Zoom fokus kursor</string>
     <string name="lyric_video_code_camera_cinematic">Sinematik lambat</string>
+    <string name="lyric_video_code_camera_bullet_time">Orbit bullet time</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (vertigo)</string>
 </resources>

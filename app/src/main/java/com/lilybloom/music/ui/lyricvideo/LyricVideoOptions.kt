@@ -75,7 +75,7 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
  * travels while the typing lands on time.
  */
 enum class LyricCodeCamera {
-    /** Two-direction diagonal drift with an eased push-in. Default. */
+    /** Twenty chained camera patterns, one per line. Default. */
     FLEXIBLE,
 
     /** The final34 shot: horizontal follow, straight push-in. */
@@ -86,6 +86,12 @@ enum class LyricCodeCamera {
 
     /** A slow, shallow push with a wide gentle drift. */
     CINEMATIC,
+
+    /** A slow orbit around the panel, out and back per line. */
+    BULLET_TIME,
+
+    /** The sung line holds its size while the file warps behind it. */
+    DOLLY_ZOOM,
     ;
 
     companion object {
