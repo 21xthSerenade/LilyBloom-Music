@@ -850,10 +850,17 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                 val resolver = context.contentResolver
                 // Pending while it is written: the gallery doesn't list a row
                 // until it is cleared, so "Saved" never names a half-copied file.
+                // Stamped now, explicitly: left to itself the gallery
+                // dated the export from the MP4's own metadata and
+                // filed a fresh clip under an old month.
+                val nowMs = System.currentTimeMillis()
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, name)
                     put(MediaStore.Video.Media.MIME_TYPE, VIDEO_MIME)
                     put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/LilyBloom Music")
+                    put(MediaStore.Video.Media.DATE_TAKEN, nowMs)
+                    put(MediaStore.Video.Media.DATE_ADDED, nowMs / 1000)
+                    put(MediaStore.Video.Media.DATE_MODIFIED, nowMs / 1000)
                     put(MediaStore.Video.Media.IS_PENDING, 1)
                 }
                 val uri: Uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
@@ -865,7 +872,14 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                     check(written == video.length()) { "short write" }
                     val published = resolver.update(
                         uri,
-                        ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) },
+                        ContentValues().apply {
+                            put(MediaStore.Video.Media.IS_PENDING, 0)
+                            // Restated at publish: the copy above can
+                            // restamp the row from the file it read.
+                            put(MediaStore.Video.Media.DATE_TAKEN, nowMs)
+                            put(MediaStore.Video.Media.DATE_ADDED, nowMs / 1000)
+                            put(MediaStore.Video.Media.DATE_MODIFIED, nowMs / 1000)
+                        },
                         null,
                         null,
                     )
@@ -878,7 +892,7 @@ internal suspend fun saveVideoToGallery(context: Context, video: File, label: St
                 @Suppress("DEPRECATION")
                 val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "LilyBloom Music")
                 dir.mkdirs()
-                video.copyTo(File(dir, name), overwrite = true)
+                video.copyTo(File(dir, name), overwrite = true).setLastModified(System.currentTimeMillis())
             }
             true
         }.getOrDefault(false)

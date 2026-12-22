@@ -4863,6 +4863,11 @@ class PlaybackService : MediaLibraryService() {
         karaoke: KaraokeProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
+        // Dynamic scheduling (default since Media3 1.11) lets the
+        // playback loop sleep and leaves getCurrentPosition() stale
+        // for stretches, which every lyric surface reads as delay.
+        // Lyrics are the product here; the loop stays awake.
+        .experimentalSetDynamicSchedulingEnabled(false)
         .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())

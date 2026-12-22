@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.lyricvideo
 
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -1410,8 +1411,9 @@ internal fun shiftedLyricsShareLines(
     lines: List<LyricsShareLine>,
     offsetMs: Int,
 ): List<LyricsShareLine> {
-    if (offsetMs == 0) return lines
-    val shift = offsetMs.toLong()
+    // The word lead rides under the user's offset: stamps move
+    // earlier by the lead, later by a positive offset, once.
+    val shift = offsetMs.toLong() - LYRIC_WORD_LEAD_MS
     fun LyricLine.shifted(): LyricLine = copy(
         timeMs = timeMs + shift,
         words = words.map { word ->

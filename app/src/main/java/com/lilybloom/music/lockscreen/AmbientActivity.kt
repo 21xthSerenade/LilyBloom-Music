@@ -48,7 +48,8 @@ import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.ArtworkSharpen
-import com.lilybloom.music.data.lyrics.adjustedLyricsPositionMs
+import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -1171,13 +1172,14 @@ class AmbientActivity : Activity() {
             setSubLyric(null, sweep = false, revealed = -1f)
             return
         }
-        val positionMs = adjustedLyricsPositionMs(
+        val positionMs = lyricWordPositionMs(
             displayed.positionAt(now), AppSettings.lyricsOffsetMs.value,
         )
-        var current = lines.indexOfLast { it.value.timeMs <= positionMs }
+        val lineAtMs = positionMs + LYRIC_LINE_LEAD_BEYOND_WORD_MS
+        var current = lines.indexOfLast { it.value.timeMs <= lineAtMs }
         if (current < 0) current = 0
         val sung = lines[current].value
-        scheduleLyricBoundary(lines, current, positionMs)
+        scheduleLyricBoundary(lines, current, lineAtMs)
         // A converted line the service handed back unchanged gets
         // no second copy of itself in small type, the player's own
         // rule for its sub-lines.
@@ -1216,11 +1218,11 @@ class AmbientActivity : Activity() {
         }
         setSubLyric(sub, sweep, subRevealed)
         val naturalStep = displayed.isPlaying &&
-            positionMs >= sung.timeMs &&
+            lineAtMs >= sung.timeMs &&
             lastSungMediaId == displayedMediaId &&
             current == lastSungIndex + 1
         lastSungMediaId = displayedMediaId
-        lastSungIndex = if (positionMs < lines.first().value.timeMs) {
+        lastSungIndex = if (lineAtMs < lines.first().value.timeMs) {
             -1
         } else {
             current
@@ -1230,7 +1232,7 @@ class AmbientActivity : Activity() {
             // fast passage settles faster instead of trailing
             // into the line after it.
             val nextGapMs = lines.getOrNull(current + 1)?.value?.timeMs
-                ?.minus(positionMs)
+                ?.minus(lineAtMs)
             animateLyricLineChange(nextGapMs)
         }
     }

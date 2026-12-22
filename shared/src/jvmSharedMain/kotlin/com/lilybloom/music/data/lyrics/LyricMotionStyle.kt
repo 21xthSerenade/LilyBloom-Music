@@ -161,6 +161,14 @@ fun lyricMotionWordColor(index: Int): Int =
  */
 private const val ONSET_FLOOR = 1f
 
+/**
+ * Staging starts this long before the word's stamp, so the effect is
+ * already arriving as the vocal lands and settles inside the word
+ * instead of spending the word getting there. Reveal styles are
+ * exempt: no glyph shows before its word.
+ */
+private const val MOTION_PREROLL_MS = 90f
+
 /** The attack's length: quick in absolute terms, quicker on a short word. */
 private fun attackMs(spanMs: Float, capMs: Float): Float =
     minOf(capMs, spanMs * 0.35f).coerceAtLeast(1f)
@@ -246,7 +254,8 @@ fun sampleLyricMotion(
     val sung = positionMs >= wordEndMs
     val lineActive = positionMs >= lineStartMs && positionMs < lineEndMs
     val ageMs = positionMs - wordStartMs
-    val envelope = onsetEnvelope(ageMs, span)
+    val stagedAgeMs = ageMs + MOTION_PREROLL_MS
+    val envelope = onsetEnvelope(stagedAgeMs, span)
     return when (style) {
         LyricMotionStyle.KaraokeSweep -> LyricMotionSample()
         LyricMotionStyle.WordRise -> {
@@ -256,9 +265,9 @@ fun sampleLyricMotion(
             // lift at mid-word. Then a long settle that keeps a trace
             // of the rise so a sung line does not sit dead flat.
             val lift = when {
-                active -> onsetAttack(ageMs, span, 120f)
+                ageMs >= -MOTION_PREROLL_MS && !sung -> onsetAttack(stagedAgeMs, span, 80f)
                 sung -> 0.35f + 0.65f *
-                    (1f - ((positionMs - wordEndMs) / 700f).coerceIn(0f, 1f))
+                    (1f - ((positionMs - wordEndMs) / 500f).coerceIn(0f, 1f))
                 else -> 0f
             }
             LyricMotionSample(dyEm = -0.20f * s * lift)
@@ -286,12 +295,12 @@ fun sampleLyricMotion(
         )
         LyricMotionStyle.Blur -> when {
             sung -> LyricMotionSample()
-            active -> {
+            ageMs >= -MOTION_PREROLL_MS -> {
                 // Sharpening is an arrival, not a journey across the
                 // word: most of the blur clears at the onset and the
                 // rest inside the attack, so the word is readable
                 // while it is sung instead of only once it is over.
-                val sharp = onsetAttack(ageMs, span, 100f)
+                val sharp = onsetAttack(stagedAgeMs, span, 70f)
                 LyricMotionSample(
                     blurEm = 0.10f * s * (1f - sharp),
                     alpha = 0.72f + 0.28f * sharp,
@@ -300,7 +309,7 @@ fun sampleLyricMotion(
             else -> LyricMotionSample(blurEm = 0.10f * s, alpha = 0.72f)
         }
         LyricMotionStyle.Glitch -> {
-            if (!active) LyricMotionSample()
+            if (ageMs < -MOTION_PREROLL_MS || sung) LyricMotionSample()
             else {
                 val bucket = (positionMs / 70f).toLong()
                 // The hash alone could leave the onset in a quiet
@@ -326,7 +335,7 @@ fun sampleLyricMotion(
             // peaking inside the attack, and releasing through a
             // short tail past the word's end instead of arching to
             // a mid-word peak with a second, later echo behind it.
-            val hop = onsetEnvelope(ageMs, span, releaseMs = 180f)
+            val hop = onsetEnvelope(stagedAgeMs, span, releaseMs = 120f)
             LyricMotionSample(
                 dyEm = -0.26f * s * hop,
                 scaleY = 1f + 0.06f * s * hop,
@@ -353,7 +362,7 @@ fun sampleLyricMotion(
             LyricMotionSample(reveal = reveal, alpha = if (reveal <= 0f) 0f else 1f)
         }
         LyricMotionStyle.Flip -> {
-            if (!active) LyricMotionSample()
+            if (ageMs < -MOTION_PREROLL_MS || sung) LyricMotionSample()
             else {
                 // A full turn around the horizontal axis, landed
                 // upright again well inside the word. The turn is
@@ -362,8 +371,8 @@ fun sampleLyricMotion(
                 // a held word flips as it lands instead of spending
                 // its first three fifths getting there. Never quite
                 // edge-on, so the glyph never vanishes.
-                val turnMs = minOf(320f, span * 0.6f).coerceAtLeast(1f)
-                val t = (0.12f + 0.88f * (ageMs / turnMs)).coerceIn(0f, 1f)
+                val turnMs = minOf(240f, span * 0.6f).coerceAtLeast(1f)
+                val t = (0.12f + 0.88f * (stagedAgeMs / turnMs)).coerceIn(0f, 1f)
                 val scaleY = cos(2f * PI.toFloat() * t)
                 LyricMotionSample(
                     dyEm = -0.04f * s * sin(PI.toFloat() * t),
@@ -405,7 +414,7 @@ fun sampleLyricMotion(
             // evenly to complete exactly as the word ends: plain
             // progress started from nothing, so the rule only
             // became noticeable partway through the word it marks.
-            underline = if (active) 0.16f + 0.84f * through else 0f,
+            underline = if (ageMs >= -MOTION_PREROLL_MS && !sung) 0.16f + 0.84f * through else 0f,
         )
         LyricMotionStyle.Float -> {
             if (!lineActive) LyricMotionSample()
@@ -437,9 +446,9 @@ fun sampleLyricMotion(
             // the first frame always lands and the hash only chooses
             // the direction and the excess. The decay is capped so a
             // short word's shake does not run on under the next one.
-            val decayMs = minOf(280f, span + 80f)
-            val decay = (1f - ageMs / decayMs).coerceIn(0f, 1f)
-            if (ageMs < 0f || decay <= 0f) LyricMotionSample()
+            val decayMs = minOf(220f, span + 80f)
+            val decay = (1f - stagedAgeMs / decayMs).coerceIn(0f, 1f)
+            if (ageMs < -MOTION_PREROLL_MS || decay <= 0f) LyricMotionSample()
             else {
                 val bucket = (positionMs / 45f).toLong()
                 val hx = flooredShake(lyricMotionHash(wordIndex * 11 + 4, bucket))
@@ -503,7 +512,7 @@ fun sampleLyricMotionChar(
             } else {
                 0f
             }
-            val ageMs = positionMs - wordStartMs - staggerMs
+            val ageMs = positionMs - wordStartMs - staggerMs + MOTION_PREROLL_MS
             if (ageMs < 0f) {
                 LyricMotionSample()
             } else {
@@ -518,7 +527,7 @@ fun sampleLyricMotionChar(
         }
         LyricMotionStyle.Wave -> {
             val phase = positionMs / 230f + wordIndex * 0.85f + charIndex * 0.45f
-            val accent = onsetEnvelope(positionMs - wordStartMs, span)
+            val accent = onsetEnvelope(positionMs - wordStartMs + MOTION_PREROLL_MS, span)
             LyricMotionSample(
                 dyEm = (sin(phase) * 0.085f - 0.07f * accent) * s,
             )

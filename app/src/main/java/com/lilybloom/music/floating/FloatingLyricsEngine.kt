@@ -62,7 +62,8 @@ import coil3.toBitmap
 import com.lilybloom.music.AppIcon
 import com.lilybloom.music.AppLocale
 import com.lilybloom.music.R
-import com.lilybloom.music.data.lyrics.adjustedLyricsPositionMs
+import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
@@ -4038,15 +4039,16 @@ internal class FloatingLyricsEngine(appContext: Context) {
             paintedCentre = Int.MIN_VALUE
             return
         }
-        val sungAtMs = adjustedLyricsPositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
-        var current = currentLineIndex(lines, sungAtMs)
+        val sungAtMs = lyricWordPositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
+        val lineAtMs = sungAtMs + LYRIC_LINE_LEAD_BEYOND_WORD_MS
+        var current = currentLineIndex(lines, lineAtMs)
         if (current < 0) current = 0
         val sung = lines[current].value
         scheduleLyricBoundary(
             askKey,
             lines,
             current,
-            sungAtMs,
+            lineAtMs,
             eligible = lyricScrollOffsetLines == 0f && !lyricTouchDown,
         )
         val subLines = when (lyricMode) {
@@ -4242,17 +4244,17 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val naturalStep = playing && !scrubbing && popupOpen &&
             centre == current && lyricScrollOffsetLines == 0f &&
             !lyricTouchDown &&
-            sungAtMs >= sung.timeMs &&
+            lineAtMs >= sung.timeMs &&
             lastSungAskKey == askKey && current == lastSungIndex + 1
         lastSungAskKey = askKey
-        lastSungIndex = if (sungAtMs < lines.first().value.timeMs) {
+        lastSungIndex = if (lineAtMs < lines.first().value.timeMs) {
             -1
         } else {
             current
         }
         if (naturalStep) {
             val nextGapMs = lines.getOrNull(current + 1)?.value?.timeMs
-                ?.minus(sungAtMs)
+                ?.minus(lineAtMs)
             animateLyricLineChange(nextGapMs)
         }
     }
@@ -4293,7 +4295,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         val speed = playbackSpeed()
         val now = SystemClock.uptimeMillis()
-        val sungAtNow = extrapolatedSungAtMs(sungAtMs, now, speed)
+        // The boundary runs on the line clock, which leads the
+        // word clock the extrapolation returns.
+        val sungAtNow = extrapolatedSungAtMs(sungAtMs, now, speed) +
+            LYRIC_LINE_LEAD_BEYOND_WORD_MS
         val remainingMs = ((next.timeMs - sungAtNow) / speed).roundToLong()
         if (remainingMs <= 0L) {
             // At or past the boundary in extrapolated time while
@@ -4345,7 +4350,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         ) {
             null
         } else {
-            line.words.firstOrNull { it.startMs > sungAtMs }
+            line.words.firstOrNull { it.startMs + 90L > sungAtMs }
         }
         if (next == null) {
             cancelMotionWordOnset()
@@ -4354,7 +4359,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val speed = playbackSpeed()
         val now = SystemClock.uptimeMillis()
         val sungAtNow = extrapolatedSungAtMs(sungAtMs, now, speed)
-        val remainingMs = ((next.startMs - sungAtNow) / speed).roundToLong()
+        val remainingMs = ((next.startMs - 90L - sungAtNow) / speed).roundToLong()
         if (remainingMs <= 0L) {
             // At or past the onset in extrapolated time while the
             // painted line has not reached it yet: the poll paints
@@ -4404,7 +4409,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // boundary land on the timestamp instead of near it.
         val ageMs = nowUptimeMs - lyricAnchorUptimeMs
         if (ageMs < 0L) return sungAtMs
-        return adjustedLyricsPositionMs(
+        return lyricWordPositionMs(
             lyricAnchorPositionMs + (ageMs * speed).roundToLong(),
             AppSettings.lyricsOffsetMs.value,
         )

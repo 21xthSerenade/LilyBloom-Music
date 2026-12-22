@@ -140,7 +140,9 @@ import com.lilybloom.music.data.lyrics.isGeniusSectionHeader
 import com.lilybloom.music.data.lyrics.GrowingWord
 import com.lilybloom.music.data.lyrics.LyricAlignment
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
 import com.lilybloom.music.data.lyrics.lyricMotionWordColor
@@ -457,8 +459,8 @@ private const val GAP_DOT_REST = 0.25f
 private const val GAP_REST_SCALE = 0.76f
 
 /** How long the panel takes to settle on a new line, and how far ahead it starts. */
-private const val SCROLL_LEAD_MIN_MS = 350L
-private const val SCROLL_LEAD_MAX_MS = 500L
+private const val SCROLL_LEAD_MIN_MS = 450L
+private const val SCROLL_LEAD_MAX_MS = 600L
 
 /**
  * The curve every handover runs on: away quickly, in slowly and softly.
@@ -628,7 +630,7 @@ internal fun CurrentLyricStrip(
     if (isSynced) {
         val clock = rememberLyricClock(trackKey, playhead, isPlaying)
         val index by remember(lines) {
-            derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
+            derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS } }
         }
         val current = lines.getOrNull(index)
         val instrumental = current == null || current.isGap
@@ -744,12 +746,12 @@ internal fun ExpandedLyricsPreview(
                 if (!isSynced) {
                     lines.indexOfFirst { !it.isGap }.coerceAtLeast(0)
                 } else {
-                    val sung = lines.indexOfLast { it.timeMs <= clock.longValue && !it.isGap }
+                    val sung = lines.indexOfLast { it.timeMs <= clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS && !it.isGap }
                     if (sung >= 0 && lines.getOrNull(sung + 1)?.isGap != true) {
                         sung
                     } else {
                         // In a gap (or before the first line): look ahead.
-                        val next = lines.indexOfFirst { it.timeMs > clock.longValue && !it.isGap }
+                        val next = lines.indexOfFirst { it.timeMs > clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS && !it.isGap }
                         if (next >= 0 && (sung < 0 || lines.getOrNull(sung + 1)?.isGap == true)) next else sung.coerceAtLeast(0)
                     }
                 }
@@ -859,7 +861,7 @@ internal class LyricPlayhead(
     private val position: PlaybackPosition,
     private val offsetMs: State<Int>,
 ) {
-    val positionMs: Long get() = adjustedLyricsPosition(position.positionMs, offsetMs.value)
+    val positionMs: Long get() = lyricWordPositionMs(position.positionMs, offsetMs.value)
 
     val sampledAtNanos: Long get() = position.sampledAtNanos
 
@@ -2490,7 +2492,7 @@ internal fun LyricsPanel(
 
     val activeRows by remember(lines, isSynced) {
         derivedStateOf {
-            if (!isSynced) emptyList() else activeLyricRows(lines, clock.longValue)
+            if (!isSynced) emptyList() else activeLyricRows(lines, clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS)
         }
     }
     // The uppermost unfinished vocal owns the scroll anchor until its end,
@@ -2508,8 +2510,8 @@ internal fun LyricsPanel(
             if (!isSynced) {
                 -1
             } else {
-                val now = clock.longValue
-                activeLyricRows(lines, now + scrollLead(lines, now)).firstOrNull() ?: -1
+                val now = clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS
+                activeLyricRows(lines, now).firstOrNull() ?: -1
             }
         }
     }
@@ -2668,7 +2670,7 @@ internal fun LyricsPanel(
                 // given the run-up's own duration and curve instead of the
                 // list's default spring.
                 visible != null -> {
-                    val span = scrollLead(lines, clock.longValue).toInt()
+                    val span = scrollLead(lines, clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS).toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
                     run = ScrollRun(run.id + 1, distance, span)
                     // The same curve the rows catch up on. Two different
@@ -3618,7 +3620,7 @@ private fun CurrentLyricLine(
     val clock = rememberLyricClock(trackKey, playhead, isPlaying)
 
     val index by remember(lines) {
-        derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
+        derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS } }
     }
     val current = lines.getOrNull(index)
     // Before the first line, and through instrumental breaks, show the note.

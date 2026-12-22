@@ -71,7 +71,12 @@ internal class LyricVideoAudio(private val context: Context) {
     }
 
     private val playerDelegate = lazy {
-        ExoPlayer.Builder(context.applicationContext).build().apply {
+        ExoPlayer.Builder(context.applicationContext)
+            // Same as the main player: dynamic scheduling leaves the
+            // reported position stale, and the preview sweep reads
+            // that as stutter and delay.
+            .experimentalSetDynamicSchedulingEnabled(false)
+            .build().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

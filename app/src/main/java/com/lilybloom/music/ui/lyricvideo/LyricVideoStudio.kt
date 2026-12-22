@@ -1370,7 +1370,19 @@ private fun LyricVideoPreview(
         var seeking = false
         var seekWaitMs = 0f
         var restStartFrame: Long? = null
-        fun publish() {
+        var lastPublishFrame = 0L
+        fun publish(force: Boolean = false, frame: Long = 0L) {
+            // Thirty frames a second while playing: the painter is
+            // software on the interface thread, and a 90 or 120 Hz
+            // phone asking it for every vsync was the preview lag.
+            // Pause, seek, rest and scrub publish at once.
+            if (!force && frame != 0L && playingNow && !resting &&
+                lastPublishFrame != 0L &&
+                frame - lastPublishFrame < 33_333_333L
+            ) {
+                return
+            }
+            if (frame != 0L) lastPublishFrame = frame
             displayedMs = displayedMs.coerceIn(0f, lengthMs.toFloat())
             if (displayedState.floatValue != displayedMs) {
                 displayedState.floatValue = displayedMs
@@ -1466,25 +1478,30 @@ private fun LyricVideoPreview(
                                 anchorStale = false
                             }
                             audio.isPlaying -> {
-                                // The audio sample IS the clock.
-                                // Extrapolating the displayed time
-                                // and pulling it toward the sample
-                                // by a fraction each frame left the
-                                // words trailing the vocal while the
-                                // ease converged, and every onset
-                                // read late. The sample never steps
-                                // the words backwards: a sample the
-                                // display has already passed holds
-                                // the frame until the audio arrives.
-                                displayedMs = maxOf(
-                                    displayedMs, sample.toFloat(),
-                                )
+                                // Extrapolate at the frame's pace
+                                // and pull toward the sample: the
+                                // sample arrives stepped, and
+                                // painting it raw held the words
+                                // then jumped them. A sample far
+                                // ahead is a jump; a sample far
+                                // behind holds the frame until the
+                                // audio catches up, never backwards.
+                                val predicted = displayedMs + dtMs
+                                val error = sample - predicted
+                                displayedMs = when {
+                                    error > 240f -> sample.toFloat()
+                                    error < -240f -> displayedMs
+                                    else -> maxOf(
+                                        displayedMs,
+                                        predicted + error * 0.25f,
+                                    )
+                                }
                             }
                             else -> {
                                 // Buffering: hold with the audio.
                             }
                         }
-                        publish()
+                        publish(frame = frame)
                         if (sample >= lengthMs && !seeking) resting = true
                     }
                     else -> {
@@ -1497,10 +1514,10 @@ private fun LyricVideoPreview(
                         }
                         if (displayedMs >= lengthMs) {
                             displayedMs = lengthMs.toFloat()
-                            publish()
+                            publish(force = true)
                             resting = true
                         } else {
-                            publish()
+                            publish(frame = frame)
                         }
                     }
                 }
@@ -1548,6 +1565,7 @@ private fun LyricVideoPreview(
             previewTick.value
             val shownMs = (dragState.value?.toFloat() ?: displayedState.floatValue)
                 .coerceIn(0f, lengthMs.toFloat())
+            painter.previewLite = playingState.value && dragState.value == null
             painter.renderPrecise(
                 timeline.trackMsAtFloat((shownMs * 1000f).roundToLong()),
                 previewBitmap,

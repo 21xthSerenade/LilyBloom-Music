@@ -849,7 +849,6 @@ internal fun TransportDock(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 42.dp)
             .height(DOCK_HEIGHT)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -947,12 +946,14 @@ internal fun TransportDock(
     // The lyric motion style's door, directly above the repeat
     // glyph and centred on its column: the repeat cell is
     // DOCK_HEIGHT wide behind the row's 4dp end padding, so a 40dp
-    // disc centres on it with 16dp of end padding. Its 42dp strip
-    // is reserved above the row, so it never overlaps the transport
-    // or the progress bar below.
+    // disc centres on it with 16dp of end padding. It overlays the
+    // gap above the row instead of reserving a strip in the deck:
+    // reserving 42dp there grew the deck, shrank the artwork box
+    // above it and pulled the title and artist up with it.
     LyricMotionStyleButton(
         modifier = Modifier
             .align(Alignment.TopEnd)
+            .offset(y = (-42).dp)
             .padding(end = 16.dp),
         discSize = 40.dp,
         iconSize = 23.dp,

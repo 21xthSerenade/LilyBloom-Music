@@ -25,6 +25,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.LyricMotionSample
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
@@ -130,6 +131,21 @@ internal class LyricVideoPainter(
      * from the committed options, whose value this starts at.
      */
     var effectIntensity: Float = options.effectIntensity
+
+    /**
+     * The preview while it plays: heavy per-word work (mask blur,
+     * resting shadow, the full particle field) is thinned so a
+     * software frame lands inside its budget on any phone. Paused
+     * or scrubbing the studio clears it and the frame is full
+     * quality again; the export painter never sets it.
+     */
+    var previewLite: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            staticActive = Int.MIN_VALUE
+            codeNeighboursActive = Int.MIN_VALUE
+        }
 
     /**
      * The code screen's lean, live like [effectIntensity]: the studio's
@@ -285,7 +301,7 @@ internal class LyricVideoPainter(
         hsl[2] = if (darkTheme) hsl[2].coerceIn(0.68f, 0.8f) else hsl[2].coerceIn(0.32f, 0.45f)
         ColorUtils.HSLToColor(hsl)
     }
-    private val ink: Int = if (darkTheme) Color.WHITE else 0xFF141414.toInt()
+    private val ink: Int = if (darkTheme) 0xFFF5F5F7.toInt() else 0xFF2B2B30.toInt()
 
     private val face: Typeface
     private val fakeBold: Boolean
@@ -409,6 +425,17 @@ internal class LyricVideoPainter(
         return ellipsised(text, paint, maxWidth).also { ellipsisedCache[key] = it }
     }
 
+    /** Word and character widths, measured once per face and size. */
+    private val measureCache = HashMap<Int, Float>()
+
+    private fun measureCached(paint: Paint, text: String): Float {
+        val key = (text.hashCode() * 31 + paint.textSize.toBits()) * 31 +
+            (paint.typeface?.hashCode() ?: 0)
+        measureCache[key]?.let { return it }
+        if (measureCache.size > 512) measureCache.clear()
+        return paint.measureText(text).also { measureCache[key] = it }
+    }
+
     /** The picked stretch's total length, for the progress bars. */
     private var segmentsTotalMs: Long = initialSegments.sumOf { it.second - it.first }
 
@@ -443,14 +470,14 @@ internal class LyricVideoPainter(
     private val groundDark: Boolean =
         1.05 / (groundLuminance + 0.05) >= (groundLuminance + 0.05) / 0.05
 
-    private val wordInk: Int = if (groundDark) Color.WHITE else 0xFF141414.toInt()
+    private val wordInk: Int = if (groundDark) 0xFFF5F5F7.toInt() else 0xFF2B2B30.toInt()
 
     /** Ink for words inside a card of the chosen style. */
     private fun cardInk(): Int = when (options.cardStyle) {
         // Opaque surfaces carry their own ink whatever the ground is.
         LyricVideoCardStyle.SOLID -> ink
-        LyricVideoCardStyle.PORCELAIN, LyricVideoCardStyle.FROST -> 0xFF141414.toInt()
-        LyricVideoCardStyle.NOIR, LyricVideoCardStyle.SMOKE -> Color.WHITE
+        LyricVideoCardStyle.PORCELAIN, LyricVideoCardStyle.FROST -> 0xFF2B2B30.toInt()
+        LyricVideoCardStyle.NOIR, LyricVideoCardStyle.SMOKE -> 0xFFF5F5F7.toInt()
         else -> wordInk
     }
 
@@ -458,8 +485,8 @@ internal class LyricVideoPainter(
     private val fullCardInk: Int
         get() = when (options.cardStyle) {
             LyricVideoCardStyle.SOLID -> ink
-            LyricVideoCardStyle.PORCELAIN, LyricVideoCardStyle.FROST -> 0xFF141414.toInt()
-            else -> Color.WHITE
+            LyricVideoCardStyle.PORCELAIN, LyricVideoCardStyle.FROST -> 0xFF2B2B30.toInt()
+            else -> 0xFFF5F5F7.toInt()
         }
 
     /** Each line's words on the song's clock, word stamps or interpolated. */
@@ -976,7 +1003,7 @@ internal class LyricVideoPainter(
     override fun renderPrecise(positionMs: Float?, into: Bitmap?): Bitmap {
         val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs)
+        val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs + LYRIC_LINE_LEAD_BEYOND_WORD_MS)
         val still = positionMs == null
         if (options.style == LyricVideoStyle.CODE_EDITOR) {
             // The editor's ground — the picked background under its
@@ -1948,12 +1975,12 @@ internal class LyricVideoPainter(
         plainPaint.textAlign = Paint.Align.LEFT
         val kind = "lyric"
         plainPaint.textSize = codeSize * 0.68f
-        val kindW = plainPaint.measureText(kind)
+        val kindW = measureCached(plainPaint, kind)
         plainPaint.textSize = codeSize * 0.80f
         val maxSuggestionW = (panel.width() - codePad * 2 - kindW -
             codeSize * 1.7f).coerceAtLeast(codeSize)
         val shown = ellipsisedCached(suggestion, plainPaint, maxSuggestionW)
-        val popupW = plainPaint.measureText(shown) + kindW + codeSize * 1.7f
+        val popupW = measureCached(plainPaint, shown) + kindW + codeSize * 1.7f
         val popupH = codeSize * 1.6f
         val x = (codeCaretX + codeSize * 0.35f).coerceIn(
             panel.left + codePad,
@@ -2813,8 +2840,9 @@ internal class LyricVideoPainter(
         // so the outline and shadow tones are too, not per word.
         val colour = colourOverride ?: wordInk
         val colourIsLight = ColorUtils.calculateLuminance(colour) > 0.4
-        val outlineColour = if (colourIsLight) Color.BLACK else Color.WHITE
-        val outlined = !syntax && (groundBusy || groundLuminance in 0.06..0.60)
+        // No outline: a stroked copy in the opposite tone read as a
+        // sticker on light cards. Charcoal or soft white ink, chosen
+        // against the surface, with a hair of shadow carries it.
         // The spotlight dims everything but the sung word further than
         // the other effects do; that dimming is its whole staging.
         val dim = if (options.effect == LyricVideoEffect.SPOTLIGHT) {
@@ -2866,9 +2894,13 @@ internal class LyricVideoPainter(
             // The word's edge: a soft shadow in the ink's opposite,
             // always, so no pool of colour or patch of sleeve can
             // swallow a letter; the glow and shimmer stage their own.
+            if (previewLite) {
+                wordPaint.clearShadowLayer()
+                return
+            }
             wordPaint.setShadowLayer(
-                size * 0.055f, 0f, size * 0.02f,
-                if (colourIsLight) 0x73000000 else 0x59FFFFFF,
+                size * 0.025f, 0f, size * 0.012f,
+                if (colourIsLight) 0x40000000 else 0x33FFFFFF,
             )
         }
         // The code atom being drawn and its syntax colour, set per
@@ -2905,19 +2937,11 @@ internal class LyricVideoPainter(
                     wordPaint.alpha = wordAlpha
                     canvas.drawText(
                         text.substring(token.start, token.end),
-                        x + wordPaint.measureText(text, 0, token.start),
+                        x + measureCached(wordPaint, text.substring(0, token.start)),
                         y, wordPaint,
                     )
                 }
                 return
-            }
-            if (outlined) {
-                wordPaint.style = Paint.Style.STROKE
-                wordPaint.strokeWidth = size * 0.07f
-                wordPaint.color = outlineColour
-                wordPaint.alpha = (wordAlpha * 0.55f).roundToInt().coerceIn(0, 255)
-                canvas.drawText(text, x, y, wordPaint)
-                wordPaint.style = Paint.Style.FILL
             }
             wordPaint.color = inkColour
             wordPaint.alpha = wordAlpha
@@ -2954,7 +2978,14 @@ internal class LyricVideoPainter(
                             val span = (word.endMs - word.startMs).coerceAtLeast(1L)
                             val through = ((positionMs - word.startMs) / span)
                                 .coerceIn(0f, 1f)
-                            val eased = through * through * (3f - 2f * through)
+                            // Ink lands inside the first slice of the
+                            // word, not across its whole span: easing
+                            // over a held word read as late however
+                            // exact the stamp was.
+                            val easedThrough = ((positionMs - word.startMs) /
+                                span.coerceIn(150L, 250L)).coerceIn(0f, 1f)
+                            val eased = easedThrough * easedThrough *
+                                (3f - 2f * easedThrough)
                             alpha = dim + (1f - dim) * eased
                             rise = when (options.effect) {
                                 // The glow lifts the word and lets it settle.
@@ -3099,6 +3130,7 @@ internal class LyricVideoPainter(
                 // over a whole line at export size is the one motion
                 // cost that is not a handful of multiplies.
                 wordPaint.maskFilter = when {
+                    previewLite && sample.blurEm > 0.001f -> null
                     sample.blurEm > 0.001f -> blurFilterFor(
                         (drawSize * sample.blurEm).coerceIn(1f, drawSize * 0.12f),
                     )
@@ -3148,7 +3180,7 @@ internal class LyricVideoPainter(
                         var charX = x
                         word.text.forEachIndexed { charIndex, char ->
                             val piece = char.toString()
-                            val charWidth = wordPaint.measureText(piece)
+                            val charWidth = measureCached(wordPaint, piece)
                             val charSample = sampleLyricMotionChar(
                                 motion, wordIndex, charIndex,
                                 word.text.length.coerceAtLeast(1),
@@ -3187,7 +3219,9 @@ internal class LyricVideoPainter(
                         canvas.save()
                         // Stronger sweeps the fill ahead of the vocal and
                         // lays it on fuller; weaker trails it, thinner.
-                        val sweep = (through * (0.5f + 0.5f * strength))
+                        val sweepAge = ((positionMs!! - word.startMs) / 200f)
+                            .coerceIn(0f, 1f)
+                        val sweep = (sweepAge * (0.5f + 0.5f * strength))
                             .coerceIn(0f, 1f)
                         canvas.clipRect(
                             x - size * 0.04f, y - size * 1.15f,
@@ -3270,7 +3304,7 @@ internal class LyricVideoPainter(
                     // seek back to this moment.
                     val seed = (lineStart / 1000L).toInt() + wordIndex * 131
                     shapePaint.style = Paint.Style.FILL
-                    for (particle in lyricMotionParticles(seed, motionPosition - word.startMs)) {
+                    for (particle in lyricMotionParticles(seed, motionPosition - word.startMs, count = if (previewLite) 6 else 18)) {
                         shapePaint.color = ColorUtils.setAlphaComponent(
                             particle.colorArgb,
                             (particle.alpha * alphaScale * 255).roundToInt()
