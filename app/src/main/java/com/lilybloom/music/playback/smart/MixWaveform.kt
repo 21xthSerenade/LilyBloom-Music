@@ -23,18 +23,10 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 
-/**
- * The DJ-style three-band waveform the Automix popup draws: lows, mids and
- * highs as separate peak envelopes over a short region of one track.
- *
- * Not from the stored analysis — its energy curve is a second per point, a
- * smear at the scale of a beat — but decoded fresh from the region the blend
- * covers. Streamed and reduced as it decodes, so the PCM is never held: a
- * transition is exactly when [TrackAnalyzer] may be at the heap ceiling.
- */
+/** The DJ-style three-band waveform the Automix popup draws: lows. */
 object MixWaveform {
 
-    /** [decodedFrom] is where the decoder really started, for telling a working seek from one that read the file from the top. */
+    /** [decodedFrom] is where the decoder really started. */
     class Bands(val low: FloatArray, val mid: FloatArray, val high: FloatArray, val decodedFrom: Double = 0.0)
 
     /** Below this is the bass layer. */
@@ -58,8 +50,6 @@ object MixWaveform {
         val mid = FloatArray(bins)
         val high = FloatArray(bins)
         val span = toSeconds - fromSeconds
-        // Two one-pole stages per split: a gentle 12 dB/octave, which is all a
-        // picture needs and keeps this cheap enough to run at full rate.
         var lowA = 0f
         var highA = 0f
         var configuredRate = 0
@@ -67,8 +57,6 @@ object MixWaveform {
         var l2 = 0f
         var h1 = 0f
         var h2 = 0f
-        // Filters settle in a few ms; audio further ahead of the window than
-        // this is skipped whole rather than filtered for nothing.
         val warmFrom = fromSeconds - WARM_UP_SECONDS
         val binsPerSecond = bins / span
         val decoded = AudioDecoder.streamRegion(BlockBuffered(source), max(0.0, warmFrom), toSeconds, abort) { samples, at, rate ->
@@ -105,14 +93,7 @@ object MixWaveform {
         return Bands(low, mid, high, decodedFrom = decoded.second)
     }
 
-    /**
-     * Reads [source] a block at a time and keeps the last few blocks.
-     *
-     * Seeking into a WebM, the extractor walks the file in a great many small
-     * reads, and each one that reaches the cache pays that path's whole
-     * overhead: a window three minutes into a song took seven seconds, nearly
-     * all of it spent getting to the window rather than decoding it.
-     */
+    /** Reads [source] a block at a time and keeps the last few blocks. */
     private class BlockBuffered(private val source: MediaDataSource) : MediaDataSource() {
         private val blocks = object : LinkedHashMap<Long, ByteArray>(BLOCKS, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ByteArray>?) = size > BLOCKS
@@ -162,11 +143,7 @@ object MixWaveform {
         }
     }
 
-    /**
-     * Scales a band so its loud passages reach [ceiling], judged by a high
-     * percentile rather than the single biggest peak, which one transient would
-     * otherwise set for the whole picture.
-     */
+    /** Scales a band so its loud passages reach [ceiling]. */
     private fun normalize(band: FloatArray, ceiling: Float) {
         val sorted = band.filter { it > 0f }.sorted()
         if (sorted.isEmpty()) return

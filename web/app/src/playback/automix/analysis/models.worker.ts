@@ -23,7 +23,7 @@ export interface ModelsRequest {
   fileKey: string;
   /** Essentia's answer, which the models' grids and vocal curves are merged into. */
   result: AnalysisResult;
-  /** Mono 22,050 Hz windows for Beat This! (the opening and the end). */
+  /** Mono 22,050 Hz windows for Beat This! */
   beatWindows: { offsetSec: number; pcm: Float32Array }[];
   /** Stereo 44.1 kHz windows for the vocal mask. */
   vocalWindows: { offsetSec: number; left: Float32Array; right: Float32Array }[];
@@ -32,7 +32,6 @@ export interface ModelsRequest {
 self.onmessage = async (ev: MessageEvent<ModelsRequest>) => {
   const { fileKey, result, beatWindows, vocalWindows } = ev.data;
   try {
-    // one at a time: a single wasm session runs one inference at once
     const grids: (ModelGrid | null)[] = [];
     for (const w of beatWindows.slice(0, 2)) grids.push(await trackBeats(w.pcm, w.offsetSec).catch(() => null));
     const [head = null, tail = null] = grids;
@@ -58,13 +57,8 @@ function beatSide(g: ModelGrid): BeatSide {
   return { beats: g.beats, downbeats: g.downbeats, bpm: g.bpm, confidence: g.confidence };
 }
 
-/**
- * LilyBloom Music: a model grid as AutoMix's constant grid. The model's confidence
- * (0.35-0.95, the phone's scale, beatmatch from 0.55) maps onto AutoMix's
- * (0.2 gate) so 0.55 lands at 0.33 and 0.95 at 1.
- */
+/** LilyBloom Music: a model grid as AutoMix's constant grid. */
 function localGrid(side: BeatSide): LocalGrid {
-  // the phase-coherence fit over the model's beats: a median gap of 50 Hz frames drifts over a song
   const fit = fitGrid(side.beats);
   const beatIntervalSec = fit ? normalizeTempo(fit).beatIntervalSec : 60 / side.bpm;
   return {

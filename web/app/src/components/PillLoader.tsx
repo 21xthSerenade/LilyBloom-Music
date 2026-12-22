@@ -1,4 +1,4 @@
-/** Animated staggered vertical `rounded-pill` wave loader used across the player and lyrics panel. */
+/** Animated staggered vertical `rounded-pill` wave loader used across the player and. */
 export function PillLoader({ size = 20, className = '' }: { size?: number; className?: string }) {
   return (
     <span

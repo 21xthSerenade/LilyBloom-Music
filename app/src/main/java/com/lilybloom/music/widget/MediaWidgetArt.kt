@@ -33,61 +33,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * The single image a widget draws: the album cover, filling it edge to edge,
- * with its bottom dissolving into a blur for the transport to sit on.
- *
- * All of it is baked into one bitmap because a widget cannot blur anything at
- * runtime — [android.widget.RemoteViews] has no RenderEffect, no Haze, no
- * shaders, and no way to reach a view's render node. So the effect the app gets
- * live from
- * [BottomFadeBlur][com.lilybloom.music.ui.components.BottomFadeBlur] has to be
- * drawn here instead, once per track, on the CPU.
- *
- * That component is also where the shape of it comes from, and it is worth
- * repeating its two findings because they are the whole difference between a
- * blur that reads as artwork dissolving and one that reads as a panel stuck over
- * a picture:
- *
- *  - The blur has to **ramp in over a region far taller than the bar it serves**
- *    (180dp of fade for a bar a fraction of that), and spend most of that run
- *    too faint to notice. The long invisible lead-in is what hides the line
- *    where the effect begins. Here that is [BLUR_REGION_SCALE].
- *  - It has to **stop short of full**, because a blur has nothing to sample past
- *    the edge of its own layer, so the harder it is pushed at that edge the more
- *    of what is left is flat colour rather than blurred content — and flat
- *    colour at the bottom of the artwork is exactly the band being avoided.
- *    Here that is the cap on [BLUR_SIGMAS].
- *
- * The ramp is four progressively blurrier copies of the bottom of the cover,
- * drawn back over it softest-first, each masked by a vertical alpha gradient
- * starting lower than the last — which adds up to a blur that accelerates
- * downwards. Each copy is a separable box blur ([blurInPlace]) run on a
- * quarter-ish-scale working image and sampled back up.
- *
- * The strengths cannot come from the downscale itself — from a mip pyramid, the
- * obvious cheap trick. Halving does average each 2×2 block, so a mip really is
- * blurred, but it holds one *sample* per block, and reconstructing a full-size
- * image from samples that far apart is bilinear interpolation between them: at
- * the strengths a band this size needs, the last mip is a handful of pixels
- * across and what lands on screen is its grid, as big soft rectangles. Blurring
- * *after* the downscale instead is what avoids that — it leaves the working
- * image with no detail finer than its own pixels, which is precisely the
- * condition under which sampling back up adds nothing visible.
- */
+/** The single image a widget draws: the album cover, filling it edge to edge. */
 internal object MediaWidgetArt {
 
-    /**
-     * Draws the widget's artwork at exactly [widthPx] × [heightPx].
-     *
-     * [bandPx] is the height of the transport strip the layout will lay over the
-     * result — the blur is sized from it, so the two stay locked together. See
-     * `@dimen/widget_band_compact`.
-     *
-     * [key] identifies the track this is for, and is what the composite is
-     * remembered under. Pass null only when there is nothing to remember (no
-     * track at all), so the placeholder isn't cached under a shared name.
-     */
+    /** Draws the widget's artwork at exactly [widthPx] × [heightPx]. */
     suspend fun render(
         context: Context,
         artworkUrl: String?,
@@ -104,36 +53,13 @@ internal object MediaWidgetArt {
         peek(key, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass, style)?.let { return it }
         val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass, style) }
 
-        // Minimal is a chosen look, not a failure: no cover is fetched,
-        // and the placeholder below is the finished picture, cached as one.
         val cover = if (minimal || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
-        // A cover that was asked for and didn't arrive is a failure, not an
-        // answer. The composite is still drawn — the caller has a widget to
-        // fill either way — but it must not be remembered, or one dropped
-        // connection would pin the placeholder to this track for as long as the
-        // process lives and no amount of reconnecting would shift it. See the
-        // `put` at the end.
         val failed = !minimal && cover == null && !artworkUrl.isNullOrBlank()
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
         val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composed)
         if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder(darkMode)
-        // No sharpening here: upscale-and-sharpen belongs to the poster,
-        // the lyric video and the ambient lock screen. The widget asks
-        // for the exact ladder rung its size needs (see artPxFor), so
-        // the copy it draws is already the right resolution, and an
-        // unsharp pass over every composite only cost CPU on the
-        // launcher's redraw path.
 
-        // Taller than the band, so the ramp has room to start invisibly above
-        // it — but never taller than the widget. On two cells the band is more
-        // than half the height and this clamp binds, which is fine: the ramp's
-        // first stop is a quarter of the way down and the artwork above it is
-        // untouched.
-        // Each style is a different picture, not a tint on the same one:
-        // artwork and poster stay sharp edge to edge, liquid glass frosts
-        // the whole sleeve, vinyl dims its backdrop so the disc owns the
-        // widget, ambient sinks the art to near-black behind the lyric.
         when (style) {
             WidgetStyle.ARTWORK -> canvas.scrimBottom(bandPx, darkMode, clearGlass = true)
             WidgetStyle.POSTER -> {
@@ -173,16 +99,7 @@ internal object MediaWidgetArt {
         return rounded
     }
 
-    /**
-     * The composite for these arguments if it has already been drawn, without
-     * drawing it if it hasn't.
-     *
-     * Lets a provider find out, on the thread it was called on, whether it can
-     * push a finished widget in one go. Without it every update would have to
-     * push the controls first and the artwork second, and the gap between the
-     * two shows: a play/pause tap — which changes one glyph and nothing else —
-     * would blink the cover away and back again.
-     */
+    /** The composite for these arguments if it has already been drawn. */
     fun peek(
         key: String?,
         widthPx: Int,
@@ -196,14 +113,7 @@ internal object MediaWidgetArt {
         key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx, darkMode, minimal, clearGlass, style)] }
             ?.takeIf { !it.isRecycled }
 
-    /**
-     * The cover cut to a [sizePx] circle, for the 4×1 widget.
-     *
-     * Cut here rather than by the host, because clipping a RemoteViews image to
-     * its outline only exists from API 31. Null when there is no picture to
-     * draw, so the layout's own placeholder disc shows instead. Shares the
-     * failure cool-off and the cache with [render], under a key of its own.
-     */
+    /** The cover cut to a [sizePx] circle, for the 4×1 widget. */
     suspend fun circle(context: Context, artworkUrl: String?, sizePx: Int, key: String): Bitmap? {
         peekCircle(key, sizePx)?.let { return it }
         if (isCoolingOff(key)) return null
@@ -226,26 +136,13 @@ internal object MediaWidgetArt {
 
     private fun circleKey(key: String, sizePx: Int) = "circle|$key|$sizePx"
 
-    /**
-     * The cover as a record, drawn once at rest: a black centre hub of
-     * [VINYL_CENTRE_FRACTION] of the radius, the artwork as the ring out
-     * to [VINYL_ARTWORK_FRACTION], and the outer
-     * [VINYL_GLOSS_FRACTION] a glossy grooved black band with one index
-     * mark at twelve o'clock. The widget's disc rests upright and
-     * still — the mini player's is the one that turns — so the bitmap
-     * is cached per track and size only and no rotation beat wakes
-     * the launcher to redraw it. Null when there is no cover, so the
-     * layout's placeholder disc shows instead.
-     */
+    /** The cover as a record, drawn once at rest. */
     suspend fun vinyl(
         context: Context,
         artworkUrl: String?,
         sizePx: Int,
         key: String,
     ): Bitmap? {
-        // Bucketed small: the disc is decoration over artwork, and a
-        // 256px bitmap parcels a quarter of the old 512px one while
-        // sharing one cache entry across layouts and densities.
         val sizePx = vinylBucket(sizePx)
         peekVinyl(key, sizePx)?.let { return it }
         if (isCoolingOff(key)) return null
@@ -259,9 +156,6 @@ internal object MediaWidgetArt {
         val centre = sizePx / 2f
         val radius = centre
         val artworkRadius = radius * VINYL_ARTWORK_FRACTION
-        // The glossy outer band first, full disc underneath: grooves only
-        // in the outer band, denser than a real pressing because at
-        // widget size real spacing would alias into moire.
         canvas.drawCircle(centre, centre, radius, Paint().apply {
             isAntiAlias = true
             color = 0xFF0B0B0E.toInt()
@@ -279,8 +173,6 @@ internal object MediaWidgetArt {
             grooveRadius -= sizePx / 72f
             light = !light
         }
-        // Gloss: a diagonal sheen plus a bright arc along the top of the
-        // outer band, the way light catches a record's rim.
         canvas.drawCircle(centre, centre, radius, Paint().apply {
             isAntiAlias = true
             shader = LinearGradient(
@@ -310,7 +202,6 @@ internal object MediaWidgetArt {
                 )
             },
         )
-        // The artwork ring, inside a thin separator ring.
         val label = Bitmap.createBitmap(
             (artworkRadius * 2).roundToInt().coerceAtLeast(1),
             (artworkRadius * 2).roundToInt().coerceAtLeast(1),
@@ -332,16 +223,12 @@ internal object MediaWidgetArt {
             strokeWidth = (sizePx / 140f).coerceAtLeast(1f)
             color = 0x80FFFFFF.toInt()
         })
-        // One index mark in the glossy band at twelve o'clock, where
-        // the resting disc keeps it.
         val markRadius = radius * 0.032f
         val markOrbit = radius * (1f - VINYL_GLOSS_FRACTION / 2f)
         canvas.drawCircle(centre, centre - markOrbit, markRadius, Paint().apply {
             isAntiAlias = true
             color = 0xE6FFFFFF.toInt()
         })
-        // The black centre hub, with its own rim so it reads at small
-        // sizes, and the spindle point inside it.
         val hubRadius = radius * VINYL_CENTRE_FRACTION
         canvas.drawCircle(centre, centre, hubRadius, Paint().apply {
             isAntiAlias = true
@@ -373,19 +260,7 @@ internal object MediaWidgetArt {
 
     private fun vinylKey(key: String, sizePx: Int) = "vinyl3|$key|$sizePx"
 
-    /**
-     * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,
-     * blurred until only its colours are left and darkened just enough for white
-     * text — the backdrop the player's lyrics and queue stand on
-     * ([ArtworkMeshBackdrop][com.lilybloom.music.ui.player.ArtworkMeshBackdrop]),
-     * cut to the widget's shape.
-     *
-     * The blur runs on a working image a few dozen pixels across and is drawn
-     * back up. That is the soft-rectangle trap [blurBottom] warns about only
-     * when the working image still has detail finer than its pixels; blurred
-     * this hard it has none, so sampling it up is invisible. Null key or a
-     * failed cover gives the placeholder gradient, uncached.
-     */
+    /** The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule. */
     suspend fun pill(
         context: Context,
         artworkUrl: String?,
@@ -413,8 +288,6 @@ internal object MediaWidgetArt {
         } else {
             val workW = PILL_WORKING_WIDTH_PX
             val workH = (workW * heightPx / widthPx.coerceAtLeast(1)).coerceAtLeast(4)
-            // Cropped at 4× the working size and halved down, so the reduction
-            // averages the whole cover rather than sampling a sparse grid of it.
             val crop = Bitmap.createBitmap(workW * 4, workH * 4, Bitmap.Config.ARGB_8888)
             Canvas(crop).fillCentreCropped(cover)
             val small = crop.halvedTo(workH.toFloat())
@@ -433,8 +306,6 @@ internal object MediaWidgetArt {
             )
             small.recycle()
         }
-        // Heavier than the player's 6–30%: that backdrop carries large type,
-        // this one a 16sp title and thin glyphs, over sleeves that can be white.
         val scrimTop: Int
         val scrimBottom: Int
         when {
@@ -455,9 +326,6 @@ internal object MediaWidgetArt {
                 )
             },
         )
-        // Style wash for the capsule body, same language as the big
-        // widget: ambient sinks to black, vinyl dims behind its disc,
-        // liquid glass frosts, poster/artwork stay comparatively clear.
         val wash = when (style) {
             WidgetStyle.AMBIENT -> 0xB8000000.toInt()
             WidgetStyle.VINYL -> 0x66000000.toInt()
@@ -469,8 +337,6 @@ internal object MediaWidgetArt {
             canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), Paint().apply { color = wash })
         }
 
-        // A little of the wallpaper through it too, so the capsule sits on
-        // the home screen rather than being pasted over it.
         val rounded = composed.withRoundedCorners(heightPx / 2f, PILL_ALPHA)
         composed.recycle()
         if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx, minimal, darkMode, clearGlass, style), rounded)
@@ -506,24 +372,10 @@ internal object MediaWidgetArt {
         failures.clear()
     }
 
-    /**
-     * Whether this cover failed recently enough that it isn't worth asking for
-     * again yet.
-     *
-     * The counterweight to not caching failures. A widget redraws on every play
-     * and every pause as well as on every track change, so a cover that is not
-     * merely slow but genuinely gone — a dead URL, a source that has moved its
-     * images — would otherwise be re-fetched, twice over with the fallback, on
-     * every tap of the play button. Long enough that a jammed play/pause finger
-     * costs one attempt; short enough that walking back into Wi-Fi fixes the
-     * widget on the next thing that happens rather than on the next restart.
-     */
+    /** Whether this cover failed recently enough that it isn't worth asking for again yet. */
     private fun isCoolingOff(key: String?): Boolean {
         val failedAt = key?.let { failures[it] } ?: return false
         val since = SystemClock.elapsedRealtime() - failedAt
-        // Also the way back out: a clock that has gone backwards (elapsedRealtime
-        // does not, but a stale entry from before a process restart would read
-        // that way) must not read as "failed in the future" and cool off forever.
         if (since in 0 until FAILURE_COOLDOWN_MS) return true
         failures.remove(key)
         return false
@@ -546,26 +398,12 @@ internal object MediaWidgetArt {
     private suspend fun loadArtwork(context: Context, url: String?, longestSidePx: Int): Bitmap? {
         if (url.isNullOrBlank()) return null
         val px = artPxFor(longestSidePx)
-        // Second choice, and only when the first misses: the size the media
-        // session itself asked for. A widget wider than [NOTIFICATION_ART_PX]
-        // lands on a rung above it, which is the right size to *draw* but not
-        // one this track is guaranteed to already have on disk — so with no
-        // network the correct size fails and the widget falls back to the
-        // gradient while the notification, the player and the lock screen are
-        // all showing the cover from cache. Asked for second rather than
-        // first because on a phone it is an upscale, and one worth avoiding
-        // whenever the better copy can actually be had.
         val fallbackPx = NOTIFICATION_ART_PX.takeIf { it != px }
         return load(context, url, px) ?: fallbackPx?.let { load(context, url, it) }
     }
 
     private suspend fun load(context: Context, url: String, px: Int): Bitmap? {
         val request = ImageRequest.Builder(context)
-            // Through the app's own size ladder, so this shares a disk-cache
-            // entry with the rows, cards, headers and player already drawing the
-            // same cover instead of pulling a widget-sized copy of its own over
-            // the wire. Local artwork (content://…/albumart/…) carries no size
-            // hint and passes through untouched.
             .data(url.artworkAt(px) ?: url)
             .size(px)
             .apply {
@@ -573,34 +411,14 @@ internal object MediaWidgetArt {
                     memoryCacheKeyExtra(PLAYER_ART_MEMORY_CACHE_KEY_EXTRA, px.toString())
                 }
             }
-            // Exact, pinned: a decode below the rung, stretched back up
-            // into the composite, is exactly the softness the ladder
-            // exists to avoid.
             .precision(Precision.EXACT)
-            .allowHardware(false) // the blur below reads pixels
+            .allowHardware(false)
             .build()
         val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
         return (result as? SuccessResult)?.image?.toBitmap()
     }
 
-    /**
-     * The smallest size in the app's existing artwork ladder that still covers a
-     * widget this big.
-     *
-     * Deliberately not the widget's own pixel width. A size nothing else in the
-     * app asks for is a cache entry nothing else in the app fills, so the widget
-     * would fetch its own copy of every cover over the network; landing on one of
-     * these means the artwork is usually already on disk — and for the playing
-     * track, [NOTIFICATION_ART_PX] is the size the media session itself
-     * requested, so it is certainly there. A 720px cover in an 860px-wide widget
-     * is a 1.2× upscale that no one can see.
-     *
-     * [PLAYER_ART_PX] is on the ladder for exactly the same reason as the rest of
-     * it, and it matters most at the top: a tablet-sized instance is wider than
-     * every other rung, so without it the largest widgets were the ones certain
-     * to fetch a size of their own. It is what the full player asks for, so a
-     * widget that big now shares the player's copy instead.
-     */
+    /** The smallest size in the app's existing artwork ladder that still covers a widget this. */
     private fun artPxFor(longestSidePx: Int): Int = when {
         longestSidePx <= ROW_ART_PX -> ROW_ART_PX
         longestSidePx <= CARD_ART_PX -> CARD_ART_PX
@@ -629,18 +447,8 @@ internal object MediaWidgetArt {
         )
     }
 
-    /**
-     * What stands in for a cover there isn't one of: a track with no artwork, a
-     * fetch that failed, or nothing ever played.
-     *
-     * Run through the blur and scrim like real artwork rather than short-circuited
-     * past them — one code path, and a gradient blurs to itself, so it costs
-     * nothing to leave it in.
-     */
+    /** What stands in for a cover there isn't one of: a track with no artwork. */
     private fun Canvas.fillPlaceholder(darkMode: Boolean = true) {
-        // The light placeholder is the same slate family lifted, so a widget
-        // with no cover still belongs to the artwork it stands in for while
-        // the light glass band and dark text stay legible over it.
         val stops = if (darkMode) {
             intArrayOf(0xFF2E3446.toInt(), 0xFF1B2130.toInt(), 0xFF07090E.toInt())
         } else {
@@ -664,36 +472,13 @@ internal object MediaWidgetArt {
 
     // ---- the blur ----
 
-    /**
-     * Blurs the bottom [regionPx] of [source], accelerating downwards.
-     *
-     * [source] must be the bitmap this canvas draws into: the working image is
-     * built from what has already been drawn, and then drawn back over it.
-     *
-     * [bandPx] is what the strengths are measured against, rather than the region
-     * they are spread over. The band is a fixed height in dp, so a blur sized
-     * from it looks the same on every widget; sized from the region it would
-     * weaken on exactly the small widget where the region had to be clamped and
-     * the blur matters most.
-     */
+    /** Blurs the bottom [regionPx] of [source], accelerating downwards. */
     private fun Canvas.blurBottom(source: Bitmap, regionPx: Int, bandPx: Int) {
         val top = source.height - regionPx
         val region = runCatching {
             Bitmap.createBitmap(source, 0, top, source.width, regionPx)
         }.getOrNull() ?: return
 
-        // Blurring at full size would be several hundred thousand pixels per
-        // pass for detail that is about to be thrown away regardless. Halved
-        // first, every radius below is a quarter of the work per halving and
-        // covers four times as much of the picture.
-        //
-        // How far down is set by the *weakest* level, not by a fixed size: what
-        // makes sampling the result back up invisible is that it holds no detail
-        // finer than its own pixels, and that is only true of a level whose blur
-        // is at least a pixel or so wide. Halve past that and the mildest level
-        // is a sharp thumbnail stretched over the widget — which is the blocky
-        // bilinear grid this whole approach exists to avoid, showing up in the
-        // one band where that level is the only one drawn.
         val floorPx = regionPx * MIN_WORKING_SIGMA / (BLUR_SIGMAS.first() * bandPx)
         val small = region.halvedTo(floorPx)
         val w = small.width
@@ -701,31 +486,17 @@ internal object MediaWidgetArt {
         val pixels = IntArray(w * h)
         if (w >= 2 && h >= 2) small.getPixels(pixels, 0, w, 0, 0, w, h)
         if (small !== region) small.recycle()
-        // Not if it came back as [source] itself — which `createBitmap` is
-        // allowed to do when the subset is the whole bitmap, and which on a
-        // two-cell widget it is. Recycling that would destroy the very bitmap
-        // this canvas draws into.
         if (region !== source) region.recycle()
         if (w < 2 || h < 2) return
 
-        // Real pixels to working ones. The two axes are scaled alike, so one
-        // factor does for both.
         val toWorking = h.toFloat() / regionPx
 
         val scratch = IntArray(pixels.size)
-        // One working bitmap for all four levels, refilled before each. Safe
-        // because a canvas over a bitmap rasterises on the calling thread: the
-        // draw below has finished reading these pixels before the next level
-        // overwrites them.
         val level = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val paint = Paint().apply { isFilterBitmap = true }
 
         var applied = 0f
         for (index in BLUR_SIGMAS.indices) {
-            // Each level carries on from the last rather than starting over.
-            // Blurs compose, and their sigmas add in quadrature, so reaching the
-            // next strength costs only the difference — which is why four levels
-            // are barely dearer than the strongest one alone.
             val target = BLUR_SIGMAS[index] * bandPx * toWorking
             val radius = boxRadiusFor(sqrt((target * target - applied * applied).coerceAtLeast(0f)))
             if (radius >= 1) {
@@ -735,9 +506,6 @@ internal object MediaWidgetArt {
             }
             level.setPixels(pixels, 0, w, 0, 0, w, h)
 
-            // Sampled up by the shader rather than scaled into a region-sized
-            // bitmap first: four of those would be four full-size allocations
-            // for images that are only ever read once.
             val soft = BitmapShader(level, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(
                     Matrix().apply {
@@ -749,8 +517,6 @@ internal object MediaWidgetArt {
                     },
                 )
             }
-            // Where this level fades in. Only the gradient's alpha matters —
-            // DST_IN keeps the blurred copy in proportion to it.
             val start = top + STOPS[index] * regionPx
             val end = top + (STOPS[index] + STOP_FEATHER).coerceAtMost(1f) * regionPx
             val mask = LinearGradient(
@@ -763,17 +529,7 @@ internal object MediaWidgetArt {
         level.recycle()
     }
 
-    /**
-     * [this] halved until another halving would take it below [target] pixels
-     * tall — or [this] itself, if it is already that small.
-     *
-     * Halving is both the cheap way down and a real low-pass on the way: a
-     * bilinear downscale by exactly two averages each 2×2 block. Dropping
-     * straight to the target size in one step would still sample only 2×2, so
-     * most of the picture would never be looked at and the result would alias —
-     * which on a moving queue of covers is visible as the band flickering
-     * between tracks that ought to look alike.
-     */
+    /** [this] halved until another halving would take it below [target] pixels tall. */
     private fun Bitmap.halvedTo(target: Float): Bitmap {
         var current = this
         while (current.height / 2 >= target && current.width / 2 >= 2) {
@@ -789,18 +545,7 @@ internal object MediaWidgetArt {
         return current
     }
 
-    /**
-     * Blurs [pixels] in place, using [scratch] as the intermediate.
-     *
-     * A separable box filter run [BLUR_PASSES] times, which is the standard
-     * cheap stand-in for a Gaussian — three passes are within a percent of one,
-     * and this costs a handful of integer adds per pixel with no kernel to walk,
-     * because each output reuses the previous window's sum.
-     *
-     * The source is opaque (it was cut out of the fully painted cover), so only
-     * the three colour channels are carried through and alpha is written back
-     * solid.
-     */
+    /** Blurs [pixels] in place, using [scratch] as the intermediate. */
     private fun blurInPlace(pixels: IntArray, scratch: IntArray, w: Int, h: Int, radius: Int) {
         val r = radius.coerceAtMost(maxOf(1, minOf(w, h) - 1))
         repeat(BLUR_PASSES) {
@@ -809,10 +554,7 @@ internal object MediaWidgetArt {
         }
     }
 
-    /**
-     * One box-filter pass from [src] to [dst], along whichever axis the strides
-     * describe: rows are `lineStride = w, step = 1`, columns the reverse.
-     */
+    /** One box-filter pass from [src] to [dst], along whichever axis the strides describe. */
     private fun boxPass(
         src: IntArray,
         dst: IntArray,
@@ -837,11 +579,6 @@ internal object MediaWidgetArt {
             for (i in 0 until span) {
                 dst[base + i * step] =
                     OPAQUE or ((r / window) shl 16) or ((g / window) shl 8) or (b / window)
-                // Slide the window on by one: drop what leaves the near end,
-                // take what enters the far one. Both ends clamp, so the edges
-                // hold their own colour instead of averaging in nothing and
-                // darkening — a blur that fades to black at the bottom of the
-                // artwork would be the band this whole thing exists to avoid.
                 val gone = src[base + (i - radius).coerceIn(0, span - 1) * step]
                 val come = src[base + (i + radius + 1).coerceIn(0, span - 1) * step]
                 r += ((come shr 16) and 0xFF) - ((gone shr 16) and 0xFF)
@@ -873,20 +610,9 @@ internal object MediaWidgetArt {
 
     // ---- scrim and corners ----
 
-    /**
-     * The darkening under the transport.
-     *
-     * The blur is what makes the band belong to the artwork; this is what makes
-     * the glyphs legible on top of it. Both are needed: blur alone leaves white
-     * icons invisible over a pale sleeve, and a scrim alone is the hard-edged
-     * panel being avoided. Weighted towards the very bottom so the artwork keeps
-     * as much of its own brightness as it can.
-     */
+    /** The darkening under the transport. */
     private fun Canvas.scrimBottom(bandPx: Int, darkMode: Boolean = true, clearGlass: Boolean = false) {
         val top = (height - bandPx * SCRIM_SCALE).coerceAtLeast(0f)
-        // Light mode frosts the glass the other way: a white wash the dark
-        // text and glyphs read against, at the same weights, so the artwork
-        // keeps the same share of itself in both modes.
         val stops = when {
             clearGlass && darkMode ->
                 intArrayOf(Color.TRANSPARENT, 0x14000000.toInt(), 0x47000000)
@@ -913,15 +639,7 @@ internal object MediaWidgetArt {
         )
     }
 
-    /**
-     * The same bitmap with its corners rounded off.
-     *
-     * A second bitmap rather than a mask applied in place: clearing the corners
-     * of the original means either an un-antialiased `clipPath` or a
-     * difference-of-paths draw in CLEAR mode, and both leave a visibly ragged
-     * arc. Drawn through a shader instead, the round rect's own antialiasing
-     * does the work.
-     */
+    /** The same bitmap with its corners rounded off. */
     private fun Bitmap.withRoundedCorners(radiusPx: Float, alpha: Int = 255): Bitmap {
         if (radiusPx <= 0f && alpha == 255) return this
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -940,64 +658,22 @@ internal object MediaWidgetArt {
 
     // ---- tuning ----
 
-    /**
-     * How much taller than the transport band the blur runs. The band's own
-     * height would put the start of the ramp exactly on the band's top edge,
-     * which is a line; at twice it, the blur is already well established by the
-     * time it reaches the buttons and still imperceptible where it begins.
-     *
-     * On a two-cell widget the band is more than half the height, so the region
-     * hits the top of the widget and the ramp is compressed. That is the right
-     * trade at that size — the alternative is a shorter ramp with a visible start.
-     */
+    /** How much taller than the transport band the blur runs. */
     private const val BLUR_REGION_SCALE = 2
 
-    /**
-     * The four blur strengths, as Gaussian sigmas in fractions of the transport
-     * band's height — so they hold at any widget size rather than being tied to a
-     * pixel count, and hold across the two layouts, whose bands differ.
-     *
-     * The top of the range is about a sixth of the band, some 10dp, which is
-     * where `BottomFadeBlur` puts its own `PEAK`. Past roughly there a strip this
-     * shape has more average than picture left in it and the bottom edge starts
-     * reading as flat colour rather than as blurred artwork — the cap the class
-     * comment refers to.
-     */
+    /** The four blur strengths, as Gaussian sigmas in fractions of the transport band's height. */
     private val BLUR_SIGMAS = floatArrayOf(0.035f, 0.070f, 0.110f, 0.155f)
 
-    /**
-     * The least sigma, in working-image pixels, the mildest level is allowed to
-     * come out at — and so how far [halvedTo] may go.
-     *
-     * A blur narrower than about this leaves detail in the working image finer
-     * than its own pixels, and stretching that back over the widget is bilinear
-     * interpolation between distant samples: the soft-rectangle grid. Above it
-     * the level has nothing left to alias. Set with a little margin over 1, since
-     * [boxRadiusFor] rounds and a radius that rounds to zero is no blur at all.
-     */
+    /** The least sigma, in working-image pixels, the mildest level is allowed to come out at. */
     private const val MIN_WORKING_SIGMA = 1.6f
 
-    /**
-     * Box-filter passes per level. Three is where a box stops being
-     * distinguishable from a Gaussian; two leaves faint straight-edged
-     * shoulders around anything bright, which on album art means around every
-     * highlight.
-     */
+    /** Box-filter passes per level. */
     private const val BLUR_PASSES = 3
 
     /** Alpha channel for the opaque pixels [boxPass] writes. */
     private const val OPAQUE = 0xFF shl 24
 
-    /**
-     * Where each level of [BLUR_SIGMAS] begins, as a fraction of the blur
-     * region.
-     *
-     * Front-loaded rather than evenly spread: the gaps narrow going down, so the
-     * blur accelerates. At the top of the region there is nothing at all; by the
-     * band's top edge the mildest level is fully in and the next is arriving; by
-     * the glyphs the middle two are both fully in. Only the last few pixels of
-     * the widget see the strongest.
-     */
+    /** Where each level of [BLUR_SIGMAS] begins, as a fraction of the blur region. */
     private val STOPS = floatArrayOf(0.28f, 0.50f, 0.70f, 0.86f)
 
     /** How far below its stop a level takes to arrive in full. */
@@ -1006,14 +682,10 @@ internal object MediaWidgetArt {
     /** [pill]'s opacity: mostly the blurred cover, with some wallpaper through it. */
     private const val PILL_ALPHA = 210
 
-    /** Width of the working image [pill] blurs on. Height follows the capsule. */
+    /** Width of the working image [pill] blurs on. */
     private const val PILL_WORKING_WIDTH_PX = 64
 
-    /**
-     * [pill]'s box radius as a fraction of the working width. At a tenth, three
-     * passes spread each colour across about a third of the capsule — the sleeve
-     * reads as its colours, not as a picture, like the player's backdrop.
-     */
+    /** [pill]'s box radius as a fraction of the working width. */
     private const val PILL_BLUR_FRACTION = 0.1f
 
     /** How far above the band the scrim starts, in bands. */
@@ -1028,14 +700,7 @@ internal object MediaWidgetArt {
     /** The glossy outer band's width as a fraction of the disc's radius. */
     private const val VINYL_GLOSS_FRACTION = 0.30f
 
-    /**
-     * Finished composites, by track and size.
-     *
-     * Worth keeping because most widget updates do not change the picture at
-     * all: a play/pause tap swaps one glyph, and re-deriving the artwork for it
-     * would mean a cover decode and four scaling passes to draw the identical
-     * bitmap again. Sized for a handful of widgets' worth at phone resolutions.
-     */
+    /** Finished composites, by track and size. */
     private val composites = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }

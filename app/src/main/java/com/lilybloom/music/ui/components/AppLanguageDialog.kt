@@ -53,14 +53,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import java.util.Locale
 
-/** Language tag paired with its display-name string.
- *
- * Tags carry a region (`zh-CN` / `zh-TW`, not bare `zh-Hans` / `zh-Hant`):
- * Android Views understand script qualifiers (`values-b+zh+Hant`) but the
- * shared Compose resources only match language + region, so a region-less
- * script tag shows Traditional in Settings and Simplified on the player.
- * [LocaleTags.normalizeAppTag] maps both forms to the same script downstream.
- */
+/** Language tag paired with its display-name string. */
 data class AppLanguage(val tag: String, val nameRes: Int)
 
 val SUPPORTED_LANGUAGES = listOf(
@@ -76,7 +69,6 @@ val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("ru", R.string.russian),
     AppLanguage("zh-CN", R.string.chinese_simplified),
     AppLanguage("zh-TW", R.string.chinese_traditional),
-    AppLanguage("he", R.string.hebrew),
     AppLanguage("it", R.string.italian),
     AppLanguage("tr", R.string.turkish),
     AppLanguage("th", R.string.thai),
@@ -93,18 +85,7 @@ fun languageDisplayNameRes(languageTag: String): Int {
 }
 
 
-/**
- * Applies [tag] and restarts the whole app process.
- *
- * Recreating the Activity alone was not enough: the ViewModel, the playback
- * service and the shared Compose-resource cache all survive a recreate, and
- * each of them holds text resolved in the previous language (home shelves,
- * queue labels, player strings), so switching EN -> ID -> JA left a mix of
- * the old and new languages on screen. A process restart is the only point
- * where every one of those caches is guaranteed empty, so the new language
- * is the only one that can render. Playback stops; a language change is rare
- * and explicit, and a half-translated screen is worse.
- */
+/** Applies [tag] and restarts the whole app process. */
 internal fun applyAppLanguageAndRestart(context: Context, tag: String) {
     com.lilybloom.music.AppLocale.store(context, tag)
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
@@ -129,12 +110,7 @@ private const val TESTER_TAPS = 10
 /** A pause longer than this between taps starts the count again. */
 private const val TESTER_TAP_GAP_MS = 2_000L
 
-/**
- * Same frosted iOS alert as [LyricsSourcesDialog], but single-select rather
- * than checkable — there's no order or multiple-participation question here,
- * just one active language, so tapping a row applies it and closes the sheet
- * immediately rather than waiting on a separate Done action.
- */
+/** Same frosted iOS alert as [LyricsSourcesDialog]. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AppLanguageDialog(
@@ -145,9 +121,6 @@ fun AppLanguageDialog(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Ten quick taps on the title swap this dialog for the tester-code field.
-    // Hidden because it only matters to testers on phones the auth service
-    // would otherwise refuse (unlocked bootloader); see AddonAuth.setTesterCode.
     var titleTaps by remember { mutableIntStateOf(0) }
     var lastTapAt by remember { mutableLongStateOf(0L) }
     var showTesterCode by remember { mutableStateOf(false) }
@@ -157,7 +130,6 @@ fun AppLanguageDialog(
     }
 
     val shape = RoundedCornerShape(ALERT_CORNER)
-    // Full script tag (zh-Hant / zh-Hans preserved); legacy bare "zh" reads as Simplified.
     val currentLanguage = com.lilybloom.music.data.LocaleTags.normalizeAppTag(
         com.lilybloom.music.AppLocale.storedTag(context)
             ?: AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
@@ -189,8 +161,6 @@ fun AppLanguageDialog(
                         )
                     },
                 )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -233,10 +203,6 @@ fun AppLanguageDialog(
                 )
             }
 
-            // Capped and scrolled rather than laid out at full height, same as
-            // [TranslationLanguageDialog] — sixteen rows is short enough not
-            // to need that dialog's filter field, but still taller than the
-            // card should get to stay centred on a phone.
             LazyColumn(modifier = Modifier.heightIn(max = LANGUAGE_LIST_MAX_HEIGHT)) {
                 items(SUPPORTED_LANGUAGES, key = { it.tag }) { language ->
                     AlertRule()
@@ -293,10 +259,7 @@ private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () ->
     }
 }
 
-/**
- * The hidden field itself. The saved code is never shown back: the field
- * starts empty, and the message says whether one is saved.
- */
+/** The hidden field itself. */
 @Composable
 private fun TesterCodeAlert(hazeState: HazeState, onDismiss: () -> Unit) {
     val context = LocalContext.current

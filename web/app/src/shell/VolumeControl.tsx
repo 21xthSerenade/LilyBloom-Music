@@ -3,18 +3,8 @@ import { VolumeIcon } from '@/components/icons/Transport';
 import { usePlayer } from '@/state/player';
 import { nextVolumeFromWheel } from './wheelVolume';
 
-/**
- * Apple's volume control (report §1): the speaker mutes, and hovering it
- * slides the level in where the actions beside it were. Those actions fade
- * out while it's open, which is what [fadeForVolume] is for; both the player
- * pill and the full-screen player hold it in a `group/actions` row that
- * carries `data-volume-open`.
- *
- * The level slides in from the row's right edge, clearing the speaker: set
- * `--volume-gap` on the row where the speaker is a different size.
- */
+/** Apple's volume control (report §1): the speaker mutes. */
 const slider = [
-  // h-8: the bar is 4px, but the area that takes the pointer is generous.
   'group/volhit absolute top-1/2 right-[var(--volume-gap,33px)] -mt-4 flex h-8 w-24 items-center',
   'pointer-events-none translate-x-2 opacity-0 transition-[opacity,translate]',
   'data-open:pointer-events-auto data-open:translate-none data-open:opacity-100',
@@ -28,7 +18,7 @@ export const rangeLook = [
   '[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_0_2px_#0006]',
 ].join(' ');
 
-/** How long the level stays after the pointer leaves the row, in case it's on its way to the bar. */
+/** How long the level stays after the pointer leaves the row. */
 export const VOLUME_LEAVE_GRACE_MS = 450;
 
 /** What the level slides in over: the actions sharing the row get out of its way. */
@@ -43,18 +33,7 @@ interface VolumeControlProps {
   iconSize?: number;
 }
 
-/**
- * Mouse-wheel volume over the control: React registers onWheel as a passive
- * listener, so preventDefault there would be ignored and the page would
- * scroll behind the pill — this native listener opts out with
- * { passive: false }. The page only stops scrolling while the wheel actually
- * changes the volume; at the limits it does nothing, because the player pill
- * sits outside the page's scroll area and wheeling over any part of it never
- * scrolls the page. Each step calls onOpen (it opens the slider, so the level
- * shows while it moves), and reading the store via getState keeps the handler
- * free of stale volume/mute values — setVolume also clears mute, so scrolling
- * up while muted unmutes.
- */
+/** Mouse-wheel volume over the control: React registers onWheel as a passive listener. */
 function useVolumeWheel(onStep: () => void) {
   const ref = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {

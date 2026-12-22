@@ -24,32 +24,17 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Covers for Android Auto's browse screens, which load artwork only from
- * `content://` and `android.resource://` URIs: a remote cover handed over as
- * `https://` draws as an empty tile.
- *
- * The session swaps each remote cover for a key here, and [CarArtworkProvider]
- * serves only keys the session handed out, so the exported provider is never
- * a way for another app to make LilyBloom Music fetch a URL of its choosing.
- */
+/** Covers for Android Auto's browse screens, which load artwork only from `content://` and. */
 object CarArtwork {
     const val MAX_SIZE_PX = 1_024
 
-    /** The size covers are fetched at: the player's own size, or the car's hint when that is larger. */
+    /** The size covers are fetched at: the player's own size. */
     @Volatile var sizePx: Int = NOTIFICATION_ART_PX
 
-    /** `qr:<text>`: a QR code of the text, drawn by the provider (the party's invite on the car screen). */
+    /** `qr:<text>`: a QR code of the text, drawn by the provider (the party's invite on the. */
     const val QR_PREFIX = "qr:"
 
-    /**
-     * What keys are signed with. The provider loads this install's saved one at start (see
-     * [CarArtworkProvider.onCreate]); random until then, as in unit tests. Signed rather than
-     * looked up, a key handed out in an earlier run still works: the Google app's "For you"
-     * card keeps covers across LilyBloom Music restarts, and they drew blank once the process died.
-     * Another app still can't make one, so it can't have LilyBloom Music fetch a URL of its choosing,
-     * or ask the exported provider whether the driver browsed a cover.
-     */
+    /** What keys are signed with. */
     @Volatile private var signingKey: ByteArray = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
 
     fun useSigningKey(key: ByteArray) {
@@ -64,11 +49,7 @@ object CarArtwork {
         return base64.encodeToString(mac.doFinal(url.toByteArray()).copyOf(16))
     }
 
-    /**
-     * The key standing in for a cover the car can't open itself, or null when it can: the URL
-     * and its signature. That includes local covers: a download's `file://` art and
-     * MediaStore's `content://` album art are this app's to read, not the head unit's.
-     */
+    /** The key standing in for a cover the car can't open itself. */
     fun register(url: String): String? {
         val readable = url.startsWith("android.resource://") || url.contains(".carart/")
         if (readable || !(url.startsWith("http://") || url.startsWith("https://") ||
@@ -85,21 +66,14 @@ object CarArtwork {
         return url.takeIf { java.security.MessageDigest.isEqual(signature(it).toByteArray(), signed.toByteArray()) }
     }
 
-    /**
-     * [url]'s cover as the car's square JPEG, [px] across, or null when it can't be fetched.
-     * Through Coil, so the phone's cached covers and its YouTube/WebDAV handling are reused.
-     */
+    /** [url]'s cover as the car's square JPEG, [px] across, or null when it can't be fetched. */
     suspend fun coverBytes(context: android.content.Context, url: String, px: Int = sizePx): ByteArray? {
         val key = "$px|$url"
         encoded[key]?.let { return it }
         return encodeCover(context, url, px)?.also { encoded.put(key, it) }
     }
 
-    /**
-     * Covers already encoded, by size and URL. Coil keeps the decoded image, but every browse
-     * (inline covers) and every provider request re-encoded it as a JPEG.
-     * shortcut: a cover is assumed not to change behind its URL; bounded, so a stale one ages out.
-     */
+    /** Covers already encoded, by size and URL. */
     private val encoded = object : android.util.LruCache<String, ByteArray>(ENCODED_CACHE_BYTES) {
         override fun sizeOf(key: String, value: ByteArray) = value.size
     }
@@ -107,14 +81,7 @@ object CarArtwork {
     private const val ENCODED_CACHE_BYTES = 4 * 1024 * 1024
 
     private suspend fun encodeCover(context: android.content.Context, url: String, px: Int): ByteArray? {
-        // The car's own size: a download's cover is full-size otherwise, and a still the
-        // session handed over is the queue's own small rendition. A video still always asks
-        // for the 16:9 rendition (480 and up): the smaller ones are 4:3 with bars of their own,
-        // so their square comes out a quarter short.
         val source = url.artworkAt(if (isVideoStill(url)) maxOf(px, 480) else px) ?: url
-        // FILL, not the default FIT: the square is cut from the shorter side, so that side
-        // has to reach the car's size. Fitted, a 16:9 still came out 544x306 and its square
-        // 306px, scaled up nearly twice over by the car's player.
         val request = ImageRequest.Builder(context).data(source).size(px)
             .scale(Scale.FILL).allowHardware(false).build()
         val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
@@ -125,18 +92,13 @@ object CarArtwork {
 
     private val loading = ConcurrentHashMap<String, CompletableDeferred<ByteArray?>>()
 
-    /**
-     * [load]'s result for [key], loaded once however many ask while it runs: the head unit asks
-     * for each cover about 15 times at once, and each request held a binder thread through its
-     * own fetch, decode and encode. A later request is served from [coverBytes]' encoded cache.
-     */
+    /** [load]'s result for [key], loaded once however many ask while it runs. */
     suspend fun loadOnce(key: String, load: suspend () -> ByteArray?): ByteArray? {
         val mine = CompletableDeferred<ByteArray?>()
         loading.putIfAbsent(key, mine)?.let { return it.await() }
         try {
             return load().also { mine.complete(it) }
         } finally {
-            // A load that failed or timed out leaves the others with nothing, not an exception.
             mine.complete(null)
             loading.remove(key, mine)
         }
@@ -147,11 +109,7 @@ object CarArtwork {
 
     fun isVideoStill(url: String) = VIDEO_STILL.containsMatchIn(url)
 
-    /**
-     * The square this provider cuts a video still to, for the session to show in its place;
-     * null for anything else. The car's player and queue load the session's artwork URI
-     * themselves, so this is the only way a still reaches them square.
-     */
+    /** The square this provider cuts a video still to, for the session to show in its place. */
     fun squareStill(url: String, authority: String): String? =
         if (isVideoStill(url)) register(url)?.let { "content://$authority/$it" } else null
 
@@ -159,12 +117,7 @@ object CarArtwork {
     fun original(url: String): String =
         if (url.startsWith("content://") && url.contains(".carart/")) lookup(url.substringAfterLast('/')) ?: url else url
 
-    /**
-     * The square, as (x, y, side), a cover is cut to. A car's tiles are always square,
-     * and a music video's still fitted whole into one sits between black bars, where the
-     * phone crops it. YouTube's 4:3 renditions already carry a 16:9 frame between bars
-     * of their own, so a still is cut to that frame's height.
-     */
+    /** The square, as (x, y, side), a cover is cut to. */
     fun squareCrop(width: Int, height: Int, url: String): Triple<Int, Int, Int> {
         val frame = if (isVideoStill(url)) minOf(height, width * 9 / 16) else height
         val side = minOf(width, frame)
@@ -179,7 +132,7 @@ class CarArtworkProvider : ContentProvider() {
         return true
     }
 
-    /** This install's signing key, made on first start; not backed up, so never another device's. */
+    /** This install's signing key, made on first start. */
     private fun savedSigningKey(context: android.content.Context): ByteArray {
         val file = File(context.noBackupFilesDir, "carart.key")
         runCatching { file.readBytes() }.getOrNull()?.takeIf { it.size == 32 }?.let { return it }
@@ -197,12 +150,8 @@ class CarArtworkProvider : ContentProvider() {
         val key = uri.lastPathSegment
         val url = key?.let(CarArtwork::lookup) ?: throw FileNotFoundException(uri.toString())
         if (url.startsWith(CarArtwork.QR_PREFIX)) {
-            // PNG, not JPEG: compression artefacts on module edges cost scans.
             return writeOnce(context, qrBitmap(url.removePrefix(CarArtwork.QR_PREFIX), NOTIFICATION_ART_PX).encoded(Bitmap.CompressFormat.PNG))
         }
-        // A pipe, handed back at once and filled when the cover is ready: the head unit asks for
-        // each cover about 15 times at once, and waiting out a slow fetch here held a binder
-        // thread per request, enough to hold back the car's play and skip behind them.
         val (read, write) = ParcelFileDescriptor.createReliablePipe()
         loads.launch {
             try {
@@ -210,7 +159,6 @@ class CarArtworkProvider : ContentProvider() {
                 if (bytes == null) write.closeWithError("no cover for $key")
                 else ParcelFileDescriptor.AutoCloseOutputStream(write).use { it.write(bytes) }
             } catch (e: Exception) {
-                // Includes the head unit closing its end first; either way the reader gets an error.
                 runCatching { write.closeWithError(e.toString()) }
             }
         }

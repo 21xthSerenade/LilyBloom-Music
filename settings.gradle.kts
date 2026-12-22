@@ -10,7 +10,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // NewPipeExtractor is published via JitPack.
         maven("https://jitpack.io")
     }
 }
@@ -19,12 +18,6 @@ rootProject.name = "LilyBloom Music"
 include(":shared")
 include(":sharedUi")
 
-// The Android module only when there is an SDK to build it against. A machine
-// set up for the desktop alone has none, and including it there fails at
-// configuration time — before the desktop module it has nothing to do with can
-// build at all.
-// Read as a Properties file, not line by line: Android Studio writes the path
-// escaped (`C\:\Users\...` on Windows), and only Properties undoes that.
 val androidSdk: String? = file("local.properties")
     .takeIf { it.isFile }
     ?.let { f -> java.util.Properties().apply { f.inputStream().use(::load) } }

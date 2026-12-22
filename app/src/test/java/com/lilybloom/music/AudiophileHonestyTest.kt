@@ -8,12 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The audiophile labels are information, never a gate, and they must be
- * earned by the measured stream: Opus is never lossless or Hi-Res at any
- * bitrate, plain E-AC-3 is not Dolby Atmos, and a local file name can
- * state a lossless container but never a Hi-Res tier.
- */
+/** The audiophile labels are information, never a gate. */
 class AudiophileHonestyTest {
 
     private fun snapshot(
@@ -74,7 +69,6 @@ class AudiophileHonestyTest {
     fun localFileNameStatesLosslessContainerOnly() {
         assertEquals("FLAC", LocalMediaRepository.localSourceQuality("Song.FLAC"))
         assertEquals("WAV", LocalMediaRepository.localSourceQuality("Song.wav"))
-        // An .m4a may hold AAC or ALAC; the name alone proves neither.
         assertNull(LocalMediaRepository.localSourceQuality("Song.m4a"))
         assertNull(LocalMediaRepository.localSourceQuality("Song.opus"))
         assertNull(LocalMediaRepository.localSourceQuality("Song"))

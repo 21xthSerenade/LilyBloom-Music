@@ -25,7 +25,7 @@ function useLoadMore(onVisible: (() => void) | null) {
   return target;
 }
 
-/** A library section (prompt §5.3): Recently Played, Artists, Albums, Songs, Made for You, All Playlists. */
+/** A library section (prompt §5.3): Recently Played, Artists, Albums, Songs, Made for You. */
 export default function LibraryPage() {
   const section = useParams().section ?? '';
   const { missing } = useYouTubeReady();

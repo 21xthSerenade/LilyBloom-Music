@@ -193,7 +193,6 @@
     <string name="chinese">China (Sederhana)</string>
     <string name="chinese_simplified">China (Sederhana)</string>
     <string name="chinese_traditional">China (Tradisional)</string>
-    <string name="hebrew">Ibrani</string>
     <string name="italian">Italia</string>
     <string name="turkish">Turki</string>
     <string name="thai">Thai</string>
@@ -2160,7 +2159,7 @@
     <string name="playlist_shortcut_choose_one_song">Pilih satu lagu</string>
     <string name="playlist_shortcut_continue">Lanjutkan</string>
     <string name="playlist_shortcut_title">Buat dari playlist ini</string>
-    <string name="poster_title">Poster Lagu</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Video diputar di belakang kartu melayang.</string>
     <string name="poster_duration_custom">Kustom</string>
     <string name="poster_duration_custom_hint">Durasi dalam detik</string>
@@ -2464,4 +2463,6 @@
     <string name="lyric_video_code_camera_still">Diam full selayar</string>
     <string name="lyric_video_code_camera_zoom">Zoom fokus kursor</string>
     <string name="lyric_video_code_camera_cinematic">Sinematik lambat</string>
+    <string name="lyric_video_code_camera_bullet_time">Orbit bullet time</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (vertigo)</string>
 </resources>

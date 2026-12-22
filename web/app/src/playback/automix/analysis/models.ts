@@ -16,14 +16,10 @@
  * won't load or infer resolves to null and the caller keeps essentia's answer.
  */
 import * as ort from 'onnxruntime-web/wasm';
-// The runtime's own .wasm, bundled from the package so it always matches the JS.
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 
 ort.env.wasm.wasmPaths = { wasm: ortWasmUrl };
-// No cross-origin isolation here, so no SharedArrayBuffer: one thread.
 ort.env.wasm.numThreads = 1;
-
-// ---- FFT (radix-2, in place), as the native code -------------------------------------------
 
 function fft(re: Float64Array, im: Float64Array) {
   const n = re.length;
@@ -76,13 +72,11 @@ function reflectPad(samples: Float32Array, pad: number): Float32Array {
   return out;
 }
 
-// ---- Beat This! log-mel front end (mel_spectrogram.cpp) -------------------------------------
-
 export const BEAT_SR = 22050;
 const BEAT_FFT = 1024;
 const BEAT_HOP = 441;
 const BEAT_MELS = 128;
-export const BEAT_FPS = BEAT_SR / BEAT_HOP; // 50
+export const BEAT_FPS = BEAT_SR / BEAT_HOP;
 
 function hzToMel(hz: number): number {
   const fSp = 200 / 3;
@@ -135,7 +129,7 @@ export function beatSpectrogram(samples: Float32Array): { values: Float32Array; 
   const frames = Math.floor((padded.length - BEAT_FFT) / BEAT_HOP) + 1;
   const window = hann(BEAT_FFT);
   const filters = filterbank();
-  const norm = Math.sqrt(BEAT_FFT); // torchaudio normalized=True
+  const norm = Math.sqrt(BEAT_FFT);
   const values = new Float32Array(frames * BEAT_MELS);
   const re = new Float64Array(BEAT_FFT);
   const im = new Float64Array(BEAT_FFT);
@@ -158,14 +152,7 @@ export function beatSpectrogram(samples: Float32Array): { values: Float32Array; 
   return { values, frames };
 }
 
-// ---- Beat This! (BeatTracker.kt) ------------------------------------------------------------
-
-/**
- * Beat This! final0 (the official checkpoint, MIT), exported to ONNX on
- * 2026-10-23 with only its MatMuls quantized to int8 (23 MB). The phone's
- * beat_this_int8.onnx also quantized the convolutions and finds no beats;
- * this one matches the float model on 99-100% of beats and every downbeat.
- */
+/** Beat This! final0 (the official checkpoint, MIT). */
 const BEAT_MODEL_URL = '/models/beat_this_final0_q8.onnx';
 const CHUNK_FRAMES = 1500;
 const BORDER_FRAMES = 6;
@@ -190,10 +177,7 @@ export interface ModelGrid {
   confidence: number;
 }
 
-/**
- * Beats and downbeats of [pcm] (mono, 22,050 Hz); times offset by
- * [offsetSec]. Null when the model can't load or finds no plausible grid.
- */
+/** Beats and downbeats of [pcm] (mono, 22,050 Hz); times offset by [offsetSec]. */
 export async function trackBeats(pcm: Float32Array, offsetSec: number): Promise<ModelGrid | null> {
   const spec = beatSpectrogram(pcm);
   if (!spec) return null;
@@ -239,7 +223,7 @@ export async function trackBeats(pcm: Float32Array, offsetSec: number): Promise<
   return { beats, downbeats, bpm, confidence };
 }
 
-/** Local maxima over seven frames with a positive logit, ties collapsed, refined by a parabola. */
+/** Local maxima over seven frames with a positive logit, ties collapsed. */
 export function pickPeaks(logits: Float32Array): number[] {
   const half = PEAK_WINDOW >> 1;
   const peaks: number[] = [];
@@ -292,7 +276,7 @@ export function tempoFromBeats(beats: number[]): number {
   return bpm >= 40 && bpm <= 220 ? bpm : 0;
 }
 
-/** Regularity of the spacing and decisiveness of the peaks, capped at 0.95 (BeatTracker.gridConfidence). */
+/** Regularity of the spacing and decisiveness of the peaks. */
 export function gridConfidence(beats: number[], peakLogits: number[]): number {
   if (beats.length < MIN_BEATS) return 0;
   const gaps = beats.slice(1).map((b, i) => b - beats[i]!);
@@ -302,8 +286,6 @@ export function gridConfidence(beats: number[], peakLogits: number[]): number {
   const strength = 1 / (1 + Math.exp(-(median(peakLogits) - 0.5)));
   return Math.max(0, Math.min(0.95, 0.35 + 0.4 * regular + 0.25 * strength));
 }
-
-// ---- open-unmix vocal mask (vocal_spectrogram.cpp, VocalTracker.kt) --------------------------
 
 export const VOCAL_SR = 44100;
 const VOCAL_FFT = 4096;
@@ -316,10 +298,7 @@ export const VOCAL_WINDOW_SEC = ((VOCAL_FRAMES - 2) * VOCAL_HOP) / VOCAL_SR;
 
 let vocalSession: Promise<ort.InferenceSession | null> | null = null;
 
-/**
- * How vocal each STFT frame of a stereo window (44.1 kHz, at most
- * VOCAL_WINDOW_SEC) is, 0–1: the model's vocal mask averaged over 200 Hz–4 kHz.
- */
+/** How vocal each STFT frame of a stereo window (44.1 kHz, at most VOCAL_WINDOW_SEC) is. */
 export async function vocalCurve(left: Float32Array, right: Float32Array): Promise<Float32Array | null> {
   const run = await vocalRun(left, right);
   if (!run) return null;
@@ -344,11 +323,7 @@ export async function vocalCurve(left: Float32Array, right: Float32Array): Promi
   return curve;
 }
 
-/**
- * Karaoke's whole per-bin mask for one window (VocalTracker.mask): 8 bits a cell, 255 all
- * voice, `[channel][bin][frame]` over the window's real frames. Frame f is centred on
- * sample f * 1024 of the window.
- */
+/** Karaoke's whole per-bin mask for one window (VocalTracker.mask): 8 bits a cell. */
 export async function vocalMask(
   left: Float32Array,
   right: Float32Array,
@@ -377,7 +352,6 @@ async function vocalRun(left: Float32Array, right: Float32Array) {
   const s = await vocalSession;
   if (!s) return null;
 
-  // [1, 2, bins, VOCAL_FRAMES], bin-major, zero-padded tail; raw |DFT| (normalized=False).
   const input = new Float32Array(2 * VOCAL_BINS * VOCAL_FRAMES);
   const window = hann(VOCAL_FFT);
   const re = new Float64Array(VOCAL_FFT);
@@ -399,7 +373,7 @@ async function vocalRun(left: Float32Array, right: Float32Array) {
   return { input, target: out[s.outputNames[0]!]!.data as Float32Array, frames };
 }
 
-/** Dev: the raw model run over the first chunk of [pcm], for checking the front end against the phone. */
+/** Dev: the raw model run over the first chunk of [pcm]. */
 export async function debugBeatLogits(pcm: Float32Array, level: 'disabled' | 'basic' | 'extended' | 'all' = 'all') {
   const spec = beatSpectrogram(pcm)!;
   const s = await ort.InferenceSession.create(BEAT_MODEL_URL, { executionProviders: ['wasm'], graphOptimizationLevel: level });

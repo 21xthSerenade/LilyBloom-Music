@@ -5,22 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * One track's stems, worked out a model segment at a time just ahead of where the sink is
- * asking, and let go of once it has passed them.
- *
- * Window `k` covers [STEP_SECONDS]` * k` for ~7.8 s (the model's fixed segment), so each
- * overlaps the next by ~0.5 s. The edges of a segment are the least trustworthy part of its
- * stems, so a frame reads the earlier window until [EDGE_SECONDS] into the overlap and the
- * later one after.
- *
- * A phone that falls behind (one heating up, or a seek) doesn't chase the playhead through
- * the window it is already in: it starts from the window the playhead will be in by the
- * time one is done, so the cut is back after one gap instead of trailing from then on.
- *
- * [step] does one unit of work (or none) and is driven by [KaraokeMasks] on its single
- * inference thread; [sharesAt] is called from the audio thread.
- */
+/** One track's stems, worked out a model segment at a time just ahead of where the sink is. */
 class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSource {
 
     class Window(val startSeconds: Double, val stems: StemSeparator.Stems) {
@@ -47,7 +32,7 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
     /** Nothing more to compute: every window to the end of the track is done. */
     val ended: Boolean get() = neededIndices().none { it <= lastIndex && !windows.containsKey(it) }
 
-    /** Where the player is, from the service, so windows are worked out ahead of it before the sink asks. */
+    /** Where the player is, from the service, so windows are worked out ahead of it before the. */
     fun playheadAt(seconds: Double) {
         wantedSeconds = seconds
     }
@@ -81,8 +66,6 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
         val stems = window.stems
         val frame = ((seconds - window.startSeconds) * MODEL_FPS).roundToInt()
         if (frame !in 0 until stems.frames) return false
-        // The cut's bins are at the stream's rate, the model's at 44.1 kHz: each takes the
-        // model bin nearest its frequency.
         val scale = sampleRate / MODEL_RATE
         val bins = StemSeparator.BINS
         for (bin in 0 until bins) {
@@ -94,10 +77,7 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
         return true
     }
 
-    /**
-     * The window under the sink and the two after it, ~15 s of song in hand; or, with the
-     * sink already past what is done, the three from where it will be once one more is.
-     */
+    /** The window under the sink and the two after it, ~15 s of song in hand. */
     private fun neededIndices(): IntRange {
         val ahead = if (windowFor(wantedSeconds) != null) 0.0 else computeSeconds
         val first = indexAt(wantedSeconds + ahead)

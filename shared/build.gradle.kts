@@ -19,19 +19,13 @@ kotlin {
         }
     }
 
-    // Android and desktop are both JVM, but the default hierarchy gives them no source set in
-    // common.
     applyDefaultHierarchyTemplate()
 
     sourceSets {
         val jvmSharedMain by creating {
             dependsOn(commonMain.get())
             dependencies {
-                // Compile-only: the two applications supply the runtime artifact themselves.
                 compileOnly("com.microsoft.onnxruntime:onnxruntime:1.20.0")
-                // The network stack the lyrics providers and the YouTube Music
-                // client run on, at the phone's versions — both applications
-                // now call the same code, so they resolve the same libraries.
                 api("io.ktor:ktor-client-core:3.6.2")
                 api("io.ktor:ktor-client-okhttp:3.6.2")
                 api("io.ktor:ktor-client-websockets:3.6.2")
@@ -40,9 +34,6 @@ kotlin {
                 api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
                 api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
                 api("org.jsoup:jsoup:1.22.2")
-                // YouTube stream resolution, as the phone does it: InnerTubeX's
-                // client catalog and cipher tiers, NewPipe as the fallback. NewPipe
-                // is compile-only because the phone ships a trimmed jar of it.
                 api("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
                 compileOnly("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
             }
@@ -51,7 +42,6 @@ kotlin {
         jvmMain.get().dependsOn(jvmSharedMain)
 
         commonMain.dependencies {
-            // Models in this module intentionally have no Android or Compose dependency.
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
         }
         commonTest.dependencies {
@@ -66,9 +56,6 @@ kotlin {
 android {
     namespace = "com.lilybloom.music.shared"
     compileSdk = 36
-    // Without a minSdk the library's manifest has no <uses-sdk>, which the
-    // manifest merger reads as targetSdk < 4 and answers by granting every app
-    // that depends on it READ_PHONE_STATE — a permission nothing here uses.
     defaultConfig {
         minSdk = 26
     }

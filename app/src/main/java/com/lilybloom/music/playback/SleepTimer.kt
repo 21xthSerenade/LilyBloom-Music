@@ -4,30 +4,16 @@ import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.roundToInt
 
-/**
- * Sleep timer. Holds a deadline; [PlaybackService] watches it and pauses
- * playback once it passes.
- *
- * A deadline rather than a countdown: nothing has to tick for the timer to
- * stay accurate, so it survives the player UI being dismissed, and any
- * observer can work out how long is left for itself. elapsedRealtime, not
- * wall clock, so changing the system time can't cut a timer short.
- */
+/** Sleep timer. */
 object SleepTimer {
 
     /** Deadline on [SystemClock.elapsedRealtime], or null when no timer is set. */
     val deadline = MutableStateFlow<Long?>(null)
 
-    /** The preset that was chosen, so the picker can tick it. Null when off. */
+    /** The preset that was chosen, so the picker can tick it. */
     val minutes = MutableStateFlow<Int?>(null)
 
-    /**
-     * Pause when the current track ends instead of after a fixed wait.
-     *
-     * Deliberately not expressed as a deadline of "duration minus position":
-     * seeking, crossfade and a queue that reorders itself would all leave that
-     * number wrong, whereas the track ending is an event the player reports.
-     */
+    /** Pause when the current track ends instead of after a fixed wait. */
     val afterTrack = MutableStateFlow(false)
 
     /** Durations offered in the picker. */
@@ -78,10 +64,7 @@ object SleepTimer {
     /** Duration of the volume fade-out before playback stops (30 seconds). */
     const val FADE_OUT_DURATION_MS = 30_000L
 
-    /**
-     * Volume multiplier (0.0f..1.0f) for [remainingMs] milliseconds before deadline.
-     * When fade is active and under [fadeDurationMs], volume decreases linearly to 0.
-     */
+    /** Volume multiplier (0.0f..1.0f) for [remainingMs] milliseconds before deadline. */
     fun calculateFadeVolume(
         remainingMs: Long,
         fadeDurationMs: Long = FADE_OUT_DURATION_MS,

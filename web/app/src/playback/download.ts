@@ -10,15 +10,7 @@ import { premiumRouteActive } from '@/playback/youtube/premium';
 import { trackLog } from '@/playback/trackLog';
 import { toast } from '@/state/toast';
 
-/**
- * Saving a song for offline (the phone's Download row). On the desktop app the
- * file goes to Music/LilyBloomMusic/downloads; in a browser, to its own downloads.
- *
- * Quality, as on the phone's Downloads settings:
- *  - Lossless: an addon's lossless file, else YouTube's best.
- *  - Auto: an addon's file when one answers (whatever it serves), else YouTube.
- *  - High: YouTube's best audio (Opus ~160 kbps).
- */
+/** Saving a song for offline (the phone's Download row). */
 export type DownloadQuality = 'auto' | 'high' | 'lossless';
 
 interface DownloadSettings {

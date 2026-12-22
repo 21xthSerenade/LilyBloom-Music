@@ -18,12 +18,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
 
-/**
- * The update download's resume path against a local server: a plain download,
- * continuing a partial file with a Range request, a server that ignores Range,
- * a partial that is already complete (416), and a connection that drops
- * mid-body.
- */
+/** The update download's resume path against a local server: a plain download. */
 class AppUpdateDownloadTest {
 
     @get:Rule
@@ -38,7 +33,6 @@ class AppUpdateDownloadTest {
 
     @Before
     fun setUp() {
-        // The cancel flag lives on the object, so it would leak between tests.
         AppUpdateChecker::class.java.getDeclaredField("downloadCancelled")
             .apply { isAccessible = true }
             .setBoolean(AppUpdateChecker, false)
@@ -214,7 +208,6 @@ class AppUpdateDownloadTest {
         AppUpdateChecker.cancelDownload()
         worker.join(3_000)
         assertFalse("cancel should have interrupted the stalled request", worker.isAlive)
-        // Either shape is fine: it stopped, and it didn't report success.
         assertTrue(outcome?.getOrNull() != true)
     }
 

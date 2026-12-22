@@ -2,7 +2,7 @@ package com.lilybloom.music.data.innertube
 
 import java.util.concurrent.ConcurrentHashMap
 
-/** Video ids known to be the signed-in user's own uploads, which need an upload-hinted request. */
+/** Video ids known to be the signed-in user's own uploads. */
 object UploadedTracks {
 
     private const val MAX_REMEMBERED = 20_000

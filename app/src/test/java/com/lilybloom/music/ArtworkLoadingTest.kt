@@ -13,12 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Artwork pacing: a bounded number of loads in flight, visible loads
- * ahead of neighbour prefetches, and a queued load that goes offscreen
- * leaving without downloading. This is what keeps a sharp cover from
- * making a weak connection feel heavier than a soft one did.
- */
+/** Artwork pacing: a bounded number of loads in flight. */
 class ArtworkLoadingTest {
 
     @Test
@@ -99,7 +94,6 @@ class ArtworkLoadingTest {
             gate.withPermit(prefetch = true) { order += "prefetch" }
         }
         delay(50)
-        // Both slots busy with visible work: the prefetch is still queued.
         assertEquals(2 to 1, gate.depth())
         release.complete(Unit)
         withTimeout(5_000) {

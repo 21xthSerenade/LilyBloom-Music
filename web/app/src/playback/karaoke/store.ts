@@ -1,8 +1,4 @@
-/**
- * Karaoke's state (SPEC.md): on for this visit only, the vocal level kept across visits,
- * what it is doing, and which track the lyrics found word-timed lyrics for. No imports
- * beyond zustand, so the player can read it without loading the rest of Karaoke.
- */
+/** Karaoke's state (SPEC.md): on for this visit only, the vocal level kept across visits. */
 import { create } from 'zustand';
 
 export type KaraokeStatus = 'off' | 'preparing' | 'singing' | 'failed';

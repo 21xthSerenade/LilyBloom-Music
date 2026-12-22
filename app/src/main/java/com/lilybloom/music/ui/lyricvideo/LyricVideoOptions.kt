@@ -1,5 +1,8 @@
 package com.lilybloom.music.ui.lyricvideo
 
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -7,16 +10,7 @@ import com.lilybloom.music.ui.player.ShareTimeline
 import com.lilybloom.music.ui.player.shareTimeline
 import com.lilybloom.music.ui.watermark.WatermarkPosition
 
-/**
- * The choices a lyric video is made from, gathered in one value so the sheet,
- * the preview painter and the exporter cannot disagree about what was picked.
- *
- * This feature sits beside the animated lyrics share rather than inside it:
- * the share card is one fixed composition, while a lyric video is a small
- * studio (style, ratio, background, type, quality) over the same picked lines
- * and the same song segment. Nothing here gates rendering by device or plan;
- * every option is offered to everyone, and the exporter simply does the work.
- */
+/** The choices a lyric video is made from, gathered in one value so the sheet. */
 
 /** How the words are staged in the frame. */
 internal enum class LyricVideoStyle {
@@ -29,32 +23,14 @@ internal enum class LyricVideoStyle {
     /** A player card (sleeve, title, progress) with the words beneath it. */
     PLAYER_CARD,
 
-    /**
-     * One song as a single player card filling the frame, the way a pressed
-     * control bar opens: large sleeve, title, the words scrolling inside the
-     * card, progress and transport glyphs, all on one dark scrim.
-     */
+    /** One song as a single player card filling the frame. */
     CARD,
 
-    /**
-     * A code editor filling the whole frame below an upright glass
-     * header pill: each lyric line written as real syntax in
-     * [LyricVideoOptions.codeLanguage], typed in monospace with syntax
-     * colours and a caret, line numbers down the side, the editor
-     * screen staged in depth at [LyricVideoOptions.codeDepthPercent]
-     * and leaning at [LyricVideoOptions.codeTiltPercent] while a
-     * gentle camera follows the caret. The sleeve, title, artist,
-     * timer, progress and watermark stay upright in the pill and over
-     * the panel; only the code screen is staged.
-     */
+    /** A code editor filling the whole frame below an upright glass header pill. */
     CODE_EDITOR,
 }
 
-/**
- * The language the code editor staging writes in. The label is the
- * language's proper name and the file name is what the editor's title
- * bar shows, so neither needs translating.
- */
+/** The language the code editor staging writes in. */
 internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
     JAVASCRIPT("JavaScript", "lyrics.js"),
     TYPESCRIPT("TypeScript", "lyrics.ts"),
@@ -64,15 +40,9 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
 }
 
 
-/**
- * How the code editor's camera moves, chosen in the studio's Kartu
- * tab and persisted. Every style is deterministic from the sung
- * line's own stamps, so preview and export move identically and the
- * caret is never chased late; they differ only in how the shot
- * travels while the typing lands on time.
- */
+/** How the code editor's camera moves, chosen in the studio's Kartu tab and persisted. */
 enum class LyricCodeCamera {
-    /** Two-direction diagonal drift with an eased push-in. Default. */
+    /** Twenty chained camera patterns, one per line. */
     FLEXIBLE,
 
     /** The final34 shot: horizontal follow, straight push-in. */
@@ -83,6 +53,12 @@ enum class LyricCodeCamera {
 
     /** A slow, shallow push with a wide gentle drift. */
     CINEMATIC,
+
+    /** A slow orbit around the panel, out and back per line. */
+    BULLET_TIME,
+
+    /** The sung line holds its size while the file warps behind it. */
+    DOLLY_ZOOM,
     ;
 
     companion object {
@@ -105,13 +81,7 @@ internal enum class CodeTokenKind {
     PUNCTUATION,
 }
 
-/**
- * One piece of a generated code line: a keyword, a name, a lyric word
- * inside its string, a bracket. [spaceBefore] is whether a space stands
- * before it, so `sing("...")` closes up while `const line01 = "..."`
- * breathes; the painter wraps on these pieces and never breaks before
- * a piece that closes against the one before it.
- */
+/** One piece of a generated code line: a keyword, a name, a lyric word inside its string. */
 internal data class CodeSegment(
     val text: String,
     val kind: CodeTokenKind,
@@ -124,18 +94,7 @@ private fun seg(
     spaceBefore: Boolean = true,
 ): CodeSegment = CodeSegment(text, kind, spaceBefore)
 
-/**
- * The generated file is structured the way written code is: lyric
- * lines live inside a wrapping function (a rule, in CSS), an inner
- * block opens partway through, and the closers dedent back level
- * with their openers, with a blank row between functions. Six lyric
- * lines make one function, so the indent walks right as blocks open
- * and back left as they close instead of every line standing at the
- * file's edge as a loose template. Scaffold rows (openers, closers,
- * the blank row) are generated beside the lyric line they belong to
- * and typed on its clock, so the file is built progressively: a
- * line that has not been sung has not been written yet.
- */
+/** The generated file is structured the way written code is. */
 internal const val CODE_LINES_PER_FUNCTION = 6
 
 /** Where line [lineIndex] stands inside its function, 0 to 5. */
@@ -151,11 +110,7 @@ private fun codeBlockIndex(lineIndex: Int): Int =
 private fun codeName(prefix: String, lineIndex: Int): String =
     prefix + (lineIndex + 1).toString().padStart(2, '0')
 
-/**
- * How many indent levels line [lineIndex] stands in: one inside the
- * wrapping function, two inside its inner block, back to one for the
- * function's last line after the inner block closes.
- */
+/** How many indent levels line [lineIndex] stands in: one inside the wrapping function. */
 internal fun codeIndentLevel(
     language: LyricCodeLanguage,
     lineIndex: Int,
@@ -164,23 +119,7 @@ internal fun codeIndentLevel(
     else -> 1
 }
 
-/**
- * When the code screen's opening syntax is typed, as a window ending
- * exactly at the first lyric's onset, or null when there is no breath
- * to type it in.
- *
- * A song whose first picked line lands after an empty intro used to
- * stand as two blank numbered rows for the whole gap, then show the
- * opener and the lyric together. With a real gap — more than the
- * timeline's own head pad — the opener and the first line's prefix
- * type across it, paced by their character count and landing flush
- * on the first word, so the typing fills the silence instead of the
- * silence standing empty. The pace is capped, so a long intro does
- * not type in slow motion: the window simply starts later, and
- * before it the editor stands clean. With no gap the syntax appears
- * whole with the first word; typing it first would only make the
- * lyric late.
- */
+/** When the code screen's opening syntax is typed. */
 internal fun codeOpeningTypingWindow(
     segmentStartMs: Long,
     firstLyricMs: Long,
@@ -231,11 +170,7 @@ private fun scaffoldRow(
     vararg segments: CodeSegment,
 ): CodeScaffoldRow = CodeScaffoldRow(indent, segments.toList())
 
-/**
- * The scaffold rows written immediately before line [lineIndex]: the
- * wrapping function's opener before its first line, the inner
- * block's opener before the third. Empty for the lines between.
- */
+/** The scaffold rows written immediately before line [lineIndex]. */
 internal fun codeScaffoldBefore(
     language: LyricCodeLanguage,
     lineIndex: Int,
@@ -286,7 +221,7 @@ internal fun codeScaffoldBefore(
                             function,
                         ),
                         seg("(", punct, spaceBefore = false),
-                        seg("hati", variable, spaceBefore = false),
+                        seg("heart", variable, spaceBefore = false),
                         seg(":", punct, spaceBefore = false),
                         seg("Heart", type),
                         seg("):", punct, spaceBefore = false),
@@ -306,7 +241,7 @@ internal fun codeScaffoldBefore(
                         seg("=", punct),
                         seg("async", kw),
                         seg("(", punct),
-                        seg("hati", variable, spaceBefore = false),
+                        seg("heart", variable, spaceBefore = false),
                         seg(":", punct, spaceBefore = false),
                         seg("Heart", type),
                         seg("):", punct, spaceBefore = false),
@@ -421,11 +356,11 @@ internal fun codeScaffoldBefore(
                         seg("isOpen", function, spaceBefore = false),
                         seg("()", punct, spaceBefore = false),
                         seg(">", punct),
-                        seg("melebihi", function),
+                        seg("exceeds", function),
                         seg("(", punct, spaceBefore = false),
-                        seg("hati", variable, spaceBefore = false),
+                        seg("heart", variable, spaceBefore = false),
                         seg(",", punct, spaceBefore = false),
-                        seg("cinta", variable),
+                        seg("love", variable),
                         seg("))", punct, spaceBefore = false),
                         seg("{", punct),
                     )
@@ -506,13 +441,7 @@ internal fun codeScaffoldBefore(
     }
 }
 
-/**
- * The scaffold rows written immediately after line [lineIndex]: the
- * inner block's closer after the fifth line of a function, the
- * function's own closer and a blank row after its last line. A song
- * that ends mid-function still closes what it opened, so the file
- * never stands unclosed; [totalLines] says where the song ends.
- */
+/** The scaffold rows written immediately after line [lineIndex]. */
 internal fun codeScaffoldAfter(
     language: LyricCodeLanguage,
     lineIndex: Int,
@@ -524,8 +453,6 @@ internal fun codeScaffoldAfter(
     val position = codeBlockPosition(lineIndex)
     val rows = mutableListOf<CodeScaffoldRow>()
     fun closer(indent: Int) {
-        // Python closes by dedent alone; the other languages write
-        // the brace back level with its opener.
         if (language != LyricCodeLanguage.PYTHON) {
             rows += scaffoldRow(indent, seg("}", punct, spaceBefore = false))
         }
@@ -552,15 +479,7 @@ internal fun codeScaffoldAfter(
     return rows
 }
 
-/**
- * The syntax standing before the lyric words of line [lineIndex] in
- * [language], ending where the opening quote of the lyric string
- * begins. The statement belongs inside its function and inner block,
- * and its shape rotates by position and function so a long song
- * reads as written code, not one template stamped down the screen.
- * Operators breathe (`let line01 = "..."`); calls close up
- * (`emit!("..."`).
- */
+/** The syntax standing before the lyric words of line [lineIndex] in [language]. */
 internal fun codePrefix(
     language: LyricCodeLanguage,
     lineIndex: Int,
@@ -616,12 +535,10 @@ internal fun codePrefix(
             )
         }
         LyricCodeLanguage.TYPESCRIPT -> when (shape) {
-            // The lyric words themselves are the statement, chained
-            // as identifiers; the prefix only stages how it stands.
             0 -> emptyList()
             1 -> listOf(
                 seg("const", kw, spaceBefore = false),
-                seg(codeName("hasil", lineIndex), variable),
+                seg(codeName("result", lineIndex), variable),
                 seg(":", punct, spaceBefore = false),
                 seg("boolean", type),
                 seg("=", punct),
@@ -656,8 +573,6 @@ internal fun codePrefix(
             4 -> listOf(
                 seg("print", function, spaceBefore = false),
                 seg("(", punct, spaceBefore = false),
-                // The f of the f-string; the lyric's own opening
-                // quote lands straight after it.
                 seg("f", kw, spaceBefore = false),
             )
             else -> listOf(
@@ -773,7 +688,6 @@ internal fun codeSuffix(
             0 -> close(";")
             else -> close(");")
         }
-        // The last lyric word already closed the chain.
         LyricCodeLanguage.TYPESCRIPT -> emptyList()
         LyricCodeLanguage.PYTHON -> when (shape) {
             0, 3 -> emptyList()
@@ -802,13 +716,7 @@ internal fun codeSuffix(
     }
 }
 
-/**
- * One lyric [word] as it stands inside the generated string: the
- * opening quote rides the first word and the closing quote the last,
- * so the string wraps word by word with the vocal's own timing.
- * Quotes and backslashes in the lyric itself are escaped, as the
- * language would require.
- */
+/** One lyric [word] as it stands inside the generated string. */
 internal fun codeLyricWordText(word: String, first: Boolean, last: Boolean): String {
     val escaped = word.replace("\\", "\\\\").replace("\"", "\\\"")
     return (if (first) "\"" else "") + escaped + (if (last) "\"" else "")
@@ -819,11 +727,7 @@ internal fun codeLyricWordText(word: String, first: Boolean, last: Boolean): Str
 internal fun codeShape(lineIndex: Int): Int =
     (codeBlockPosition(lineIndex) + codeBlockIndex(lineIndex) * 3) % 6
 
-/**
- * One lyric word as a TypeScript identifier: letters only, first
- * letter lowered, a reserved word capitalised out of the grammar's
- * way. [capitalise] joins it onto the word before as camelCase.
- */
+/** One lyric word as a TypeScript identifier: letters only, first letter lowered. */
 internal fun codeTypescriptIdentifier(word: String, capitalise: Boolean): String {
     val cleaned = word.filter { it.isLetterOrDigit() }
     if (cleaned.isEmpty()) return if (capitalise) "Line" else "line"
@@ -837,14 +741,7 @@ internal fun codeTypescriptIdentifier(word: String, capitalise: Boolean): String
     return if (capitalise) safe.replaceFirstChar { it.uppercase() } else safe
 }
 
-/**
- * The connectors standing after each lyric word in TypeScript, by
- * statement shape: member chains, calls, assignments, comparisons
- * and camelCase joins, the way the reference editor writes a lyric
- * as identifiers instead of a string. An empty connector joins the
- * next word on in camelCase. Past the listed connectors the chain
- * keeps alternating argument and member until the line ends.
- */
+/** The connectors standing after each lyric word in TypeScript. */
 private fun codeTypescriptConnectors(shape: Int): List<String> = when (shape) {
     0 -> listOf(".", ".", "(", ", ", ").", "(", ", ", ").")
     1 -> listOf(".", " = ", ".", "(", ", ", ").", "(")
@@ -872,12 +769,7 @@ private fun codeTypescriptConnector(
     return ")".repeat(depth.coerceAtLeast(0)) + ";"
 }
 
-/**
- * Word [index] of a TypeScript lyric line as it is typed: the word
- * itself an identifier, joined to its neighbours by the shape's
- * connector, never quoted. The last word closes whatever the chain
- * opened, so the statement always stands complete.
- */
+/** Word [index] of a TypeScript lyric line as it is typed: the word itself an identifier. */
 internal fun codeTypescriptWordText(
     word: String,
     index: Int,
@@ -916,13 +808,7 @@ internal fun codeTypescriptName(words: String, fallback: String): String {
     }.joinToString("")
 }
 
-/**
- * The syntax colour of [kind] in [language], ARGB on the editor's dark
- * ground. Each language keeps its own editor's accent habits: Python
- * keywords burn orange-red and its strings run pale blue, CSS
- * selectors stand yellow over teal properties, JavaScript and Rust
- * keep the purple keyword and green string their editors are known by.
- */
+/** The syntax colour of [kind] in [language], ARGB on the editor's dark ground. */
 internal fun codeTokenColor(language: LyricCodeLanguage, kind: CodeTokenKind): Int =
     when (language) {
         LyricCodeLanguage.JAVASCRIPT -> when (kind) {
@@ -995,15 +881,7 @@ internal enum class LyricVideoRatio(val widthParts: Int, val heightParts: Int, v
     WIDE(16, 9, "16:9"),
 }
 
-/**
- * What the card sits on. The colour grounds are the sleeve's own palette,
- * a colour the listener picked, or a neutral; the artwork grounds lay the
- * sleeve itself across the frame — blurred soft, sharp as photographed,
- * or in mono — under a scrim the words' ink is chosen against, so the
- * sleeve as backdrop is a choice the listener makes rather than the only
- * look on offer. The sleeve is loaded at card resolution, large enough
- * that even the sharp ground stays clean at export size.
- */
+/** What the card sits on. */
 internal enum class LyricVideoBackground {
     /** Liquid glass over the sleeve's dominant colours. */
     GLASS,
@@ -1099,12 +977,7 @@ internal enum class LyricVideoEffect {
     SHIMMER,
 }
 
-/**
- * How long the finished video runs. [AUTO] is the picked passage as sung;
- * the fixed lengths and [CUSTOM] trim a longer passage or hold the last
- * line while the song plays on under it. There is no upper limit on a
- * custom length; the song itself is the only end there is.
- */
+/** How long the finished video runs. */
 internal enum class LyricVideoDuration(val seconds: Int?) {
     AUTO(null),
     S10(10),
@@ -1122,31 +995,21 @@ internal enum class LyricVideoFrameRate(val fps: Int) {
     FPS120(120),
 }
 
-/**
- * The custom background colours on offer, as ARGB: neutrals first, then
- * muted tones that sit quietly under white or near-black words. No
- * saturated violet or pink — the ground is a stage, not the show.
- */
+/** The custom background colours on offer, as ARGB: neutrals first. */
 internal val LYRIC_VIDEO_CUSTOM_COLORS: List<Int> = listOf(
-    0xFFF8FAFC.toInt(), // near white
-    0xFFE7E2D9.toInt(), // porcelain sand
-    0xFFD6D3CE.toInt(), // stone
-    0xFF8A8D91.toInt(), // mid grey
-    0xFF3A3D42.toInt(), // charcoal
-    0xFF111114.toInt(), // near black
-    0xFF0F766E.toInt(), // muted teal
-    0xFF33546D.toInt(), // slate blue
-    0xFF5B6236.toInt(), // olive
-    0xFF8C4A32.toInt(), // clay
+    0xFFF8FAFC.toInt(),
+    0xFFE7E2D9.toInt(),
+    0xFFD6D3CE.toInt(),
+    0xFF8A8D91.toInt(),
+    0xFF3A3D42.toInt(),
+    0xFF111114.toInt(),
+    0xFF0F766E.toInt(),
+    0xFF33546D.toInt(),
+    0xFF5B6236.toInt(),
+    0xFF8C4A32.toInt(),
 )
 
-/**
- * The face the words are set in: the app's bundled faces, the families
- * Android ships on every device, or a font file the listener imported
- * (see ImportedFonts, shared with the player, island and poster). Every
- * choice is offered to everyone; a family a device lacks falls back to
- * its sans rather than disappearing from the list.
- */
+/** The face the words are set in: the app's bundled faces. */
 internal enum class LyricVideoFont {
     /** The app's own display face. */
     APP,
@@ -1219,14 +1082,7 @@ internal enum class LyricVideoWeight(val cssWeight: Int) {
     HEAVY(800),
 }
 
-/**
- * Output size, named by its short side the way story tools name it.
- * The bitrate is the 60 fps rate; other frame rates scale from it
- * (see [LyricVideoOptions.bitrate]). A lyric video is text over a
- * mostly still ground, so 6 Mbps at 1080p60 keeps the code crisp
- * with headroom while a 30 second export lands near 23 MB instead
- * of the 46 MB the old 12 Mbps produced; 720p carries half of it.
- */
+/** Output size, named by its short side the way story tools name it. */
 internal enum class LyricVideoQuality(val shortSide: Int, val label: String, val bitrate: Int) {
     P720(720, "720p", 3_000_000),
     P1080(1080, "1080p", 6_000_000),
@@ -1239,56 +1095,26 @@ internal data class LyricVideoOptions(
     val cardStyle: LyricVideoCardStyle = LyricVideoCardStyle.GLASS,
     val effect: LyricVideoEffect = LyricVideoEffect.GLOW,
 
-    /**
-     * How the sung line moves, the same shared choice the player and the
-     * floating lyrics stage. The studio opens at the persisted style and
-     * picking another in the effects tab writes it back, so the video
-     * and the player never disagree for long. It composes with [effect]:
-     * the effect stages the sung word's ink, the motion stages its
-     * travel. In the code editor staging the typed syntax is inherent,
-     * and a motion style still stages the active line's words over it.
-     */
+    /** How the sung line moves, the same shared choice the player and the floating lyrics. */
     val motionStyle: LyricMotionStyle = LyricMotionStyle.KaraokeSweep,
 
-    /**
-     * How far the code editor screen leans, as a signed percent: 0
-     * upright, the ends leaning fully either way, opening at the
-     * persisted lean. Only the code screen turns; the artwork, title,
-     * artist and watermark stay upright in preview and export alike,
-     * which read this one value through the same painter.
-     */
+    /** How far the code editor screen leans, as a signed percent: 0 upright. */
     val codeTiltPercent: Int = DEFAULT_CODE_TILT_PERCENT,
 
-    /**
-     * How strongly the code editor screen is staged in depth, as a
-     * signed percent: 0 flat, the ends at full perspective either way
-     * (negative mirrors it), opening at the persisted depth. It
-     * composes with [codeTiltPercent]'s lean; both at 0 stand the
-     * full-frame editor exactly upright and flat. Only the code
-     * screen is staged; the header pill and watermark never move.
-     */
+    /** How strongly the code editor screen is staged in depth, as a signed percent: 0 flat. */
     val codeDepthPercent: Int = DEFAULT_CODE_DEPTH_PERCENT,
 
-    /**
-     * The language the code editor staging writes its syntax in. It
-     * rides the options like every other look choice, so picking
-     * another language rebuilds the preview painter (its wrapped code
-     * rows are measured from the generated syntax) and the exporter
-     * builds from the same value.
-     */
+    /** The language the code editor staging writes its syntax in. */
     val codeLanguage: LyricCodeLanguage = LyricCodeLanguage.JAVASCRIPT,
 
     /** How the code camera moves; persisted, preview and export alike. */
     val codeCamera: LyricCodeCamera = LyricCodeCamera.FLEXIBLE,
-    /**
-     * How strongly the effect stages the sung word, 0 to 2. The middle,
-     * 1, is the strength the effects were tuned at; the slider shows it
-     * as a signed percent with that middle at 0%, left weaker, right
-     * stronger. Preview and export read the same value.
-     */
+    /** How strongly the effect stages the sung word, 0 to 2. The middle, 1, is the strength the
+     * effects were tuned at; the slider shows it as a signed percent with that middle at 0%, left
+     * weaker, right stronger. Preview and export read the same value. */
     val effectIntensity: Float = 1f,
     val font: LyricVideoFont = LyricVideoFont.APP,
-    /** The imported font's file, when [font] is IMPORTED. Absolute path. */
+    /** The imported font's file, when [font] is IMPORTED. */
     val importedFontPath: String? = null,
     val weight: LyricVideoWeight = LyricVideoWeight.BOLD,
     val quality: LyricVideoQuality = LyricVideoQuality.P1080,
@@ -1296,16 +1122,9 @@ internal data class LyricVideoOptions(
     /** The listener's own length in seconds, when [duration] is CUSTOM. */
     val customDurationSeconds: Int = 20,
     val frameRate: LyricVideoFrameRate = LyricVideoFrameRate.FPS60,
-    /** The picked ground colour, when [background] is CUSTOM. ARGB. */
+    /** The picked ground colour, when [background] is CUSTOM. */
     val customColor: Int = LYRIC_VIDEO_CUSTOM_COLORS.first(),
-    /**
-     * Where the mandatory LilyBloom Music watermark pill stands. The
-     * mark itself is not a choice and the painter always draws it;
-     * only its template position can move, shared with the poster
-     * studio through one persisted preference. It rides on the
-     * options, so the 720p preview painter and the export painter,
-     * both built from these options, draw it in the same place.
-     */
+    /** Where the mandatory LilyBloom Music watermark pill stands. */
     val watermarkPosition: WatermarkPosition = WatermarkPosition.BOTTOM_CENTER,
 ) {
     /** The length asked for, or null when the passage sets it. */
@@ -1346,24 +1165,10 @@ internal data class LyricVideoOptions(
 /** One word of a line and the stretch of the track it is sung over. */
 internal data class TimedWord(val text: String, val startMs: Long, val endMs: Long)
 
-/**
- * [line]'s words with a time for each, so the highlight can travel word by
- * word.
- *
- * Providers with word sync (Apple TTML, BetterLyrics, rich sync) already say
- * when every word lands, and those stamps are used as they are. A line-synced
- * provider only stamps the line, so the line's span is shared out between its
- * words in proportion to their length: a long word holds the highlight longer
- * than a short one, which reads close to how the line is actually sung. An
- * unsynced line has no span to share, so its words all sit at zero and the
- * painter draws the line lit rather than pretending to follow a vocal.
- */
+/** [line]'s words with a time for each, so the highlight can travel word by word. */
 internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
     val synced = line.timing?.words.orEmpty().filter { it.text.isNotBlank() }
     if (synced.isNotEmpty()) {
-        // Word-sync providers carry the separator inside the word
-        // ("word "), and the painter lays its own single space
-        // between words: kept, the two stack into a double space.
         return synced.map {
             TimedWord(
                 it.text.trim().replace(Regex("\\s+"), " "),
@@ -1377,8 +1182,6 @@ internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
     val start = line.startMs ?: line.timing?.timeMs ?: return words.map { TimedWord(it, 0L, 0L) }
     val end = (line.endMs ?: line.timing?.sungUntilMs ?: (start + words.size * 400L))
         .coerceAtLeast(start + words.size)
-    // One extra unit per word for the breath between words, so the last word
-    // does not swallow the whole tail of the line.
     val weights = words.map { it.length + 1 }
     val total = weights.sum().coerceAtLeast(1)
     var cursor = start
@@ -1392,25 +1195,54 @@ internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
     }
 }
 
-/**
- * Which of [lines] is being sung at [positionMs]: the last one that has
- * started, or the first when the vocal has not reached any of them yet.
- * Gap markers are not in [lines] here; the studio works on sung lines only.
- */
+/** [lines] on the player's lyric-offset timeline. */
+internal fun shiftedLyricsShareLines(
+    lines: List<LyricsShareLine>,
+    offsetMs: Int,
+): List<LyricsShareLine> {
+    val shift = offsetMs.toLong() - LYRIC_WORD_LEAD_MS
+    fun LyricLine.shifted(): LyricLine = copy(
+        timeMs = timeMs + shift,
+        words = words.map { word ->
+            word.copy(
+                startMs = word.startMs + shift,
+                endMs = word.endMs + shift,
+                syllables = word.syllables.map { syllable ->
+                    syllable.copy(
+                        startMs = syllable.startMs + shift,
+                        endMs = syllable.endMs + shift,
+                    )
+                },
+            )
+        },
+        sungUntilMs = sungUntilMs?.plus(shift),
+        background = background?.shifted(),
+        timingSource = timingSource?.shifted(),
+    )
+    return lines.map { line ->
+        line.copy(
+            startMs = line.startMs?.plus(shift),
+            endMs = line.endMs?.plus(shift),
+            timing = line.timing?.shifted(),
+        )
+    }
+}
+
+/** Which of [lines] is active at track [positionMs]: the last one whose lead has landed. */
 internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Long): Int =
     activeLineIndex(lines, positionMs.toFloat())
 
-/**
- * The same, at sub-millisecond precision: a line becomes active on the
- * first frame whose timestamp reaches its start, not up to a whole
- * millisecond of frame time later.
- */
+/** The same, at sub-millisecond precision: a line becomes active on the first frame whose. */
 internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Float): Int {
     if (lines.isEmpty()) return -1
     var active = 0
+    var previousStartMs: Long? = null
     lines.forEachIndexed { index, line ->
         val start = line.startMs ?: line.timing?.timeMs ?: return@forEachIndexed
-        if (positionMs >= start) active = index
+        if (positionMs >= lyricLineActivationMs(previousStartMs, start)) {
+            active = index
+        }
+        previousStartMs = start
     }
     return active
 }
@@ -1426,17 +1258,7 @@ internal fun songDurationMs(durationText: String?): Long? {
     return parts.fold(0L) { total, part -> total * 60L + part } * 1000L
 }
 
-/**
- * The picked passage on the video's clock, at the length asked for.
- *
- * The share timeline's own three-minute safety stop does not apply here: a
- * lyric video is as long as its picked lines (or its custom length) say,
- * with no cap. A fixed length shorter than the passage trims the stretches
- * that play; a longer one holds the last line while the song plays on
- * under it, stopping at the song's own end when that is known, so the
- * audio cut never asks past the track. Null when the lines carry no
- * timing, exactly as [shareTimeline] leaves unsynced lyrics.
- */
+/** The picked passage on the video's clock, at the length asked for. */
 internal fun lyricVideoTimeline(
     lines: List<LyricsShareLine>,
     targetDurationMs: Long?,
@@ -1481,11 +1303,7 @@ internal const val DEFAULT_CODE_TILT_PERCENT = 0
 /** The code screen's opening depth, before the slider is touched. */
 internal const val DEFAULT_CODE_DEPTH_PERCENT = 0
 
-/**
- * The lean a percent means, in degrees of screen rotation. The ends of
- * the slider lean far enough to read as a staged screen without tipping
- * the words out of the frame; the middle is upright.
- */
+/** The lean a percent means, in degrees of screen rotation. */
 internal fun codeTiltDegrees(percent: Int): Float =
     percent.coerceIn(-100, 100) / 100f * MAX_CODE_TILT_DEGREES
 

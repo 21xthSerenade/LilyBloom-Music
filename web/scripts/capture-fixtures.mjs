@@ -1,23 +1,11 @@
-// Captures real responses into web/fixtures/ so parsers are written against
-// what the services actually send (build prompt §0: probe before parsing).
-//
-//   node web/scripts/capture-fixtures.mjs            # everything
-//   node web/scripts/capture-fixtures.mjs innertube  # one group
-//
-// Every request is anonymous: no cookies, no account. Each capture also
-// records the status and the Access-Control-Allow-Origin a browser page at
-// http://localhost:5173 would see, which decides whether the web app fetches
-// a host directly or through the extension (prompt §10.1).
-
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
-const SITE_ORIGIN = 'http://localhost:5173';
+const SITE_ORIGIN = 'http:
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
 
-// The probe track: well known, on every catalogue, has synced lyrics.
 const TRACK = {
   title: 'Let Down',
   artist: 'Radiohead',
@@ -28,13 +16,11 @@ const TRACK = {
 
 const index = [];
 
-// The last run's entries. A failed capture never replaces a good one: hosts
-// rate-limit and flap, and a 429 body is worthless as a parser fixture.
 const indexPath = join(ROOT, 'index.json');
 const previous = new Map();
 try {
   for (const e of JSON.parse(await readFile(indexPath, 'utf8')).captures ?? []) previous.set(e.file, e);
-} catch { /* first run */ }
+} catch { }
 const isGood = (e) => e && e.status >= 200 && e.status < 300;
 
 async function save(rel, body) {
@@ -49,7 +35,6 @@ const stripGuard = (text) => text.replace(/^\)\]\}'\s*\n?/, '');
 function pretty(text, contentType) {
   if (!/json/.test(contentType ?? '')) return text;
   try {
-    // Some hosts prefix JSON with an anti-hijacking guard; keep it if present.
     const guard = text.match(/^\)\]\}'\s*\n?/)?.[0] ?? '';
     return guard + JSON.stringify(JSON.parse(text.slice(guard.length)), null, 2);
   } catch {
@@ -57,10 +42,7 @@ function pretty(text, contentType) {
   }
 }
 
-/**
- * Fetch, save the body, and record what a browser at SITE_ORIGIN would get.
- * `init.headers` are the headers LilyBloom Music's Kotlin client sends.
- */
+/** Fetch, save the body, and record what a browser at SITE_ORIGIN would get.. */
 async function capture(rel, url, init = {}) {
   const started = Date.now();
   let entry;
@@ -72,7 +54,6 @@ async function capture(rel, url, init = {}) {
     });
     let res = await send();
     if (res.status === 429 || res.status === 503) {
-      // One patient retry for rate limits and cold starts.
       await new Promise((r) => setTimeout(r, 4000));
       res = await send();
     }
@@ -127,10 +108,8 @@ function findValue(node, key, test = () => true) {
   return null;
 }
 
-// ---- InnerTube (WEB_REMIX) -------------------------------------------------
-
 async function innertube() {
-  const home = await fetch('https://music.youtube.com/', { headers: { 'User-Agent': UA } }).then((r) => r.text());
+  const home = await fetch('https:
   const clientVersion = home.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] ?? '1.20250101.01.00';
   console.log(`WEB_REMIX clientVersion ${clientVersion}`);
   let visitorData;
@@ -299,7 +278,6 @@ async function spotify() {
   const secrets = [...js.matchAll(/\{secret:(['"])((?:\\.|(?!\1).)*)\1,version:(\d+)\}/g)]
     .map((m) => ({ secret: Function(`return ${m[1]}${m[2]}${m[1]}`)(), version: Number(m[3]) }))
     .sort((a, b) => b.version - a.version);
-  // searchTracks lives in the search route's chunk, loaded on demand: its file is named by chunk id.
   const searchId = js.match(/(\d+):"xpui-routes-search"/)?.[1];
   let searchJs = '';
   for (const [, part] of js.matchAll(new RegExp(`\\b${searchId}:"([0-9a-f]{8})"`, 'g'))) {
@@ -320,11 +298,11 @@ async function spotify() {
   const o = mac[19] & 15;
   const totp = String(((mac.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, '0');
   const token = await fetch(`https://open.spotify.com/api/token?${new URLSearchParams({ reason: 'init', productType: 'web-player', totp, totpServer: totp, totpVer: String(secrets[0].version) })}`, {
-    headers: { 'User-Agent': UA, Referer: 'https://open.spotify.com/', 'App-Platform': 'WebPlayer' },
+    headers: { 'User-Agent': UA, Referer: 'https:
   }).then((r) => r.json());
   if (!token.accessToken) return console.log('ERR spotify: /api/token minted nothing', Object.keys(token));
   console.log(`spotify: anonymous token minted (isAnonymous=${token.isAnonymous})`);
-  const client = await fetch('https://clienttoken.spotify.com/v1/clienttoken', {
+  const client = await fetch('https:
     method: 'POST',
     headers: { 'User-Agent': UA, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ client_data: { client_version: config.clientVersion, client_id: token.clientId, js_sdk_data: {
@@ -337,23 +315,20 @@ async function spotify() {
     'App-Platform': 'WebPlayer',
     Accept: 'application/json',
     'Content-Type': 'application/json;charset=UTF-8',
-    Origin: 'https://open.spotify.com',
-    Referer: 'https://open.spotify.com/',
+    Origin: 'https:
+    Referer: 'https:
   };
   const gql = (rel, operationName, variables) =>
-    capture(rel, 'https://api-partner.spotify.com/pathfinder/v2/query', {
+    capture(rel, 'https:
       method: 'POST',
       headers,
       body: JSON.stringify({ variables, operationName, extensions: { persistedQuery: { version: 1, sha256Hash: hashes[operationName] } } }),
     });
-  // "This Is Kanye West", an editorial playlist anyone can read.
   await gql('spotify/fetch-playlist.json', 'fetchPlaylist', { uri: 'spotify:playlist:37i9dQZF1DZ06evO3nMr04', offset: 0, limit: 25, enableWatchFeedEntrypoint: false });
-  // api.spotify.com/v1/search answers the web player's token with 429 (signed in too); its own search is this.
   await gql('spotify/search-tracks.json', 'searchTracks', {
     searchTerm: `${TRACK.title} ${TRACK.artist}`, offset: 0, limit: 10, numberOfTopResults: 5,
     includeAudiobooks: false, includePreReleases: false, includeAuthors: false,
   });
-  // Sabrina Carpenter, "Espresso": has a canvas, but only a signed-in token is shown it.
   await gql('spotify/canvas-anonymous.json', 'canvas', { trackUri: 'spotify:track:2qSkIjg1o9h3YT9RAgYN75' });
 }
 
@@ -363,7 +338,6 @@ for (const [name, run] of Object.entries(groups)) {
   if (!only || only === name) await run();
 }
 
-// Merge into the existing index so a single-group run keeps the others.
 const byFile = new Map(previous);
 for (const e of index) byFile.set(e.file, e);
 await save('index.json', JSON.stringify({

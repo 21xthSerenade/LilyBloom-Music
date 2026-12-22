@@ -3,17 +3,7 @@ import { join } from 'node:path';
 import { OWN_REQUEST_HEADER, updateRules } from './dnr';
 import { FileStorage } from './storage';
 
-/**
- * The `browser` global the extension's lib code (web/extension/lib) is
- * written against, backed by Electron. Only what those modules call is here.
- * It is imported before them (main.ts), so the global exists when they load.
- *
- * - cookies: the app's own session, which its sign-in windows share.
- * - declarativeNetRequest: dnr.ts, over webRequest.
- * - storage.local: a JSON file in the user data folder.
- * - tabs and scripting: the app's sign-in windows (windows.ts).
- * - permissions: always granted. A desktop app has no per-host prompt.
- */
+/** The `browser` global the extension's lib code (web/extension/lib) is written against. */
 
 
 /** How the shim reaches the app's windows; main.ts provides it once the app is ready. */
@@ -35,30 +25,21 @@ function host(): TabsHost {
   return tabsHost;
 }
 
-export const EXTENSION_ORIGIN = 'lilybloom-extension://app';
+export const EXTENSION_ORIGIN = 'lilybloom-extension:
 
 function appSession(): Session {
   return electronSession.defaultSession;
 }
 
-// ---- fetch: Chromium's network stack, the app's cookies ------------------------
-
-/**
- * The lib code's `fetch`, made through the app's session so its cookies and
- * the header rules apply. OWN_REQUEST_HEADER marks it as the extension's own
- * request (`tabIds: [-1]`); dnr.ts removes it before it leaves.
- */
+/** The lib code's `fetch`, made through the app's session so its cookies and the header. */
 async function sessionFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
   headers.set(OWN_REQUEST_HEADER, '1');
   const response = await appSession().fetch(input instanceof Request ? input : url, { ...init, headers });
-  // Electron leaves Response.url unset; the lib code reports it back to the page.
   if (!response.url) Object.defineProperty(response, 'url', { value: url });
   return response;
 }
-
-// ---- cookies -----------------------------------------------------------------
 
 function toCookie(cookie: ElectronCookie): Browser.cookies.Cookie {
   return {
@@ -88,22 +69,16 @@ function watchCookies(): void {
   });
 }
 
-// ---- storage -----------------------------------------------------------------
-
 let storage: FileStorage | null = null;
 export function extensionStorage(): FileStorage {
   storage ??= new FileStorage(join(app.getPath('userData'), 'lilybloom-extension.json'));
   return storage;
 }
 
-// ---- match patterns (tabs.query) ---------------------------------------------
-
 function patternMatches(pattern: string, url: string): boolean {
   const regex = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\/]/g, '\\$&').replace(/\*/g, '.*')}$`);
   return regex.test(url);
 }
-
-// ---- the global ----------------------------------------------------------------
 
 function osName(): 'win' | 'mac' | 'linux' {
   return process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux';
@@ -196,7 +171,7 @@ const shim = {
   },
 };
 
-/** The lib code reads the browser's user agent (Spotify's and Discord's client descriptions). */
+/** The lib code reads the browser's user agent (Spotify's and Discord's client. */
 export function chromeUserAgent(): string {
   const platform =
     process.platform === 'win32'

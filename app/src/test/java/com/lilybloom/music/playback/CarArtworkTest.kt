@@ -63,7 +63,6 @@ class CarArtworkTest {
 
     @Test
     fun `a 4-3 YouTube rendition loses the bars baked into it too`() {
-        // sddefault: a 16:9 frame 360 tall between 60px black bars.
         assertEquals(Triple(140, 60, 360), CarArtwork.squareCrop(640, 480, "https://i.ytimg.com/vi/abc/sddefault.jpg"))
     }
 
@@ -89,7 +88,6 @@ class CarArtworkTest {
 
     @Test
     fun `a cover the head unit asks for 15 times at once is loaded once`() = runBlocking {
-        // Each request held a binder thread through its own fetch, decode and encode.
         val loads = AtomicInteger()
         val gate = CompletableDeferred<Unit>()
         val requests = List(15) {
@@ -124,11 +122,10 @@ class CarArtworkTest {
 
     @Test
     fun `a key from an earlier run still finds its cover`() {
-        // The Google app's "For you" card keeps rows, covers included, across LilyBloom Music restarts.
         val saved = ByteArray(32) { it.toByte() }
         CarArtwork.useSigningKey(saved)
         val key = CarArtwork.register("https://lh3.googleusercontent.com/earlier=w544-h544")!!
-        CarArtwork.useSigningKey(saved.copyOf()) // a new run, reading the same saved key
+        CarArtwork.useSigningKey(saved.copyOf())
         assertEquals("https://lh3.googleusercontent.com/earlier=w544-h544", CarArtwork.lookup(key))
     }
 

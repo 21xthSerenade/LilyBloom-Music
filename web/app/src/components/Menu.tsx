@@ -49,7 +49,6 @@ export function Menu({
   const revealAnchorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [closing, setClosing] = useState(false);
 
-  // Anchor the menu's corner directly onto the trigger button so the circle expands out of its exact spot.
   const [position] = useState<React.CSSProperties>(() => {
     const rect = anchor.getBoundingClientRect();
     const pad = 8;
@@ -89,7 +88,6 @@ export function Menu({
       const anchorRect = anchor.getBoundingClientRect();
       const targetR = anchorRadiusPx(anchor, anchorRect);
 
-      // Lock inner width so items don't wrap while collapsing.
       if (inner) {
         inner.style.width = `${inner.offsetWidth}px`;
       }
@@ -145,7 +143,6 @@ export function Menu({
       };
     }
 
-    // Clear prior inline dimensions before measuring (React StrictMode mounts twice).
     el.style.transition = 'none';
     el.style.width = '';
     el.style.height = '';
@@ -189,7 +186,6 @@ export function Menu({
         inner.style.transform = 'scale(1)';
       }
 
-      // Release fixed dimensions after settling so submenus can resize.
       settleTimer = setTimeout(() => {
         if (!closingRef.current) {
           el.style.width = '';
@@ -323,7 +319,7 @@ export function MenuItem({
   );
 }
 
-/** Side-by-side quick action tiles across the top of a track menu (Android's IosMenuQuickActions). */
+/** Side-by-side quick action tiles across the top of a track menu (Android's. */
 export function MenuQuickActions({ children }: { children: ReactNode }) {
   return <div className="grid auto-cols-fr grid-flow-col gap-1 px-0.5 py-0.5">{children}</div>;
 }

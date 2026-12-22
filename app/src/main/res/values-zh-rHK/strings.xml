@@ -193,7 +193,6 @@
     <string name="chinese_simplified">中文（簡體）</string>
     <string name="chinese_traditional">中文（繁體）</string>
     <string name="chinese">中文（簡體）</string>
-    <string name="hebrew">希伯來語</string>
     <string name="italian">義大利語</string>
     <string name="turkish">土耳其語</string>
     <string name="thai">泰語</string>
@@ -2160,7 +2159,7 @@
     <string name="playlist_shortcut_choose_one_song">選擇一首歌曲</string>
     <string name="playlist_shortcut_continue">繼續</string>
     <string name="playlist_shortcut_title">從此播放列表建立</string>
-    <string name="poster_title">歌曲海報</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">影片在浮動卡片後方播放。</string>
     <string name="poster_duration_custom">自訂</string>
     <string name="poster_duration_custom_hint">時長（秒）</string>
@@ -2464,4 +2463,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">子彈時間環繞</string>
+    <string name="lyric_video_code_camera_dolly_zoom">滑動變焦（眩暈效果）</string>
 </resources>

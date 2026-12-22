@@ -37,33 +37,12 @@ sealed interface SongRecognitionOutcome {
     data object Failed : SongRecognitionOutcome
 }
 
-/**
- * One in-app listening session for Identify song.
- *
- * The seam is deliberate. YouTube Music's own hum-to-search runs on a
- * private sound-search protocol that no public Innertube client
- * (Metrolist, InnerTune, or the other YouTube Music clients checked)
- * implements: their recognition is Shazam fingerprinting of a playing
- * recording, which cannot name a hummed melody, and no endpoint,
- * payload shape, or response shape for hum search is published to
- * verify against. Rather than invent an endpoint, the shipped
- * implementation below transcribes spoken or sung words on the device
- * and hands them to the ordinary search, and a verified hum backend
- * can replace it behind this interface without touching the popup.
- * A session that hears only a hum reports [SongRecognitionOutcome.NoMatch]
- * honestly; it never guesses a title.
- */
+/** One in-app listening session for Identify song. */
 interface SongRecognizer {
     /** Whether this device can listen at all; false hides nothing, the popup explains. */
     val isAvailable: Boolean
 
-    /**
-     * Starts listening. [onLevel] receives a 0..1 loudness for the
-     * popup's animation, [onPartial] the words heard so far,
-     * [onSearching] fires when listening ends and the heard words are
-     * being matched against the catalogue, and [onOutcome] exactly one
-     * final result.
-     */
+    /** Starts listening. */
     fun start(
         onLevel: (Float) -> Unit,
         onPartial: (String) -> Unit,
@@ -81,22 +60,7 @@ interface SongRecognizer {
     fun destroy()
 }
 
-/**
- * The seam for naming a song that is playing nearby, by fingerprint.
- *
- * Checked for final8 and still absent: nothing in this codebase or its
- * upstream carries a Shazam, AudD, or ACRCloud client, no fingerprint
- * library is among the dependencies, and those services each need
- * their own key or SDK agreement before a sample may be sent to them.
- * Inventing an endpoint to POST microphone audio to would be worse
- * than useless, so the shipped implementation is the honest one below:
- * unavailable, and the popup says so through its ordinary no-match
- * path with Google's hum search as the last action. A verified backend
- * implements this interface and replaces [NoPlayingSongRecognizer]
- * without the popup changing. Until then, a playing song is still
- * identified whenever its words are audible, because the speech
- * session transcribes them and the catalogue match below names it.
- */
+/** The seam for naming a song that is playing nearby, by fingerprint. */
 interface PlayingSongRecognizer {
     /** Whether a verified fingerprint backend is wired up. */
     val isAvailable: Boolean
@@ -113,29 +77,7 @@ object NoPlayingSongRecognizer : PlayingSongRecognizer {
         SongRecognitionOutcome.Unavailable
 }
 
-/**
- * [SongRecognizer] over Android's speech recognition service, used
- * in-app: the popup owns the microphone session and the transcript
- * becomes a LilyBloom search query, so results appear in Search and a
- * tap plays through the ordinary rows. Sung lyrics and a spoken title
- * or artist transcribe well; a wordless hum does not, and that session
- * ends as [SongRecognitionOutcome.NoMatch] rather than a made-up match.
- *
- * A transcript alone is a poor query, though: a title sung at a phone
- * comes back bent ("blinded in chains" heard as "blended in chain", or
- * "blinde in chai" through another language's phonetics), and searching
- * the bent words buries the song. So the session keeps every candidate
- * the recognizer offers — the N-best list with its confidences, and the
- * partial transcripts along the way — and matches them against the
- * catalogue before settling: each candidate is searched, the songs that
- * come back are scored against every candidate with the fuzzy matcher
- * below (normalised tokens, edit distance, a phonetic skeleton), and a
- * confident winner settles as its real title and artist, which Search
- * then puts at the top. Search suggestions get the same treatment.
- * When nothing scores confidently, the best transcript is searched
- * as heard, exactly as before; the match can only improve the query,
- * never lose it.
- */
+/** [SongRecognizer] over Android's speech recognition service. */
 class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
     private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
@@ -159,10 +101,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
         scope?.cancel()
         val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         scope = sessionScope
-        // Every partial transcript, kept: the recognizer sometimes hears
-        // the title cleanly mid-phrase and bends it by the final result,
-        // and a session that ends in no-match may still have partials
-        // worth matching.
         val partials = mutableListOf<String>()
 
         fun settle(outcome: SongRecognitionOutcome) {
@@ -196,7 +134,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
             override fun onReadyForSpeech(params: Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
             override fun onRmsChanged(rmsdB: Float) {
-                // The service reports roughly -2..10 dB; fold to 0..1.
                 onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
             }
 
@@ -204,8 +141,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
             override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
-                // A no-match with partials in hand is not empty: match
-                // what was heard before giving up on the session.
                 if (partials.isNotEmpty() &&
                     (error == SpeechRecognizer.ERROR_NO_MATCH ||
                         error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
@@ -264,11 +199,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            // The whole N-best list: the right title is often second or
-            // third, bent differently in each.
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 8)
-            // A sung line is not a command; let the service take its time
-            // before deciding the singer has finished.
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
         }
@@ -295,14 +226,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
         recognizer = null
     }
 
-    /**
-     * The query to search for [heard]: the catalogue's own title and
-     * artist when a song matches a candidate confidently, a search
-     * suggestion that plainly corrects the transcript, or the best
-     * transcript as heard. Anonymous searches, so matching a bent title
-     * does not file the bent words in the account's search history; the
-     * settled query is what Search runs, signed in, as usual.
-     */
+    /** The query to search for [heard]: the catalogue's own title and artist when a song. */
     private suspend fun correctedQuery(heard: List<HeardCandidate>): String =
         withContext(Dispatchers.IO) {
             val ranked = heard.sortedByDescending { it.confidence }
@@ -330,11 +254,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
                 songJobs.awaitAll().flatten() to suggestionJobs.awaitAll().flatten()
             }
 
-            // Every song the candidates surfaced, scored against every
-            // candidate: a title bent one way in the first candidate and
-            // another way in the third still meets its song. A small
-            // rank bonus keeps the catalogue's own ordering as the
-            // tie-break between near-equal scores.
             val bestSong = songs.distinctBy { it.videoId }
                 .mapIndexed { index, song ->
                     val score = ranked.maxOf { candidate ->
@@ -351,9 +270,6 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
                     .joinToString(" ")
             }
 
-            // A suggestion that corrects the transcript ("blended in
-            // chain" suggested as "blinded in chains") is a better query
-            // than the transcript, even when no single song won outright.
             val bestSuggestion = suggestions.distinct()
                 .map { suggestion ->
                     suggestion to ranked.maxOf { candidate ->
@@ -383,13 +299,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
         /** Longest the catalogue match may hold the popup. */
         const val MATCH_TIMEOUT_MS = 7_000L
 
-        /**
-         * Score at which a song is named rather than the words searched.
-         * High on purpose: a bent title that truly names its song scores
-         * above .9 ("blinde in chai" against "Blinded in Chains"), while
-         * a song sharing one word with the transcript stays under .83,
-         * and naming the wrong song is worse than searching the words.
-         */
+        /** Score at which a song is named rather than the words searched. */
         const val SONG_MATCH_THRESHOLD = 0.76f
 
         /** Score at which a suggestion replaces the transcript. */
@@ -400,13 +310,7 @@ class AndroidSpeechSongRecognizer(context: Context) : SongRecognizer {
 /** One transcript the recognizer offered, and how sure it was. */
 private data class HeardCandidate(val text: String, val confidence: Float)
 
-/**
- * How well [heard] names [song]: the title's words found in what was
- * heard, and what was heard accounted for by the title and artist
- * together. The first half lets a sung title match through bent words;
- * the second keeps a long lyric line, or an artist alone, from naming
- * the first song that shares a word with it.
- */
+/** How well [heard] names [song]: the title's words found in what was heard. */
 private fun songScore(heard: String, song: Song): Float {
     val heardTokens = matchTokens(heard)
     if (heardTokens.isEmpty()) return 0f
@@ -427,11 +331,7 @@ private fun suggestionScore(heard: String, suggestion: String): Float {
         0.55f * coverage(heardTokens, suggestionTokens)
 }
 
-/**
- * How much of [wanted] is present in [heard]: each wanted word's best
- * fuzzy match, weighted so "in" and "the" count for less than the words
- * that name the song.
- */
+/** How much of [wanted] is present in [heard]: each wanted word's best fuzzy match. */
 private fun coverage(wanted: List<String>, heard: List<String>): Float {
     if (wanted.isEmpty() || heard.isEmpty()) return 0f
     var weighted = 0f
@@ -444,13 +344,7 @@ private fun coverage(wanted: List<String>, heard: List<String>): Float {
     return if (weights == 0f) 0f else weighted / weights
 }
 
-/**
- * Two words' likeness, 0..1: exact, phonetically the same skeleton,
- * one a prefix of the other (a final consonant swallowed by the
- * singing), or near by edit distance — whichever reads closest.
- * "blinded" against "blended" and "blinde", and "chains" against
- * "chain" and "chai", all land high; unrelated words stay low.
- */
+/** Two words' likeness, 0..1: exact, phonetically the same skeleton. */
 private fun tokenSimilarity(a: String, b: String): Float {
     if (a == b) return 1f
     if (a.isEmpty() || b.isEmpty()) return 0f
@@ -481,13 +375,7 @@ private fun tokenSimilarity(a: String, b: String): Float {
     return best.coerceIn(0f, 1f)
 }
 
-/**
- * A word's consonant skeleton with the usual sound folds: vowels drop,
- * ph/th/sh/ch settle to one letter, c/q to k, z to s, v to f, doubles
- * collapse, a trailing plural s falls away. Sung English heard through
- * another language's phonetics keeps its skeleton long after its
- * vowels have wandered.
- */
+/** A word's consonant skeleton with the usual sound folds: vowels drop. */
 private fun phoneticSkeleton(word: String): String {
     var folded = word
         .replace("ph", "f")
@@ -540,11 +428,7 @@ private fun editDistance(a: String, b: String): Int {
     return previous[b.length]
 }
 
-/**
- * The words a phrase is matched on: lowercased, accents folded,
- * punctuation gone, bracketed asides and featuring credits dropped —
- * nobody sings "(Official Video)" or the featured artist's billing.
- */
+/** The words a phrase is matched on: lowercased, accents folded, punctuation gone. */
 private fun matchTokens(phrase: String): List<String> {
     val withoutBrackets = phrase
         .replace(Regex("\\([^)]*\\)"), " ")

@@ -10,12 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 
-/**
- * One loaded BotGuard: a browser page that has run the challenge, holds an
- * integrity token, and mints PoTokens from it until it expires or dies. The
- * phone's is an Android WebView, the desktop's a JavaFX one; both drive the
- * same [PO_TOKEN_HTML].
- */
+/** One loaded BotGuard: a browser page that has run the challenge. */
 interface PoTokenMinter {
     /** Past the integrity token's lifetime, less a margin. */
     val isExpired: Boolean
@@ -30,25 +25,14 @@ interface PoTokenMinter {
     fun close()
 }
 
-/**
- * BotGuard PoTokens for YouTube's web clients, minted in a browser page.
- *
- * Keeps one loaded page per session (visitor data): the session's streaming
- * token is minted once when the page is made, and each track's player token is
- * minted from the same page. A page that has expired, died or belongs to
- * another session is replaced; a mint that fails on an old page gets one retry
- * on a fresh one.
- *
- * @param createMinter loads a new BotGuard page; the platform's browser.
- * @param available whether this platform can host a page at all.
- */
+/** BotGuard PoTokens for YouTube's web clients, minted in a browser page. */
 class PoTokenGenerator(
     private val createMinter: suspend () -> PoTokenMinter,
     private val available: () -> Boolean = { true },
 ) {
     private val TAG = "PoTokenGenerator"
 
-    private var webViewBadImpl = false // whether the platform's browser turned out to be unusable
+    private var webViewBadImpl = false
 
     private val webPoTokenGenLock = Mutex()
     private var webPoTokenSessionId: String? = null
@@ -146,11 +130,6 @@ class PoTokenGenerator(
                 return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
             }
         }
-        // The two bindings legitimately differ in size: the visitor-bound
-        // player token is several hundred bytes and the video-bound
-        // streaming token around ninety. Beta9 treated both as if they
-        // should be 110-128 and reminted forever; log sizes only, never
-        // token values, and hand InnerTubeX what BotGuard minted.
         val sizes = listOf(streamingPot, playerPot).map { decodedSize(it) }
         TrackLog.d(TAG, "PO token generated successfully sizes=$sizes")
         return PoTokenResult(
@@ -159,7 +138,7 @@ class PoTokenGenerator(
         )
     }
 
-    /** This generator as InnerTubeX's token provider, for WEB_REMIX and the other BotGuard clients. */
+    /** This generator as InnerTubeX's token provider. */
     fun asTokenProvider(): TokenProvider = object : TokenProvider {
         override val capabilities = TokenProviderCapabilities(
             providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),

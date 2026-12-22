@@ -1,19 +1,6 @@
-/*
- * Design tokens, taken from the measurements in web/docs/apple-music-dom.md.
- *
- * The names follow Apple's own token names, so a value can be checked against
- * the report by name. Light first, then dark under prefers-color-scheme.
- *
- * Apple serves higher-contrast text alphas and a deeper key colour to browsers
- * without the system SF font. LilyBloom Music renders DM Sans everywhere, so those
- * variants are the ones used here (report §9).
- */
-
 :root {
-  /* ---- Type ------------------------------------------------------------ */
   --font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  /* font: <weight> <size>/<line-height> (report §10) */
   --header-emphasized: 700 34px / 40px var(--font-family);
   --large-title: 400 26px / 32px var(--font-family);
   --large-title-emphasized: 700 26px / 32px var(--font-family);
@@ -34,7 +21,6 @@
   --caption-2: 500 10px / 13px var(--font-family);
   --footnote: 400 11px / 14px var(--font-family);
 
-  /* ---- Layout ------------------------------------------------------------ */
   --web-navigation-width: 260px;
   --body-gutter: 25px;
   --player-pill-height: 56px;
@@ -43,27 +29,23 @@
   --mobile-top-bar-height: 52px;
   --mini-player-height: 52px;
 
-  /* ---- Radii ------------------------------------------------------------- */
-  --radius-artwork-small: 5px; /* 40px track rows, horizontal lockups */
-  --radius-artwork-medium: 7px; /* square lockups */
-  --radius-artwork-large: 10px; /* album header, editorial cards */
+  --radius-artwork-small: 5px; 
+  --radius-artwork-medium: 7px; 
+  --radius-artwork-large: 10px; 
   --radius-nav-item: 8px;
   --radius-track-row: 6px;
   --radius-pill: 1000px;
 
-  /* ---- Motion ------------------------------------------------------------ */
   --ease-out-panel: cubic-bezier(0.215, 0.61, 0.355, 1);
   --duration-panel: 0.3s;
   --global-transition: opacity 0.1s ease-in;
   --duration-arrow: 0.25s;
 
-  /* Spring curves for the full-screen player, menus and switches. */
   --spring-hero: linear(0, 0.0111, 0.0407, 0.0844, 0.1382, 0.1988, 0.2634, 0.3297, 0.3961, 0.4611, 0.5236, 0.5828, 0.6381, 0.6893, 0.7361, 0.7785, 0.8165, 0.8502, 0.8799, 0.9057, 0.928, 0.9471, 0.9632, 0.9766, 0.9877, 0.9966, 1.0037, 1.0092, 1.0133, 1.0162, 1.0182, 1.0194, 1.0199, 1.0199, 1.0194, 1.0186, 1.0177, 1.0165, 1.0152, 1.0139, 1.0126, 1.0113, 1.01, 1.0088, 1.0077, 1.0066, 1.0056, 1.0048, 1.004, 1.0033, 1.0026, 1.0021, 1.0016, 1.0012, 1.0009, 1.0006, 1.0003, 1.0001, 1, 0.9999, 1);
   --spring-soft: linear(0, 0.0085, 0.0314, 0.0656, 0.108, 0.1564, 0.2088, 0.2634, 0.319, 0.3744, 0.4287, 0.4814, 0.5318, 0.5796, 0.6246, 0.6666, 0.7054, 0.7412, 0.774, 0.8038, 0.8307, 0.8549, 0.8766, 0.8959, 0.9129, 0.928, 0.9411, 0.9525, 0.9624, 0.9709, 0.9782, 0.9843, 0.9894, 0.9937, 0.9972, 1, 1.0023, 1.004, 1.0054, 1.0064, 1.007, 1.0075, 1.0077, 1.0077, 1.0076, 1.0074, 1.0072, 1.0068, 1.0064, 1.006, 1.0056, 1.0052, 1.0047, 1.0043, 1.0039, 1.0035, 1.0032, 1.0028, 1.0025, 1.0022, 1);
   --spring-envelope: linear(0, 0.0098, 0.0359, 0.074, 0.1205, 0.1725, 0.2278, 0.2846, 0.3414, 0.3971, 0.451, 0.5025, 0.5511, 0.5967, 0.6391, 0.6783, 0.7142, 0.7471, 0.7769, 0.8039, 0.8281, 0.8499, 0.8694, 0.8867, 0.902, 0.9156, 0.9275, 0.938, 0.9472, 0.9551, 0.9621, 0.9681, 0.9733, 0.9778, 0.9816, 0.9849, 0.9877, 0.99, 0.992, 0.9937, 0.9951, 0.9962, 0.9972, 0.998, 0.9986, 0.9991, 0.9995, 0.9998, 1.0001, 1.0003, 1.0004, 1.0005, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0005, 1);
   --spring-close: linear(0, 0.0092, 0.0338, 0.0697, 0.1139, 0.1635, 0.2165, 0.2712, 0.3261, 0.3804, 0.4331, 0.4837, 0.5319, 0.5772, 0.6196, 0.659, 0.6953, 0.7287, 0.7592, 0.787, 0.8121, 0.8348, 0.8552, 0.8735, 0.8898, 0.9043, 0.9172, 0.9285, 0.9386, 0.9474, 0.9551, 0.9618, 0.9677, 0.9728, 0.9772, 0.981, 0.9842, 0.987, 0.9894, 0.9914, 0.9931, 0.9946, 0.9958, 0.9968, 0.9976, 0.9983, 0.9988, 0.9993, 0.9996, 0.9999, 1.0001, 1.0003, 1.0004, 1.0005, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1);
 
-  /* ---- z-index ----------------------------------------------------------- */
   --z-default: 1;
   --z-bubbles: 50;
   --z-gpu: 1001;
@@ -71,7 +53,6 @@
   --z-contextual-menus: 9951;
   --z-modal: 10001;
 
-  /* ---- Colour: light ----------------------------------------------------- */
   color-scheme: light;
 
   --pageBG: #ffffff;
@@ -138,11 +119,9 @@
   --contextMenuOverrideTextColor: #ff3b30;
   --nowPlayingBackdropBG: #878787;
 
-  /* Artwork's 0.5px inner stroke (report §1, "Inner stroke"). */
   --containerInnerStroke: #000000;
   --containerInnerStrokeAlpha: 0.1;
 
-  /* Skeleton fill and shimmer highlight. */
   --skeleton-fill: #0000000f;
   --skeleton-shimmer: #ffffff99;
 }
@@ -223,7 +202,6 @@
     --skeleton-shimmer: #ffffff14;
 }
 
-/* Increased contrast: drop the translucency, as Apple's _IC tokens do. */
 @media (prefers-contrast: more) {
   :root {
     --glassMaterialBackground: #f2f2f2;
@@ -243,10 +221,6 @@
   }
 }
 
-/*
- * Artwork tint on album and playlist pages (lib/usePageTint.ts): the page's
- * labels recoloured for the artwork's own background.
- */
 [data-tint='dark'] {
   --systemPrimary: #ffffffeb;
   --systemSecondary: color-mix(in srgb, #ffffff 64%, var(--page-tint));
@@ -275,10 +249,6 @@
   color: var(--systemPrimary);
 }
 
-/*
- * The full-screen player always stands on a dark mesh, so it takes the
- * on-dark colours whatever the page's appearance.
- */
 [data-full-screen] {
   color-scheme: dark;
   --systemPrimary: var(--systemPrimary-onDark);

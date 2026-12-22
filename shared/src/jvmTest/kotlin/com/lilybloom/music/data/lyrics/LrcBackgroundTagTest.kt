@@ -5,12 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The `[bg:]` tag: the answering vocal written on a row of its own. It has
- * to land as [LyricLine.background] under the lead it answers — the small
- * dimmed line the player already draws — keeping its own stamp, never as
- * lead text and never as a row the cursor moves on to.
- */
+/** The `[bg:]` tag: the answering vocal written on a row of its own. */
 class LrcBackgroundTagTest {
 
     private fun sung(lrc: String) = LrcLib.parseLrc(lrc).filterNot { it.isGap }
@@ -27,7 +22,6 @@ class LrcBackgroundTagTest {
         assertEquals(listOf("Lead words here", "Next lead"), lines.map { it.text })
         val answering = lines[0].background!!
         assertEquals("echoed words", answering.text)
-        // Its own stamp, so it opens on its own clock under the lead.
         assertEquals(11_500L, answering.timeMs)
         assertNull(lines[1].background)
     }

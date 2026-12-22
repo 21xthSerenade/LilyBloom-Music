@@ -4,7 +4,6 @@ import { cleanCode, inviteUrl, parseInvite } from './invite';
 import { EMPTY_PLAYBACK, type PartyMember, type PartyQueue, type PartyTrack } from './models';
 import { autoplaySupplierId, detectSingleMove, partyQueueIndexOf, partyUpcomingAfter } from './queueReading';
 
-// ServerClockTest.kt, case for case.
 describe('ServerClock', () => {
   let now = 1_000;
   const clock = () => new ServerClock(() => now);
@@ -65,7 +64,6 @@ const t = (videoId: string, fromAutoplay = false): PartyTrack => ({
 });
 
 describe('party queue reading', () => {
-  // The queue keeps history, so the playing track can be in it twice (the duplicate-track fix).
   const queue: PartyQueue = { seq: 3, index: 3, items: [t('a'), t('b'), t('c'), t('a'), t('d')] };
 
   it('trusts the state frame’s index when it names the track', () => {
@@ -113,14 +111,14 @@ describe('AutoPlay supplier', () => {
 
 describe('invites', () => {
   it('reads both link shapes and normalises the code', () => {
-    expect(parseInvite('https://lilybloom.kushagrasingh.in/invite/ab12cd')).toEqual({ code: 'AB12CD', serverUrl: null });
-    expect(parseInvite('lilybloom://party/AB12CD?server=jam.example.com')).toEqual({ code: 'AB12CD', serverUrl: 'https://jam.example.com' });
-    expect(parseInvite('https://example.com/nope')).toBeNull();
+    expect(parseInvite('https:
+    expect(parseInvite('lilybloom:
+    expect(parseInvite('https:
     expect(cleanCode(' ab-12 cd ')).toBe('AB12CD');
   });
 
   it('links to a custom server’s own invite page', () => {
-    expect(inviteUrl('ab12cd', null)).toBe('https://lilybloom.kushagrasingh.in/invite/AB12CD');
-    expect(inviteUrl('AB12CD', 'https://jam.example.com/')).toBe('https://jam.example.com/invite/AB12CD');
+    expect(inviteUrl('ab12cd', null)).toBe('https:
+    expect(inviteUrl('AB12CD', 'https:
   });
 });

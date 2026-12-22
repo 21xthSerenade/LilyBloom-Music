@@ -1,21 +1,10 @@
-/**
- * VocalCut.kt (shared/src/jvmSharedMain/.../playback/karaoke) for the web: turns the lead
- * vocal down in interleaved PCM by the open-unmix mask, each bin keeping
- * `1 - (1 - level) * mask` of itself. Plain TypeScript with no imports so the karaoke
- * AudioWorklet can bundle it. Held to the same numbers as the Kotlin
- * (web/fixtures/karaoke-vectors.json); change both together.
- *
- * Periodic Hann of FFT samples every HOP, frame f centred on sample f * HOP: the model's
- * own front end, so a mask frame lines up with its audio. Output is the input LATENCY
- * samples later. Wherever the last four frames were left untouched (no mask, level 1) the
- * output is that delayed input itself, so 100% is the original audio exactly.
- */
+/** VocalCut.kt (shared/src/jvmSharedMain/.../playback/karaoke) for the web. */
 export const FFT = 4096;
 export const HOP = 1024;
 export const BINS = FFT / 2 + 1;
 export const LATENCY = FFT;
 
-const OVERLAP = 1.5; // four Hann² a quarter-frame apart
+const OVERLAP = 1.5;
 const GLIDE = 0.5;
 const SETTLED = 0.01;
 
@@ -33,7 +22,7 @@ const REVERSED = (() => {
   return table;
 })();
 
-/** Fills one channel's BINS mask values for the frame centred on a track sample; false when there is none yet. */
+/** Fills one channel's BINS mask values for the frame centred on a track sample. */
 export type MaskAt = (centreSample: number, channel: number, into: Float32Array) => boolean;
 
 /** The model's vocal estimate as a share of the mix in one bin. */
@@ -124,7 +113,6 @@ export class VocalCut {
     }
     if (cut) this.cutFrames = FFT / HOP;
     for (let c = 0; c < this.channels; c++) {
-      // The block leaving now is covered by this frame and the three before it.
       this.ready[c]!.set((this.cutFrames > 0 ? this.sum[c]! : this.history[c]!).subarray(0, HOP));
       this.sum[c]!.copyWithin(0, HOP);
       this.sum[c]!.fill(0, FFT - HOP);

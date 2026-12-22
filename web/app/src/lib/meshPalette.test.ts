@@ -22,7 +22,6 @@ function chroma([r, g, b]: [number, number, number]): number {
 
 describe('trioFromPixels', () => {
   it('ignores white borders and extracts rich saturated primary + secondary colours', () => {
-    // 60% white border, 25% warm gold, 15% crimson (like a framed pop album cover)
     const pixels = solidPixels([
       ...Array.from({ length: 60 }, (): [number, number, number] => [252, 252, 252]),
       ...Array.from({ length: 25 }, (): [number, number, number] => [230, 175, 45]),
@@ -33,7 +32,6 @@ describe('trioFromPixels', () => {
     expect(chroma(trio.acc)).toBeGreaterThan(0.2);
     expect(luma(trio.deep)).toBeLessThan(0.2);
     expect(luma(trio.acc)).toBeGreaterThan(luma(trio.prim));
-    // Gold dominates prim (R > G > B), crimson becomes distinct accent (R >> G)
     expect(trio.prim[0]).toBeGreaterThan(trio.prim[2]);
     expect(trio.acc[0]).toBeGreaterThan(trio.acc[1] * 1.4);
   });

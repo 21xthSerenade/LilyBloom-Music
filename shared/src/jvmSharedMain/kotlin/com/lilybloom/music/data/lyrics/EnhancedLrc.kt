@@ -1,16 +1,6 @@
 package com.lilybloom.music.data.lyrics
 
-/**
- * Enhanced ("A2") LRC — a normal LRC line with a stamp in front of each word:
- *
- * ```
- * [00:27.39]<00:27.39>I <00:27.54>been <00:27.74>tryna <00:28.07>call
- * ```
- *
- * This is what Musixmatch's rich sync becomes, and it is what SimpMusic
- * serves. Only starts are written down, so each word runs until the next one
- * begins, and the last word of a line until the next line does.
- */
+/** Enhanced ("A2") LRC — a normal LRC line with a stamp in front of each word. */
 object EnhancedLrc {
 
     private val LINE = Regex("""^\[(\d{1,3}):(\d{2})[.:](\d{2,3})](.*)$""")
@@ -20,9 +10,6 @@ object EnhancedLrc {
     fun parse(lrc: String): List<LyricLine> {
         val rows = lrc.lineSequence()
             .mapNotNull { rawLine ->
-                // A `[bg:]` row is the answering vocal; without taking the
-                // tag out first it either fails the stamp match outright
-                // (tag before the stamp) or is read as a lead of its own.
                 val tagged = stripBackgroundTag(rawLine.trim())
                 LINE.matchEntire(tagged.line)?.let { match -> match to tagged.isBackground }
             }
@@ -36,8 +23,6 @@ object EnhancedLrc {
             }
             .sortedBy { it.timeMs }
             .toList()
-        // Nothing word-stamped in here: this is an ordinary LRC file and the
-        // caller is better served parsing it as one.
         if (rows.none { it.words.isNotEmpty() }) return emptyList()
 
         return rows.mapIndexedNotNull { index, row ->
@@ -45,14 +30,9 @@ object EnhancedLrc {
                 val text = decodeEntities(row.plain)
                 return@mapIndexedNotNull if (text.isEmpty()) null else LyricLine(row.timeMs, text) to row.isBackground
             }
-            // A word runs until the next one starts; the last runs until the
-            // next line does. Without a next line — the closing word of the
-            // song — give it a beat rather than zero, or its sweep never runs.
             val lineEnd = rows.getOrNull(index + 1)?.timeMs
                 ?: (stamp(row.words.last()) + TAIL_MS)
 
-            // Kept as written, spacing and all: a run with no space after it
-            // is a syllable of a word that carries on into the next one.
             val runs = row.words.mapIndexed { i, match ->
                 val wordStart = stamp(match)
                 val wordEnd = row.words.getOrNull(i + 1)?.let { stamp(it) } ?: lineEnd
@@ -79,16 +59,11 @@ object EnhancedLrc {
         stamp(match.groupValues[1], match.groupValues[2], match.groupValues[3])
 
     private fun stamp(minutes: String, seconds: String, fraction: String): Long {
-        // Two digits mean centiseconds, three mean milliseconds.
         val fractionMs = if (fraction.length == 3) fraction.toLong() else fraction.toLong() * 10
         return minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs
     }
 
-    /**
-     * SimpMusic serves its rich sync HTML-escaped, so an apostrophe arrives as
-     * `&#x27;` and would be sung literally. Metrolist shipped that bug; this
-     * is the fix.
-     */
+    /** SimpMusic serves its rich sync HTML-escaped. */
     fun decodeEntities(text: String): String {
         if ('&' !in text) return text
         return text
@@ -99,14 +74,10 @@ object EnhancedLrc {
             .replace("&nbsp;", " ")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
-            // Last, so "&amp;#x27;" doesn't decode twice into an apostrophe.
             .replace("&amp;", "&")
     }
 
-    /**
-     * The character a numeric entity names, emoji included (a Char holds only
-     * half of one); an entity naming no character is left as written.
-     */
+    /** The character a numeric entity names, emoji included (a Char holds only half of one). */
     private fun codePoint(match: MatchResult, radix: Int): String {
         val value = match.groupValues[1].toIntOrNull(radix)
         return if (value != null && Character.isValidCodePoint(value)) String(Character.toChars(value)) else match.value

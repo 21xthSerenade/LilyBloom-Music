@@ -205,7 +205,6 @@
     <string name="chinese">จีน (ตัวย่อ)</string>
     <string name="chinese_simplified">จีน (ตัวย่อ)</string>
     <string name="chinese_traditional">จีน (ตัวเต็ม)</string>
-    <string name="hebrew">ฮีบรู</string>
     <string name="italian">อิตาลี</string>
     <string name="turkish">ตุรกี</string>
     <string name="thai">ไทย</string>
@@ -2166,7 +2165,7 @@
     <string name="playlist_shortcut_choose_one_song">เลือกเพลงหนึ่งเพลง</string>
     <string name="playlist_shortcut_continue">ดำเนินการต่อ</string>
     <string name="playlist_shortcut_title">สร้างจากเพลย์ลิสต์นี้</string>
-    <string name="poster_title">โปสเตอร์เพลง</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">วิดีโอเล่นอยู่ด้านหลังการ์ดที่ลอยอยู่</string>
     <string name="poster_duration_custom">กำหนดเอง</string>
     <string name="poster_duration_custom_hint">ระยะเวลาเป็นวินาที</string>
@@ -2470,4 +2469,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">วงโคจรบุลเล็ตไทม์</string>
+    <string name="lyric_video_code_camera_dolly_zoom">ดอลลีซูม (เอฟเฟกต์เวียนหัว)</string>
 </resources>

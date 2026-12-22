@@ -32,7 +32,7 @@ describe('playbackStore', () => {
         album: { name: 'Whenever You Need Somebody', id: 'MPREb_1' },
         durationSec: 213,
         explicit: false,
-        thumbnail: 'https://example.com/art.jpg',
+        thumbnail: 'https:
         index: 1,
         plays: null,
       },

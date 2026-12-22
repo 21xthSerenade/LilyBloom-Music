@@ -211,7 +211,6 @@
     <string name="chinese">Çince (Basitleştirilmiş)</string>
     <string name="chinese_simplified">Çince (Basitleştirilmiş)</string>
     <string name="chinese_traditional">Çince (Geleneksel)</string>
-    <string name="hebrew">İbranice</string>
     <string name="italian">İtalyanca</string>
     <string name="turkish">Türkçe</string>
     <string name="thai">Tayca</string>
@@ -2146,7 +2145,7 @@
     <string name="playlist_shortcut_choose_one_song">Bir şarkı seçin</string>
     <string name="playlist_shortcut_continue">Devam edin</string>
     <string name="playlist_shortcut_title">Bu çalma listesinden oluşturun</string>
-    <string name="poster_title">Şarkı posteri</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Video, yüzen kartların arkasında oynatılır.</string>
     <string name="poster_duration_custom">Özel</string>
     <string name="poster_duration_custom_hint">Süre (saniye)</string>
@@ -2450,4 +2449,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">Bullet time yörüngesi</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Dolly zoom (baş dönmesi efekti)</string>
 </resources>

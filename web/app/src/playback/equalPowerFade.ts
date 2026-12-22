@@ -1,9 +1,4 @@
-/**
- * Equal-Power Crossfade curves for switching seamlessly between two synchronized sources:
- *   u(t) = clamp((t - t0) / T, 0, 1)
- *   G_A(t) = cos((pi / 2) * u(t))
- *   G_B(t) = sin((pi / 2) * u(t))
- */
+/** Equal-Power Crossfade curves for switching seamlessly between two synchronized sources. */
 export interface EqualPowerGains {
   u: number;
   gainA: number;

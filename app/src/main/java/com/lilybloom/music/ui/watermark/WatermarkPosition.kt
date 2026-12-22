@@ -4,14 +4,7 @@ import android.content.Context
 import com.lilybloom.music.R
 import kotlin.math.min
 
-/**
- * Where the mandatory LilyBloom Music watermark pill stands in a finished
- * frame. The poster studio and the lyric video studio offer the same six
- * template positions, in this order, and share one persisted choice, so a
- * position picked in either studio is the position the other opens with.
- * There is deliberately no off choice and no gate: every position still
- * draws the mark, only its place in the frame changes.
- */
+/** Where the mandatory LilyBloom Music watermark pill stands in a finished frame. */
 internal enum class WatermarkPosition {
     /** The settled default: centred at the foot of the frame. */
     BOTTOM_CENTER,
@@ -33,12 +26,7 @@ internal val WatermarkPosition.labelRes: Int
         WatermarkPosition.TOP_RIGHT -> R.string.watermark_position_top_right
     }
 
-/**
- * The one watermark position both studios read and write. Stored by enum
- * name in its own preferences file; an absent or unknown value reads as
- * [WatermarkPosition.BOTTOM_CENTER], the place the mark has always sat,
- * so an install that never opens the dropdown exports exactly as before.
- */
+/** The one watermark position both studios read and write. */
 internal object WatermarkPreference {
 
     private const val PREFS_NAME = "watermark"
@@ -61,25 +49,7 @@ internal object WatermarkPreference {
     }
 }
 
-/**
- * The pill's top-left corner for [position] in a [frameWidth] by
- * [frameHeight] frame, as a left/top pair.
- *
- * [bottomCenterBottom] is the caller's own settled pill bottom for the
- * default, so [WatermarkPosition.BOTTOM_CENTER] lands pixel for pixel
- * where each studio has always drawn it (the lyric video's full card
- * keeps its pill inside the card that way). Every other position is
- * placed against the frame itself with a safe margin of 3.5% of the
- * frame's short side on the side it hugs: the same inset in 9:16, 1:1,
- * 4:5 and 16:9, since the short side is what the pill's size already
- * follows, and always inside the canvas even once the pill's soft
- * shadow is counted. The result is clamped into the frame, so a pill
- * wider than the frame can never be pushed off an edge.
- *
- * One function for the poster renderer and the lyric video painter, at
- * preview size and export size alike, so the two studios and the two
- * sizes can never disagree about where the mark stands.
- */
+/** The pill's top-left corner for [position] in a [frameWidth] by [frameHeight] frame. */
 internal fun watermarkPillOrigin(
     frameWidth: Float,
     frameHeight: Float,

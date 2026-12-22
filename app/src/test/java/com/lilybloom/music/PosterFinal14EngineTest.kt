@@ -15,21 +15,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final14 poster rules: the layer choice starts unmade with both
- * buttons off and no preset or shuffle may reset it, and a motion
- * photo's whole file stays inside its hard budget with an estimate
- * built from the same numbers the encoder is handed.
- */
+/** The final14 poster rules: the layer choice starts unmade with both buttons off and no. */
 class PosterFinal14EngineTest {
 
     @Test
     fun layerStartsUnchosenWithBothButtonsOff() {
         val transform = PosterCardTransform()
-        // Neither button's selected condition holds by default.
         assertFalse(transform.frontOfPhoto == false)
         assertFalse(transform.frontOfPhoto == true)
-        // Unchosen still draws behind the subject, as before.
         assertFalse(transform.resolvedFrontOfPhoto())
         assertTrue(PosterCardTransform(frontOfPhoto = true).resolvedFrontOfPhoto())
         assertFalse(PosterCardTransform(frontOfPhoto = false).resolvedFrontOfPhoto())
@@ -96,8 +89,6 @@ class PosterFinal14EngineTest {
 
     @Test
     fun exactStillSizeTightensTheBitrate() {
-        // A still that rendered larger than estimated leaves less of
-        // the budget for the video, and the bitrate says so.
         val estimated = posterVideoBitrate(
             1080, 1920, 30, 30, motionPhoto = true, stillBytes = 400_000L,
         )
@@ -105,7 +96,6 @@ class PosterFinal14EngineTest {
             1080, 1920, 30, 30, motionPhoto = true, stillBytes = 2_000_000L,
         )
         assertTrue(heavyStill < estimated)
-        // Silence hands the song's share back to the video.
         val silent = posterVideoBitrate(
             1080, 1920, 30, 120, motionPhoto = true, silent = true,
         )
@@ -117,9 +107,6 @@ class PosterFinal14EngineTest {
 
     @Test
     fun retryBitrateScalesDownFromTheOvershoot() {
-        // Landed at 12 MB against an 8 MB budget: the retry spends
-        // roughly two thirds of the bitrate, never the same or more,
-        // and never under the encoder floor.
         val retry = motionPhotoRetryBitrate(
             currentBitrate = 3_000_000,
             actualFileBytes = 12_000_000L,

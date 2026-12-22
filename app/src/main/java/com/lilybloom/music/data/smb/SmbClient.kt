@@ -9,13 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.EnumSet
 
-/**
- * Listing (and only listing) over [SmbConnection]: the recursive walk that
- * turns a share into audio rows plus the pictures filed beside them.
- *
- * Server paths are backslash-joined — the wire's own separator. Anything with
- * a forward slash in it is a client-side display path and never goes out.
- */
+/** Listing (and only listing) over [SmbConnection]. */
 object SmbClient {
 
     data class Entry(
@@ -75,10 +69,7 @@ object SmbClient {
         }
     }
 
-    /**
-     * Opens [path] (display form) for reading. The handle is the caller's to
-     * close — one per player open, so seeks never share a cursor.
-     */
+    /** Opens [path] (display form) for reading. */
     fun openFile(path: String): com.hierynomus.smbj.share.File =
         SmbConnection.withShare { diskShare ->
             diskShare.openFile(
@@ -91,10 +82,7 @@ object SmbClient {
             )
         }
 
-    /**
-     * Reads a whole small file — a cover, never audio. Capped so a
-     * mislabeled video file can't balloon the heap on a list scroll.
-     */
+    /** Reads a whole small file — a cover, never audio. */
     fun readFully(streamUrl: String, maxBytes: Long = 16 * 1024 * 1024): ByteArray {
         val path = SmbConfig.relativePath(streamUrl, SmbAuth.share)
             ?: throw SmbConnection.SmbException("Not an SMB file: $streamUrl")
@@ -106,9 +94,6 @@ object SmbClient {
             )
             val chunk = ByteArray(64 * 1024)
             var offset = 0L
-            // Bounded by the known length: some servers answer a read past
-            // EOF with bytes no parser accepts instead of an empty one, so
-            // the end of the file is taken from the entry, never probed for.
             while (length < 0 || offset < length) {
                 val read = file.read(chunk, offset, 0, chunk.size)
                 if (read <= 0) break

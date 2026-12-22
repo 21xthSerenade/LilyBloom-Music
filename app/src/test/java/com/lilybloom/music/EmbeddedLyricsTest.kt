@@ -17,17 +17,7 @@ import org.junit.Test
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
-/**
- * The reader and the three taggers have to agree, and nothing else checks that
- * they do: a download writes the file on a device and the player reads it back
- * on another run, so a disagreement between the two shows up as a downloaded
- * song that silently has no lyrics — which is exactly the bug this pair was
- * written for.
- *
- * Each test writes with the real tagger and reads with the real reader, so a
- * change to either side that breaks the pairing fails here rather than on a
- * phone. Placeholder text throughout; no real lyric appears in this file.
- */
+/** The reader and the three taggers have to agree. */
 class EmbeddedLyricsTest {
 
     private val lrc = "[00:01.00]first line\n[00:05.00]second line"
@@ -43,7 +33,7 @@ class EmbeddedLyricsTest {
         val frame = "USLT".toByteArray() + frameSize + byteArrayOf(0, 0) + frameBody
         val tag = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), major.toByte(), 0, 0) +
             syncsafe(frame.size + 16) + frame + ByteArray(16)
-        return tag + byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x00) // an MPEG frame header after it
+        return tag + byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x00)
     }
 
     private fun syncsafe(v: Int) = byteArrayOf(
@@ -129,11 +119,7 @@ class EmbeddedLyricsTest {
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
-    /**
-     * A cover is a `data` box too, and it sits in the same `ilst` as the lyrics.
-     * Reading the first one that turns up rather than the lyrics' own would
-     * hand a JPEG back as a string.
-     */
+    /** A cover is a `data` box too, and it sits in the same `ilst` as the lyrics. */
     @Test
     fun `a cover alongside the lyrics is not mistaken for them`() {
         val tagged = Mp4Tagger.tag(
@@ -148,11 +134,7 @@ class EmbeddedLyricsTest {
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
-    /**
-     * The whole point of the second field: a word-synced download has to come
-     * back word-synced, or a downloaded song silently drops to whole-line
-     * highlighting while a streamed one keeps its syllables.
-     */
+    /** The whole point of the second field: a word-synced download has to come back. */
     @Test
     fun `word timings survive the write and the read, in all three containers`() {
         val words = listOf(
@@ -174,7 +156,6 @@ class EmbeddedLyricsTest {
             WebmTagger.tag(minimalWebm(), "t", "a", null, plain, null, "image/jpeg", enhanced),
         )
         for (bytes in written) {
-            // The word-timed field wins over the plain one sitting beside it.
             val read = LrcLib.parseLrc(requireNotNull(EmbeddedLyrics.fromBytes(bytes)))
             assertEquals(1, read.size)
             assertEquals("two words", read[0].text)
@@ -184,11 +165,7 @@ class EmbeddedLyricsTest {
         }
     }
 
-    /**
-     * The standard field must stay plain whatever else is written beside it —
-     * a reader without A2 shows `<00:01.00>` rather than skipping it, which is
-     * the reason there are two fields at all.
-     */
+    /** The standard field must stay plain whatever else is written beside it. */
     @Test
     fun `the portable field never carries word stamps`() {
         val words = listOf(
@@ -223,16 +200,7 @@ class EmbeddedLyricsTest {
         assertNull(EmbeddedLyrics.fromBytes(ByteArray(512) { it.toByte() }))
     }
 
-    // ---- Offline packages ---------------------------------------------------
-
-    /**
-     * The one download with no container to read: an HLS or DASH package is a
-     * playlist over a directory of segments, so its lyrics are written beside
-     * it. They were written and never read for as long as offline packages have
-     * existed — a downloaded Tidal track showed no lyrics offline and went to
-     * the network for them online, which looks like a lyrics bug rather than a
-     * download one and so stayed hidden.
-     */
+    /** The one download with no container to read. */
     @Test
     fun `a package's lyrics come from the sidecar beside its playlist`() {
         val root = packageDir("lyrics.lrc" to lrc)
@@ -260,11 +228,8 @@ class EmbeddedLyricsTest {
 
     @Test
     fun `a package with no lyrics, and an ordinary file, are left to the container reader`() {
-        // Saved without lyrics — the empty file the writer leaves behind must
-        // not read as "there are lyrics, they are blank".
         assertNull(EmbeddedLyrics.sidecar(File(packageDir("lyrics.lrc" to "  \n"), "playlist.m3u8").path))
         assertNull(EmbeddedLyrics.sidecar(File(packageDir(), "playlist.m3u8").path))
-        // A downloaded .flac has no sidecar and never should be given one.
         assertNull(EmbeddedLyrics.sidecar(File(packageDir("lyrics.lrc" to lrc), "song.flac").path))
         assertNull(EmbeddedLyrics.sidecar(null))
     }
@@ -276,8 +241,6 @@ class EmbeddedLyricsTest {
         files.forEach { (name, text) -> File(root, name).writeText(text) }
         return root
     }
-
-    // ---- Minimal containers, just enough shape for each tagger to accept ----
 
     /** `ftyp` then an empty `moov`, which is all [Mp4Tagger] looks for. */
     private fun minimalMp4(): ByteArray = box("ftyp", "isom".toByteArray()) + box("moov", ByteArray(0))
@@ -304,7 +267,6 @@ class EmbeddedLyricsTest {
             byteArrayOf(0x84.toByte()) + ByteArray(4)
         val body = ByteArray(8)
         val segment = byteArrayOf(0x18, 0x53, 0x80.toByte(), 0x67) +
-            // An 8-byte length so there is room to grow it when tags are appended.
             byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, body.size.toByte()) + body
         return header + segment
     }

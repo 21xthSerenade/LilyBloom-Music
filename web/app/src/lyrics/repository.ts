@@ -6,20 +6,7 @@ import { enabledSources, useLyricsSettings } from './settings';
 import { artistForLyricsSearch, forLyricsSearch, sourceById, type LyricsSourceId } from './sources';
 import { writeTtml } from './ttml';
 
-/**
- * Where the player gets its lyrics: a port of LyricsRepository.kt.
- *
- * - Every enabled source is asked at the same time, but their answers are
- *   taken in priority order: a lower source finishing first never preempts a
- *   higher one still pending.
- * - A word-timed answer wins outright. Otherwise the highest-priority timed
- *   answer is taken, unless "prefer syllable timing" is on, in which case
- *   the search carries on for a word-timed one and the line-timed answer is
- *   kept as a fallback.
- * - Before anyone is asked, BiniLyrics names the recording (an ISRC, in at
- *   most 2.5 s), so lrc.red and LyricsPlus can ask by recording, not name.
- * - Genius (a scraper) is only asked once every source above it has missed.
- */
+/** Where the player gets its lyrics: a port of LyricsRepository.kt. */
 
 export interface LyricsTrack {
   videoId: string;
@@ -87,7 +74,6 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
   const sequence = only ? [only] : enabledSources();
   if (!sequence.length) return null;
   const { preferSyllables } = useLyricsSettings.getState();
-  // preferSyllables picks a different winner from the same answers, so it is part of the key.
   const key = `${track.videoId}|${track.durationMs}|${track.title}|${track.artist}|${only ?? ''}|${sequence.join(',')}|${preferSyllables}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.result;
@@ -154,14 +140,12 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
     return fetchFrom(source)
       .catch(() => null)
       .then((parsed) => {
-        // An instrumental's notice is no lyrics, from whichever source relays it (QQ through Portato, KuGou).
         const result = parsed?.lines.some((l) => l.text.trim()) && !isInstrumentalNotice(parsed.lines) ? toResult(source, parsed) : null;
         onSource?.(source, result ? 'found' : 'missing');
         return result;
       });
   };
 
-  // Genius starts lazily: only if it's reached.
   const racing = sequence.map((source) => ({ source, job: source === 'genius' ? null : run(source) }));
   let lineSynced: LyricsResult | null = null;
   let plain: LyricsResult | null = null;

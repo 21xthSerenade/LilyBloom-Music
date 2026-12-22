@@ -22,7 +22,7 @@ class ShortLivedCacheTest {
     fun theLeastRecentlyUsedGoesWhenFull() {
         cache.put("a", "1")
         cache.put("b", "2")
-        cache.get("a") // a is now the most recent
+        cache.get("a")
         cache.put("c", "3")
         assertNull("b was the least recently used", cache.get("b"))
         assertEquals("1", cache.get("a"))

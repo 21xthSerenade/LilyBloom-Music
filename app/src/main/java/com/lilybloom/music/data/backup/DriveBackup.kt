@@ -45,23 +45,7 @@ enum class BackupFrequency(val days: Long) {
     MONTHLY(30),
 }
 
-/**
- * Settings → Backup and Restore → Google Drive backup: this phone's listening and
- * settings kept in the listener's Drive under a device of its own, and every
- * other device's listening brought back down to add into the Replay. See
- * [ReplaySync] for how that merges without counting anything twice.
- *
- * Its own preference file rather than AppSettings', for two reasons. A restore
- * replaces AppSettings wholesale, and must not also sign this phone out of
- * Drive, change which device it is, or reset its schedule. And the grant and
- * the identity belong to this install: Auto Backup leaves the file out (see
- * backup_rules.xml), so a reinstall asks which device it is rather than
- * silently writing as one another phone may still be using.
- *
- * Runs started from the screen go on this object's own scope, so they begin
- * the moment the button is pressed and survive leaving the page; the schedule
- * goes through [DriveBackupWorker]. One [Mutex] keeps them from overlapping.
- */
+/** Settings → Backup and Restore → Google Drive backup. */
 object DriveBackup {
 
     data class Settings(
@@ -74,7 +58,7 @@ object DriveBackup {
         val lastSyncAt: Long = 0L,
         /** Why the last attempt failed, until one succeeds. */
         val lastError: String? = null,
-        /** The grant has gone — revoked, or the account removed — and only the screen can ask again. */
+        /** The grant has gone — revoked, or the account removed. */
         val needsSignIn: Boolean = false,
         val identity: DeviceIdentity = DeviceIdentity(installId = ""),
         /** Set when another phone restored as this one and it carried on under this name. */
@@ -146,12 +130,7 @@ object DriveBackup {
     private val _result = MutableStateFlow<Result?>(null)
     val result: StateFlow<Result?> = _result.asStateFlow()
 
-    /**
-     * Reads the settings and keeps the schedule in step with them. Off — no
-     * account, no device, or no frequency — this never touches WorkManager on
-     * launch. Also pulls other devices' listening when the app comes to the
-     * front and it is more than half a day old.
-     */
+    /** Reads the settings and keeps the schedule in step with them. */
     fun init(app: Application) {
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _settings.value = read()
@@ -186,8 +165,6 @@ object DriveBackup {
         })
     }
 
-    // ---- Settings -----------------------------------------------------------
-
     fun setFrequency(frequency: BackupFrequency) = save { it.copy(frequency = frequency) }
 
     fun setOverCellular(on: Boolean) = save { it.copy(overCellular = on) }
@@ -205,12 +182,7 @@ object DriveBackup {
 
     fun dismissForkNotice() = save { it.copy(forkedTo = null) }
 
-    // ---- Account ------------------------------------------------------------
-
-    /**
-     * The first half of connecting: a token straight away if this phone has
-     * already granted one, or the consent sheet for the screen to show.
-     */
+    /** The first half of connecting: a token straight away if this phone has already granted. */
     suspend fun beginSignIn(context: Context): DriveAuth.Outcome =
         DriveAuth.authorize(context, _settings.value.account)
 
@@ -222,11 +194,7 @@ object DriveBackup {
         }
     }
 
-    /**
-     * Records whose Drive [token] is for and looks up the devices in it. With
-     * none there yet, this phone simply becomes the first; otherwise the
-     * screen asks which it is.
-     */
+    /** Records whose Drive [token] is for and looks up the devices in it. */
     suspend fun signedIn(context: Context, token: String) {
         val profile = DriveApi.profile(token)
         val email = profile.email ?: error("Couldn't tell which Google account that was")
@@ -235,7 +203,6 @@ object DriveBackup {
                 account = email,
                 accountName = profile.name,
                 needsSignIn = false,
-                // An error that was only the lost grant is answered by this.
                 lastError = if (it.needsSignIn) null else it.lastError,
             )
         }
@@ -244,7 +211,7 @@ object DriveBackup {
         if (_settings.value.needsDevice && found.isEmpty()) chooseNewDevice(context)
     }
 
-    /** Forgets the account and withdraws the grant. Everything in Drive stays. */
+    /** Forgets the account and withdraws the grant. */
     fun disconnect(context: Context) {
         val account = _settings.value.account ?: return
         save {
@@ -259,8 +226,6 @@ object DriveBackup {
         ListeningStats.peersChanged()
         scope.launch { DriveAuth.revoke(context.applicationContext, account) }
     }
-
-    // ---- Devices ------------------------------------------------------------
 
     /** Looks up the devices in Drive, for the device list and the chooser. */
     suspend fun refreshDevices(context: Context) {
@@ -278,10 +243,7 @@ object DriveBackup {
         }
     }
 
-    /**
-     * Backs this phone up as a device of its own. Its listening stays its own;
-     * every other device's is added to the Replay alongside it.
-     */
+    /** Backs this phone up as a device of its own. */
     fun chooseNewDevice(context: Context) {
         if (_settings.value.identity.deviceId != null) return
         save {
@@ -293,8 +255,6 @@ object DriveBackup {
                 ),
             )
         }
-        // First upload, and every other device's listening down, straight
-        // away rather than whenever the schedule next comes round.
         syncNow(context)
     }
 
@@ -305,8 +265,6 @@ object DriveBackup {
             if (!running.tryLock()) return@launch
             var restored = false
             try {
-                // A phone that has never synced has listening that is in no
-                // device yet, so it is kept and added to what comes down.
                 val keepLocal = _settings.value.identity.deviceId == null || !ReplaySync.hasSynced(app)
                 val (identity, summary) = withToken(app) { token ->
                     ReplaySync.restoreAs(app, token, _settings.value.identity, device, keepLocal) { step ->
@@ -319,30 +277,17 @@ object DriveBackup {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NeedsSignIn) {
-                // Already marked on the settings; the screen asks.
             } catch (e: Exception) {
                 _result.value = Result.Failed(e.message ?: e.javaClass.simpleName, restoring = true)
             } finally {
                 _progress.value = Progress.Idle
                 running.unlock()
             }
-            // Then a sync at once: this phone takes ownership of the device in
-            // Drive, and every other device's listening comes down. Run
-            // directly rather than through syncNow, so the line on the page
-            // keeps saying what the restore did.
             if (restored) runSync(app, push = true)
         }
     }
 
-    /**
-     * Deletes [device]'s backup from Drive: its listening leaves the Replay on
-     * every other phone.
-     *
-     * This phone's own backup can go too. Its Replay keeps everything — only
-     * the copy in Drive is deleted — and auto sync is switched off, or the
-     * next run would simply upload it all again. Syncing by hand starts a
-     * fresh backup under the same device.
-     */
+    /** Deletes [device]'s backup from Drive: its listening leaves the Replay on every other. */
     fun remove(context: Context, device: RemoteDevice) {
         val app = context.applicationContext
         val mine = device.deviceId == _settings.value.identity.deviceId
@@ -351,7 +296,6 @@ object DriveBackup {
             try {
                 withToken(app) { ReplaySync.remove(it, device) }
                 if (mine) {
-                    // Nothing is uploaded any more, so the next sync sends every month.
                     ReplaySync.clearSynced(app)
                     save {
                         it.copy(
@@ -366,7 +310,6 @@ object DriveBackup {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NeedsSignIn) {
-                // The screen asks.
             } catch (e: Exception) {
                 _result.value = Result.Failed(e.message ?: e.javaClass.simpleName, restoring = false)
             } finally {
@@ -374,8 +317,6 @@ object DriveBackup {
             }
         }
     }
-
-    // ---- Running ------------------------------------------------------------
 
     /** Syncs now, on this object's scope so leaving the screen doesn't stop it. */
     fun syncNow(context: Context) {
@@ -428,8 +369,6 @@ object DriveBackup {
         } catch (e: Exception) {
             val message = e.message ?: e.javaClass.simpleName
             save { it.copy(lastError = message) }
-            // A refusal (quota full, say) won't change by asking again in a
-            // minute; a dropped connection or a Drive hiccup might.
             RunOutcome.Failed(message, retryable = e is java.io.IOException && e !is DriveApi.DriveError)
         } finally {
             _progress.value = Progress.Idle
@@ -437,10 +376,7 @@ object DriveBackup {
         }
     }
 
-    /**
-     * Whether the schedule is due. A sync made by hand counts, so pressing
-     * the button the day before a weekly run doesn't make two.
-     */
+    /** Whether the schedule is due. */
     internal fun scheduledRunDue(): Boolean {
         val s = _settings.value
         if (s.account == null || s.needsDevice || s.frequency == BackupFrequency.OFF) return false
@@ -448,13 +384,7 @@ object DriveBackup {
         return System.currentTimeMillis() - s.lastSyncAt >= period / 2
     }
 
-    // ---- Plumbing -----------------------------------------------------------
-
-    /**
-     * Runs [block] with a token for the connected account, minting a second
-     * one if Drive refuses the first — tokens last an hour, and Play services
-     * will hand back a cached one that has just run out.
-     */
+    /** Runs [block] with a token for the connected account. */
     private suspend fun <T> withToken(context: Context, block: suspend (String) -> T): T {
         val first = token(context)
         return try {
@@ -491,9 +421,6 @@ object DriveBackup {
 
     private fun schedule(context: Context, frequency: BackupFrequency, cellular: Boolean, replace: Boolean) {
         val period = frequency.days * 24
-        // Android batches the run with whatever else is waking the phone in
-        // the last part of the period: a few hours for a daily sync, a day or
-        // so for the longer ones.
         val flex = when (frequency) {
             BackupFrequency.DAILY -> 6L
             BackupFrequency.WEEKLY -> 24L
@@ -550,10 +477,7 @@ object DriveBackup {
     }
 }
 
-/**
- * The scheduled half of [DriveBackup]: a full sync daily, weekly or monthly as
- * chosen, or — queued when the app opens — a pull of other devices' listening.
- */
+/** The scheduled half of [DriveBackup]: a full sync daily, weekly or monthly as chosen. */
 class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val push = inputData.getBoolean(DriveBackup.KEY_PUSH, true)
@@ -561,8 +485,6 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         return when (val outcome = DriveBackup.runSync(applicationContext, push)) {
             is DriveBackup.RunOutcome.Failed ->
                 if (outcome.retryable && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
-            // Busy: the screen is already running one. NeedsSignIn / NotReady:
-            // the screen asks, and no retry will help.
             else -> Result.success()
         }
     }

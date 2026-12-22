@@ -11,10 +11,10 @@ interface UiState {
   sidePanel: SidePanel;
   toggleSidePanel: (panel: Exclude<SidePanel, null>) => void;
   closeSidePanel: () => void;
-  /** The full-screen player: artwork, controls and lyrics over the artwork's mesh (report §7). */
+  /** The full-screen player: artwork, controls and lyrics over the artwork's mesh (report. */
   fullScreen: boolean;
   fullScreenPhase: FullScreenPhase;
-  /** Full-screen backdrop style: 'simple' (colored mesh) or 'glassy' (frosted refractive glass). */
+  /** Full-screen backdrop style: 'simple' (colored mesh) or 'glassy' (frosted refractive. */
   fullScreenTheme: FullScreenTheme;
   setFullScreenTheme: (theme: FullScreenTheme) => void;
   /** Remembered right-hand column in the full-screen player; closed by default. */
@@ -39,7 +39,7 @@ interface UiState {
   /** Audio Pipeline telemetry sheet opened from QualityBadge (miniplayer or full-screen). */
   audioPipelineOpen: boolean;
   setAudioPipelineOpen: (open: boolean) => void;
-  /** Monotonic token bumped by keyboard volume/mute shortcuts to briefly slide out the VolumeControl. */
+  /** Monotonic token bumped by keyboard volume/mute shortcuts to briefly slide out the. */
   volumeRevealToken: number;
   revealVolume: () => void;
 }
@@ -140,5 +140,4 @@ darkMedia.addEventListener('change', () => {
   if (useUi.getState().theme === 'system') applyTheme('system', true);
 });
 
-// For browser-driven tests, next to __bcPlayer.
 if (import.meta.env.DEV) Object.assign(window, { __bcUi: useUi });

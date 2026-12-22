@@ -20,26 +20,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
 
-/**
- * Spotify's own Canvas — the feature these other providers are named after.
- *
- * There is no public API for it. The web player asks for it with the `canvas`
- * GraphQL query on Pathfinder ([SpotifyCanvasQuery]), authenticated with a
- * bearer token minted from the listener's own session — see [SpotifyToken].
- * The older protobuf endpoint ([CANVAS_URL]) is kept as a fallback for when
- * that query fails outright.
- * That means this source is the one of the four that needs the listener to
- * hand something over first (Settings > their `sp_dc` session cookie); with
- * no cookie set [SpotifyToken.accessToken] returns null before any request is
- * made, so this is a free no-op until then.
- *
- * The wire format is hand-rolled rather than generated: the message shapes
- * are tiny — one string in, a handful of strings out — and pulling in protoc
- * codegen for two fields is not worth the build-time dependency. Field
- * numbers below are Spotify's own, not chosen by us; get them wrong and the
- * response silently parses to nothing rather than failing loudly, so they
- * are commented with what each one actually is.
- */
+/** Spotify's own Canvas — the feature these other providers are named after. */
 object SpotifyCanvas {
 
     private const val TAG = "SpotifyCanvas"
@@ -52,10 +33,7 @@ object SpotifyCanvas {
     private const val PATHFINDER_SEARCH_HASH =
         "bc1ca2fcd0ba1013a0fc88e6cc4f190af501851e3dafd3e1ef85840297694428"
 
-    /**
-     * spclient gates this path to Spotify's own apps by user agent; the web
-     * player's own UA is turned away, so this wears a mobile client's instead.
-     */
+    /** spclient gates this path to Spotify's own apps by user agent. */
     private const val SPOTIFY_APP_UA = "Spotify/9.0.34.593 iOS/18.4 (iPhone15,3)"
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -73,13 +51,6 @@ object SpotifyCanvas {
             return null
         }
 
-        // Pathfinder first: it's the search the web player's own search box
-        // calls, and in practice the one this kind of token is reliably let
-        // near — the plain REST endpoint below answers some requests and
-        // 429s others in a pattern that hasn't been possible to pin down from
-        // outside Spotify. Kept as the fallback rather than dropped, since a
-        // client token failing to mint takes Pathfinder down with it but
-        // leaves REST still reachable.
         if (disabled()) return null
         val hit = searchViaPathfinder(title, artist, album, token)
             ?: searchViaRest(title, artist, album, token)
@@ -105,15 +76,7 @@ object SpotifyCanvas {
         )
     }
 
-    /**
-     * Doesn't re-check the hit's title and artist the way [searchViaRest]
-     * does: the fields a GraphQL response like this carries aren't published
-     * anywhere, so pulling `name`/`artists` back out the way the REST
-     * response's documented shape allows would be a guess. Spotify's own
-     * relevance ranking on a "title artist album" query is trusted instead,
-     * the same way [firstTrackUri] trusts an album's own track listing rather
-     * than re-checking it.
-     */
+    /** Doesn't re-check the hit's title and artist the way [searchViaRest] does. */
     private fun searchViaPathfinder(title: String, artist: String, album: String?, token: String): TrackHit? {
         if (disabled()) return null
         val clientToken = SpotifyToken.clientToken()
@@ -223,11 +186,7 @@ object SpotifyCanvas {
         return null
     }
 
-    /**
-     * A release's canvas, read off its first track — Spotify hangs Canvas off
-     * individual tracks, not the release itself, so there is no album-level
-     * lookup to make directly.
-     */
+    /** A release's canvas, read off its first track. */
     suspend fun searchAlbum(album: String, artist: String): CanvasArtwork? {
         if (disabled()) return null
         val token = SpotifyToken.accessToken() ?: return null
@@ -287,14 +246,7 @@ object SpotifyCanvas {
             ?.jsonObject?.get("uri")?.jsonPrimitive?.contentOrNull
     }
 
-    /**
-     * [SpotifyToken.clientToken] on top of the bearer — api.spotify.com and
-     * spclient both turn away a request carrying only the bearer with a 429,
-     * which reads exactly like rate limiting on the very first request of a
-     * session until you notice that's what it always says. Sent whenever
-     * minting one succeeds; omitted otherwise rather than failing the call,
-     * since some of these endpoints still answer without it.
-     */
+    /** [SpotifyToken.clientToken] on top of the bearer. */
     private fun authHeaders(token: String): Map<String, String> {
         val headers = mutableMapOf("Authorization" to "Bearer $token", "User-Agent" to CANVAS_UA)
         if (!disabled()) SpotifyToken.clientToken()?.let { headers["Client-Token"] = it }
@@ -309,18 +261,12 @@ object SpotifyCanvas {
         return wanted.all { want -> credited.any { it == want } }
     }
 
-    // ---- Pathfinder: the `canvas` GraphQL query ------------------------
-
     /** The live `canvas` query hash, read off the web player's own scripts. */
     private val queryHashes = SpotifyCanvasQuery.QueryHashes(
         fetch = { url -> if (disabled()) null else canvasGet(url, mapOf("User-Agent" to CANVAS_UA)) },
     )
 
-    /**
-     * The track's canvas, asked for the way the current web player does; the
-     * older `canvaz-cache` endpoint only when that query fails outright (not
-     * when it answers that there's no canvas — that answer is final).
-     */
+    /** The track's canvas, asked for the way the current web player does. */
     private fun fetchCanvasUrl(trackUri: String, token: String): String? =
         when (val answer = fetchCanvasViaPathfinder(trackUri, token)) {
             is SpotifyCanvasQuery.Answer.Found -> {
@@ -328,8 +274,6 @@ object SpotifyCanvas {
                 answer.url
             }
             is SpotifyCanvasQuery.Answer.NoCanvas -> {
-                // Pathfinder's answer isn't the last word: a video canvas can come back there
-                // in a shape this can't play while canvaz-cache still hands out the plain .cnvs.mp4.
                 Log.d(TAG, "pathfinder: no playable canvas for $trackUri (${answer.detail}); trying canvaz-cache")
                 fetchCanvasViaCanvaz(trackUri, token)
             }
@@ -361,14 +305,11 @@ object SpotifyCanvas {
         if (body == null) return SpotifyCanvasQuery.Answer.Failed("http $code")
 
         val answer = SpotifyCanvasQuery.parse(body)
-        // A rebuilt web player retires the old hash: look it up again once.
         if (answer is SpotifyCanvasQuery.Answer.Failed && answer.staleHash && !isRetry) {
             return fetchCanvasViaPathfinder(trackUri, token, isRetry = true)
         }
         return answer
     }
-
-    // ---- canvaz-cache: protobuf request/response (fallback) ------------
 
     private data class CanvasHit(val id: String?, val url: String, val trackUri: String?)
 
@@ -396,12 +337,6 @@ object SpotifyCanvas {
         }.onFailure { Log.w(TAG, "canvaz-cache request threw: ${it.message}") }.getOrNull() ?: return null
 
         if (disabled()) return null
-        // The structured parse first — it can tell this track's own clip apart
-        // from another one Spotify bundled in the same response. The regex is
-        // the fallback: it only needs a *.cnvs.mp4 URL to be sitting somewhere
-        // in the bytes as a plain UTF-8 string, so it still finds a clip if a
-        // field number above turns out to be stale even though the search
-        // above already picked the right track.
         val hits = decodeCanvasResponse(bytes)
         val structured = hits.firstOrNull { it.trackUri == trackUri }?.url ?: hits.firstOrNull()?.url
         if (structured != null) return structured
@@ -430,11 +365,7 @@ object SpotifyCanvas {
         return request.toByteArray()
     }
 
-    /**
-     * `CanvasResponse { repeated Canvas canvases = 1; }`, `Canvas { id = 1;
-     * canvas_url = 2; ...; track_uri = 5; ... }` — only the fields this needs
-     * are read, everything else is skipped rather than modelled.
-     */
+    /** `CanvasResponse { repeated Canvas canvases = 1; }`, `Canvas { id = 1; canvas_url = 2. */
     private fun decodeCanvasResponse(bytes: ByteArray): List<CanvasHit> = runCatching {
         val hits = mutableListOf<CanvasHit>()
         val input = CodedInputStream.newInstance(bytes)

@@ -1,16 +1,6 @@
-/**
- * Whether one catalogue's track is the same recording as another's: a port of
- * TrackMatcher.kt (shared/…/data/sources), line for line where it can be.
- *
- * Titles are taken apart into the words that carry identity (must agree), the
- * markers of a different take — remix, live, acoustic (must agree in both
- * directions) — and packaging (film names, "Official Video": a tie-break,
- * never a veto). Then the credit and the runtime are checked against that.
- * The reasoning behind every rule is in the Kotlin file's comments; the
- * comments here only mark where JavaScript needed something different.
- */
+/** Whether one catalogue's track is the same recording as another's. */
 
-/** One row from a catalogue: a YouTube Music search result, a Spotify track, an addon's answer. */
+/** One row from a catalogue: a YouTube Music search result, a Spotify track. */
 export interface MatchCandidate {
   title: string;
   /** Credited artists, as one string ("A, B & C"). */
@@ -37,8 +27,6 @@ interface TitleParts {
   versions: Set<string>;
   context: Set<string>;
 }
-
-// ── Weights ─────────────────────────────────────────────────────────────
 
 const BASE = 100;
 const ARTIST_EXACT = 25;

@@ -5,11 +5,7 @@ import androidx.compose.ui.Modifier
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.playback.PlaybackPosition
 
-/**
- * [LyricsPanel] for a screen in another module — the Android TV app's — that
- * only holds a [PlaybackPosition]: builds the lyric playhead from it, so the
- * internal playhead type never has to leave this module.
- */
+/** [LyricsPanel] for a screen in another module — the Android TV app's. */
 @Composable
 fun SyncedLyricsPanel(
     lines: List<LyricLine>,

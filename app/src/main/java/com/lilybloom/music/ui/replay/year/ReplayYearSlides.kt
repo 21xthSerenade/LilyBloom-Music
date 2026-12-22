@@ -81,12 +81,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * One card of the year story, drawn over the backdrop the shell has already
- * laid down. Every card follows the same three beats: the line that sets it up,
- * the reveal at [YearSlide.revealAtMs] (which is when the clip's chorus lands),
- * and the detail after it.
- */
+/** One card of the year story, drawn over the backdrop the shell has already laid down. */
 @Composable
 fun YearSlideContent(slide: YearSlide, year: ReplayYear, palette: MeshPalette) {
     val accent = remember(palette) { accentOf(palette) }
@@ -130,8 +125,6 @@ fun YearSlideContent(slide: YearSlide, year: ReplayYear, palette: MeshPalette) {
     }
 }
 
-// ── Type ────────────────────────────────────────────────────────────────────
-
 private val Setup = TextStyle(fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp)
 private val Huge = TextStyle(fontWeight = FontWeight.W900, letterSpacing = (-3).sp, color = Color.White)
 private val Detail = TextStyle(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.W600, color = Color.White)
@@ -144,26 +137,20 @@ private fun SetupLine(text: String, start: Long = 120) {
     KineticText(listOf(HeadlineRun(text, bold = true)), start = start, style = Setup)
 }
 
-// ── Cards ───────────────────────────────────────────────────────────────────
-
 @Composable
 private fun ColumnScope.Opener(year: ReplayYear, accent: Color, confetti: List<Color>) {
     val clock = LocalSlideClock.current
     val reveal = YearSlide.OPENER.revealAtMs
-    // The title first, set and timed like every other card's opening line.
     SetupLine(
         stringResource(R.string.replay_year_opener_start) + " " + year.year + " " +
             stringResource(R.string.replay_year_opener_end),
     )
     Spacer(Modifier.height(12.dp))
-    // The year, slammed down a digit at a time onto a wall of the year's
-    // covers drifting past behind it, in whatever height the words above leave.
     Box(
         Modifier.fillMaxWidth().weight(1f),
         contentAlignment = Alignment.Center,
     ) {
         CoverWall(year, start = 60L, modifier = Modifier.matchParentSize())
-        // A pool of shade under the digits, so they read over any artwork.
         Box(
             Modifier
                 .matchParentSize()
@@ -191,7 +178,6 @@ private fun ColumnScope.Opener(year: ReplayYear, accent: Color, confetti: List<C
         }
     }
     Spacer(Modifier.height(12.dp))
-    // Underneath the year, once it has landed.
     Text(
         stringResource(R.string.replay_year_opener_detail),
         style = Detail.copy(fontWeight = FontWeight.W500),
@@ -201,17 +187,7 @@ private fun ColumnScope.Opener(year: ReplayYear, accent: Color, confetti: List<C
     Spacer(Modifier.height(8.dp))
 }
 
-/**
- * The year's covers as a tilted wall: three rows drifting in turn left and
- * right, wider than the card so it runs off both edges, and fading out at the
- * top and bottom. The rows sweep in from their own sides at [start] while the
- * whole wall settles back from a little too close.
- *
- * Each row is the same few covers over and over, so it loops without a seam:
- * it moves by less than one run of covers, then starts again where the next
- * run is identical. All the movement is read in layers off the slide's clock,
- * so nothing here recomposes as it drifts.
- */
+/** The year's covers as a tilted wall: three rows drifting in turn left and right. */
 @Composable
 private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
     val clock = LocalSlideClock.current
@@ -232,16 +208,12 @@ private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
     if (rows.isEmpty()) return
     Box(
         modifier
-            // Wider than the card by a margin each side, so the tilt never shows a
-            // corner. Outside the layer below, which would otherwise clip it back
-            // to the column's own width.
             .layout { measurable, constraints ->
                 val bleed = WALL_BLEED.roundToPx()
                 val width = constraints.maxWidth + bleed * 2
                 val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                 layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
             }
-            // Faded out top and bottom: drawn offscreen, then cut by a gradient.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
@@ -274,10 +246,8 @@ private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
                 },
         ) {
             rows.forEachIndexed { r, covers ->
-                // Most of the sweep is done a third of the way in, on its ease-out.
                 clock.beat(start + r * 120L + 360L, Haptic.Tick)
                 val leftward = r % 2 == 0
-                // Enough copies to cover the card twice over plus one run to loop through.
                 val shown = remember(covers) { List(covers.size + 10) { covers[it % covers.size] } }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
@@ -288,7 +258,6 @@ private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
                             val run = covers.size * step
                             val t = clock.elapsed()
                             val drift = if (clock.reduceMotion) 0f else (t * WALL_SPEED_DP * density / 1000f) % run
-                            // Rows enter from their own side, then keep drifting the same way.
                             val sweep = if (clock.reduceMotion) {
                                 0f
                             } else {
@@ -312,11 +281,7 @@ private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
     }
 }
 
-/**
- * SF Pro's Heavy cut, for the year alone. The app's own family stops at Bold
- * (its W900 falls back to that), which is too light for the one word the
- * story opens on.
- */
+/** SF Pro's Heavy cut, for the year alone. */
 private val YearDigits = FontFamily(Font(R.font.sf_pro_display_heavy, FontWeight.W900))
 
 private val WALL_COVER = 96.dp
@@ -348,7 +313,6 @@ private fun ColumnScope.Minutes(year: ReplayYear, accent: Color, confetti: List<
                 modifier = Modifier
                     .enter(clock, reveal, duration = 320, fromY = 0.dp, fromScale = 0.6f)
                     .graphicsLayer {
-                        // A punch as the figure lands.
                         val p = window(clock.elapsed(), landed, 360)
                         val s = 1f + 0.14f * sin(p * PI.toFloat())
                         scaleX = s
@@ -421,10 +385,7 @@ private fun ColumnScope.BusiestDay(year: ReplayYear, accent: Color) {
     }
 }
 
-/**
- * The whole year as twelve rows of days, each lit by how much was played on
- * it, drawing in a month at a time; then the busiest day flares.
- */
+/** The whole year as twelve rows of days, each lit by how much was played on it. */
 @Composable
 private fun YearGrid(year: ReplayYear, busiest: String, accent: Color, reveal: Long, modifier: Modifier) {
     val clock = LocalSlideClock.current
@@ -589,7 +550,6 @@ private fun ColumnScope.Genres(year: ReplayYear, accent: Color) {
     Spacer(Modifier.weight(0.5f))
     Column(Modifier.fillMaxWidth().clipToBounds()) {
         genres.forEachIndexed { index, genre ->
-            // The top genre stands out; the rest share one size.
             val size = if (index == 0) 70.sp else 60.sp
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -611,8 +571,6 @@ private fun ColumnScope.Genres(year: ReplayYear, accent: Color) {
                     color = accent,
                     modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
                 )
-                // A long name ("Bollywood", "Singer-Songwriter") shrinks to the
-                // width of the card rather than running off its edge.
                 BasicText(
                     genre.title.replaceFirstChar { it.titlecase() },
                     style = huge(size).copy(lineHeight = 0.95.em, color = if (index == 0) accent else Color.White),
@@ -634,7 +592,6 @@ private fun ColumnScope.ArtistReveal(year: ReplayYear, accent: Color, confetti: 
     val top = summary.artists.firstOrNull() ?: return
     SetupLine(stringResource(R.string.replay_year_artist_start))
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-        // The countdown: the rest of the top five flicker past before the one.
         val runners = summary.artists.drop(1).take(4).reversed()
         val step = if (runners.isEmpty()) 0L else ((reveal - 1_500L) / runners.size).coerceAtMost(420L)
         runners.forEachIndexed { index, artist ->
@@ -691,7 +648,6 @@ private fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: Li
     val song = top.song
     SetupLine(stringResource(R.string.replay_year_song_start))
     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-        // The wait: a blank sleeve, breathing, until the record turns over.
         Box(
             Modifier
                 .size(230.dp)
@@ -723,15 +679,12 @@ private fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: Li
                 .breathe(clock, reveal + 900)
                 .graphicsLayer {
                     if (clock.reduceMotion) return@graphicsLayer
-                    // The sleeve turning over as it lands.
                     rotationY = 90f * (1f - easeOutCubic(window(clock.elapsed(), reveal, 420)))
                     cameraDistance = 14f * density
                 }
                 .slam(clock, reveal, from = 1.8f),
         )
     }
-    // The title typed out a letter at a time, each one felt as it appears. Only
-    // as far as two lines can show; the rest is cut off anyway.
     for (i in 1..song.title.length.coerceAtMost(TYPED_FELT)) clock.beat(reveal + TYPE_DELAY + i * TYPE_MS, Haptic.Tick)
     val typed by remember(song.title, clock) {
         derivedStateOf {
@@ -828,7 +781,6 @@ private fun ColumnScope.Months(year: ReplayYear, accent: Color) {
         val travel = ((card + gap) * tops.size - gap - maxWidth).coerceAtLeast(0.dp)
         val passes = (travel / (card + gap)).toInt()
         for (k in 1..passes) {
-            // When the eased scroll has carried k cards' widths past, found on its own curve.
             val p = inverseOf(::easeInOutCubic, (card + gap).value * k / travel.value)
             clock.beat(RIBBON_START + (RIBBON_MS * p).toLong(), Haptic.Tick)
         }
@@ -997,13 +949,7 @@ private fun SummaryStat(label: String, value: String, start: Long, modifier: Mod
     }
 }
 
-// ── Colour ──────────────────────────────────────────────────────────────────
-
-/**
- * The card's highlight: the most colourful of its four mesh colours, lifted
- * until it reads against the darkened backdrop. Sampled from the card's own
- * palette so every card's accent belongs to its backdrop.
- */
+/** The card's highlight: the most colourful of its four mesh colours. */
 internal fun accentOf(palette: MeshPalette): Color {
     val hsl = FloatArray(3)
     val best = palette.colors.maxByOrNull { color ->
@@ -1025,8 +971,6 @@ private fun confettiOf(palette: MeshPalette): List<Color> {
         Color(ColorUtils.HSLToColor(hsl))
     } + Color.White
 }
-
-// ── Timings shared by an animation and its haptics ──────────────────────────
 
 private const val BAR_START = 150L
 private const val BAR_STAGGER = 45L

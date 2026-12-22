@@ -75,17 +75,7 @@ private enum class IdentifyState {
     FAILED,
 }
 
-/**
- * Identify song, inside LilyBloom: the Identify song chip in Search opens
- * this popup — the updater alert's own card, per the popup rule — and
- * the app listens here rather than handing the melody to another app.
- * Words it hears (sung lyrics, a spoken title) become a search query
- * through [onQuery], so results appear in Search and a tap plays. A
- * session it cannot name says so honestly and offers Google's hum
- * search only as the last action. The microphone is optional:
- * refusing it closes nothing else, and the rest of the app is exactly
- * as usable as before.
- */
+/** Identify song, inside LilyBloom: the Identify song chip in Search opens this popup. */
 @Composable
 fun IdentifySongPopup(
     hazeState: HazeState,
@@ -126,8 +116,6 @@ fun IdentifySongPopup(
         if (granted) startListening() else state = IdentifyState.MIC_DENIED
     }
 
-    // Open straight into listening when the microphone is already
-    // granted; otherwise explain first and let the tap ask.
     LaunchedEffect(Unit) {
         val granted = ContextCompat.checkSelfPermission(
             context,
@@ -136,7 +124,6 @@ fun IdentifySongPopup(
         if (granted) startListening()
     }
 
-    // The timer, and the session settling itself at the limit.
     LaunchedEffect(state) {
         if (state != IdentifyState.LISTENING) return@LaunchedEffect
         while (elapsed < LISTEN_SECONDS) {
@@ -180,8 +167,6 @@ fun IdentifySongPopup(
                 text = stringResource(
                     when (state) {
                         IdentifyState.LISTENING -> R.string.identify_song_listening
-                        // The heard words are being matched against the
-                        // catalogue; the wait is named, not silent.
                         IdentifyState.SEARCHING -> R.string.identify_song_searching
                         else -> R.string.identify_song
                     },
@@ -288,8 +273,6 @@ fun IdentifySongPopup(
                     onClick = ::dismiss,
                 )
                 AlertRule()
-                // Google's hum search is the last door, only after the
-                // in-app session has honestly come back empty.
                 AlertAction(
                     label = stringResource(R.string.identify_song_google_fallback),
                     emphasised = false,
@@ -376,10 +359,7 @@ private fun ListeningBars(level: Float) {
 }
 
 
-/**
- * Hosts the listening popup for the root shell, keeping its wiring out
- * of the already-large root composable.
- */
+/** Hosts the listening popup for the root shell. */
 @Composable
 fun IdentifySongHost(
     show: MutableState<Boolean>,
@@ -402,15 +382,7 @@ fun IdentifySongHost(
     )
 }
 
-/**
- * The last door for Identify song, reached only after the in-app
- * session has honestly come back empty or the microphone was refused:
- * Google's hum search, which can name a wordless melody LilyBloom
- * cannot yet. Neither YouTube Music nor Google publishes a
- * hum-to-search intent, so this walks the closest real doors in order:
- * YouTube Music's search page, Google's voice search, any other voice
- * search, and finally the search page in a browser.
- */
+/** The last door for Identify song, reached only after the in-app session has honestly. */
 private fun openSongIdentificationFallback(context: Context) {
     val searchPage = Uri.parse("https://music.youtube.com/search")
     val doors = listOf(
@@ -426,9 +398,7 @@ private fun openSongIdentificationFallback(context: Context) {
             context.startActivity(door)
             return
         } catch (_: ActivityNotFoundException) {
-            // That app is not on this device; try the next door.
         } catch (_: SecurityException) {
-            // The app is there but will not take the intent from us.
         }
     }
     Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()

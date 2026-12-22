@@ -93,8 +93,6 @@ fun TvSearchScreen(
         scope.launch { mediaController?.playSongs(listOf(song), 0) }
         onNavigateToNowPlaying()
     }
-    // Whatever is played or opened from here is remembered, as the phone does,
-    // so it shows under Recent Searches next time.
     val playResult: (Song) -> Unit = { song ->
         viewModel.recordEntity(
             SearchHistoryEntity(
@@ -201,7 +199,6 @@ fun TvSearchScreen(
                         }
                         when {
                             type != null -> onNavigateToDetail(entity.id, entity.title, entity.subtitle, entity.artworkUrl, type)
-                            // A typed query with nothing behind it: run it again.
                             entity.id.startsWith("q:") || entity.id.isBlank() -> viewModel.searchFor(entity.title)
                             else -> playSong(
                                 Song(
@@ -258,10 +255,7 @@ fun TvSearchScreen(
     }
 }
 
-/**
- * Before a search: what was searched for lately, laid out as the results are —
- * a grid of lockups — with a Clear on its heading.
- */
+/** Before a search: what was searched for lately, laid out as the results are. */
 private fun LazyListScope.idleContent(
     history: List<com.lilybloom.music.data.model.SearchHistoryEntity>,
     onHistory: (com.lilybloom.music.data.model.SearchHistoryEntity) -> Unit,
@@ -303,10 +297,7 @@ private fun LazyListScope.idleContent(
 /** Columns in Search's grids: the recent searches and a single-kind result list. */
 private const val GridColumns = 5
 
-/**
- * One row of a five-column grid, aligned to the safe margins. Short rows keep
- * their cells the width of a full row's.
- */
+/** One row of a five-column grid, aligned to the safe margins. */
 @Composable
 private fun TvGridRow(count: Int, cell: @Composable RowScope.(index: Int, cell: Modifier) -> Unit) {
     Row(

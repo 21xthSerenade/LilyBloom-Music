@@ -8,15 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * [KuGou]'s header/footer credit stripping — see [KuGou.stripCredits]. The
- * fixture below is a live `lyrics.kugou.com/download` response for
- * "Heartbreak Anniversary" (Giveon), captured while building this source, so
- * this is what the real header block actually looks like: a non-stamped
- * `[id:]`/`[ti:]`/`[ar:]`/`[al:]`/`[by:]` preamble, then three stamped lines —
- * the title repeated, a "Lyrics by：" credit, and a "Composed by：" credit —
- * before the first sung word.
- */
+/** [KuGou]'s header/footer credit stripping — see [KuGou.stripCredits]. */
 class KuGouTest {
 
     private val fixture = """
@@ -99,7 +91,6 @@ class KuGouTest {
 
     @Test
     fun `QQ's notice relayed through BetterLyrics Portato is no lyrics either`() {
-        // A QRC line as Portato sends it, every character stamped.
         val qrc = "此歌曲为没有填词的纯音乐，请您欣赏".mapIndexed { i, c -> "$c(${i * 300},300)" }
             .joinToString("", prefix = "[0,5100]")
         val lines = ProviderLyrics.parse(qrc)!!

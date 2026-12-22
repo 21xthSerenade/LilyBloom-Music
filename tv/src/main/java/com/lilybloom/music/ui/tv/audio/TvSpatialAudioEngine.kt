@@ -3,10 +3,7 @@ package com.lilybloom.music.ui.tv.audio
 import android.media.audiofx.Virtualizer
 import com.lilybloom.music.data.DebugLog as Log
 
-/**
- * Spatial Audio & 3D Surround Virtualizer Engine for TV speakers, soundbars, and headphones.
- * Expands stereo audio into a wide, immersive spatial soundstage.
- */
+/** Spatial Audio & 3D Surround Virtualizer Engine for TV speakers, soundbars. */
 object TvSpatialAudioEngine {
     private const val TAG = "TvSpatialAudioEngine"
     private var virtualizer: Virtualizer? = null
@@ -18,7 +15,7 @@ object TvSpatialAudioEngine {
             release()
             virtualizer = Virtualizer(0, audioSessionId).apply {
                 if (strengthSupported) {
-                    setStrength(1000.toShort()) // Full 3D spatial immersion
+                    setStrength(1000.toShort())
                 }
                 enabled = isEnabled
             }

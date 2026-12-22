@@ -47,10 +47,7 @@ import com.lilybloom.music.ui.icons.SfIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/**
- * Settings → Backup and Restore's way in: one row, with how often it syncs on the
- * right, opening [DriveBackupScreen].
- */
+/** Settings → Backup and Restore's way in: one row, with how often it syncs on the right. */
 @Composable
 internal fun DriveBackupSettingsRow(title: String, onClick: () -> Unit) {
     val settings by DriveBackup.settings.collectAsStateWithLifecycle()
@@ -68,20 +65,7 @@ internal fun DriveBackupSettingsRow(title: String, onClick: () -> Unit) {
     )
 }
 
-/**
- * Settings → Backup and Restore → Google Drive backup, a page of its own: the account,
- * the last sync and a progress bar while one runs, which device this phone
- * is, how often it syncs, and every device whose listening adds up in Replay.
- *
- * Pushed on the app's navigator like every other Settings page, so Back and the
- * top bar's back button leave it the same way. Its questions — disconnect,
- * remove a device, rename this one — are asked in the app's frosted alerts,
- * which need the app's blur, so they are raised to [com.lilybloom.music.MainActivity]
- * the way Settings raises its own.
- *
- * A sync or restore keeps going if the page is left: it runs on
- * [DriveBackup]'s own scope, and the bar picks it up again on coming back.
- */
+/** Settings → Backup and Restore → Google Drive backup, a page of its own: the account. */
 @Composable
 fun DriveBackupScreen(
     contentPadding: PaddingValues,
@@ -101,13 +85,8 @@ fun DriveBackupScreen(
     val available = remember { DriveAuth.available(context) }
 
     var connectError by remember { mutableStateOf<String?>(null) }
-    // What to do once the consent sheet is answered: connecting is its own
-    // errand, but "Sync now" on a lost grant should carry on afterwards.
     var afterSignIn by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    // After connecting: a Drive with devices in it means this phone has to be
-    // told which it is, so the chooser opens straight away — once, from here,
-    // rather than from an effect that would reopen it on every return.
     val afterConnect: () -> Unit = {
         if (DriveBackup.settings.value.needsDevice) onOpenDevices()
     }
@@ -117,9 +96,6 @@ fun DriveBackupScreen(
     ) { answer ->
         val then = afterSignIn
         afterSignIn = null
-        // Backed out of the sheet with nothing to say: nothing to report. A
-        // sheet that failed instead (an unregistered app, a network error)
-        // still comes back cancelled, but with the reason in its data.
         if (answer.resultCode != Activity.RESULT_OK && answer.data == null) {
             return@rememberLauncherForActivityResult
         }
@@ -161,8 +137,6 @@ fun DriveBackupScreen(
         }
     }
 
-    // The device list is looked up each time the page opens, so it never
-    // describes a phone that has since been removed or renamed.
     LaunchedEffect(settings.account) {
         if (settings.account != null && !settings.needsSignIn) DriveBackup.refreshDevices(context)
     }
@@ -186,7 +160,6 @@ fun DriveBackupScreen(
             return@Column
         }
 
-        // ---- Last sync, and the bar while one runs --------------------------
         SettingsGroup(topSpacing = 0.dp) {
             SettingsRow(
                 icon = if (settings.lastSyncAt > 0 && settings.lastError == null) SfIcons.CloudDone else SfIcons.Cloud,
@@ -231,7 +204,6 @@ fun DriveBackupScreen(
             )
         }
 
-        // ---- Account --------------------------------------------------------
         SettingsGroup(
             header = stringResource(R.string.drive_account_header),
             footer = connectError?.let { stringResource(R.string.drive_connect_failed, it) },
@@ -262,7 +234,6 @@ fun DriveBackupScreen(
             }
         }
 
-        // ---- This phone -----------------------------------------------------
         if (connected) {
             SettingsGroup(
                 header = stringResource(R.string.drive_this_phone_header),
@@ -292,7 +263,6 @@ fun DriveBackupScreen(
             }
         }
 
-        // ---- Schedule -------------------------------------------------------
         ChoiceGroup(
             header = stringResource(R.string.drive_auto_sync_header),
             options = BackupFrequency.entries,
@@ -319,7 +289,6 @@ fun DriveBackupScreen(
             )
         }
 
-        // ---- Devices --------------------------------------------------------
         if (connected && !settings.needsSignIn) {
             SettingsGroup(
                 header = stringResource(R.string.drive_devices_header),
@@ -356,7 +325,6 @@ fun DriveBackupScreen(
             }
         }
 
-        // ---- Restore --------------------------------------------------------
         SettingsGroup(
             header = stringResource(R.string.drive_restore_header),
             footer = stringResource(R.string.drive_backup_footer),

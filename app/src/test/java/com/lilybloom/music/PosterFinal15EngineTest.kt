@@ -13,13 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final15 poster export rules: a motion photo's hard budget must
- * not kill the encoder, so the encode ladder changes the mode, the
- * rate and the frame in that order instead of carrying one rejected
- * configuration down every frame rate, and the GIF's palette is cut
- * from the frame with dithering instead of a fixed 3-3-2 cube.
- */
+/** The final15 poster export rules: a motion photo's hard budget must not kill the encoder, so the
+ * encode ladder changes the mode, the rate and the frame in that order instead of carrying one
+ * rejected configuration down every frame rate. */
 class PosterFinal15EngineTest {
 
     @Test
@@ -28,35 +24,25 @@ class PosterFinal15EngineTest {
             width = 1080, height = 1920, frameRate = 90,
             bitrate = 4_800_000, constantBitrate = true,
         )
-        // The user's pick first, exactly as chosen.
         assertEquals(PosterBitrateMode.CBR, ladder[0].mode)
         assertEquals(1080, ladder[0].width)
         assertEquals(90, ladder[0].frameRate)
-        // Then the same frame and rate in variable bitrate: the mode
-        // is the first thing a refusing encoder is relieved of, not
-        // the frame rate the user picked.
         assertEquals(PosterBitrateMode.VBR, ladder[1].mode)
         assertEquals(1080, ladder[1].width)
         assertEquals(90, ladder[1].frameRate)
-        // Frame rate steps follow, still at the requested frame.
         val fullFrameRates = ladder
             .filter { it.width == 1080 && it.mode == PosterBitrateMode.VBR }
             .map { it.frameRate }
         assertEquals(listOf(90, 60, 30, 24), fullFrameRates)
-        // Smaller frames follow, two thirds then half, even sides.
         val widths = ladder.map { it.width }.distinct()
         assertEquals(listOf(1080, 720, 540), widths)
         assertTrue(ladder.all { it.width % 2 == 0 && it.height % 2 == 0 })
-        // Constant quality stands before the desperate rung, and the
-        // desperate rung is last, at half size with a raised bitrate.
         val cqIndex = ladder.indexOfFirst { it.mode == PosterBitrateMode.CQ }
         assertTrue(cqIndex > 0 && cqIndex < ladder.size - 1)
         val last = ladder.last()
         assertEquals(540, last.width)
         assertEquals(24, last.frameRate)
         assertEquals(PosterBitrateMode.VBR, last.mode)
-        // Every budgeted rung spends the same total bitrate, so the
-        // estimate the editor showed is the size that lands.
         assertTrue(
             ladder.dropLast(1).all { it.bitrate == 4_800_000 },
         )
@@ -65,15 +51,10 @@ class PosterFinal15EngineTest {
 
     @Test
     fun motionLadderAtLowRateAndLeanBitrate() {
-        // The 30 fps request that died at 24: variable bitrate at the
-        // request is the second rung, before any step down.
         val ladder = posterEncodeLadder(1080, 1920, 30, 3_732_480, true)
         assertEquals(PosterBitrateMode.CBR, ladder[0].mode)
         assertEquals(30, ladder[1].frameRate)
         assertEquals(PosterBitrateMode.VBR, ladder[1].mode)
-        // Bits per pixel only ever rise down the budgeted rungs: the
-        // same bits over fewer frames or a smaller frame is how a
-        // per-frame encoder floor is cleared inside the budget.
         val budgeted = ladder.dropLast(1)
             .filter { it.mode != PosterBitrateMode.CQ }
         val bitsPerPixel = budgeted.map {
@@ -82,8 +63,6 @@ class PosterFinal15EngineTest {
         assertTrue(
             bitsPerPixel.zipWithNext().all { (a, b) -> b >= a - 1e-9 },
         )
-        // The desperate rung raises a lean bitrate to a floor a
-        // half-size frame can encode richly.
         assertEquals(1_500_000, posterEncodeLadder(1080, 1920, 30, 400_000, true).last().bitrate)
     }
 
@@ -97,10 +76,6 @@ class PosterFinal15EngineTest {
 
     @Test
     fun budgetCeilingLeavesHeadroomOverTheStartingBitrate() {
-        // Ten seconds at 1080 by 1920: the starting bitrate is the
-        // lean bits-per-pixel rate, and the ceiling is the whole
-        // video share of the budget, so a reluctant encoder's floor
-        // can be met without spending past the budget.
         val starting = posterVideoBitrate(
             1080, 1920, 30, 10, motionPhoto = true,
         )
@@ -145,8 +120,6 @@ class PosterFinal15EngineTest {
 
     @Test
     fun adaptivePaletteSpendsColoursWhereTheFrameIs() {
-        // A smooth two-axis gradient: far more colours than the
-        // palette holds, none of them near the 3-3-2 cube's corners.
         val width = 256
         val height = 256
         val pixels = IntArray(width * height) { i ->
@@ -157,7 +130,6 @@ class PosterFinal15EngineTest {
         val palette = gifAdaptivePalette(pixels)
         assertEquals(256, palette.size)
         assertTrue(palette.distinct().size > 200)
-        // A frame of few colours keeps every one exactly.
         val few = intArrayOf(
             0x112233, 0x445566, 0x778899, 0x112233, 0x445566, 0x112233,
         )
@@ -171,10 +143,6 @@ class PosterFinal15EngineTest {
 
     @Test
     fun ditheringKeepsLocalToneWhereBandingLostIt() {
-        // A slow gradient across a narrow colour range, the case the
-        // fixed cube posterised worst: whole bands snapped to one
-        // cube colour. Judged on 8 by 8 block averages, which is how
-        // the eye reads a dithered tone.
         val width = 256
         val height = 64
         val pixels = IntArray(width * height) { i ->

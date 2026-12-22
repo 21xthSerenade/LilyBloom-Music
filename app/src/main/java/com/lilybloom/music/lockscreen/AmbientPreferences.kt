@@ -10,16 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /** How the cover fills the ambient screen. */
 enum class AmbientArtworkStyle { FULL, BLUR }
 
-/**
- * Everything about how the ambient player looks, in one value the
- * settings section edits and [AmbientActivity] reads live. Percent
- * fields are signed adjustments around the designed size: 0 is the
- * size ambient shipped with, the slider runs minus to plus either
- * side of it, and the drawn size is the base scaled by
- * `1 + percent / 100`.
- */
+/** Everything about how the ambient player looks. */
 data class AmbientStyle(
-    /** A built-in lyric face id, or [com.lilybloom.music.ui.fonts.ImportedFonts.CHOICE_IMPORTED]. */
+    /** A built-in lyric face id, or. */
     val fontChoice: String = DEFAULT_FONT_CHOICE,
     /** The imported TTF/OTF file, when [fontChoice] names one. */
     val fontImportedPath: String? = null,
@@ -45,11 +38,7 @@ data class AmbientStyle(
     val accentColorArgb: Int = Color.WHITE,
 ) {
     companion object {
-        /**
-         * The face ambient shipped with: the platform sans, medium at
-         * the centre. Naming it as the default keeps the screen the
-         * listener already approved until they pick another face.
-         */
+        /** The face ambient shipped with: the platform sans, medium at the centre. */
         const val DEFAULT_FONT_CHOICE = "sans-medium"
 
         const val MIN_PERCENT = -50
@@ -72,20 +61,7 @@ data class AmbientStyle(
     )
 }
 
-/**
- * The ambient lock-screen player's switch and style, in its own
- * preferences file the way the Dynamic Island keeps its own — nothing
- * here needs a permission, and switching it off only hides the entry
- * points (the widgets' ambient buttons) and stops [AmbientActivity]
- * from opening. Playback, the lock-screen media card and the widgets
- * are untouched either way: there is no gate on any of them. The
- * optional notification access for the icon row is separate, in
- * Settings.
- *
- * On by default: the player only ever appears when the listener asks
- * for it from a widget, so the switch is there to remove the button,
- * not to unlock the feature.
- */
+/** The ambient lock-screen player's switch and style. */
 object AmbientPreferences {
 
     private const val PREFS_NAME = "lilybloom_ambient"
@@ -115,16 +91,7 @@ object AmbientPreferences {
         _enabled.value = value
     }
 
-    /**
-     * Which small line hangs under the ambient window's sung line —
-     * none, romanized or translated, the original words always
-     * standing — kept across openings and tracks, so the buttons
-     * are set once rather than tapped on every lock. Translate and
-     * romanization are separate toggles on the player row; one small
-     * line hangs there at a time, so lighting one puts the other
-     * out. The single cycling mode ambient shipped with migrates
-     * into whichever toggle it named.
-     */
+    /** Which small line hangs under the ambient window's sung line. */
     fun lyricMode(context: Context): AmbientLyricMode {
         val prefs = prefs(context)
         if (!prefs.contains(KEY_TRANSLATE) && !prefs.contains(KEY_ROMANIZE)) {

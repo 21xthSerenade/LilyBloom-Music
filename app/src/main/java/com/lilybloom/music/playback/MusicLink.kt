@@ -16,73 +16,37 @@ sealed interface LinkRequest {
     /** An album, playlist or artist page, by browse id. */
     data class Page(val browseId: String) : LinkRequest
 
-    /**
-     * Words rather than an id: "play Blinding Lights", or a shared search URL.
-     *
-     * [play] separates the two. A spoken request is an instruction — it should
-     * start the best match, not leave a list on screen for someone whose phone
-     * is in their pocket — while a search *link* is a page somebody meant to
-     * show you.
-     */
+    /** Words rather than an id: "play Blinding Lights", or a shared search URL. */
     data class Search(val query: String, val play: Boolean) : LinkRequest
 
     /** "Play music", with nothing said about what. */
     data object Resume : LinkRequest
 
-    /**
-     * An audio file another app asked to have played — "Open with" from a file
-     * manager, a tapped attachment — by the `content://` or `file://` uri it
-     * handed over. See [com.lilybloom.music.data.LocalMediaRepository.songFromUri].
-     */
+    /** An audio file another app asked to have played. */
     data class LocalFile(val uri: Uri) : LinkRequest
 }
 
-/**
- * Links and voice requests handed to LilyBloom Music from elsewhere on the device.
- *
- * The same relay [PlayerDeepLink] is, and for the same reason: what has to
- * happen — start a queue, push a page, run a search — is all inside
- * `LilyBloomApp`'s composition, which [MainActivity][com.lilybloom.music.MainActivity]
- * has no handle on. The activity reads the intent, this holds the answer, and
- * the composition serves it once its controller and view model exist.
- *
- * Kept apart from [PlayerDeepLink] rather than folded into it because the two
- * are answered by different things at different times: opening the player is a
- * boolean the sheet reads, while this is a request that may take a network
- * round trip before anything happens on screen.
- */
+/** Links and voice requests handed to LilyBloom Music from elsewhere on the device. */
 object MusicLink {
 
-    /**
-     * Marks an intent as already read.
-     *
-     * MainActivity is `singleTask` and declares no `configChanges`, so a theme
-     * or font-size change destroys and recreates it — with `getIntent()` still
-     * returning the link that launched it. Without this, rotating the phone an
-     * hour later would replay the shared song over whatever is playing.
-     */
+    /** Marks an intent as already read. */
     private const val EXTRA_CONSUMED = "lilybloom.linkConsumed"
 
     private val _pending = MutableStateFlow<LinkRequest?>(null)
 
-    /** The outstanding request, or null. Cleared by [handled]. */
+    /** The outstanding request, or null. */
     val pending: StateFlow<LinkRequest?> = _pending.asStateFlow()
 
     /** Reads an incoming intent, and reports whether it carried a request. */
     fun consume(intent: Intent?): Boolean {
         if (intent == null || intent.getBooleanExtra(EXTRA_CONSUMED, false)) return false
         val request = when (intent.action) {
-            // Only the audio filter in the manifest takes these two schemes, so
-            // either one is a file to play rather than a link to look up.
             Intent.ACTION_VIEW -> intent.data?.let { uri ->
                 if (uri.scheme == "content" || uri.scheme == "file") LinkRequest.LocalFile(uri) else parse(uri)
             }
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
                 ?.let(::firstUrl)
                 ?.let { parse(Uri.parse(it)) }
-            // The assistant's "play <something>". An empty query is the whole
-            // point of the Resume case: "play music" names nothing, and the
-            // useful answer is to carry on with what was already on.
             MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
                 val query = intent.getStringExtra(SearchManager.QUERY).orEmpty().trim()
                 if (query.isEmpty()) LinkRequest.Resume else LinkRequest.Search(query, play = true)
@@ -94,28 +58,12 @@ object MusicLink {
         return true
     }
 
-    /**
-     * Called once the request has actually been acted on.
-     *
-     * By whoever acted, not by whoever set it — this object outlives the
-     * composition, and a request left standing would be served again by the
-     * next one, which is the shared song starting over on the first
-     * configuration change.
-     */
+    /** Called once the request has actually been acted on. */
     fun handled() {
         _pending.value = null
     }
 
-    /**
-     * What a YouTube or YouTube Music URL points at, or null for one this app
-     * has nothing to show for.
-     *
-     * Deliberately forgiving about the host: `music.youtube.com`,
-     * `www.youtube.com`, `m.youtube.com` and `youtu.be` all address the same
-     * catalogue with the same ids, and a link is just as likely to arrive
-     * through a share sheet — where the manifest's host list never applies —
-     * as through the browser.
-     */
+    /** What a YouTube or YouTube Music URL points at. */
     fun parse(uri: Uri): LinkRequest? {
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
         val segments = uri.pathSegments.orEmpty()
@@ -127,23 +75,13 @@ object MusicLink {
         }
         val list = uri.getQueryParameter("list")?.trim().orEmpty()
         return when (segments.firstOrNull()) {
-            // A watch link often carries the playlist it was opened from as
-            // well. The video is what was tapped, so it wins; the list only
-            // stands in when the link names no video at all, which is how YT
-            // Music writes "play this album" links.
             "watch" -> uri.getQueryParameter("v")?.let(::track) ?: playlist(list)
             "playlist" -> playlist(list)
-            // A Short and an embed are both a bare id in the path.
             "shorts", "embed", "v" -> segments.getOrNull(1)?.let(::track)
-            // `channel/UC…` is an artist; `browse/MPREb…` is a release. Both
-            // are browse ids already, so neither needs rewriting.
             "channel", "browse" -> segments.getOrNull(1)?.takeIf { it.isNotBlank() }
                 ?.let(LinkRequest::Page)
             "search" -> uri.getQueryParameter("q")?.trim()?.takeIf { it.isNotEmpty() }
                 ?.let { LinkRequest.Search(it, play = false) }
-            // A link to nothing in particular — music.youtube.com itself, an
-            // account page. Opening the app on its own tab is the right answer,
-            // and that has already happened by the time this is read.
             else -> list.takeIf { it.isNotEmpty() }?.let { playlist(it) }
         }
     }
@@ -151,24 +89,13 @@ object MusicLink {
     private fun track(videoId: String): LinkRequest.Track? =
         videoId.trim().takeIf { it.isNotEmpty() }?.let(LinkRequest::Track)
 
-    /**
-     * A playlist id as the browse id its page is fetched under.
-     *
-     * `VL` is the prefix every playlist browse carries — an album's
-     * `OLAK5uy_…` share id included, which is the shape a "share this album"
-     * link out of YT Music actually has.
-     */
+    /** A playlist id as the browse id its page is fetched under. `VL` is the prefix every. */
     private fun playlist(listId: String): LinkRequest.Page? {
         if (listId.isEmpty()) return null
         return LinkRequest.Page(if (listId.startsWith("VL")) listId else "VL$listId")
     }
 
-    /**
-     * The first http(s) URL in shared text.
-     *
-     * Share sheets rarely send the bare link: YT Music sends the song's title
-     * and a newline before it, other apps wrap it in a sentence.
-     */
+    /** The first http(s) URL in shared text. */
     private fun firstUrl(text: String): String? =
         URL_IN_TEXT.find(text)?.value
 

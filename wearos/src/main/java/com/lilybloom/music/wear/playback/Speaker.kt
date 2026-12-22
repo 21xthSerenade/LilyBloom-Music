@@ -19,18 +19,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * This watch as the phone's speaker.
- *
- * Not a player with a mind of its own: it holds only the track the phone is on
- * and the next couple, plays what [P.PATH_SPEAKER] messages tell it, and reports
- * back. The phone keeps the queue and decides everything — the same deal a
- * Cast receiver gets — so the watch UI keeps showing the phone's state and
- * every control on it still goes to the phone. Audio comes through the phone
- * too: see [PhoneStreamDataSource].
- *
- * Main thread throughout; the listener service posts here.
- */
+/** This watch as the phone's speaker. */
 object Speaker {
 
     private val main = Handler(Looper.getMainLooper())
@@ -45,7 +34,7 @@ object Speaker {
     /** Keeps the service bound, and so alive, while the watch is the speaker. */
     private var binding: ListenableFuture<MediaController>? = null
 
-    /** Brings the playback service up. From the app, while it is on screen. */
+    /** Brings the playback service up. */
     fun prepare(context: Context) {
         val c = context.applicationContext
         app = c
@@ -70,7 +59,7 @@ object Speaker {
         main.removeCallbacks(heartbeat)
     }
 
-    /** One message from the phone. Any thread. */
+    /** One message from the phone. */
     fun handle(context: Context, command: String, payload: ByteArray?) {
         main.post { handleOnMain(context.applicationContext, command, payload) }
     }
@@ -122,13 +111,7 @@ object Speaker {
         }
     }
 
-    /**
-     * Makes what follows the playing track match [wanted], keeping the part
-     * that already does. Never a blanket remove-and-add: the next track is
-     * usually buffered already — read into, even, for a gapless change — and
-     * removing it throws that away and flushes the audio sink, which is a
-     * stall at every change of song.
-     */
+    /** Makes what follows the playing track match [wanted], keeping the part that already does. */
     private fun reconcileAhead(p: ExoPlayer, wanted: List<MediaItem>) {
         val after = p.currentMediaItemIndex + 1
         val held = (after until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId }
@@ -148,10 +131,7 @@ object Speaker {
         report()
     }
 
-    /**
-     * The phone wraps the queue itself, so the watch never loops the few tracks
-     * it holds; only repeat-one, which stays inside the track, is played here.
-     */
+    /** The phone wraps the queue itself, so the watch never loops the few tracks it holds. */
     private fun watchRepeat(phoneMode: Int): Int =
         if (phoneMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 
@@ -183,7 +163,6 @@ object Speaker {
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            // Coalesced: one transition is several events in a row.
             main.removeCallbacks(reportNow)
             main.postDelayed(reportNow, REPORT_COALESCE_MS)
         }

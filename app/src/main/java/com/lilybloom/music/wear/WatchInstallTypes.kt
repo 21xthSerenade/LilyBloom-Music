@@ -1,10 +1,6 @@
 package com.lilybloom.music.wear
 
-/**
- * What Settings → "LilyBloom Music for Wear OS" draws, kept apart from
- * [WatchInstaller] so the TV build — which replaces that file with a stub —
- * still has the types.
- */
+/** What Settings → "LilyBloom Music for Wear OS" draws. */
 data class WatchEntry(
     /** The Wearable node id: what every message to this watch is addressed to. */
     val nodeId: String,
@@ -42,10 +38,7 @@ sealed interface WatchUpdateState {
     data class Failed(val nodeId: String, val reason: String) : WatchUpdateState
 }
 
-/**
- * The first install, which only ADB can do without the Play Store: this phone
- * is the ADB client, over the watch's Wireless debugging, on the same Wi-Fi.
- */
+/** The first install, which only ADB can do without the Play Store. */
 sealed interface WatchPairingState {
     data object Idle : WatchPairingState
 

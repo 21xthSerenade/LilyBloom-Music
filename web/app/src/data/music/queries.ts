@@ -37,10 +37,6 @@ import {
 import { isLibrarySection, LIKED_MUSIC_PLAYLIST, type LibrarySection } from './library';
 import type { AlbumPage, BrowseLink, BrowsePage, HeaderInfo, PlaylistPage, Shelf, Track } from './types';
 
-// TanStack Query for every browse request (prompt §1: caching, dedupe,
-// retries). YouTube requests need the extension, so every query waits for it;
-// pages render their install prompt instead when it's missing.
-
 const STALE = 10 * 60_000;
 
 export const albumQuery = (id: string) =>
@@ -166,9 +162,7 @@ export function prefetchPageData(pathname: string): void {
   }
 }
 
-// ---- Signed in (prompt §5.3) ------------------------------------------------------
-
-/** True when YouTube requests are made as the user (the extension reports a chosen channel). */
+/** True when YouTube requests are made as the user (the extension reports a chosen. */
 export function useSignedIn(): boolean {
   const auth = useYtAuth();
   return auth.state === 'ready' && auth.auth.signedIn;
@@ -241,7 +235,6 @@ export function useSetDisliked() {
     },
     onError: (_error, { videoId }, context) => queryClient.setQueryData(likeKey(videoId), context?.previous),
     onSettled: () => {
-      // A disliked song leaves Liked Music if it was there.
       void queryClient.invalidateQueries({ queryKey: ['music', 'library', 'songs'] });
       void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', LIKED_MUSIC_PLAYLIST] });
       void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', `VL${LIKED_MUSIC_PLAYLIST}`] });

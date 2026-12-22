@@ -5,10 +5,7 @@ import { useSpotifySettings } from './data/spotify/canvas';
 import { isMotionQuality, useAppleSettings } from './data/apple/motionArt';
 import { useArtistSignatureSettings } from './data/artistSignature';
 
-/**
- * Mirrors the web app's settings into the desktop app's config/settings.json
- * (inside the user's Music folder). Runs only in the desktop app.
- */
+/** Mirrors the web app's settings into the desktop app's config/settings.json (inside the. */
 export function startConfigSync(): (() => void) | undefined {
   if (!desktop?.config) return;
 

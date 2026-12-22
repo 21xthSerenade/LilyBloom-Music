@@ -7,20 +7,14 @@ export interface ConfirmDialogProps {
   children: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  /**
-   * Offers "Don't show this again" (or this label); its state is passed to
-   * [onConfirm]. useRememberedConfirm keeps it.
-   */
+  /** Offers "Don't show this again" (or this label). */
   dontShowAgain?: boolean | string;
   onConfirm: (dontShowAgain: boolean) => void;
   /** Cancel, Escape, or a click outside the card. */
   onCancel: () => void;
 }
 
-/**
- * A question before an action: a Dialog with an explanation and two buttons,
- * the confirming one focused.
- */
+/** A question before an action: a Dialog with an explanation and two buttons. */
 export function ConfirmDialog({
   title,
   children,
@@ -56,12 +50,7 @@ export function ConfirmDialog({
   );
 }
 
-/**
- * A ConfirmDialog in front of an action until the user ticks "Don't show
- * this again", which is kept in localStorage under [storageKey]. `ask()`
- * opens the dialog (or, once dismissed, runs [action] at once); render
- * `dialog` next to whatever calls `ask`.
- */
+/** A ConfirmDialog in front of an action until the user ticks "Don't show this again". */
 export function useRememberedConfirm(
   storageKey: string,
   action: () => void,
@@ -102,6 +91,5 @@ function writeFlag(key: string): void {
   try {
     localStorage.setItem(key, 'dismissed');
   } catch {
-    // Private mode or full storage: it asks again next time.
   }
 }

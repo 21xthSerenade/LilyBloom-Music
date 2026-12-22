@@ -22,10 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Animated mini 3-bar equalizer indicator that displays next to the active playing song title,
- * 1:1 matching Apple Music TV / LilyBloom Music player styling.
- */
+/** Animated mini 3-bar equalizer indicator that displays next to the active playing song. */
 @Composable
 fun TvMiniEqualizer(
     isPlaying: Boolean,

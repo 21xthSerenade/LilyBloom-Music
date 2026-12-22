@@ -5,12 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * NetEase matching and parsing, against the response shapes its web
- * endpoints actually returned on 2026-12-20: a cloudsearch hit for back
- * number's クリスマスソング and the LRC document filed under it, trimmed to
- * the fields and lines that matter.
- */
+/** NetEase matching and parsing, against the response shapes its web endpoints actually. */
 class NetEaseTest {
 
     private val search = """
@@ -53,13 +48,10 @@ class NetEaseTest {
 
     @Test
     fun `an artist filed in another script still matches on exact length`() {
-        // YouTube says Hikaru Utada, NetEase files 宇多田ヒカル. The title and
-        // a near-exact length are corroboration enough.
         val songs = listOf(
             NetEase.Song(1, "First Love", 257_000, listOf(NetEase.Song.Artist("宇多田ヒカル"))),
         )
         assertEquals(1, NetEase.best(songs, "First Love", "Hikaru Utada", 257_500).size)
-        // But not at a different length: that is a different recording.
         assertTrue(NetEase.best(songs, "First Love", "Hikaru Utada", 200_000).isEmpty())
     }
 

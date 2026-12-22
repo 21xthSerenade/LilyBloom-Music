@@ -23,29 +23,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * The loop mix: the outgoing song hands over to a deck at the start of an
- * instrumental loop near its end and loops it. The incoming song comes in on
- * its own instrumental loop, bass cut, at the outgoing tempo. One master tempo
- * then ramps from the outgoing song's BPM to the incoming one's, both decks
- * following it beat by beat, so they stay locked however far apart they
- * started. The bass swaps, the outgoing loop drains away through a rising
- * high-pass, the incoming loop lets go into the rest of its song at its own
- * tempo, and its player takes over two bars later.
- *
- * Everything is placed on one beat clock: beat k of the mix (in outgoing
- * beats) is at [Clock.beatTimes]`[k]` seconds after t0, and each deck's
- * position at beat k is worked out from the loop it is in, so nothing drifts.
- *
- * Pure: no audio, no players. [plan] picks the loops from stored analysis;
- * [Clock] lays the plan out in time; the renderer and the controller both read
- * the clock.
- */
+/** The loop mix: the outgoing song hands over to a deck at the start of an instrumental. */
 object LoopMix {
-    /** The longest loop, in each song's own bars; shorter ones are tried when no 4 clean bars exist. */
+    /** The longest loop, in each song's own bars. */
     const val LOOP_BARS = 4
 
-    /** Loop lengths tried, longest first: a 1-bar instrumental loop beats a 4-bar one with a word in it. */
+    /** Loop lengths tried, longest first: a 1-bar instrumental loop beats a 4-bar one with a. */
     private val LOOP_LENGTHS = intArrayOf(4, 2, 1)
 
     /** Bars the incoming loop takes to come in at the outgoing tempo. */
@@ -62,37 +45,33 @@ object LoopMix {
     const val MIN_RAMP_BARS = 2
     const val MAX_RAMP_BARS = 24
 
-    /** Share of sung mask frames a loop may still have (a breath), and the longest sung run it may hold. */
+    /** Share of sung mask frames a loop may still have (a breath). */
     const val MAX_SUNG_SHARE = 0.03
     const val MAX_SUNG_RUN_SEC = 0.2
 
-    /** The vocal windows must cover this share of a loop (and the beat before it), or it is not vouched for. */
+    /** The vocal windows must cover this share of a loop (and the beat before it). */
     const val MIN_MASK_COVERAGE = 0.8
 
-    /** Clear time before a loop from lyrics: a line still ending as the loop starts would be cut and repeated. */
+    /** Clear time before a loop from lyrics: a line still ending as the loop starts would be. */
     const val LYRIC_GUARD_SEC = 0.3
 
-    /** A synced line is padded this much at its start (lead-in breath) and its end (the voice's tail and reverb). */
+    /** A synced line is padded this much at its start (lead-in breath) and its end (the. */
     const val LYRIC_LEAD_SEC = 0.15
     const val LYRIC_TAIL_SEC = 0.35
 
     /** A line with no stated end is taken as sung until the next line, at most this long. */
     const val LYRIC_OPEN_LINE_SEC = 10.0
 
-    /**
-     * Of a line with no stated end, how much is surely sung: its opening words.
-     * Past this the line may already be over (line-synced lyrics only time each
-     * line's start), so a loop there is cleared by the vocal mask instead.
-     */
+    /** Of a line with no stated end, how much is surely sung: its opening words. */
     const val OPEN_LINE_CERTAIN_SEC = 2.0
 
-    /** A loop quieter than this share of the stretch around it is a breakdown or a fade, not a groove. */
+    /** A loop quieter than this share of the stretch around it is a breakdown or a fade. */
     const val MIN_LOUDNESS = 0.6
 
     /** An RMS this low is silence, whatever the stretch around it does. */
     const val SILENT_RMS = 0.01
 
-    /** How far from the end the outgoing loop is looked for, and from the start the incoming one. */
+    /** How far from the end the outgoing loop is looked for. */
     const val OUT_SEARCH_SEC = 60.0
     const val IN_SEARCH_SEC = 45.0
 
@@ -102,15 +81,10 @@ object LoopMix {
     const val HIGH_PASS_FROM_HZ = 20.0
     const val HIGH_PASS_TO_HZ = 1500.0
 
-    /** What said a loop is instrumental: the lyrics, the vocal mask, or the lyrics with the mask past an open line. */
+    /** What said a loop is instrumental: the lyrics, the vocal mask. */
     enum class Check { LYRICS, MASK, LYRICS_AND_MASK }
 
-    /**
-     * A sung stretch from the lyrics. [certainUntil] is how much of it the lyrics
-     * actually vouch for: all of it for a line with a stated end, only its first
-     * [OPEN_LINE_CERTAIN_SEC] for one without, whose end is a guess (the next
-     * line). The guessed tail is left to the vocal mask.
-     */
+    /** A sung stretch from the lyrics. */
     data class Span(val start: Double, val end: Double, val certainUntil: Double = end)
 
     /** One synced lyric line, as [sungSpans] reads it. */
@@ -147,19 +121,7 @@ object LoopMix {
         val targetBpm: Double get() = inn.bpm / fold
     }
 
-    // ---- Choosing the loops ----------------------------------------------------------------
-
-    /**
-     * The bars to loop on each side, or null when there is no loop mix to make:
-     * either song has no usable grid there, or no instrumental bars at all. A
-     * sung word is never looped; the pair then gets a blend or a filter mix.
-     *
-     * [earliestOutSec] is the earliest the outgoing loop may start (the
-     * playhead plus setup time); [sungOut] / [sungIn] are each song's sung
-     * stretches from synced lyrics, when it has them ([sungSpans]). A music
-     * video ([outVideo] / [inVideo]) is never looped: its audio rarely matches
-     * the album cut its lyrics are timed to.
-     */
+    /** The bars to loop on each side, or null when there is no loop mix to make. */
     fun plan(
         out: TrackAnalysis,
         outDuration: Double,
@@ -179,7 +141,6 @@ object LoopMix {
         val outCount = Rejections()
         val inCount = Rejections()
 
-        // outgoing: the latest instrumental loop that ends before the song does
         val outEnd = outDuration - 0.5
         val outFirst = max(earliestOutSec, outDuration - OUT_SEARCH_SEC)
         val outPick = firstClean(
@@ -190,7 +151,6 @@ object LoopMix {
             count = outCount,
         ) ?: return null.also { why?.append("outgoing: ")?.append(outCount) }
 
-        // incoming: the earliest instrumental loop in its opening
         val inEnd = min(IN_SEARCH_SEC + LOOP_BARS * inGrid.barSec, inDuration - 20)
         val inPick = firstClean(
             candidates = { bars -> loopsBetween(inn.headBeats, inGrid, 0.0, inEnd, bars) },
@@ -208,7 +168,6 @@ object LoopMix {
         val fold = doubleArrayOf(1.0, 2.0, 0.5).minBy { abs(ln(inBpm / it / outBpm)) }
         val target = inBpm / fold
         val rampBars = ceil(abs(target - outBpm) / MAX_BPM_PER_BAR).toInt().coerceIn(MIN_RAMP_BARS, MAX_RAMP_BARS)
-        // the incoming loop lets go only at its own loop boundary: round the mix up to whole incoming loops
         val inLoopOutBars = inPick.bars / fold
         val totalBars = (ceil((ENTER_BARS + rampBars + EXIT_BARS) / inLoopOutBars) * inLoopOutBars).roundToInt()
 
@@ -251,14 +210,7 @@ object LoopMix {
     private class Clean(start: Double, end: Double, val bars: Int, val vocal: Double, val checkedBy: Check) :
         Loop(start, end)
 
-    /**
-     * [bars]-bar loops lying in [from]..[to]. With the model's downbeats, each
-     * loop runs from a detected beat 1 to the detected beat 1 [bars] bars on, so
-     * its seam is the music's own bar line however the tempo wanders; one whose
-     * end lands more than a quarter beat from [bars] bars on (a missed or
-     * misplaced downbeat between) is skipped. Without them (or where the model
-     * found too few), the constant grid.
-     */
+    /** [bars]-bar loops lying in [from]..[to]. */
     private fun loopsBetween(side: BeatSide?, grid: Grid, from: Double, to: Double, bars: Int): List<Loop> {
         val loops = ArrayList<Loop>()
         if (side != null && side.bpm > 0 && side.downbeats.size >= bars + 1) {
@@ -296,16 +248,7 @@ object LoopMix {
         return if (abs(before - target) <= abs(after - target)) before else after
     }
 
-    /**
-     * The first loop (in the order [candidates] gives) that is instrumental and
-     * grooves, trying 4 bars, then 2, then 1. Null when there is none.
-     *
-     * Grooves: every bar at least [MIN_LOUDNESS] of the 60th-percentile loop in
-     * the search. Instrumental: with synced lyrics, no sung line overlaps the
-     * loop or the [LYRIC_GUARD_SEC] before it; without them, the vocal model's
-     * windows cover the loop and the beat before it and find almost nothing
-     * sung there.
-     */
+    /** The first loop (in the order [candidates] gives) that is instrumental and grooves. */
     /** What turned a side's candidate loops down, for the log and stats when none survives. */
     private class Rejections {
         var loops = 0
@@ -349,7 +292,6 @@ object LoopMix {
                         continue
                     }
                     if (touching.isEmpty()) return Clean(loop.start, loop.end, bars, 0.0, Check.LYRICS)
-                    // Only the guessed tails of open lines reach it: the mask decides those.
                     val mask = maskStats(analysis.vocalWindows, loop.start - beatSec, loop.end)
                     if (mask == null) {
                         count.unmasked++
@@ -376,7 +318,7 @@ object LoopMix {
         return null
     }
 
-    /** The RMS of the quietest of a loop's bars, from the level windows; NaN where they don't reach. */
+    /** The RMS of the quietest of a loop's bars, from the level windows. */
     private fun quietestBar(windows: List<CurveWindow>, loop: Loop, bars: Int): Double {
         if (windows.isEmpty()) return Double.NaN
         var quietest = Double.POSITIVE_INFINITY
@@ -406,10 +348,7 @@ object LoopMix {
 
     data class MaskStats(val share: Double, val longestRunSec: Double)
 
-    /**
-     * How much of [from]..[to] the vocal model calls sung, and its longest sung
-     * run; null when its windows cover under [MIN_MASK_COVERAGE] of it.
-     */
+    /** How much of [from]..[to] the vocal model calls sung, and its longest sung run. */
     fun maskStats(windows: List<CurveWindow>, from: Double, to: Double): MaskStats? {
         var sung = 0
         var n = 0
@@ -442,12 +381,7 @@ object LoopMix {
         }
     }
 
-    /**
-     * A song's sung stretches from its synced lyric lines: each from just before
-     * its start to just after its end. A line with no stated end is taken as sung
-     * until the next line (at most [LYRIC_OPEN_LINE_SEC]), which can only make a
-     * loop pickier, never let a word through.
-     */
+    /** A song's sung stretches from its synced lyric lines. */
     fun sungSpans(lines: List<Line>): List<Span> {
         val sorted = lines.sortedBy { it.timeMs }
         val spans = ArrayList<Span>()
@@ -467,12 +401,7 @@ object LoopMix {
         return spans
     }
 
-    // ---- Putting it on the clock -----------------------------------------------------------
-
-    /**
-     * A plan laid out in time, t0 = 0 being the moment the outgoing song
-     * reaches its loop start. Every time here is seconds after t0.
-     */
+    /** A plan laid out in time, t0 = 0 being the moment the outgoing song reaches its loop. */
     class Clock(val plan: Plan) {
         /** Beats of the mix proper, in outgoing beats; then the incoming song's settle. */
         val beats: Int = plan.totalBars * 4
@@ -532,12 +461,7 @@ object LoopMix {
 
     enum class Side { OUT, IN }
 
-    /**
-     * Where a song is in its own seconds [t] seconds after t0, from the same beat
-     * clock the decks run on (so it loops and follows the tempo ramp exactly).
-     * Null where that side isn't sounding from a deck: either side before t0,
-     * and the outgoing one once its loop stops.
-     */
+    /** Where a song is in its own seconds [t] seconds after t0. */
     fun positionAt(clock: Clock, side: Side, t: Double): Double? {
         val plan = clock.plan
         if (t < 0) return null
@@ -552,7 +476,7 @@ object LoopMix {
         }
     }
 
-    /** Where in its beat the mix is at [t], 0 on the beat and rising to 1; null outside the mix. */
+    /** Where in its beat the mix is at [t], 0 on the beat and rising to 1. */
     fun beatPhaseAt(clock: Clock, t: Double): Double? {
         if (t < 0 || t >= clock.beatTimes.last()) return null
         return clock.beatAt(t).second

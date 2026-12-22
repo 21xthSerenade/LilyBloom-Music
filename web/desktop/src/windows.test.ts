@@ -31,11 +31,11 @@ const userAgentOf = (url: string) => (openBrowserWindow(url) as unknown as { use
 
 describe('openBrowserWindow', () => {
   it("gives Google's sign-in Electron's own user agent", () => {
-    expect(userAgentOf('https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com/')).toBe(ELECTRON_UA);
+    expect(userAgentOf('https:
   });
 
   it("leaves other sign-ins on the app's Chrome user agent", () => {
-    expect(userAgentOf('https://accounts.spotify.com/login')).toBeNull();
-    expect(userAgentOf('https://discord.com/login')).toBeNull();
+    expect(userAgentOf('https:
+    expect(userAgentOf('https:
   });
 });

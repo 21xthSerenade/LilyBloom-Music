@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What a [BitPerfectAudioSink] asks of [BitPerfectOutput], kept narrow so a test can stand in for it. */
+/** What a [BitPerfectAudioSink] asks of [BitPerfectOutput]. */
 internal interface BitPerfectOutputs {
     fun canOpen(sampleRate: Int, channels: Int, sourceBits: Int, requester: Any): Boolean
 
@@ -42,19 +42,7 @@ internal interface BitPerfectOutputs {
     fun normalOutputPending(): Boolean
 }
 
-/**
- * Process-wide owner of the one exclusive output.
- *
- * Both crossfade players build a [BitPerfectAudioSink], but a DAC opened
- * bit-perfect has room for a single stream: Android's bit-perfect mixer
- * mutes everything else, and a claimed USB interface belongs to one handle.
- * Whichever sink opens first holds it until it releases; the other is told
- * no and stays on the ordinary path.
- *
- * A route that refused to open is remembered until the attached device, the
- * selected mode or [AppSettings.convertForLimitedDac] changes, so a track that
- * keeps failing is not retried on every buffer.
- */
+/** Process-wide owner of the one exclusive output. */
 internal object BitPerfectOutput {
 
     private const val TAG = "BitPerfectOutput"
@@ -73,10 +61,7 @@ internal object BitPerfectOutput {
         val exact: Boolean = true,
         /** Whether the active driver's bit-perfect mode was independently verified. */
         val verified: Boolean = false,
-        /**
-         * The DAC can't take this track as it is, so it is being converted to
-         * the best format the DAC has. Never [exact]: check this one first.
-         */
+        /** The DAC can't take this track as it is, so it is being converted to the best format the. */
         val dacLimited: Boolean = false,
         /** Why the last attempt fell back to normal output, if it did. */
         val fallbackReason: String? = null,
@@ -87,14 +72,7 @@ internal object BitPerfectOutput {
 
     private val _ready = MutableStateFlow(false)
 
-    /**
-     * Whether the selected mode has its device attached, so lossless tracks
-     * will be going to the exclusive output: a USB DAC for either USB mode,
-     * wired headphones for the built-in DAC. What settings fade and what
-     * stops asking for Dolby Atmos follow this, not the bare mode — with the
-     * mode on and nothing plugged in, everything plays as normal and should
-     * look it.
-     */
+    /** Whether the selected mode has its device attached. */
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     private var watching = false
@@ -121,8 +99,6 @@ internal object BitPerfectOutput {
             BitPerfectMode.OFF -> false
             BitPerfectMode.USB_ANDROID ->
                 Build.VERSION.SDK_INT >= 34 && audio?.let(MixerTransport::usbDevice) != null
-            // Android's own driver lets go of the DAC while this one streams,
-            // so it is looked for as a USB device, not an audio output.
             BitPerfectMode.USB_DIRECT ->
                 UsbDirectDevices.manager(context)?.let(UsbDirectDevices::audioDevice) != null
             BitPerfectMode.DAP_EXCLUSIVE -> Build.VERSION.SDK_INT >= 27 &&
@@ -137,12 +113,7 @@ internal object BitPerfectOutput {
 
     @Volatile private var attached = false
 
-    /**
-     * Re-derived whenever any of its inputs moves — the mode, the attached
-     * device, or the output opening and closing — rather than only on device
-     * events. Computed once at the moment the mode went off, it caught the
-     * stream that was still closing and stayed true with the mode off.
-     */
+    /** Re-derived whenever any of its inputs moves. */
     private fun recomputeReady() {
         _ready.value = AppSettings.bitPerfectMode.value != BitPerfectMode.OFF &&
             (attached || _status.value.active)
@@ -177,7 +148,6 @@ internal object BitPerfectOutput {
     private val volumeExecutor = Executors.newSingleThreadExecutor { Thread(it, "LilyBloom Music-USB-volume") }
 
     init {
-        // A detached DAC stops its stream at once rather than at the next write.
         UsbDirectDevices.onDetached = { deviceId ->
             synchronized(this) { (active as? UsbDirectTransport)?.takeIf { it.usbDeviceId == deviceId } }
                 ?.markDetached()
@@ -189,15 +159,7 @@ internal object BitPerfectOutput {
 
     @Volatile private var directReleasedAtMs = 0L
 
-    /**
-     * Whether a track meant for normal output should wait: the direct driver
-     * has just handed the DAC back, and Android's own USB audio driver has
-     * not re-attached to it yet. Until it does the DAC is not an audio output
-     * at all, and a track started now would play from the phone's speaker —
-     * a local Dolby or multichannel file following a lossless one, say.
-     * Waits at most [DIRECT_HANDBACK_MS]; a DAC that never comes back (it was
-     * unplugged) leaves normal output to Android.
-     */
+    /** Whether a track meant for normal output should wait. */
     fun normalOutputPending(context: Context): Boolean {
         val releasedAt = directReleasedAtMs
         if (releasedAt == 0L) return false
@@ -229,10 +191,6 @@ internal object BitPerfectOutput {
                 }
                 MixerTransport.bestFormat(manager, device, sampleRate, channels, sourceBits, AppSettings.convertForLimitedDac.value) != null
             }
-            // Nothing short of opening a stream says whether Android will grant
-            // exclusive mode, so the first track of each format finds out. A DAP
-            // must have a wired output; opening device 0 without one would play
-            // the speaker while the status says exclusive.
             BitPerfectMode.DAP_EXCLUSIVE -> Build.VERSION.SDK_INT >= 27 &&
                 manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                     it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
@@ -242,8 +200,6 @@ internal object BitPerfectOutput {
                     failureScope(mode, NO_DEVICE),
                     key(mode, NO_DEVICE, sampleRate, channels, sourceBits),
                 )
-            // Permission is asked for by the service when the mode is chosen or a
-            // DAC is attached; until it is granted, tracks use normal output.
             BitPerfectMode.USB_DIRECT -> {
                 val usb = UsbDirectDevices.manager(context) ?: return false
                 val device = UsbDirectDevices.audioDevice(usb) ?: return false
@@ -307,10 +263,7 @@ internal object BitPerfectOutput {
         return transport
     }
 
-    /**
-     * A newer request still queued keeps [DacVolume]'s level where it was
-     * dragged to; only the last one's read-back is allowed to move it.
-     */
+    /** A newer request still queued keeps [DacVolume]'s level where it was dragged to. */
     private fun publishVolume(snapshot: UsbVolume.Snapshot?) {
         _hardwareVolume.value = snapshot
         DacVolume.onSnapshot(snapshot)
@@ -325,10 +278,7 @@ internal object BitPerfectOutput {
         publishVolume(null)
     }
 
-    /**
-     * Sets the DAC's own volume while direct USB output is open. Requests
-     * arrive as fast as a slider moves; only the latest pending one is sent.
-     */
+    /** Sets the DAC's own volume while direct USB output is open. */
     fun setHardwareVolume(db: Double) {
         if (pendingVolume.getAndSet(db) != null) return
         volumeExecutor.execute {

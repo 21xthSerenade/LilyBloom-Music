@@ -1,19 +1,3 @@
-/*
- * Vendored verbatim from NewPipeExtractor v0.26.3 (GPL-3.0-or-later), the version
- * pinned in app/build.gradle.kts, and then changed in exactly two places:
- * [encodeUrlUtf8] and [decodeUrlUtf8]. Nothing else in this file differs from
- * upstream, deliberately — see the note on those two methods for why the copy
- * exists at all, and keep any future edits confined to them so the file stays
- * diffable against the tag it came from.
- *
- * This copy does not merely sit alongside the jar's: app/build.gradle.kts strips
- * Utils.class out of the NewPipeExtractor artifact, because two definitions of one
- * class cannot both reach dex merging in a release build. Removing that strip task
- * breaks prodRelease, not just this file.
- *
- * Upstream:
- * https://github.com/TeamNewPipe/NewPipeExtractor/blob/v0.26.3/extractor/src/main/java/org/schabi/newpipe/extractor/utils/Utils.java
- */
 package org.schabi.newpipe.extractor.utils;
 
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
@@ -44,88 +28,31 @@ public final class Utils {
         // no instance
     }
 
-    /**
-     * Encodes a string to URL format using the UTF-8 character set.
-     *
-     * <p>
-     * Upstream calls {@code URLEncoder.encode(String, Charset)}. That overload is Java 10 and
-     * reached Android only in API 33, so on anything older the call fails to link and the VM
-     * throws {@link NoSuchMethodError} the first time it runs — which killed the process rather
-     * than failing the track, because an Error is not an Exception and nothing on the playback
-     * path was catching it. Neither D8's backported-method list nor {@code desugar_jdk_libs}
-     * covers {@code java.net}, so there is no build-level fix to switch on; the call site itself
-     * has to change. The {@code (String, String)} overload below has existed since API 1 and does
-     * the same work — it only differs in announcing a checked exception for a charset that is
-     * required to be present on every JVM.
-     * </p>
-     *
-     * @param string The string to be encoded.
-     * @return The encoded URL.
-     */
+    /** Encodes a string to URL format using the UTF-8 character set. <p> Upstream calls {@code. */
     public static String encodeUrlUtf8(final String string) {
         try {
             return URLEncoder.encode(string, StandardCharsets.UTF_8.name());
         } catch (final UnsupportedEncodingException e) {
-            // UTF-8 is guaranteed by the platform, so this is unreachable.
             throw new IllegalStateException("UTF-8 is not supported", e);
         }
     }
 
-    /**
-     * Decodes a URL using the UTF-8 character set.
-     *
-     * <p>
-     * Same substitution, and same reason, as {@link #encodeUrlUtf8(String)}.
-     * </p>
-     *
-     * @param url The URL to be decoded.
-     * @return The decoded URL.
-     */
+    /** Decodes a URL using the UTF-8 character set. <p> Same substitution, and same reason. */
     public static String decodeUrlUtf8(final String url) {
         try {
             return URLDecoder.decode(url, StandardCharsets.UTF_8.name());
         } catch (final UnsupportedEncodingException e) {
-            // UTF-8 is guaranteed by the platform, so this is unreachable.
             throw new IllegalStateException("UTF-8 is not supported", e);
         }
     }
 
-    /**
-     * Remove all non-digit characters from a string.
-     *
-     * <p>
-     * Examples:
-     * </p>
-     *
-     * <ul>
-     *     <li>1 234 567 views -&gt; 1234567</li>
-     *     <li>$31,133.124 -&gt; 31133124</li>
-     * </ul>
-     *
-     * @param toRemove string to remove non-digit chars
-     * @return a string that contains only digits
-     */
+    /** Remove all non-digit characters from a string. <p> Examples: </p> */
     @Nonnull
     public static String removeNonDigitCharacters(@Nonnull final String toRemove) {
         return toRemove.replaceAll("\\D+", "");
     }
 
-    /**
-     * Convert a mixed number word to a long.
-     *
-     * <p>
-     * Examples:
-     * </p>
-     *
-     * <ul>
-     *     <li>123 -&gt; 123</li>
-     *     <li>1.23K -&gt; 1230</li>
-     *     <li>1.23M -&gt; 1230000</li>
-     * </ul>
-     *
-     * @param numberWord string to be converted to a long
-     * @return a long
-     */
+    /** Convert a mixed number word to a long. <p> Examples: </p> */
     public static long mixedNumberWordToLong(final String numberWord)
             throws NumberFormatException, ParsingException {
         String multiplier = "";
@@ -147,22 +74,12 @@ public final class Utils {
         }
     }
 
-    /**
-     * Check if the url matches the pattern.
-     *
-     * @param pattern the pattern that will be used to check the url
-     * @param url     the url to be tested
-     */
+    /** Check if the url matches the pattern. */
     public static void checkUrl(final String pattern, final String url) throws ParsingException {
         checkUrl(Pattern.compile(pattern), url);
     }
 
-    /**
-     * Check if the url matches the pattern.
-     *
-     * @param pattern the pattern that will be used to check the url
-     * @param url     the url to be tested
-     */
+    /** Check if the url matches the pattern. */
     public static void checkUrl(final Pattern pattern, final String url) throws ParsingException {
         if (isNullOrEmpty(url)) {
             throw new IllegalArgumentException("Url can't be null or empty");
@@ -184,18 +101,7 @@ public final class Utils {
         return url;
     }
 
-    /**
-     * Get the value of a URL-query by name.
-     *
-     * <p>
-     * If an url-query is give multiple times, only the value of the first query is returned.
-     * </p>
-     *
-     * @param url           the url to be used
-     * @param parameterName the pattern that will be used to check the url
-     * @return a string that contains the value of the query parameter or {@code null} if nothing
-     * was found
-     */
+    /** Get the value of a URL-query by name. <p> If an url-query is give multiple times. */
     @Nullable
     public static String getQueryValue(@Nonnull final URL url,
                                        final String parameterName) {
@@ -215,22 +121,12 @@ public final class Utils {
         return null;
     }
 
-    /**
-     * Convert a string to a {@link URL URL object}.
-     *
-     * <p>
-     * Defaults to HTTP if no protocol is given.
-     * </p>
-     *
-     * @param url the string to be converted to a URL-Object
-     * @return a {@link URL URL object} containing the url
-     */
+    /** Convert a string to a {@link URL URL object}. <p> Defaults to HTTP if no protocol is. */
     @Nonnull
     public static URL stringToURL(final String url) throws MalformedURLException {
         try {
             return new URL(url);
         } catch (final MalformedURLException e) {
-            // If no protocol is given try prepending "https://"
             if (e.getMessage().equals("no protocol: " + url)) {
                 return new URL(HTTPS + url);
             }
@@ -290,15 +186,8 @@ public final class Utils {
         }
     }
 
-    /**
-     * If the provided url is a Google search redirect, then the actual url is extracted from the
-     * {@code url=} query value and returned, otherwise the original url is returned.
-     *
-     * @param url the url which can possibly be a Google search redirect
-     * @return an url with no Google search redirects
-     */
+    /** If the provided url is a Google search redirect. */
     public static String followGoogleRedirectIfNeeded(final String url) {
-        // If the url is a redirect from a Google search, extract the actual URL
         try {
             final URL decoded = stringToURL(url);
             if (decoded.getHost().contains("google") && decoded.getPath().equals("/url")) {
@@ -315,30 +204,12 @@ public final class Utils {
         return str == null || str.isEmpty();
     }
 
-    /**
-     * Checks if a collection is null or empty.
-     *
-     * <p>
-     * This method can be also used for {@link com.grack.nanojson.JsonArray JsonArray}s.
-     * </p>
-     *
-     * @param collection the collection on which check if it's null or empty
-     * @return whether the collection is null or empty
-     */
+    /** Checks if a collection is null or empty. <p> This method can be also used for {@link. */
     public static boolean isNullOrEmpty(final Collection<?> collection) {
         return collection == null || collection.isEmpty();
     }
 
-    /**
-     * Checks if a {@link Map map} is null or empty.
-     *
-     * <p>
-     * This method can be also used for {@link com.grack.nanojson.JsonObject JsonObject}s.
-     * </p>
-     *
-     * @param map the {@link Map map} on which check if it's null or empty
-     * @return whether the {@link Map map} is null or empty
-     */
+    /** Checks if a {@link Map map} is null or empty. <p> This method can be also used for. */
     public static <K, V> boolean isNullOrEmpty(final Map<K, V> map) {
         return map == null || map.isEmpty();
     }
@@ -357,9 +228,7 @@ public final class Utils {
                 .collect(Collectors.joining(delimiter));
     }
 
-    /**
-     * Concatenate all non-null, non-empty and strings which are not equal to <code>"null"</code>.
-     */
+    /** Concatenate all non-null, non-empty and strings which are not equal to. */
     @Nonnull
     public static String nonEmptyAndNullJoin(final CharSequence delimiter,
                                              final String... elements) {
@@ -368,15 +237,7 @@ public final class Utils {
                 .collect(Collectors.joining(delimiter));
     }
 
-    /**
-     * Find the result of an array of string regular expressions inside an input on the first
-     * group ({@code 0}).
-     *
-     * @param input   the input on which using the regular expressions
-     * @param regexes the string array of regular expressions
-     * @return the result
-     * @throws Parser.RegexException if none of the patterns match the input
-     */
+    /** Find the result of an array of string regular expressions inside an input on the first. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final String[] regexes)
@@ -384,15 +245,7 @@ public final class Utils {
         return getStringResultFromRegexArray(input, regexes, 0);
     }
 
-    /**
-     * Find the result of an array of {@link Pattern}s inside an input on the first group
-     * ({@code 0}).
-     *
-     * @param input   the input on which using the regular expressions
-     * @param regexes the {@link Pattern} array
-     * @return the result
-     * @throws Parser.RegexException if none of the patterns match the input
-     */
+    /** Find the result of an array of {@link Pattern}s inside an input on the first group. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final Pattern[] regexes)
@@ -400,17 +253,7 @@ public final class Utils {
         return getStringResultFromRegexArray(input, regexes, 0);
     }
 
-    /**
-     * Find the result of an array of string regular expressions inside an input on a specific
-     * group.
-     *
-     * @param input   the input on which using the regular expressions
-     * @param regexes the string array of regular expressions
-     * @param group   the group to match
-     * @return the result
-     * @throws Parser.RegexException if none of the patterns match the input, or at least in the
-     * specified group
-     */
+    /** Find the result of an array of string regular expressions inside an input on a specific. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final String[] regexes,
@@ -424,17 +267,7 @@ public final class Utils {
                 group);
     }
 
-    /**
-     * Find the result of an array of {@link Pattern}s inside an input on a specific
-     * group.
-     *
-     * @param input   the input on which using the regular expressions
-     * @param regexes the {@link Pattern} array
-     * @param group   the group to match
-     * @return the result
-     * @throws Parser.RegexException if none of the patterns match the input, or at least in the
-     * specified group
-     */
+    /** Find the result of an array of {@link Pattern}s inside an input on a specific group. */
     @Nonnull
     public static String getStringResultFromRegexArray(@Nonnull final String input,
                                                        @Nonnull final Pattern[] regexes,

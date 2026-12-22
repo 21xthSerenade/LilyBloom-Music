@@ -93,8 +93,6 @@ internal class HighlightNode(
 
     private var prevStyle: HighlightStyle? = null
 
-    // The rim only changes with size, shape or highlight parameters;
-    // re-recording it every draw was pure waste on every glass surface.
     private var recordedSize: IntSize? = null
     private var recordedHighlight: Highlight? = null
     private var recordedShape: Any? = null

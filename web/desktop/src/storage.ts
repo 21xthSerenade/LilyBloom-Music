@@ -4,11 +4,7 @@ import { dirname } from 'node:path';
 type Changes = Record<string, { oldValue?: unknown; newValue?: unknown }>;
 type Listener = (changes: Changes, area: 'local') => void;
 
-/**
- * `browser.storage.local`, kept in one JSON file under the app's user data.
- * What the extension stores there is small: preferences, the Spotify device
- * id, the Discord account.
- */
+/** `browser.storage.local`, kept in one JSON file under the app's user data. */
 export class FileStorage {
   private data: Record<string, unknown> = {};
   private readonly listeners = new Set<Listener>();

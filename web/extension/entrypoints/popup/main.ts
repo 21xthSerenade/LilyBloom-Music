@@ -44,7 +44,6 @@ function simpleRow(name: string, detail: string): HTMLLIElement {
 function youtubeRow(state: YtAuthState | null, refresh: (state: YtAuthState) => void): HTMLLIElement {
   if (!state) return simpleRow('YouTube Music', 'Checking…');
   const row = el('li', 'row account');
-  // A grey disc until there's a picture; an <img> without a src can draw a broken-image glyph.
   let avatar: HTMLElement = el('span', 'avatar');
   const who = el('span', 'who');
   let action: HTMLElement;
@@ -52,7 +51,7 @@ function youtubeRow(state: YtAuthState | null, refresh: (state: YtAuthState) => 
   if (!state.browserSignedIn) {
     who.append(el('span', 'title', 'YouTube Music'), el('span', 'detail', 'Not signed in in this browser'));
     const link = el('a', 'action', 'Sign in');
-    (link as HTMLAnchorElement).href = 'https://music.youtube.com/';
+    (link as HTMLAnchorElement).href = 'https:
     (link as HTMLAnchorElement).target = '_blank';
     action = link;
   } else if (!state.connected || !state.active) {
@@ -60,7 +59,6 @@ function youtubeRow(state: YtAuthState | null, refresh: (state: YtAuthState) => 
     if (state.problem) detail.title = state.problem;
     who.append(el('span', 'title', 'YouTube Music'), detail);
     if (state.connected) {
-      // Signed in, but the account couldn't be read: say why, and offer another try.
       action = el('button', 'action', 'Retry');
       action.onclick = () => void call('yt.authState', { refresh: true }).then(refresh);
     } else {
@@ -134,7 +132,7 @@ function spotifyRow(state: SpotifyAuthState | null): HTMLLIElement {
   return row;
 }
 
-/** Discord: connect on the extension's own page; presence itself is switched on in the web player. */
+/** Discord: connect on the extension's own page. */
 function discordRow(state: DiscordState | null): HTMLLIElement | null {
   if (state && !state.available) return null;
   if (!state) return simpleRow('Discord', 'Checking…');

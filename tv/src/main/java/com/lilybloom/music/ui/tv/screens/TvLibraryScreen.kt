@@ -50,7 +50,7 @@ import com.lilybloom.music.ui.tv.theme.TvDimensions
 import com.lilybloom.music.ui.tv.theme.TvGlass
 import kotlinx.coroutines.launch
 
-/** One entry in Library's sidebar. [key] survives the library reloading under it. */
+/** One entry in Library's sidebar. */
 private sealed class LibraryCategory(val key: String, val title: String) {
     data object RecentlyPlayed : LibraryCategory("recent", "Recently Played")
     data object Liked : LibraryCategory("liked", "Liked Songs")
@@ -58,11 +58,7 @@ private sealed class LibraryCategory(val key: String, val title: String) {
     class Collection(val shelf: HomeShelf) : LibraryCategory("shelf:${shelf.title}", shelf.title)
 }
 
-/**
- * Library, as Apple Music lays it out on tvOS: categories down the left, the
- * focused one's contents on the right. The sidebar follows focus, so moving
- * down it previews each category; Downloaded and On This Device open pages.
- */
+/** Library, as Apple Music lays it out on tvOS: categories down the left. */
 @Composable
 fun TvLibraryScreen(
     viewModel: MainViewModel,
@@ -284,7 +280,7 @@ private fun TvPaneLoading() {
     }
 }
 
-/** The library failed to load; Recently Played still works, so this sits at the bottom instead of replacing it. */
+/** The library failed to load; Recently Played still works. */
 @Composable
 private fun TvLibraryBanner(message: String, onRetry: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().padding(bottom = 22.dp), contentAlignment = Alignment.BottomCenter) {

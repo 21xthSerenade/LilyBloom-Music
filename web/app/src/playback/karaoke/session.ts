@@ -1,11 +1,4 @@
-/**
- * Karaoke while it is on: the cut in the front deck's graph, and its masks worked out a
- * window at a time just ahead of the playhead (KaraokeMasks.kt's job on the phone).
- *
- * The track's audio is fetched and decoded on its own, as Automix's analysis does, then
- * sliced into model windows for the worker. The page keeps the playing track's samples
- * and masks and, from its last 40 s, the next one's, so it starts already cut.
- */
+/** Karaoke while it is on: the cut in the front deck's graph. */
 import workletUrl from './karaoke.worklet.ts?worker&url';
 import { fetchTrackAudio } from '@/playback/automix/fetchAudio';
 import { karaokeRoute, usePlayer } from '@/state/player';
@@ -124,7 +117,6 @@ export function startKaraoke(): () => void {
 
   function tick() {
     if (stopped || !node) return;
-    // A crossfade or a mix moved the front deck (only possible if one was already running).
     if (usePlayer.getState().deck !== deckGeneration) {
       node = null;
       void attach();

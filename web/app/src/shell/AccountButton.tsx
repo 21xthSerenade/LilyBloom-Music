@@ -3,9 +3,8 @@ import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { useRefreshYtAuth, useSelectChannel, useSetConnected, useYtAuth } from '@/extension/useYtAuth';
 
-const SIGN_IN_URL = 'https://accounts.google.com/ServiceLogin?service=youtube&continue=https://music.youtube.com/';
+const SIGN_IN_URL = 'https:
 
-// The signed-out capsule matches Android's onboarding primary button (white bg, black text, Google G mark).
 const googlePill =
   'inline-flex h-10 w-full max-w-full items-center justify-center gap-2.5 rounded-pill border border-black/10 bg-white px-4 type-[600_12px/16px] text-black shadow-[0_1px_4px_rgb(0_0_0/0.16)] transition-[filter,transform] duration-150 hover:brightness-95 active:scale-[0.98]';
 const pill =
@@ -46,14 +45,7 @@ function Avatar({ src, name, size }: { src: string | null; name: string; size: n
   );
 }
 
-/**
- * The sidebar's account control: avatar and name when signed in,
- * or a white "Continue with Google" capsule when signed out.
- *
- * There is no sign-in form (prompt §5.3): LilyBloom Music uses the YouTube session
- * this browser already has, through the extension. "Continue with Google" opens
- * Google's own sign-in; the extension notices the new session and this updates itself.
- */
+/** The sidebar's account control: avatar and name when signed in. */
 export function AccountButton() {
   const status = useYtAuth();
   const select = useSelectChannel();
@@ -81,7 +73,6 @@ export function AccountButton() {
     );
   }
   if (!auth.active) {
-    // Signed in to the browser, but the account couldn't be read (the reason is on the Extension page).
     return (
       <button
         className={pill}
@@ -99,7 +90,6 @@ export function AccountButton() {
   return (
     <>
       <button
-        // Signed in: a 24px avatar and the name, opening the account menu.
         className="flex w-full min-w-0 items-center gap-2 rounded-nav px-1 py-1.5 text-start type-body-reduced text-primary hover:bg-quinary aria-expanded:bg-quinary"
         aria-haspopup="menu"
         aria-expanded={anchor !== null}

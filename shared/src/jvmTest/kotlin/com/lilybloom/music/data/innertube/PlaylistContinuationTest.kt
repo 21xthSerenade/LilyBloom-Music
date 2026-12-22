@@ -5,11 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/**
- * A playlist's second page as YouTube Music sends it now: rows appended by an
- * `onResponseReceivedActions` action rather than under `continuationContents`.
- * Shape trimmed from a live response for a 200-song playlist (#947).
- */
+/** A playlist's second page as YouTube Music sends it now. */
 class PlaylistContinuationTest {
 
     private fun row(videoId: String, setVideoId: String) = """

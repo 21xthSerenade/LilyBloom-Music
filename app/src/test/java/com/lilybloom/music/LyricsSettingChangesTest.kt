@@ -26,7 +26,7 @@ class LyricsSettingChangesTest {
 
         order.value = listOf(LyricsSource.GENIUS, LyricsSource.LRCLIB)
         prioritize.value = true
-        synced.value = true // unchanged: no reload
+        synced.value = true
 
         assertEquals(3, reloads)
         job.cancel()

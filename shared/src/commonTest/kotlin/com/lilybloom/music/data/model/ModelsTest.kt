@@ -51,8 +51,6 @@ class ModelsTest {
             "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.webp",
             "https://img.youtube.com/vi/dQw4w9WgXcQ/default.webp".artworkAt(720),
         )
-        // Apple artwork names its size in the last path segment; the stored
-        // catalogue copy must not be the one the player draws large.
         assertEquals(
             "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/1200x1200bb.jpg",
             "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/300x300bb.jpg".artworkAt(1200),
@@ -65,8 +63,6 @@ class ModelsTest {
 
     @Test
     fun spotifyDeezerAndTidalCoversAskForTheDrawnRung() {
-        // Spotify's size code: the 64px copy a catalogue row carries must
-        // not be the one a card or the player draws large.
         assertEquals(
             "https://i.scdn.co/image/ab67616d0000b27351e02f0c39f4a1b2c3d4e5f6a7b8c9d0",
             "https://i.scdn.co/image/ab67616d00001e0251e02f0c39f4a1b2c3d4e5f6a7b8c9d0".artworkAt(720),
@@ -75,7 +71,6 @@ class ModelsTest {
             "https://i.scdn.co/image/ab67616d0000485151e02f0c39f4a1b2c3d4e5f6a7b8c9d0",
             "https://i.scdn.co/image/ab67616d0000b27351e02f0c39f4a1b2c3d4e5f6a7b8c9d0".artworkAt(320),
         )
-        // Other Spotify families keep their own codes.
         assertEquals(
             "https://i.scdn.co/image/ab6761610000e5eb51e02f0c39f4a1b2c3d4e5f6a7b8",
             "https://i.scdn.co/image/ab6761610000e5eb51e02f0c39f4a1b2c3d4e5f6a7b8".artworkAt(720),
@@ -88,7 +83,6 @@ class ModelsTest {
             "https://resources.tidal.com/images/aa/bb/1280x720.jpg",
             "https://resources.tidal.com/images/aa/bb/320x180.jpg".artworkAt(1280),
         )
-        // A size-shaped segment on any other host is left alone.
         assertEquals(
             "https://example.test/cover/250x250.jpg",
             "https://example.test/cover/250x250.jpg".artworkAt(1000),
@@ -97,8 +91,6 @@ class ModelsTest {
 
     @Test
     fun anUpgradedYouTubeCoverComesBackDownForARow() {
-        // Read back off the lock screen's artwork, the URL already names the
-        // large copy; a row must not load it.
         assertEquals(
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg".artworkAt(160),
@@ -115,7 +107,6 @@ class ModelsTest {
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(720),
         )
-        // Nothing renamed, nothing dropped.
         assertEquals(
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL",
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(160),
@@ -138,9 +129,6 @@ class ModelsTest {
 
     @Test
     fun artworkRungIsTheSmallestThatCoversTheDrawnSize() {
-        // A 52dp row on a 3x screen, a 76dp tile, a 150dp card, a
-        // full-width header, the player sleeve: each lands on the rung
-        // its surface draws, never a larger fetch.
         assertEquals(AVATAR_ART_PX, artworkRungFor(114))
         assertEquals(ROW_ART_PX, artworkRungFor(228))
         assertEquals(CARD_ART_PX, artworkRungFor(450))

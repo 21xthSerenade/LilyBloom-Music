@@ -1,21 +1,6 @@
 import { isGap, type LyricLine, type LyricWord } from './model';
 
-/**
- * Writes lyric lines as the TTML am-lyrics reads (prompt §10.2: every result
- * reaches it through its `ttml` property, so it makes no requests of its own).
- * Apple-sourced documents are passed through untouched instead; this is for
- * everything else: LRC, karaoke, JSON and plain text.
- *
- * - Word-timed lines: one `<span>` per syllable, adjacent within a word and
- *   separated by a space between words, which is how am-lyrics (like Apple)
- *   tells a syllable from a word.
- * - The answering vocal: a `ttm:role="x-bg"` span holding its own spans.
- * - Line-timed lines: a bare `<p begin end>`; am-lyrics sweeps them whole.
- * - Untimed lyrics: paragraphs with no times, which am-lyrics shows unsynced.
- * - Duets: two voices, `v1` (a person) and `v2` (typed "other", so a song that
- *   opens on the answering side starts on the right), which am-lyrics lays
- *   out with the same alternation rule as LyricAlignments.kt.
- */
+/** Writes lyric lines as the TTML am-lyrics reads (prompt §10.2. */
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

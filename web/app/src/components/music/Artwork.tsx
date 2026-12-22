@@ -27,14 +27,8 @@ function markArtworkLoaded(url: string) {
   loadedArtworkUrls.add(url);
 }
 
-/**
- * Fixed-aspect artwork: a neutral placeholder until the image decodes, then a
- * short fade (prompt §3). The 0.5px inner stroke is Apple's "has-borders"
- * treatment (report §1).
- */
+/** Fixed-aspect artwork: a neutral placeholder until the image decodes. */
 export function Artwork({ src, displayWidth, aspect = 1, radius, className, imgClassName, eager }: ArtworkProps) {
-  // googleusercontent answers bursts with 429 (lib/artwork.ts). A failed load
-  // is retried once after a pause, then falls back to YouTube's own URL.
   const [attempt, setAttempt] = useState(0);
   const sized = src ? sizedArtwork(src, displayWidth, aspect) : null;
   const url = attempt >= 2 || sized === src ? src : sized;
@@ -59,8 +53,6 @@ export function Artwork({ src, displayWidth, aspect = 1, radius, className, imgC
           }${imgClassName ? ` ${imgClassName}` : ''}`}
           src={url}
           alt=""
-          // googleusercontent throttles hotlinked images (429) by Referer;
-          // without one every artwork on a page loads (measured on Artist).
           referrerPolicy="no-referrer"
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"

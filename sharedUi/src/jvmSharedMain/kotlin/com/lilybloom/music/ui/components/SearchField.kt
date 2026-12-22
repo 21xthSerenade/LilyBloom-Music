@@ -45,20 +45,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
-/**
- * True where a search field sits on a surface its host draws — the top bar's
- * pill — so the field draws no fill of its own and takes that surface's height
- * rather than its own big glass pill.
- */
+/** True where a search field sits on a surface its host draws — the top bar's pill. */
 val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }
 
-/**
- * The pill-shaped search field used at the top of the search page — a
- * magnifier that doubles as the submit button, a hint that gives way to typed
- * text, and a clear button once there is something to clear. Reused wherever
- * else the app needs the same "search this" affordance, such as filtering the
- * settings list.
- */
+/** The pill-shaped search field used at the top of the search page. */
 @Composable
 fun SearchField(
     query: String,
@@ -68,12 +58,7 @@ fun SearchField(
     /** What the empty field says it is for — the one part that changes per screen. */
     placeholder: String = stringResource(Res.string.search_hint),
     modifier: Modifier = Modifier,
-    /**
-     * Plain surfaceVariant field in the settings cards' own material, with a
-     * plain magnifier: no gradient wash, no coloured disc. For Settings,
-     * where the field sits among neutral rows and a coloured pill stood out
-     * against every one of them.
-     */
+    /** Plain surfaceVariant field in the settings cards' own material. */
     neutral: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
@@ -81,8 +66,6 @@ fun SearchField(
     val scheme = MaterialTheme.colorScheme
     val onSurface = LocalSearchFieldOnSurface.current
     var focused by remember { mutableStateOf(false) }
-    // Both ways of saying "search this" do the same two things, so they're
-    // written once here rather than twice.
     val submit = {
         onSubmit()
         focusManager.clearFocus()
@@ -99,10 +82,6 @@ fun SearchField(
                         .background(scheme.surfaceVariant, CircleShape)
                         .border(1.dp, scheme.outline.copy(alpha = 0.35f), CircleShape)
                 } else {
-                    // LilyBloom Music' big glass pill: a translucent surface washed
-                    // teal to purple, fully round, its rim lighting up teal
-                    // while it holds focus. Fixed height prevents the row
-                    // from growing when text is entered.
                     Modifier
                         .height(56.dp)
                         .clip(CircleShape)
@@ -130,15 +109,9 @@ fun SearchField(
             .padding(start = if (neutral) 8.dp else 10.dp, end = if (neutral) 12.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The search button. It reads as one — a magnifier at the head of a
-        // text field is the search affordance on every platform — and now that
-        // pressing it is the only thing that runs a search, leaving it
-        // decorative would mean the keyboard's own key was the single way in.
         Icon(
             Icons.Rounded.Search,
             contentDescription = stringResource(Res.string.search),
-            // The magnifier sits in its own disc, teal-washed while the field
-            // is empty and solid teal once there is something to submit.
             tint = when {
                 neutral -> scheme.onSurfaceVariant
                 query.isBlank() -> scheme.secondary
@@ -171,8 +144,6 @@ fun SearchField(
                     text = placeholder,
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    // A narrow field (the phone's, beside the account photo)
-                    // must cut the hint short, not wrap it out of the pill.
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -193,8 +164,6 @@ fun SearchField(
                     .focusRequester(focusRequester),
             )
         }
-        // Emptying the field is also how the recent searches are got back to,
-        // so it needs to be one tap rather than a held backspace.
         if (query.isNotEmpty()) {
             Box(
                 modifier = Modifier
@@ -203,8 +172,6 @@ fun SearchField(
                     .background(scheme.surfaceVariant.copy(alpha = 0.7f), CircleShape)
                     .clickable {
                         onQueryChange("")
-                        // Clearing is an edit, not a dismissal: leave the user
-                        // ready to immediately type their next search.
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     },

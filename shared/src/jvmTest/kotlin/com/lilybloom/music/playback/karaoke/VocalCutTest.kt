@@ -100,7 +100,6 @@ class VocalCutTest {
     @Test
     fun `a low-band mask takes the low tone out and leaves the high one`() {
         val input = signal(LATENCY * 6)
-        // Bins under ~750 Hz are "voice" here.
         val out = run(VocalCut().apply { level = 0f }, input) { _, _, into ->
             for (k in into.indices) into[k] = if (k < 70) 1f else 0f
             true
@@ -129,10 +128,7 @@ class VocalCutTest {
         assertEquals(listOf(44_100L + HOP - 2_048, 44_100L + 2 * HOP - 2_048, 44_100L + 3 * HOP - 2_048), centres)
     }
 
-    /**
-     * The web worklet runs a TypeScript copy of this; both check these numbers. Set
-     * WRITE_KARAOKE_VECTORS to rewrite them after a deliberate change here.
-     */
+    /** The web worklet runs a TypeScript copy of this; both check these numbers. */
     @Test
     fun `matches the shared test vectors`() {
         val input = signal(LATENCY * 3)

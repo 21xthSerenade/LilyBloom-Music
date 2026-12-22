@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The car's cached lists (Recents, Quick picks, Liked, Playlists, Home) belong to one account. */
+/** The car's cached lists (Recents, Quick picks, Liked, Playlists. */
 class OfAccountTest {
 
     @Test

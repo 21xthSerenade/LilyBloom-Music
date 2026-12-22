@@ -1,16 +1,7 @@
 import { useEffect, useId, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-/**
- * The app's popup: a scrim, a 14px card that fades in with a slight zoom, a
- * title, its content and a row of buttons on the right. ConfirmDialog (the
- * Automix warning, removing an addon) is one; so is anything that asks for
- * input (adding an addon). Rendered into <body>, so it can sit anywhere.
- *
- * Escape and a click on the scrim call [onClose]. Given [onSubmit], the card
- * is a form: Enter in a field submits it, and the primary button should be
- * `type="submit"`.
- */
+/** The app's popup: a scrim, a 14px card that fades in with a slight zoom, a title. */
 export interface DialogProps {
   title: string;
   /** The text under the title, describing what the dialog is for. */

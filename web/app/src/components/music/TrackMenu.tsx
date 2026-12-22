@@ -139,7 +139,7 @@ function useSleepRemaining(): number | null {
   return endsAt === null ? null : endsAt - now;
 }
 
-/** Android's SleepTimerPicker: presets, After this song, Custom, Fade out, and Turn off while one runs. */
+/** Android's SleepTimerPicker: presets, After this song, Custom, Fade out. */
 function SleepTimerChoices({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const afterTrack = useSleepTimer((s) => s.afterTrack);
   const fadeOut = useSleepTimer((s) => s.fadeOut);
@@ -257,7 +257,6 @@ function QuickActionsGroup({ track, signedIn, nowPlaying }: { track: Track; sign
               { videoId: track.videoId, disliked: !disliked },
               { onError: () => toast('Couldn’t update your rating') },
             );
-            // The phone's rule: disliking the song that's playing moves on from it.
             if (!disliked && nowPlaying && usePlayer.getState().nowPlaying?.videoId === track.videoId) {
               usePlayer.getState().next();
             }
@@ -274,11 +273,7 @@ function QuickActionsGroup({ track, signedIn, nowPlaying }: { track: Track; sign
   );
 }
 
-/**
- * The playing song's own rows: which copy ("Revert to Original" over an
- * addon's, "Upgrade Quality" over YouTube's) and which cut ("Convert to Audio"
- * / "Convert to Video").
- */
+/** The playing song's own rows: which copy ("Revert to Original" over an addon's. */
 function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void }) {
   const stream = usePlayer((s) => (s.nowPlaying?.videoId === track.videoId ? s.nowPlaying.stream : null));
   const current = usePlayer((s) => s.nowPlaying?.videoId === track.videoId);
@@ -287,7 +282,6 @@ function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void
   const noBetter = useUpgrades((s) => s.noBetter?.videoId === track.videoId);
   const inParty = useParty((s) => !!s.code);
   const ownSong = !isAddonKey(track.videoId);
-  // The addon list loads lazily; the row needs it to know addons are set up.
   useEffect(() => void ensureAddonsLoaded(), []);
   const versions = useQuery({
     queryKey: ['versions', track.videoId],
@@ -423,7 +417,7 @@ function TrackMenuItems({
   const showArtist = !isAddonTrack && track.artists.length > 0;
   const fallbackQuery = [track.title, artistNames].filter(Boolean).join(' ');
 
-  /** Opens a page whose address may need a lookup first; the full player closes as the route changes. */
+  /** Opens a page whose address may need a lookup first. */
   const go = (resolve: () => Promise<string>) => {
     onClose();
     resolve()
@@ -561,11 +555,7 @@ function TrackMenuItems({
   );
 }
 
-/**
- * The ⋯ button for a track: `'now-playing'` (miniplayer & full-screen player)
- * or `'outside'` (track rows, cards, and search results), matching Android's
- * SongActionsMenu without "Remove from cache" or "Lyrics offset".
- */
+/** The ⋯ button for a track: `'now-playing'` (miniplayer & full-screen player) or. */
 export function TrackMenu({
   track,
   className,

@@ -251,7 +251,6 @@
     <string name="chinese">Kinesiska (förenklad)</string>
     <string name="chinese_simplified">Kinesiska (förenklad)</string>
     <string name="chinese_traditional">Kinesiska (traditionell)</string>
-    <string name="hebrew">Hebreiska</string>
     <string name="italian">Italienska</string>
     <string name="turkish">Turkiska</string>
     <string name="thai">Thailändska</string>
@@ -2054,7 +2053,7 @@
     <string name="playlist_shortcut_choose_one_song">Välj en låt</string>
     <string name="playlist_shortcut_continue">Fortsätt</string>
     <string name="playlist_shortcut_title">Skapa från den här spellistan</string>
-    <string name="poster_title">Låtaffisch</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Videon spelas bakom de svävande korten.</string>
     <string name="poster_duration_custom">Anpassad</string>
     <string name="poster_duration_custom_hint">Längd i sekunder</string>
@@ -2358,4 +2357,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">Bullet time-orbit</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Dollyzoom (svindeleffekt)</string>
 </resources>

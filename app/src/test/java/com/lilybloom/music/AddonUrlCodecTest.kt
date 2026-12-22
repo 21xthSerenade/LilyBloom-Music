@@ -7,12 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.Base64
 
-/**
- * Accepting `{"url":"<base>"}` as a shareable encoded string.
- *
- * The blob hides the host while it travels (chat, screenshot, QR), then
- * decodes back to the same base URL the paste of the URL itself would give.
- */
+/** Accepting `{"url":"<base>"}` as a shareable encoded string. */
 class AddonUrlCodecTest {
 
     @Test
@@ -21,7 +16,6 @@ class AddonUrlCodecTest {
         val blob = AddonUrlCodec.encode(base)
 
         assertEquals(base, AddonUrlCodec.decode(blob))
-        // Share-safe: URL-safe alphabet, no padding to lose in a chat box.
         assert(!blob.contains('+') && !blob.contains('/') && !blob.contains('='))
     }
 

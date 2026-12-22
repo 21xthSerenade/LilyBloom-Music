@@ -51,11 +51,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * What Home needs to offer the Replay year story: which year, the artwork its
- * colour is taken from, and what opening it does. Null on Home means no button,
- * and the header is exactly what it was.
- */
+/** What Home needs to offer the Replay year story: which year. */
 @Immutable
 class ReplayYearBadge(
     val year: Int,
@@ -65,32 +61,13 @@ class ReplayYearBadge(
     val onOpen: () -> Unit,
 )
 
-/**
- * `REPLAY'26 ▶`, beside the wordmark on Home.
- *
- * ## The letters
- *
- * Each character is its own glyph and rolls into the pill on its own: odd ones
- * drop in from above, even ones rise from below, a beat apart, landing with a
- * small overshoot, so the word clicks into place like a split-flap board. The
- * pill clips them, so nothing is ever drawn outside it. Then the play mark pops.
- *
- * Every five seconds the letters carry on through and out the other side, then
- * roll straight back in, and in between the pill sits still. Something that moves all the time
- * on a home screen stops being noticed; something that moves now and then is
- * what the eye goes back to.
- *
- * All of it runs off two timers read in each glyph's layer, so the rolling
- * redraws layers and composes nothing. With animation reduced it is simply
- * there.
- */
+/** `REPLAY'26 ▶`, beside the wordmark on Home. */
 @Composable
 fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Modifier) {
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val glyphs = remember(badge.year) { "REPLAY'" + (badge.year % 100).toString().padStart(2, '0') }
     val fill = pillColor(rememberArtworkColors(badge.artworkUrl).colors)
 
-    // Time into the roll-in and the roll-out, in ms.
     val rollIn = remember { Animatable(0f) }
     val rollOut = remember { Animatable(0f) }
     val inEnd = glyphs.length * GLYPH_STAGGER + GLYPH_MS + PLAY_MS
@@ -141,7 +118,6 @@ fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Mo
         horizontalArrangement = Arrangement.Start,
     ) {
         glyphs.forEachIndexed { index, char ->
-            // Odd glyphs (counting from one) come from above, even from below.
             val from = if (index % 2 == 0) -1f else 1f
             Text(
                 text = char.toString(),
@@ -186,12 +162,7 @@ private fun backOut(x: Float): Float {
     return 1f + c3 * y * y * y + c1 * y * y
 }
 
-/**
- * The pill's fill: the most colourful of the artwork's mesh colours, held dark
- * and rich enough for white type, so the button already looks like the story
- * it opens. Worked out in plain RGB→HSL here because this module also runs on
- * the desktop, without Android's colour utilities.
- */
+/** The pill's fill: the most colourful of the artwork's mesh colours. */
 private fun pillColor(colors: List<Color>): Color {
     val best = colors.maxByOrNull { c ->
         val (_, s, l) = hsl(c)

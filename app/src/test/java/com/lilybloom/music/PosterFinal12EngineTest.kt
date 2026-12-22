@@ -17,18 +17,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final12 poster engine's pure halves: the layer default, the
- * arrangement presets' 3D star effect, the encoder and frame rate
- * choices, the GIF LZW table and the streamed motion photo header.
- * Drawing and encoding themselves run on the device.
- */
+/** The final12 poster engine's pure halves: the layer default. */
 class PosterFinal12EngineTest {
 
     @Test
     fun cardLayerDefaultsUnchosen() {
-        // Neither layer button is selected until the user picks a
-        // side; an unchosen card draws behind the photo meanwhile.
         assertEquals(null, PosterCardTransform().frontOfPhoto)
         assertFalse(PosterCardTransform().resolvedFrontOfPhoto())
     }
@@ -61,8 +54,6 @@ class PosterFinal12EngineTest {
             listOf("a", "b"), existing, PosterRatio.STORY,
             anchorX = 0.5f, anchorY = 0.47f,
         )
-        // The preset's turn lands even over an earlier flat edit, and
-        // the side card turns further than the centre one.
         val places = PosterArrangement.CAROUSEL.slots(2)
         assertEquals(places[0].tilt3d, applied.getValue("a").tilt3d)
         assertEquals(places[1].tilt3d, applied.getValue("b").tilt3d)
@@ -91,8 +82,6 @@ class PosterFinal12EngineTest {
         val first = ByteArray(540 * 960) { random.nextInt(256).toByte() }
         val second = ByteArray(540 * 960) { (it % 251).toByte() }
         val lzw = GifLzw()
-        // The stamped table is reused across frames; the second frame
-        // must not see the first frame's dictionary.
         assertTrue(decodeGifLzw(lzw.compress(first)).contentEquals(first))
         assertTrue(decodeGifLzw(lzw.compress(second)).contentEquals(second))
         assertTrue(decodeGifLzw(lzw.compress(first)).contentEquals(first))
@@ -111,8 +100,6 @@ class PosterFinal12EngineTest {
         val text = String(header, Charsets.UTF_8)
         assertTrue(text.contains("Item:Length=\"123456\""))
         assertTrue(text.contains("GCamera:MotionPhoto=\"1\""))
-        // The still ends at its end marker; trailing bytes are dropped
-        // so the MP4 lands directly behind it.
         assertEquals(0xFF.toByte(), header[header.size - 2])
         assertEquals(0xD9.toByte(), header[header.size - 1])
     }

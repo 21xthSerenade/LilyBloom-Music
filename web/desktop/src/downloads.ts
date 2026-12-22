@@ -4,11 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { extname, join, normalize, relative, sep } from 'node:path';
 import { ensureAppFolders } from './appPaths';
 
-/**
- * Downloads land in the app's own folder (Music/LilyBloomMusic/downloads). The page
- * sends a name and the bytes; the name is cleaned here, never trusted as a path,
- * and only files inside that folder can be revealed.
- */
+/** Downloads land in the app's own folder (Music/LilyBloomMusic/downloads). */
 const MAX_BYTES = 1024 * 1024 * 1024;
 const AUDIO_EXTENSIONS = new Set(['.flac', '.m4a', '.mp3', '.opus', '.ogg', '.webm', '.wav', '.aac', '.alac', '.mp4']);
 

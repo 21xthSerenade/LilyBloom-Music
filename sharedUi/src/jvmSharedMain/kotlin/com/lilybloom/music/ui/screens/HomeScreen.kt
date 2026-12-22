@@ -129,8 +129,6 @@ private const val RECENT_TRACKS_PER_COLUMN = 4
 
 internal fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Boolean {
     song ?: return { false }
-    // The card that was played, when the shelf holds it, and only that one —
-    // see [com.lilybloom.music.data.model.playingRowMatcher], which rows use.
     if (any { it.videoId == song.videoId }) return { it.videoId == song.videoId }
     val byName = firstOrNull { it.videoId != null && it.title == song.title && it.subtitle == song.artist }
         ?: return { false }
@@ -154,74 +152,47 @@ fun HomeScreen(
     title: String?,
     signedIn: Boolean = true,
     onSignIn: (() -> Unit)? = null,
-    /**
-     * Holding a card rather than tapping it. Every card on the feed answers,
-     * whichever kind it is: the caller reads the item the same way it does for
-     * a tap, so a track card opens the track menu and a card that points at a
-     * collection opens the album / playlist one.
-     */
+    /** Holding a card rather than tapping it. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
-    // Explore doesn't page — only Home has a continuation worth following.
     onLoadMore: (() -> Unit)? = null,
     loadingMore: Boolean = false,
     recentlyPlayedLoading: Boolean = false,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
-    /**
-     * The "Top Picks for You" row, drawn under Continue Listening. Null while
-     * it has not been built yet, empty when there is nothing to pick from.
-     * The row is only drawn by a caller that can act on it, i.e. passes
-     * [onTopPickClick].
-     */
+    /** The "Top Picks for You" row, drawn under Continue Listening. */
     topPicks: List<TopPick>? = null,
     topPicksLoading: Boolean = false,
     /** The signed-in account's name, for the personal station's "Name's Station". */
     listenerName: String? = null,
     onTopPickClick: ((TopPick, String) -> Unit)? = null,
     onTopPickLongPress: ((TopPick) -> Unit)? = null,
-    /** A Find Your Mood tile, and its name. The shelf is only drawn when this is set. */
+    /** A Find Your Mood tile, and its name. */
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
     /** Find Your Mood's Show all: every mood and activity. */
     onMoodsShowAll: () -> Unit = {},
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
-    /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
+    /** The Replay year story's button beside the wordmark, or null for none. */
     replayYear: ReplayYearBadge? = null,
-    /**
-     * YouTube Music's chips across the top of Home (Energize, Workout,
-     * Relax…). The row is only drawn when [onChipSelect] is set. While one is
-     * [selectedChip], [state] is that chip's feed and the page's own shelves
-     * (Top Picks, Find Your Mood, Recents) step aside, as on the official app.
-     */
+    /** YouTube Music's chips across the top of Home (Energize, Workout, Relax…). */
     chips: List<HomeChip> = emptyList(),
     selectedChip: HomeChip? = null,
     /** A chip, or null for "All": the whole feed. */
     onChipSelect: ((HomeChip?) -> Unit)? = null,
-    /**
-     * The listener's own order and visibility for the rows. An empty layout is
-     * the default: the feed's order, every row shown. Not applied to a chip's
-     * feed, which is YouTube's category page rather than the listener's Home.
-     */
+    /** The listener's own order and visibility for the rows. */
     homeLayout: HomeLayout = HomeLayout.Default,
     /** The listening streak card at the very head of Home, built by the app. */
     streak: @Composable () -> Unit = {},
 ) {
-    // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
-    // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
     val speedDialOn by SpeedDialSetting.enabled.collectAsState()
     val chipFeed = selectedChip != null
-    // Find Your Mood's order: shuffled anew on each launch and each pull to
-    // refresh, held still while the page is scrolled or left and come back to.
     var moodSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
-    // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
     ) {
-    // The loops also hold still while the feed is being scrolled — see
-    // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
     PullToRefresh(
@@ -233,8 +204,6 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            // The heading sits higher than the other tabs' first row: pull the
-            // whole feed up by [HOME_TITLE_LIFT] with it.
             contentPadding = if (title != null) {
                 PaddingValues(
                     top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
@@ -252,8 +221,6 @@ fun HomeScreen(
             }
             if (!signedIn && onSignIn != null) {
                 item {
-                    // Read in this item, so a scroll starting or ending
-                    // recomposes the banner alone.
                     SignInBanner(
                         onSignIn = onSignIn,
                         modifier = Modifier.padding(bottom = 8.dp),
@@ -266,16 +233,9 @@ fun HomeScreen(
                     HomeChipRow(chips, selectedChip, onChipSelect)
                 }
             }
-            // Continue Listening leads Home, Top Picks under it (see
-            // [withContinueAndTopPicksLeading]), so the placeholders hold
-            // those places while the feed is still on its way: the Recents
-            // skeleton first, then Top Picks, then the Speed dial grid.
             if (state is UiState.Loading && recentlyPlayedLoading && !chipFeed) {
                 recentlyPlayedSkeleton()
             }
-            // Top Picks can paint before the feed lands. Once it has, every
-            // row — Continue Listening, Top Picks, moods and shelves alike —
-            // is drawn by [homeRows], with the two lead rows pinned.
             if (state !is UiState.Success && onTopPickClick != null && !chipFeed &&
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
@@ -306,12 +266,6 @@ fun HomeScreen(
                     if (chipFeed && state.data.isEmpty()) {
                         item { MessageState(stringResource(Res.string.home_chip_empty)) }
                     }
-                    // A chip's feed is YouTube's category page: the page's own
-                    // rows step aside, and the listener's Home order is not
-                    // imposed on shelves it was never arranged for.
-                    // The Continue Listening pyramid is Home's hero when the
-                    // feed carries that shelf; the featured card only stands
-                    // in for a feed without one (signed out, empty history).
                     if (!chipFeed && state.data.none { isContinueListeningShelf(it.title) && it.items.isNotEmpty() }) {
                         state.data.firstOrNull { it.items.isNotEmpty() }?.let { heroShelf ->
                             item(key = "home-hero") {
@@ -334,7 +288,6 @@ fun HomeScreen(
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
-                        // A chip's feed is YouTube's page, not the listener's Home.
                         speedDialGrid = speedDialOn && !chipFeed,
                         pinLeadRows = !chipFeed,
                     )
@@ -349,13 +302,6 @@ fun HomeScreen(
 
     if (onLoadMore != null && state is UiState.Success) {
         val loadMore by rememberUpdatedState(onLoadMore)
-        // Re-checked on every layout change, rather than on the rising edge of
-        // "the tail is in view". A page that appends only a shelf or two leaves
-        // the list still near its end, so an edge-triggered effect would never
-        // fire a second time: the feed dead-ended at the bottom with no
-        // skeleton and no request in flight to explain it. Restarting on
-        // [loadingMore] re-checks the moment a page settles, so the next one is
-        // asked for while the tail is still on screen to show it loading.
         LaunchedEffect(listState, loadingMore) {
             snapshotFlow {
                 val layout = listState.layoutInfo
@@ -367,11 +313,7 @@ fun HomeScreen(
     }
 }
 
-/**
- * Home's chips, as YouTube Music draws them: separate rounded rectangles in a
- * faint fill that scroll sideways, the selected one solid. There is no "All":
- * tapping the selected chip again clears it, back to the whole feed.
- */
+/** Home's chips, as YouTube Music draws them. */
 @Composable
 private fun HomeChipRow(
     chips: List<HomeChip>,
@@ -384,8 +326,6 @@ private fun HomeChipRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        // Keyed by identity, not position: a refreshed chip row used to
-        // hand each recycled slot the next chip's remembered state.
         itemsIndexed(chips, key = { index, chip -> "${chip.title}#$index" }) { _, chip ->
             HomeChipItem(
                 title = chip.title,
@@ -425,11 +365,7 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
 
 private val ChipShape = RoundedCornerShape(999.dp)
 
-/**
- * The feed's card shapes and constant scrims, built once. Allocated in
- * composition they were new objects on every recomposition of every
- * card — and a fresh brush is a fresh shader for the card to draw with.
- */
+/** The feed's card shapes and constant scrims, built once. */
 private val ShelfCardShape = RoundedCornerShape(24.dp)
 private val CompactRowArtShape = RoundedCornerShape(18.dp)
 private val ChartsArtShape = RoundedCornerShape(12.dp)
@@ -448,20 +384,7 @@ private val CHIP_SPACING = 8.dp
 /** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
 private const val CHIP_FILL_ALPHA = 0.1f
 
-/**
- * Home's rows in the listener's order, under its two lead rows.
- *
- * [shelves] is the feed as it arrived; the layout is an arrangement of keys,
- * so this builds the feed's own order first (Top Picks, the lead shelf, Find
- * Your Mood, the rest) and lets [HomeLayout.arrange] reorder and hide it. A
- * row the layout has never seen stays at the end, in feed order, which is how
- * a shelf YouTube has just added, or a built-in added in a later version,
- * appears without the listener having to opt in.
- *
- * Continue Listening and Top Picks for You are the exception when
- * [pinLeadRows] is set: they open Home, in that order, whatever order the
- * layout holds them in. Hiding either one in the layout still hides it.
- */
+/** Home's rows in the listener's order, under its two lead rows. */
 private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     shelves: List<HomeShelf>,
     layout: HomeLayout,
@@ -493,7 +416,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
         }
         shelves.forEachIndexed { index, shelf ->
             add(HomeSectionPref(HomeLayout.keyForShelf(shelf.title, RECENTS_TITLE), shelf.title))
-            // Find Your Mood follows the lead shelf, as on Apple Music's Home.
             if (index == 0 && onMoodClick != null) {
                 add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
             }
@@ -502,13 +424,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
         }
     }.distinctBy { it.key }
-    // The feed already avoids repeat titles, but a duplicate key must never
-    // reach the lazy list: two items with one key would crash on scroll.
     val shelfByKey = shelves.distinctBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
         .associateBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
-    // Continue Listening: the first history-flavoured shelf (Recents, Listen
-    // again, Speed dial) is drawn as the pyramid carousel, whichever of the
-    // list/grid treatments it would otherwise get. Later ones keep theirs.
     val continueKey = shelves.firstOrNull { isContinueListeningShelf(it.title) && it.items.isNotEmpty() }
         ?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
     val arranged = layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout)
@@ -556,8 +473,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                         )
-                    // Listen again and Quick picks are lists on the web player,
-                    // as Recents is here: one pager for all three.
                     } else if (shelf.layout == ShelfLayout.LIST ||
                         shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
                     ) {
@@ -584,14 +499,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     }
 }
 
-/**
- * Continue Listening at the head of Home, Top Picks for You under it.
- *
- * The two rows the listener comes back to open the page, ahead of whatever
- * order the layout holds the rest in. A row the layout has hidden is not in
- * the list to begin with, so hiding one still hides it; a feed with no
- * history shelf simply opens with Top Picks.
- */
+/** Continue Listening at the head of Home, Top Picks for You under it. */
 private fun List<HomeSectionPref>.withContinueAndTopPicksLeading(
     continueKey: String?,
 ): List<HomeSectionPref> {
@@ -601,14 +509,7 @@ private fun List<HomeSectionPref>.withContinueAndTopPicksLeading(
     return lead + filter { it.key !in leadKeys }
 }
 
-/**
- * Speed dial at the head of the rows under Home's lead pair, unless the
- * listener has placed its shelf.
- *
- * Switched on, it is the row meant to be at hand, so it leads the rest. A
- * listener who has moved that shelf in the Home editor has said where they
- * want it, and that place stands.
- */
+/** Speed dial at the head of the rows under Home's lead pair. */
 private fun List<HomeSectionPref>.withSpeedDialLeading(key: String?, layout: HomeLayout): List<HomeSectionPref> {
     if (key == null || layout.sections.any { it.key == key }) return this
     val at = indexOfFirst { it.key == key }
@@ -725,10 +626,7 @@ private fun RecentTrackRow(
     )
 }
 
-/**
- * One row of Recents' four-to-a-column pager. Public so the desktop artist page
- * can list its top songs the same way.
- */
+/** One row of Recents' four-to-a-column pager. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CompactTrackRow(
@@ -789,11 +687,6 @@ fun CompactTrackRow(
 /** Featured hero card at the head of Home, from the lead shelf's first item. */
 @Composable
 private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
-    // Drawn near full width, so it takes the header rung: the row copy
-    // it used to fetch was upscaled threefold here and read soft beside
-    // every card below it. The row copy still stands in as the
-    // placeholder while the header copy loads, when a shelf already
-    // cached it, so the hero is never an empty box on a weak network.
     val heroContext = LocalPlatformContext.current
     val heroArt = remember(item.thumbnailUrl) {
         ImageRequest.Builder(heroContext)
@@ -838,14 +731,7 @@ private fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
     }
 }
 
-/**
- * Listen now's large heading, with the wordmark stacked above it.
- *
- * Only the home tab carries it — the top bar no longer shows the logo, so this
- * is where the app's mark lives. Its height is taken from the heading's own
- * font size rather than a fixed dp, so the two keep their proportion under the
- * system font scale.
- */
+/** Listen now's large heading, with the wordmark stacked above it. */
 @Composable
 private fun HomeTitle(
     title: String,
@@ -855,9 +741,6 @@ private fun HomeTitle(
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
         Row(
             modifier = Modifier.padding(bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -885,12 +768,6 @@ private fun HomeTitle(
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
     }
 }
 
@@ -905,28 +782,11 @@ private const val LOGO_ASPECT = 512f / 440f
 private fun largeSectionTitleStyle(): TextStyle =
     MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
-/**
- * Whether Home's section headings show the feed's subtitle line under them.
- * Off for now; flip it back to bring the subtitles back.
- */
+/** Whether Home's section headings show the feed's subtitle line under them. */
 private const val SHOW_HOME_SECTION_SUBTITLES = false
 
-/**
- * Shared by the home feed, Explore and Library so headings line up across tabs.
- *
- * [onShowAll] is only ever set on Library, whose rows stop at five cards
- * rather than running the shelf's whole length — see [LibraryGridShelf].
- * Home and Explore never pass it, so their heading is unchanged.
- *
- * [large] is Home's bigger heading. There, [onShowAll] is a chevron right
- * after the title rather than a "Show all" link, and the whole title opens it,
- * as on Apple Music.
- */
-/**
- * The heading's chevron: its stroke about the title's cap height. The glyph
- * sits ~11dp into its box, so it is pulled back to leave ~9dp of air after the
- * title, a touch more than Apple Music's.
- */
+/** Shared by the home feed, Explore and Library so headings line up across tabs. */
+/** The heading's chevron: its stroke about the title's cap height. */
 private val HEADER_CHEVRON_SIZE = 28.dp
 private val HEADER_CHEVRON_PULL = (-2).dp
 
@@ -945,8 +805,6 @@ internal fun SectionHeader(
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Neutral accent bar beside every section title: white on the dark
-        // page, ink on the light one, never a colour of its own.
         Box(
             Modifier
                 .size(width = 4.dp, height = 22.dp)
@@ -1171,13 +1029,7 @@ internal fun localizeCardSubtitle(subtitle: String): String {
     return localizedParts.joinToString(delimiter)
 }
 
-/**
- * [leadingCard] rides at the head of the row, ahead of the content — the
- * Library tab's "New playlist" tile, which belongs among the playlists rather
- * than in a bar somewhere above them. [onItemLongPress] opens the album /
- * playlist menu, and is null only where a card points at something with no
- * track list behind it to act on.
- */
+/** [leadingCard] rides at the head of the row, ahead of the content. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Shelf(
@@ -1193,10 +1045,6 @@ internal fun Shelf(
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
-        // Editorial treatments by shelf kind, wherever the shelf surfaces
-        // (Home's explore supplements, an Explore category page): Charts as
-        // a numbered list, New Releases as the small pyramid. A leading
-        // card (Library's New playlist tile) keeps the plain row.
         if (leadingCard == null && shelf.layout != ShelfLayout.VIDEO && isChartsShelf(shelf.title)) {
             ChartsList(
                 items = shelf.items,
@@ -1226,9 +1074,6 @@ internal fun Shelf(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
-            // Identity plus position: the same release can sit twice in
-            // one shelf, and a key must still be unique, but a refreshed
-            // shelf no longer recycles a card's state onto a stranger.
             itemsIndexed(
                 shelf.items,
                 key = { index, item -> "${item.videoId ?: item.browseId ?: item.title}#$index" },
@@ -1255,11 +1100,7 @@ internal fun Shelf(
     }
 }
 
-/**
- * A music video, as the web player lays one out: the thumbnail at its own
- * 16:9 rather than cropped into a square, the title and credit under it. About
- * as tall as the square cards, so a video shelf sits in the feed's rhythm.
- */
+/** A music video, as the web player lays one out. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoShelfCard(
@@ -1287,11 +1128,6 @@ fun VideoShelfCard(
                 .background(placeholderColor),
         ) {
             AsyncImage(
-                // Through the artwork ladder: a video still's listed copy
-                // is the 480px hqdefault, drawn here near full width, and
-                // upscaling it is what made these cards read soft beside
-                // the sharp song covers. Card size asks for the large
-                // rendition, with the usual fallback where none exists.
                 model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
@@ -1317,17 +1153,13 @@ fun VideoShelfCard(
     }
 }
 
-/** A music video's frame, or a square one when the listener asked for that — see [VideoThumbnails]. */
+/** A music video's frame, or a square one when the listener asked for that. */
 val VIDEO_ASPECT: Float get() = if (VideoThumbnails.square) 1f else 16f / 9f
 
 /** Wide enough that a 16:9 card stands about as tall as a square [SHELF_CARD_WIDTH] one. */
 val VIDEO_CARD_WIDTH: Dp get() = if (VideoThumbnails.square) SHELF_CARD_WIDTH else 248.dp
 
-/**
- * A card that isn't a thing yet — the dashed "New playlist" tile at the head
- * of the Library's playlist row, sized to sit in line with the covers beside
- * it rather than as a button bolted above them.
- */
+/** A card that isn't a thing yet — the dashed "New playlist" tile at the head of the. */
 @Composable
 internal fun NewShelfCard(
     icon: ImageVector,
@@ -1350,8 +1182,6 @@ internal fun NewShelfCard(
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
-                // The mark is a disc with the bars cut out, so tinting it
-                // leaves the bars clear: white on dark, black on light.
                 Icon(
                     painter = painterResource(logo),
                     contentDescription = null,
@@ -1385,11 +1215,7 @@ internal fun NewShelfCard(
     }
 }
 
-/**
- * A device-folder card: mesh gradient in the folder's colours with its glyph
- * on top. One composable for local music, WebDAV and SMB rather than three
- * copies of the same box.
- */
+/** A device-folder card: mesh gradient in the folder's colours with its glyph on top. */
 @Composable
 private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector) {
     val palette = remember { MeshPalette(colors) }
@@ -1422,7 +1248,7 @@ internal fun ShelfCard(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
-    /** Set on a Library playlist card that's in [AppSettings.pinnedPlaylists][com.lilybloom.music.data.settings.AppSettings.pinnedPlaylists]. */
+    /** Set on a Library playlist card that's in. */
     isPinned: Boolean = false,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
@@ -1529,10 +1355,7 @@ internal fun ShelfCard(
     }
 }
 
-/**
- * The shelves Continue Listening is drawn from: the history shelf and
- * YouTube's own replays of it, by the titles they arrive under.
- */
+/** The shelves Continue Listening is drawn from. */
 internal fun isContinueListeningShelf(title: String): Boolean =
     title.trim().lowercase(Locale.ROOT) in setOf(
         "recents", "recently played", "listen again", "speed dial",
@@ -1559,24 +1382,14 @@ private val PYRAMID_MAX_CARD = 232.dp
 private const val PYRAMID_SMALL_CARD_FRACTION = 0.40f
 private val PYRAMID_SMALL_MAX_CARD = 188.dp
 
-/**
- * How far apart neighbouring card centres sit, against the centre card's
- * width. At 0.49 the immediate neighbours (drawn at 0.80 scale) sit half
- * behind the centre card, and the next pair (0.62) peeks out behind them:
- * five cards, layered like a gacha reveal.
- */
+/** How far apart neighbouring card centres sit, against the centre card's width. */
 private const val PYRAMID_STEP_FRACTION = 0.49f
 
 /** How far each step out from the centre drops, so the row reads as a pyramid. */
 private val PYRAMID_DROP = 12.dp
 private val PYRAMID_SMALL_DROP = 9.dp
 
-/**
- * Artwork for pyramid cards. The centre card is near half the screen wide, so
- * it asks for a larger rendition than a shelf card; every card asks for the
- * same size so a card sliding into the centre reuses its cache entry instead
- * of refetching at a new size.
- */
+/** Artwork for pyramid cards. */
 private const val PYRAMID_ART_PX = 800
 private const val PYRAMID_SMALL_ART_PX = 640
 
@@ -1607,22 +1420,7 @@ internal fun PyramidCarouselShelf(
     }
 }
 
-/**
- * The five-card pyramid: the centre card largest and in front, its immediate
- * neighbours half behind it, the next pair smaller and further back, each
- * step dropped a little lower. Swiping moves the centre with the scroll, the
- * transforms interpolating continuously off the pager offset.
- *
- * The pager lays pages a full card apart and each card is translated back
- * toward the centre by a share of its offset, which is what overlaps them;
- * scale, drop and dimming are read inside [graphicsLayer] so a scroll frame
- * redraws layers without recomposing the cards. No blur anywhere: depth is
- * scale, dimming and z-order only, which a weak phone draws for free.
- *
- * With five or more items the pager loops (a long virtual page count, started
- * in the middle) so the pyramid is full at both ends and swiping either way
- * never runs out; fewer items start centred and stop at their ends.
- */
+/** The five-card pyramid: the centre card largest and in front. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PyramidCarousel(
@@ -1658,15 +1456,11 @@ internal fun PyramidCarousel(
                     .height(cardWidth + dropPerStep * 2 + 6.dp),
             ) { page ->
                 val item = items[page % items.size]
-                // Signed distance from the centre, in pages: positive right.
-                // Read in the layer blocks below, not in composition.
                 fun offset(): Float =
                     page - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        // Flips only when the centre page does, which is the
-                        // moment the front card should change.
                         .zIndex(-abs(page - pagerState.currentPage).toFloat()),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -1697,7 +1491,6 @@ internal fun PyramidCarousel(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        // Cards behind the centre dim rather than blur.
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -1743,7 +1536,6 @@ internal fun PyramidCarousel(
                     }
                 }
             }
-            // Position in the shelf, neutral and quiet under the pyramid.
             val position by remember(pagerState, items.size) {
                 derivedStateOf { pagerState.currentPage % items.size + 1 }
             }
@@ -1769,11 +1561,7 @@ private fun pyramidScale(distance: Float): Float = when {
     else -> (0.62f - 0.10f * (distance - 2f)).coerceAtLeast(0.45f)
 }
 
-/**
- * Charts as a numbered editorial list: rank, cover, title and credit, a
- * hairline between rows. Every item the shelf carries is listed, in order,
- * with the same tap and long-press the cards had.
- */
+/** Charts as a numbered editorial list: rank, cover, title and credit. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChartsList(

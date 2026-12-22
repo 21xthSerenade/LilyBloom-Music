@@ -25,50 +25,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * How artwork loads are paced, so a sharp cover never costs more than
- * the surface drawing it needs.
- *
- * Three rules, all aimed at a weak connection on a weak phone:
- *
- * 1. **Controlled parallelism.** At most [MAX_CONCURRENT] artwork loads
- *    run at once. The transport used to allow twelve per host, and
- *    nearly every cover comes from one host, so a screen of artwork
- *    opened twelve downloads that then shared one thin pipe: each took
- *    longer, more of them timed out, and the retries in
- *    [ThumbnailRetry] piled onto the same pipe. Six in flight finishes
- *    the first screen sooner and leaves the connection usable for the
- *    audio it is illustrating.
- * 2. **Visible before prefetched.** A load a surface is waiting on
- *    jumps ahead of queued neighbour prefetches (see [ArtworkPrefetch]);
- *    prefetches only take a slot nothing visible wants. A cover already
- *    in the memory cache bypasses the gate entirely, so scrolling back
- *    over a loaded list never queues behind downloads.
- * 3. **Offscreen work dies.** A queued load whose surface goes away is
- *    cancelled while it waits, not after it downloads: the waiter is
- *    removed from the queue and never takes a slot. Coil's own
- *    cancellation of the fetch itself is unchanged.
- *
- * Deduplication is Coil's: one URL at one rung is one memory- and
- * disk-cache entry, and every surface lands on the shared ladder in
- * `Models.kt` rather than naming a size of its own, so the row, the
- * card and the header of one cover are three small entries instead of
- * three full-size fetches. The disk cache is the HTTP cache: responses
- * are stored under their URL and served from disk without touching
- * the network, so no second OkHttp cache duplicates the same bytes.
- *
- * Every load is timed into [ArtworkPerf], so "artwork feels heavy" can
- * be answered with numbers from the phone it happened on.
- */
+/** How artwork loads are paced, so a sharp cover never costs more than the surface drawing. */
 class ArtworkGateInterceptor : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String
-        // Already decoded and in memory: drawing it must not queue
-        // behind downloads. The key is the one Coil itself builds for
-        // a URL request; a miss here only means the load is gated as
-        // usual, never that it is skipped.
         if (url != null && isInMemoryCache(request, url)) {
             return record(chain)
         }
@@ -105,13 +67,7 @@ internal const val MAX_CONCURRENT_ARTWORK = 6
 
 private const val MAX_CONCURRENT = MAX_CONCURRENT_ARTWORK
 
-/**
- * A counting gate with two queues: visible loads first, prefetches
- * only into slots nothing visible is waiting for. FIFO within each
- * queue. A waiter cancelled while queued leaves without taking a
- * slot; a waiter cancelled in the instant its slot was granted hands
- * the slot straight on.
- */
+/** A counting gate with two queues: visible loads first. */
 internal class ArtworkGate(private val maxConcurrent: Int) {
 
     private class Waiter(val prefetch: Boolean) {
@@ -150,8 +106,6 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         } catch (cancelled: CancellationException) {
             mutex.withLock {
                 if (waiter.holdsSlot) {
-                    // Granted and cancelled in the same instant: pass
-                    // the slot on instead of leaking it.
                     running--
                     grantNextLocked()
                 } else {
@@ -169,7 +123,7 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         }
     }
 
-    /** Hands free slots to waiters, visible first. Caller holds [mutex]. */
+    /** Hands free slots to waiters, visible first. */
     private fun grantNextLocked() {
         while (running < maxConcurrent && waiters.isNotEmpty()) {
             val next = waiters.firstOrNull { !it.prefetch } ?: waiters.first()
@@ -184,13 +138,7 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
     internal suspend fun depth(): Pair<Int, Int> = mutex.withLock { running to waiters.size }
 }
 
-/**
- * Where artwork time actually goes, counted on the phone: how many
- * covers came from memory, from disk and from the network, and how
- * long each kind took. Logged every [LOG_EVERY] network loads, so a
- * heavy-feeling screen leaves a line in the log that says whether the
- * covers were fetched, decoded from disk, or already there.
- */
+/** Where artwork time actually goes, counted on the phone. */
 internal object ArtworkPerf {
 
     private var memoryHits = 0L
@@ -246,21 +194,7 @@ internal object ArtworkPerf {
     private const val LOG_EVERY = 50L
 }
 
-/**
- * Neighbour artwork, fetched before it is drawn: the next track's
- * cover while this one plays, the rows below the fold while a list is
- * read. Always the exact rung the surface will draw, always behind
- * visible loads in [ArtworkGateInterceptor], and deduplicated here as
- * well as in Coil's caches, so asking twice for the same neighbour
- * costs one fetch. A failed prefetch is forgotten, so a later ask
- * (or the surface itself, with [ThumbnailRetry]) can try again; a
- * successful one is remembered for the process, bounded, because the
- * disk cache behind it is the durable copy.
- *
- * The returned [Job] is the caller's to cancel when the queue or the
- * list moves on: cancelled prefetches leave the gate queue without
- * downloading.
- */
+/** Neighbour artwork, fetched before it is drawn. */
 object ArtworkPrefetch {
 
     /** Marks a request as a prefetch for [ArtworkGateInterceptor]. */
@@ -271,10 +205,7 @@ object ArtworkPrefetch {
     /** `url|px` already fetched or in flight, oldest first. */
     private val seen = LinkedHashSet<String>()
 
-    /**
-     * Warms [urls] (already sized by the caller through the artwork
-     * ladder) at [px]. Nulls and blanks are skipped.
-     */
+    /** Warms [urls] (already sized by the caller through the artwork ladder) at [px]. */
     fun enqueue(context: Context, urls: List<String?>, px: Int): Job {
         val wanted = urls.filterNotNull().filter { it.isNotBlank() }.distinct()
         return scope.launch {
@@ -297,9 +228,6 @@ object ArtworkPrefetch {
                     .size(px)
                     .apply {
                         extras.set(PREFETCH_KEY, true)
-                        // The player's own slot, so a prefetched next
-                        // cover is the decode the player then draws,
-                        // not a second decode of the same bytes.
                         if (px == PLAYER_ART_PX) {
                             memoryCacheKeyExtra(
                                 PLAYER_ART_MEMORY_CACHE_KEY_EXTRA,

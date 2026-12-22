@@ -5,41 +5,19 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-/**
- * The shape of one filter in [EqLayout].
- *
- * Shelves rather than bells at the two ends of the manual tab: a bell centred
- * at 60 Hz leaves 40 Hz almost untouched, so "turn the bass up" doesn't turn up
- * the part of the bass people mean. A shelf lifts everything below its corner,
- * which is what the bottom slider is asked for, and the same argument upside
- * down applies to 14 kHz.
- */
+/** The shape of one filter in [EqLayout]. */
 enum class FilterKind { BELL, LOW_SHELF, HIGH_SHELF }
 
 /** A slot's fixed identity: its shape and where on the spectrum it sits. */
 class FilterSlot(val kind: FilterKind, val frequencyHz: Float)
 
-/**
- * Every filter either tab can ask for, in one fixed list.
- *
- * Both tabs drive the *same* ten slots, and a slot the current tab doesn't use
- * is held at 0 dB rather than removed. That costs nothing — a section at 0 dB
- * is skipped outright by [EqualizerProcessor] — and it buys the thing that
- * matters: the set of running filters never changes shape, so switching tab or
- * preset is a gain change like any other and glides silently. Rebuilding the
- * cascade instead would drop filter state on the floor mid-signal, which is a
- * click every time.
- */
+/** Every filter either tab can ask for, in one fixed list. */
 object EqLayout {
 
     /** The seven centres the manual tab puts a slider under. */
     val MANUAL_BANDS_HZ = floatArrayOf(60f, 150f, 400f, 1_000f, 2_500f, 6_000f, 14_000f)
 
-    /**
-     * Wide enough to overlap its neighbours — the centres are about 1.3 octaves
-     * apart, so a Q near 1 means pushing every slider up lifts the whole band
-     * evenly instead of leaving scallops between them.
-     */
+    /** Wide enough to overlap its neighbours — the centres are about 1.3 octaves apart. */
     const val MANUAL_Q = 1.0f
 
     /** Slots 0..6: the manual tab. */
@@ -79,36 +57,15 @@ object EqLayout {
     /** Frequency of the tone pad's tilt pair, for the UI to describe. */
     val TONE_TILT_HZ = floatArrayOf(250f, 4_000f)
 
-    /**
-     * How far the Tone tab's tempo, pitch and sample-rate controls travel
-     * either way, in whole percent around a centre of 0. Half again as fast
-     * or as high is already a large musical move; past it the time-stretcher
-     * is mostly artefacts.
-     */
+    /** How far the Tone tab's tempo, pitch and sample-rate controls travel either way. */
     const val TONE_PERCENT_RANGE = 50
 }
 
-/**
- * A tuning, rendered: what every slot in [EqLayout] is set to right now.
- *
- * Gains and Qs both, because Broad/Focused moves Q while the pad stays put —
- * see [toneCurve].
- */
+/** A tuning, rendered: what every slot in [EqLayout] is set to right now. */
 class EqCurve(
     val gainsDb: FloatArray,
     val qs: FloatArray,
-    /**
-     * Make-up attenuation, always at or below zero: half of however far the
-     * curve's loudest point was pushed up.
-     *
-     * Half rather than all of it. Taking the whole boost back assumes the
-     * music has full-scale content sitting exactly on the boosted frequency,
-     * which almost nothing does, and the price of that assumption was every
-     * boost reading as "the track got quieter" — a +6 dB bass lift left the
-     * bass where it was and turned everything else down 6 dB. The overs the
-     * remaining half lets through are rare and brief, and [PeakLimiter] takes
-     * them instead.
-     */
+    /** Make-up attenuation, always at or below zero. */
     val preampDb: Float,
 ) {
     companion object {
@@ -120,7 +77,7 @@ class EqCurve(
     }
 }
 
-/** The seven sliders, as a curve. Slots the tone pad owns stay flat. */
+/** The seven sliders, as a curve. */
 fun manualCurve(bandsDb: List<Float>): EqCurve {
     val gains = FloatArray(EqLayout.SLOTS)
     val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
@@ -132,20 +89,7 @@ fun manualCurve(bandsDb: List<Float>): EqCurve {
     return EqCurve.of(gains, qs)
 }
 
-/**
- * The tone pad, as a curve. Slots the manual tab owns stay flat.
- *
- * [x] tilts: left is warm (low shelf up, high shelf down), right is bright, and
- * the two move by the same amount in opposite directions so the middle of the
- * spectrum — where most of a mix lives — keeps its level whichever way the puck
- * goes. [y] is the contour: down scoops the mids into a V, up pushes them
- * forward.
- *
- * [focused] narrows all three. Apple describes the two settings as wider ranges
- * with a richer sound against specific ranges with less distraction, which is a
- * description of bandwidth and nothing else, so that is the only thing it
- * changes.
- */
+/** The tone pad, as a curve. */
 fun toneCurve(x: Int, y: Int, focused: Boolean): EqCurve {
     val gains = FloatArray(EqLayout.SLOTS)
     val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
@@ -165,15 +109,7 @@ fun toneCurve(x: Int, y: Int, focused: Boolean): EqCurve {
     return EqCurve.of(gains, qs)
 }
 
-/**
- * How far down the curve is pulled: [MAKEUP_FRACTION] of its peak boost.
- *
- * Taking the largest single band gain would under-read it: the bands overlap,
- * so two neighbours at +6 dB are worth more than +6 dB between them. This walks
- * the summed response instead — magnitudes multiply through a cascade, so
- * decibels add — and takes its actual peak. Runs on whoever changed the
- * setting, never on the audio thread.
- */
+/** How far down the curve is pulled: [MAKEUP_FRACTION] of its peak boost. */
 private fun preampFor(gainsDb: FloatArray, qs: FloatArray): Float {
     var peak = 0f
     for (point in 0 until RESPONSE_POINTS) {
@@ -193,14 +129,7 @@ private fun responseFrequency(point: Int): Float {
     return (20.0 * (1_000.0).pow(fraction)).toFloat()
 }
 
-/**
- * One section's contribution at [hz], in decibels.
- *
- * The analog prototypes these are the magnitudes of are exactly what
- * [EqualizerProcessor]'s state-variable mixes realise — the bilinear transform
- * only bends the frequency axis near Nyquist, which is nowhere near where a
- * peak worth attenuating for lands.
- */
+/** One section's contribution at [hz], in decibels. */
 internal fun sectionGainDb(slot: FilterSlot, gainDb: Float, q: Float, hz: Float): Float {
     if (abs(gainDb) < 0.01f) return 0f
     val a = 10.0.pow(gainDb / 40.0)

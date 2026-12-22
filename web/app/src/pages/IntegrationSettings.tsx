@@ -45,7 +45,7 @@ export function AppleMusicIntegration() {
   return <HostAccessValue {...useAppleAccess()} />;
 }
 
-/** The Apple Music section's switches. Neither needs an Apple Music account. */
+/** The Apple Music section's switches. */
 export function AppleMusicToggles() {
   const { artistArt, motion, setArtistArt, setMotion } = useAppleSettings();
   return (
@@ -68,11 +68,7 @@ export function AppleMusicToggles() {
   );
 }
 
-/**
- * The lyric sources a page can't ask itself (KuGou, Genius…), as in the
- * Lyrics dialog. Apple's hosts are granted under Apple Music, so they aren't
- * asked for twice.
- */
+/** The lyric sources a page can't ask itself (KuGou, Genius…), as in the Lyrics dialog. */
 const LYRIC_ONLY_ORIGINS = LYRIC_EXTENSION_ORIGINS.filter((o) => !APPLE_ORIGINS.includes(o));
 export function LyricSourcesAccess() {
   return <HostAccessValue {...useHostAccess(LYRIC_ONLY_ORIGINS)} />;
@@ -207,7 +203,7 @@ const STATUSES: { value: DiscordPresenceOptions['status']; label: string }[] = [
   { value: 'invisible', label: 'Invisible' },
 ];
 
-/** Discord presence (prompt §7.3): opt-in, with the one-line warning, then how the card reads. */
+/** Discord presence (prompt §7.3): opt-in, with the one-line warning. */
 export function DiscordSettings() {
   const status = useDiscord();
   const setEnabled = useDiscordEnabled();

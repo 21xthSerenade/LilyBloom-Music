@@ -17,11 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A cover that fails to download on a weak connection is asked for again
- * at the same resolution, a bounded number of times; a cover the server
- * says does not exist is not.
- */
+/** A cover that fails to download on a weak connection is asked for again at the same. */
 class ThumbnailRetryTest {
 
     private val url = "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg"
@@ -62,7 +58,6 @@ class ThumbnailRetryTest {
 
     @Test
     fun `a missing copy is never retried`() {
-        // 404 is the fallback interceptor's business, not a retry's.
         assertNull(thumbnailRetryDelayMs(0, http(404), url))
         assertNull(thumbnailRetryDelayMs(0, http(403), url))
         assertNull(thumbnailRetryDelayMs(0, http(401), url))
@@ -94,7 +89,6 @@ class ThumbnailRetryTest {
         assertTrue(budget.tryAcquire(1_100L))
         assertTrue(budget.tryAcquire(1_200L))
         assertFalse(budget.tryAcquire(1_300L))
-        // The next window starts fresh, as reopening the screen does.
         assertTrue(budget.tryAcquire(16_000L))
     }
 }

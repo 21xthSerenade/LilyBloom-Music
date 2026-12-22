@@ -50,7 +50,6 @@ describe('thumbar', () => {
       const lightBuf = renderThumbarBitmap(glyph, false);
       expect(darkBuf.length).toBe(THUMBAR_ICON_SIZE * THUMBAR_ICON_SIZE * 4);
       expect(lightBuf.length).toBe(THUMBAR_ICON_SIZE * THUMBAR_ICON_SIZE * 4);
-      // Top-left corner pixel stays transparent.
       expect(darkBuf[3]).toBe(0);
 
       let maxAlpha = 0;
@@ -117,11 +116,9 @@ describe('thumbar', () => {
     const controller = setUpThumbar(() => mockWindow as unknown as Electron.BrowserWindow);
     controller.attach(mockWindow as unknown as Electron.BrowserWindow);
 
-    // State update before show() must not call setThumbarButtons on a hidden window.
     controller.update({ hasTrack: true, playing: false, hasNext: true, shuffle: false, repeat: 'off' });
     expect(mockWindow.setThumbarButtons).not.toHaveBeenCalled();
 
-    // Window becomes visible and emits show -> retries once if Explorer isn't ready yet.
     visible = true;
     nextReturn = false;
     for (const fn of windowEvents.get('show') ?? []) fn();
@@ -138,7 +135,6 @@ describe('thumbar', () => {
       ['Repeat: Off', 'enabled'],
     ]);
 
-    // Update to playing, shuffle on, repeat one.
     controller.update({ hasTrack: true, playing: true, hasNext: true, shuffle: true, repeat: 'one' });
     expect(mockWindow.setThumbarButtons).toHaveBeenCalledTimes(3);
     expect(lastButtons.map((b) => [b.tooltip, b.flags?.[0] ?? 'enabled'])).toEqual([
@@ -149,11 +145,9 @@ describe('thumbar', () => {
       ['Repeat: One', 'enabled'],
     ]);
 
-    // Duplicate update is skipped cleanly.
     controller.update({ hasTrack: true, playing: true, hasNext: true, shuffle: true, repeat: 'one' });
     expect(mockWindow.setThumbarButtons).toHaveBeenCalledTimes(3);
 
-    // Click all 5 buttons -> emits IPC actions to renderer.
     for (const button of lastButtons) button.click();
     expect(sent).toEqual([
       ['lilybloom-playback:thumbar-action', 'toggleShuffle'],
@@ -163,11 +157,9 @@ describe('thumbar', () => {
       ['lilybloom-playback:thumbar-action', 'cycleRepeat'],
     ]);
 
-    // Re-attaches buttons on restore.
     for (const fn of windowEvents.get('restore') ?? []) fn();
     expect(mockWindow.setThumbarButtons).toHaveBeenCalledTimes(4);
 
-    // Updates icon contrast when Windows theme changes, until disposed.
     nativeThemeMock.shouldUseDarkColors = false;
     for (const fn of themeListeners) fn();
     expect(mockWindow.setThumbarButtons).toHaveBeenCalledTimes(5);

@@ -200,7 +200,6 @@
     <string name="chinese">Chinês (simplificado)</string>
     <string name="chinese_simplified">Chinês (simplificado)</string>
     <string name="chinese_traditional">Chinês (tradicional)</string>
-    <string name="hebrew">Hebraico</string>
     <string name="italian">Italiano</string>
     <string name="turkish">Turco</string>
     <string name="thai">Tailandês</string>
@@ -2199,7 +2198,7 @@
     <string name="playlist_shortcut_choose_one_song">Escolha uma música</string>
     <string name="playlist_shortcut_continue">Continuar</string>
     <string name="playlist_shortcut_title">Criar a partir desta playlist</string>
-    <string name="poster_title">Cartaz de músicas</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">O vídeo reproduz atrás dos cartões flutuantes.</string>
     <string name="poster_duration_custom">Personalizado</string>
     <string name="poster_duration_custom_hint">Duração em segundos</string>
@@ -2503,4 +2502,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">Órbita bullet time</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (efeito vertigem)</string>
 </resources>

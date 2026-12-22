@@ -8,7 +8,7 @@ import { usePlayer } from '@/state/player';
 import { copyText } from '@/state/toast';
 import { describeStream } from './NerdStats';
 
-/** The phone's Song Info sheet: what's known about one track, and its stream while it plays. */
+/** The phone's Song Info sheet: what's known about one track. */
 interface SongInfoState {
   track: Track | null;
 }
@@ -61,8 +61,6 @@ export function SongInfoDialog() {
 
   return createPortal(
     <div className="fixed inset-0 z-(--z-modal) grid place-items-center p-4">
-      {/* The screen's dim and blur sit beside the card, not around it: an ancestor with a
-          backdrop-filter would become the card's backdrop root, leaving the card nothing to blur. */}
       <div
         className="absolute inset-0 animate-fade bg-black/32 backdrop-blur-[10px] backdrop-saturate-[120%]"
         onPointerDown={close}

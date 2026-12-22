@@ -17,19 +17,15 @@ export type AnalysisStatus = 'pending' | 'analyzing' | 'done' | 'error';
 
 /** A failed analysis is asked for again after this long. */
 const RETRY_FAILED_MS = 60_000;
-const ANALYSIS_SR = 44100; // RhythmExtractor2013 assumes 44.1 kHz
-/** LilyBloom Music: Beat This! is run over this much of the opening and of the end: two model chunks. */
+const ANALYSIS_SR = 44100;
+/** LilyBloom Music: Beat This! is run over this much of the opening and of the end. */
 const BEAT_WINDOW_SEC = 59;
-/**
- * LilyBloom Music: the phone's models (analysis/models.ts). Beat This! runs from a
- * re-export of the official checkpoint (the phone's beat_this_int8.onnx finds
- * no beats); its beats and downbeats are what the loop mix cuts on, with
- * essentia's grid as the fallback. The open-unmix vocal mask picks the
- * instrumental bars.
- */
+/** LilyBloom Music: the phone's models (analysis/models.ts). Beat This! runs from a re-export of
+ * the official checkpoint (the phone's beat_this_int8.onnx finds no beats); its beats and
+ * downbeats are what the loop mix cuts on. */
 const USE_BEAT_MODEL = true;
 const USE_VOCAL_MODEL = true;
-/** LilyBloom Music: compressed audio kept for the loop mix to decode from: the playing track and the next. */
+/** LilyBloom Music: compressed audio kept for the loop mix to decode from. */
 const KEEP_BYTES_FOR = 2;
 const MAX_ANALYZED_IN_MEMORY = 120;
 
@@ -43,16 +39,7 @@ function setBounded<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
 }
 
 
-/**
- * Sequential analysis queue: fetch -> decode at 44.1k -> mono downmix ->
- * transfer to the essentia worker -> persist TrackAnalysis to IndexedDB. One
- * track at a time keeps peak memory at one decoded file.
- *
- * LilyBloom Music: each step runs in a worker of its own that ends with its answer
- * (runWorker): essentia's WebAssembly heap and ONNX Runtime's only ever grow
- * (~150 MB and ~360 MB on a song), so a worker kept alive held both for as
- * long as the app ran, and one after the other they are never held together.
- */
+/** Sequential analysis queue: fetch -> decode at 44.1k -> mono downmix -> transfer to the. */
 class Analyzer {
   private queue: { videoId: string; tags: TrackTags }[] = [];
   private running = false;
@@ -60,7 +47,7 @@ class Analyzer {
   private readonly status = new Map<string, AnalysisStatus>();
   private readonly listeners = new Set<() => void>();
   private readonly failedAt = new Map<string, number>();
-  /** LilyBloom Music: each recent track's compressed audio (~5 MB), so a mix can decode the bars it loops. */
+  /** LilyBloom Music: each recent track's compressed audio (~5 MB). */
   private readonly bytes = new Map<string, Promise<TrackAudio>>();
 
   /** The track's compressed audio: fetched once, kept for the last few tracks. */
@@ -96,15 +83,10 @@ class Analyzer {
     return () => this.listeners.delete(listener);
   }
 
-  /**
-   * Asks for [videoId] to be analyzed. A cached analysis resolves at once;
-   * `urgent` puts it at the head of the queue (the playing and next tracks
-   * outrank AutoPlay candidates).
-   */
+  /** Asks for [videoId] to be analyzed. */
   request(videoId: string, tags: TrackTags, urgent = false): void {
     const known = this.status.get(videoId);
     if (known === 'done' || known === 'analyzing') return;
-    // a failure (a refused download, a network blip) is tried again after a while, not given up on
     if (known === 'error' && Date.now() - (this.failedAt.get(videoId) ?? 0) < RETRY_FAILED_MS) return;
     if (known === 'pending') {
       if (urgent) {
@@ -131,10 +113,7 @@ class Analyzer {
     for (const l of this.listeners) l();
   }
 
-  /**
-   * Posts [message] to a new worker and ends the worker once it answers (or
-   * fails), which frees everything it allocated.
-   */
+  /** Posts [message] to a new worker and ends the worker once it answers (or fails). */
   private runWorker(create: () => Worker, message: AnalyzeRequest | ModelsRequest, transfer: Transferable[]): Promise<AnalyzeResponse> {
     return new Promise((resolve) => {
       const worker = create();
@@ -155,7 +134,6 @@ class Analyzer {
   private async run(): Promise<void> {
     if (this.running) return;
     this.running = true;
-    // Let the cache lookups above answer before downloading anything.
     await new Promise((r) => setTimeout(r, 50));
     while (this.queue.length > 0) {
       const { videoId, tags } = this.queue.shift()!;
@@ -179,7 +157,6 @@ class Analyzer {
       }
     }
     this.running = false;
-    // what the analyses decoded and handed back, at once rather than whenever V8 next looks
     collectGarbage();
   }
 
@@ -188,11 +165,9 @@ class Analyzer {
     const { bytes: arrayBuffer, musicVideo } = await this.trackAudio(videoId);
     const fetched = performance.now();
     const { mono, durationSec, beatWindows, vocalWindows } = await decodeForAnalysis(arrayBuffer);
-    // the decodes the windows were cut from are garbage now, before the workers' heaps grow
     collectGarbage();
     const decoded = performance.now();
 
-    // Vite bundles each worker from the literal URL inside `new Worker(...)`.
     const essentia = await this.runWorker(
       () => new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' }),
       { type: 'analyze', fileKey: videoId, samples: mono, sampleRate: ANALYSIS_SR },
@@ -228,27 +203,15 @@ class Analyzer {
   }
 }
 
-/**
- * What the workers read from a song, decoded from its compressed bytes. A
- * function of its own so the decoded AudioBuffers (a 4-minute song is ~85 MB
- * as 44.1 kHz stereo floats) are out of scope, and collectable, before the
- * analysis waits on the workers.
- */
+/** What the workers read from a song, decoded from its compressed bytes. */
 async function decodeForAnalysis(arrayBuffer: ArrayBuffer): Promise<{
   mono: Float32Array;
   durationSec: number;
   beatWindows: { offsetSec: number; pcm: Float32Array }[];
   vocalWindows: { offsetSec: number; left: Float32Array; right: Float32Array }[];
 }> {
-  // LilyBloom Music: one decoded copy of the song at a time (a 4-minute song is
-  // ~85 MB as 44.1 kHz stereo floats), and only the windows the models read
-  // are kept from each: the 22,050 Hz decode goes before the 44.1 kHz one.
 
   const beatWindows: { offsetSec: number; pcm: Float32Array }[] = [];
-  // LilyBloom Music: the phone's models read the opening and the end. Beat This!
-  // wants mono at 22,050 Hz (the browser's resampler, not decimation: an
-  // aliased spectrogram gives a wrong grid, not a noisy one); open-unmix
-  // stereo at 44.1 kHz.
   if (USE_BEAT_MODEL) {
     const beatCtx = new OfflineAudioContext({ numberOfChannels: 1, length: 1, sampleRate: BEAT_SR });
     const beatBuffer = await beatCtx.decodeAudioData(arrayBuffer.slice(0));
@@ -270,8 +233,6 @@ async function decodeForAnalysis(arrayBuffer: ArrayBuffer): Promise<{
   if (USE_VOCAL_MODEL) {
     const left = buffer.getChannelData(0);
     const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
-    // the opening the incoming loop is looked for in (45 s) and the end the
-    // outgoing one is (60 s): two windows and three, where the song is long enough
     const vocalStarts = [0, VOCAL_WINDOW_SEC].filter((s) => s + VOCAL_WINDOW_SEC <= durationSec);
     for (let k = 1; k <= 3; k++) {
       const start = durationSec - k * VOCAL_WINDOW_SEC;
@@ -287,7 +248,7 @@ async function decodeForAnalysis(arrayBuffer: ArrayBuffer): Promise<{
   return { mono, durationSec, beatWindows, vocalWindows };
 }
 
-/** Samples [from, to) of [buffer], downmixed to mono: only that range is copied. */
+/** Samples [from, to) of. */
 function monoRange(buffer: AudioBuffer, from: number, to: number): Float32Array {
   const channels = buffer.numberOfChannels;
   if (channels === 1) return buffer.getChannelData(0).slice(from, to);

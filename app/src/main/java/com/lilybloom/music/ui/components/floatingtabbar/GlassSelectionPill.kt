@@ -39,11 +39,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.backdrop.Backdrop
+import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
+import com.lilybloom.music.ui.components.rememberWeakGlassTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -54,32 +56,7 @@ import kotlin.math.sign
 /** How much taller than the bar the pill stands while it is lifted. */
 internal val PILL_GROW_HEIGHT = 9.dp
 
-/**
- * The selection pill's physics, owned by the tab bar and handed to whichever
- * pill is drawing it.
- *
- * A tap lifts the pill at once — it inflates past the bar on two
- * under-damped springs, one per axis, so it overshoots its raised size and
- * rebounds — and it stays up for the whole journey. The travel is its own
- * spring. Only once the pill has landed ([HANDOVER_START] of the way there) is
- * the lift released, so it deflates where it stands, dipping a little under
- * its resting size and coming back. A drag is the same lift held open by a
- * finger.
- *
- * Along the way the pill's drawn position is sampled every frame and
- * differentiated twice: it stretches wide and flat as it launches, squashes
- * narrow and tall as it brakes, and is undeformed at constant speed. A travel
- * keeps one sense of that deformation for the whole trip, keyed to where it is
- * going; a finger keeps the raw force.
- *
- * The glass is a third, much faster spring, so the pill reads as glass almost
- * as soon as it is touched, and sheds it ([glassPresence]) from the landing
- * while the size is still settling. Once nothing is left to see, [isFlat]
- * flips and the plain pill takes over — two identical pictures, so there is
- * nothing to cross-fade.
- *
- * Positions are in tab steps: `0` is the first tab, `1` the second.
- */
+/** The selection pill's physics, owned by the tab bar and handed to whichever pill is. */
 @Stable
 internal class GlassPillMotion(
     private val scope: CoroutineScope,
@@ -109,10 +86,7 @@ internal class GlassPillMotion(
     var glassPresence by mutableFloatStateOf(0f)
         private set
 
-    /**
-     * True when there is nothing left in the pill but a flat fill at rest size,
-     * where the plain pill draws exactly the same picture.
-     */
+    /** True when there is nothing left in the pill but a flat fill at rest size. */
     var isFlat by mutableStateOf(true)
         private set
 
@@ -152,7 +126,7 @@ internal class GlassPillMotion(
 
     private var running = false
 
-    /** A tab was chosen: travel there, lifted. Re-choosing the current tab is a no-op. */
+    /** A tab was chosen: travel there, lifted. */
     fun animateTo(next: Int) {
         if (next == index) return
         if (reduceMotion) {
@@ -162,7 +136,6 @@ internal class GlassPillMotion(
         index = next
         travelActive = true
         lifted = true
-        // Retarget from wherever the pill is; the spring keeps its velocity.
         travelFrom = travelPos
         travelTarget = next.toDouble()
         travelSign = signOfTravel(travelTarget - travelFrom)
@@ -197,7 +170,6 @@ internal class GlassPillMotion(
         dragging = true
         travelActive = false
         lifted = !reduceMotion
-        // The hand takes the deformation back off the travel.
         travelSign = 0.0
         dragFollow = travelPos
         dragTarget = travelPos
@@ -211,10 +183,7 @@ internal class GlassPillMotion(
         if (dragging) dragTarget = position.toDouble()
     }
 
-    /**
-     * The finger let go and the pill is to settle on [next]. It stays lifted
-     * through the snap and comes down on landing, exactly as a tap's does.
-     */
+    /** The finger let go and the pill is to settle on [next]. */
     fun release(next: Int) {
         if (!dragging) return
         val from = dragFollow
@@ -251,9 +220,8 @@ internal class GlassPillMotion(
         }
     }
 
-    /** One frame of everything. False once all of it has settled. */
+    /** One frame of everything. */
     private fun tick(dt: Double, now: Double): Boolean {
-        // 1) Travel.
         var travelSettled = true
         if (travelActive) {
             val r = springStep(travelPos, travelVel, travelTarget, dt, TRAVEL_STIFFNESS, TRAVEL_DAMPING)
@@ -266,7 +234,6 @@ internal class GlassPillMotion(
             }
         }
 
-        // 2) Under a finger, chase it smoothly.
         if (dragging) {
             dragFollow += if (reduceMotion) {
                 dragTarget - dragFollow
@@ -275,7 +242,6 @@ internal class GlassPillMotion(
             }
         }
 
-        // 3) The lift, held for the journey and released on landing.
         if (!dragging && (travelSettled || travelProgress() >= HANDOVER_START)) {
             lifted = false
         }
@@ -291,12 +257,10 @@ internal class GlassPillMotion(
         }
         val liftSettled = !lifted && liftXPos == 0.0 && liftYPos == 0.0 && liftPos == 0.0
 
-        // 4) The deflation outlives the spring that carried the pill there.
         if (travelActive && travelSettled && liftSettled && !dragging) {
             travelActive = false
         }
 
-        // 5) Sample the pill where it is drawn this frame.
         val frac = if (dragging) dragFollow else travelPos
         if (stepDp > 0f) {
             if (!squashModel.isTracking) squashModel.start()
@@ -307,13 +271,10 @@ internal class GlassPillMotion(
                 travelSignEased += (travelSign - travelSignEased) * (1 - exp(-dt / SIGN_TAU))
                 if (abs(travelSign - travelSignEased) < 0.01) travelSignEased = travelSign
             }
-            // Keep the force's magnitude and take its sign from the direction
-            // of travel, so a trip deforms one way the whole way.
             val key = travelSignEased
             if (key != 0.0) squash = squash * (1 - abs(key)) - key * abs(squash)
         }
 
-        // 6) The hand-off rides the same landing as the deflation.
         val handoverTarget = if (lifted) 0.0 else 1.0
         val tau = if (handoverTarget > handover) HANDOVER_TAU else GLASS_RETURN_TAU
         handover += (handoverTarget - handover) * (1 - exp(-dt / tau))
@@ -412,11 +373,7 @@ internal class GlassPillMotion(
     }
 }
 
-/**
- * Acceleration to deformation: the pill's position over a short window,
- * differentiated twice and averaged, scaled and clamped, then eased so a
- * single noisy frame cannot flick it. Tuned in dp/s².
- */
+/** Acceleration to deformation: the pill's position over a short window. */
 private class PillSquashModel {
     private val history = ArrayList<Pair<Double, Double>>()
     var isTracking = false
@@ -479,12 +436,7 @@ private class PillSquashModel {
     }
 }
 
-/**
- * Places a pill-sized child centred on [center] at [size], inside a parent it
- * matches the size of — so the pill can move and grow past that parent's
- * edges without ever changing its measured size. Both read on layout, not
- * composition, so a frame of motion is a relayout and nothing more.
- */
+/** Places a pill-sized child centred on [center] at [size]. */
 internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Modifier =
     layout { measurable, constraints ->
         val s = size()
@@ -507,20 +459,7 @@ internal fun FlatSelectionPill(
     Box(modifier.background(color, shape))
 }
 
-/**
- * The lifted pill: a lens over the tab bar that refracts the bar's own glass
- * and its tab row, drawn above both and free to stand past the bar's edges.
- *
- * Clear while it is lifted — the selection fill fades out as the material
- * comes on and back in as it goes — with a rim and a contact shadow that are
- * the first things shed on landing, and refraction that eases out behind them.
- * At the end of that it is drawing the bar, the fill and the tabs with no lens,
- * which is exactly what [FlatSelectionPill] under the tabs draws.
- *
- * Under [AppSettings.glassPerformance] it makes the same moves with no lens. The
- * fill stays on throughout, because with nothing bending behind it, a clear pill
- * would be a rim around nothing.
- */
+/** The lifted pill: a lens over the tab bar that refracts the bar's own glass and its tab. */
 @Composable
 internal fun GlassSelectionPill(
     motion: GlassPillMotion,
@@ -538,33 +477,54 @@ internal fun GlassSelectionPill(
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
         }
     }
-    Box(
-        modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val weakTier = rememberWeakGlassTier()
+    val backdropScale = if (weakTier) WEAK_PILL_BACKDROP_SCALE else PILL_BACKDROP_SCALE
+    val shapeLambda = remember(shape) { { shape } }
+    val effects: BackdropEffectScope.() -> Unit =
+        remember(glassPerformance, backdropScale) {
+            {
+                if (!glassPerformance &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
                     lens(
-                        refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
-                        refractionAmount = LENS_AMOUNT.toPx() * motion.material,
+                        refractionHeight = LENS_HEIGHT.toPx() *
+                            motion.glassPresence * backdropScale,
+                        refractionAmount = LENS_AMOUNT.toPx() *
+                            motion.material * backdropScale,
                         chromaticAberration = true,
                     )
                 }
-            },
-            highlight = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
-                if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
-            },
-            shadow = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
-                if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
-            },
+            }
+        }
+    val highlight = remember {
+        {
+            val alpha = motion.material * rimOf(motion.glassPresence)
+            if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
+        }
+    }
+    val shadow = remember {
+        {
+            val alpha = motion.material * rimOf(motion.glassPresence)
+            if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
+        }
+    }
+    Box(
+        modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = shapeLambda,
+            effects = effects,
+            highlight = highlight,
+            shadow = shadow,
+            backdropScale = backdropScale,
         ),
     )
 }
 
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
+
+private const val PILL_BACKDROP_SCALE = 0.25f
+private const val WEAK_PILL_BACKDROP_SCALE = 0.18f
 
 private val LENS_HEIGHT = 12.dp
 private val LENS_AMOUNT = 14.dp
@@ -575,11 +535,7 @@ private val PILL_SHADOW = Shadow(
     color = Color.Black.copy(alpha = 0.3f),
 )
 
-/**
- * What the pill refracts, bottom to top: the page, the bar's glass, the
- * selection fill, and the tab row. The fill sits under the tabs here for the
- * same reason the flat pill does — over them it would grey the glyphs.
- */
+/** What the pill refracts, bottom to top: the page, the bar's glass, the selection fill. */
 private class SelectionPillBackdrop(
     private val page: Backdrop,
     private val bar: Backdrop,
@@ -598,7 +554,6 @@ private class SelectionPillBackdrop(
         with(bar) { drawBackdrop(density, coordinates, layerBlock) }
         val color = fill()
         if (color.alpha > 0f) {
-            // Past every edge: the recorded area includes the lens's padding.
             drawRect(
                 color = color,
                 topLeft = Offset(-size.width, -size.height),

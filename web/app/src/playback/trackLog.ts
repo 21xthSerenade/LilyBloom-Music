@@ -1,10 +1,6 @@
 import { create } from 'zustand';
 
-/**
- * The web counterpart of the app's TrackLog: every step of resolving and
- * playing a track, tagged with the track it's about, for the debug panel
- * (prompt §5.2). Kept in memory only, capped.
- */
+/** The web counterpart of the app's TrackLog: every step of resolving and playing a track. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export interface LogLine {

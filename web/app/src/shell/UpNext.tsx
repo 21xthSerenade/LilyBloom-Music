@@ -9,12 +9,11 @@ import { autoplaySectionStart, upcomingUserQueueIndices, type QueueEntry } from 
 import { useTurnOnAutomix } from '@/shell/AutomixWarning';
 import { CROSSFADE_CHOICES, usePlayer } from '@/state/player';
 
-// Circular buttons matching FullScreenPlayer's ╬ô├┐├Ñ and ╬ô├»┬╗ circles (key colour when AutoPlay is on).
 const circleButton =
   'grid size-8 flex-none place-items-center rounded-full bg-quinary text-primary transition-colors duration-100 hover:bg-quaternary aria-pressed:text-key';
 const list = 'flex flex-col';
 
-/** A row: 55px, [art] 40px [title] 1fr [right] 40px, gap 12px, radius 6px; a key-colour line where a drag would drop. */
+/** A row: 55px, [art] 40px [title] 1fr [right] 40px, gap 12px, radius 6px. */
 function Row({
   entry,
   at,
@@ -58,7 +57,6 @@ function Row({
     >
       <div className="relative size-10">
         <Artwork src={track.thumbnail} displayWidth={40} radius="var(--radius-artwork-small)" />
-        {/* The Γ£ò over the artwork's top-left, on hover. */}
         <button
           className="absolute -top-1.5 -left-1.5 hidden size-[22px] place-items-center rounded-full bg-thick-material text-primary shadow-[0_1px_3px_#0004] [backdrop-filter:blur(10px)] group-hover/row:grid"
           aria-label={`Remove ${track.title}`}
@@ -107,12 +105,11 @@ function Row({
 
 const hasWindowControls = Boolean(desktop?.windowControls && desktop.platform !== 'darwin');
 
-/** Apple's Up Next (report §7), over the three-tier queue: what's next, then AutoPlay's section. */
+/** Apple's Up Next (report §7), over the three-tier queue: what's next. */
 export function UpNext({ sidePanel = false }: { sidePanel?: boolean }) {
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
   const localAutoplay = usePlayer((s) => s.autoplay);
-  // In a party AutoPlay is the party's setting (Autoplay.autoplayEnabledFor).
   const inParty = useParty((s) => !!s.code);
   const partyAutoplay = useParty((s) => s.playback.autoplayEnabled);
   const autoplay = inParty ? partyAutoplay : localAutoplay;

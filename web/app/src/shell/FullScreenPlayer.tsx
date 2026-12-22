@@ -37,11 +37,7 @@ import { useScrubber } from './useScrubber';
 import { VideoQuality } from './VideoQuality';
 import { VOLUME_LEAVE_GRACE_MS, VolumeControl } from './VolumeControl';
 
-/**
- * Full screen, backed by the OS window when running in the desktop app (so it
- * remembers and restores the exact windowed bounds) and by the browser
- * otherwise. Returns the current state and a toggle.
- */
+/** Full screen, backed by the OS window when running in the desktop app (so it remembers. */
 function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: boolean; toggle: () => void } {
   const [maximized, setMaximized] = useState(false);
   const [fullscreen, setFullscreen] = useState(() =>
@@ -81,7 +77,6 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
       void document.documentElement.requestFullscreen().then(() => (entered.current = true), () => undefined);
     }
   }, [fullscreen]);
-  // Exit OS full screen when the now-playing view closes or unmounts.
   useEffect(() => {
     if (open) return;
     if (desktop?.window && entered.current) void desktop.window.setFullScreen(false);
@@ -93,7 +88,6 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
       else if (!desktop?.window && document.fullscreenElement) void document.exitFullscreen();
     };
   }, []);
-  // Escape reverts to the windowed position in the desktop app.
   useEffect(() => {
     if (!desktop?.window) return;
     const win = desktop.window;
@@ -107,12 +101,11 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
   return { maximized, fullscreen, toggle };
 }
 
-/** The seek line under the track's names: thicker on hover, with the times beneath its ends. */
+/** The seek line under the track's names: thicker on hover. */
 function Scrubber({ paused = false }: { paused?: boolean }) {
   const { bar, elapsed, remaining, mixLabel, dragging, handlers } = useScrubber(paused);
   return (
     <div className="group/scrub" data-dragging={dragging || undefined}>
-      {/* A taller hit area than the line it carries. */}
       <div className="group/hit flex h-4 cursor-pointer touch-none items-center" {...handlers}>
         <div
           className="relative h-1 flex-1 overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in group-hover/hit:h-2 group-data-dragging/scrub:h-2"
@@ -127,7 +120,6 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
       </div>
       <div className="relative mt-0.5 flex justify-between type-[500_11px/14px] tabular-nums text-tertiary">
         <span ref={elapsed} />
-        {/* The phone's badge between the timestamps: Lossless, Hi-Res Lossless, High quality, Upgrading quality. */}
         <span className="pointer-events-none absolute inset-x-0 flex justify-center">
           <QualityBadge />
         </span>
@@ -142,11 +134,10 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
 
 const transportButton =
   'grid place-items-center rounded-full transition-[background-color,scale] duration-100 ease-in enabled:hover:bg-quinary enabled:active:scale-90 disabled:opacity-40';
-// Shuffle and repeat, when on: full white on the mesh, where red would clash.
 const toggle = `${transportButton} size-9 text-tertiary aria-pressed:text-primary`;
 const skip = `${transportButton} size-12 text-primary`;
 
-/** Shuffle, previous, play/pause, next, repeat. No volume: the pill keeps that. */
+/** Shuffle, previous, play/pause, next, repeat. */
 function Transport() {
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
   const playing = usePlayer((s) => s.status === 'playing');
@@ -206,7 +197,6 @@ function Transport() {
   );
 }
 
-// Close, browser full screen, the column toggles and the speaker, in the corners.
 const chromeButton =
   'grid size-8 place-items-center rounded-full text-secondary transition-[background-color,color] duration-100 ease-in hover:bg-quinary hover:text-primary';
 const chrome = `absolute z-1 ${chromeButton}`;
@@ -215,7 +205,7 @@ const artworkLayer = 'absolute inset-0 size-full rounded-[inherit] object-cover 
 /** How long the pointer can rest before a playing music video hides its controls. */
 const IDLE_MS = 3000;
 
-/** Measures the floating player pill so the lightweight backdrop bubble matches its exact stadium-pill corners. */
+/** Measures the floating player pill so the lightweight backdrop bubble matches its exact. */
 function getPillClipPath(): string {
   const pill = document.querySelector<HTMLElement>('[data-player-pill]');
   if (!pill) return 'inset(calc(100% - 76px) 20px 20px 20px round 28px)';
@@ -315,20 +305,9 @@ function DeferredMotionArtwork({
   );
 }
 
-/**
- * The full-screen player (report ┬º7): the artwork on the left with the
- * track's names, the seek line and the transport under it; the lyrics, the
- * same am-lyrics panel as the side panel's, on the right; all over a mesh
- * gradient of the artwork's colours. With the lyrics closed, the artwork
- * column sits in the middle on its own, as Apple's does.
- *
- * A music video plays as Apple's do: on its own, it fills the window with
- * the names and transport over its foot, fading out while the pointer rests;
- * beside the lyrics or Up Next, it takes the artwork's place at 16:9.
- */
+/** The full-screen player (report ┬º7): the artwork on the left with the track's names. */
 export function FullScreenPlayer() {
   const nowPlaying = usePlayer((s) => s.nowPlaying);
-  // The queue's row for what's playing: it carries the album and each artist's channel.
   const track = usePlayer((s) => {
     const entry = s.queue[s.index]?.track;
     return entry && entry.videoId === s.nowPlaying?.videoId ? entry : null;
@@ -509,7 +488,6 @@ export function FullScreenPlayer() {
     }
   }, [fullScreenPhase, setFullScreenPhase, finishCloseFullScreen]);
 
-  // Scale the player back when a modal opens above it.
   const wasModalOpenRef = useRef(false);
   useEffect(() => {
     if (modalOpen === wasModalOpenRef.current) return;
@@ -534,7 +512,6 @@ export function FullScreenPlayer() {
     setPanel(panel === p ? null : p);
   };
 
-  // Glide the artwork column horizontally when toggling Lyrics or Up Next (via click OR L shortcut).
   useEffect(() => {
     const el = playerColRef.current;
     if (!el) return;
@@ -620,12 +597,10 @@ export function FullScreenPlayer() {
       openerRef.current?.focus({ preventScroll: true });
     };
   }, []);
-  // Focus after the open spring settles so Frame 0 skips focus/accessibility style recalc.
   useEffect(() => {
     if (settled) close.current?.focus({ preventScroll: true });
   }, [settled]);
 
-  // A title, artist or album link went somewhere: get out of the way so the page shows.
   useEffect(() => {
     if (pathname !== openedAt.current) setFullScreen(false);
   }, [pathname, setFullScreen]);
@@ -737,7 +712,6 @@ export function FullScreenPlayer() {
     pullCleanupRef.current = cleanupListeners;
   };
 
-  // Nothing left to show once the queue ends.
   useEffect(() => {
     if (!nowPlaying) finishCloseFullScreen();
   }, [nowPlaying, finishCloseFullScreen]);
@@ -745,13 +719,9 @@ export function FullScreenPlayer() {
   if (!nowPlaying) return null;
   const { videoId, title, artist } = nowPlaying;
   const album = track?.album ?? null;
-  // When a video plays, clicking Lyrics keeps the video full-screen (theater mode)
-  // and slides a floating frosted-glass Lyrics panel over the right side. Songs keep the two-column layout.
   const videoLyricsOpen = video && showLyrics;
   const column = (!video && showLyrics) || showQueue;
-  // A music video on its own (or with the overlay Lyrics drawer) fills the window.
   const theater = video && !showQueue;
-  // ...and hides the controls and the pointer while it plays undisturbed.
   const hidden = theater && playing && idle ? ' pointer-events-none opacity-0' : '';
   const glassy = fullScreenTheme === 'glassy' && !theater;
   const chromeStyle = glassy
@@ -777,8 +747,6 @@ export function FullScreenPlayer() {
       />
       <div
         ref={rootRef}
-        // Over everything but menus and dialogs, which portal above it. The on-dark colours come from tokens.css (data-full-screen).
-        // --art, the artwork's side: Apple's 461px at 1440px wide, and never taller than the screen leaves room for.
         className={`fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate overflow-hidden text-primary [contain:strict] [transform:translate3d(0,0,0)] [--art:min(32vw,calc(100dvh-330px),720px)] max-md:[--art:min(84vw,calc(100dvh-330px),420px)]${isClosing ? ' pointer-events-none' : ''}${theater && playing && idle ? ' cursor-none' : ''}`}
         role="dialog"
         aria-modal="true"
@@ -821,7 +789,6 @@ export function FullScreenPlayer() {
       <button ref={close} data-fs-corner className={`${corner} top-4 left-5`} aria-label="Close" onClick={() => setFullScreen(false)}>
         <ChevronDown size={22} />
       </button>
-      {/* The music video's quality, just inside the full-screen button. */}
       {video && (
         <div
           data-fs-corner
@@ -838,9 +805,6 @@ export function FullScreenPlayer() {
           <VideoQuality />
         </div>
       )}
-      {/* Shown except when the window is already maximized (the player already fills the
-          screen there). In OS full screen it becomes an exit toggle, so the user can
-          leave full screen from the app. */}
       {showWindowFullScreen && (
         <button
           data-fs-corner
@@ -852,7 +816,6 @@ export function FullScreenPlayer() {
         </button>
       )}
 
-      {/* Apple's grid areas "controls lyrics": the artwork column, then the lyrics. */}
       <div
         className={
           theater
@@ -874,7 +837,6 @@ export function FullScreenPlayer() {
         >
           <div ref={artSlotRef} className={`w-(--art)${column ? ' max-md:hidden' : ''}${theater ? ' hidden' : ''}`}>
             <div ref={artFlyRef} className="origin-center">
-              {/* Shrinks a touch while paused, as Apple's does. Beside a column, a music video plays here at 16:9. */}
               <div
                 className={`relative w-(--art) rounded-[10px] shadow-[0_8px_32px_#00000040] transition-[scale] duration-450 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none${
                   video ? ' aspect-video overflow-hidden bg-black' : ' aspect-square'
@@ -893,7 +855,6 @@ export function FullScreenPlayer() {
                         onLoad={(e) => e.currentTarget.setAttribute('data-loaded', '')}
                       />
                     )}
-                    {/* Cached 34px thumbnail as base layer until the 600px cover decodes. */}
                     <img
                       src={sizedArtwork(nowPlaying.artworkUrl, 34)}
                       alt=""
@@ -929,7 +890,6 @@ export function FullScreenPlayer() {
 
           <div data-fs-controls className="will-change-[transform,opacity]">
             <div className={`flex items-center gap-3${theater ? '' : ' mt-[clamp(20px,3.2vh,32px)]'}${column ? ' max-md:mt-0' : ''}`}>
-            {/* As the mini player's: the title opens the album, each credited name its artist. */}
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex min-w-0 items-center">
                 <PageLink
@@ -990,12 +950,10 @@ export function FullScreenPlayer() {
             className="flex min-h-0 self-stretch [contain:layout_style] md:pl-6"
             aria-label="Lyrics"
           >
-            {/* Mount unblurred lyrics right after the expand finishes, then enable line blur. */}
             {settled && <LyricsPanel variant="full" deferMs={0} paused={isClosing} noBlur={!blurReady || isClosing} />}
           </section>
         )}
         {showQueue && (
-          // Up Next in the right-hand column: the side panel's list, laid out as a column.
           <section
             data-fs-column
             className={`flex min-h-0 flex-col self-stretch [contain:layout_style] [mask-image:linear-gradient(180deg,#000_calc(100%-80px),transparent)]${fullScreenPhase === 'open' ? ' animate-column-in' : ''}`}
@@ -1006,7 +964,6 @@ export function FullScreenPlayer() {
         )}
       </div>
 
-      {/* Floating frosted-glass Lyrics panel over the right side of full-screen video playback. */}
       {videoLyricsOpen && settled && (
         <aside
           data-fs-column
@@ -1026,15 +983,12 @@ export function FullScreenPlayer() {
       >
         {showLyrics ? <LyricsActiveIcon size={18} /> : <LyricsIcon size={18} />}
       </button>
-      {/* Volume on the left (slider opens to its left), Up Next on the right. */}
       <div
         data-fs-corner
         className={`group/actions absolute bottom-5 z-3 flex items-center gap-1 [--volume-gap:36px] transition-[opacity,right] duration-300 ease-panel${hidden}${
           videoLyricsOpen ? ' right-5 sm:right-[360px]' : ' right-5'
         }`}
         data-volume-open={volumeOpen || undefined}
-        // A moment's grace: the level sits a few pixels from the speaker, and the
-        // pointer crossing that gap (or overshooting the bar) shouldn't close it.
         onPointerEnter={() => {
           if (volumeHideTimer.current) {
             clearTimeout(volumeHideTimer.current);

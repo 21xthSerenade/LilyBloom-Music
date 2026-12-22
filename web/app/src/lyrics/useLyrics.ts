@@ -7,7 +7,7 @@ import { forgetLyrics, lookupLyrics, type LyricsResult, type SourceState } from 
 import { useLyricsSettings } from './settings';
 import type { LyricsSourceId } from './sources';
 
-/** Per track: the provider the user picked in the panel, and how each provider's search went. */
+/** Per track: the provider the user picked in the panel. */
 interface LyricsUi {
   picked: Record<string, LyricsSourceId>;
   states: Record<string, Partial<Record<LyricsSourceId, SourceState>>>;
@@ -26,7 +26,6 @@ export const useLyricsUi = create<LyricsUi>()((set) => ({
     }),
 }));
 
-// A host the extension was refused for has been allowed: ask again.
 onGranted(() => {
   forgetLyrics();
   void queryClient.invalidateQueries({ queryKey: ['lyrics'] });

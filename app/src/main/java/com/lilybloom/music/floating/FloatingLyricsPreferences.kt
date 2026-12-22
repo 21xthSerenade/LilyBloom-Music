@@ -25,39 +25,22 @@ enum class FloatingBackground {
     CUSTOM,
 }
 
-/**
- * Everything about how the floating lyrics look and behave, in one value
- * the in-popup settings and the Settings sub-page both edit and the
- * overlay engine reads live. Positions are fractions of the usable
- * screen (0 at the left or top edge, 1 at the right or bottom), so a
- * place chosen in portrait still means the same corner after a rotation
- * or on a different display. The bubble and the popup remember their
- * places separately: expanding never moves the bubble, and folding
- * never moves the popup.
- */
+/** Everything about how the floating lyrics look and behave. */
 data class FloatingStyle(
     /** Popup width in dp; the widen toggle in settings flips the ends. */
     val widthDp: Int = DEFAULT_WIDTH_DP,
-    /**
-     * Popup height in dp, set by dragging the corner handle. Zero
-     * keeps the resting behaviour: the card wraps its content, so a
-     * listener who never resizes sees exactly the shipped card.
-     */
+    /** Popup height in dp, set by dragging the corner handle. */
     val heightDp: Int = 0,
     val background: FloatingBackground = FloatingBackground.AMOLED,
     /** The chosen preset's colour, when [background] is PRESET. */
     val presetColorArgb: Int = PRESETS.first(),
     /** The listener's own colour, when [background] is CUSTOM. */
     val customColorArgb: Int = 0xFF1C1E24.toInt(),
-    /** Popup opacity, percent. The bubble always stays fully opaque. */
+    /** Popup opacity, percent. */
     val opacityPercent: Int = 100,
     /** Artwork blur strength, percent, for ARTWORK_BLUR. */
     val blurPercent: Int = 60,
-    /**
-     * Touches pass straight through the open popup to the app beneath.
-     * The bubble stays touchable, so the way back is always in reach:
-     * tap it to fold, or long-press it to unlock in place.
-     */
+    /** Touches pass straight through the open popup to the app beneath. */
     val lockTouchThrough: Boolean = false,
     /** The bubble and popup step aside while playback is paused. */
     val hideWhenPaused: Boolean = false,
@@ -87,53 +70,29 @@ data class FloatingStyle(
         const val MIN_WIDTH_DP = 260
         const val MAX_WIDTH_DP = 440
         const val DEFAULT_WIDTH_DP = 340
-        // The smallest explicit card that holds the resting
-        // three lines whole at the shipped type sizes, sung line
-        // 24sp in its 64dp row and context 18sp in 26dp rows,
-        // conversion row included: chrome about 197, the sung
-        // row 64, two context rows 52 and the conversion pair 36
-        // come to 349, rounded up. Below this the rows the card
-        // promises would be clipped by its own foot.
         const val MIN_HEIGHT_DP = 372
         const val MAX_HEIGHT_DP = 760
         const val MIN_OPACITY_PERCENT = 35
 
-        /**
-         * The background presets, deep enough for white words in either
-         * theme, in the order both settings surfaces offer them.
-         */
+        /** The background presets, deep enough for white words in either theme. */
         val PRESETS: List<Int> = listOf(
-            0xFF0B3B34.toInt(), // Lily
-            0xFF2A1B4D.toInt(), // Violet
-            0xFF4A1028.toInt(), // Rose
-            0xFF3D2A08.toInt(), // Amber
-            0xFF0A1128.toInt(), // Midnight
-            0xFF063B4D.toInt(), // Ocean
-            0xFF142E1B.toInt(), // Forest
-            0xFF4A1E0B.toInt(), // Sunset
-            0xFF350B4D.toInt(), // Grape
-            0xFF334155.toInt(), // Slate
-            0xFF4C0519.toInt(), // Crimson
-            0xFF042F2E.toInt(), // Teal
+            0xFF0B3B34.toInt(),
+            0xFF2A1B4D.toInt(),
+            0xFF4A1028.toInt(),
+            0xFF3D2A08.toInt(),
+            0xFF0A1128.toInt(),
+            0xFF063B4D.toInt(),
+            0xFF142E1B.toInt(),
+            0xFF4A1E0B.toInt(),
+            0xFF350B4D.toInt(),
+            0xFF334155.toInt(),
+            0xFF4C0519.toInt(),
+            0xFF042F2E.toInt(),
         )
     }
 }
 
-/**
- * The floating lyrics switch and style, in their own preferences file
- * the way the Dynamic Island and Ambient keep theirs. Off by default:
- * the bubble only ever appears when the listener asks for it, and
- * switching it off, from Settings, the player menu, the island card, a
- * widget or the drag-to-dismiss target, only removes the overlay.
- * Playback, the island, ambient and the widgets are untouched either
- * way; nothing in the app is gated on this or on the draw-over-apps
- * permission it needs.
- *
- * The lyric conversion choice is deliberately not kept here: floating
- * lyrics share the ambient player's persisted mode
- * ([com.lilybloom.music.lockscreen.AmbientPreferences.lyricMode]), so
- * translate and romanization lit in one place are lit in the other.
- */
+/** The floating lyrics switch and style, in their own preferences file the way the Dynamic. */
 object FloatingLyricsPreferences {
 
     private const val PREFS_NAME = "lilybloom_floating_lyrics"

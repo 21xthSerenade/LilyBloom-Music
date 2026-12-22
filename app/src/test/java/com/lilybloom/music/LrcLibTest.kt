@@ -77,7 +77,6 @@ class LrcLibTest {
 
             """.trimIndent(),
         )
-        // The 2s gap between the two stamps is too short to be worth showing.
         assertEquals(listOf("real words"), lines.words())
         assertEquals(1, lines.count { it.isGap })
     }

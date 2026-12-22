@@ -30,7 +30,6 @@ class TopPicksTest {
             affinity = mapOf("UC_older" to 100.0),
         )
         val names = ranked.map { it.name }
-        // The long memory lifts an artist that only just missed the history.
         assertEquals("Older", names.first())
         assertTrue("Recent" in names)
         assertTrue("Favourite" in names)
@@ -83,9 +82,7 @@ class TopPicksTest {
             history = listOf(song("played", ArtistRef("Played", "UC_played"))),
             local = local,
         )
-        // Yesterday decays but survives a build where the artist isn't heard.
         assertEquals(6.0, next.getValue("UC_old"), 0.001)
-        // Today's history and chart both add.
         assertTrue(next.getValue("UC_played") >= 1.0)
         assertTrue(next.getValue("UC_local") > next.getValue("UC_small"))
     }

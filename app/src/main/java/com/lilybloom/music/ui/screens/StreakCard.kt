@@ -49,18 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/**
- * Listening streak: consecutive days with music, kept on this device.
- *
- * The tiers bloom rather than burn. LilyBloom grows its own flower, so the
- * stages are a seed opening into a full bloom and the colour follows, on
- * LilyBloom's own day thresholds.
- *
- * Gentle by design: a missed day ends the current run and nothing else. No
- * penalty, no locked feature, no nagging. The longest run is kept as a
- * keepsake, and today not yet listened to still shows yesterday's run as
- * alive, because the day is not over.
- */
+/** Listening streak: consecutive days with music, kept on this device. */
 private data class StreakTier(
     val days: Int,
     val nameRes: Int,
@@ -68,13 +57,7 @@ private data class StreakTier(
     val stage: Int,
 )
 
-/**
- * LilyBloom's own thresholds and marks: a golden seed, green sprout, pink
- * bud, bright bloom, white and gold lily, emerald garden, purple meadow,
- * orange sunrise and a violet galaxy lily. Each stage is drawn as its own
- * clean vector mark in [StreakTierIcon], coloured, never an emoji and
- * never one flat flower recoloured.
- */
+/** LilyBloom's own thresholds and marks: a golden seed, green sprout, pink bud. */
 private val STREAK_TIERS = listOf(
     StreakTier(1, R.string.streak_tier_seed, Color(0xFFC98A4B), 0),
     StreakTier(3, R.string.streak_tier_sprout, Color(0xFF58B368), 1),
@@ -184,15 +167,7 @@ fun HomeStreakCard(
     }
 }
 
-/**
- * The streak in Library: slim by default, expandable to the full panel.
- *
- * Collapsed it is one row, the stage mark, the title, the running streak
- * and a chevron. Tapping anywhere on the card expands longest run, every
- * tier and the recent days, and tapping again folds it away. The choice
- * is saveable, so rotation keeps it as the listener left it; a fresh
- * visit starts slim again.
- */
+/** The streak in Library: slim by default, expandable to the full panel. */
 @Composable
 fun LibraryStreakPanel(modifier: Modifier = Modifier) {
     val streak = rememberStreak() ?: return

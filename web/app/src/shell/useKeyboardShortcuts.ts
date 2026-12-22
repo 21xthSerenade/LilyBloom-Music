@@ -23,7 +23,6 @@ function focusSearch(navigate: ReturnType<typeof useNavigate>) {
   const field = document.querySelector<HTMLInputElement>('input[type="search"]');
   if (field) return field.focus();
   navigate('/search');
-  // The search page is lazy: focus its field once it has rendered (for up to 3 s).
   const started = performance.now();
   const attempt = () => {
     const field = document.querySelector<HTMLInputElement>('input[type="search"]');
@@ -33,16 +32,7 @@ function focusSearch(navigate: ReturnType<typeof useNavigate>) {
   attempt();
 }
 
-/**
- * Universal keyboard shortcuts across the app:
- * - Space: play/pause (even when controls/buttons are focused, outside typing/menus)
- * - F: toggle full-screen player; ⌘/Ctrl+F or "/": focus search
- * - M: toggle mute
- * - L: toggle Lyrics panel (or Lyrics tab when full-screen)
- * - ↑ / ↓ (and ⌘/Ctrl+↑/↓): volume up / down
- * - ⌘/Ctrl+→ / ←: next / previous track
- * - Esc: close full-screen player, else side panel
- */
+/** Universal keyboard shortcuts across the app. */
 export function useKeyboardShortcuts() {
   const navigate = useNavigate();
   useEffect(() => {
@@ -69,7 +59,6 @@ export function useKeyboardShortcuts() {
       }
       if (event.key === 'Escape') {
         const ui = useUi.getState();
-        // A menu or dialog over the player closes first, on its own.
         if (closestMatch(event.target, '[role="menu"], [role="dialog"]:not([data-full-screen])')) return;
         if (ui.fullScreen) ui.setFullScreen(false);
         else if (ui.sidePanel) ui.closeSidePanel();

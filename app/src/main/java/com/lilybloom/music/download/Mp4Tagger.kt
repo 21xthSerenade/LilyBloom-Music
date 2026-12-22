@@ -2,38 +2,14 @@ package com.lilybloom.music.download
 
 import com.lilybloom.music.data.lyrics.WORD_LYRICS_FIELD
 
-/**
- * Writes iTunes-style metadata atoms — title, artist, album, lyrics, cover —
- * into an already-downloaded M4A/MP4 file, in place.
- *
- * There is no public Android API for this: [android.media.MediaMuxer] can
- * copy tracks into a fresh MP4 but has no way to declare a title or embed
- * artwork, and every general-purpose Java tagging library drags in either
- * native code or `javax.imageio` (absent on Android, and the exact crash
- * several other music apps hit shipping the unmodified desktop jaudiotagger).
- * So this reads and rewrites the handful of boxes involved directly.
- *
- * The whole thing is a single insertion: a fresh `udta/meta/ilst` atom is
- * appended as the last child of `moov`. Growing `moov` shifts every byte
- * after it, which is only a problem because `stco`/`co64` (the sample tables
- * under `moov/trak/mdia/minf/stbl`) record *absolute* file offsets into
- * `mdat` — so every entry at or past the insertion point is bumped by the
- * inserted length. Nothing else in the file addresses itself by absolute
- * offset, so that one adjustment is sufficient regardless of whether `mdat`
- * sits before or after `moov`.
- *
- * Any layout this doesn't recognise — no `moov`, a box that doesn't fit its
- * parent — falls through to returning the input unchanged rather than
- * guessing: a download that plays untagged is a smaller loss than one a
- * bad rewrite has corrupted.
- */
+/** Writes iTunes-style metadata atoms — title, artist, album, lyrics, cover. */
 object Mp4Tagger {
 
     private data class BoxRef(
         val offset: Int,
         val headerLen: Int,
         val size: Int,
-        /** The raw 32-bit size field, before size==0/1 are resolved — 0 means "to end of parent", which must be left alone rather than replaced with a real number. */
+        /** The raw 32-bit size field, before size==0/1 are resolved. */
         val rawSize32: Long,
         val type: String,
     ) {
@@ -41,7 +17,7 @@ object Mp4Tagger {
         val end get() = offset + size
     }
 
-    /** Box types whose payload is itself a run of child boxes, on the path down to `stco`/`co64`. */
+    /** Box types whose payload is itself a run of child boxes. */
     private val CONTAINERS = setOf("moov", "trak", "mdia", "minf", "stbl")
 
     fun tag(
@@ -61,11 +37,6 @@ object Mp4Tagger {
         if (title.isNotBlank()) items += textItem("©nam", title)
         if (artist.isNotBlank()) items += textItem("©ART", artist)
         if (!album.isNullOrBlank()) items += textItem("©alb", album)
-        // `©lyr` is a UTF-8 text atom like the three above, with no length limit
-        // and no objection to newlines, so LRC goes in as-is. There is a
-        // separate `Sync Lyrics`/`sylt`-style representation in some tools;
-        // nothing writes it, because `©lyr` holding LRC is what the players
-        // that show synced lyrics for an M4A actually read.
         if (!lyrics.isNullOrBlank()) items += textItem("©lyr", lyrics)
         if (!wordLyrics.isNullOrBlank()) items += freeformItem(WORD_LYRICS_FIELD, wordLyrics)
         if (cover != null && cover.isNotEmpty()) items += coverItem(cover, coverIsPng)
@@ -85,9 +56,6 @@ object Mp4Tagger {
         val delta = udta.size
 
         val prefix = bytes.copyOf(insertAt)
-        // rawSize32 == 0 means "this box runs to the end of its parent" — still
-        // true after the insertion, since nothing follows moov but this new
-        // atom, so the field is left as-is rather than given a concrete value.
         if (moov.rawSize32 != 0L) {
             if (moov.headerLen == 16) {
                 writeU64(prefix, moov.offset + 8, moov.size.toLong() + delta)
@@ -197,7 +165,7 @@ object Mp4Tagger {
         return out
     }
 
-    /** iTunes's `data` atom: version(0) + a type indicator packed into 3 flag bytes, then the value. */
+    /** iTunes's `data` atom: version(0) + a type indicator packed into 3 flag bytes. */
     private fun dataAtom(typeIndicator: Int, payload: ByteArray): ByteArray {
         val body = ByteArray(8 + payload.size)
         writeU32(body, 0, typeIndicator.toLong())
@@ -213,20 +181,8 @@ object Mp4Tagger {
     private fun coverItem(image: ByteArray, isPng: Boolean): ByteArray =
         box("covr", dataAtom(if (isPng) 14 else 13, image))
 
-    /**
-     * A `----` item: iTunes' escape hatch for a field it has no four-byte code
-     * for, named by a `mean`/`name` pair in front of the value.
-     *
-     * This is where the word timings go, and the reason they go somewhere of
-     * their own is the one [LrcWriter] documents: `©lyr` is read by every other
-     * player, and a reader without the A2 extension shows `<00:01.00>` rather
-     * than skipping it. A player that doesn't know this item ignores it whole,
-     * so the standard field stays clean and the timings still survive in the
-     * file — see [EmbeddedLyrics][com.lilybloom.music.data.lyrics.EmbeddedLyrics],
-     * which reads them back.
-     */
+    /** A `----` item: iTunes' escape hatch for a field it has no four-byte code for. */
     private fun freeformItem(name: String, text: String): ByteArray {
-        // Both are FullBoxes: four bytes of version/flags, then the string.
         val mean = box("mean", ByteArray(4) + MEAN.toByteArray(Charsets.UTF_8))
         val label = box("name", ByteArray(4) + name.toByteArray(Charsets.UTF_8))
         return box("----", mean + label + dataAtom(1, text.toByteArray(Charsets.UTF_8)))
@@ -238,7 +194,6 @@ object Mp4Tagger {
 
     /** A minimal handler box declaring this `meta` as iTunes-style metadata. */
     private fun hdlrAtom(): ByteArray {
-        // version/flags(4) + pre_defined(4) + handler_type(4) + reserved(12) + name(1, empty cstring)
         val body = ByteArray(25)
         "mdir".toByteArray(Charsets.ISO_8859_1).copyInto(body, 8)
         return box("hdlr", body)

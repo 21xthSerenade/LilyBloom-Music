@@ -31,7 +31,6 @@ describe('LosslessWave', () => {
     expect(wavePaths).toHaveLength(3);
     expect(wavePaths.map((p) => p.style.animationDelay)).toEqual(['0ms', '-1360ms', '-1120ms']);
 
-    // Upgrade completes for the same track -> plays resolve + seal + bloom finale.
     act(() => {
       root.render(createElement(LosslessWave, { animated: false, trackKey: 'vid1' }));
     });
@@ -41,7 +40,6 @@ describe('LosslessWave', () => {
     expect(host.querySelector('path[data-seal="true"]')).not.toBeNull();
     expect(host.querySelector('g.animate-lossless-bloom')).not.toBeNull();
 
-    // After finale settles, leaves the crisp static symbol cleanly.
     act(() => {
       vi.advanceTimersByTime(850);
     });

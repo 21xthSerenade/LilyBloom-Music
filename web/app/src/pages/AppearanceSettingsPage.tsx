@@ -89,7 +89,7 @@ function ArtistSignatureSettings() {
   const verify = async (saveOnSuccess: boolean) => {
     const normalized = normalizeSignatureApiUrl(draft);
     if (!isValidSignatureApiUrl(normalized)) {
-      setStatus({ text: 'Enter a valid http:// or https:// URL.', ok: false });
+      setStatus({ text: 'Enter a valid http:
       return;
     }
     setBusy(true);

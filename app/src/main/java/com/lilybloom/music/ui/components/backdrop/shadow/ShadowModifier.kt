@@ -79,7 +79,6 @@ internal class ShadowNode(
 
     private val paint = Paint()
 
-    // Same caching as the highlight rim: size, shape and parameters only.
     private var recordedSize: IntSize? = null
     private var recordedShadow: Shadow? = null
     private var recordedShape: Any? = null

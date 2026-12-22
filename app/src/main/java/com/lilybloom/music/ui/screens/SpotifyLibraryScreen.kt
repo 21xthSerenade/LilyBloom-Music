@@ -54,10 +54,7 @@ import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 
-/**
- * The signed-in Spotify account's playlists. A tap opens one as an ordinary
- * playlist page ([onOpenPlaylist]) — this screen is only the way in.
- */
+/** The signed-in Spotify account's playlists. */
 @Composable
 fun SpotifyLibraryScreen(
     onOpenPlaylist: (SpotifyPlaylist) -> Unit,
@@ -200,20 +197,7 @@ private fun LibraryRow(
 /** How many Spotify playlists the Library page itself lists before "Show all". */
 private const val LIBRARY_SPOTIFY_MAX_ITEMS = 6
 
-/**
- * The connected Spotify account's playlists, inline on the Library page.
- *
- * They used to live only behind the Spotify folder row, so connecting an
- * account changed nothing on the page itself and the playlists read as
- * missing. Loaded automatically as soon as the page is composed with an
- * account connected — no tap first — and drawn beside the YouTube Music
- * shelves rather than instead of them. Nothing at all while signed out:
- * the folder row is hidden then too, and Settings is where connecting
- * happens.
- *
- * [refreshing] is the Library pull-to-refresh flag; a pull re-reads Spotify
- * as well as YouTube Music.
- */
+/** The connected Spotify account's playlists, inline on the Library page. */
 @Composable
 fun LibrarySpotifyPlaylists(
     onOpenPlaylist: (SpotifyPlaylist) -> Unit,
@@ -232,8 +216,6 @@ fun LibrarySpotifyPlaylists(
             loading = false
             return@LaunchedEffect
         }
-        // The first composition and a sign-in load; a pull (refreshing
-        // turning true) and the retry button re-read past the cache.
         val force = refreshing || reloads > 0
         if (playlists.isEmpty()) loading = true
         runCatching { SpotifyLibrary.playlists(force = force) }

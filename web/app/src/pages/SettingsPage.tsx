@@ -88,7 +88,6 @@ export default function SettingsPage() {
           </form>
         </div>
 
-        {/* Accounts */}
         {(accountMatch || match('Listen Together')) && (
           <>
             <h2 className={settingsUi.sectionHeaderFirst}>Accounts</h2>
@@ -104,7 +103,6 @@ export default function SettingsPage() {
         )}
 
 
-        {/* General settings */}
         {generalMatch && (
           <Card>
             {addonsMatch && <AddonsLinkRow />}

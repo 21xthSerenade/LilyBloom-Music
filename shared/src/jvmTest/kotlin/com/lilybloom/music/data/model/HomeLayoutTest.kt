@@ -36,7 +36,6 @@ class HomeLayoutTest {
         )
         val arranged = layout.arrange(natural)
         assertEquals(HomeLayout.RECENTS, arranged.first().key)
-        // Rows the layout hasn't mentioned follow in feed order rather than vanishing.
         assertEquals(
             listOf(
                 HomeLayout.RECENTS,
@@ -79,8 +78,6 @@ class HomeLayoutTest {
             listOf(
                 section(HomeLayout.RECENTS, "Recents"),
                 section(HomeLayout.TOP_PICKS, "Top Picks", visible = false),
-                // A shelf this feed no longer serves stays editable, so it can
-                // be turned back on if YouTube brings it back.
                 section(HomeLayout.shelfKey("Gone"), "Gone"),
             ),
         )
@@ -113,8 +110,6 @@ class HomeLayoutTest {
             natural.map { it.key },
             HomeLayout.Default.arrange(doubled).map { it.key },
         )
-        // A corrupted or hand-edited list must not put two items with one key
-        // into the lazy list, which would crash on scroll.
         assertEquals(
             natural.map { it.key },
             HomeLayout(natural + natural).editableSections(doubled).map { it.key },
@@ -139,7 +134,6 @@ class HomeLayoutTest {
             listOf(section(HomeLayout.TOP_PICKS, "Top Picks", visible = false)),
         )
         assertFalse(layout.isVisible(HomeLayout.TOP_PICKS))
-        // A row the listener has never arranged stays on.
         assertTrue(layout.isVisible(HomeLayout.shelfKey("New shelf")))
         assertTrue(HomeLayout.Default.isVisible(HomeLayout.TOP_PICKS))
     }

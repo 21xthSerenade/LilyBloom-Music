@@ -35,12 +35,7 @@ export function useIsDarkTheme(): boolean {
   );
 }
 
-/**
- * Tints the whole scrolling page with the artwork's colour while a detail
- * page is open, as Apple's album and playlist pages do (report §3,
- * `has-theme-override`). The text colours that sit on it are switched in
- * tokens.css by `data-tint`.
- */
+/** Tints the whole scrolling page with the artwork's colour while a detail page is open. */
 export function usePageTint(color: ArtworkColor | null) {
   useEffect(() => {
     const page = document.getElementById('scrollable-page');
@@ -60,10 +55,7 @@ export function usePageTint(color: ArtworkColor | null) {
   }, [color]);
 }
 
-/**
- * Tints navigation icons across chrome (`Sidebar`, `MobileTopBar`) with the
- * current artist's colour while an artist page is open, leaving labels untouched.
- */
+/** Tints navigation icons across chrome (`Sidebar`. */
 export function useArtistIconColor(color: string | null) {
   useEffect(() => {
     const root = document.documentElement;

@@ -1,11 +1,4 @@
-/**
- * Dev only: Karaoke's perf gate on the web (SPEC.md, Checkpoint A), the twin of the
- * phone's KaraokeInferenceBenchmark. `await __karaokeBench('<videoId>')` in the console
- * times the mask on that song's first window and renders 45 s of the cut across two
- * window seams (~21 s, ~41 s); open the returned URLs to listen.
- *
- * Runs on the main thread: single-threaded WASM times the same as in the worker.
- */
+/** Dev only: Karaoke's perf gate on the web (SPEC.md, Checkpoint A). */
 import { VOCAL_FRAMES, VOCAL_SR, vocalMask } from '@/playback/automix/analysis/models';
 import { fetchTrackAudio } from '@/playback/automix/fetchAudio';
 import { HOP, LATENCY, VocalCut } from './dsp';
@@ -22,7 +15,7 @@ export async function karaokeBench(videoId: string) {
   const left = decoded.getChannelData(0).slice(0, length);
   const right = decoded.getChannelData(Math.min(1, decoded.numberOfChannels - 1)).slice(0, length);
 
-  await vocalMask(left.slice(0, WINDOW), right.slice(0, WINDOW)); // warm-up: session open
+  await vocalMask(left.slice(0, WINDOW), right.slice(0, WINDOW));
   const t0 = performance.now();
   if (!(await vocalMask(left.slice(0, WINDOW), right.slice(0, WINDOW)))) throw new Error('inference failed');
   const ms = performance.now() - t0;

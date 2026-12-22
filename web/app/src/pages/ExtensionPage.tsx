@@ -24,11 +24,7 @@ interface Download {
   updateSteps: string[];
 }
 
-/**
- * The two builds, as published (extension.json): the zip and the folder in it
- * carry the version, "lilybloom-extension-chrome (0.4.3)". Before that file
- * has loaded, the configured URLs and the unversioned names stand in.
- */
+/** The two builds, as published (extension.json). */
 function downloadsFor(published: PublishedExtension | null): Download[] {
   const folder = (browser: Browser) => `lilybloom-extension-${browser}${published ? ` (${published.version})` : ''}`;
   return [
@@ -40,13 +36,13 @@ function downloadsFor(published: PublishedExtension | null): Download[] {
       Icon: FaChrome,
       steps: [
         `Extract the zip somewhere you’ll keep it. It holds one folder, ${folder('chrome')}.`,
-        'Open chrome://extensions and turn on Developer mode.',
+        'Open chrome:
         'Choose Load unpacked and select that folder.',
         'Come back to this page: the status above turns to Installed.',
       ],
       updateSteps: [
         `Extract the new zip. It holds ${folder('chrome')}.`,
-        'In chrome://extensions, choose Load unpacked and select that folder. It has the same ID, so it takes the old one’s place and keeps your settings.',
+        'In chrome:
         'Delete the old folder, then come back to this page: the version above updates on its own.',
       ],
     },

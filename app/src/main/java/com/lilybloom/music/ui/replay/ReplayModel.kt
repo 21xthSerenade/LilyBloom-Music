@@ -23,51 +23,19 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * The Replay's state: which stretch of listening is being shown, and the
- * numbers for it.
- *
- * Held here rather than in [com.lilybloom.music.ui.MainViewModel] because it is
- * only alive while the page is: the summary is a merge of a few files and is
- * cheap to make, and keeping a copy of every chart in a view model that outlives
- * the screen would hold artwork URLs and a few hundred rows for the rest of the
- * session in exchange for saving a hundred milliseconds nobody would notice.
- *
- * The *period* does survive, because it is a choice rather than a result.
- */
+/** The Replay's state: which stretch of listening is being shown, and the numbers for it. */
 class ReplayState(
     val period: ReplayPeriod,
     val summary: ReplaySummary?,
     val loading: Boolean,
-    /**
-     * `MM/YY` of the first month this device recorded anything, for the card.
-     *
-     * Deliberately all-time rather than the open period's own first month: a
-     * card that says "member since" has to mean since you started, and reading
-     * it off the period would have it announce a new membership every time the
-     * chips were switched to This month.
-     */
+    /** `MM/YY` of the first month this device recorded anything, for the card. */
     val memberSince: String?,
 )
 
-/**
- * @param active whether the Replay is open in any of its three forms — the
- *   page, the stories, the share sheet. The state is hoisted to the app so all
- *   three read one set of numbers, and this is what stops that hoisting from
- *   costing a file merge on every cold start for a page most launches never
- *   open. It also means reopening Replay re-reads: whatever has been played
- *   since is on it.
- * @param pageOpen whether the Replay page is open (on the stack, or showing
- *   its stories or share sheet). Only there can a tab other than Lifetime be
- *   picked: everywhere else, the Library cards above all, the period is
- *   Lifetime, and the page opens on Lifetime again each time.
- */
 @Composable
 fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
     var picked by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
     LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.ALL_TIME }
-    // Read straight off [pageOpen] rather than waiting for the reset above, so
-    // the frame the page closes on already asks for Lifetime.
     val period = if (pageOpen) picked else ReplayPeriod.ALL_TIME
     var summary by remember { mutableStateOf<ReplaySummary?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -75,7 +43,6 @@ fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (
 
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
-        // A directory listing, so off the composition's thread.
         memberSince = withContext(Dispatchers.IO) {
             ListeningStats.allMonths().firstOrNull()?.let {
                 "%02d/%02d".format(Locale.ROOT, it.monthValue, it.year % 100)
@@ -84,31 +51,15 @@ fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (
     }
     LaunchedEffect(period, active) {
         if (!active) return@LaunchedEffect
-        // Only the first read shows a spinner. Switching period must not blank
-        // the charts for the beat it takes to merge the files — that reads as
-        // the page breaking rather than as it answering a different question.
         loading = summary == null
         summary = ListeningStats.summary(period)
         loading = false
 
-        // Artist pictures and pages arrive after the page has been built — see
-        // [ArtistFacts.revision] — so the charts are rebuilt when they do.
-        //
-        // Collected inside the effect rather than as composed state on purpose:
-        // this function is called from the app's root, so a revision held as
-        // state would recompose the whole tree every time a lookup landed, even
-        // with the Replay closed. `collectLatest` gives the debounce for free —
-        // a burst of lookups cancels each pending delay and only the last one
-        // gets as far as a rebuild.
-        // So do other devices' months, when a sync brings newer ones down.
         merge(ArtistFacts.revision.drop(1), ListeningStats.peerRevision.drop(1)).collectLatest {
             delay(SETTLE_MILLIS)
             summary = ListeningStats.summary(period)
         }
     }
-    // The page keeps the last tab's charts up while the next one is read (see
-    // above). Outside it they would be the wrong numbers: the tab the page was
-    // left on, shown on the Library's Lifetime cards until Lifetime arrives.
     val shown = summary?.takeIf { pageOpen || it.period == period }
     return ReplayState(period, shown, loading || (summary != null && shown == null), memberSince) to
         { next: ReplayPeriod -> picked = next }
@@ -117,14 +68,7 @@ fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (
 /** How long a burst of artist lookups is allowed to settle before a rebuild. */
 private const val SETTLE_MILLIS = 1_200L
 
-/**
- * One run of a card's headline, and whether it is the emphasised part.
- *
- * The sentence lives here rather than in the story that draws it because it is
- * drawn twice — once on screen and once into the picture the share button
- * produces — and a card that says something different in the version people
- * send is worse than no picture at all.
- */
+/** One run of a card's headline, and whether it is the emphasised part. */
 data class HeadlineRun(val text: String, val bold: Boolean)
 
 private fun runs(vararg parts: Pair<String, Boolean>): List<HeadlineRun> =
@@ -220,13 +164,7 @@ fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
     ReplayPeriod.ALL_TIME -> context.getString(R.string.all_time)
 }
 
-/**
- * Which cover a card is washed in.
- *
- * The three cards that are *about* something take that thing's artwork. The rest
- * walk a pool of everything on the Replay, so a run of eight cards is lit by
- * eight different records rather than by the top song eight times.
- */
+/** Which cover a card is washed in. */
 fun ReplaySummary.storyArtwork(page: ReplayStoryPage): String? {
     val pool = (
         songs.map { it.song.thumbnailUrl } +
@@ -244,20 +182,7 @@ fun ReplaySummary.storyArtwork(page: ReplayStoryPage): String? {
     return pool[page.ordinal % pool.size]
 }
 
-/**
- * How far a card's palette is turned around the colour wheel.
- *
- * The mesh is sampled from artwork, and a Replay is frequently four covers by
- * two artists with the same art direction — which is a run of eight cards in one
- * shade of blue. Rotating the hue per card is what makes the story *look* like a
- * story: every one arrives a different colour, and because only the hue moves,
- * the saturation and lightness the mesh was tuned for are untouched, so no card
- * comes out muddy or blown out.
- *
- * The steps are irregular rather than an even eighth of the wheel: an even walk
- * reads as a colour-picker demo, and the gaps here keep neighbours far enough
- * apart to be obviously different without the run looking mechanical.
- */
+/** How far a card's palette is turned around the colour wheel. */
 fun storyHue(page: ReplayStoryPage): Float = when (page) {
     ReplayStoryPage.INTRO -> 0f
     ReplayStoryPage.MINUTES -> 40f
@@ -278,15 +203,7 @@ enum class ReplayStoryPage {
     }
 }
 
-// ── Formatting ──────────────────────────────────────────────────────────────
-
-/**
- * Listening time, in the largest unit that still says something.
- *
- * Minutes up to a day's worth, then hours: "1,284 minutes" is a number people
- * read as a number, and "21 hours" is one they read as an amount. Past a
- * thousand hours neither works and it becomes days.
- */
+/** Listening time, in the largest unit that still says something. */
 fun formatListening(context: Context, ms: Long): String {
     val minutes = ms / 60_000
     return when {
@@ -319,18 +236,7 @@ fun formatDay(context: Context, iso: String): String = runCatching {
 fun Context.replayCount(count: Int, plural: Int): String =
     resources.getQuantityString(plural, count, grouped(count.toLong()))
 
-// ── Rows and cards ──────────────────────────────────────────────────────────
-
-/**
- * One line of one chart, with the four categories flattened onto a common
- * shape.
- *
- * Songs, artists, albums and genres are unlike enough in the data layer to be
- * kept apart there and alike enough on screen to be drawn once. [rank] is
- * carried on the row rather than derived from its index because the same row is
- * drawn in three places — the page, a story, the shared poster — and only one of
- * them has an index to hand.
- */
+/** One line of one chart, with the four categories flattened onto a common shape. */
 data class ReplayRow(
     val key: String,
     val rank: Int,
@@ -380,13 +286,7 @@ fun ReplaySummary.albumRows(limit: Int): List<ReplayRow> =
         )
     }
 
-/**
- * Genres, with the artwork deliberately dropped.
- *
- * The cover of whichever artist happened to lead the genre is not a picture of
- * the genre, and putting it there makes a row of five look like five artists
- * mislabelled. [com.lilybloom.music.ui.replay.InitialTile] stands in instead.
- */
+/** Genres, with the artwork deliberately dropped. */
 fun ReplaySummary.genreRows(limit: Int): List<ReplayRow> =
     genres.take(limit).mapIndexed { index, entry ->
         ReplayRow(
@@ -409,15 +309,7 @@ data class ReplayHeroCard(
     val page: ReplayStoryPage,
 )
 
-/**
- * The four headline facts, in their Library navigation order: overview, songs,
- * artists and albums.
- *
- * Minutes leads because it is the one figure that needs no context to mean
- * something. A category with nothing in it is left out rather than shown empty:
- * a Replay of loose singles has no album chart, and a card reading "—" is worse
- * than three cards.
- */
+/** The four headline facts, in their Library navigation order: overview, songs. */
 fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
     add(
         ReplayHeroCard(

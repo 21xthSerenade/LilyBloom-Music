@@ -1,11 +1,6 @@
 package com.lilybloom.music.data.model
 
-/**
- * A Spotify playlist page lists Spotify's tracks first and finds each one's
- * YouTube Music counterpart afterwards. Until then a row carries this prefix
- * on its video id; one with no counterpart carries [SPOTIFY_MISSING_PREFIX].
- * Neither can be played, and the rows say so rather than failing on tap.
- */
+/** A Spotify playlist page lists Spotify's tracks first and finds each one's YouTube Music. */
 const val SPOTIFY_PENDING_PREFIX = "sp:"
 const val SPOTIFY_MISSING_PREFIX = "sp-miss:"
 

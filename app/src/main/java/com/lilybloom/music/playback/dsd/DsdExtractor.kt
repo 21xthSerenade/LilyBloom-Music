@@ -23,10 +23,7 @@ import java.io.EOFException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * The stock extractors plus [DsdExtractor] ahead of them. Media3 has no DSD
- * support of any kind, so without this a `.dsf` or `.dff` fails to sniff.
- */
+/** The stock extractors plus [DsdExtractor] ahead of them. */
 @UnstableApi
 class DsdExtractorsFactory(private val delegate: ExtractorsFactory = DefaultExtractorsFactory()) : ExtractorsFactory {
     override fun createExtractors(): Array<Extractor> = arrayOf(DsdExtractor(), *delegate.createExtractors())
@@ -34,14 +31,7 @@ class DsdExtractorsFactory(private val delegate: ExtractorsFactory = DefaultExtr
         arrayOf(DsdExtractor(), *delegate.createExtractors(uri, responseHeaders))
 }
 
-/**
- * DSF and DFF (plain or DST-compressed) as float PCM at 176.4 kHz.
- *
- * The decoding happens here rather than in a renderer: the track goes out as
- * `audio/raw`, so the ordinary audio renderer and every sink and DSP stage
- * after it treat a DSD file like any other hi-res PCM track. Nothing on the
- * phone ever sees DSD itself.
- */
+/** DSF and DFF (plain or DST-compressed) as float PCM at 176.4 kHz. */
 @UnstableApi
 class DsdExtractor : Extractor {
     private enum class State { HEADER, DFF_CHUNKS, DST_CHUNKS, DSF_METADATA, AUDIO }
@@ -101,7 +91,6 @@ class DsdExtractor : Extractor {
         val f = format ?: return
         val frame = f.seekFrame(timeUs)
         val requestedByte = f.prerollByte(frame)
-        // DST frames can only be decoded whole, so start at the one holding the preroll.
         val sourceByte = if (dstFrames.isNotEmpty()) requestedByte / DST_FRAME_BYTES * DST_FRAME_BYTES else requestedByte
         decoder?.reset(sourceByte, frame)
         if (dstFrames.isNotEmpty()) {

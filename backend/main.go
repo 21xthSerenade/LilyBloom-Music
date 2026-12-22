@@ -37,8 +37,6 @@ var (
 	)
 	presenceLimiter = newIPRateLimiter(time.Minute, config.PresencePingsPerMinute, config.PresenceRateLimitMaxIPs)
 	upgrader = websocket.Upgrader{
-		// Answered only to a browser that offered it with its token (see
-		// parseSocketToken); a native client offers no subprotocol and gets none.
 		Subprotocols: []string{socketProtocol},
 		CheckOrigin: func(r *http.Request) bool {
 			origin := r.Header.Get("Origin")
@@ -137,8 +135,6 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 	now := time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	// Expired entries are also reset on lookup below, so a full sweep only needs
-	// to run about once a second, or when the table is full and needs the room.
 	if now.Sub(l.swept) >= time.Second || (l.maxKeys > 0 && len(l.entries) >= l.maxKeys) {
 		for key, entry := range l.entries {
 			if now.Sub(entry.started) >= l.window {
@@ -176,18 +172,6 @@ func clientIP(r *http.Request) string {
 	return r.RemoteAddr
 }
 
-// forwardedClientIP returns the address our own proxy says the request came
-// from, or "" when the header cannot be trusted.
-//
-// The list is append-only as a request passes through proxies, so the *last*
-// entry is the one written by the proxy directly in front of us, and every
-// entry before it was supplied by the client and may be anything at all. The
-// first entry is what an attacker writes to look like somebody else, and
-// trusting it made the per-IP limits evadeable by setting a header.
-//
-// The nearest entry has to parse as an address. If it does not, the header is
-// malformed and the caller falls back to the socket address rather than
-// guessing which of several unverified values was meant.
 func forwardedClientIP(header string) string {
 	parts := strings.Split(header, ",")
 	for i := len(parts) - 1; i >= 0; i-- {
@@ -248,18 +232,11 @@ func parseBearerToken(r *http.Request) string {
 	return ""
 }
 
-// Browsers cannot set headers on a WebSocket handshake, so the web player
-// offers its token as a subprotocol instead: "lilybloom.v1, lilybloom.token.<hex>".
-// It still stays out of the URL, and so out of access logs, which is the reason
-// the header was chosen; the server answers with "lilybloom.v1" alone and never
-// echoes the token.
 const (
 	socketProtocol    = "lilybloom.v1"
 	socketTokenPrefix = "lilybloom.token."
 )
 
-// parseSocketToken reads the party token from the Authorization header (the
-// apps) or from an offered subprotocol (browsers).
 func parseSocketToken(r *http.Request) string {
 	if token := parseBearerToken(r); token != "" {
 		return token
@@ -300,8 +277,6 @@ func handleTime(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handlePresence takes the open apps' heartbeat:
-// {"id": "<install uuid>", "platform": "android"|"pc"|"browser", "open": true|false}.
 func handlePresence(w http.ResponseWriter, r *http.Request) {
 	if !presenceLimiter.Allow(clientIP(r)) {
 		jsonError(w, http.StatusTooManyRequests, "rate_limited", "Too many presence pings from this address.")
@@ -329,9 +304,6 @@ func handlePresence(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusUnprocessableEntity, "invalid_open", "open must be true or false.")
 		return
 	}
-	// The native apps send no Origin; only the web player does, and only from a
-	// named origin. Refusing every other browser stops any web page from making
-	// its visitors post made-up installs from their addresses.
 	origin := r.Header.Get("Origin")
 	if (platform == presence.Browser) != (origin != "") || (origin != "" && !config.IsAllowedOrigin(origin)) {
 		jsonError(w, http.StatusForbidden, "origin_not_allowed", "Presence is only accepted from the apps and the web player.")
@@ -345,21 +317,12 @@ func handlePresence(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, map[string]int{"intervalSec": config.PresenceIntervalSec})
 }
 
-// handleLiveStats is public on purpose: anyone, including a README badge or
-// another site's script, may read how many apps are open.
 func handleLiveStats(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Cache-Control", "public, max-age=15")
 	jsonResponse(w, http.StatusOK, presenceTracker.Counts())
 }
 
-// handleLiveBadge draws the README's "listening now" badge itself. Going
-// through shields.io meant its 2-5 minute cache stacked on GitHub's camo
-// proxy, so the README trailed the real count by minutes. no-cache here is
-// what camo honours, so every README view gets the current number.
-//
-// The geometry copies shields' for-the-badge render byte for byte: a fixed
-// 124.25px label, bold Verdana digits at 8.25px each, 12px padding a side.
 func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
 	value := fmt.Sprint(presenceTracker.Counts().Online)
 	valueWidth := 8.25*float64(len(value)) + 24
@@ -398,15 +361,11 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "server_error", "Failed to create party.")
 		return
 	}
-	// This must be present in the creation response. Waiting for the first
-	// WebSocket control can lose the setting before that socket is established.
 	if req.AutoplayEnabled != nil {
 		p.Playback.AutoplayEnabled = *req.AutoplayEnabled
 	}
 
 	p.Lock()
-	// A brand-new party has no member for this device yet, so there is nothing
-	// to authenticate against; the token is issued by this call.
 	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, "")
 	if err != nil {
 		p.Unlock()
@@ -454,9 +413,6 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Lock()
-	// The credential travels in the Authorization header rather than the body: it
-	// is the token this membership was issued, and a device id alone no longer
-	// reclaims it.
 	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, parseBearerToken(r))
 	if err != nil {
 		p.Unlock()
@@ -481,18 +437,6 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handlePreviewParty answers who is in a party, without a token and without
-// joining it.
-//
-// Deliberately unauthenticated: the whole point is to let somebody who has been
-// handed a code see who they would be joining before they commit a device slot
-// to it. What it discloses — display names, avatars, how full the party is — is
-// exactly what joining would disclose a second later, and anyone holding a code
-// can join. What it does not disclose is what the party is playing, its queue,
-// member or user ids, or anything that would let a caller act on the party.
-//
-// Not rate-limited beyond the service-wide limits: it takes no locks it does
-// not release, allocates a short slice, and creates nothing.
 func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	p, err := store.Get(code)
@@ -506,9 +450,6 @@ func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Lock()
-	// Joined order, as the snapshot uses: the caller draws the first few faces
-	// and counts the rest, so which faces those are must not change between two
-	// reads of an unchanged party.
 	ordered := make([]*party.Member, 0, len(p.Members))
 	for _, m := range p.Members {
 		ordered = append(ordered, m)
@@ -975,9 +916,6 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	p.Lock()
 	defer p.Unlock()
-	// The socket was authenticated once, at the handshake. A member who has
-	// since left or been removed no longer speaks for the party, and a removed
-	// host would otherwise keep its host powers after a new host was chosen.
 	if p.Members[member.MemberId] != member {
 		return
 	}
@@ -1005,7 +943,6 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 		_ = sc.WriteJSON(queueFrame(p))
 
 	case protocol.FrameReport:
-		// Playhead position report from client for monitoring
 		if posNum, ok := frame["positionMs"].(float64); ok && p.Playback.IsPlaying {
 			drift := int64(posNum) - p.Playback.PositionAt(clock.NowMs())
 			if drift > 1500 || drift < -1500 {
@@ -1050,10 +987,6 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 }
 
 func applyControl(p *party.Party, member *party.Member, action string, frame map[string]interface{}) (bool, string, string) {
-	// Enforced here rather than left to the clients. An app that hides its own
-	// next button is a courtesy; this is what actually stops a listener's
-	// device — a stale build, a backgrounded one still echoing an old intent,
-	// or something else entirely — from moving the music for everybody.
 	if protocol.ControlActions[action] && !p.MayControl(member) {
 		return false, "host_only", "Only the host can control the music in this party."
 	}
@@ -1309,8 +1242,6 @@ func membersFrame(p *party.Party) map[string]interface{} {
 
 // Background Heartbeat Ticker
 
-// startPresenceSweeper refreshes the live counts. A pass over 10k installs is
-// well under a millisecond, and stats reads never wait on it.
 func startPresenceSweeper() {
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
@@ -1327,11 +1258,6 @@ func startHeartbeatTicker() {
 	runHeartbeatPasses(interval, 0, heartbeatPass)
 }
 
-// runHeartbeatPasses drives [pass] from a ticker. Passes are strictly
-// sequential: one that is waiting on a stalled socket still has to return before
-// the next starts, so slow parties cannot make heartbeat passes pile up. A
-// [limit] above zero runs that many passes and returns, which is how the
-// scheduling is tested without waiting for the production interval.
 func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1347,13 +1273,6 @@ func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	}
 }
 
-// heartbeatFanOut writes one party's heartbeat per goroutine, because a single
-// broadcast waits for every target write and each of those is capped by the
-// socket write deadline: sequentially, one client that stopped reading would hold
-// the heartbeat of every party after it [SEC-13].
-//
-// A panic in one party's write is contained rather than fatal, since it now runs
-// on a goroutine of its own.
 func heartbeatFanOut(codes []string, beat func(code string)) {
 	var wg sync.WaitGroup
 	for _, code := range codes {

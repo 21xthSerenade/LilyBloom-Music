@@ -60,16 +60,7 @@ import com.lilybloom.music.ui.screens.SettingsRow
 import com.lilybloom.music.ui.screens.SettingsSubRow
 import kotlin.math.roundToInt
 
-/**
- * Floating lyrics in Settings, as its own setup page entered from
- * the main Settings page beside Dynamic Island and Ambient, with
- * back returning there: the switch, the one permission it needs
- * with its live state, and the same style the in-popup settings edit,
- * so either surface can shape the bubble and popup and both always
- * agree. Turning it on without the permission opens the guide popup;
- * returning from the system screen reopens it on the ready state.
- * Nothing else in the app is gated on the switch or the permission.
- */
+/** Floating lyrics in Settings, as its own setup page entered from the main Settings page. */
 @Composable
 internal fun FloatingLyricsSettingsSection() {
     val context = LocalContext.current
@@ -79,8 +70,6 @@ internal fun FloatingLyricsSettingsSection() {
     }
     val enabled by FloatingLyricsPreferences.enabled.collectAsStateWithLifecycle()
     val style by FloatingLyricsPreferences.style.collectAsStateWithLifecycle()
-    // The motion style is the shared choice, not a floating-only one:
-    // picking it here stages the player and the lyric video too.
     val motionStyle by AppSettings.lyricMotionStyle.collectAsStateWithLifecycle()
     var showMotionPicker by rememberSaveable { mutableStateOf(false) }
     var permissionGranted by remember {
@@ -214,8 +203,6 @@ internal fun FloatingLyricsSettingsSection() {
             FloatingBackground.PRESET to R.string.floating_background_preset,
             FloatingBackground.CUSTOM to R.string.floating_background_custom,
         )
-        // Five named fills read better as choice rows than as a
-        // segmented control squeezed to a word each.
         Column(modifier = Modifier.padding(bottom = 8.dp)) {
             for ((background, labelRes) in backgrounds) {
                 FloatingChoiceRow(
@@ -279,10 +266,6 @@ internal fun FloatingLyricsSettingsSection() {
     if (showMotionPicker) {
         LyricMotionStylePickerDialog(
             selected = motionStyle,
-            // The shared choice only: the floating engine collects
-            // it and restyles the live popup in the same turn, so
-            // picking here is visible on the card without reopening
-            // it, exactly as picking in the player is.
             onSelect = { AppSettings.setLyricMotionStyle(it) },
             onDismiss = { showMotionPicker = false },
         )
@@ -506,13 +489,7 @@ private fun FloatingCustomColorSliders(
     }
 }
 
-/**
- * The elegant in-app guide for the one permission floating lyrics
- * needs, in the same popup language as the ambient guide: what it is,
- * the single step with its live state, and Later as a real answer.
- * The switch stays on either way; granting the permission brings the
- * bubble up without another tap.
- */
+/** The elegant in-app guide for the one permission floating lyrics needs. */
 @Composable
 internal fun FloatingPermissionPopup(
     permissionGranted: Boolean,

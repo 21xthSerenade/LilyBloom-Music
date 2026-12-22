@@ -1,22 +1,14 @@
 import { create } from 'zustand';
 
-/**
- * A music video's picture (playback/youtube/videoDeck.ts plays it). One muted
- * <video> element follows the audio; the surfaces that show it (the mini
- * player's preview, the full-screen player) take turns holding it, the one
- * mounted last in front, as only one can be on screen at a time.
- */
-/**
- * What the listener picked in the full-screen player's quality switcher: a
- * height to hold, or 'auto' to let the stream adapt to the connection.
- */
+/** A music video's picture (playback/youtube/videoDeck.ts plays it). */
+/** What the listener picked in the full-screen player's quality switcher. */
 export type VideoQuality = 'auto' | number;
 export type VideoSurfaceMode = 'mini' | 'full';
 
 interface VideoState {
   /** The track whose picture is loaded, once its first frame is ready to show. */
   videoId: string | null;
-  /** Width over height, e.g. 16/9. */
+  /** Width over height, e.g. */
   aspect: number;
   /** How many surfaces want the picture; with none it isn't streamed. */
   surfaces: number;
@@ -58,7 +50,7 @@ export function setVideoQuality(quality: VideoQuality): void {
 /** Whether [videoId]'s picture is ready to show. */
 export const useHasVideo = (videoId: string | null | undefined) => useVideo((s) => !!videoId && s.videoId === videoId);
 
-/** How a height is named on screen: the marketing name where there is one, the height otherwise. */
+/** How a height is named on screen: the marketing name where there is one. */
 export function qualityLabel(height: number): string {
   if (height >= 4320) return '8K';
   if (height >= 2160) return '4K';
@@ -77,7 +69,6 @@ export function getVideoElement(): HTMLVideoElement {
     element.playsInline = true;
     element.disablePictureInPicture = true;
     element.setAttribute('aria-hidden', 'true');
-    // For browser-driven tests, next to __bcAudio.
     if (import.meta.env.DEV) Object.assign(window, { __bcVideo: element });
   }
   return element;

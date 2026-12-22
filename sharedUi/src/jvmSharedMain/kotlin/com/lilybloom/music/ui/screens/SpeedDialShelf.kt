@@ -48,34 +48,16 @@ import com.lilybloom.music.ui.components.thumbnailBorder
 /** Tiles stacked in each column of the grid. */
 private const val SPEED_DIAL_ROWS = 3
 
-/**
- * How many columns a phone's row is wide: three whole ones and a sliver of
- * the fourth at the edge, which is what says the row goes on sideways.
- */
+/** How many columns a phone's row is wide: three whole ones and a sliver of the fourth at. */
 private const val SPEED_DIAL_COLUMNS_IN_VIEW = 3.35f
 
 private val SPEED_DIAL_GAP = 8.dp
 private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(10.dp)
 
-/**
- * The largest a tile is let get. A phone in portrait never reaches it; on a
- * tablet, or a phone on its side, tiles stop here and the row shows more
- * columns instead of each cover growing — three rows of full-width thirds ran
- * far below the fold on a tablet.
- */
+/** The largest a tile is let get. */
 private val SPEED_DIAL_TILE_MAX = 132.dp
 
-/**
- * The shelves Speed dial is drawn from, by the titles YouTube gives them.
- *
- * YouTube Music's apps replaced Listen again with Speed dial: the same picks
- * of what the account plays most — songs, albums, artists, playlists — laid
- * out as a grid. The web feed this app reads still sends that shelf as Listen
- * again, so that is Speed dial's source; a shelf YouTube already calls Speed
- * dial is taken too, should the web feed start sending one. Matched whole and
- * case-blind in the languages they have been seen in, as Home matches its
- * other named shelves: the feed marks them no other way.
- */
+/** The shelves Speed dial is drawn from, by the titles YouTube gives them. */
 private val SPEED_DIAL_SOURCE_TITLES = listOf(
     "Speed dial",
     "Panggilan cepat",
@@ -96,23 +78,17 @@ fun isSpeedDialSource(title: String): Boolean {
     return SPEED_DIAL_SOURCE_TITLES.any { it.equals(trimmed, ignoreCase = true) }
 }
 
-/** A tile's side in a row [available] wide: see [SPEED_DIAL_COLUMNS_IN_VIEW] and [SPEED_DIAL_TILE_MAX]. */
+/** A tile's side in a row [available] wide: see [SPEED_DIAL_COLUMNS_IN_VIEW] and. */
 private fun speedDialTileSize(available: Dp): Dp {
     val inView = available - PAGE_GUTTER - SPEED_DIAL_GAP * SPEED_DIAL_COLUMNS_IN_VIEW
     return minOf(inView / SPEED_DIAL_COLUMNS_IN_VIEW, SPEED_DIAL_TILE_MAX)
 }
 
-/**
- * Speed dial: YouTube's picks of what the account plays most, as a grid of
- * covers three high that scrolls sideways a column at a time.
- *
- * A song starts a station, as any song card on Home does; an album, artist or
- * playlist opens its page. A hold opens the card's menu.
- */
+/** Speed dial: YouTube's picks of what the account plays most. */
 @Composable
 internal fun SpeedDialShelf(
     shelf: HomeShelf,
-    /** The heading, "Speed dial" in the app's language; [shelf] is still titled as YouTube sent it. */
+    /** The heading, "Speed dial" in the app's language. */
     title: String,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
@@ -147,11 +123,7 @@ internal fun SpeedDialShelf(
     }
 }
 
-/**
- * Speed dial's place at the head of Home while the feed loads, to the grid's
- * own metrics so the covers land where the tiles stood. Four columns: the
- * three in view and the sliver of the next.
- */
+/** Speed dial's place at the head of Home while the feed loads. */
 fun LazyListScope.speedDialSkeleton() {
     item(key = "skeleton:speed-dial") {
         Column(Modifier.padding(bottom = 26.dp)) {
@@ -217,12 +189,7 @@ private fun SpeedDialTile(
     }
 }
 
-/**
- * The Speed dial switch in Content Preferences, which the app plugs in at start.
- * Home reads it from here rather than through its caller, the app's root
- * composable, which is already as large as the JVM allows one method to be.
- * Off until then, and on platforms without the setting.
- */
+/** The Speed dial switch in Content Preferences, which the app plugs in at start. */
 object SpeedDialSetting {
     var enabled: StateFlow<Boolean> = MutableStateFlow(false)
 }

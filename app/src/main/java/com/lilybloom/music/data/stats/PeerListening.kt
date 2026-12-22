@@ -7,22 +7,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.YearMonth
 
-/**
- * The listening of this account's *other* devices, as last downloaded.
- *
- * Kept apart from [ListeningStats]' own folder on purpose, and never written
- * into it: a phone's own months are the only thing it uploads, so anything
- * folded in from another phone would go back up as this one's and be counted
- * twice by everybody. Here each device has a folder of its own, its months are
- * *replaced* whenever a newer copy comes down, and the Replay adds them in only
- * when it is read. Downloading the same month twice therefore changes nothing,
- * and the order devices sync in doesn't matter.
- *
- * ```
- * files/listening-peers/<deviceId>/index.json   — name, and each month's Drive checksum
- * files/listening-peers/<deviceId>/2026-11.json — that device's month, as it uploaded it
- * ```
- */
+/** The listening of this account's *other* devices, as last downloaded. */
 object PeerListening {
 
     /** What is held for one other device. */
@@ -78,11 +63,7 @@ object PeerListening {
         }.orEmpty()
     }
 
-    /**
-     * Replaces [deviceId]'s copy of [month] with [bytes] (a month as
-     * [BucketMath.canonicalBytes] wrote it) and records [md5] against it.
-     * Written aside and renamed, so a kill mid-write leaves the old copy.
-     */
+    /** Replaces [deviceId]'s copy of [month] with [bytes] (a month as. */
     fun putMonth(deviceId: String, name: String, updatedAt: Long, month: String, bytes: ByteArray, md5: String) {
         synchronized(lock) {
             val dir = dir(deviceId)

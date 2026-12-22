@@ -228,15 +228,10 @@ private const val SLEEVE_MAX_HEIGHT = 0.5f
 private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
 private val SLEEVE_SHADOW = 18.dp
 
-/**
- * The tallest a full-bleed sleeve may be, as a fraction of the page's height.
- * A square the page's width that would stand taller than this — a landscape
- * window, a wide tablet — keeps the framed sleeve, so the title is never
- * pushed off the bottom of the screen.
- */
+/** The tallest a full-bleed sleeve may be, as a fraction of the page's height. */
 private const val FULL_BLEED_MAX_HEIGHT = 0.62f
 
-/** How much of a full-bleed sleeve's foot dissolves into the page — the player's banner's share. */
+/** How much of a full-bleed sleeve's foot dissolves into the page. */
 private const val FULL_BLEED_FADE_FRACTION = 0.42f
 
 /** How far the title rides up into that dissolve, where the sleeve has all but gone. */
@@ -250,11 +245,7 @@ private val RELEASE_ACTION_GAP = 14.dp
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
 private val PILL_SHAPE = RoundedCornerShape(12.dp)
 
-/**
- * Where the search field sits once it is open — directly under the header,
- * which is item zero. The one place that has to know, so that opening the
- * search can carry the page up to it.
- */
+/** Where the search field sits once it is open. */
 private const val SEARCH_ITEM_INDEX = 1
 
 /** The inset the header text and the action pills share. */
@@ -266,14 +257,7 @@ private val ABOUT_GUTTER = PAGE_GUTTER + 6.dp
 /** The artist bio and everything below it: the page edge every page shares. */
 private val ARTIST_CONTENT_GUTTER = PAGE_GUTTER
 
-/**
- * How far past the foot of the artist photo the name is allowed to hang.
- *
- * Sat flush to the bottom of the picture it lands wherever the picture happens
- * to be busy, and on a photo with anything going on down there the name reads
- * as part of it rather than as a caption to it. Dropped clear, it sits on the
- * blurred colour instead, which has nothing in it to compete.
- */
+/** How far past the foot of the artist photo the name is allowed to hang. */
 private val HEADER_DROP = 44.dp
 
 /** How far the artist name/logo and everything under it sit above the usual [HEADER_DROP]. */
@@ -308,10 +292,7 @@ private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)
 /** Whether this reads as several artists credited together rather than one name. */
 private fun String.looksLikeCredit() = CREDIT_SEPARATOR.containsMatchIn(this)
 
-/**
- * What a playlist's create shortcut is picking songs for: the song poster
- * (up to five) or the lyric video (exactly one).
- */
+/** What a playlist's create shortcut is picking songs for. */
 private enum class PlaylistShortcutMode(val maxSongs: Int) {
     POSTER(5),
     LYRIC_VIDEO(1),
@@ -330,20 +311,7 @@ private data class PlaylistShortcutUi(
     val onConfirm: () -> Unit,
 )
 
-/**
- * Album / artist / playlist page. Rendered inside the main content area
- * rather than as a sheet, so the tab bar and mini player stay visible.
- *
- * The page paints itself in the artwork's own colours — one solid tint behind
- * everything, secondary text in a lighter shade of the same hue, and an accent
- * taken off the sleeve for whatever is playing. See [rememberArtworkPalette]
- * for how those are derived and kept legible.
- *
- * A release is one layer: the list, sleeve and all, on a flat colour. An
- * artist page adds [PageBackground] under it — the photograph, dissolving into
- * the tint — since that picture runs edge to edge up under the bar. Nothing in
- * either is re-blurred while the page scrolls.
- */
+/** Album / artist / playlist page. */
 @Composable
 fun DetailScreen(
     page: DetailPage,
@@ -363,91 +331,40 @@ fun DetailScreen(
     listState: LazyListState = rememberLazyListState(),
     activeShelf: HomeShelf? = null,
     onActiveShelfChange: (HomeShelf?) -> Unit = {},
-    /**
-     * Holding one of the album cards on an artist page — the same menu the
-     * shelves on every other tab open, so a release can be queued from
-     * wherever it is seen rather than only from its own page.
-     */
+    /** Holding one of the album cards on an artist page. */
     onSectionItemLongPress: ((ShelfItem) -> Unit)? = null,
-    /**
-     * Whether the filter box is open under the header. Owned by the caller
-     * because the control that opens it sits in the top bar, beside the sort
-     * and overflow buttons, not on this page.
-     */
+    /** Whether the filter box is open under the header. */
     searching: Boolean = false,
     onSearchingChange: (Boolean) -> Unit = {},
-    /**
-     * Saves this release to the account's library, or takes it out —
-     * [DetailPage.library] says which way round. Null hides the control
-     * entirely, which is the answer for a guest and for the pages YouTube never
-     * offers to save; there is nothing to show a signed-out user here that
-     * wouldn't just be refused.
-     */
+    /** Saves this release to the account's library, or takes it out. */
     onToggleLibrary: (() -> Unit)? = null,
-    /**
-     * Subscribes to this artist's channel, or unsubscribes —
-     * [DetailPage.subscription] says which way round. The artist page's answer
-     * to [onToggleLibrary], and null in the same circumstances: a guest, or a
-     * page whose header never offered the button.
-     */
+    /** Subscribes to this artist's channel, or unsubscribes. */
     onToggleSubscription: (() -> Unit)? = null,
     /** Library state of releases shown as cards on this page, by browse id. */
     releaseLibrary: Map<String, LibraryState> = emptyMap(),
     onLoadReleaseLibrary: ((String) -> Unit)? = null,
     /** Null where saving isn't offered — a guest. */
     onToggleReleaseLibrary: ((String) -> Unit)? = null,
-    /**
-     * How the track list is ordered — the release's own running order by
-     * default, or alphabetical. Owned by the caller rather than this page
-     * because the control for it lives in the top bar, alongside the account
-     * photo, not in this header.
-     */
+    /** How the track list is ordered — the release's own running order by default. */
     songSort: SongSort = SongSort.DEFAULT,
-    /**
-     * Set when this page is a device folder — Downloads, Local Music and the
-     * like. The header is the same as any playlist's; under it, instead of one
-     * running order, come the folder's Songs / Artists / Albums tabs. See
-     * [LocalFolder].
-     */
+    /** Set when this page is a device folder — Downloads, Local Music and the like. */
     folder: LocalFolder? = null,
-    /**
-     * Set while this playlist's songs are being rearranged: drawn in place of
-     * the track list, over the same page colour, and handed the page's
-     * [ArtworkPalette] so it reads as this page rather than a sheet over it.
-     */
+    /** Set while this playlist's songs are being rearranged: drawn in place of the track list. */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
-    /**
-     * Opens the song poster editor with the songs picked from this playlist,
-     * in the order they were picked. Null hides that half of the playlist
-     * header's create shortcut; both null hides the shortcut itself.
-     */
+    /** Opens the song poster editor with the songs picked from this playlist. */
     onOpenPoster: ((List<Song>) -> Unit)? = null,
     /** Opens the lyric video studio for the one song picked from this playlist. */
     onOpenLyricVideo: ((Song) -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
-    // A folder keeps its own sort — the one its top bar menu sets — rather
-    // than the per-page one a release takes.
     val folderSort = folder?.sort
     val songs = remember(rawSongs, songSort, folderSort) {
         if (folderSort != null) rawSongs.sortedForLibrary(folderSort) else rawSongs.sortedForDetail(songSort)
     }
-    // What a numbered row shows regardless of [songSort] — an album's track
-    // numbers are the sleeve's own and must not relabel themselves to match
-    // wherever a sort put the row. An album grouped off a device's files
-    // numbers from its tags where they say, since a release with a track
-    // missing must not renumber the rest.
     val originalTrackNumbers = remember(rawSongs) {
         val byTag = rawSongs.useTrackTags()
         rawSongs.withIndex().associate { (i, s) -> s.videoId to ((if (byTag) s.trackNumber else null) ?: (i + 1)) }
     }
-    // Rows below the fold, warmed at row size behind the visible
-    // loads: scrolling into them finds covers already on disk instead
-    // of starting each download as its row composes. The list index
-    // runs a few items ahead of the song index (header, actions), so
-    // the window is approximate by a handful of rows, which costs
-    // nothing: prefetches are deduplicated and yield to visible work
-    // in the artwork gate. Cancelled with the page.
     val prefetchContext = LocalContext.current
     LaunchedEffect(songs, listState) {
         if (songs.isEmpty()) return@LaunchedEffect
@@ -467,14 +384,8 @@ fun DetailScreen(
     }
     val isArtist = page.type == BrowseType.ARTIST
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
-    // Whether the top release card's album is already saved isn't on the shelf
-    // item; it is read off the album once, as soon as the card is known.
     val topReleaseId = if (isArtist) page.sections.topRelease()?.browseId else null
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
-    // Apple Music's hero photo and title logo for this artist, found by name and
-    // confirmed by a shared title in both catalogues — so it waits for the
-    // page's songs. Null until (and unless) it arrives; the YouTube header
-    // stands in meanwhile.
     var appleArt by remember(page.browseId) {
         mutableStateOf(if (isArtist) AppleArtistArtRepository.cached(page.browseId) else null)
     }
@@ -484,16 +395,10 @@ fun DetailScreen(
             appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) { page.appleCatalogue() } ?: appleArt
         }
     }
-    // Secondary provider: handwritten signature from the user's own
-    // artist-signature API. Drawn only when Apple has no title logo.
     val signatureEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureBaseUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
     val signatureUpdates by ArtistSignatureRepository.updates.collectAsStateWithLifecycle()
     var signature by remember(page.browseId) { mutableStateOf<ArtistSignature?>(null) }
-    // Opened from a track, the title is the whole credit ("A, B & C") until the
-    // page loads and swaps in the one artist's name. Searching a credit finds
-    // nobody, so a title that reads as several artists waits for that swap; any
-    // other name starts the moment the page opens.
     val nameSettled = !page.title.looksLikeCredit() || page.songs !is UiState.Loading
     LaunchedEffect(page.browseId, page.title, nameSettled, signatureEnabled, signatureBaseUrl, signatureUpdates) {
         if (!isArtist || !nameSettled) return@LaunchedEffect
@@ -502,10 +407,6 @@ fun DetailScreen(
             signature = null
             return@LaunchedEffect
         }
-        // Bounded retries with backoff: a sleeping self-hosted API needs
-        // ~30-60s to wake (Render free tier), and a single miss here would
-        // otherwise stand until the page is reopened. Genuine misses aren't
-        // cached, so retrying is cheap. Covers roughly a full wake cycle.
         val backoff = listOf(0L, 5_000L, 15_000L, 30_000L)
         for (wait in backoff) {
             if (wait > 0) delay(wait)
@@ -520,41 +421,18 @@ fun DetailScreen(
         keyColors = if (disableArtistVideo) appleArt?.stillKeyColors else appleArt?.keyColors(),
     )
 
-    // Narrowing the running order in place — the release equivalent of the
-    // filter box on the Local Music tab, and the one thing a long track list
-    // needs that scrolling can't give it. [searching] says whether it is open;
-    // the text itself is the page's, and goes when the box does: a filter left
-    // on an album that was closed and reopened would be a page that appears to
-    // have lost most of its tracks.
     var query by rememberSaveable(page.browseId) { mutableStateOf("") }
-    // Whether the field still owes the keyboard an appearance. Held here rather
-    // than in the field, which is a row in a lazy list: scrolled out of sight it
-    // is disposed, and a field that asks for focus every time it is composed
-    // would throw the keyboard back up each time it scrolled into view.
     var focusSearch by remember(page.browseId) { mutableStateOf(false) }
     val closeSearch = { onSearchingChange(false) }
-    // Back closes the search first — this handler is registered after the one
-    // that pops the page, so it is the one that answers while it's enabled.
     BackHandler(enabled = searching) { closeSearch() }
 
-    // Each surviving row still knows where it sat in the full running order, so
-    // an album's track numbers stay the album's rather than becoming positions
-    // in the filtered list.
     val matches = remember(songs, query) { songs.matching(query) }
-    // What a tap plays: the filtered set of tracks currently standing in the
-    // list. When no filter is active, matches contains the full running order
-    // and plays the complete release/playlist from the tapped position.
     val queue = remember(matches) { matches.map { it.value } }
-    // Never a track the playlist already holds: one added from elsewhere
-    // while the page is open leaves the suggestions it was in.
     val suggested = remember(page.suggestedSongs, songs, query) {
         val inPlaylist = songs.mapTo(HashSet()) { it.videoId }
         page.suggestedSongs.filterNot { it.videoId in inPlaylist }.matching(query).map { it.value }
     }
 
-    // A device folder's tab and Downloads selection. The selection answers
-    // Back before the search does: it is registered after it, so it is asked
-    // first while it is on.
     val folderState = folder?.state
     val folderGroups = if (folder != null && folderState != null) {
         rememberLocalFolderGroups(page.browseId, folder, folderState.tab, rawSongs, query)
@@ -563,15 +441,6 @@ fun DetailScreen(
     }
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
 
-    // The playlist header's create shortcut: picking songs for the poster or
-    // the lyric video, in place, on the playlist's own list. Only a playlist
-    // page offers it — an album, an artist and a device folder keep the
-    // header they had — and every kind of playlist reaches this same page,
-    // so the owner's, someone else's, YouTube's own, a Spotify one and a
-    // device one all carry it alike. Picked ids are kept in tap order (the
-    // poster's card order), one per line, and keyed by video id rather than
-    // by row: the same song twice in one playlist is one poster card, and
-    // both of its rows tick together.
     val shortcutOffered = page.type == BrowseType.PLAYLIST && folder == null &&
         (onOpenPoster != null || onOpenLyricVideo != null)
     var shortcutModeName by rememberSaveable(page.browseId) { mutableStateOf<String?>(null) }
@@ -586,13 +455,7 @@ fun DetailScreen(
         shortcutModeName = null
         shortcutPicked = ""
     }
-    // Back leaves the picking first, before the search or the page itself:
-    // registered after both, so it is asked first while it is on.
     BackHandler(enabled = shortcutMode != null) { cancelShortcut() }
-    // A picked song that leaves the list — removed elsewhere, or a Spotify
-    // row swapping its placeholder id for the matched song's — leaves the
-    // pick with it, so the count in the header never promises a song the
-    // confirm cannot hand over. Only once the list has actually loaded.
     LaunchedEffect(songs, shortcutMode, page.songs) {
         if (shortcutMode != null && page.songs is UiState.Success && shortcutPickedIds.isNotEmpty()) {
             val present = songs.mapTo(HashSet()) { it.videoId }
@@ -602,8 +465,6 @@ fun DetailScreen(
     }
     fun toggleShortcutSong(song: Song) {
         val mode = shortcutMode ?: return
-        // A Spotify row still being matched has no song to hand over yet,
-        // the same reason its row takes no tap in the first place.
         if (song.isUnresolvedSpotify) return
         val picked = when {
             song.videoId in shortcutPickedIds -> shortcutPickedIds - song.videoId
@@ -612,11 +473,6 @@ fun DetailScreen(
             else -> shortcutPickedIds
         }
         shortcutPicked = picked.joinToString("\n")
-        // Picking for the lyric video warms that song — sleeve and
-        // lyrics at visible priority, its neighbours behind — while
-        // the listener is still looking at the list, so confirming
-        // opens a studio whose first frame is already fetched or
-        // cached instead of starting the wait there.
         if (mode == PlaylistShortcutMode.LYRIC_VIDEO && song.videoId in picked) {
             val index = songs.indexOfFirst { it.videoId == song.videoId }
             val neighbours = if (index >= 0) {
@@ -631,17 +487,12 @@ fun DetailScreen(
         val mode = shortcutMode ?: return
         val picked = shortcutPickedIds.mapNotNull { id -> songs.firstOrNull { it.videoId == id } }
         if (picked.isEmpty()) return
-        // Back to the ordinary playlist before the studio opens over it, so
-        // closing the studio lands on the playlist as it was.
         cancelShortcut()
         when (mode) {
             PlaylistShortcutMode.POSTER -> onOpenPoster?.invoke(picked.take(mode.maxSongs))
             PlaylistShortcutMode.LYRIC_VIDEO -> picked.firstOrNull()?.let { onOpenLyricVideo?.invoke(it) }
         }
     }
-    // The create menu itself: the player's own popover panel, hung off the
-    // shortcut circle and composed over the whole page below, rather than a
-    // stock dropdown squeezed into the header row.
     var shortcutMenuOpen by remember(page.browseId) { mutableStateOf(false) }
     var shortcutMenuAnchor by remember(page.browseId) { mutableStateOf<Rect?>(null) }
     var shortcutOverlayBounds by remember(page.browseId) { mutableStateOf<Rect?>(null) }
@@ -666,49 +517,29 @@ fun DetailScreen(
         null
     }
 
-    // What marks a row as already downloaded, tinted from the sleeve like the
-    // rest of the page. Null on any page that is itself a reading of this
-    // device — the Downloads folder, one downloaded playlist — where every row
-    // qualifies and the badge would be decoration rather than information.
     val downloadedTint = palette.accent.takeUnless { page.browseId.startsWith("local:") }
 
-    // Animated cover art on the header, the same feature the player has.
-    // Albums only: a playlist's artwork is a collage and an artist page's is a
-    // photograph, and neither is something a label publishes a canvas for.
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val disableSpotifyCanvas by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
-    // The credit line the header shows is the artist as far as the catalogue
-    // services are concerned. A browse card's subtitle sometimes omits it, in
-    // which case the tracks themselves know who it is.
     val credit = page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
     var canvas by remember(page.browseId) { mutableStateOf<CanvasArtwork?>(null) }
     LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
-        // An artist's clip is set below, by the lookup that finds it.
         if (isArtist) return@LaunchedEffect
         if (!canvasEnabled || page.type != BrowseType.ALBUM) {
             canvas = null
             return@LaunchedEffect
         }
-        // As on the player: the credit fills in once the tracks load, so this
-        // can run twice. Keep a clip that is already playing if the second
-        // pass comes back empty.
         if (disableSpotifyCanvas && canvas?.source == CanvasSource.SPOTIFY) canvas = null
         canvas = CanvasRepository.canvasForAlbum(page.title, credit) ?: canvas
     }
-    // An artist's clip comes with the same Apple lookup as its photograph.
     val artistVideo = if (disableArtistVideo) null else appleArt?.videoUrl
     LaunchedEffect(artistVideo, canvasEnabled, disableArtistVideo) {
         if (isArtist) canvas = artistVideo?.takeIf { canvasEnabled && !disableArtistVideo }?.let { CanvasArtwork(url = it) }
     }
     val visibleCanvas = canvas?.takeIf { !disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY }
 
-    // Opening the search carries the page up to it, so the field lands just
-    // clear of the frosted bar with the tracks under it rather than at the foot
-    // of a screen still filled with artwork. Done as an effect rather than in
-    // the tap, so the row it scrolls to is already in the list by the time it
-    // runs.
     val searchStop = with(LocalDensity.current) { topBarContentPadding().roundToPx() }
     LaunchedEffect(searching) {
         if (searching) {
@@ -728,31 +559,13 @@ fun DetailScreen(
         modifier = modifier.fillMaxSize(),
     ) { targetShelf ->
         if (targetShelf == null) {
-            // An artist's photograph dissolves into [ArtworkPalette.wash]; a
-            // release's sleeve sits framed on one flat colour with nothing to
-            // dissolve, so it takes the same [ArtworkPalette.background] the
-            // bars at either end of the screen are already fading into.
             val pageColor = if (isArtist) palette.wash else palette.background
             BoxWithConstraints(Modifier.fillMaxSize().background(pageColor)) {
-                // Measured rather than read off the window. The player runs
-                // full-screen at every window size, so this page's own width in
-                // landscape is the *whole* window. Straight off that width, the ratio hands back
-                // a picture taller than the window itself — the artwork and track list
-                // end up scrolled out of sight beneath what reads as a blank page.
-                // Capping against the window's own height is what keeps the ratio's
-                // math honest once the width it's fed is no longer guaranteed to be
-                // the narrow one it was written for.
                 val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.6f)
                 val sleeveSize = (maxWidth * SLEEVE_FRACTION).coerceAtMost(maxHeight * SLEEVE_MAX_HEIGHT)
                 val fullBleedSleeve = fullBleedArtwork && maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT
-                // A folder's grid view: the same column count the Library's
-                // "Show all" grids reach at this width.
                 val gridColumns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns
 
-                // The artist photo is drawn behind the list rather than in it, so
-                // both need to agree on its height without being able to ask each
-                // other — see [artHeight]. A release has no such layer: its sleeve
-                // is an ordinary item at the top of the list.
                 if (isArtist) {
                     PageBackground(
                         page = page,
@@ -770,8 +583,6 @@ fun DetailScreen(
                 } else LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    // The artist photo runs edge-to-edge up under the glass bar;
-                    // a release header clears the bar itself, see [ReleaseHeader].
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 ) {
             item(key = "header") {
@@ -787,7 +598,6 @@ fun DetailScreen(
                         songs = songs,
                         onPlay = { onPlay(songs) },
                         onShuffle = { onShuffle(songs) },
-                        // A folder's credit says where its tracks live, not who made them.
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
@@ -825,7 +635,6 @@ fun DetailScreen(
                 }
             }
 
-            // The first release on the shelves below, pulled out as a card of its own.
             val topRelease = if (isArtist) page.sections.topRelease() else null
             if (topRelease != null) {
                 item(key = "top-release") {
@@ -842,24 +651,14 @@ fun DetailScreen(
                 }
             }
 
-            // YouTube's own editorial blurb — an album or an artist only, per
-            // [DetailPage.description]. A playlist never carries one, and the
-            // section is skipped for it even on the rare response that does.
-            //
-            // On an artist page it closes the page, after the shelves, rather
-            // than sitting between the action row and the songs.
-            // The artist's counts close it, under the text, so a page whose blurb is
-            // empty still gets the section for them.
             val hasStats = isArtist &&
                 (page.subscriberCountText != null || page.monthlyListenerCount != null)
-            // The header holds Apple's logo here, so the ink goes at the foot of the page instead.
             val aboutSignature = if (isArtist && appleArt?.logoUrl != null) signature else null
             val showAbout = (!description.isNullOrBlank() &&
                 (page.type == BrowseType.ALBUM || isArtist)) || hasStats || aboutSignature != null
             fun LazyListScope.aboutItem() {
                 if (!showAbout) return
                 item(key = "about") {
-                    // Clear of the last shelf above it.
                     Box(Modifier.padding(top = if (isArtist) 28.dp else 0.dp)) {
                     AboutSection(
                         title = stringResource(
@@ -914,8 +713,6 @@ fun DetailScreen(
                         onSongSwipe = onSongSwipe,
                     )
                 } else if (isArtist) {
-                    // An artist's full song list would bury the album shelves, so
-                    // it pages sideways four at a time and stops at twenty.
                     item {
                         val top = state.data.take(MAX_ARTIST_SONGS)
                         val isCurrentRow = playingRowMatcher(top, currentSong)
@@ -957,9 +754,6 @@ fun DetailScreen(
                         }
                     }
                 } else {
-                    // Every row on an album carries the same sleeve, which is
-                    // already the largest thing on the page — Apple Music
-                    // numbers those rows instead, and so does this.
                     val numbered = page.type == BrowseType.ALBUM
                     val isCurrentRow = playingRowMatcher(matches.map { it.value }, currentSong)
                     if (matches.isEmpty() && state.data.isNotEmpty()) {
@@ -975,9 +769,6 @@ fun DetailScreen(
                         val isCurrent = isCurrentRow(song)
                         val picking = shortcutMode != null
                         val picked = song.videoId in shortcutPickedIds
-                        // At the poster's limit an unpicked row's box rests
-                        // until one is unticked; a Spotify row still being
-                        // matched has nothing to pick yet.
                         val pickable = !song.isUnresolvedSpotify &&
                             (picked || shortcutMode == PlaylistShortcutMode.LYRIC_VIDEO ||
                                 shortcutPickedIds.size < (shortcutMode?.maxSongs ?: 0))
@@ -1001,10 +792,6 @@ fun DetailScreen(
                                     modifier = Modifier.padding(start = 8.dp),
                                 )
                             }
-                            // The page's sleeve stands in for a row with none
-                            // of its own. Remembered: a fresh copy on every
-                            // recomposition is a new Song to the row, which
-                            // defeats its skipping and re-keys its artwork.
                             val rowSong = remember(song, numbered, page.thumbnailUrl) {
                                 if (numbered || song.thumbnailUrl != null) {
                                     song
@@ -1018,13 +805,9 @@ fun DetailScreen(
                                 onClick = {
                                     if (picking) toggleShortcutSong(song) else onSongClick(queue, position)
                                 },
-                                // While picking, a row only picks: no menu and
-                                // no swipe-to-queue to fire by accident.
                                 onLongPress = if (picking) null else ({ onSongLongPress(song) }),
                                 onSwipeToQueue = if (picking) null else ({ onSongSwipe(song) }),
                                 rowBackground = Color.Transparent,
-                                // The track's place on the release, not its place in
-                                // what the filter — or a sort — left standing.
                                 trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                                 subtitleColor = palette.onBackgroundVariant,
                                 downloadedTint = downloadedTint,
@@ -1047,8 +830,6 @@ fun DetailScreen(
                 }
             }
 
-            // Tracks YouTube offers to round the playlist out, never folded
-            // into the list above — see [DetailPage.suggestedSongs].
             if (suggested.isNotEmpty() && shortcutMode == null) {
                 item(key = "suggested-heading") {
                     SectionHeading(stringResource(R.string.suggested), palette)
@@ -1078,7 +859,6 @@ fun DetailScreen(
                 }
             }
 
-            // Albums / Singles & EPs carousels (artist pages).
             itemsIndexed(
                 page.sections,
                 key = { index, shelf -> "section:${shelf.title}#$index" },
@@ -1132,24 +912,6 @@ fun DetailScreen(
                     )
                 }
 
-                // The playlist create menu, over the page and hung off the
-                // shortcut circle: the same popover panel, spring and scrim
-                // as the player's three-dot menu. Choosing a row closes it
-                // and starts the picking on this page's own list; the scrim,
-                // Back and a second look at the header all simply close it.
-                //
-                // The anchor handed to the popover is not the circle's own
-                // bounds. IosMenuPopover hangs its panel down from an
-                // anchor in the upper half of the screen, but an anchor in
-                // the lower half settles the panel at the very bottom,
-                // which is where the shortcut circle sits under the sleeve:
-                // the menu arrived as a bottom sheet instead of the popup
-                // beside the button it was in final6. So the panel's wanted
-                // top edge, just under the circle or just above it when
-                // there is no room below, is expressed as an anchor whose
-                // top is that edge and whose centre stays in the upper
-                // half, and the popover places the panel there, right edge
-                // lined up with the circle, growing out of that corner.
                 shortcutUi?.let { ui ->
                     val density = LocalDensity.current
                     val button = shortcutMenuAnchor
@@ -1194,9 +956,6 @@ fun DetailScreen(
                             title = page.title,
                             artworkUrl = page.thumbnailUrl,
                             onPick = { mode ->
-                                // The panel stays composed while it plays
-                                // its way out; a second tap in that beat
-                                // must not restart the picking.
                                 if (shortcutMenuOpen) {
                                     shortcutMenuOpen = false
                                     menu.onStart(mode)
@@ -1220,26 +979,13 @@ fun DetailScreen(
 }
 }
 
-/**
- * An album or playlist, laid out as Apple Music does: the sleeve framed in the
- * middle of the page, the title, credit and meta under it, then Shuffle, a
- * labelled Play pill and Add to Library across one row.
- *
- * One flat page colour behind all of it — the sleeve is a picture *on* the
- * page, not the page's top edge, so there is nothing to blend into and no
- * layer drawn behind the list. Search, sort and the overflow menu are the top
- * bar's, not this header's.
- */
+/** An album or playlist, laid out as Apple Music does. */
 @Composable
 private fun ReleaseHeader(
     page: DetailPage,
     palette: ArtworkPalette,
     sleeveSize: Dp,
-    /**
-     * Runs the sleeve the page's width off the top of the screen, dissolving
-     * into the page colour like the player's banner, in place of the framed
-     * one. Everything under it is unchanged.
-     */
+    /** Runs the sleeve the page's width off the top of the screen. */
     fullBleed: Boolean,
     canvas: CanvasArtwork?,
     songs: List<Song>,
@@ -1247,22 +993,14 @@ private fun ReleaseHeader(
     onShuffle: () -> Unit,
     onArtistClick: ((String, String) -> Unit)?,
     onToggleLibrary: (() -> Unit)?,
-    /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
+    /** The Cached songs folder's: saves every track on it to Downloads. */
     onDownloadAll: (() -> Unit)? = null,
-    /** A playlist's create shortcut, beside the plus. Null on every other page. */
+    /** A playlist's create shortcut, beside the plus. */
     shortcut: PlaylistShortcutUi? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
-    // Every row on a release carries the same credit — see [pageCredit] — so
-    // the first one speaks for the whole page, the same source the rows'
-    // own long-press "Open artist" already reads from.
     val artist = songs.firstOrNull()
     var artFailed by remember(page.thumbnailUrl) { mutableStateOf(false) }
-    // The sleeve the card that opened this page was already showing, at card
-    // size, stands in while the header size loads: the artwork is simply
-    // there on entry and sharpens in place, instead of the header opening on
-    // the palette's empty square and the cover arriving a beat later. A miss
-    // (opened from somewhere that never drew the card) is just the old load.
     val headerContext = LocalContext.current
     val headerArt = remember(page.thumbnailUrl) {
         ImageRequest.Builder(headerContext)
@@ -1271,14 +1009,11 @@ private fun ReleaseHeader(
             .crossfade(200)
             .build()
     }
-    // A placeholder is a sleeve or it is nothing, as on the player: blown out
-    // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // Clear of the floating bar, which only a full-bleed sleeve runs under.
             .padding(top = if (bleed) 0.dp else topBarContentPadding(), bottom = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1286,9 +1021,6 @@ private fun ReleaseHeader(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    // Laid out shorter than it draws, so the title rides up into
-                    // the dissolve rather than starting under a band of page
-                    // colour where the sleeve has already gone.
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
@@ -1304,19 +1036,10 @@ private fun ReleaseHeader(
                     onState = { artFailed = it is AsyncImagePainter.State.Error },
                     modifier = Modifier
                         .matchParentSize()
-                        // The mask below erases part of what this layer drew,
-                        // which it can only do in a buffer of its own.
                         .graphicsLayer {
                             compositingStrategy = CompositingStrategy.Offscreen
-                            // Hand off to the clip so its dissolve reveals the
-                            // page colour, not the still sleeve underneath.
                             alpha = 1f - canvasCover
                         }
-                        // The player banner's dissolve, along smootherstep so
-                        // neither end of it shows as a line. Cached per size:
-                        // built in the draw, its stops array and shader were
-                        // remade on every frame the header scrolled through
-                        // the backdrop recording.
                         .drawWithCache {
                             val dissolve = Brush.verticalGradient(
                                 colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
@@ -1333,8 +1056,6 @@ private fun ReleaseHeader(
                         }
                         .background(palette.elevated),
                 )
-                // Beside the still rather than inside its layer: a clip's
-                // TextureView takes no Compose mask, so it dissolves itself.
                 canvas?.let { clip ->
                     CanvasArtworkPlayer(
                         canvas = clip,
@@ -1352,11 +1073,6 @@ private fun ReleaseHeader(
                 .background(palette.elevated)
                 .thumbnailBorder(SLEEVE_SHAPE),
         ) {
-            // A cover that isn't there, or wouldn't load — a device folder, a
-            // playlist with nothing on it yet, files with no picture — gets a
-            // placeholder sleeve rather than an empty square. Not shown while a
-            // real one is still on its way, so a loading cover doesn't flash
-            // a glyph first.
             if (page.thumbnailUrl == null || artFailed) {
                 CoverPlaceholder(
                     icon = page.placeholderIcon(),
@@ -1372,9 +1088,6 @@ private fun ReleaseHeader(
                 onState = { artFailed = it is AsyncImagePainter.State.Error },
                 modifier = Modifier.matchParentSize(),
             )
-            // Animated cover art, inside the same frame. Always running:
-            // unlike the player's sleeve there is no transport here to follow,
-            // and the page is only up while it's being read.
             canvas?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
@@ -1433,8 +1146,6 @@ private fun ReleaseHeader(
         }
 
         if (songs.isNotEmpty()) {
-            // Only where YouTube said the release can be saved and the caller
-            // is willing to take the write — see [onToggleLibrary].
             val library = page.library?.takeIf { onToggleLibrary != null }
             Spacer(Modifier.height(18.dp))
             val picking = shortcut?.mode != null
@@ -1443,20 +1154,10 @@ private fun ReleaseHeader(
                     .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
                     .fillMaxWidth()
                     .padding(horizontal = HEADER_GUTTER)
-                    // The row reflows rather than snapping when picking
-                    // starts or ends: the shortcut circle folds away and
-                    // the pill in the middle flexes into the room it left,
-                    // then gives it back.
                     .animateContentSize(tween(320)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (page.browseId.startsWith("local:") && !picking) {
-                    // Already on this device — a folder, a download, a local
-                    // playlist — so there is no library to add it to, and a
-                    // greyed-out plus would only promise one. Apple Music's
-                    // own pair for that case: Play and Shuffle, side by side.
-                    // A local playlist's create shortcut stands at the end
-                    // of the row, where the plus would have been.
                     ActionPill(
                         icon = LilyBloomIcons.Play,
                         label = stringResource(R.string.play),
@@ -1474,8 +1175,6 @@ private fun ReleaseHeader(
                         size = RELEASE_SIDE_BUTTON,
                         modifier = Modifier.weight(1f),
                     )
-                    // The song cache's copies, saved to Downloads in one go —
-                    // from disk, so it works offline. See [LocalFolder.onDownload].
                     onDownloadAll?.let {
                         Spacer(Modifier.width(RELEASE_ACTION_GAP))
                         CircleIconButton(
@@ -1491,7 +1190,6 @@ private fun ReleaseHeader(
                     }
                     return@Row
                 }
-                // Shuffle, or — while picking — the way out of picking.
                 CircleIconButton(
                     icon = if (picking) Icons.Rounded.Close else LilyBloomIcons.Shuffle,
                     contentDescription = stringResource(
@@ -1502,8 +1200,6 @@ private fun ReleaseHeader(
                     size = RELEASE_SIDE_BUTTON,
                 )
                 Spacer(Modifier.width(RELEASE_ACTION_GAP))
-                // Play, or — while picking — how many songs are picked so
-                // far, in the pill Play stood in.
                 ActionPill(
                     icon = if (picking) null else LilyBloomIcons.Play,
                     label = if (picking) {
@@ -1523,8 +1219,6 @@ private fun ReleaseHeader(
                 )
                 Spacer(Modifier.width(RELEASE_ACTION_GAP))
                 if (picking) {
-                    // The plus's place, become the way onward. It rests
-                    // until something is picked.
                     CircleIconButton(
                         icon = LilyBloomIcons.Check,
                         contentDescription = stringResource(R.string.playlist_shortcut_continue),
@@ -1535,8 +1229,6 @@ private fun ReleaseHeader(
                     )
                 } else if (library != null) {
                     CircleIconButton(
-                        // A tick, not a filled-in plus: the pair reads as
-                        // "not yet / done", which is what the state is.
                         icon = if (library.saved) LilyBloomIcons.Check else LilyBloomIcons.Plus,
                         contentDescription = if (library.saved) {
                             stringResource(R.string.remove_from_library)
@@ -1548,8 +1240,6 @@ private fun ReleaseHeader(
                         size = RELEASE_SIDE_BUTTON,
                     )
                 } else {
-                    // Shown but greyed out for a guest, rather than leaving a
-                    // hole beside Play.
                     CircleIconButton(
                         icon = LilyBloomIcons.Plus,
                         contentDescription = stringResource(R.string.add_to_library),
@@ -1558,8 +1248,6 @@ private fun ReleaseHeader(
                         enabled = false,
                     )
                 }
-                // The create shortcut, right of the plus. While picking it
-                // folds away and the count pill flexes wider in its place.
                 shortcut?.let { ui ->
                     AnimatedVisibility(
                         visible = !picking,
@@ -1577,13 +1265,7 @@ private fun ReleaseHeader(
     }
 }
 
-/**
- * A playlist's create shortcut: one circle right of the plus. Tapping it
- * opens [PlaylistShortcutMenu] over the page, hung off this circle; picking
- * the songs themselves then happens on the playlist's own list, under the
- * header, where Shuffle becomes the cancel, Play becomes the selected count
- * and the plus becomes the confirm.
- */
+/** A playlist's create shortcut: one circle right of the plus. */
 @Composable
 private fun PlaylistShortcutButton(shortcut: PlaylistShortcutUi) {
     Box(Modifier.menuAnchor()) {
@@ -1596,13 +1278,7 @@ private fun PlaylistShortcutButton(shortcut: PlaylistShortcutUi) {
     }
 }
 
-/**
- * What to make from this playlist, in the player's own menu panel: the
- * playlist's sleeve and name at the head, then the song poster and the
- * lyric video as full menu rows with what each will ask for underneath.
- * The rows only choose which studio the pick is for; the picking, its
- * limits and its confirm all stay on the playlist page itself.
- */
+/** What to make from this playlist, in the player's own menu panel. */
 @Composable
 private fun PlaylistShortcutMenu(
     shortcut: PlaylistShortcutUi,
@@ -1683,17 +1359,7 @@ private fun PlaylistShortcutMenu(
     }
 }
 
-/**
- * The filter box, shown under the header while the top bar's search button is on.
- *
- * Live rather than submit-on-enter, and for the same reason the Local Music
- * one is (see `LocalSearchField`): the list it narrows is already in memory, so
- * there is nothing for a submit action to wait for.
- *
- * Glass rather than a filled field — it is one of the header's controls that
- * happens to be typed into, and it sits close enough to the circles that a
- * Material text field beside them would read as a different app's furniture.
- */
+/** The filter box, shown under the header while the top bar's search button is on. */
 @Composable
 private fun DetailSearchField(
     query: String,
@@ -1704,9 +1370,6 @@ private fun DetailSearchField(
     palette: ArtworkPalette,
     type: BrowseType,
 ) {
-    // Opened by a tap on a button, which is as clear a statement of intent as
-    // the keyboard is going to get — so it comes up with the field rather than
-    // making the tap land twice. Once only: see [autoFocus]'s owner.
     val focus = remember { FocusRequester() }
     LaunchedEffect(autoFocus) {
         if (autoFocus) {
@@ -1759,9 +1422,6 @@ private fun DetailSearchField(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                // Clearing and closing are the same gesture: an empty filter
-                // showing an unfiltered list is a row of furniture with nothing
-                // left to do.
                 .clickable { if (query.isEmpty()) onClose() else onQueryChange("") },
             contentAlignment = Alignment.Center,
         ) {
@@ -1779,9 +1439,6 @@ private fun DetailSearchField(
 
 internal fun List<Song>.sortedForDetail(sort: SongSort): List<Song> = when (sort) {
     SongSort.DEFAULT -> this
-    // Untagged rows go after the tagged ones, in the order they already had,
-    // rather than interleaving at the head; a page with no tags at all is
-    // left exactly as it came.
     SongSort.TRACK_NUMBER -> if (none { it.trackNumber != null }) {
         this
     } else {
@@ -1794,11 +1451,6 @@ internal fun List<Song>.sortedForDetail(sort: SongSort): List<Song> = when (sort
     }
     SongSort.TITLE_ASC -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
     SongSort.TITLE_DESC -> sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title })
-    // A catalogue row carries no added date, so its place in the running
-    // order stands in for one: a playlist is appended to as songs are added,
-    // and reversed that puts the most recent addition on top. Rows that do
-    // carry a MediaStore timestamp — device tracks, downloads — are dated
-    // properly, with the position order left to break the ties.
     SongSort.DATE_ADDED_ASC -> withIndex()
         .sortedWith(
             compareBy<IndexedValue<Song>> { (_, song) ->
@@ -1815,26 +1467,14 @@ internal fun List<Song>.sortedForDetail(sort: SongSort): List<Song> = when (sort
         .map { it.value }
 }
 
-/**
- * The rows a typed query leaves standing, each still carrying its place in the
- * full list — see the track numbers on an album, which are the release's own
- * and not positions in whatever the filter left.
- */
+/** The rows a typed query leaves standing, each still carrying its place in the full list. */
 internal fun List<Song>.matching(query: String): List<IndexedValue<Song>> {
     val all = withIndex().toList()
     if (query.isBlank()) return all
     return all.filter { (_, song) -> song.matchesSearch(query) }
 }
 
-/**
- * An artist: their name across the foot of the photo [PageBackground] is
- * drawing behind this.
- *
- * The photograph itself is not here — it is pinned behind the list while this
- * scrolls over it. What this item holds in its place is a spacer of exactly
- * the picture's height, which is what keeps the two in step: the list
- * reserves the room, the background fills it.
- */
+/** An artist: their name across the foot of the photo [PageBackground] is drawing behind. */
 @Composable
 private fun ArtistHeader(
     page: DetailPage,
@@ -1846,39 +1486,22 @@ private fun ArtistHeader(
     Box(Modifier.fillMaxWidth()) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
         val logoUrl = appleArt?.logoUrl
-        // Secondary provider: drawn only when Apple has no title logo.
         val signatureUrl = signature?.imageUrl.takeIf { logoUrl == null }
         val imageUrl = logoUrl ?: signatureUrl
-        // Signature vectors are dark ink on transparency — over a dark artist
-        // photo they vanish, so they are tinted white like the web UI's
-        // inverted plate. Scanned photos (jpeg/png) keep their own pixels:
-        // tinting an opaque light scan would flatten it into a white blob.
         val tint = if (logoUrl == null && signature?.format == "svg") {
             ColorFilter.tint(Color.White)
         } else {
             null
         }
-        // Whether the logo has actually been drawn. Until it has — a first fetch
-        // of an Apple logo is a few hundred KB the CDN may still be resizing — the
-        // name stands in for it, so the header is never left with nothing in it.
         var logoShown by remember(imageUrl) { mutableStateOf(false) }
         if (imageUrl != null) {
             val context = LocalPlatformContext.current
             var attempt by remember(imageUrl) { mutableIntStateOf(0) }
             var failed by remember(imageUrl) { mutableStateOf(false) }
             val isSignatureSvg = logoUrl == null && signature?.format == "svg"
-            // Scanned paper (jpeg/png) goes through the ink transformation
-            // (white paper to transparency, strokes to white); vectors are
-            // tinted at draw time instead.
             val isSignatureScan = logoUrl == null && signature != null && !isSignatureSvg
             val aspect = (if (logoUrl != null) appleArt?.logoAspect else signature?.aspect)
                 ?.coerceIn(0.4f, 6f) ?: 1f
-            // Remembered, and at the size the URL already names: nothing about the
-            // load waits on layout to decide how big to decode, and a recomposition
-            // can't hand Coil a new request that cancels the one in flight.
-            // Vectors decode small (Charlie Puth's is 213px) and would upscale
-            // ~3x into a blur, so SVGs render large; rasters keep ORIGINAL
-            // since decoding past their pixels only spends memory.
             val request = remember(imageUrl, attempt) {
                 ImageRequest.Builder(context).data(imageUrl).apply {
                     if (isSignatureSvg) {
@@ -1889,7 +1512,6 @@ private fun ArtistHeader(
                     if (isSignatureScan) transformations(SignatureInkTransformation)
                 }.build()
             }
-            // A dropped fetch gets two more tries before the name is left in place.
             LaunchedEffect(failed) {
                 if (failed && attempt < LOGO_RETRIES) {
                     delay(LOGO_RETRY_DELAY_MS)
@@ -1897,11 +1519,6 @@ private fun ArtistHeader(
                     attempt++
                 }
             }
-            // Apple's own title logo stands in for the name, laid over its photo.
-            // Capped in height as well as width: a logo set on two or three
-            // lines is nearly square, and by width alone it would swallow the
-            // photograph it is meant to sit on. A signature is a panoramic ink
-            // strip and reads best smaller than a title logo.
             val isSignature = logoUrl == null && signature != null
             val sizeFactor = if (isSignature) SIGNATURE_SCALE else 1f
             val maxLogoHeight = artHeight * ARTIST_LOGO_MAX_HEIGHT * sizeFactor
@@ -1928,8 +1545,6 @@ private fun ArtistHeader(
                 },
                 modifier = Modifier
                     .padding(top = 14.dp, bottom = if (isSignature) 6.dp else 20.dp)
-                    // Sized from the incoming width in layout rather than through a
-                    // BoxWithConstraints, which would subcompose the image.
                     .layout { measurable, constraints ->
                         val widest = constraints.maxWidth * ARTIST_LOGO_WIDTH * sizeFactor
                         val height = minOf(widest / aspect, maxLogoHeight.toPx()).roundToInt()
@@ -1956,30 +1571,12 @@ private fun ArtistHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                // Bottom is half the top inset — the stats pills (or, absent
-                // those, the action row) sit closer under the name than the
-                // name sits under the artwork.
                 .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 14.dp, bottom = 7.dp),
         )
     }
 }
 
-/**
- * Everything on an artist page that is colour rather than words: the photo,
- * with its foot dissolved into the solid [ArtworkPalette.wash] the page is
- * painted in. A release page has no such layer — its sleeve is framed.
- *
- * A layer of its own so the list can be scrolled over it rather than carry it.
- * It follows the scroll instead of being scrolled: the list owns the gesture
- * and reserves the room, and the picture is offset to follow whatever the list
- * did with item zero. Read in a placement block, so a scroll moves it without
- * recomposing anything.
- *
- * The join used to be hidden by a live blur laid across it, re-run on every
- * frame of every scroll. A blurred copy of the sleeve does the same job here
- * drawn once: nothing about it changes as the page moves, so it is rasterised
- * on the first frame and only composited after that.
- */
+/** Everything on an artist page that is colour rather than words: the photo. */
 @Composable
 private fun PageBackground(
     page: DetailPage,
@@ -1991,8 +1588,6 @@ private fun PageBackground(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    // Not under a canvas: a still blurred over the foot of a moving clip would
-    // freeze the bottom of the video into the wrong picture.
     val softenFoot = canvas == null && !reduceDynamicBlur &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
@@ -2013,10 +1608,6 @@ private fun PageBackground(
                     .background(palette.elevated),
             )
 
-            // Above the still art but below the scrim, so the scrim that
-            // settles the header into the page still sits over it. Always
-            // running: unlike the player's sleeve there is no transport here
-            // to follow, and the page is only up while it's being read.
             canvas?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
@@ -2025,10 +1616,6 @@ private fun PageBackground(
                 )
             }
 
-            // The same sleeve, blurred and faded in over the lower half, so the
-            // picture loses its detail before it loses its colour — a merge
-            // rather than a fade to a flat tint. The same request as the sharp
-            // copy, so it is a memory-cache hit and lands on the same frame.
             if (softenFoot) {
                 AsyncImage(
                     model = art,
@@ -2036,23 +1623,15 @@ private fun PageBackground(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        // Offscreen so the mask cuts the blurred result rather
-                        // than each draw beneath it.
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
                             drawRect(SOFT_FOOT_MASK, blendMode = BlendMode.DstIn)
                         }
-                        // Rectangle keeps the edges clamped to the picture's own
-                        // colour rather than fading to transparent at the foot.
                         .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
                 )
             }
 
-            // Ends on the page colour at full strength, so there is no edge
-            // left where the artwork stops. Eased rather than run straight: a
-            // gradient that changes slope at a stop shows a line at that stop,
-            // however close the colours either side of it are.
             val scrim = remember(palette.wash) {
                 Brush.verticalGradient(
                     0.45f to Color.Transparent,
@@ -2071,15 +1650,7 @@ private fun PageBackground(
     }
 }
 
-/**
- * Where the top of the artwork currently is.
- *
- * The list is the one being scrolled; the background only has to agree with it.
- * While the header is item zero and on screen, how far it has been scrolled off
- * the top is exactly the offset the picture behind it needs. Once it isn't,
- * there is nothing to agree with, and the picture parks two artwork-heights up
- * — far enough that no part of it comes back down.
- */
+/** Where the top of the artwork currently is. */
 private fun LazyListState.headerTop(artHeightPx: Float): Float =
     if (firstVisibleItemIndex == 0) -firstVisibleItemScrollOffset.toFloat() else -artHeightPx * 2f
 
@@ -2089,20 +1660,10 @@ private val SOFT_FOOT_MASK = Brush.verticalGradient(
     0.85f to Color.Black,
 )
 
-/**
- * Wide enough that no shapes survive where the blurred copy is at full
- * strength — a blur that leaves them reads as a blurred photograph, and a
- * blurred photograph next to a flat colour is still two surfaces.
- */
+/** Wide enough that no shapes survive where the blurred copy is at full strength. */
 private val SOFT_FOOT_BLUR = 48.dp
 
-/**
- * Shuffle • Play • Star — the artist page's action row, as Apple Music lays
- * it out: a large Play circle with a small glass circle either side.
- *
- * The star is the page's existing subscribe toggle. Where the page offers none
- * (a guest) it stays, greyed out and untappable, so Play keeps the middle.
- */
+/** Shuffle • Play • Star — the artist page's action row. */
 @Composable
 private fun ActionRow(
     onPlay: () -> Unit,
@@ -2159,12 +1720,7 @@ private fun ActionRow(
     Spacer(Modifier.height(bottomSpace))
 }
 
-/**
- * A labelled pill in the release page's action row. [filled] is Play: white
- * with black content, so the primary action survives every palette, filling
- * whatever width the row leaves it. Otherwise it wears the light veil and glass
- * rim of the circles beside it — Shuffle, on a page with no Add to sit opposite.
- */
+/** A labelled pill in the release page's action row. */
 @Composable
 private fun ActionPill(
     icon: ImageVector?,
@@ -2173,15 +1729,9 @@ private fun ActionPill(
     filled: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
-    /**
-     * False while the pill is only saying something — the picked count,
-     * where Play stood — rather than doing it. It keeps its fill either
-     * way: a count dimmed like a disabled button would read as broken.
-     */
+    /** False while the pill is only saying something — the picked count, where Play stood. */
     enabled: Boolean = true,
 ) {
-    // Resume rather than a flat tap: both start a queue, and the rising pair
-    // says so.
     val haptics = rememberHaptics()
     val content = if (filled) Color.Black else MaterialTheme.colorScheme.onSurface
     Row(
@@ -2206,8 +1756,6 @@ private fun ActionPill(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Play becoming the picked count (and back) crossfades in place
-        // while the pill itself flexes around it.
         AnimatedContent(
             targetState = icon to label,
             transitionSpec = {
@@ -2237,10 +1785,7 @@ private fun ActionPill(
     }
 }
 
-/**
- * The artist page's Play: a filled circle with the triangle punched out of it,
- * so the page shows through, as Apple's does.
- */
+/** The artist page's Play: a filled circle with the triangle punched out of it. */
 @Composable
 private fun PlayCircle(
     onClick: () -> Unit,
@@ -2258,8 +1803,6 @@ private fun PlayCircle(
                 haptics.play(Haptic.Resume)
                 onClick()
             }
-            // Offscreen so the clear below cuts the circle drawn under it,
-            // not whatever the page has behind.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawCircle(containerColor)
@@ -2273,7 +1816,6 @@ private fun PlayCircle(
                     close()
                 }
                 drawPath(triangle, Color.Black, blendMode = BlendMode.Clear)
-                // The same round-joined pen the icon is drawn with.
                 drawPath(
                     triangle,
                     Color.Black,
@@ -2289,11 +1831,7 @@ private fun PlayCircle(
     )
 }
 
-/**
- * Small circular icon-only button — Shuffle and its partner either side of
- * Play, on both the release and the artist page. A light veil with a hairline
- * edge, Apple's look for these, rather than the dark glass.
- */
+/** Small circular icon-only button — Shuffle and its partner either side of Play. */
 @Composable
 private fun CircleIconButton(
     icon: ImageVector,
@@ -2301,11 +1839,7 @@ private fun CircleIconButton(
     onClick: () -> Unit,
     haptic: Haptic = Haptic.Tap,
     size: Dp = 50.dp,
-    /**
-     * False greys the button out and stops it taking taps, for an action the
-     * page offers but this user can't take — a guest's Add or Subscribe.
-     * Dimmed rather than dropped, so the row keeps its shape.
-     */
+    /** False greys the button out and stops it taking taps. */
     enabled: Boolean = true,
 ) {
     val haptics = rememberHaptics()
@@ -2315,8 +1849,6 @@ private fun CircleIconButton(
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-            // The glass rim the floating bars wear, with Liquid Glass on. Rim
-            // only: over the page's flat tint a blurred fill would look the same.
             .liquidGlassRim(CircleShape)
             .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
             .clickable(enabled = enabled) {
@@ -2325,8 +1857,6 @@ private fun CircleIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // Shuffle becoming the picking cancel, the plus becoming its
-        // confirm: the glyph swaps in place rather than blinking.
         AnimatedContent(
             targetState = icon,
             transitionSpec = {
@@ -2352,8 +1882,6 @@ private fun ArtistStatsRow(
     monthlyListenerCount: String?,
     palette: ArtworkPalette,
 ) {
-    // Stacked and left-aligned with the text under it, since this now sits in
-    // the About section rather than across the header.
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2361,10 +1889,6 @@ private fun ArtistStatsRow(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.Start,
     ) {
-        // YouTube's own count text already reads "1.2M subscribers" in full,
-        // so only the number is kept and the label re-said in the app's own
-        // words — the one way to fit both stats on one line on a narrow
-        // screen without either wrapping into two.
         subscriberCountText?.let {
             StatChip(
                 icon = Icons.Rounded.Person,
@@ -2408,18 +1932,8 @@ private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette) {
     }
 }
 
-/**
- * YouTube's own editorial note for a release or an artist, collapsed to a
- * few lines with a tap to read the rest — the same "About" block Apple
- * Music and YouTube Music itself show under the header.
- *
- * Whether there's anything to expand is only knowable once the text has
- * been laid out at the collapsed line count, so the "More" toggle is held
- * back until that measurement says the clipped text actually lost
- * something — otherwise a two-line bio would show a toggle with nothing
- * behind it to reveal.
- */
-/** "Signed by **Name**" — the artist's name in bold, whatever order the language puts it in. */
+/** YouTube's own editorial note for a release or an artist. */
+/** "Signed by Name" — the artist's name in bold, whatever order the language puts it in. */
 @Composable
 private fun SignedByCaption(
     name: String,
@@ -2445,10 +1959,7 @@ private fun SignedByCaption(
     )
 }
 
-/**
- * The handwritten signature with its signed-by line, closing the About section of an artist whose
- * header already carries Apple's title logo.
- */
+/** The handwritten signature with its signed-by line. */
 @Composable
 private fun AboutSignature(
     signature: ArtistSignature,
@@ -2584,8 +2095,7 @@ private fun SectionHeading(
     }
 }
 
-/** Compact row used inside the artist song grid; no swipe, to keep the
- *  horizontal pager's gestures unambiguous. */
+/** Compact row used inside the artist song grid. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompactSongRow(
@@ -2639,12 +2149,7 @@ private fun CompactSongRow(
     }
 }
 
-/**
- * A row under "Suggested" — a track YouTube offers to round the playlist
- * out but that was never added. [onAdd] is the point of the row, so it gets
- * the trailing spot a track already on the playlist spends on "more"; the
- * long-press sheet is still one gesture away for anything else.
- */
+/** A row under "Suggested" — a track YouTube offers to round the playlist out but that was. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SuggestedSongRow(
@@ -2719,15 +2224,7 @@ private fun SuggestedSongRow(
     }
 }
 
-/**
- * The newest release on an artist's shelves — an album, or a single or EP that
- * came out after it. Playlists, videos and related artists share these shelves
- * and are skipped: only an `MPRE…` browse id is a release.
- *
- * Newest by the year in the card's subtitle, which is all a shelf item says
- * about when. Ties and releases with no year keep YouTube's own order, which
- * lists albums first.
- */
+/** The newest release on an artist's shelves. */
 private fun List<HomeShelf>.topRelease(): ShelfItem? =
     asSequence()
         .flatMap { it.items.asSequence() }
@@ -2754,15 +2251,7 @@ private fun ShelfItem.recentLabel(): Int {
     }
 }
 
-/**
- * The artist page's top-release card: sleeve, what it is and when, and its
- * title, in a squircle panel the width of the page.
- *
- * Proportioned off Apple Music's: a 24pt continuous corner, a 96pt sleeve 12pt
- * in from the edge, the text 12pt after it, and a 32pt add button 19pt in
- * from the end. The panel and its button are a light veil with a light
- * hairline, as Apple's containers read slightly white against the page.
- */
+/** The artist page's top-release card: sleeve, what it is and when, and its title. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TopReleaseCard(
@@ -2776,7 +2265,6 @@ private fun TopReleaseCard(
     onToggleSaved: (() -> Unit)?,
 ) {
     val shape = remember { RoundedCornerShape(TOP_RELEASE_CORNER).continuous() }
-    // Concentric with the panel: its corner less the inset the sleeve sits at.
     val coverShape = remember { RoundedCornerShape(TOP_RELEASE_CORNER - TOP_RELEASE_INSET).continuous() }
     val haptics = rememberHaptics()
     val hasButton = onToggleSaved != null && saved != null
@@ -2785,8 +2273,6 @@ private fun TopReleaseCard(
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
             .padding(bottom = 22.dp)
-            // A light veil rather than the dark glass: Apple's containers read
-            // slightly white against the page, and a dark panel reads as a hole.
             .clip(shape)
             .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), shape)
             .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
@@ -2811,9 +2297,6 @@ private fun TopReleaseCard(
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            // The lines either side of the title in the player's secondary
-            // treatment, the artist line's: the page's own colour, partly
-            // transparent.
             val secondary = palette.onBackground.copy(alpha = TOP_RELEASE_SECONDARY_ALPHA)
             Text(
                 text = item.subtitle,
@@ -2822,8 +2305,6 @@ private fun TopReleaseCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Faded out at the end of its last line, as the player's title is,
-            // and set a little tighter than the scale for when it takes two.
             FadingText(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -2895,7 +2376,6 @@ private fun SectionCard(
     modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
     onLongPress: (() -> Unit)? = null,
 ) {
-    // An artist's Videos shelf: widescreen, as on the web player.
     if (item.isVideo) {
         VideoShelfCard(
             item = item,
@@ -2978,26 +2458,13 @@ private fun ArtistShelfGridPage(
     }
 }
 
-/**
- * Splits the one subtitle a browse row hands over — "Album • Travis Scott •
- * 2023", or sometimes just "Travis Scott" — into the credit line and the
- * metadata line the header shows separately.
- *
- * Everything is optional, because every caller supplies a different amount of
- * it: the player knows an album's artist but not its year, search knows both,
- * and a home card frequently knows neither.
- */
+/** Splits the one subtitle a browse row hands over. */
 @Composable
 private fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): Pair<String, String> {
     val parts = subtitle.split("•", "·").map { it.trim() }.filter { it.isNotEmpty() }
     val year = parts.lastOrNull { it.length == 4 && it.all(Char::isDigit) }
     val kind = parts.firstOrNull { it.lowercase(Locale.ROOT) in KIND_WORDS }
     val credit = parts.filter { it != year && it != kind }.joinToString(", ")
-    // Title case, "Playlist · 2022 · 10 Tracks · 38 min" — except the
-    // playtime, whose "min" and "1h 25m" are units, not words.
-    // An artist grouped out of a device folder is a plain track list, not an
-    // artist page, but it is still billed as the artist it is.
-    // A device directory plays like a playlist, but it is billed as a folder.
     val localKind = when {
         LocalGroups.isArtist(browseId) -> stringResource(R.string.artist)
         LocalGroups.isDirectory(browseId) -> stringResource(R.string.folder)
@@ -3043,11 +2510,7 @@ private fun BrowseType.localizedLabel(): String? = when (this) {
         BrowseType.OTHER -> null
     }
 
-/**
- * How long the page plays for — "41 min", "1h 25m" — summed over the rows
- * on it, or null when none of them carry a duration. A playlist still filling
- * in counts up with it, so the figure is never ahead of the list it sits over.
- */
+/** How long the page plays for — "41 min", "1h 25m". */
 @Composable
 private fun List<Song>.playtime(): String? {
     val minutes = sumOf { it.durationMillis() } / 60_000

@@ -15,12 +15,7 @@ data class ModuleSearchResult(
     @SerialName("albumCover") val albumCover: String? = null,
     @SerialName("duration") val duration: Int = 0,
     @SerialName("trackNumber") val trackNumber: Int = 0,
-    /**
-     * Free-text, and every module spells it differently — `LOSSLESS`,
-     * `FLAC 16-bit / 44.1kHz`, `HIGH`, `128kbps`. Read through
-     * [ModuleSource.qualityTier][com.lilybloom.music.data.sources.ModuleSource]
-     * rather than compared directly.
-     */
+    /** Free-text, and every module spells it differently. */
     @SerialName("audioQuality") val audioQuality: String = "",
     /** Codec the module names for the row, when it names one at all: `flac`, `mp3`. */
     @SerialName("format") val format: String = "",
@@ -38,9 +33,6 @@ data class ModuleSearchResponse(
 /** The top-level response object from `getTrackStreamUrl()`. */
 @Serializable
 data class ModuleStreamResponse(
-    // A source can answer a valid JSON error payload with `streamUrl: null`.
-    // Treat it as an unavailable rendition, not a parser crash that burns the
-    // source-resolution budget before the JioSaavn/YouTube fallback runs.
     @SerialName("streamUrl") val streamUrl: String? = null,
     @SerialName("track") val track: ModuleStreamTrack? = null,
 )

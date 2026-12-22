@@ -56,7 +56,6 @@ describe('isTrackRowCurrent', () => {
       }),
     ).toBe(true);
 
-    // Different YouTube duplicate upload ID with empty row artists + album fallbackArtists.
     expect(
       isTrackRowCurrent(
         { videoId: 'otherUploadId', title: 'Young Dumb & Broke', artist: 'Khalid', durationSec: 203 },
@@ -66,7 +65,6 @@ describe('isTrackRowCurrent', () => {
       ),
     ).toBe(true);
 
-    // Different artist with same title should not match.
     expect(
       isTrackRowCurrent(
         { videoId: 'otherUploadId', title: 'Saved', artist: 'Someone Else', durationSec: 207 },

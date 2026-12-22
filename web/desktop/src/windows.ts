@@ -1,11 +1,6 @@
 import { app, BrowserWindow, session, shell } from 'electron';
 
-/**
- * The app's built-in browser: sign-in windows for Google (YouTube Music),
- * Spotify and Discord. They share the app's session, so the cookies a
- * sign-in leaves behind are the ones the bridge reads (browserShim.ts), and
- * they never reach the page.
- */
+/** The app's built-in browser: sign-in windows for Google (YouTube Music). */
 
 /** Hosts a sign-in opens inside the app; every other link goes to the system browser. */
 const IN_APP_HOSTS = [
@@ -32,40 +27,29 @@ export function openExternally(url: string): void {
     const { protocol } = new URL(url);
     if (protocol === 'https:' || protocol === 'http:' || protocol === 'mailto:') void shell.openExternal(url);
   } catch {
-    // Not a URL: nothing to open.
   }
 }
 
-/**
- * When a sign-in has finished: the window lands back on the service with its
- * session cookie set, and closes itself.
- */
+/** When a sign-in has finished: the window lands back on the service with its session. */
 const FINISHED: { start: RegExp; landed: RegExp; cookie: { url: string; name: string } }[] = [
   {
-    start: /^https:\/\/accounts\.google\.com\//,
-    landed: /^https:\/\/(music|www)\.youtube\.com\//,
-    cookie: { url: 'https://music.youtube.com/', name: 'SAPISID' },
+    start: /^https:\/\/accounts\.google\.com\
+    landed: /^https:\/\/(music|www)\.youtube\.com\
+    cookie: { url: 'https:
   },
   {
-    start: /^https:\/\/accounts\.spotify\.com\//,
-    landed: /^https:\/\/open\.spotify\.com\//,
-    cookie: { url: 'https://open.spotify.com/', name: 'sp_dc' },
+    start: /^https:\/\/accounts\.spotify\.com\
+    landed: /^https:\/\/open\.spotify\.com\
+    cookie: { url: 'https:
   },
 ];
 
 const windows = new Map<number, BrowserWindow>();
 
-/**
- * Electron's own user agent, read as this module loads: main.ts imports it
- * before giving everything else Chrome's (app.userAgentFallback).
- */
+/** Electron's own user agent, read as this module loads. */
 const electronUserAgent = app.userAgentFallback;
 
-/**
- * Google's sign-in says "This browser or app may not be secure" to a window
- * that claims to be Chrome while its client hints and page say Chromium in an
- * app. Electron's own user agent agrees with them, and Google accepts it.
- */
+/** Google's sign-in says "This browser or app may not be secure" to a window that claims. */
 const isGoogle = (url: string) => {
   try {
     return /(^|\.)google\.com$/.test(new URL(url).hostname);
@@ -93,7 +77,6 @@ export function openBrowserWindow(url: string, parent?: BrowserWindow | null): B
   windows.set(id, win);
   win.on('closed', () => windows.delete(id));
 
-  // Popups inside a sign-in (Google's account chooser, "Continue with…") stay in this window.
   win.webContents.setWindowOpenHandler(({ url: next }) => {
     if (opensInApp(next)) void win.loadURL(next);
     else openExternally(next);

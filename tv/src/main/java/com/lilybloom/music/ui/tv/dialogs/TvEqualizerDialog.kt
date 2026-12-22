@@ -84,11 +84,7 @@ private enum class EqTab(val label: String) {
     PRESETS("Presets"),
 }
 
-/**
- * The equalizer as a tvOS sheet: on/off at the top, then either seven band
- * faders (left and right pick a band, up and down set its gain, select resets
- * it) or the list of presets.
- */
+/** The equalizer as a tvOS sheet: on/off at the top. */
 @Composable
 fun TvEqualizerDialog(
     onDismiss: () -> Unit,
@@ -203,10 +199,7 @@ fun TvEqualizerDialog(
     }
 }
 
-/**
- * 1:1 Apple TV Vertical Band Fader with center-zero baseline fill,
- * crisp white knob, and tactile remote D-pad controls.
- */
+/** 1:1 Apple TV Vertical Band Fader with center-zero baseline fill, crisp white knob. */
 @Composable
 private fun TvBandFader(
     hz: Float,
@@ -230,7 +223,7 @@ private fun TvBandFader(
         label = "bandFaderScale",
     )
 
-    val maxDb = EqLayout.MANUAL_RANGE_DB // 12 dB
+    val maxDb = EqLayout.MANUAL_RANGE_DB
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -313,7 +306,6 @@ private fun TvBandFader(
                     strokeWidth = 1.5.dp.toPx(),
                 )
 
-                // 3. Normalized Position (-12dB at bottom, +12dB at top)
                 val fraction = ((gainDb - (-maxDb)) / (2f * maxDb)).coerceIn(0f, 1f)
                 val knobY = bottomY - (fraction * trackHeight)
 

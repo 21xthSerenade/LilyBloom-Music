@@ -10,11 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The song under the lyric video must play whole: no cut flush
- * against a lyric stamp at the head, the tail, or a skip, and no
- * line dropped or overlapped into a repeated slice.
- */
+/** The song under the lyric video must play whole. */
 class LyricVideoAudioCutTest {
 
     private fun line(startMs: Long, endMs: Long) =
@@ -22,14 +18,10 @@ class LyricVideoAudioCutTest {
 
     @Test fun aPassageGetsHeadAndTailAir() {
         val timeline = shareTimeline(listOf(line(10_000L, 14_000L), line(14_000L, 18_000L)))!!
-        // 150ms before the first stamp, 300ms after the last end, one
-        // continuous stretch, windows shifted by the head pad and the
-        // last line held through the tail.
         assertEquals(listOf(9_850L to 18_300L), timeline.segments)
         assertEquals(8_450L, timeline.durationMs)
         assertEquals(150_000L, timeline.windows[0].fromUs)
         assertEquals(8_450_000L, timeline.windows[1].toUs)
-        // The painter's clock reads the padded bounds too.
         assertEquals(9_850L, timeline.trackMsAt(0L))
         assertEquals(18_300L, timeline.trackMsAt(timeline.durationMs * 1000))
     }
@@ -49,13 +41,10 @@ class LyricVideoAudioCutTest {
             timeline.segments,
         )
         assertEquals(4_450L + 4_450L, timeline.durationMs)
-        // The second line lights 150ms into its stretch, after the
-        // first stretch and its pads.
         assertEquals((4_450L + 150L) * 1000, timeline.windows[1].fromUs)
     }
 
     @Test fun stretchesSeparatedByLessThanThePadsMerge() {
-        // A 200ms gap is not a skip worth cutting for: one take.
         val timeline = shareTimeline(
             listOf(line(10_000L, 14_000L), line(14_200L, 18_000L)),
         )!!
@@ -64,14 +53,11 @@ class LyricVideoAudioCutTest {
     }
 
     @Test fun anOverlappingLinePlaysOnceInOneStretch() {
-        // The first line's background vocal runs 1s past the second
-        // line's stamp: the overlap must not replay.
         val timeline = shareTimeline(
             listOf(line(10_000L, 15_000L), line(14_000L, 18_000L)),
         )!!
         assertEquals(listOf(9_850L to 18_300L), timeline.segments)
         assertEquals(8_450L, timeline.durationMs)
-        // The second line lights at its own stamp inside the stretch.
         assertEquals((150L + 4_000L) * 1000, timeline.windows[1].fromUs)
     }
 
@@ -79,7 +65,6 @@ class LyricVideoAudioCutTest {
         val timeline = shareTimeline(listOf(line(10_000L, 10_200L)))
         assertNotNull(timeline)
         assertEquals(1, timeline!!.windows.size)
-        // Minimum span, plus both pads.
         assertEquals(listOf(9_850L to 10_600L), timeline.segments)
     }
 
@@ -127,8 +112,6 @@ class LyricVideoAudioCutTest {
             ),
             LyricLine(timeMs = 30_000L, text = "next"),
         )
-        // Earliest word stamp starts it; the word's own end, past
-        // the 9s interlude cap, ends it.
         assertEquals(9_900L to 22_000L, lyricVideoLineBounds(wordSynced)[0])
 
         val stated = listOf(
@@ -146,9 +129,7 @@ class LyricVideoAudioCutTest {
         )
         val bounds = lyricVideoLineBounds(lines)
         assertEquals(10_000L to 14_000L, bounds[0])
-        // A long interlude does not all ride along with one line.
         assertEquals(14_000L to 23_000L, bounds[1])
-        // The last line gets the fallback span.
         assertEquals(60_000L to 65_000L, bounds[2])
     }
 }

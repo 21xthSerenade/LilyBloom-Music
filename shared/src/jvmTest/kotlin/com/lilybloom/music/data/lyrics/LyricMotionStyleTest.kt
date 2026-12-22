@@ -59,9 +59,6 @@ class LyricMotionStyleTest {
 
     @Test
     fun `staged styles are already visible at the word onset`() {
-        // A word from 1000 to 1600: the first frame at its onset
-        // must already carry the staging, not the zero of a sine
-        // arch that only peaks at mid-word.
         fun at(style: LyricMotionStyle, positionMs: Float) = sampleLyricMotion(
             style, 0, 1_000L, 1_600L, 1_000L, 1_600L, positionMs,
         )
@@ -86,9 +83,6 @@ class LyricMotionStyleTest {
 
     @Test
     fun `nothing stages before the onset`() {
-        // Onset-anchored must not become anticipation: the frame
-        // before the word is still at rest, so the sweep and the
-        // staging stay on the same stamps.
         for (style in listOf(
             LyricMotionStyle.Zoom,
             LyricMotionStyle.WordScale,
@@ -104,8 +98,6 @@ class LyricMotionStyleTest {
             )
             assertTrue(sample.isIdentity, "$style staged before its onset: $sample")
         }
-        // The typed styles hide the word before its onset instead
-        // of resting it, but they reveal nothing early either.
         for (style in listOf(LyricMotionStyle.Typewriter, LyricMotionStyle.CodeEditor)) {
             val sample = sampleLyricMotion(
                 style, 0, 1_000L, 1_600L, 1_000L, 1_600L, 999f,
@@ -120,9 +112,6 @@ class LyricMotionStyleTest {
         fun zoomAt(positionMs: Float) = sampleLyricMotion(
             LyricMotionStyle.Zoom, 0, 1_000L, 2_000L, 1_000L, 2_000L, positionMs,
         ).scaleX
-        // Full strength in the onset frame itself, the frame the
-        // sweep lights the word, already releasing after it: an
-        // attack after the onset read as the effect arriving late.
         assertTrue(zoomAt(1_000f) >= zoomAt(1_090f))
         assertTrue(zoomAt(1_000f) > zoomAt(1_500f))
         fun bounceAt(positionMs: Float) = abs(
@@ -131,8 +120,6 @@ class LyricMotionStyleTest {
             ).dyEm,
         )
         assertTrue(bounceAt(1_090f) > bounceAt(1_500f))
-        // The blur clears in the onset frame itself, and the flip
-        // has landed upright well inside the word.
         val sharp = sampleLyricMotion(
             LyricMotionStyle.Blur, 0, 1_000L, 2_000L, 1_000L, 2_000L, 1_000f,
         )
@@ -150,9 +137,6 @@ class LyricMotionStyleTest {
                 style, 0, 1_000L, 2_000L, 1_000L, 2_000L, positionMs,
                 wordCharCount = 5,
             ).reveal
-            // Five characters over a second: one slot each, shown
-            // from the slot's start, so a floor over the reveal
-            // counts the character in progress.
             assertEquals(0f, revealAt(999f))
             assertTrue(revealAt(1_000f) >= 0.2f, "$style first glyph at onset")
             assertTrue(revealAt(1_199f) < 0.4f, "$style still one glyph")
@@ -163,9 +147,6 @@ class LyricMotionStyleTest {
 
     @Test
     fun `split letters cascade from the onset in milliseconds`() {
-        // A held word: the last of five letters lands a short
-        // cascade after the onset, not past mid-word, and is
-        // already lifted in its first frame.
         val last = sampleLyricMotionChar(
             LyricMotionStyle.SplitLetters, 0, 4, 5, 1_000L, 2_000L, 1_120f,
         )

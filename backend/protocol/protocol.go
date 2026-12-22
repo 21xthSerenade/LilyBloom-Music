@@ -45,10 +45,6 @@ const (
 	ActionSetHostOnlyControl = "setHostOnlyControl"
 )
 
-// ControlActions are the actions a party's HostOnlyControl setting restricts to
-// the host. Membership actions are not here: kick and setMaxMembers are already
-// host-only unconditionally, and setHostOnlyControl has to stay reachable by
-// the host to be turned back off.
 var ControlActions = map[string]bool{
 	ActionPlay:        true,
 	ActionPause:       true,
@@ -64,7 +60,6 @@ var ControlActions = map[string]bool{
 	ActionSetAutoplay: true,
 }
 
-// JoinRequest is the identity submitted when creating or joining a party.
 type JoinRequest struct {
 	UserId      string  `json:"userId"`
 	DeviceId    string  `json:"deviceId"`
@@ -74,7 +69,6 @@ type JoinRequest struct {
 	AutoplayEnabled *bool `json:"autoplayEnabled,omitempty"`
 }
 
-// Validate ensures all required identity fields are present and safe.
 func (r *JoinRequest) Validate() error {
 	r.UserId = strings.TrimSpace(r.UserId)
 	if r.UserId == "" || len(r.UserId) > 128 {

@@ -16,10 +16,6 @@ import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
 
-// Vendored change: the upstream declaration used an experimental Kotlin context
-// parameter (`context(node: DelegatableNode)`), which would require enabling
-// -Xcontext-parameters for the whole app module; the node is an explicit
-// parameter instead.
 internal fun DrawScope.recordLayer(
     node: DelegatableNode,
     layer: GraphicsLayer,

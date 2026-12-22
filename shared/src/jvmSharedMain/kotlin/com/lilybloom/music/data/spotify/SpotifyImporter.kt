@@ -74,9 +74,7 @@ object SpotifyImporter {
         return segments[playlistIdx + 1].takeIf { PLAYLIST_ID.matches(it) }
     }
 
-    /**
-     * Fetches public Spotify playlist details from Spotify's embed endpoint.
-     */
+    /** Fetches public Spotify playlist details from Spotify's embed endpoint. */
     suspend fun fetchPlaylistTracks(playlistId: String): Pair<String, List<SpotifyImportTrack>> =
         withContext(Dispatchers.IO) {
             val url = "https://open.spotify.com/embed/playlist/$playlistId"
@@ -93,7 +91,6 @@ object SpotifyImporter {
                 body
             }
 
-            // Extract <script id="__NEXT_DATA__" type="application/json">...</script>
             val scriptRegex = Regex("""<script id="__NEXT_DATA__" type="application/json">(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
             val match = scriptRegex.find(html)
                 ?: error("Could not parse Spotify playlist metadata. Make sure the playlist is public.")
@@ -137,9 +134,6 @@ object SpotifyImporter {
                 error("No tracks found in public Spotify playlist.")
             }
 
-            // The embed page stops at its first 100 tracks. The web player's
-            // own query, with the anonymous token the embed hands out, pages
-            // through the rest; if it refuses, the 100 already read stand.
             if (tracks.size >= EMBED_TRACK_LIMIT) {
                 val token = props?.get("state")?.jsonObject
                     ?.get("settings")?.jsonObject
@@ -155,11 +149,7 @@ object SpotifyImporter {
             Pair(playlistTitle, tracks)
         }
 
-    /**
-     * The YouTube Music song that is [track], or null if there is none: the
-     * best candidate by title, artist, length and album, and failing that the
-     * search's first hit.
-     */
+    /** The YouTube Music song that is [track], or null if there is none. */
     suspend fun matchTrack(track: SpotifyTrack): Song? {
         val query = listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" ")
         val candidates = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
@@ -231,11 +221,7 @@ object SpotifyImporter {
         return out
     }
 
-    /**
-     * Resolves a list of Spotify tracks to full Song objects using Innertube search.
-     * Optionally filters or prioritizes matches by specified [language].
-     * Reports real-time progress via [onProgress].
-     */
+    /** Resolves a list of Spotify tracks to full Song objects using Innertube search. */
     suspend fun resolveToSongs(
         tracks: List<SpotifyImportTrack>,
         language: String? = null,
@@ -243,7 +229,7 @@ object SpotifyImporter {
     ): Pair<List<Song>, List<SpotifyImportTrack>> = coroutineScope {
         val total = tracks.size
         val completedCount = AtomicInteger(0)
-        val semaphore = Semaphore(4) // Bounded concurrency for search queries
+        val semaphore = Semaphore(4)
 
         val cleanLang = language?.trim()?.takeIf {
             !it.equals("No Preference", ignoreCase = true) &&

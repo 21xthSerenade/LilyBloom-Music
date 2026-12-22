@@ -1,17 +1,11 @@
 package com.lilybloom.music.ui.tv.auth
 
-/**
- * Pure Kotlin QR Code Generator implementing ISO/IEC 18004.
- * Generates deterministic QR matrix for local URLs without external dependencies.
- */
+/** Pure Kotlin QR Code Generator implementing ISO/IEC 18004. */
 object QrCodeGenerator {
 
-    /**
-     * Generates a 2D boolean array representing the QR code matrix (true = dark, false = light).
-     */
+    /** Generates a 2D boolean array representing the QR code matrix (true = dark. */
     fun encode(text: String): Array<BooleanArray> {
         val bytes = text.toByteArray(Charsets.UTF_8)
-        // Select smallest standard QR version that fits the payload with Error Correction Level M
         val version = when {
             bytes.size <= 14 -> 1
             bytes.size <= 26 -> 2
@@ -64,7 +58,7 @@ object QrCodeGenerator {
             for (r in alignPos) {
                 for (c in alignPos) {
                     if ((r == 6 && c == 6) || (r == 6 && c == alignPos.last()) || (r == alignPos.last() && c == 6)) {
-                        continue // Skip finders
+                        continue
                     }
                     for (dr in -2..2) {
                         for (dc in -2..2) {
@@ -169,7 +163,7 @@ object QrCodeGenerator {
         var upward = true
 
         while (right > 0) {
-            if (right == 6) right-- // Skip vertical timing column
+            if (right == 6) right--
 
             val rows = if (upward) (size - 1 downTo 0).toList() else (0 until size).toList()
             for (r in rows) {
@@ -187,9 +181,7 @@ object QrCodeGenerator {
             upward = !upward
         }
 
-        // 9. Format Information (Mask 0, EC Level M = 00)
-        // Format bits for Level M, Mask 0 with BCH (15, 5): 0b101010000010010 XOR 0b101010000010010 -> 0x5412 XOR mask
-        val formatBits = getFormatInfoBits(0b00, 0) // EC M (00), Mask 0
+        val formatBits = getFormatInfoBits(0b00, 0)
         for (i in 0..5) matrix[8][i] = (formatBits ushr (14 - i) and 1) == 1
         matrix[8][7] = (formatBits ushr 8 and 1) == 1
         matrix[8][8] = (formatBits ushr 7 and 1) == 1

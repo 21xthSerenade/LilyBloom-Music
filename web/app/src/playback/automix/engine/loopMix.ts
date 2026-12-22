@@ -1,27 +1,9 @@
-/*
- * LilyBloom Music: the loop mix, a DJ transition on AutoMix's grids and stretch
- * decks. AGPL-3.0-only with the rest of playback/automix (see ../NOTICE.md).
- *
- * The outgoing song hands over from its <audio> element to a stretch deck at
- * the start of an instrumental loop near its end and loops it. The incoming
- * song comes in on its own instrumental loop, bass cut, at the outgoing tempo.
- * One master tempo then ramps from the outgoing song's BPM to the incoming
- * one's, both decks following it beat by beat, so they stay locked however
- * far apart they started. The bass swaps, the outgoing loop drains away
- * through a rising high-pass, the incoming loop lets go into the rest of its
- * song at its own tempo, and its <audio> element takes over two bars later.
- *
- * Everything is placed on one beat clock: beat k of the mix (in outgoing
- * beats) is at beatTimes[k], and each deck's position at beat k is worked
- * out from the loop it is in, so nothing drifts and every change can be
- * posted with an exact input position.
- */
 import type { BeatSide, TrackAnalysis, VocalWindow } from '../analysis/types';
 import type { LoopChange, LoopDeck } from './loopDeck';
 
-/** The longest loop, in each song's own bars; shorter ones are tried when no 4 clean bars exist. */
+/** The longest loop, in each song's own bars. */
 export const LOOP_BARS = 4;
-/** Loop lengths tried, longest first: a 1-bar instrumental loop beats a 4-bar one with a word in it. */
+/** Loop lengths tried, longest first: a 1-bar instrumental loop beats a 4-bar one with a. */
 const LOOP_LENGTHS = [4, 2, 1] as const;
 /** Bars the incoming loop takes to come in at the outgoing tempo. */
 const ENTER_BARS = 4;
@@ -33,28 +15,19 @@ const SETTLE_BARS = 2;
 const MAX_BPM_PER_BAR = 2.5;
 const MIN_RAMP_BARS = 2;
 const MAX_RAMP_BARS = 24;
-/**
- * A vocal-mask frame above this is sung. Measured on real songs (2026-10-23):
- * a clear chorus reads 0.57-0.71, a soft verse over guitar 0.2-0.4, an
- * instrumental break 0.02-0.15. The phone's 0.6 calls a soft verse
- * instrumental, which is how a sung line got looped.
- */
+/** A vocal-mask frame above this is sung. */
 const VOCAL_ACTIVE = 0.25;
-/** Share of sung mask frames a loop may still have (a breath), and the longest sung run it may hold. */
+/** Share of sung mask frames a loop may still have (a breath). */
 const MAX_SUNG_SHARE = 0.03;
 const MAX_SUNG_RUN_SEC = 0.2;
-/**
- * Clear time before a loop: a line still ending as the loop starts would be
- * cut and repeated. From lyrics (which time each line's end) a short guard;
- * from the mask, a whole beat.
- */
+/** Clear time before a loop: a line still ending as the loop starts would be cut and. */
 const LYRIC_GUARD_SEC = 0.3;
-/** A synced line is padded this much at its start (lead-in breath) and its end (the voice's tail and reverb). */
+/** A synced line is padded this much at its start (lead-in breath) and its end (the. */
 const LYRIC_LEAD_SEC = 0.15;
 const LYRIC_TAIL_SEC = 0.35;
-/** A loop quieter than this share of the stretch around it is a breakdown or a fade, not a groove. */
+/** A loop quieter than this share of the stretch around it is a breakdown or a fade. */
 const MIN_LOUDNESS = 0.6;
-/** How far from the end the outgoing loop is looked for, and from the start the incoming one. */
+/** How far from the end the outgoing loop is looked for. */
 export const OUT_SEARCH_SEC = 60;
 export const IN_SEARCH_SEC = 45;
 /** Seconds of each song decoded for the decks: the search span plus room around it. */
@@ -67,11 +40,7 @@ const BASS_CUT_DB = -18;
 /** Where a song is sung, in its own seconds, from its synced lyrics. */
 export type SungSpans = [number, number][];
 
-/**
- * The part of a decoded song the loop mix reads and plays, instead of the
- * whole decode (a 4-minute song is ~90 MB of 48 kHz stereo floats, and a mix
- * needs two): its channels from [startSec], and the song's full length.
- */
+/** The part of a decoded song the loop mix reads and plays. */
 export interface PcmRegion {
   sampleRate: number;
   /** The whole song's length, as decoded. */
@@ -82,7 +51,7 @@ export interface PcmRegion {
   channels: Float32Array[];
 }
 
-/** Copies [startSec, endSec) of [buffer] (at most two channels); the buffer itself can then go. */
+/** Copies [startSec, endSec) of. */
 export function regionOf(buffer: AudioBuffer, startSec: number, endSec: number): PcmRegion {
   const from = Math.max(0, Math.floor(startSec * buffer.sampleRate));
   const to = Math.min(buffer.length, Math.ceil(endSec * buffer.sampleRate));
@@ -100,7 +69,7 @@ export interface LoopPick {
   /** Track seconds per beat on this song's grid. */
   beatSec: number;
   bpm: number;
-  /** Share of the loop that is sung (0-1); 0 when the lyrics vouch for it; null when nothing measured it. */
+  /** Share of the loop that is sung (0-1); 0 when the lyrics vouch for it. */
   vocal: number | null;
   /** What said the loop is instrumental: the synced lyrics, or the vocal mask. */
   checkedBy: 'lyrics' | 'mask';
@@ -133,16 +102,7 @@ export interface LoopMixTimes {
   elementTrackTime: number;
 }
 
-// ---- Choosing the loops ------------------------------------------------------------------
-
-/**
- * The bars to loop on each side, or null when there is no loop mix to make:
- * either song has no usable grid there, or no instrumental bars at all. A
- * sung word is never looped; the pair then gets a blend or a filter mix.
- * [outRegion] and [inRegion] are the decoded songs' search spans, for loudness; [earliestOutSec] is the
- * earliest the outgoing loop may start (the playhead plus setup time);
- * [sung] is each song's sung lines from its synced lyrics, when it has them.
- */
+/** The bars to loop on each side, or null when there is no loop mix to make. */
 export function planLoopMix(
   out: TrackAnalysis,
   outRegion: PcmRegion,
@@ -153,13 +113,10 @@ export function planLoopMix(
 ): LoopMixPlan | null {
   if (!out.beatIntervalSec || out.firstDownbeatSec === null || !out.bpm) return null;
   if (!inn.beatIntervalSec || inn.firstDownbeatSec === null || !inn.bpm) return null;
-  // A music video's audio rarely matches its lyrics' timing (they are the
-  // album cut's), so nothing can vouch for its bars: no loop on either side.
   if (out.musicVideo || inn.musicVideo) return null;
   const outBar = out.beatIntervalSec * 4;
   const inBar = inn.beatIntervalSec * 4;
 
-  // outgoing: the latest instrumental loop that ends before the song does
   const outEnd = Math.min(out.durationSec - 0.5, outRegion.duration - 0.1);
   const outFirst = Math.max(earliestOutSec, out.durationSec - OUT_SEARCH_SEC);
   const outPick = firstClean(
@@ -171,7 +128,6 @@ export function planLoopMix(
   );
   if (outPick === null) return null;
 
-  // incoming: the earliest instrumental loop in its opening
   const inEnd = Math.min(IN_SEARCH_SEC + LOOP_BARS * inBar, inRegion.duration - 20);
   const inPick = firstClean(
     (bars) => loopsBetween(inn.headBeats, inn.firstDownbeatSec!, inBar, 0, inEnd, bars),
@@ -181,7 +137,6 @@ export function planLoopMix(
     inn.beatIntervalSec,
   );
   if (inPick === null) return null;
-  // a loop's own length is its tempo: its beats exactly, bar line to bar line
   const outBeat = (outPick.end - outPick.start) / (outPick.bars * 4);
   const inBeat = (inPick.end - inPick.start) / (inPick.bars * 4);
   const outBpm = 60 / outBeat;
@@ -192,7 +147,6 @@ export function planLoopMix(
   );
   const target = inBpm / fold;
   const rampBars = Math.min(MAX_RAMP_BARS, Math.max(MIN_RAMP_BARS, Math.ceil(Math.abs(target - outBpm) / MAX_BPM_PER_BAR)));
-  // the incoming loop lets go only at its own loop boundary: round the mix up to whole incoming loops
   const inLoopOutBars = inPick.bars / fold;
   const totalBars = Math.ceil((ENTER_BARS + rampBars + EXIT_BARS) / inLoopOutBars) * inLoopOutBars;
 
@@ -219,12 +173,7 @@ export function planLoopMix(
 type Span = { start: number; end: number };
 type Clean = Span & { bars: number; vocal: number | null; checkedBy: 'lyrics' | 'mask' };
 
-/**
- * [bars]-bar loops lying in [from, to]. With the model's downbeats, each loop
- * runs from a detected beat 1 to the detected beat 1 [bars] bars on, so its
- * seam is the music's own bar line however the tempo wanders. Without them
- * (or where the model found too few), AutoMix's constant grid.
- */
+/** [bars]-bar loops lying in [from, to]. */
 function loopsBetween(side: BeatSide | null | undefined, anchor: number, bar: number, from: number, to: number, bars: number): Span[] {
   const loops: Span[] = [];
   if (side && side.downbeats.length >= bars + 1) {
@@ -234,7 +183,6 @@ function loopsBetween(side: BeatSide | null | undefined, anchor: number, bar: nu
       if (start < from) continue;
       const target = start + bars * 4 * beat;
       const end = downs.reduce((best, d) => (Math.abs(d - target) < Math.abs(best - target) ? d : best), downs[0]!);
-      // a missed or doubled downbeat in between shows as an end far from [bars] bars on
       if (Math.abs(end - target) > beat / 4 || end > to) continue;
       loops.push({ start, end });
     }
@@ -246,16 +194,7 @@ function loopsBetween(side: BeatSide | null | undefined, anchor: number, bar: nu
   return loops;
 }
 
-/**
- * The first loop (in the order [candidates] gives) that is instrumental and
- * grooves, trying 4 bars, then 2, then 1. Null when there is none: a vocal is
- * never looped.
- *
- * Instrumental means: with synced lyrics, no sung line overlaps the loop or
- * the guard before it; without them, the vocal mask covers it and finds
- * almost nothing sung, and nothing sung in the beat before it either (a line
- * still ending as the loop starts would be cut and repeated).
- */
+/** The first loop (in the order [candidates] gives) that is instrumental and grooves. */
 function firstClean(
   candidates: (bars: number) => Span[],
   region: PcmRegion,
@@ -266,7 +205,6 @@ function firstClean(
   for (const bars of LOOP_LENGTHS) {
     const loops = candidates(bars);
     if (!loops.length) continue;
-    // loudness of the quietest bar against the stretch's own: no fade-out tail, no breakdown
     const barLoud = (l: Span) =>
       Math.min(...Array.from({ length: bars }, (_, b) => rms(region, l.start + (b * (l.end - l.start)) / bars, l.start + ((b + 1) * (l.end - l.start)) / bars)));
     const louds = loops.map(barLoud);
@@ -287,7 +225,7 @@ function firstClean(
   return null;
 }
 
-/** How much of [from, to) the vocal mask calls sung, and its longest sung run; null when the windows cover under 80% of it. */
+/** How much of. */
 export function maskStats(windows: VocalWindow[], from: number, to: number): { share: number; longestRunSec: number } | null {
   let sung = 0;
   let n = 0;
@@ -314,17 +252,12 @@ export function maskStats(windows: VocalWindow[], from: number, to: number): { s
   return n && covered >= (to - from) * 0.8 ? { share: sung / n, longestRunSec: longest / fps } : null;
 }
 
-/** Share of [from, to) the vocal mask calls sung (maskStats), or null where it doesn't reach. */
+/** Share of. */
 export function sungShare(windows: VocalWindow[], from: number, to: number): number | null {
   return maskStats(windows, from, to)?.share ?? null;
 }
 
-/**
- * A song's sung stretches from its synced lyric lines: each from just
- * before its start to just after its end. A line with no stated end is taken
- * as sung until the next line (at most 10 s), which can only make a loop
- * pickier, never let a word through.
- */
+/** A song's sung stretches from its synced lyric lines. */
 export function sungSpansFromLines(lines: { timeMs: number; endMs: number | null; blank: boolean }[]): SungSpans {
   const spans: SungSpans = [];
   const sorted = [...lines].sort((a, b) => a.timeMs - b.timeMs);
@@ -351,13 +284,7 @@ function rms(region: PcmRegion, from: number, to: number): number {
   return n ? Math.sqrt(ss / n) : 0;
 }
 
-// ---- Putting it on the clock -------------------------------------------------------------
-
-/**
- * Schedules the whole mix on the two loop decks, from [t0] (the AudioContext
- * time the outgoing element reaches its loop start). Returns the times the
- * player needs: the handoff, and when and where the incoming element takes over.
- */
+/** Schedules the whole mix on the two loop decks. */
 export function scheduleLoopMix(plan: LoopMixPlan, outDeck: LoopDeck, inDeck: LoopDeck, t0: number): LoopMixTimes {
   const { out, in: inn, fold } = plan;
   const beats = plan.totalBars * 4;
@@ -366,16 +293,14 @@ export function scheduleLoopMix(plan: LoopMixPlan, outDeck: LoopDeck, inDeck: Lo
   const rampTo = (plan.enterBars + plan.rampBars) * 4;
   const target = inn.bpm / fold;
 
-  // master tempo per outgoing beat, and the time of each beat
   const tempo = (k: number) =>
     k < rampFrom ? out.bpm : k >= rampTo ? target : out.bpm + ((target - out.bpm) * (k - rampFrom + 0.5)) / (rampTo - rampFrom);
   const beatTimes = [t0];
   for (let k = 0; k < beats + settleBeats; k++) beatTimes.push(beatTimes[k]! + 60 / tempo(k));
 
-  // positions by whole beats, so a wrap lands exactly on the loop start
   const outLoopBeats = out.bars * 4;
   const inLoopBeats = inn.bars * 4;
-  const inPerBeat = fold * inn.beatSec; // incoming track seconds per outgoing beat
+  const inPerBeat = fold * inn.beatSec;
   const outChanges: LoopChange[] = [];
   const inChanges: LoopChange[] = [];
   for (let k = 0; k < beats; k++) {
@@ -398,7 +323,6 @@ export function scheduleLoopMix(plan: LoopMixPlan, outDeck: LoopDeck, inDeck: Lo
   }
   const releaseAt = beatTimes[beats]!;
   outChanges.push({ output: releaseAt + 0.05, input: out.loop[0], rate: 1, active: false, loop: null });
-  // the incoming loop lets go at its end: the song carries on from there at its own tempo
   inChanges.push({ output: releaseAt, input: inn.loop[1], rate: 1, active: true, loop: null });
   const elementAt = beatTimes[beats + settleBeats]!;
   const elementTrackTime = inn.loop[1] + (elementAt - releaseAt);
@@ -406,7 +330,6 @@ export function scheduleLoopMix(plan: LoopMixPlan, outDeck: LoopDeck, inDeck: Lo
   outDeck.schedule(outChanges);
   inDeck.schedule(inChanges);
 
-  // gains: outgoing takes over from its element, the incoming loop rises over the entry and the ramp
   const og = outDeck.gain.gain;
   const ig = inDeck.gain.gain;
   og.cancelScheduledValues(0);
@@ -424,13 +347,11 @@ export function scheduleLoopMix(plan: LoopMixPlan, outDeck: LoopDeck, inDeck: Lo
   ig.setValueAtTime(1, elementAt);
   ig.linearRampToValueAtTime(0, elementAt + HANDOVER_SEC);
 
-  // bass: the incoming loop comes in without it; they swap over one bar mid-ramp
   const mid = beatTimes[Math.round((rampFrom + rampTo) / 2)]!;
   const bar = 4 * (60 / tempo(Math.round((rampFrom + rampTo) / 2)));
   inDeck.eq.setGainAt('low', BASS_CUT_DB, t0);
   outDeck.eq.rampGain('low', 0, BASS_CUT_DB, mid - bar / 2, bar);
   inDeck.eq.rampGain('low', BASS_CUT_DB, 0, mid - bar / 2, bar);
-  // the outgoing loop drains away through a rising high-pass once the tempo has arrived
   const hp = outDeck.sweep.highpass.frequency;
   hp.setValueAtTime(20, rampEnd);
   hp.exponentialRampToValueAtTime(1500, releaseAt);
@@ -438,18 +359,12 @@ export function scheduleLoopMix(plan: LoopMixPlan, outDeck: LoopDeck, inDeck: Lo
   return { t0, beatTimes, handoffAt: mid, releaseAt, elementAt, elementTrackTime };
 }
 
-/** Where a deck is in its song right now, for settling a cancelled mix onto the <audio> element. */
+/** Where a deck is in its song right now, for settling a cancelled mix onto the <audio>. */
 export function deckTrackTime(deck: LoopDeck): number {
   return deck.inputTime;
 }
 
-/**
- * Where a song is in its own seconds at AudioContext time [t] during the
- * loop mix, worked out from the same beat clock the decks were scheduled on
- * (so it loops and follows the tempo ramp exactly). Null where that side
- * isn't sounding from a deck: the outgoing song before t0 and after its loop
- * stops; the incoming song before t0.
- */
+/** Where a song is in its own seconds at AudioContext time [t] during the loop mix. */
 export function mixPositionAt(plan: LoopMixPlan, times: LoopMixTimes, side: 'out' | 'in', t: number): number | null {
   const bt = times.beatTimes;
   if (t < times.t0) return null;
@@ -464,7 +379,7 @@ export function mixPositionAt(plan: LoopMixPlan, times: LoopMixTimes, side: 'out
   return plan.in.loop[0] + (((k * plan.fold) % (plan.in.bars * 4)) + frac * plan.fold) * plan.in.beatSec;
 }
 
-/** Where in its beat the mix is at [t], 0 on the beat and rising to 1; null outside the mix. */
+/** Where in its beat the mix is at [t], 0 on the beat and rising to 1. */
 export function mixBeatPhaseAt(times: LoopMixTimes, t: number): number | null {
   const bt = times.beatTimes;
   if (t < times.t0 || t >= bt[bt.length - 1]!) return null;

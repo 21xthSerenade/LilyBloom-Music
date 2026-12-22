@@ -88,7 +88,6 @@ describe('extendStation (QueueBuilder)', () => {
   });
 });
 
-// Ported from app/src/test/…/QueueSectionsTest.kt ("." user, "~" AutoPlay)
 describe('autoplaySectionStart (QueueSections)', () => {
   const start = (queue: string, currentIndex: number) =>
     autoplaySectionStart([...queue].map((c): QueueTier => (c === '~' ? 'autoplay' : 'user')), currentIndex);
@@ -168,7 +167,7 @@ describe('QueueTimeline', () => {
   });
 
   it('never returns an unchanged shuffle', () => {
-    const identity = () => 0.999999; // Fisher-Yates with j = i keeps the order
+    const identity = () => 0.999999;
     const result = shuffledUpcomingOrder(['context', 'context', 'context'], identity);
     expect(result).not.toEqual([0, 1, 2]);
   });

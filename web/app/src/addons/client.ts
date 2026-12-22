@@ -3,13 +3,9 @@ import { getBridge } from '@/extension/bridge';
 import { trackLog } from '@/playback/trackLog';
 import { parseManifest, parseSearch, parseStream, isPlayable, QUALITY_KEY, type AddonManifest, type AddonStream, type AddonTrack } from './models';
 
-/**
- * One addon server, and every question this app asks it (AddonClient.kt).
- * The requests go through the desktop app's main process (`addon.fetch`),
- * which has no CORS to answer to and adds addon auth's headers itself.
- */
+/** One addon server, and every question this app asks it (AddonClient.kt). */
 
-/** Something about the addon or its URL that trying again won't fix. Shown to the user as is. */
+/** Something about the addon or its URL that trying again won't fix. */
 export class AddonRejected extends Error {
   override readonly name = 'AddonRejected';
 }
@@ -19,7 +15,7 @@ export class AddonUnavailable extends Error {
   override readonly name = 'AddonUnavailable';
 }
 
-/** The addon answered, and doesn't hold what was asked for. A miss, not a fault. */
+/** The addon answered, and doesn't hold what was asked for. */
 export class AddonNotFound extends Error {
   override readonly name = 'AddonNotFound';
   constructor() {
@@ -27,7 +23,7 @@ export class AddonNotFound extends Error {
   }
 }
 
-/** Re-fetched within a sitting, so a new settings schema or resource is picked up (MANIFEST_TTL_MS). */
+/** Re-fetched within a sitting, so a new settings schema or resource is picked up. */
 const MANIFEST_TTL_MS = 10 * 60_000;
 const SEARCH_TTL_MS = 10 * 60_000;
 /** Short: a stream URL's expiry isn't ours to set. */
@@ -37,19 +33,14 @@ const BACKOFF_BASE_MS = 500;
 const BACKOFF_CAP_MS = 8000;
 /** The main process gives an addon 45 s; this waits a little longer for its answer. */
 const CALL_TIMEOUT_MS = 50_000;
-/** An ordinary word, so a working addon usually answers with rows (AddonClient.PROBE_QUERY). */
+/** An ordinary word, so a working addon usually answers with rows. */
 const PROBE_QUERY = 'music';
 
-/** The `atmos` hint's key, and its "off": a stereo row picked by hand must not be swapped for the Atmos one. */
+/** The `atmos` hint's key, and its "off": a stereo row picked by hand must not be swapped. */
 const ATMOS_KEY = 'atmos';
 const ATMOS_OFF = /^(0|false|off|no|none|never|stereo)$/i;
 
-/**
- * A base URL from whatever was pasted: the addon's root or any `.json`
- * document under it, with the document dropped. The query is kept, and goes
- * with every request: an addon URL like `…/manifest.json?sources=tidal`
- * configures the addon through it, as its path can carry a private token.
- */
+/** A base URL from whatever was pasted: the addon's root or any `.json` document under it. */
 export function normalizeBase(raw: string): string {
   const trimmed = raw.trim();
   let url: URL;
@@ -64,7 +55,7 @@ export function normalizeBase(raw: string): string {
   return `${url.protocol}//${url.host}${path}${url.search}`;
 }
 
-/** `{base}/{segments…}?{base query}&{params}`, each segment encoded so an id holding `/` can't change the endpoint. */
+/** `{base}/{segments…}?{base query}&{params}`. */
 export function endpoint(base: string, segments: string[], params: Record<string, string> = {}): string {
   const url = new URL(base);
   url.pathname = `${url.pathname.replace(/\/+$/, '')}/${segments.map(encodeURIComponent).join('/')}`;
@@ -74,7 +65,7 @@ export function endpoint(base: string, segments: string[], params: Record<string
 
 export const manifestUrl = (base: string) => endpoint(base, ['manifest.json']);
 
-/** An addon URL with its path and query hidden, for logs: both can carry the user's private token. */
+/** An addon URL with its path and query hidden. */
 export function redact(url: string): string {
   try {
     const { protocol, host } = new URL(url);
@@ -128,10 +119,10 @@ export class AddonClient {
   private readonly streams = new SharedCalls<AddonStream>(STREAM_TTL_MS);
   /** A 429 is about the server, not one request: everything waits it out. */
   private quietUntil = 0;
-  /** Learned from the manifest or a `401 WWW-Authenticate: LilyBloom Music`; until then nothing is sent. */
+  /** Learned from the manifest or a `401 WWW-Authenticate: LilyBloom Music`. */
   private authRequired = false;
 
-  /** [pickedQuality]: the `quality` value chosen for this addon, or null for its first option. */
+  /** [pickedQuality]: the `quality` value chosen for this addon. */
   constructor(
     rawBaseUrl: string,
     private readonly pickedQuality: string | null = null,
@@ -156,17 +147,17 @@ export class AddonClient {
     });
   }
 
-  /** Any JSON document under the addon, for identifying one that names its manifest differently. */
+  /** Any JSON document under the addon, for identifying one that names its manifest. */
   fetchDocument(url: string): Promise<unknown> {
     return this.fetchJson(url);
   }
 
-  /** Whether `/search` answers, asked without a manifest. Zero rows is a success. */
+  /** Whether `/search` answers, asked without a manifest. */
   async probeSearch(): Promise<number> {
     return parseSearch(await this.fetchJson(endpoint(this.baseUrl, ['search'], { q: PROBE_QUERY }))).length;
   }
 
-  /** Tracks the addon holds for [query]; [title] and [artist] go along apart so it can tell them from `q`. */
+  /** Tracks the addon holds for [query]; [title] and [artist] go along apart so it can tell. */
   async search(query: string, title = '', artist = ''): Promise<AddonTrack[]> {
     const q = query.trim();
     if (!q) return [];
@@ -179,7 +170,7 @@ export class AddonClient {
     });
   }
 
-  /** A playable URL for one of the addon's own ids. [stereoOnly]: a stereo row picked by hand. */
+  /** A playable URL for one of the addon's own ids. */
   async stream(trackId: string, stereoOnly = false): Promise<AddonStream> {
     const params = await this.settingsFor(stereoOnly);
     return this.streams.get(keyOf(trackId, JSON.stringify(params)), async () =>
@@ -187,13 +178,7 @@ export class AddonClient {
     );
   }
 
-  /**
-   * The query parameters every request carries (AddonClient.settingsFor): the
-   * addon's declared defaults first, then `quality` set to the listener's pick
-   * from the addon's own list, else its first option. Desktop always asks for
-   * the best: there is no metered connection to budget for. The manifest is
-   * read best-effort, so an addon whose manifest is briefly down still searches.
-   */
+  /** The query parameters every request carries (AddonClient.settingsFor). */
   private async settingsFor(stereoOnly: boolean): Promise<Record<string, string>> {
     const manifest = await this.manifest().catch(() => null);
     const declared = manifest?.settings ?? [];
@@ -240,7 +225,6 @@ export class AddonClient {
         }
       }
       if (status === 404) throw new AddonNotFound();
-      // A 5xx is a bad minute, worth asking again next track; a 4xx won't change by retrying.
       if (status >= 500) throw new AddonUnavailable(`HTTP ${status}`);
       if (status !== 429) throw new AddonRejected(`HTTP ${status}`);
       if (attempt >= MAX_RETRIES) throw new AddonUnavailable('This addon is rate limiting LilyBloom Music');
@@ -250,7 +234,7 @@ export class AddonClient {
     }
   }
 
-  /** Whether this computer can get addon auth's credentials for this addon, without asking the addon. */
+  /** Whether this computer can get addon auth's credentials for this addon. */
   async checkAuth(): Promise<void> {
     const bridge = getBridge();
     if (!bridge) throw new AddonUnavailable('Addons need the LilyBloom Music desktop app');

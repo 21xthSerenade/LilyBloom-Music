@@ -215,7 +215,6 @@
     <string name="chinese">Tiếng Trung (Giản thể)</string>
     <string name="chinese_simplified">Tiếng Trung (Giản thể)</string>
     <string name="chinese_traditional">Tiếng Trung (Phồn thể)</string>
-    <string name="hebrew">Tiếng Do Thái</string>
     <string name="italian">Tiếng Ý</string>
     <string name="turkish">Tiếng Thổ Nhĩ Kỳ</string>
     <string name="korean">Tiếng Hàn</string>
@@ -2100,7 +2099,7 @@
     <string name="playlist_shortcut_choose_one_song">Chọn một bài hát</string>
     <string name="playlist_shortcut_continue">Tiếp tục</string>
     <string name="playlist_shortcut_title">Tạo từ danh sách phát này</string>
-    <string name="poster_title">Áp phích bài hát</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">Video phát phía sau các thẻ nổi.</string>
     <string name="poster_duration_custom">Tùy chỉnh</string>
     <string name="poster_duration_custom_hint">Thời lượng tính bằng giây</string>
@@ -2404,4 +2403,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">Quỹ đạo bullet time</string>
+    <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (hiệu ứng chóng mặt)</string>
 </resources>

@@ -9,11 +9,7 @@ import org.junit.Test
 
 class QueueOrderTimelineTest {
 
-    /**
-     * Three windows whose *shuffled* order is 2, 0, 1 — standing in for
-     * ExoPlayer's unused random shuffle order while the app's own shuffle
-     * (which reorders the queue itself) is reported as on.
-     */
+    /** Three windows whose *shuffled* order is 2, 0, 1. */
     private class ShuffledTimeline : Timeline() {
         private val shuffled = intArrayOf(2, 0, 1)
 
@@ -52,7 +48,6 @@ class QueueOrderTimelineTest {
     @Test
     fun `next and previous follow the queue order even with shuffle reported on`() {
         val raw = ShuffledTimeline()
-        // The raw timeline would say window 2 has a next (0) and window 1 has none.
         assertEquals(0, raw.getNextWindowIndex(2, Player.REPEAT_MODE_OFF, true))
         assertEquals(C.INDEX_UNSET, raw.getNextWindowIndex(1, Player.REPEAT_MODE_OFF, true))
 
@@ -76,7 +71,7 @@ class QueueOrderTimelineTest {
     /** Three tracks; [prepared] holds those whose streams ExoPlayer has loaded (real duration). */
     private class LoadingTimeline(
         private val prepared: Set<Int>,
-        /** ExoPlayer's first step on loading a track: its placeholder stops being dynamic and loses its id. */
+        /** ExoPlayer's first step on loading a track. */
         private val settling: Set<Int> = emptySet(),
     ) : Timeline() {
         override fun getWindowCount() = 3
@@ -103,7 +98,6 @@ class QueueOrderTimelineTest {
 
     @Test
     fun `loading a track ahead of the playing one changes nothing a controller sees`() {
-        // Android Auto redraws its queue from the top whenever the session's timeline changes.
         val before = QueueOrderTimeline(LoadingTimeline(prepared = setOf(0)), current = 0)
         val nextLoaded = QueueOrderTimeline(LoadingTimeline(prepared = setOf(0, 1)), current = 0)
         assertEquals(before, nextLoaded)

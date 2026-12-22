@@ -79,7 +79,6 @@ class PendingDownloadTest {
     fun recoveryStandsDownOnlyWhileThisProcessIsDraining() {
         val now = 1_000_000L
         assertTrue(shouldSkipRecovery(serviceAlive = true, requestedAtMs = 0L, nowMs = now))
-        // Asked moments ago: onCreate simply has not run yet.
         assertTrue(shouldSkipRecovery(serviceAlive = false, requestedAtMs = now - 2_000L, nowMs = now))
         // A failed or long-past ask never suppresses recovery.
         assertFalse(shouldSkipRecovery(serviceAlive = false, requestedAtMs = 0L, nowMs = now))

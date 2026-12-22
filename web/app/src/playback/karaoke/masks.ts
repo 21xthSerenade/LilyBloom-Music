@@ -1,9 +1,4 @@
-/**
- * TrackMasks.kt's lookup for the web: one track's vocal masks, a model window at a time.
- * Window k covers STEP_SEC * k for ~22.3 s, so each overlaps the next by ~2.3 s; a frame
- * reads the earlier window until EDGE_SEC into the overlap (a window's padded edges are its
- * least trustworthy part). No imports beyond dsp.ts, for the worklet.
- */
+/** TrackMasks.kt's lookup for the web: one track's vocal masks, a model window at a time. */
 import { HOP } from './dsp';
 
 export const STEP_SEC = 20;
@@ -14,7 +9,7 @@ export const MODEL_FPS = MODEL_RATE / HOP;
 export const WINDOW_SAMPLES = 959 * HOP;
 const MODEL_BINS = 2049;
 
-/** 8 bits a cell, [channel][bin][frame] over the window's frames; frame 0 at `start` seconds. */
+/** 8 bits a cell, [channel][bin][frame] over the window's frames. */
 export interface MaskWindow {
   start: number;
   values: Uint8Array;
@@ -58,7 +53,7 @@ export class MaskStore {
     return own && (sec - own.start >= EDGE_SEC || !earlier) ? own : earlier ?? own ?? null;
   }
 
-  /** Fills `into` for one channel of the frame centred on `trackSample` of a `sampleRate` stream. */
+  /** Fills `into` for one channel of the frame centred on `trackSample` of a `sampleRate`. */
   maskAt(trackSample: number, sampleRate: number, channel: number, into: Float32Array): boolean {
     const sec = trackSample / sampleRate;
     const window = this.windowFor(sec);

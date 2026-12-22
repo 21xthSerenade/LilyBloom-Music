@@ -12,7 +12,7 @@ const row = (videoId: string, type: string, byline: string[]) => ({
 const SONG = row('song1', 'MUSIC_VIDEO_TYPE_ATV', ['Artist', ' • ', 'Album', ' • ', '2020']);
 const VIDEO = row('video1', 'MUSIC_VIDEO_TYPE_OMV', ['Artist', ' • ', '417M views']);
 
-/** A watch queue pairing the video (primary) with the song (counterpart): the video opens with a 12 s intro. */
+/** A watch queue pairing the video (primary) with the song (counterpart). */
 const response = {
   contents: [
     {

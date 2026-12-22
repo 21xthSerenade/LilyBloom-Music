@@ -19,7 +19,7 @@ export interface LoadedTrackMeta {
 }
 
 export interface PlayOptions {
-  /** AudioContext time to start/take effect. Defaults to "now + latency". */
+  /** AudioContext time to start/take effect. */
   ctxTime?: number;
   /** Position in the track to play from (seconds). */
   trackTime: number;
@@ -40,12 +40,7 @@ const MAX_QUIET_NUDGE = 0.1;
 const SERVO_GAIN = 0.8;
 const SERVO_MS = 40;
 
-/**
- * One DJ deck: <audio> -> 3-band EQ -> gain (AutoMix's automation) -> fader
- * (the player's own crossfade share) -> master. All transport goes through
- * scheduleChange() on the AudioContext clock and is mirrored into a Timeline
- * for exact trackTime <-> ctxTime conversion.
- */
+/** One DJ deck: <audio> -> 3-band EQ -> gain (AutoMix's automation) -> fader (the player's. */
 export class Deck {
   readonly eq: ThreeBandEQ;
   /** LilyBloom Music: the element's own output, so a stage can sit between it and the EQ. */
@@ -54,7 +49,7 @@ export class Deck {
   readonly gain: GainNode;
   /** The player's plain-crossfade share and nothing else; AutoMix never touches it. */
   readonly fader: GainNode;
-  /** LilyBloom Music: the filter mix's high- and low-pass, open (inaudible) except during one. */
+  /** LilyBloom Music: the filter mix's high- and low-pass. */
   readonly sweep: { highpass: BiquadFilterNode; lowpass: BiquadFilterNode };
   readonly timeline = new Timeline();
   loaded: LoadedTrackMeta | null = null;
@@ -65,13 +60,7 @@ export class Deck {
   private dispatchTimer: ReturnType<typeof setInterval> | null = null;
   /** True while a transition holds this deck to its timeline. */
   private locked = false;
-  /**
-   * The deck this one follows while locked: the outgoing track, which is
-   * never nudged (the phone never tempo-shifts the deck you hear leaving).
-   * This deck's timeline is read at the moment the leader's element is
-   * actually at, so the two stay together even when the leader's element
-   * drifts from the AudioContext clock.
-   */
+  /** The deck this one follows while locked: the outgoing track. */
   private leader: Deck | null = null;
   private errors: number[] = [];
   private seekingUntil = 0;
@@ -95,7 +84,7 @@ export class Deck {
     audio.preservesPitch = true;
   }
 
-  /** LilyBloom Music: puts [node] (Karaoke's cut) between the element and the EQ, or takes it out with null. */
+  /** LilyBloom Music: puts [node] (Karaoke's cut) between the element and the EQ. */
   setInsert(node: AudioNode | null): void {
     if (node === this.insert) return;
     this.source.disconnect();
@@ -114,11 +103,7 @@ export class Deck {
     return this.latencySec + 0.05;
   }
 
-  /**
-   * Model = what the element is doing now. Called while no transition is in
-   * flight, so the timeline follows the user's seeks, pauses and the
-   * element's own clock.
-   */
+  /** Model = what the element is doing now. */
   anchor(): void {
     if (this.locked || this.pending.length) return;
     const now = this.ctx.currentTime;
@@ -131,11 +116,7 @@ export class Deck {
     });
   }
 
-  /**
-   * LilyBloom Music: anchor() from the median of several readings (the element's
-   * clock moves in audio-callback steps), for a handover that has to land on
-   * the element's real position: the loop mix.
-   */
+  /** LilyBloom Music: anchor() from the median of several readings (the element's clock. */
   async anchorPrecise(samples = 9, spacingMs = 35): Promise<void> {
     if (this.audio.paused) return this.anchor();
     const offsets: number[] = [];
@@ -177,7 +158,7 @@ export class Deck {
     this.scheduleChange({ output: ctxTime, input, rate, active: false });
   }
 
-  /** Hold the element to its timeline from now until release(); [leader] is the deck to follow. */
+  /** Hold the element to its timeline from now until release(). */
   lock(leader: Deck | null = null): void {
     this.leader = leader;
     this.locked = true;
@@ -219,18 +200,11 @@ export class Deck {
     }
   }
 
-  /**
-   * AutoMix posted changes to the worklet only when imminent (< 2 s). The
-   * element has no scheduler at all, so a change is applied the moment its
-   * time comes, less the start latency for a start.
-   */
+  /** AutoMix posted changes to the worklet only when imminent (< 2 s). */
   private scheduleChange(p: Change): void {
     this.timeline.add(p);
     this.pending = this.pending.filter((q) => q.output < p.output);
     this.pending.push(p);
-    // The start (the first change, from paused) more than a moment away: put
-    // the element there now, so the seek's fetch is done by the time it plays.
-    // Later changes (the rate glide) must not move it.
     const first = this.pending[0]!;
     if (first === p && p.active && this.audio.paused && p.output - this.ctx.currentTime > 0.5) {
       this.audio.currentTime = p.input;
@@ -271,7 +245,6 @@ export class Deck {
       if (Math.abs(audio.currentTime - target) > 0.02) audio.currentTime = target;
       const asked = this.ctx.currentTime;
       const started = () => {
-        // How long the element took to move: next start leads by that much.
         const took = this.ctx.currentTime - asked;
         if (took > 0 && took < 1) this.latencySec = this.latencySec * 0.5 + took * 0.5;
       };
@@ -285,7 +258,7 @@ export class Deck {
     this.leader = null;
   }
 
-  /** The AudioContext time this deck's element is actually at, per its timeline; null when it isn't playing to one. */
+  /** The AudioContext time this deck's element is actually at, per its timeline. */
   private actualCtxTime(now: number): number | null {
     if (this.audio.paused || this.audio.seeking) return null;
     return this.timeline.ctxTimeAt(this.audio.currentTime, now - 10);
@@ -293,7 +266,6 @@ export class Deck {
 
   private servo(now: number) {
     const audio = this.audio;
-    // Following the outgoing deck: read this timeline where that element really is.
     const at = this.leader?.actualCtxTime(now) ?? now;
     const expected = this.timeline.trackTimeAt(at);
     const rate = this.timeline.rateAt(at);
@@ -305,13 +277,9 @@ export class Deck {
       this.errors = [];
       return;
     }
-    // currentTime moves in audio-callback steps; a short median keeps the
-    // nudge from chasing that jitter.
     this.errors.push(error);
     if (this.errors.length > 5) this.errors.shift();
     const smoothed = [...this.errors].sort((a, b) => a - b)[this.errors.length >> 1]!;
-    // While the deck is still quiet (an incoming track's first bars) it may
-    // be pulled harder: nobody hears a 10% nudge at -20 dB.
     const limit = this.gain.gain.value < 0.3 ? MAX_QUIET_NUDGE : MAX_NUDGE;
     const nudge = Math.abs(smoothed) < DEADBAND_SEC ? 0 : Math.max(-limit, Math.min(limit, -smoothed * SERVO_GAIN * (limit / MAX_NUDGE)));
     const want = rate * (1 + nudge);
@@ -336,7 +304,6 @@ export class Deck {
     try {
       this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
     } catch {
-      // param is locked by an active setValueCurveAtTime (mid-transition) — ignore
     }
   }
 }

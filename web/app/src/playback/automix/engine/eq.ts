@@ -25,7 +25,6 @@ export class ThreeBandEQ {
     try {
       this.param(band).setTargetAtTime(dB, this.ctx.currentTime, 0.02);
     } catch {
-      // param is locked by an active automation curve — ignore
     }
   }
 
@@ -38,10 +37,7 @@ export class ThreeBandEQ {
     this.param(band).setValueAtTime(dB, ctxTime);
   }
 
-  /**
-   * Scheduled linear ramp with an explicit anchor, so ramps compose with
-   * other future-scheduled values (param.value is only "now", not "then").
-   */
+  /** Scheduled linear ramp with an explicit anchor. */
   rampGain(band: Band, fromDb: number, toDb: number, startCtxTime: number, durationSec: number): void {
     const p = this.param(band);
     p.setValueAtTime(fromDb, startCtxTime);

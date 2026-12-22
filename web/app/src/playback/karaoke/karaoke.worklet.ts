@@ -1,13 +1,7 @@
-/**
- * Karaoke's cut in the audio graph: the front deck's element runs through VocalCut here,
- * between its source and the EQ. The page sends the masks for the playing track, the
- * slider's level, and anchors tying the element's time to the context's, from which each
- * block's track time is worked out; a seek is just an anchor that jumps.
- */
+/** Karaoke's cut in the audio graph: the front deck's element runs through VocalCut here. */
 import { VocalCut } from './dsp';
 import { MaskStore } from './masks';
 
-// AudioWorkletGlobalScope, which the DOM typings don't describe.
 declare const sampleRate: number;
 declare const currentTime: number;
 declare class AudioWorkletProcessor {
@@ -48,7 +42,6 @@ class KaraokeProcessor extends AudioWorkletProcessor {
     const sink = outputs[0] ?? [];
     const frames = sink[0]?.length ?? 0;
     if (source.length < 2) {
-      // Nothing playing, or a mono stream: no centre to find, so it passes as it is.
       sink.forEach((channel, c) => (source[c] ? channel.set(source[c]) : channel.fill(0)));
       return true;
     }

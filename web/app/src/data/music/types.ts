@@ -1,8 +1,4 @@
-/**
- * What the browse pages render, independent of YouTube.js's node classes.
- * Mappers (mappers.ts) build these from yt.music responses; pages never touch
- * a YouTube.js node directly.
- */
+/** What the browse pages render, independent of YouTube.js's node classes. */
 
 export type ItemKind = 'song' | 'video' | 'album' | 'playlist' | 'spotify-playlist' | 'artist' | 'episode' | 'podcast' | 'unknown';
 
@@ -21,7 +17,7 @@ export interface AlbumRef {
 /** Anything a shelf, grid or search result can hold. */
 export interface MusicItem {
   kind: ItemKind;
-  /** videoId for songs and videos; browse id for albums (MPREb_), playlists (VL…) and artists (UC…). */
+  /** videoId for songs and videos; browse id for albums (MPREb_). */
   id: string;
   title: string;
   /** The second line exactly as YouTube words it ("Album • Radiohead", "Single • 2021"). */
@@ -67,15 +63,9 @@ export interface Track {
   index: number | null;
   /** "19M plays", where YouTube shows it. */
   plays: string | null;
-  /**
-   * A row from another catalogue (a Spotify playlist) that has no YouTube
-   * Music version yet: still being looked for, or not found. Shown, never played.
-   */
+  /** A row from another catalogue (a Spotify playlist) that has no YouTube Music version. */
   unavailable?: 'matching' | 'missing';
-  /**
-   * Where this row sits in a playlist the account can edit: YouTube offers
-   * "Remove from playlist" in the row's own menu only then, naming the entry.
-   */
+  /** Where this row sits in a playlist the account can edit. */
   removal?: { playlistId: string; setVideoId: string } | null;
   /** The row's "Remove from history" token, on the History page only. */
   historyToken?: string | null;
@@ -92,10 +82,7 @@ export interface HeaderInfo {
   /** Album artist or playlist author. */
   artists: ArtistRef[];
   explicit: boolean;
-  /**
-   * The header's "Add to Library" toggle, when YouTube offers one: the list
-   * it saves and whether it already is. Only meaningful signed in.
-   */
+  /** The header's "Add to Library" toggle, when YouTube offers one. */
   library: { playlistId: string; saved: boolean } | null;
 }
 
@@ -153,7 +140,7 @@ export interface SearchResults {
 }
 
 export interface Suggestions {
-  /** Text completions; `typed` is the part matching the input (shown primary), the rest secondary. */
+  /** Text completions; `typed` is the part matching the input (shown primary). */
   queries: { text: string; typed: string; rest: string }[];
   items: MusicItem[];
 }

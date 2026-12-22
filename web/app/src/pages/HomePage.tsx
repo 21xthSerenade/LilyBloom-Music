@@ -11,11 +11,7 @@ const RECENT_TITLE = 'Recently Played';
 const RECENT_LIMIT = 20;
 const RECENT_SOURCE = { title: RECENT_TITLE, type: 'home' as const };
 
-/**
- * The account's listening history, newest first, one row per song
- * (YtMusicRepository.recentlyPlayed): the first 20, signed in only. The same
- * query as Library's Recently Played, so either page warms the other.
- */
+/** The account's listening history, newest first. */
 function useRecentlyPlayed(): Track[] {
   const history = useLibrary('recent');
   const first = history.data?.pages[0]?.data.tracks ?? [];
@@ -30,8 +26,6 @@ export default function HomePage() {
   const recent = useRecentlyPlayed();
   const sentinel = useRef<HTMLDivElement>(null);
 
-  // Loads the next shelves before the bottom comes into view; after a failed
-  // page it waits for Try Again rather than retrying on every scroll.
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !home.hasNextPage || home.isFetchNextPageError) return;
@@ -53,7 +47,6 @@ export default function HomePage() {
       </>
     );
   }
-  // Only a failed first page replaces the feed; a later one is shown under it.
   if (home.isError && !home.data) {
     return (
       <>
@@ -64,7 +57,6 @@ export default function HomePage() {
   }
   if (!home.data) return <HomeSkeleton />;
 
-  // YouTube's feed can carry its own, older Recently Played; the history wins, as on the phone.
   const shelves = home.data.pages
     .flatMap((page) => page.data)
     .filter((shelf) => !(recent.length > 0 && shelf.title.trim().toLowerCase() === RECENT_TITLE.toLowerCase()));

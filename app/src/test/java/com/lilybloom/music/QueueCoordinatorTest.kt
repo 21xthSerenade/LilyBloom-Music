@@ -94,7 +94,6 @@ class QueueCoordinatorTest {
 
     @Test
     fun `buildContextQueue preserves sequential order, user queue behind selected, and sets correct startIndex`() {
-        // Current timeline: [Track 0 (playing)] + [User Q 1] + [User Q 2] + [Old Autoplay]
         val userQ1 = testSong("u1", tier = QueueTier.USER_QUEUE, entryId = "entry-u1")
         val userQ2 = testSong("u2", tier = QueueTier.USER_QUEUE, entryId = "entry-u2")
         val currentTimeline = listOf(
@@ -114,12 +113,10 @@ class QueueCoordinatorTest {
             currentTimeline = currentTimeline,
             currentIndex = 0,
             newContextSongs = albumSongs,
-            selectedIndex = 1, // User tapped album-2 (middle track)
+            selectedIndex = 1,
             contextSource = QueueSource("Abbey Road", PlaybackSourceType.BROWSE, "album-id"),
         )
 
-        // Expected: [album-1] (preceding) + [album-2] (selected) + [userQ1, userQ2] + [album-3] (following)
-        // startIndex = 1 (album-2)
         assertEquals(1, result.startIndex)
         assertEquals(5, result.timeline.size)
 
@@ -172,7 +169,7 @@ class QueueCoordinatorTest {
             currentTimeline = currentTimeline,
             currentIndex = 0,
             newContextSongs = albumSongs,
-            selectedIndex = 2, // Last track
+            selectedIndex = 2,
             contextSource = QueueSource("Abbey Road", PlaybackSourceType.BROWSE, "album-id"),
         )
 
@@ -281,7 +278,7 @@ class QueueCoordinatorTest {
         )
 
         val index = QueueCoordinator.findUserQueueInsertionIndex(timeline, currentIndex = 0, isNext = false)
-        assertEquals(3, index) // Ahead of c1
+        assertEquals(3, index)
     }
 
     @Test
@@ -293,7 +290,7 @@ class QueueCoordinatorTest {
         )
 
         val index = QueueCoordinator.findUserQueueInsertionIndex(timeline, currentIndex = 0, isNext = false)
-        assertEquals(1, index) // Ahead of c1
+        assertEquals(1, index)
     }
 
     @Test
@@ -418,7 +415,6 @@ class QueueCoordinatorTest {
 
         val result = QueueCoordinator.buildJumpQueue(timeline, currentIndex = 0, targetIndex = 4)!!
 
-        // a1 was skipped over and c1 was the old context; a3 is still to come.
         assertEquals(listOf("a2", "u1", "a3"), result.map { it.videoId })
         assertEquals(QueueTier.CONTEXT, result[0].queueTier)
         assertEquals(QueueTier.AUTOPLAY, result[2].queueTier)
@@ -471,7 +467,6 @@ class QueueCoordinatorTest {
         assertNotNull(result)
         result!!
 
-        // Expected: [u2] + [u3] + [c1] + [a1] (u1 was skipped and dropped)
         assertEquals(4, result.size)
         assertEquals("u2", result[0].videoId)
         assertEquals(QueueTier.USER_QUEUE, result[0].queueTier)
@@ -553,12 +548,8 @@ class QueueCoordinatorTest {
             }
         } as Player
 
-        // Jump to a1 (index 3). The timeline is passed in because a MediaItem's
-        // tier can't be read back on the JVM; the promotion of a1 to CONTEXT is
-        // covered by the buildJumpQueue tests.
         QueueCoordinator.jumpToQueueItem(player, targetIndex = 3, cachedTimeline = songs)
 
-        // Playlist should now be: [history0 (retained), a1 (now active), u1 (preserved)]
         assertEquals(3, items.size)
         assertEquals(1, activeIndex)
         assertEquals(listOf("history0", "a1", "u1"), items.map { it.mediaId })
@@ -584,7 +575,7 @@ class QueueCoordinatorTest {
             currentTimeline = currentTimeline,
             currentIndex = 0,
             newContextSongs = trackSet,
-            selectedIndex = 2, // Track 3 tapped
+            selectedIndex = 2,
             contextSource = albumSource,
         )
 
@@ -592,7 +583,7 @@ class QueueCoordinatorTest {
             currentTimeline = currentTimeline,
             currentIndex = 0,
             newContextSongs = trackSet,
-            selectedIndex = 2, // Track 3 tapped
+            selectedIndex = 2,
             contextSource = playlistSource,
         )
 
@@ -612,7 +603,6 @@ class QueueCoordinatorTest {
         albumResult.timeline.forEach { assertNotNull(it.queueEntryId) }
         playlistResult.timeline.forEach { assertNotNull(it.queueEntryId) }
 
-        // Source-specific fields reflect their respective collection sources
         assertEquals(List(5) { "Abbey Road" }, albumResult.timeline.filter { it.queueTier == QueueTier.CONTEXT }.map { it.playbackSource })
         assertEquals(List(5) { "Classic Rock" }, playlistResult.timeline.filter { it.queueTier == QueueTier.CONTEXT }.map { it.playbackSource })
     }
@@ -656,14 +646,11 @@ class QueueCoordinatorTest {
     @Test
     fun `mid-playback shuffle restoration behaves identically for Album and Playlist`() {
         val originalIds = listOf("track-1", "track-2", "track-3", "track-4", "track-5")
-        // Playing at track-2, remaining upcoming unplayed tracks are track-3, track-4, track-5
-        // Shuffled order of upcoming:
         val upcomingShuffled = listOf("track-5", "track-3", "track-4")
 
         val albumRestoredIndices = QueueShuffle.restoreOrder(upcomingShuffled, originalIds, "track-2")
         val playlistRestoredIndices = QueueShuffle.restoreOrder(upcomingShuffled, originalIds, "track-2")
 
-        // Both restore to the exact same relative indices [1, 2, 0] corresponding to track-3, track-4, track-5
         assertEquals(albumRestoredIndices, playlistRestoredIndices)
         val restoredIds = albumRestoredIndices.map { upcomingShuffled[it] }
         assertEquals(listOf("track-3", "track-4", "track-5"), restoredIds)
@@ -671,14 +658,12 @@ class QueueCoordinatorTest {
 
     @Test
     fun `duplicate track restore resolves identically regardless of collection source`() {
-        // Deluxe album with reprise or playlist with duplicate track
         val originalWithDuplicates = listOf("song-A", "song-B", "song-A", "song-C")
         val upcomingShuffled = listOf("song-C", "song-A", "song-B", "song-A")
 
         val restored = QueueShuffle.restoreOrder(upcomingShuffled, originalWithDuplicates)
         val restoredIds = restored.map { upcomingShuffled[it] }
 
-        // FIFO resolution restores first song-A, then song-B, second song-A, then song-C
         assertEquals(listOf("song-A", "song-B", "song-A", "song-C"), restoredIds)
     }
 
@@ -687,7 +672,7 @@ class QueueCoordinatorTest {
         val tracks = listOf(
             testSong("song-A", tier = QueueTier.CONTEXT, entryId = "e-A1"),
             testSong("song-B", tier = QueueTier.CONTEXT, entryId = "e-B"),
-            testSong("song-A", tier = QueueTier.CONTEXT, entryId = "e-A2"), // duplicate
+            testSong("song-A", tier = QueueTier.CONTEXT, entryId = "e-A2"),
             testSong("song-C", tier = QueueTier.CONTEXT, entryId = "e-C"),
         )
         val albumResult = QueueCoordinator.buildContextQueue(
@@ -711,7 +696,6 @@ class QueueCoordinatorTest {
         assertEquals(albumResult.timeline.map { it.videoId }, playlistResult.timeline.map { it.videoId })
         assertEquals(albumResult.timeline.map { it.queueTier }, playlistResult.timeline.map { it.queueTier })
 
-        // Both duplicate occurrences retain distinct queueEntryIds
         assertNotEquals(albumResult.timeline[0].queueEntryId, albumResult.timeline[2].queueEntryId)
         assertNotEquals(playlistResult.timeline[0].queueEntryId, playlistResult.timeline[2].queueEntryId)
     }
@@ -820,7 +804,6 @@ class QueueCoordinatorTest {
                     val to = args[1] as Int
                     queueEditCallCount++
                     items.add(to, items.removeAt(from))
-                    // ExoPlayer keeps the playing item current through a move.
                     activeIndex = when {
                         activeIndex == from -> to
                         from < activeIndex && to >= activeIndex -> activeIndex - 1
@@ -880,7 +863,6 @@ class QueueCoordinatorTest {
 
     @Test
     fun `replayFromHistory plays the row at the playhead and keeps later history behind it`() {
-        // A search pick, its AutoPlay, the next search pick (playing), then what is upcoming.
         val tiers = listOf(
             "s1" to QueueTier.CONTEXT,
             "a1" to QueueTier.AUTOPLAY,
@@ -1202,7 +1184,6 @@ class QueueCoordinatorTest {
         assertEquals(2, upcoming.size)
         assertEquals(setOf(3, 4), upcoming.map { it.canonicalIndex }.toSet())
 
-        // Timeline size is preserved (exactly 5 collection songs, zero duplicates)
         assertEquals(5, testPlayer.items.size)
     }
 
@@ -1337,7 +1318,6 @@ class QueueCoordinatorTest {
         }
         QueueShuffle.setCanonicalContext(canonicalItems)
 
-        // Simulate starting with shuffle ON picking track-4 (index 4)
         val selectedIndex = 4
         val startingOrder = QueueShuffle.startingOrder(albumTracks, selectedIndex)
         assertEquals("track-4", startingOrder[0].videoId)
@@ -1365,7 +1345,6 @@ class QueueCoordinatorTest {
         // Upcoming contains track-5..9 in canonical order
         assertEquals(listOf("track-5", "track-6", "track-7", "track-8", "track-9"), testPlayer.items.drop(5).map { it.mediaId })
 
-        // Hitting Prev steps backwards through preceding tracks: 3 -> 2 -> 1 -> 0
         testPlayer.player.seekToPreviousMediaItem()
         assertEquals(3, testPlayer.activeIndex)
         assertEquals("track-3", testPlayer.items[testPlayer.activeIndex].mediaId)
@@ -1441,21 +1420,17 @@ class QueueCoordinatorTest {
         val testPlayer = TestPlayer(playerItems, activeIndex = 0)
         QueueShuffle.setEnabled(true)
 
-        // Turn shuffle OFF: full album restored with c3 at index 3
         QueueShuffle.toggle(testPlayer.player)
         assertEquals(3, testPlayer.activeIndex)
         assertEquals("c3", testPlayer.items[testPlayer.activeIndex].mediaId)
 
-        // Now user jumps forward in context queue to c7 (index 7)
         QueueCoordinator.jumpToQueueItem(testPlayer.player, targetIndex = 7, cachedTimeline = songs)
         assertEquals(7, testPlayer.activeIndex)
         assertEquals("c7", testPlayer.items[testPlayer.activeIndex].mediaId)
         assertEquals(10, testPlayer.items.size)
 
-        // All preceding tracks (c0..c6) remain intact in history!
         assertEquals((0..6).map { "c$it" }, testPlayer.items.take(7).map { it.mediaId })
 
-        // Hitting Prev steps backward through history: 6 -> 5 -> 4 -> 3 -> 2 -> 1 -> 0
         for (expectedIdx in 6 downTo 0) {
             testPlayer.player.seekToPreviousMediaItem()
             assertEquals(expectedIdx, testPlayer.activeIndex)
@@ -1481,7 +1456,6 @@ class QueueCoordinatorTest {
         val testPlayer = TestPlayer(playerItems, activeIndex = 0)
         QueueShuffle.setEnabled(true)
 
-        // While shuffle is ON, user jumps forward to item at index 4 in the shuffled queue
         val targetItem = testPlayer.items[4]
         val targetCanonicalIdx = targetItem.canonicalIndex!!
         QueueCoordinator.jumpToQueueItem(testPlayer.player, targetIndex = 4)
@@ -1492,7 +1466,6 @@ class QueueCoordinatorTest {
         QueueShuffle.toggle(testPlayer.player)
         assertEquals(false, QueueShuffle.enabled.value)
 
-        // Entire collection is restored around targetCanonicalIdx!
         assertEquals(10, testPlayer.items.size)
         assertEquals(targetCanonicalIdx, testPlayer.activeIndex)
         assertEquals(targetItem.mediaId, testPlayer.items[testPlayer.activeIndex].mediaId)

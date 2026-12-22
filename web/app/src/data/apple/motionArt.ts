@@ -72,7 +72,7 @@ export const useAppleSettings = create<{
   ),
 );
 
-const AMP = 'https://amp-api.music.apple.com/v1/catalog';
+const AMP = 'https:
 
 /** Motion artwork is per storefront: the browser's region when it names one. */
 const storefront = (() => {
@@ -95,11 +95,7 @@ async function catalog(path: string, params: Record<string, string | number>): P
 const hitsOf = (root: Json | null, type: string): Json[] =>
   ((obj(obj(root?.results)?.[type])?.data as Json[] | undefined) ?? []).filter((h): h is Json => !!obj(h));
 
-/**
- * The motion artwork for a track (AppleMusicCanvas.search): a scored song
- * search, then the clip inline on the hit or on its album. Null when Apple has
- * none that clears the bar.
- */
+/** The motion artwork for a track (AppleMusicCanvas.search): a scored song search. */
 export async function fetchTrackMotion(title: string, artist: string, album: string | null): Promise<AppleMotion | null> {
   const root = await catalog('search', {
     term: songTerm(title, artist, album),
@@ -111,7 +107,6 @@ export async function fetchTrackMotion(title: string, artist: string, album: str
   for (const song of ranked(hitsOf(root, 'songs'), title, artist, album)) {
     const attributes = obj(song.attributes);
     const found = { title: str(attributes?.name) || null, artist: str(attributes?.artistName) || null, album: str(attributes?.albumName) || null };
-    // Some searches carry the clip inline, which saves the album round trip.
     const inline = motionUrls(attributes?.editorialVideo);
     if (inline && matches(found, title, artist, album)) return inline;
 
@@ -141,10 +136,9 @@ export async function fetchAlbumMotion(album: string, artist: string): Promise<A
   return null;
 }
 
-// Apple's hosts are optional extension permissions: once allowed, the lookups they refused run again.
 onGranted(() => void queryClient.invalidateQueries({ queryKey: ['apple', 'motion'] }));
 
-/** Whether a clip may be looked up and shown at all: the setting on, motion allowed, not metered. */
+/** Whether a clip may be looked up and shown at all: the setting on, motion allowed. */
 function useMotionAllowed(): boolean {
   const enabled = useAppleSettings((s) => s.motion);
   const still = useReducedMotion();

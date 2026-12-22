@@ -49,11 +49,7 @@ import com.lilybloom.music.wear.data.PhoneLink
 import com.lilybloom.music.wear.data.Queue
 import com.lilybloom.music.wear.data.QueueRow
 
-/**
- * Up Next. Text first, thumbnails a beat later — see PhoneLink.applyQueue —
- * and asked for again whenever the playing track changes, so the list is never
- * the one from two songs ago.
- */
+/** Up Next. */
 @Composable
 fun QueueScreen(
     queue: Queue?,
@@ -206,7 +202,6 @@ private fun ToggleCell(
     badge: String? = null,
 ) {
     Cell(onClick = onClick) {
-        // On: a filled disc, as the phone's player highlights shuffle and repeat.
         val disc = when {
             !active -> Color.White.copy(alpha = 0.12f)
             activeTint != null -> activeTint.copy(alpha = 0.20f)
@@ -296,11 +291,7 @@ private fun Hint(text: String) {
     )
 }
 
-/**
- * Where the music plays: this watch, or any output the phone has. Picking the
- * watch hands the queue over from the phone; picking a phone output while the
- * watch plays hands it back, through that output.
- */
+/** Where the music plays: this watch, or any output the phone has. */
 @Composable
 fun OutputScreen(link: PhoneLink, onDone: () -> Unit) {
     LaunchedEffect(Unit) { link.requestOutputs() }

@@ -12,12 +12,7 @@ import com.lilybloom.music.ui.components.ConfirmationAlert
 import com.lilybloom.music.ui.components.InfoAlert
 import dev.chrisbanes.haze.HazeState
 
-/**
- * Settings' question before Karaoke (beta) goes on: Automix stops, the phone may run hot,
- * and a slower phone may not manage it. Raised from Settings, drawn at the app's root where
- * the frosted alerts are; an object rather than state in the root composable, which is as
- * large as the JVM lets a method be.
- */
+/** Settings' question before Karaoke (beta) goes on: Automix stops, the phone may run hot. */
 object KaraokeAlert {
     var asking by mutableStateOf(false)
 }

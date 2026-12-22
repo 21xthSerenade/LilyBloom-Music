@@ -60,19 +60,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
 
-/**
- * The Profile page: who is signed in, the counts that belong to that
- * account, and every integration hanging off it, in one iOS-style grouped
- * list. The cards follow the Appearance Liquid Glass setting through
- * [lightweightLiquidGlass] — translucent with a bright rim while it is on,
- * a clean flat fill while it is off — with the structure identical in both
- * states and a neutral white accent in either theme.
- *
- * [likedCount] and [playlistCount] are the real account counts, or null
- * while the library behind them is still loading, so the card shows a dash
- * rather than a made-up zero. The streak is read on the page itself, from
- * the same on-device listening record as Home and Library.
- */
+/** The Profile page: who is signed in, the counts that belong to that account. */
 @Composable
 fun AccountAndScrobblingScreen(
     signedIn: Boolean,
@@ -157,8 +145,6 @@ fun AccountAndScrobblingScreen(
             ProfileRow(
                 iconPainter = painterResource(Res.drawable.spotify_logo),
                 title = stringResource(R.string.spotify),
-                // The import action is the status until Spotify is linked;
-                // after that the row reports the connection itself.
                 value = stringResource(
                     if (spotifyConnected.isNotBlank()) {
                         R.string.connected
@@ -184,8 +170,6 @@ fun AccountAndScrobblingScreen(
             ProfileRow(
                 icon = SfIcons.Cloud,
                 title = stringResource(R.string.webdav),
-                // Configured on this device is the status the app can
-                // state without probing the server from this page.
                 value = stringResource(
                     if (WebDavConfig.isConfigured(webdavUrl)) {
                         R.string.connected
@@ -235,8 +219,6 @@ fun AccountAndScrobblingScreen(
             }
         }
 
-        // Everything below predates this page's redesign and keeps its
-        // existing behaviour; it simply wears the same grouped material.
         if (signedIn) {
             ProfileGroup(header = stringResource(R.string.youtube_music)) {
                 ProfileRow(
@@ -246,9 +228,6 @@ fun AccountAndScrobblingScreen(
                     onClick = onSwitchChannel,
                 )
                 RowDivider()
-                // With the account because it is a claim about the account:
-                // only a signed-in Premium session is offered the higher
-                // Opus rung.
                 ProfileRow(
                     icon = SfIcons.AutoAwesome,
                     title = stringResource(R.string.youtube_premium_audio),
@@ -497,10 +476,6 @@ fun AccountAndScrobblingScreen(
                 }
             }
         } else {
-            // Left in place rather than dropped: a section that simply
-            // vanishes reads as a feature that never existed, and this one
-            // is coming back. The rows are dimmed and inert via
-            // `enabled = false`.
             ProfileGroup(
                 header = stringResource(R.string.scrobbling),
                 footer = stringResource(R.string.scrobbling_paused_footer),
@@ -540,12 +515,7 @@ fun AccountAndScrobblingScreen(
     }
 }
 
-/**
- * The large account card at the head of Profile: avatar, name, email and
- * the YouTube Music connection state, with the liked, playlist and streak
- * counts along the foot. Tapping it switches account while signed in and
- * starts sign-in while signed out, as the account card it replaces did.
- */
+/** The large account card at the head of Profile: avatar, name. */
 @Composable
 private fun ProfileAccountCard(
     signedIn: Boolean,
@@ -652,8 +622,6 @@ private fun ProfileAvatar(signedIn: Boolean, account: Account?) {
                     CircleShape,
                 ),
         )
-        // No photo on the account: the initial on a neutral inverted disc,
-        // white on dark and black on light, never a tinted gradient.
         signedIn && initial != null -> Box(
             modifier = Modifier
                 .size(72.dp)
@@ -716,12 +684,7 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
     }
 }
 
-/**
- * One inset group of Profile rows: an uppercase neutral header, the glass
- * or flat card under it, and an optional plain-language [footer]. Unlike
- * the Settings group it carries no coloured dot, so the page accent stays
- * neutral white in both Liquid Glass states.
- */
+/** One inset group of Profile rows: an uppercase neutral header. */
 @Composable
 private fun ProfileGroup(
     header: String,
@@ -764,11 +727,7 @@ private fun ProfileGroup(
     }
 }
 
-/**
- * A Profile row: a glyph in a neutral circle, the title (and optional
- * subtitle or badge), then on the right either [trailing], the status
- * [value], and a chevron where the row leads somewhere.
- */
+/** A Profile row: a glyph in a neutral circle, the title (and optional subtitle or badge). */
 @Composable
 private fun ProfileRow(
     icon: ImageVector? = null,

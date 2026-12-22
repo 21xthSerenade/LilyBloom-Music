@@ -20,13 +20,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Android Auto's queue list is fed by the platform session's queue, and a resent queue
- * redraws that list from the top. A driver reported the queue jumping back to the top
- * after scrolling, during ordinary playback, so this connects the way the car does
- * (the framework's legacy browser and controller), plays a queue, and counts what the
- * car would be sent while nobody touches anything.
- */
+/** Android Auto's queue list is fed by the platform session's queue. */
 @RunWith(AndroidJUnit4::class)
 class AutoQueueChurnTest {
 
@@ -59,8 +53,6 @@ class AutoQueueChurnTest {
         assertTrue("browser never connected", connected.await(15, TimeUnit.SECONDS))
 
         val queueChanges = AtomicInteger()
-        // A resend whose rows match the last one: nothing for the car to show, but it still
-        // redraws the list from the top. Counted from the start, not only once playback settles.
         val identicalResends = AtomicInteger()
         val metadataChanges = AtomicInteger()
         val playing = CountDownLatch(1)
@@ -68,7 +60,6 @@ class AutoQueueChurnTest {
             private var last: List<String> = emptyList()
 
             override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) {
-                // What the car's list draws for each row, so a resend says which rows moved.
                 val rows = queue.orEmpty().map { item ->
                     val d = item.description
                     "#${item.queueId} ${d.mediaId} | ${d.title} | ${d.subtitle} | ${d.iconUri}"
@@ -96,21 +87,17 @@ class AutoQueueChurnTest {
         main.post {
             controller = MediaController(context, browser!!.sessionToken).also {
                 it.registerCallback(callback, main)
-                // What a voice "play music" or a tab tap sends: a whole queue to play.
                 it.transportControls.playFromMediaId("quick_picks", null)
             }
         }
         assertTrue("playback never started", playing.await(30, TimeUnit.SECONDS))
 
-        // Let the queue settle (the first resend after starting is expected), then watch.
         Thread.sleep(5_000)
         queueChanges.set(0)
         metadataChanges.set(0)
         Thread.sleep(30_000)
 
         Log.i(TAG, "in 30 s of steady playback: ${queueChanges.get()} queue resends, ${metadataChanges.get()} metadata updates; ${identicalResends.get()} identical resends in all")
-        // One is the playing track's duration arriving, which the seek bar needs; no other track
-        // started, so anything more is a track loading ahead or settling.
         assertTrue(
             "the queue was resent ${identicalResends.get()} times with every row unchanged; one is the playing track's duration",
             identicalResends.get() <= 1,

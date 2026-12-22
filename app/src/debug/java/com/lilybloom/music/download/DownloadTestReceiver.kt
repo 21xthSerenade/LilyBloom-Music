@@ -21,14 +21,7 @@ import java.security.MessageDigest
 import java.util.Properties
 import java.util.concurrent.TimeUnit
 
-/**
- * Debug-only adb entry point for the process-death integration test.
- *
- * Instrumentation cannot own phase 1: Android force-stops the target app when
- * an instrumentation run finishes, which also cancels its WorkManager jobs.
- * This receiver seeds the same work from a normal app process, so the host can
- * SIGKILL that process and leave the scheduler untouched.
- */
+/** Debug-only adb entry point for the process-death integration test. */
 class DownloadTestReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -43,9 +36,6 @@ class DownloadTestReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_VERIFY -> {
-                // Verification waits for WorkManager, so it must not hold the
-                // broadcast open: a goAsync result kept for longer than the
-                // broadcast timeout is an ANR even though it is not on main.
                 pending.finish()
                 scope.launch { verify(app) }
             }

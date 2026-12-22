@@ -2,11 +2,7 @@ import { line, type LyricLine } from './model';
 
 type Obj = Record<string, unknown>;
 
-/**
- * The Lyrics tab's browse id on a `next` response.
- *
- * Matched by the page type rather than the tab's label, which is translated.
- */
+/** The Lyrics tab's browse id on a `next` response. */
 export function findLyricsBrowseId(node: unknown): string | null {
   if (Array.isArray(node)) {
     for (const child of node) {
@@ -29,13 +25,7 @@ export function findLyricsBrowseId(node: unknown): string | null {
   return null;
 }
 
-/**
- * YouTube Music's line-synced lyrics, where the track has them.
- *
- * The mobile client answers with `timedLyricsData`, one entry per line and a
- * `cueRange` for each. There are no word timings in it: the app lights the
- * whole line, as it does for any other line-synced provider.
- */
+/** YouTube Music's line-synced lyrics, where the track has them. */
 export function timedYoutubeLyrics(data: unknown): LyricLine[] | null {
   const entries = findArray(data, 'timedLyricsData');
   if (!entries) return null;

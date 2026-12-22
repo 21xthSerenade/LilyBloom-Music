@@ -50,13 +50,12 @@ struct Biquad {
 };
 
 struct Deck {
-  // The decoded region, planar, at the renderer's rate.
   std::vector<float> left;
   std::vector<float> right;
   /** Track seconds of region sample 0. */
   double regionStart = 0;
 
-  /** Loop bounds in region samples, and where the loop lets go (unwrapped samples; huge = never). */
+  /** Loop bounds in region samples, and where the loop lets go (unwrapped samples. */
   int64_t loopStart = 0;
   int64_t loopEnd = 0;
   double releaseAt = 1e18;
@@ -68,7 +67,7 @@ struct Deck {
   bool runOn = false;
   /** Mix seconds after which the deck renders nothing at all. */
   double stopAt = 1e18;
-  /** Seconds of pre-roll before its first knot, so its first audible sample is already settled. */
+  /** Seconds of pre-roll before its first knot. */
   double preroll = 0.4;
   /** A plain gain on the deck (loudness matching between the two songs). */
   float level = 1;
@@ -77,24 +76,23 @@ struct Deck {
   Envelope lowDb;
   Envelope highPassHz;
 
-  /** Unwrapped region-sample position at which the deck fades out over [fadeSamples]; negative = never. */
+  /** Unwrapped region-sample position at which the deck fades out over [fadeSamples]. */
   std::atomic<double> fadeOutAt{-1.0};
   /** Track seconds heard at the end of the last rendered block. */
   std::atomic<double> heard{0.0};
 
-  // Live state, render thread only.
   signalsmith::stretch::SignalsmithStretch<float> stretch;
   bool started = false;
   bool finished = false;
-  double readPos = 0;      // unwrapped region samples, the next input sample to feed
-  double heardPos = 0;     // unwrapped region samples heard at the end of the last block
+  double readPos = 0;
+  double heardPos = 0;
   double lastKnotHeard = 0;
   Biquad shelf;
   Biquad highPass;
   float shelfDb = 0;
   float highPassFreq = 0;
 
-  /** Track seconds an unwrapped position plays (continuous; the loop and its release applied). */
+  /** Track seconds an unwrapped position plays (continuous. */
   double trackSecondsAt(double unwrapped, double sampleRate) const;
   /** The unwrapped position, after the release, that plays track second [seconds]. */
   double releasedPositionOf(double seconds, double sampleRate) const;
@@ -119,10 +117,7 @@ class Renderer {
   /** The earliest mix frame anything renders at (negative: before t0). */
   int64_t firstFrame() const;
 
-  /**
-   * Renders [frames] stereo frames starting at mix frame [frame] into
-   * [interleaved] (overwritten). Frames must be asked for in order.
-   */
+  /** Renders [frames] stereo frames starting at mix frame [frame] into [interleaved]. */
   void render(int64_t frame, float* interleaved, int frames);
 
  private:
@@ -134,4 +129,4 @@ class Renderer {
   std::vector<float> mixLeft_, mixRight_;
 };
 
-}  // namespace lilybloom::loopmix
+}

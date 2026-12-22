@@ -64,17 +64,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-/**
- * The profile popup under the top-right avatar: switch account, add an
- * account, manage the signed-in accounts, or step into Settings.
- *
- * A floating card anchored to the corner the avatar sits in, in the app's
- * own material: frosted over the page, and while Liquid Glass is on in
- * Appearance the frost thins and the glass rim joins it, so the popup
- * belongs to the same surface family as the bars. The accent is neutral
- * in both themes — the selected profile is a soft neutral pill with an
- * inverted check, never the theme's tinted container colour.
- */
+/** The profile popup under the top-right avatar: switch account, add an account. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AccountProfileSelector(
@@ -95,11 +85,6 @@ fun AccountProfileSelector(
     val shape = MaterialTheme.shapes.extraLarge
     val surface = MaterialTheme.colorScheme.surface
     val dark = surface.luminance() < 0.5f
-    // The thin material lets too much of the page through behind the text. Dark
-    // mode gets a black wash over it; light mode a white one, which keeps the
-    // dark text readable over a busy cover instead of muddying it. Liquid
-    // glass thins the wash back: the rim carries the edge, and more of the
-    // page showing through is the point of the material.
     val material = HazeMaterials.thin(surface)
     val style = remember(material, dark, glassOn) {
         val wash = when {
@@ -143,12 +128,8 @@ fun AccountProfileSelector(
                         )
                     },
                 )
-                // The same hairline the mini player and the nav bar wear,
-                // and the liquid glass rim over it while glass is on.
                 .border(
                     0.5.dp,
-                    // White on dark like the bars; a light surface has nothing
-                    // for a white hairline to show against.
                     if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
                     shape,
                 )
@@ -303,8 +284,6 @@ private fun ProfileRow(
             )
         }
         if (selected && !managing) {
-            // The neutral selected mark: an inverted disc, as the studios'
-            // chosen state wears, rather than a tinted check.
             Box(
                 Modifier.size(26.dp).clip(CircleShape)
                     .background(MaterialTheme.colorScheme.onSurface),
@@ -360,8 +339,6 @@ private fun SelectorAction(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // A neutral tile in the avatars' column, as a settings row wears,
-        // so the labels line up with the names above.
         Box(
             Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))

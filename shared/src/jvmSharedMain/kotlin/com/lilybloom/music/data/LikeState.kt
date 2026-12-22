@@ -5,13 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Ratings changed during this app session, shared by the UI and playback service.
- *
- * The library remains the source for ratings that were already known at load time;
- * these overrides win over it so a notification tap and a player-screen tap paint
- * the same result immediately.
- */
+/** Ratings changed during this app session, shared by the UI and playback service. */
 object LikeState {
     private val _overrides = MutableStateFlow<Map<String, LikeStatus>>(emptyMap())
     val overrides: StateFlow<Map<String, LikeStatus>> = _overrides.asStateFlow()
@@ -20,13 +14,7 @@ object LikeState {
         _overrides.value += (videoId to status)
     }
 
-    /**
-     * Records a rating read off a track's own menu, but only when the menu
-     * actually states one. A missing like button or an absent rating (null)
-     * must never overwrite what this session already knows — kept null
-     * rather than INDIFFERENT so the two stay distinct — and an explicit
-     * override already made this session always wins.
-     */
+    /** Records a rating read off a track's own menu. */
     fun rememberStated(videoId: String, stated: LikeStatus?) {
         if (stated != null && stated != LikeStatus.INDIFFERENT && videoId !in _overrides.value) {
             set(videoId, stated)

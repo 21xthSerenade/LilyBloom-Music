@@ -16,18 +16,13 @@ import com.lilybloom.music.playback.AudioOutputPolicy
 import com.lilybloom.music.playback.AudioRouting
 import com.lilybloom.music.playback.audio.bluetooth.BluetoothTelemetry
 
-/**
- * Output transport mechanism selected by the universal best-path engine.
- */
+/** Output transport mechanism selected by the universal best-path engine. */
 enum class TransportType(val label: String) {
     AUDIO_TRACK("AudioTrack"),
     AUDIO_TRACK_DIRECT("AudioTrack (Direct)"),
 }
 
-/**
- * Authoritative rationale when the audio pipeline falls back from the listener's requested
- * format or transport to a lower-precision or system-mixed path.
- */
+/** Authoritative rationale when the audio pipeline falls back from the listener's. */
 enum class FallbackReason(val label: String) {
     NONE("None"),
     UNSUPPORTED_FORMAT("Unsupported source format"),
@@ -77,10 +72,7 @@ data class OutputDescriptor(
     val fallbackDetail: String? = null,
 )
 
-/**
- * Complete, authoritative snapshot of the 6-layer audio pipeline state:
- * Source -> Decoder -> DSP -> Route -> Output -> System.
- */
+/** Complete, authoritative snapshot of the 6-layer audio pipeline state. */
 data class OutputNegotiationResult(
     val source: SourceDescriptor,
     val decoder: DecoderDescriptor,
@@ -93,27 +85,7 @@ data class OutputNegotiationResult(
         get() = output.isDirect || output.systemMixerRateHz == null || output.sampleRateHz == output.systemMixerRateHz
 }
 
-/**
- * Universal Best-Path Output Selection Engine.
- *
- * Deterministic selection order:
- * 1. Native/direct playback when Android exposes a direct path for the exact format/rate/channel configuration.
- * 2. Highest-quality Android Bluetooth output actually supported by the active route.
- * 3. Highest-quality normal AudioTrack route supported by the active route.
- * 4. Safe fallback.
- *
- * This describes the ordinary sink only. A track on the bit-perfect output
- * ([com.lilybloom.music.playback.audio.bitperfect.BitPerfectRoutingSink])
- * never reaches it, and reports through
- * [com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput.status].
- *
- * Core Rules:
- * - Internal DSP is ALWAYS canonical Float32.
- * - Built-in phone speaker is strictly capped at 16-bit PCM for hardware safety.
- * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.
- * - Native source sample rate is prioritized to eliminate unnecessary SRC.
- * - Zero marketing claims: only factual, runtime-verified capabilities are reported.
- */
+/** Universal Best-Path Output Selection Engine. */
 object OutputNegotiator {
 
     fun negotiate(
@@ -197,7 +169,6 @@ object OutputNegotiator {
         val advertisesFloat = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_FLOAT)
         val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)
 
-        // 1. Phone Speaker Safety Rule: Always cap at PCM16
         if (routeKind == AudioRouting.Kind.PHONE) {
             val fallbackReason = if (requestedMode == OutputPcmMode.FLOAT_32) {
                 FallbackReason.ROUTE_LIMITATION
@@ -221,8 +192,6 @@ object OutputNegotiator {
             )
         }
 
-        // 2. Android DIRECT Playback Evaluation (API 33+)
-        // Priority 3A: Direct Float32
         if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat) {
             return OutputDescriptor(
                 transport = TransportType.AUDIO_TRACK_DIRECT,
@@ -230,7 +199,7 @@ object OutputNegotiator {
                 sampleRateHz = sampleRateHz,
                 channelCount = channelCount,
                 isDirect = true,
-                systemMixerRateHz = null, // Direct hardware output bypasses mixer
+                systemMixerRateHz = null,
                 fallbackReason = FallbackReason.NONE,
                 fallbackDetail = null,
             )
@@ -291,8 +260,6 @@ object OutputNegotiator {
             )
         }
 
-        // 3. External Route Advertised Capabilities (Normal AudioTrack with framework mixing)
-        // Check Float32 advertised:
         val btCodecBitDepth = bluetoothTelemetry?.takeIf { it.isConnected && it.isAuthoritative }?.bitDepth
         val canUseFloat = AudioOutputPolicy.shouldUseFloatOutput(
             requestedMode,
@@ -339,8 +306,6 @@ object OutputNegotiator {
 
         // 4. 16-bit PCM Fallback
         val (reason, detail) = when {
-            // The request itself caused the loss, not the route: say so rather
-            // than blaming the device with FallbackReason.NONE.
             isSourceHighRes && requestedMode == OutputPcmMode.PCM_16 -> {
                 Pair(
                     FallbackReason.USER_PREFERENCE,

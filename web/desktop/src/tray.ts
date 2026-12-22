@@ -3,11 +3,7 @@ import { join } from 'node:path';
 import { FileStorage } from './storage';
 import { configSet } from './configStore';
 
-/**
- * Closing the window can keep LilyBloom Music running in the system tray (the menu
- * bar on macOS), still playing; the tray icon brings it back or quits. On by
- * default; the site's Settings page turns it off (web/app/src/desktop.ts).
- */
+/** Closing the window can keep LilyBloom Music running in the system tray (the menu bar on. */
 
 export interface DesktopSettings {
   closeToTray: boolean;
@@ -34,8 +30,6 @@ export function flushDesktopSettings(): void {
   store?.flush();
 }
 
-// ---- The tray icon -----------------------------------------------------------
-
 let tray: Tray | null = null;
 let quitting = false;
 
@@ -45,7 +39,6 @@ const letGo = () => {
   quitting = true;
 };
 app.on('before-quit', letGo);
-// A hidden window that refused to close would hold up shutting down or logging off.
 app.whenReady().then(() => powerMonitor.on('shutdown', letGo));
 export const onSessionEnd = letGo;
 
@@ -69,7 +62,6 @@ function buildTray(getWindow: () => BrowserWindow | null, create: () => void): T
       { label: 'Quit LilyBloom Music', click: () => app.quit() },
     ]),
   );
-  // Windows and most Linux trays: a click brings the window back. (macOS opens the menu.)
   icon.on('click', () => showWindow(getWindow(), create));
   return icon;
 }
@@ -82,10 +74,7 @@ function syncTray(getWindow: () => BrowserWindow | null, create: () => void): vo
   }
 }
 
-/**
- * Reads the settings, puts up the tray icon if they ask for it, and returns
- * the setter the page's Settings toggle calls.
- */
+/** Reads the settings, puts up the tray icon if they ask for it. */
 export async function setUpTray(
   getWindow: () => BrowserWindow | null,
   create: () => void,
@@ -101,10 +90,7 @@ export async function setUpTray(
   };
 }
 
-/**
- * The window's close: hidden instead when the tray keeps the app running.
- * The first time, Windows says where it went.
- */
+/** The window's close: hidden instead when the tray keeps the app running. */
 export function closeToTray(window: BrowserWindow, event: Electron.Event): void {
   if (quitting || !current.closeToTray || !tray) return;
   event.preventDefault();

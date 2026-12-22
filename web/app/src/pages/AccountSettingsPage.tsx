@@ -23,7 +23,7 @@ function youtubeText(auth: ReturnType<typeof useYtAuth>): string {
   return active ? active.name : 'Signed in';
 }
 
-/** Account Management (AccountScreen on the phone): integrations and account-scoped toggles. */
+/** Account Management (AccountScreen on the phone). */
 export default function AccountSettingsPage() {
   const extension = useExtension();
   const yt = useYtAuth();
@@ -82,7 +82,6 @@ export default function AccountSettingsPage() {
             checked={shareHistory}
             onChange={setShareHistory}
           />
-          {/* With the account because it's a claim about the account: only a signed-in Premium session is offered the higher Opus rung. */}
           {signedIn && (
             <Toggle
               label="YouTube Premium Audio"

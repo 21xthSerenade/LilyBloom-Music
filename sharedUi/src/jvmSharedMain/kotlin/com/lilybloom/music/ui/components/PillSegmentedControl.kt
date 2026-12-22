@@ -42,25 +42,7 @@ import com.lilybloom.music.ui.player.PlayerSettings
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
-/**
- * Apple's segmented control: a squircle track in the tertiary fill, and the
- * selected segment a squircle pill that slides between the others.
- *
- * The proportions are the Liquid Glass mode picker's, and both shapes are
- * flat fills — no backdrop is sampled. While the caller's Liquid Glass
- * setting is on ([liquidGlass]) the track thins to a translucent tint with
- * a hairline edge, the lightweight glass the rest of the app wears over a
- * stable page; the selected pill keeps its solid lift either way, so the
- * choice never loses its ground. Off, it is the plain tertiary fill.
- *
- * Every "pick one of these" in the app — Settings' choices, a folder's
- * Songs / Albums / Artists tabs, Search's sources and its YouTube filters.
- *
- * Segments share the track evenly while every label fits its share, take what
- * their labels need and split what is left while the labels fit together, and
- * past that keep their own widths and scroll, faded out at whichever edge has
- * more beyond it. The selection is kept in view.
- */
+/** Apple's segmented control: a squircle track in the tertiary fill. */
 @Composable
 fun PillSegmentedControl(
     options: List<String>,
@@ -126,8 +108,6 @@ fun PillSegmentedControl(
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 
         val scroll = rememberScrollState()
-        // The selection centred, as far as the ends allow: there at once the
-        // first time, slid there after.
         val placed = remember { booleanArrayOf(false) }
         LaunchedEffect(selected, natural, viewport) {
             if (!scrolls || selected == null) return@LaunchedEffect
@@ -142,8 +122,6 @@ fun PillSegmentedControl(
                 .fillMaxWidth()
                 .then(
                     if (scrolls) {
-                        // Out at whichever edge has more beyond it, deepening as
-                        // that edge's overflow grows to a fade's width.
                         val fadePx = with(density) { EDGE_FADE.toPx() }
                         Modifier
                             .fadingEdges(
@@ -166,8 +144,6 @@ fun PillSegmentedControl(
                     Box(
                         Modifier
                             .matchParentSize()
-                            // Read here rather than in composition, so the slide
-                            // relays this box out and recomposes nothing.
                             .layout { measurable, constraints ->
                                 val width = pillWidth.roundToInt().coerceAtLeast(0)
                                 val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))

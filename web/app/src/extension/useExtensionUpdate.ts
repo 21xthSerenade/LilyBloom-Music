@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { config } from '@/config';
 import { useExtension } from './useExtension';
 
-/** Where a published zip is served: the site's downloads folder, its name escaped (it has spaces and brackets). */
+/** Where a published zip is served: the site's downloads folder. */
 export function downloadUrl(name: string): string {
   return new URL(encodeURIComponent(name), new URL(config.extensionManifestUrl, location.origin)).toString();
 }
 
-/** What `pnpm package` last published next to the zips (web/extension/scripts/publish-to-site.mjs). */
+/** What `pnpm package` last published next to the zips. */
 export interface PublishedExtension {
   version: string;
   builtAt: string;
@@ -37,13 +37,7 @@ async function fetchPublished(): Promise<PublishedExtension | null> {
   return typeof body.version === 'string' && body.files ? (body as PublishedExtension) : null;
 }
 
-/**
- * Whether the site offers a newer extension than the one installed. The
- * manifest is re-read when the tab regains focus and every few minutes, so a
- * freshly packaged zip shows up without a reload; the installed version is
- * re-pinged on focus too (useExtension), so the notice clears once the user
- * reloads the extension.
- */
+/** Whether the site offers a newer extension than the one installed. */
 export function usePublishedExtension(): PublishedExtension | null {
   return (
     useQuery({

@@ -247,7 +247,6 @@
     <string name="chinese">중국어 (간체)</string>
     <string name="chinese_simplified">중국어 (간체)</string>
     <string name="chinese_traditional">중국어 (번체)</string>
-    <string name="hebrew">히브리어</string>
     <string name="italian">이탈리아어</string>
     <string name="turkish">터키어</string>
     <string name="thai">태국어</string>
@@ -2036,7 +2035,7 @@
     <string name="playlist_shortcut_choose_one_song">곡 1개 선택</string>
     <string name="playlist_shortcut_continue">계속</string>
     <string name="playlist_shortcut_title">이 재생목록에서 만들기</string>
-    <string name="poster_title">곡 포스터</string>
+    <string name="poster_title">Poster Studio</string>
     <string name="poster_video_note">동영상은 떠 있는 카드 뒤에서 재생됩니다.</string>
     <string name="poster_duration_custom">사용자 지정</string>
     <string name="poster_duration_custom_hint">길이(초)</string>
@@ -2340,4 +2339,6 @@
     <string name="lyric_video_code_camera_still">Still full screen</string>
     <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
     <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_bullet_time">불릿 타임 오빗</string>
+    <string name="lyric_video_code_camera_dolly_zoom">돌리 줌 (현기증 효과)</string>
 </resources>

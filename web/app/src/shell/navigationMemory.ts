@@ -27,7 +27,7 @@ export function scrollKey(location: Pick<RouteLocationLike, 'pathname' | 'search
   return `${location.pathname}${location.search ?? ''}`;
 }
 
-/** Remembers the latest non-settings route and Search URL+query across tab/settings switches. */
+/** Remembers the latest non-settings route and Search URL+query across tab/settings. */
 export function recordLocation(location: RouteLocationLike): void {
   const href = toHref(location);
   if (!isSettingsPath(location.pathname)) {
@@ -60,7 +60,7 @@ export function getSavedRouteScroll(key: string): number | undefined {
   return savedScrollByKey.get(key);
 }
 
-/** Restores scroll on browser history pops or explicit section/settings returns; starts fresh otherwise. */
+/** Restores scroll on browser history pops or explicit section/settings returns. */
 export function resolveScrollTopForNavigation({
   key,
   navigationType,
@@ -88,11 +88,7 @@ export function resetNavigationMemory(): void {
   savedScrollByKey.clear();
 }
 
-/**
- * Syncs route memory (`lastNonSettingsHref`, `lastSearchHref`) and preserves/restores
- * scroll position for `#scrollable-page` across route switches without letting short pages
- * like Settings clamp another page's saved offset.
- */
+/** Syncs route memory (`lastNonSettingsHref`. */
 export function useRouteMemoryAndScroll(
   scrollRef: RefObject<HTMLElement | null>,
   contentRef: RefObject<HTMLElement | null>,
@@ -103,8 +99,6 @@ export function useRouteMemoryAndScroll(
 
   recordLocation(location);
 
-  // Track the rendered key vs committed key so DOM height clamping during route unmount
-  // never overwrites the outgoing route's saved scroll offset.
   const latestKeyRef = useRef(key);
   latestKeyRef.current = key;
   const committedKeyRef = useRef(key);
@@ -156,8 +150,6 @@ export function useRouteMemoryAndScroll(
       el.removeEventListener('wheel', finish);
       el.removeEventListener('touchstart', finish);
       el.removeEventListener('pointerdown', finish);
-      // Wait a frame before re-enabling scroll saving so the programmatic scrollTop
-      // write itself doesn't trigger a premature save before content finishes settling.
       requestAnimationFrame(() => {
         if (committedKeyRef.current === key) {
           restoringRef.current = false;

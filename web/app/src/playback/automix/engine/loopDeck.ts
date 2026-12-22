@@ -20,12 +20,7 @@ export interface LoopChange {
   loop: [number, number] | null;
 }
 
-/**
- * The worklet keeps only one pending future change (each schedule() prunes
- * everything after "now"), so changes wait here and go out just before
- * their time, as in AutoMix's Deck. Beats are at least 0.33 s apart at
- * 180 BPM; this is comfortably under that.
- */
+/** The worklet keeps only one pending future change (each schedule() prunes everything. */
 const POST_AHEAD_SEC = 0.25;
 const DISPATCH_MS = 20;
 
@@ -53,25 +48,22 @@ export class LoopDeck {
     };
     this.gain = new GainNode(ctx, { gain: 0 });
     stretch.connect(this.eq.input);
-    // AutoMix's: keeps inputTime current (the default leaves it stale)
     stretch.setUpdateInterval(0.05);
     this.eq.output.connect(this.sweep.highpass).connect(this.sweep.lowpass).connect(this.gain).connect(destination);
   }
 
   static async create(ctx: AudioContext, destination: AudioNode): Promise<LoopDeck> {
-    // NB (AutoMix): default node options only; numberOfInputs: 0 silently kills the processor.
     const stretch = await SignalsmithStretch(ctx);
     const deck = new LoopDeck(ctx, stretch, destination);
     deck.latencySec = await stretch.latency();
     return deck;
   }
 
-  /** Loads a region of a decoded track (loopMix.regionOf). Its channels are handed to the worklet: don't read them after. */
+  /** Loads a region of a decoded track (loopMix.regionOf). */
   async load(key: string, region: PcmRegion): Promise<void> {
     this.stop();
     await this.stretch.dropBuffers();
     const channels = region.channels.length === 1 ? [region.channels[0]!, region.channels[0]!.slice()] : region.channels;
-    // read before the hand-over, which empties them here
     const lengthSec = channels[0]!.length / region.sampleRate;
     await this.stretch.addBuffers(channels, channels.map((c) => c.buffer));
     this.regionStart = region.startSec;
@@ -79,11 +71,10 @@ export class LoopDeck {
     this.loadedKey = key;
   }
 
-  /** Stops and lets go of the loaded region: a mix's two regions are ~60 MB until the next one. */
+  /** Stops and lets go of the loaded region: a mix's two regions are ~60 MB until the next. */
   unload(): void {
     this.stop();
     this.loadedKey = null;
-    // the worklet hands the region back to this thread, where it's garbage
     void this.stretch.dropBuffers().then(collectGarbage);
   }
 

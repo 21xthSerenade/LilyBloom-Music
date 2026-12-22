@@ -2,20 +2,10 @@ import { Minus, Square, X } from 'lucide-react';
 import { desktop } from '@/desktop';
 import { useCurrentPageTint } from '@/lib/usePageTint';
 
-/**
- * Custom window controls for the frameless Electron desktop app.
- * Renders minimize, maximize and close buttons that follow the
- * app's colour scheme and active artwork/artist page tint
- * (`data-tint` tokens in tokens.css).
- *
- * On the web (no desktop API) or on macOS (which keeps its own
- * traffic-light controls in titleBarStyle: 'hidden'), nothing
- * renders.
- */
+/** Custom window controls for the frameless Electron desktop app. */
 export function WindowControls() {
   const pageTint = useCurrentPageTint();
   if (!desktop?.windowControls) return null;
-  // macOS uses its native traffic lights even with titleBarStyle:'hidden'.
   if (desktop.platform === 'darwin') return null;
 
   const controls = desktop.windowControls;

@@ -19,31 +19,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Fetching for the lyric video, balanced the way the player and the
- * island already pace theirs: the selected song's artwork and lyrics
- * are asked for at the same time at visible priority, neighbours are
- * warmed behind them — artwork through the shared [ArtworkPrefetch]
- * gate, which only takes slots no visible load wants, lyrics one
- * song at a time — and both halves land in a per-song cache, so
- * reopening the studio on a song paints from memory or disk instead
- * of waiting on the network again. Nothing here contacts a lyrics
- * source the listener switched off; the fetch itself is the studio's
- * own ([fetchLyricVideoLyrics]), cache and prefetch only decide
- * when it runs.
- *
- * Callers that know the queue hand [prefetchLyricVideo] the selected
- * song first and its neighbours after it; the studio route itself
- * only ever knows the one song, and loads that one in parallel.
- */
+/** Fetching for the lyric video, balanced the way the player and the island already pace. */
 
-/**
- * Warms [songs] for the lyric video: the first is the selected song
- * and is fetched at visible priority, artwork and lyrics together;
- * the rest are neighbours, warmed behind it, at most [neighbours]
- * of them. Fire and forget — a failed warm is forgotten, never
- * cached as a miss, so opening the studio still gets its own ask.
- */
+/** Warms [songs] for the lyric video: the first is the selected song and is fetched at. */
 internal fun prefetchLyricVideo(
     context: Context,
     songs: List<Song>,
@@ -55,30 +33,19 @@ internal fun prefetchLyricVideo(
         .distinctBy { it.videoId }
         .take(neighbours.coerceAtLeast(0))
     val appContext = context.applicationContext
-    // Neighbour sleeves through the shared gate, at the exact rung
-    // the studio draws, behind every visible load.
     ArtworkPrefetch.enqueue(
         appContext,
         rest.map { it.thumbnailUrl?.artworkAt(COVER_PX) },
         COVER_PX,
     )
     LyricVideoLyricsCache.scope.launch {
-        // A row that cannot state its artist, length or sleeve is
-        // completed from the track's metadata first, so the warm
-        // below fetches the same identity and sleeve the studio
-        // will ask for — and the studio then finds both cached.
         val staged = lyricVideoSongWithMetadata(selected, selected.durationMillis())
-        // Selected first, its two halves together, so the frame the
-        // listener is about to ask for is the first thing ready.
         val artwork = async {
             staged.thumbnailUrl?.let { loadLyricVideoCover(appContext, it) }
         }
         val lyrics = async { warmLyricVideoLyrics(appContext, staged) }
         artwork.await()
         lyrics.await()
-        // Neighbours one at a time: each is a race across the enabled
-        // sources already, and running several races at once would
-        // spend the connection the playing song is using.
         for (song in rest) {
             warmLyricVideoLyrics(appContext, song)
         }
@@ -98,14 +65,7 @@ private suspend fun warmLyricVideoLyrics(context: Context, song: Song) {
     }
 }
 
-/**
- * The studio's lyrics for [song], from the per-song cache where it
- * can be: memory first, then disk, then the sources — with
- * concurrent asks for the same song sharing one fetch, so a prefetch
- * and the studio opening on top of it never ask twice. Only hits are
- * cached; a miss is left for the next ask, whose stated length or
- * source settings may differ.
- */
+/** The studio's lyrics for [song], from the per-song cache where it can be: memory first. */
 internal suspend fun fetchAndCacheLyricVideoLyrics(
     context: Context,
     song: Song,
@@ -120,13 +80,7 @@ internal suspend fun fetchAndCacheLyricVideoLyrics(
     }
 }
 
-/**
- * The per-song lyrics cache: a small memory LRU in front of one JSON
- * file per song in the cache directory. The key carries the video
- * id, the name the sources search by, and the listener's source
- * settings, so changing which sources may be contacted never serves
- * words from one that was switched off.
- */
+/** The per-song lyrics cache: a small memory LRU in front of one JSON file per song in the. */
 internal object LyricVideoLyricsCache {
 
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -240,10 +194,6 @@ internal object LyricVideoLyricsCache {
             .put("x", line.text)
             .put("u", line.sungUntilMs ?: JSONObject.NULL)
             .put("w", words)
-        // The background vocal rides along: it routinely sings past
-        // the next line's stamp, and dropping it here meant a
-        // reopened studio cut the song where the first visit had
-        // played it whole.
         line.background?.let { encoded.put("b", encodeLine(it)) }
         return encoded
     }

@@ -16,10 +16,7 @@ const row = 'flex items-center justify-between gap-4 px-4 py-3 transition-colors
 const moveButton =
   'grid size-7 flex-none place-items-center rounded-full text-secondary transition-colors duration-100 enabled:hover:bg-quaternary enabled:hover:text-primary disabled:opacity-30';
 
-/**
- * Lyric providers, as the desktop's settings have them: toggle each on or off,
- * put them in order, and prefer syllable timing.
- */
+/** Lyric providers, as the desktop's settings have them: toggle each on or off. */
 export function LyricsSettings({ onClose }: { onClose: () => void }) {
   const { order, disabled, setEnabled, move, reset } = useLyricsSettings();
   const [granted, setGranted] = useState<string[] | null>(null);
@@ -33,7 +30,6 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
     if (closingRef.current) return;
     closingRef.current = true;
     setClosing(true);
-    // Start springing the background surface forward immediately as the modal dismisses.
     useUi.getState().popModalDepth();
 
     const backdrop = backdropRef.current;
@@ -53,7 +49,6 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
     closeTimer.current = setTimeout(() => onClose(), 240);
   }, [onClose]);
 
-  // Push background depth on mount; pop on unmount only if not already popped by requestClose.
   useEffect(() => {
     useUi.getState().pushModalDepth();
     return () => {
@@ -176,7 +171,6 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
             })}
           </ol>
 
-          {/* The desktop app reaches every provider itself. */}
           {!config.desktop && (
             <>
               <h3 className={section}>Extension access</h3>

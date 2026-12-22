@@ -1,10 +1,4 @@
-/**
- * The page ↔ extension contract (build prompt §4.2).
- *
- * Every call is a typed request/response pair inside a versioned envelope.
- * Credentials never cross this boundary: the extension sends results only,
- * never cookies or tokens.
- */
+/** The page ↔ extension contract (build prompt §4.2). */
 
 /** Bumped on any breaking change to an envelope or a method's shape. */
 export const BRIDGE_PROTOCOL = 1;
@@ -40,7 +34,7 @@ export interface HttpResponse {
   url: string;
 }
 
-/** One identity requests can act as: a Google login's own channel, or one of its brand channels. */
+/** One identity requests can act as: a Google login's own channel. */
 export interface YtChannel {
   /** Opaque and stable: what `yt.selectChannel` takes. */
   id: string;
@@ -61,25 +55,22 @@ export interface YtAccount {
   channels: YtChannel[];
 }
 
-/**
- * Who signed-in YouTube requests act as. Names and pictures only: the
- * cookies and the signature never leave the extension.
- */
+/** Who signed-in YouTube requests act as. */
 export interface YtAuthState {
   /** The browser holds a YouTube session (a SAPISID cookie). */
   browserSignedIn: boolean;
-  /** The user lets LilyBloom Music use it; "Disconnect" turns this off without signing out of Google. */
+  /** The user lets LilyBloom Music use it; "Disconnect" turns this off without signing out. */
   connected: boolean;
   /** True when signed-in requests will be made: signed in, connected, and a channel chosen. */
   signedIn: boolean;
   accounts: YtAccount[];
   /** The channel in use, from `accounts`; null when not signed in. */
   active: (YtChannel & { authUser: string }) | null;
-  /** Signed in to the browser but no account could be read: what YouTube answered, for display. */
+  /** Signed in to the browser but no account could be read: what YouTube answered. */
   problem: string | null;
 }
 
-/** The browser's open.spotify.com session, as LilyBloom Music may use it (prompt §7.1). Names only, never tokens. */
+/** The browser's open.spotify.com session, as LilyBloom Music may use it (prompt §7.1). */
 export interface SpotifyAuthState {
   /** The browser holds a Spotify session (an `sp_dc` cookie). */
   browserSignedIn: boolean;
@@ -111,7 +102,7 @@ export interface SpotifyTrack {
   imageUrl: string | null;
 }
 
-/** One page of a Spotify list: `raw` counts the entries before filtering, which is what advances the offset. */
+/** One page of a Spotify list: `raw` counts the entries before filtering. */
 export interface SpotifyPage<T> {
   items: T[];
   total: number;
@@ -158,20 +149,17 @@ export interface DiscordNowPlaying {
   playbackRate: number;
 }
 
-/** An addon request (desktop only). `auth` sends LilyBloom Music's token and proof (addon auth). */
+/** An addon request (desktop only). `auth` sends LilyBloom Music's token and proof (addon. */
 export interface AddonFetchParams extends HttpRequest {
   auth?: boolean;
 }
 
-/** The addon's answer; `authed` is whether it went with credentials (it may have asked for them with a 401). */
+/** The addon's answer; `authed` is whether it went with credentials (it may have asked for. */
 export interface AddonFetchResult extends HttpResponse {
   authed: boolean;
 }
 
-/**
- * Addon auth on the desktop app. States only: the token and its key never
- * leave the main process.
- */
+/** Addon auth on the desktop app. */
 export interface AddonAuthState {
   /** A token is held and not about to expire. */
   verified: boolean;
@@ -186,17 +174,13 @@ export type BridgeEvent =
   | { event: 'spotify.authState'; data: SpotifyAuthState }
   | { event: 'discord.state'; data: DiscordState };
 
-/** A signed-in request is the same exchange with `auth` set; the extension adds the session. */
+/** A signed-in request is the same exchange with `auth` set. */
 export interface YtFetchParams extends HttpRequest {
   /** Send it as the chosen channel (cookies, SAPISIDHASH, X-Goog-AuthUser/PageId). */
   auth?: boolean;
 }
 
-/**
- * Method name → params and result. `ping` and the `yt.*` methods are served
- * (phase 5); the rest are declared so both sides type-check against one
- * contract as they land.
- */
+/** Method name → params and result. `ping` and the `yt.*` methods are served (phase 5). */
 export interface BridgeMethods {
   ping: {
     params: Record<string, never>;
@@ -213,19 +197,14 @@ export interface BridgeMethods {
   'yt.authState': { params: { refresh?: boolean }; result: YtAuthState };
   'yt.selectChannel': { params: { channelId: string }; result: YtAuthState };
   'yt.setConnected': { params: { connected: boolean }; result: YtAuthState };
-  /**
-   * An addon request, made by the desktop app's main process: no CORS, no
-   * cookies, and LilyBloom Music's auth headers when `auth` is set or the addon asks
-   * with `401 WWW-Authenticate: LilyBloom Music`. Refused `unauthenticated` when this
-   * computer can't be verified, `network` when verification is briefly down.
-   */
+  /** An addon request, made by the desktop app's main process: no CORS, no cookies. */
   'addon.fetch': { params: AddonFetchParams; result: AddonFetchResult };
-  /** Whether this computer can get credentials for the addon at [url], without asking the addon. */
+  /** Whether this computer can get credentials for the addon at [url]. */
   'addon.checkAuth': { params: { url: string }; result: AddonAuthState };
   /** The configured addons, kept encrypted by the app (their URLs can hold private tokens). */
   'addon.loadSources': { params: Record<string, never>; result: { sources: unknown[] | null } };
   'addon.saveSources': { params: { sources: unknown[] }; result: Record<string, never> };
-  /** A lyric provider the page can't reach itself; refused with `permission` until its host is granted. */
+  /** A lyric provider the page can't reach itself. */
   'lyrics.fetch': { params: HttpRequest; result: HttpResponse };
   /** Which of these lyric origins the user has granted. */
   'lyrics.permissions': { params: { origins: string[] }; result: { granted: string[] } };
@@ -248,7 +227,7 @@ export interface BridgeMethods {
   /** The track's looping canvas video, or null when it has none. */
   'spotify.canvas': { params: { trackId: string }; result: { url: string | null } };
   'discord.state': { params: Record<string, never>; result: DiscordState };
-  /** Opens the extension's page that connects an account (asks for discord.com, reads the token there). */
+  /** Opens the extension's page that connects an account (asks for discord.com. */
   'discord.connect': { params: Record<string, never>; result: Record<string, never> };
   /** Forgets the account and closes the gateway. */
   'discord.disconnect': { params: Record<string, never>; result: DiscordState };
@@ -274,12 +253,12 @@ export interface BridgeRequest<M extends BridgeMethod = BridgeMethod> {
 }
 
 export type BridgeErrorCode =
-  | 'unsupported' // the method exists in the contract but this extension can't serve it
-  | 'forbidden' // the caller's origin isn't allowed, or a host permission is missing
-  | 'protocol' // envelope version mismatch
+  | 'unsupported'
+  | 'forbidden'
+  | 'protocol'
   | 'network'
-  | 'unauthenticated' // a signed-in call while not signed in (or disconnected)
-  | 'permission' // a lyric host the user hasn't granted yet
+  | 'unauthenticated'
+  | 'permission'
   | 'internal';
 
 export interface BridgeError {

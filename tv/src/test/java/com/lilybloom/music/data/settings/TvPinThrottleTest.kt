@@ -133,10 +133,8 @@ class TvPinThrottleTest {
     @Test
     fun testRebootRestartsFullCooldown() {
         val key = "profile_reboot"
-        // Fifth failure late in a long uptime: 10s lockout.
         repeat(5) { TvPinThrottle.recordFailure(key, now = 5_000_000L) }
 
-        // After a reboot the monotonic clock restarts near zero, far below the recorded reading.
         assertEquals(10_000L, TvPinThrottle.getDelayRemainingMs(key, now = 3_000L))
     }
 }

@@ -15,11 +15,7 @@ import * as spotify from './spotify';
 import { authState, invalidateAccounts, isSessionCookie, selectChannel, setConnected } from './ytAuth';
 import { ytFetch } from './ytFetch';
 
-/**
- * The bridge's method table, apart from how messages arrive. The extension's
- * background serves it over runtime messaging; the desktop app (web/desktop)
- * serves the same table over Electron IPC, with its own `browser` underneath.
- */
+/** The bridge's method table, apart from how messages arrive. */
 export interface DispatchHost {
   /** What `ping` reports as the version. */
   version: string;
@@ -98,7 +94,7 @@ export function createDispatcher(host: DispatchHost): (request: BridgeRequest) =
           return okResponse<'spotify.setConnected'>(request.id, state);
         }
         case 'spotify.signIn':
-          await browser.tabs.create({ url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F' });
+          await browser.tabs.create({ url: 'https:
           return okResponse<'spotify.signIn'>(request.id, {});
         case 'spotify.playlists': {
           const { offset } = (request as BridgeRequest<'spotify.playlists'>).params;
@@ -149,11 +145,7 @@ export function createDispatcher(host: DispatchHost): (request: BridgeRequest) =
   };
 }
 
-/**
- * A sign-in or sign-out elsewhere in the browser: re-reads the accounts and
- * tells the open pages. Signing in sets several cookies in a burst; this
- * answers the last one.
- */
+/** A sign-in or sign-out elsewhere in the browser. */
 export function createCookieWatcher(broadcast: (event: BridgeEvent) => void): (cookie: Browser.cookies.Cookie) => void {
   let cookieTimer: ReturnType<typeof setTimeout> | undefined;
   let spotifyCookieTimer: ReturnType<typeof setTimeout> | undefined;

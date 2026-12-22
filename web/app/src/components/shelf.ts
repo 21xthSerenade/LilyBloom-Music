@@ -1,10 +1,3 @@
-/*
- * Horizontal shelves (report §2). Each kind sets its column count per
- * breakpoint, and the list lays out as
- *   grid-auto-columns: calc((100% - (n - 1) * gap) / n)
- * Below 1000px columns have a fixed width and the shelf scrolls by touch.
- */
-
 /** What a shelf holds, named after it (Apple's letters in the comments). */
 export type ShelfKind = 'editorial' | 'square' | 'tracks' | 'horizontal' | 'video' | 'circle';
 
@@ -12,10 +5,9 @@ export const shelfSection = 'pt-9 [content-visibility:auto] [contain-intrinsic-s
 
 export const shelfHeader = 'mx-(--shelf-gutter,var(--body-gutter)) mb-3.5 flex min-h-[22px] items-center type-title-2-emphasized';
 
-/** The scrolling grid; a kind from `shelfKinds` fills in its rows, widths and column counts. */
+/** The scrolling grid; a kind from `shelfKinds` fills in its rows. */
 export const shelfList = [
   'grid grid-flow-col grid-rows-[repeat(var(--rows),max-content)] auto-cols-(--xs-width) gap-x-2.5 gap-y-(--row-gap)',
-  // 15px bleed so hover shadows aren't clipped (--standard-lockup-shadow-offset).
   '-my-[15px] px-(--shelf-gutter,var(--body-gutter)) py-[15px] scroll-px-(--shelf-gutter,var(--body-gutter))',
   'overflow-x-auto overflow-y-hidden overscroll-x-none snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto',
   '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden *:min-w-0 *:snap-start',

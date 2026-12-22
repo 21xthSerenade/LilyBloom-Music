@@ -25,10 +25,6 @@ object YouTubeMusicLyrics {
         val browseId = (endpoint["browseId"] as? JsonPrimitive)?.contentOrNull
             ?: return@withContext null
         val params = (endpoint["params"] as? JsonPrimitive)?.contentOrNull
-        // The web client is answered with the plain description shelf even
-        // when the track has timed lyrics; only the mobile client gets the
-        // timedLyricsModel. Ask as the phone first, then fall back to the
-        // shelf it returns (if any) or the web client's, which always has it.
         val mobile = runCatching { Innertube.browseMobile(browseId, params) }.getOrNull()
         mobile?.let(::timedLyrics)?.let { return@withContext it }
         mobile?.let(::plainLyrics)?.let { return@withContext it }

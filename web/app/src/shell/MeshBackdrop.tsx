@@ -179,7 +179,6 @@ function webglRenderer(canvas: HTMLCanvasElement): ShaderRenderer | null {
       const prim = mixK > 0.001 ? mixVec3(trioA.prim, trioB.prim, mixK) : trioA.prim;
       const acc = mixK > 0.001 ? mixVec3(trioA.acc, trioB.acc, mixK) : trioA.acc;
 
-      // Glacial Apple TV-like drift (~45-90s cycles) and gentle diagonal curve rock.
       const angle = -0.26 + 0.14 * Math.sin(seconds * 0.022);
 
       gl.uniform2f(uRes, width, height);
@@ -266,7 +265,7 @@ function ensureSharedShader(): SharedShader | null {
   return shared;
 }
 
-/** Pre-compiles the shader and caches the reduced cover trio on idle before the player opens. */
+/** Pre-compiles the shader and caches the reduced cover trio on idle before the player. */
 export function warmMeshBackdrop(artworkUrl?: string | null): void {
   const run = () => {
     ensureSharedShader();
@@ -283,11 +282,7 @@ function initialTrioFor(artworkUrl: string | null): BackdropTrio {
   return cachedBackdropTrio(artworkUrl) ?? trioFromCells(cachedMeshPalette(artworkUrl));
 }
 
-/**
- * The full-screen player's background: a lightweight CSS gradient while the
- * pill expands, then a slow, deeply blurred Apple TV-style WebGL backdrop
- * with reduced saturated cover colours and one curved luminous sweep.
- */
+/** The full-screen player's background: a lightweight CSS gradient while the pill expands. */
 export function MeshBackdrop({
   artworkUrl,
   playing,
@@ -300,7 +295,7 @@ export function MeshBackdrop({
   /** Activates the WebGL shader and fades it in (defer until after expand settles). */
   active?: boolean;
   paused?: boolean;
-  /** 'simple' (default animated WebGL colour mesh) or 'glassy' (full-bleed blurred album cover + frosted scrim). */
+  /** 'simple' (default animated WebGL colour mesh) or 'glassy' (full-bleed blurred album. */
   variant?: 'simple' | 'glassy';
 }) {
   const glassy = variant === 'glassy';
@@ -329,7 +324,6 @@ export function MeshBackdrop({
     wake: () => {},
   });
 
-  // Extract the reduced, properly saturated Apple TV trio for the current cover.
   useEffect(() => {
     if (glassy) return;
     if (!artworkUrl) {
@@ -368,7 +362,6 @@ export function MeshBackdrop({
     if (animate) state.current.wake();
   }, [animate]);
 
-  // Attach and fade in the WebGL shader only once `active` becomes true (after expand settles).
   useLayoutEffect(() => {
     if (glassy || !active) {
       setShaderVisible(false);
@@ -410,7 +403,6 @@ export function MeshBackdrop({
         s.fadeStart = -Infinity;
       }
       gpu.renderer.draw(gpu.seconds, s.trioA, s.trioB, mixK);
-      // Pace redraws at ~30 fps via setTimeout + rAF so high-refresh panels skip idle GPU draws.
       if (running || rawFade < 1) {
         timer = window.setTimeout(
           () => {
@@ -494,10 +486,7 @@ export function MeshBackdrop({
   );
 }
 
-/**
- * Blurred full-bleed album artwork backdrop matching Android's FullArtworkBlurBackdrop,
- * crossfading smoothly across track changes beneath the contrast + glass scrim.
- */
+/** Blurred full-bleed album artwork backdrop matching Android's FullArtworkBlurBackdrop. */
 function GlassyArtworkBackdrop({ artworkUrl }: { artworkUrl: string | null }) {
   const src = artworkUrl ? artworkAtPixels(artworkUrl, 226) : null;
   const [layer, setLayer] = useState<{ current: string | null; prev: string | null; ready: boolean }>(() => ({

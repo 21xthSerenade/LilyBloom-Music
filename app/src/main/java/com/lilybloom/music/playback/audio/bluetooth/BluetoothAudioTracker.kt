@@ -27,9 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.lang.reflect.Method
 
-/**
- * Realtime telemetry model capturing actual negotiated Bluetooth A2DP codec and transport state.
- */
+/** Realtime telemetry model capturing actual negotiated Bluetooth A2DP codec and transport. */
 data class BluetoothTelemetry(
     val isConnected: Boolean = false,
     val deviceName: String? = null,
@@ -40,22 +38,13 @@ data class BluetoothTelemetry(
     val mode: String? = null,
     val isAuthoritative: Boolean = false,
     val lastUpdatedMs: Long = 0L,
-    /**
-     * Every codec the headphones and the phone could agree on right now, by
-     * name — not just the one in use. The headphones can pick the codec
-     * themselves when they start the connection (realme Buds Air 5 Pro ask for
-     * AAC while offering LDAC), and this is how that gets noticed.
-     */
+    /** Every codec the headphones and the phone could agree on right now, by name. */
     val selectableCodecs: List<String> = emptyList(),
 ) {
     val isHighRes: Boolean
         get() = (sampleRateHz != null && sampleRateHz > 48000) || (bitDepth != null && bitDepth > 16)
 
-    /**
-     * Whether [codecName] names a codec Android actually reported. False for every
-     * placeholder ("System Managed", "Unknown"), so callers never render a stand-in
-     * string as if it were a negotiated codec.
-     */
+    /** Whether [codecName] names a codec Android actually reported. */
     val hasNamedCodec: Boolean
         get() = isAuthoritative && codecName.isNotBlank() && codecName != "Unknown"
 
@@ -75,17 +64,7 @@ data class BluetoothTelemetry(
     }
 }
 
-/**
- * Authoritative, non-blocking tracker monitoring Bluetooth A2DP codec and configuration changes.
- *
- * Features:
- * - Listens for [BluetoothA2dp.ACTION_CODEC_CONFIG_CHANGED] broadcasts for realtime updates.
- * - Queries active A2DP profile state using safe reflection across all Android versions.
- * - Extracts actual codec (LDAC, LHDC, aptX HD, aptX, AAC, SBC), sample rate, and bit depth.
- * - For LDAC, inspects vendor-specific bits for exact operational bitrate (990/660/330 kbps or ABR).
- * - NEVER invents, estimates, or infers bitrate from the codec name alone.
- * - Fully isolated from the audio callback thread: state is updated asynchronously and read atomically.
- */
+/** Authoritative, non-blocking tracker monitoring Bluetooth A2DP codec and configuration. */
 class BluetoothAudioTracker(private val context: Context) {
 
     private val _telemetry = MutableStateFlow(BluetoothTelemetry())
@@ -151,9 +130,7 @@ class BluetoothAudioTracker(private val context: Context) {
         }
     }
 
-    /**
-     * Starts monitoring Bluetooth codec and connection broadcasts.
-     */
+    /** Starts monitoring Bluetooth codec and connection broadcasts. */
     fun start() {
         if (!isReceiverRegistered) {
             val filter = IntentFilter().apply {
@@ -186,9 +163,7 @@ class BluetoothAudioTracker(private val context: Context) {
         }
     }
 
-    /**
-     * Stops monitoring and releases profile proxies.
-     */
+    /** Stops monitoring and releases profile proxies. */
     fun stop() {
         if (isReceiverRegistered) {
             try {
@@ -208,10 +183,7 @@ class BluetoothAudioTracker(private val context: Context) {
         _telemetry.value = BluetoothTelemetry()
     }
 
-    /**
-     * Asynchronously queries the active A2DP device's codec status.
-     * Uses BLUETOOTH_CONNECT permission when granted; falls back safely to AudioManager if not.
-     */
+    /** Asynchronously queries the active A2DP device's codec status. */
     fun refreshCurrentDevice() {
         val a2dp = a2dpProfile ?: return
 
@@ -375,11 +347,7 @@ class BluetoothAudioTracker(private val context: Context) {
         )
     }
 
-    /**
-     * A codec's name as Android gives it. API 35's extended type is the only
-     * public place a vendor codec — LHDC, aptX Adaptive/Lossless — is named;
-     * the classic codecType has no constant for any of them.
-     */
+    /** A codec's name as Android gives it. */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun typedCodecName(codecConfig: android.bluetooth.BluetoothCodecConfig): String {
         val extendedName = if (Build.VERSION.SDK_INT >= 35) {
@@ -513,15 +481,7 @@ class BluetoothAudioTracker(private val context: Context) {
             else -> null
         }
 
-        /**
-         * Parses LDAC vendor-specific parameter 1 for the configured nominal quality mode.
-         *
-         * AOSP LDAC values (from a2dp_vendor_ldac_constants.h):
-         * 1000 = High Quality (990 kbps nominal)
-         * 1001 = Standard (660 kbps nominal)
-         * 1002 = Connection Priority (330 kbps nominal)
-         * 1003 = Adaptive Bitrate (ABR)
-         */
+        /** Parses LDAC vendor-specific parameter 1 for the configured nominal quality mode. */
         fun parseLdacQualityMode(param1: Long): String? = when (param1) {
             1000L -> "High Quality (990 kbps nominal)"
             1001L -> "Standard (660 kbps nominal)"
@@ -530,11 +490,7 @@ class BluetoothAudioTracker(private val context: Context) {
             else -> null
         }
 
-        /**
-         * Parses LDAC bitrate information.
-         * Nominal mode and realtime bitrate are kept strictly separated:
-         * realtime bitrate is never guessed or faked and remains "Not exposed by Android".
-         */
+        /** Parses LDAC bitrate information. */
         fun parseLdacBitrate(param1: Long): Pair<String, String?> {
             return Pair("Not exposed by Android", parseLdacQualityMode(param1))
         }

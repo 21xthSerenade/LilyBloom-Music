@@ -27,7 +27,6 @@ class OfflineDashTest {
         assertEquals("https://cdn/FLAC,44100,16/0.mp4?a=1&b=2", plan.initialization)
         assertEquals("https://cdn/FLAC,44100,16/4.mp4?a=1&b=2", plan.media.last())
         assertEquals(4, plan.media.size)
-        // That rendition's own final segment, not the first rendition's.
         assertEquals(24902 / 44100.0, plan.seconds.last(), 1e-9)
     }
 

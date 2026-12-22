@@ -93,19 +93,10 @@ import com.lilybloom.music.ui.tv.theme.TvGlass
 import com.lilybloom.music.ui.tv.theme.TvType
 import kotlin.math.floor
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Focus
-// ─────────────────────────────────────────────────────────────────────────────
-
 private val LiftSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 420f)
 private val LiftDpSpring = spring<Dp>(dampingRatio = 1f, stiffness = 420f)
 
-/**
- * tvOS focus: the focused element lifts towards the viewer — it grows and casts
- * a soft shadow — and is never outlined. Scale and shadow live on one render
- * layer and are read in the draw phase, so focus moves cost no recomposition of
- * anything beneath this modifier.
- */
+/** tvOS focus: the focused element lifts towards the viewer. */
 @Composable
 fun Modifier.tvLift(
     interactionSource: MutableInteractionSource,
@@ -161,10 +152,7 @@ fun Modifier.tvClick(
     onClick = onClick,
 )
 
-/**
- * Fills the layer behind the content with the resting colour, or the white platter
- * while focused. The colour animates in the draw phase only.
- */
+/** Fills the layer behind the content with the resting colour. */
 @Composable
 fun Modifier.tvPlatter(
     interactionSource: MutableInteractionSource,
@@ -189,10 +177,6 @@ fun Modifier.tvInitialFocus(enabled: Boolean = true): Modifier {
     return focusRequester(requester)
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Chrome: the floating tab bar hides once content scrolls under it
-// ─────────────────────────────────────────────────────────────────────────────
-
 @Stable
 class TvChrome {
     /** The visible screen has scrolled away from its top; the tab bar steps aside. */
@@ -201,14 +185,10 @@ class TvChrome {
     /** Bumped by Back from inside content: the screen scrolls home before the bar takes focus. */
     var scrollToTopRequests by mutableIntStateOf(0)
 
-    /**
-     * Bumped whenever a page comes back into view (a pushed page popped), so
-     * every live page re-reports its scroll state rather than leaving the last
-     * report — the popped page's — standing.
-     */
+    /** Bumped whenever a page comes back into view (a pushed page popped). */
     var epoch by mutableIntStateOf(0)
 
-    /** Whatever lifted element last had focus — read when a page is pushed, so Back can return to it. */
+    /** Whatever lifted element last had focus — read when a page is pushed. */
     var lastFocused: FocusRequester? = null
 }
 
@@ -245,40 +225,20 @@ fun TvChromePinned() {
     LaunchedEffect(chrome.epoch) { chrome.contentScrolled = false }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Scrolling: where a focused card is brought to
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Rows scroll themselves ([TvRow]); this keeps Compose's focus-driven scrolling
- * out of their horizontal axis. Requests still travel on to the feed above.
- */
+/** Rows scroll themselves ([TvRow]); this keeps Compose's focus-driven scrolling out of. */
 @OptIn(ExperimentalFoundationApi::class)
 private object TvRowNoScrollSpec : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
-/**
- * A feed's vertical scroll: the focused shelf is brought to one fixed line —
- * where the first shelf's cards rest — so the shelf in focus, captions and all,
- * is always wholly on screen, and every shelf stops in the same place.
- */
+/** A feed's vertical scroll: the focused shelf is brought to one fixed line. */
 @OptIn(ExperimentalFoundationApi::class)
 private class TvFeedScrollSpec(private val anchor: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         offset - anchor
 }
 
-/**
- * A horizontal row of cards that scrolls by whole cards. It keeps its own index
- * of the first card in view and moves it only when focus passes an edge, then
- * scrolls that card to the leading padding with [LazyListState.animateScrollToItem]
- * — so the first card in view always rests exactly on the margin, and a quick
- * run of presses retargets one animation instead of stranding several.
- *
- * Compose's own bring-into-view isn't used for this axis: driven by focus, it
- * was abandoned part-way when presses came quickly, leaving rows off the grid.
- */
+/** A horizontal row of cards that scrolls by whole cards. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun <T> TvRow(
@@ -296,8 +256,6 @@ fun <T> TvRow(
     val state = rememberLazyListState()
     var first by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
     var focused by remember { mutableIntStateOf(-1) }
-    // Entering the row from above or below lands on its first card in view —
-    // the one on the margin — never on whichever card happened to be nearest.
     val entry = remember { FocusRequester() }
     val density = LocalDensity.current
 
@@ -341,12 +299,7 @@ fun <T> TvRow(
     }
 }
 
-/**
- * A page that isn't all shelves (an artist page: a hero, then sections): a
- * focused element is scrolled only far enough to sit inside [top] and [bottom]
- * margins — enough below it for a lockup's caption. Always the remaining
- * distance to that edge, so it gives the same answer every frame of the scroll.
- */
+/** A page that isn't all shelves (an artist page: a hero. */
 @OptIn(ExperimentalFoundationApi::class)
 private class TvComfortScrollSpec(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
@@ -359,7 +312,7 @@ private class TvComfortScrollSpec(private val top: Float, private val bottom: Fl
     }
 }
 
-/** Scrolls a focused element in [content] just inside [top] / [bottom]; see [TvComfortScrollSpec]. */
+/** Scrolls a focused element in [content] just inside [top] / [bottom]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProvideTvComfortScrolling(top: Dp, bottom: Dp, content: @Composable () -> Unit) {
@@ -378,10 +331,6 @@ fun ProvideTvFeedScrolling(anchor: Dp, content: @Composable () -> Unit) {
     val spec = remember(density, anchor) { TvFeedScrollSpec(with(density) { anchor.toPx() }) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Artwork & lockups
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** Artwork at a size worth showing on a 10-foot screen, with a quiet glyph until it loads. */
 @Composable
@@ -416,11 +365,7 @@ fun TvArtwork(
     }
 }
 
-/**
- * The tvOS lockup: artwork that lifts on focus with its caption below. The
- * caption is never on a platter; it brightens and steps down out of the way
- * of the grown artwork instead.
- */
+/** The tvOS lockup: artwork that lifts on focus with its caption below. */
 @Composable
 fun TvLockup(
     title: String,
@@ -440,7 +385,6 @@ fun TvLockup(
     val captionDrop = animateDpAsState(if (focused) 7.dp else 0.dp, LiftDpSpring, label = "captionDrop")
 
     Column(
-        // Dp.Unspecified fills the cell it's given — a grid column rather than a shelf slot.
         modifier = modifier.then(if (width != Dp.Unspecified) Modifier.width(width) else Modifier.fillMaxWidth()),
         horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
     ) {
@@ -523,11 +467,7 @@ fun TvShelfTitle(
     }
 }
 
-/**
- * A titled horizontal shelf. Rows run edge to edge — the first card starts at the
- * safe margin and the rest bleed off the right edge, as on Apple TV — with room
- * above and below for a lifted card's growth and shadow.
- */
+/** A titled horizontal shelf. */
 @Composable
 fun <T> TvShelf(
     title: String,
@@ -553,15 +493,7 @@ fun <T> TvShelf(
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Controls
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * One segment of the tab bar or a segmented control. Focus inverts it to the
- * white platter; the selected segment keeps a lighter capsule while focus is
- * elsewhere.
- */
+/** One segment of the tab bar or a segmented control. */
 @Composable
 fun TvTabPill(
     label: String,
@@ -574,8 +506,6 @@ fun TvTabPill(
     val focused by interactionSource.collectIsFocusedAsState()
     Row(
         modifier = modifier
-            // No growth on focus: a segment that scaled would pull its rounded
-            // ends off-centre from the capsule around it.
             .height(29.dp)
             .tvLift(interactionSource, CircleShape, focusedScale = 1f, elevation = 0.dp)
             .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
@@ -656,10 +586,7 @@ fun TvSegmented(
     }
 }
 
-/**
- * The tvOS list row, as in Settings and in action menus: title on the left,
- * the current value or a glyph on the right, and a white platter on focus.
- */
+/** The tvOS list row, as in Settings and in action menus: title on the left. */
 @Composable
 fun TvListRow(
     title: String,
@@ -756,10 +683,7 @@ fun TvListHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * A track in an album, playlist or library list: number (or artwork), title and
- * artist, duration. Long-press opens the song's actions.
- */
+/** A track in an album, playlist or library list: number (or artwork), title and artist. */
 @Composable
 fun TvSongRow(
     song: Song,
@@ -831,10 +755,7 @@ fun TvSongRow(
     }
 }
 
-/**
- * A mood or genre card — the phone's own sleeve ([MoodGenreSleeve]: colour stripe,
- * duotone cover, title), lifted on focus.
- */
+/** A mood or genre card — the phone's own sleeve ([MoodGenreSleeve]: colour stripe. */
 @Composable
 fun TvMoodCard(
     item: MoodGenre,
@@ -851,10 +772,6 @@ fun TvMoodCard(
             .tvClick(interaction, onClick = onClick),
     )
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Status
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** The tvOS activity indicator: eight spokes with a travelling bright head. */
 @Composable
@@ -889,7 +806,7 @@ fun TvActivityIndicator(
     }
 }
 
-/** Resting placeholders for a shelf that hasn't loaded. Static, so they cost nothing to draw. */
+/** Resting placeholders for a shelf that hasn't loaded. */
 @Composable
 fun TvShelfPlaceholder(
     modifier: Modifier = Modifier,
@@ -922,15 +839,7 @@ fun TvShelfPlaceholder(
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Text entry
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * The tvOS text field: a translucent rounded field that turns into the white
- * platter, dark text on it, while focused. Typing goes through the system's TV
- * keyboard.
- */
+/** The tvOS text field: a translucent rounded field that turns into the white platter. */
 @Composable
 fun TvTextField(
     value: String,
@@ -961,10 +870,6 @@ fun TvTextField(
         ),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onAny = { onImeAction() }),
         modifier = modifier
-            // One line, so Up and Down have nothing to do inside the field: they
-            // always move focus. Compose only lets them out for key events from a
-            // D-pad device; a keyboard's arrows (BlueStacks, a USB keyboard, some
-            // phone remotes) were kept as cursor moves and left focus stuck here.
             .onPreviewKeyEvent { event ->
                 if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.nativeKeyEvent.keyCode) {

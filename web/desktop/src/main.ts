@@ -1,4 +1,3 @@
-// First: the `browser` global the extension's lib code expects.
 import { chromeUserAgent, EXTENSION_ORIGIN, extensionStorage, setTabsHost } from './browserShim';
 
 import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
@@ -22,17 +21,11 @@ import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './play
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
 
 
-/**
- * LilyBloom Music's desktop app: the web player (web/app's build) in a window, with
- * the companion extension's work done here instead of in a browser
- * extension. The page finds it as it finds the Firefox extension, through
- * window messages (preload.ts relays them over IPC), so the site's code is
- * the same.
- */
+/** LilyBloom Music's desktop app: the web player (web/app's build) in a window. */
 
 const APP_SCHEME = 'app';
 const APP_ORIGIN = `${APP_SCHEME}://lilybloom`;
-const DEV_ORIGIN = 'http://localhost:5173';
+const DEV_ORIGIN = 'http:
 const DEV = process.argv.includes('--dev');
 const PAGE_ORIGIN = DEV ? DEV_ORIGIN : APP_ORIGIN;
 
@@ -43,25 +36,15 @@ protocol.registerSchemesAsPrivileged([
     scheme: APP_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true },
   },
-  // Addon audio, fetched without an Origin (addons.ts).
   mediaScheme,
 ]);
 
-// Sites see Chrome; Google's sign-in windows keep Electron's own agent (windows.ts).
 app.userAgentFallback = chromeUserAgent();
 
-// A music player works while it's behind other windows or in the tray. Left
-// to itself, Chromium treats a window that isn't in front as backgrounded and
-// runs it at a lower priority (on Windows 11, in efficiency mode): Automix's
-// analysis of a song took 172 s instead of 70 s, and its memory stayed up
-// for as long.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 
-// `gc()` for the page (web/app/src/lib/gc.ts): Automix lets go of ~90 MB
-// decodes that an otherwise quiet music player can leave uncollected for
-// minutes. Measured: 273 MB → 123 MB in the page's process.
 app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -69,9 +52,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let mainWindow: BrowserWindow | null = null;
 let thumbar: ThumbarController | null = null;
 
-// ---- The site, from the app's own files ------------------------------------------
-
-/** app://lilybloom/<path> → renderer/<path>; anything that isn't a file is the SPA's index.html. */
+/** app://lilybloom/<path> → renderer/<path>; anything that isn't a file is the SPA's. */
 function serveRenderer(): void {
   protocol.handle(APP_SCHEME, (request) => {
     const { pathname } = new URL(request.url);
@@ -84,11 +65,9 @@ function serveRenderer(): void {
   });
 }
 
-// ---- Header rules ----------------------------------------------------------------
-
 const appHost = () => new URL(PAGE_ORIGIN).hostname;
 
-/** `scheme://host[:port]`. Node's URL calls a custom scheme's origin "null", so it's built by hand. */
+/** `scheme://host[:port]`. */
 function originOf(url: string | undefined): string | null {
   try {
     const { protocol, host } = new URL(url ?? '');
@@ -112,12 +91,7 @@ function isPartyRequest(request: RequestContext): boolean {
 
 const LYRIC_HOSTS = new Set<string>(LYRIC_ORIGINS);
 
-/**
- * The page asking a lyric provider directly. Some answer only the origins they
- * list (BetterLyrics, PaxSenix), so from app:// they'd fail CORS and fall back
- * to the bridge, with an error in the console each time; their replies get
- * `Access-Control-Allow-Origin: *` instead. The requests carry no cookies.
- */
+/** The page asking a lyric provider directly. */
 function isLyricRequest(request: RequestContext): boolean {
   if (request.own || request.initiator !== appHost()) return false;
   try {
@@ -135,9 +109,6 @@ function installHeaderRules(): void {
   installEngine(session.defaultSession, {
     isAppContents: (id) => id !== undefined && mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.webContents.id === id,
     appHost,
-    // The party server accepts the browser origins it lists and native
-    // clients, which send no Origin. The desktop app is the latter, as the
-    // Android app is; its replies then get the CORS headers the page needs.
     extraRequestHeaders(request, headers) {
       if (isPartyRequest(request)) deleteHeader(headers, 'origin');
     },
@@ -156,8 +127,6 @@ function installHeaderRules(): void {
   });
   void installRules([APP_ORIGIN, DEV_ORIGIN]);
 }
-
-// ---- The bridge ------------------------------------------------------------------
 
 const CAPABILITIES: Capability[] = [
   'yt',
@@ -209,8 +178,6 @@ function serveBridge(): void {
     list: browserWindows,
     close: closeBrowserWindow,
     async openExtensionPage(path) {
-      // The extension's connect page asks for discord.com and then reads the
-      // session; a desktop app has nothing to ask, so it goes straight on.
       if (path.startsWith('/discord.html')) {
         discord.connectFromTab(() => {}).catch((error: unknown) => console.warn('LilyBloom Music: connecting Discord failed', error));
         return;
@@ -219,8 +186,6 @@ function serveBridge(): void {
     },
   });
 }
-
-// ---- The window ------------------------------------------------------------------
 
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
@@ -240,7 +205,6 @@ function createMainWindow(): void {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      // Playback keeps going, and its timers keep their pace, while minimised.
       backgroundThrottling: false,
       autoplayPolicy: 'no-user-gesture-required',
     },
@@ -249,11 +213,6 @@ function createMainWindow(): void {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   thumbar?.attach(mainWindow);
 
-  // Tell the page when the window enters or leaves OS full screen, so the
-  // full-screen player can show or hide its own toggle accordingly.
-  // The page needs both flags: a maximized window already fills the screen (so
-  // the in-app full-screen button is redundant there), while OS full screen is
-  // the state the button itself enters and exits.
   const broadcastWindowState = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send('lilybloom-desktop:window-state', {
@@ -266,7 +225,6 @@ function createMainWindow(): void {
   mainWindow.on('maximize', broadcastWindowState);
   mainWindow.on('unmaximize', broadcastWindowState);
 
-  // Sign-ins open in the app's own browser; every other link in the system's.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (opensInApp(url)) openBrowserWindow(url, mainWindow);
     else openExternally(url);
@@ -279,17 +237,13 @@ function createMainWindow(): void {
     else openExternally(url);
   });
 
-  // With the tray on, closing hides the window and the music keeps playing (tray.ts).
   mainWindow.on('close', (event) => mainWindow && closeToTray(mainWindow, event));
-  // Windows: logging off or shutting down closes it for real.
   mainWindow.on('session-end', onSessionEnd);
-  // Minimised or in the tray: the page goes to the background and lets go of memory.
   releaseMemoryWhileHidden(mainWindow);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
     discord.allPagesClosed();
-    // Sign-in windows don't outlive the player (macOS keeps the app itself running).
     for (const { id } of browserWindows()) closeBrowserWindow(id);
   });
 
@@ -324,7 +278,6 @@ app.whenReady().then(async () => {
   serveBridge();
   await serveDesktopSettings();
 
-  // The app's own folder in the user's Music directory, and its JSON config.
   ipcMain.handle('lilybloom-app:get-root', (event) => (fromPage(event) ? ensureAppFolders() : null));
   ipcMain.handle('lilybloom-downloads:save', (event, name: unknown, extension: unknown, bytes: unknown) =>
     fromPage(event) ? saveDownload(name, extension, bytes) : null,
@@ -337,21 +290,17 @@ app.whenReady().then(async () => {
     return configGet();
   });
 
-  // Dedicated config/playback.json for resuming the last played song and its timestamp.
   ipcMain.handle('lilybloom-playback:get', (event) => (fromPage(event) ? playbackGet() : null));
   ipcMain.handle('lilybloom-playback:set', (event, state: unknown) => (fromPage(event) ? playbackSet(state) : null));
   ipcMain.on('lilybloom-playback:save-now', (event, state: unknown) => {
     if (fromPage(event)) playbackSaveNow(state);
   });
 
-  // Windows taskbar hover controls (Previous / Play-Pause / Next).
   thumbar = setUpThumbar(() => mainWindow);
   ipcMain.on('lilybloom-playback:thumbar', (event, state: unknown) => {
     if (fromPage(event)) thumbar?.update(state);
   });
 
-  // Window full screen, backed by the OS (Windows API) rather than the page's
-  // document.fullscreenElement, so it remembers and restores the windowed bounds.
   ipcMain.handle('lilybloom-window:state', (event) => (!fromPage(event) ? null : {
     maximized: mainWindow?.isMaximized() ?? false,
     fullscreen: mainWindow?.isFullScreen() ?? false,
@@ -362,7 +311,6 @@ app.whenReady().then(async () => {
     return mainWindow.isFullScreen();
   });
 
-  // Window control IPC for the frameless custom title bar.
   ipcMain.on('window:minimize', (event) => {
     if (fromPage(event)) mainWindow?.minimize();
   });

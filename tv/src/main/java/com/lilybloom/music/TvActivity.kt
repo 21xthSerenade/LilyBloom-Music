@@ -18,10 +18,7 @@ import com.lilybloom.music.ui.tv.TvApp
 import com.lilybloom.music.ui.tv.display.TvRefreshRateController
 import com.lilybloom.music.ui.tv.theme.LilyBloomTvTheme
 
-/**
- * Dedicated TV Activity for Android TV, Google TV, and Fire TV devices.
- * Launched via `android.intent.category.LEANBACK_LAUNCHER`.
- */
+/** Dedicated TV Activity for Android TV, Google TV, and Fire TV devices. */
 class TvActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
@@ -32,14 +29,11 @@ class TvActivity : ComponentActivity() {
         // Attach TV Refresh Rate and Display Controller
         TvRefreshRateController.attach(this)
 
-        // Make window full edge-to-edge for 1080p/4K television screens
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
 
         setContent {
             LilyBloomTvTheme {
-                // The phone's Material theme too, so the components shared with
-                // it (lyrics, mood sleeves) are set in SF Pro on its type scale.
                 LilyBloomTheme(darkTheme = true) {
                     val mediaController = rememberMediaController()
                     val playerState = rememberPlayerState(mediaController)
@@ -67,8 +61,6 @@ class TvActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        // Closing the app (back out of Home, or the task being swiped away)
-        // pauses the music rather than leaving it playing behind the launcher.
         if (isFinishing) {
             runCatching {
                 val future = androidx.media3.session.MediaController.Builder(

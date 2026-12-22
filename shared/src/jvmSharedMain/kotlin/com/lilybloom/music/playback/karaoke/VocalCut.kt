@@ -5,22 +5,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Turns the lead vocal down in a stream of interleaved PCM, frame by frame, from the
- * open-unmix vocal mask: each bin keeps `1 - (1 - level) * mask` of itself.
- *
- * The STFT is the one the model's front end uses (`native/analyzer/vocal_spectrogram.cpp`):
- * a periodic Hann of [FFT] samples every [HOP], frame `f` centred on sample `f * HOP`, so a
- * mask frame lines up with the frame it was computed from. Resynthesis windows again and
- * overlap-adds; four Hann² a quarter-frame apart sum to exactly 1.5, which is divided out.
- *
- * Output is the input [LATENCY] samples later. Wherever the last four frames were all left
- * untouched (no mask, or the level at 1) the output is that delayed input itself rather
- * than its resynthesis, so Karaoke at 100% is the original audio bit for bit.
- *
- * The web player's worklet runs a TypeScript copy of this; both are held to
- * `web/fixtures/karaoke-vectors.json`.
- */
+/** Turns the lead vocal down in a stream of interleaved PCM, frame by frame. */
 class VocalCut(private val channels: Int = 2) {
     /** The slider: 1 leaves the vocal alone, 0 takes all of it the mask finds. */
     var level = 1f
@@ -52,11 +37,7 @@ class VocalCut(private val channels: Int = 2) {
         }
     }
 
-    /**
-     * Processes [frames] interleaved frames from [input] into [output]. [maskAt] fills one
-     * channel's [BINS] mask values for the frame centred on a track sample, or returns false
-     * when it has none for it yet; that frame then passes untouched.
-     */
+    /** Processes [frames] interleaved frames from [input] into [output]. */
     fun process(
         input: FloatArray,
         frames: Int,
@@ -108,7 +89,6 @@ class VocalCut(private val channels: Int = 2) {
         }
         if (cut) cutFrames = FFT / HOP
         for (c in 0 until channels) {
-            // The block leaving now is covered by this frame and the three before it.
             (if (cutFrames > 0) sum[c] else history[c]).copyInto(ready[c], 0, 0, HOP)
             sum[c].copyInto(sum[c], 0, HOP, FFT)
             sum[c].fill(0f, FFT - HOP, FFT)

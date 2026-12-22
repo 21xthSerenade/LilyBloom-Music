@@ -14,7 +14,6 @@ class ReplayYearHapticsTest {
         val beats = HapticBeats().apply { add(300, Haptic.Tick) }
         assertNull(beats.strongestBetween(-1f, 299.9f))
         assertEquals(Haptic.Tick, beats.strongestBetween(290f, 300f))
-        // And only once: the next frame starts after it.
         assertNull(beats.strongestBetween(300f, 316f))
     }
 

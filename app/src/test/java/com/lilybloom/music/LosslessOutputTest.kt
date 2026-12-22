@@ -26,8 +26,6 @@ class LosslessOutputTest {
 
     @Test
     fun `aptX Lossless on A2DP alone still counts when the active flag is unreliable`() {
-        // isBluetoothA2dpOn() is deprecated and can report false while A2DP is
-        // the only route; the codec must still decide.
         val state = LosslessOutput.decide(
             outputTypes = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP),
             bluetoothCodec = "aptX Lossless",
@@ -86,8 +84,6 @@ class LosslessOutputTest {
 
     @Test
     fun `buds that offer LDAC but asked for AAC get LDAC suggested`() {
-        // realme Buds Air 5 Pro on a Galaxy S25: the buds start the connection
-        // and configure AAC themselves, then list LDAC among the selectable.
         val state = LosslessOutput.decide(
             outputTypes = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP),
             bluetoothCodec = "AAC",

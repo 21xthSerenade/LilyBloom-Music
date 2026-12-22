@@ -1,10 +1,4 @@
-/**
- * The library sections, signed in (prompt §5.3), in Apple's sidebar order
- * (report §1: Recently Added · Artists · Albums · Songs · Made for You). Each
- * is a YouTube Music library page; YouTube has no "recently added" view of its
- * own, so that slot is the listening history, which is what the clock means
- * there anyway.
- */
+/** The library sections, signed in (prompt §5.3). */
 export const LIBRARY_SECTIONS = {
   recent: { title: 'Recently Played', browseId: 'FEmusic_history' },
   artists: { title: 'Artists', browseId: 'FEmusic_library_corpus_track_artists' },

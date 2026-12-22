@@ -9,14 +9,7 @@ import kotlin.math.sin
 
 enum class DsdContainer { DSF, DFF }
 
-/**
- * One DSD stream as its container describes it, and the PCM it decodes to.
- *
- * Every rate decimates to the same 176.4 kHz: high enough that the low-pass
- * can sit well above the audible band, low enough for any AudioTrack. DSF
- * stores each channel in its own 4096-byte block and interleaves the blocks;
- * DFF interleaves byte by byte — [position] is what hides the difference.
- */
+/** One DSD stream as its container describes it, and the PCM it decodes to. */
 data class DsdFormat(
     val container: DsdContainer,
     val bitRate: Int,
@@ -45,10 +38,7 @@ data class DsdFormat(
     fun seekFrame(timeUs: Long): Long = if (timeUs > 0 && timeUs >= durationUs) pcmFrames
         else (timeUs.coerceAtLeast(0) * pcmRate / 1_000_000L).coerceAtMost(pcmFrames)
 
-    /**
-     * The first byte to feed the filter so that [frame] comes out right: half
-     * the filter's length before it, since the taps reach that far back.
-     */
+    /** The first byte to feed the filter so that [frame] comes out right. */
     fun prerollByte(frame: Long): Long {
         require(frame in 0..pcmFrames)
         val first = ((frame * decimation - filterTaps / 2).coerceAtLeast(0) / 8).coerceAtMost(bytesPerChannel)
@@ -139,12 +129,7 @@ object DsdHeaders {
     }
 }
 
-/**
- * The decimation low-pass: a Blackman-windowed sinc with its corner at 48 kHz,
- * normalised to unity gain. Everything above it is DSD's noise-shaped hiss,
- * which climbs steeply past the audible band and would otherwise alias down
- * into it at 176.4 kHz.
- */
+/** The decimation low-pass: a Blackman-windowed sinc with its corner at 48 kHz. */
 object DsdFilter {
     /** Where the low-pass sits; the pipeline dialog reports it. */
     const val CUTOFF_HZ = 48_000

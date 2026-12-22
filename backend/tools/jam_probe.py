@@ -136,8 +136,6 @@ def upcoming_of(queue, index):
     return max(len(items) - 1 - index, 0)
 
 
-# ---------------------------------------------------------------- the probes --
-
 async def probe_normal(base, report):
     """The happy path, so a failure below means something other than the setup."""
     host = await make_party(base)
@@ -197,9 +195,6 @@ async def probe_listener_supplier(base, report):
         guest = await join(base, host.code, "Listener")
         await host.control("setQueue", queue=[track(i) for i in range(3)], queueIndex=0)
         await host.control("setHostOnlyControl", enabled=True)
-        # The host's phone drops off -- backgrounded, tunnel, screen off long
-        # enough for the socket to go. It is still a member; it is just not
-        # connected, which is what hands AutoPlay to the next member by id.
         await host.ws.close()
         await asyncio.sleep(1.5)
         members = await guest.members()
@@ -259,9 +254,8 @@ async def main():
     ):
         try:
             await probe(base, report)
-        except Exception as exc:  # a probe that cannot run says so rather than hiding
+        except Exception as exc:
             report(probe.__name__, False, f"probe itself failed: {exc!r}")
-        # The server allows two party creations a minute per IP.
         await asyncio.sleep(31)
 
     print("\n--- summary ---")

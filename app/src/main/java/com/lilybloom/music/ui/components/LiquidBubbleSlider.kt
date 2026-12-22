@@ -40,18 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/**
- * The studios' one slider: the iOS model (thick rounded track, travelled
- * part in the foreground colour, large white thumb) with a liquid touch.
- * Pressing and holding, or dragging, grows the thumb and raises a glass
- * bubble above it carrying the value, so the number being set is readable
- * exactly where the finger is instead of only beside the label. The bubble
- * settles back with the same spring the Home pill rides.
- *
- * [bubbleLabel] is what the bubble says: a signed percent for the percent
- * sliders, a clock for the time sliders. Without one it reads the plain
- * percent of the range travelled.
- */
+/** The studios' one slider: the iOS model (thick rounded track. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiquidBubbleSlider(
@@ -65,10 +54,6 @@ fun LiquidBubbleSlider(
     enabled: Boolean = true,
     steps: Int = 0,
 ) {
-    // Neutral in both themes: the travelled part is the foreground colour
-    // (white on dark, black on light) and the rest is that same colour at
-    // low alpha, so light mode is the dark design inverted, never the
-    // Material primary green the default slider wore in light theme.
     val active = MaterialTheme.colorScheme.onSurface
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
@@ -76,19 +61,11 @@ fun LiquidBubbleSlider(
     val pressed by interactionSource.collectIsPressedAsState()
     val dragged by interactionSource.collectIsDraggedAsState()
     val held = (pressed || dragged) && enabled
-    // One spring for thumb and bubble, so they grow as one drop of glass.
-    // Held as a State and read only inside graphicsLayer and the track's
-    // draw phase below, so the spring's frames invalidate the layer and
-    // the canvas alone instead of recomposing the thumb, bubble and label
-    // sixty times a second while it grows.
     val growState: State<Float> = animateFloatAsState(
         targetValue = if (held) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
         label = "bubbleGrow",
     )
-    // Quantised to whole percent through derivedStateOf: a drag fires far
-    // more values than the bubble can spell differently, and only a new
-    // spelling recomposes the bubble's text.
     val currentValue by rememberUpdatedState(value)
     val derivedLabel by remember(valueRange) {
         derivedStateOf {
@@ -121,8 +98,6 @@ fun LiquidBubbleSlider(
         ),
         thumb = {
             Box(contentAlignment = Alignment.Center) {
-                // The glass bubble: frosted white in both themes, like the
-                // thumb it rises from, with a hairline edge and soft shadow.
                 Box(
                     modifier = Modifier
                         .offset(y = (-48).dp)
@@ -132,7 +107,6 @@ fun LiquidBubbleSlider(
                             scaleX = scale
                             scaleY = scale
                             alpha = grow.coerceIn(0f, 1f)
-                            // Rises out of the thumb as it grows.
                             translationY = (1f - grow) * 14.dp.toPx()
                         }
                         .shadow(10.dp, RoundedCornerShape(50), clip = false)
@@ -166,10 +140,6 @@ fun LiquidBubbleSlider(
                             scaleY = scale
                             alpha = 1f - 0.18f * grow
                         }
-                        // Fixed elevation: animating it recomposed the
-                        // thumb every spring frame for a shadow nobody
-                        // can measure mid-grow; the layer scale above
-                        // carries the growth.
                         .shadow(6.dp, CircleShape)
                         .clip(CircleShape)
                         .background(Color.White)
@@ -187,8 +157,6 @@ fun LiquidBubbleSlider(
                     .fillMaxWidth()
                     .height(28.dp),
             ) {
-                // Read in the draw phase: a value tick or a grow frame
-                // redraws this canvas and nothing above it.
                 val range = state.valueRange
                 val fraction = if (range.endInclusive > range.start) {
                     ((state.value - range.start) / (range.endInclusive - range.start))
@@ -197,10 +165,6 @@ fun LiquidBubbleSlider(
                     0f
                 }
                 val grow = growState.value
-                // The thumb centre travels inset by its radius; the track
-                // is drawn on that same travel so its filled end always
-                // meets the thumb's centre. The track thickens a little
-                // under a held thumb, gathering like the bubble above it.
                 val inset = 14.dp.toPx()
                 val travel = (size.width - inset * 2f).coerceAtLeast(0f)
                 val trackHeight = (8f + 3f * grow).dp.toPx()

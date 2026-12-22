@@ -2,24 +2,7 @@ package com.lilybloom.music.data
 
 import android.graphics.Bitmap
 
-/**
- * A mild unsharp mask for artwork that had to be upscaled to the size it
- * is drawn at — a 480px sleeve in a 720px widget, a small embedded cover
- * on the ambient screen.
- *
- * This is not an upscale and does not pretend to be one: no detail is
- * invented. Bilinear upscaling softens edges that were in the source,
- * and a 3×3 unsharp pass puts some of that edge contrast back, which is
- * the difference between "soft" and "clean" at widget and lock-screen
- * sizes. Callers apply it only when the source really was smaller than
- * the drawn size, and only into bitmaps that are then cached (the widget
- * composites, the ambient cover for one track), so the pixel loop runs
- * once per cover per surface, never per frame.
- *
- * The kernel is the classic cross: centre `1 + 4a`, each orthogonal
- * neighbour `-a`. At [DEFAULT_AMOUNT] that is a gentle lift; past about
- * 0.6 the halos around type on a sleeve start to show.
- */
+/** A mild unsharp mask for artwork that had to be upscaled to the size it is drawn at. */
 internal object ArtworkSharpen {
 
     const val DEFAULT_AMOUNT = 0.35f
@@ -27,12 +10,7 @@ internal object ArtworkSharpen {
     /** Above this many pixels the loop costs more than the softness does. */
     private const val MAX_PIXELS = 1_600_000
 
-    /**
-     * [source] sharpened in place when it is a mutable software bitmap,
-     * or a sharpened copy when it is not. Returns [source] itself when
-     * there is nothing sensible to do (too small to have neighbours, or
-     * larger than [MAX_PIXELS]).
-     */
+    /** [source] sharpened in place when it is a mutable software bitmap. */
     fun sharpen(source: Bitmap, amount: Float = DEFAULT_AMOUNT): Bitmap {
         val w = source.width
         val h = source.height

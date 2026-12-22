@@ -7,7 +7,7 @@ const REST_H = 24;
 const GLASS_W = 50;
 const GLASS_H = 34;
 const REST_PAD = 2;
-const REST_TRAVEL = TRACK_W - REST_W - REST_PAD * 2; // 20px
+const REST_TRAVEL = TRACK_W - REST_W - REST_PAD * 2;
 
 interface LiquidSwitchProps {
   checked: boolean;
@@ -40,7 +40,6 @@ export function LiquidSwitch({ checked, onChange, disabled = false }: LiquidSwit
   const visualOn = dragRatio !== null ? dragRatio >= 0.5 : checked;
   const glassActive = holding || pulsing;
 
-  // Keep the glass lens centered over the resting pill's position while overhanging the track cleanly.
   const restLeft = REST_PAD + ratio * REST_TRAVEL;
   const thumbW = glassActive ? GLASS_W : REST_W;
   const thumbH = glassActive ? GLASS_H : REST_H;

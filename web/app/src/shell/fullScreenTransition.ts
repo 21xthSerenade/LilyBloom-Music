@@ -1,29 +1,8 @@
-/**
- * Apple-style miniplayer <-> full-screen player spring transition.
- *
- * Uses Web Animations API (WAAPI) keyframes sampled along a critically-damped
- * spring (~480 ms open / ~420 ms close, zero bounce) so:
- *  - the full-screen container expands out of / collapses back into the
- *    miniplayer pill (`clip-path: inset(... round ...)`),
- *  - the mesh backdrop blooms in from / dissolves back into the glass pill,
- *  - the artwork flies smoothly via FLIP (`translate3d` + `scale` + corner
- *    radius compensation) between the miniplayer thumbnail and the full-screen
- *    artwork sleeve, and
- *  - chrome, metadata, transport and lyrics fade cleanly without blocking the
- *    eye from following the artwork home.
- *
- * The expensive work (building the keyframe arrays and starting the
- * animations) is deferred to a requestAnimationFrame so the first paint of the
- * overlay is never blocked by it; the starting clip-path is pinned
- * synchronously first, so there is no flash of the end state.
- */
+/** Apple-style miniplayer <-> full-screen player spring transition. */
 
 const OPEN_MS = 480;
-// Same as open: the close should feel like the open played in reverse.
 const CLOSE_MS = 480;
 const REDUCED_MS = 150;
-// Sampled along the spring. 48 is smooth on 60/120/144 Hz displays without the
-// per-frame array cost of 72 (which hitched the first frame on slower devices).
 const STEPS = 48;
 /** Critically-damped spring frequency (matches ~0.45s Apple Music settle). */
 const OMEGA = 7.5;
@@ -121,8 +100,6 @@ export function startFullScreenTransition({
   const miniInfoEl = document.querySelector<HTMLElement>('[data-mini-info]');
   const miniTransportEl = document.querySelector<HTMLElement>('[data-mini-transport]');
 
-  // Capture mid-flight visual state before cancelling prior animations so
-  // rapid open/close reversals continue smoothly from their current position.
   const hadPrevious = previous !== null;
   const currentRootOpacity = clamp01(parseFloat(getComputedStyle(rootEl).opacity) || 1);
   const currentBackdropOpacity = backdropEl
@@ -133,9 +110,6 @@ export function startFullScreenTransition({
 
   previous?.cancel();
 
-  // Drop any inline state left by the previous transition so it can't fight
-  // the new one's first frame (a stale pill clip-path here was making the
-  // close read as a fade instead of a collapse).
   rootEl.style.clipPath = '';
   rootEl.style.opacity = '';
   if (backdropEl) backdropEl.style.opacity = '';
@@ -208,16 +182,10 @@ export function startFullScreenTransition({
     miniArtRect.height > 0
   );
 
-  // Pin the starting clip-path synchronously so the first paint shows the pill
-  // (or the full sheet on close) instead of a one-frame flash of the end state.
-  // The heavy animation work is deferred to a frame below.
   rootEl.style.clipPath = lerpClip(startInsets, startInsets, 0);
   if (canFlyArt && miniArtEl) miniArtEl.style.opacity = '0';
-  // On close, hide the real mini player pill during the flight so the collapsing
-  // sheet reads as *becoming* the pill rather than collapsing onto a static box.
   if (!open && pillEl) pillEl.style.opacity = '0';
 
-  // Promote the properties that change every frame.
   const hints: { el: HTMLElement; previous: string; value: string }[] = [
     { el: rootEl, previous: rootEl.style.willChange, value: 'clip-path, opacity' },
   ];
@@ -231,8 +199,6 @@ export function startFullScreenTransition({
 
   const duration = open ? OPEN_MS : CLOSE_MS;
 
-  // Handle returned immediately; the animation creation is deferred one frame so
-  // the browser can paint the pinned starting state first (no first-frame hitch).
   const handle: TransitionHandle = {
     cancel() {
       cancelled = true;
@@ -245,13 +211,10 @@ export function startFullScreenTransition({
   let rafId = requestAnimationFrame(() => {
     if (cancelled) return;
 
-    // 1. Root sheet clip-path morph (+ gentle fade at the very end of close).
     const animateRootOpacity = !open || hadPrevious;
     const rootFrames: Keyframe[] = [];
     for (let i = 0; i <= STEPS; i++) {
       const u = i / STEPS;
-      // Open: critically-damped spring (gentle start, settle). Close: ease-out
-      // cubic so the sheet responds immediately instead of lingering full-size.
       const p = open ? spring(u) : 1 - Math.pow(1 - u, 3);
       const clipPath = lerpClip(startInsets, endInsets, p);
       if (!animateRootOpacity) {
@@ -260,15 +223,12 @@ export function startFullScreenTransition({
       }
       const opacity = open
         ? lerp(currentRootOpacity, 1, p)
-        // Close: keep the sheet visible until the collapse is mostly done, then
-        // dissolve, so the shrink into the pill is actually seen.
         : lerp(currentRootOpacity, 0, clamp01((p - 0.7) / 0.3));
       rootFrames.push({ offset: u, clipPath, opacity });
     }
     const rootAnim = rootEl.animate(rootFrames, { duration, easing: 'linear', fill: 'forwards' });
     animations.push(rootAnim);
 
-    // 2. Mesh backdrop bloom/dissolve.
     if (backdropEl) {
       const backdropFrames: Keyframe[] = [];
       const fromOpacity = hadPrevious ? currentBackdropOpacity : open ? 0 : 1;
@@ -283,8 +243,6 @@ export function startFullScreenTransition({
       animations.push(backdropEl.animate(backdropFrames, { duration, easing: 'linear', fill: 'forwards' }));
     }
 
-    // 2b. Mini player pill fade-in on close: the collapsing sheet *becomes* the
-    // pill, so the real pill is revealed only as the sheet finishes.
     if (!open && pillEl) {
       const pillFrames: Keyframe[] = [];
       for (let i = 0; i <= STEPS; i++) {
@@ -296,7 +254,6 @@ export function startFullScreenTransition({
       animations.push(pillEl.animate(pillFrames, { duration, easing: 'linear', fill: 'forwards' }));
     }
 
-    // 3. Artwork FLIP flight.
     if (canFlyArt && artOuterEl && artInnerEl && fullArtRect && miniArtRect) {
       const startArt = open
         ? currentArtRect && currentArtRect.width > 0
@@ -324,9 +281,6 @@ export function startFullScreenTransition({
         const sx = r.width / fullArtRect.width;
         const sy = r.height / fullArtRect.height;
 
-        // Crossfade the flying sleeve at the ends so the handover to the real
-        // mini thumbnail (and back) has no hard cut: it fades in over the
-        // first 18% on open and out over the last 18% on close.
         const sleeveOpacity = open
           ? clamp01(p / 0.18)
           : clamp01((1 - p) / 0.15);
@@ -347,8 +301,6 @@ export function startFullScreenTransition({
       animations.push(artInnerEl.animate(innerFrames, { duration, easing: 'linear', fill: 'forwards' }));
     }
 
-    // 3b. Info + transport FLIP flight (the mini player's title/artist and
-    // transport controls fly into their full-screen positions).
     const miniInfoRect = miniInfoEl?.getBoundingClientRect();
     const miniTransportRect = miniTransportEl?.getBoundingClientRect();
     const fullInfoRect = infoEl?.getBoundingClientRect();
@@ -377,7 +329,6 @@ export function startFullScreenTransition({
       animations.push(transportEl.animate([{ transform: from }, { transform: to }], { duration, easing: 'linear', fill: 'forwards' }));
     }
 
-    // 4. Metadata, transport, corner chrome and lyrics/queue fade & settle.
     const fadeNodes = rootEl.querySelectorAll<HTMLElement>('[data-fs-fade]');
     fadeNodes.forEach((node) => {
       const frames: Keyframe[] = [];
@@ -399,9 +350,6 @@ export function startFullScreenTransition({
 
     rootAnim.onfinish = () => {
       if (cancelled) return;
-      // Release every animation's fill:forwards first, otherwise the inline
-      // opacity/transform they hold (e.g. the pill at 0 during the flight)
-      // survives the manual clear below.
       animations.forEach((a) => a.cancel());
       restoreMiniArt();
       if (pillEl) pillEl.style.opacity = '1';
@@ -414,7 +362,6 @@ export function startFullScreenTransition({
     };
   });
 
-  // Make sure a cancellation during the deferred frame still cleans up.
   const originalCancel = handle.cancel;
   handle.cancel = () => {
     cancelled = true;

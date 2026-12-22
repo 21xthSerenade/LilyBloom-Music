@@ -15,17 +15,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * A playlist of files on this device, made in the Local Music folder's
- * Playlists tab — the offline player's own playlists, which never touch the
- * account. [LIKED_ID] is always there and always first.
- *
- * Tracks are held by [Song.localUri], the one thing about a file that the
- * folder, the player and a download all agree on. A track's row is kept whole
- * so the page can be drawn without listing the device first; whether the file
- * is still there is asked when the page is read (see
- * [LocalMediaRepository.present]), not by rewriting the record.
- */
+/** A playlist of files on this device, made in the Local Music folder's Playlists tab. */
 data class OfflinePlaylist(
     val id: String,
     val title: String,
@@ -36,19 +26,9 @@ data class OfflinePlaylist(
     val isLiked: Boolean get() = id == OfflinePlaylists.LIKED_ID
 }
 
-/**
- * The store behind [OfflinePlaylist]: in memory as a [StateFlow], on disk as
- * one JSON document written off the main thread.
- *
- * Writes are conflated — ten likes in a row are ten state updates and at most
- * a couple of disk writes, each of the newest state — so nothing here ever
- * waits on the disk.
- */
+/** The store behind [OfflinePlaylist]: in memory as a [StateFlow]. */
 object OfflinePlaylists {
-    /**
-     * Under `local:` like every other page whose tracks are on the device —
-     * which keeps the download button off it — in a segment of its own.
-     */
+    /** Under `local:` like every other page whose tracks are on the device. */
     const val PREFIX = "local:offline:"
     const val LIKED_ID = "liked"
 
@@ -75,8 +55,6 @@ object OfflinePlaylists {
         this.likedTitle = likedTitle
         prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         publish(load())
-        // Everything after what was just read, however soon it comes: a like
-        // made before this collector is up is still the newest state when it is.
         val loaded = _playlists.value
         io.launch {
             playlists.filter { it !== loaded }.conflate().collect { persist(it) }
@@ -122,10 +100,7 @@ object OfflinePlaylists {
 
     class AddResult(val added: Int, val alreadyThere: Int)
 
-    /**
-     * Adds [songs] to every playlist in [ids], each at most once per playlist.
-     * [AddResult.added] counts the playlists that took at least one of them.
-     */
+    /** Adds [songs] to every playlist in [ids], each at most once per playlist. */
     fun add(ids: Collection<String>, songs: List<Song>): AddResult {
         val incoming = songs.filter { it.localUri != null }.distinctBy { it.localUri }
         var added = 0
@@ -140,7 +115,6 @@ object OfflinePlaylists {
                     return@map playlist
                 }
                 added++
-                // Liked keeps its newest first, as a like from the menu does.
                 playlist.copy(songs = if (playlist.isLiked) fresh + playlist.songs else playlist.songs + fresh)
             }
         }
@@ -180,11 +154,7 @@ object OfflinePlaylists {
         _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
     }
 
-    /**
-     * Only what playing and drawing a row needs. The queue fields a song picks
-     * up on its way through the player are left behind: they describe where it
-     * was played from last, not the file.
-     */
+    /** Only what playing and drawing a row needs. */
     private fun Song.stored(): Song = Song(
         videoId = videoId,
         title = title,
@@ -274,11 +244,7 @@ object OfflinePlaylists {
     }
 }
 
-/**
- * As the Playlists tab lists it and its page opens — the same [LocalGroup]
- * an album out of the folder is. Liked keeps its heart rather than borrowing
- * the sleeve of whatever was liked last.
- */
+/** As the Playlists tab lists it and its page opens. */
 fun OfflinePlaylist.toGroup(): LocalGroup = LocalGroup(
     browseId = browseId,
     title = title,

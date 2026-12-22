@@ -10,7 +10,7 @@ import { buildAudioPipeline, calculateStageActivation, type PipelineStageId } fr
 
 const CYCLE_MS = 2400;
 const NODE_RADIUS = 11.5;
-const ICON_CENTER_X = 28; // 16px left padding + 12px half of 24px icon slot
+const ICON_CENTER_X = 28;
 
 const STAGE_ICONS: Record<PipelineStageId, typeof FileText> = {
   track: FileText,
@@ -21,7 +21,6 @@ const STAGE_ICONS: Record<PipelineStageId, typeof FileText> = {
 };
 
 function cleanDeviceLabel(raw: string): string {
-  // Chromium prefixes OS default device names with "Default - " or "Communications - ".
   return raw.replace(/^Default\s*-\s*/i, '').trim() || 'System Default';
 }
 
@@ -86,7 +85,6 @@ function drawSignalCanvas(
   const firstY = centersY[0]!;
   const lastY = centersY[centersY.length - 1]!;
 
-  // 1. Static bus lines between adjacent stage circles.
   const segments: Array<{ start: number; end: number }> = [];
   for (let i = 0; i < centersY.length - 1; i++) {
     const start = centersY[i]! + NODE_RADIUS + 1.2;
@@ -110,7 +108,6 @@ function drawSignalCanvas(
     ctx.stroke();
   }
 
-  // 2. Traveling pulse + photon pip between nodes (matches Android's drawSignalFlow).
   if (pulseAlpha > 0.005 && lastY > firstY) {
     const travel = lastY - firstY;
     const s = Math.max(0, Math.min(1, phase / 0.85));
@@ -176,7 +173,6 @@ function drawSignalCanvas(
     }
   }
 
-  // 3. Stage node circles + cosmic activation rings.
   for (const centerY of centersY) {
     const act = calculateStageActivation(centerY, firstY, lastY, phase, pulseAlpha);
     const haloRadius = NODE_RADIUS + 10 + 4 * act;
@@ -270,7 +266,6 @@ function AudioPipelineModal() {
     [nowPlaying, upgrading, runtime, volume, muted, crossfadeSec, automix, automixBars, mixing, outputDeviceLabel],
   );
 
-  // Refs for measuring the 5 stage icon centers and driving canvas + label activation without React re-renders.
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const iconSlotRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -308,8 +303,6 @@ function AudioPipelineModal() {
     let rafId = 0;
 
     const measure = () => {
-      // Use CSS layout dimensions (offsetWidth/Height) and walk offsetParent up to host
-      // so entrance zoom transforms and nested relative wrappers never shift coordinates.
       hostW = host.offsetWidth;
       hostH = host.offsetHeight;
       canvas.style.width = `${hostW}px`;
@@ -384,7 +377,6 @@ function AudioPipelineModal() {
     };
   }, []);
 
-  // Custom overlay pill-shaped vertical scroll thumb: hidden when idle/away, fades in near the right edge or while scrolling.
   const scrollWrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startY: number; startTop: number } | null>(null);
@@ -422,7 +414,7 @@ function AudioPipelineModal() {
   }, [model]);
 
   const maxScroll = Math.max(0, scrollBox.content - scrollBox.height);
-  const trackPad = 16; // inset-y-2 = 8px top + 8px bottom
+  const trackPad = 16;
   const trackHeight = Math.max(0, scrollBox.height - trackPad);
   const thumbHeight =
     maxScroll > 0 && trackHeight > 0
@@ -433,8 +425,6 @@ function AudioPipelineModal() {
 
   return createPortal(
     <div className="fixed inset-0 z-(--z-modal) grid place-items-center p-4">
-      {/* The screen's dim and blur sit beside the card, not around it: an ancestor with a
-          backdrop-filter would become the card's backdrop root, leaving the card nothing to blur. */}
       <div
         className="absolute inset-0 animate-fade bg-black/32 backdrop-blur-[10px] backdrop-saturate-[120%]"
         onPointerDown={close}

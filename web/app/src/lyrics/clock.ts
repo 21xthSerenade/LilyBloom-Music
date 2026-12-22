@@ -1,17 +1,4 @@
-/**
- * The lyric playhead: a clock that runs on its own frames and is *steered* by
- * the player's readings rather than set by them. A verbatim port of the
- * native app's LyricClock.kt, which fixed
- * every "stuck" and "back-and-forth" lyric bug the apps had:
- *
- *  1. A reading is dated by when it was taken, not when it was seen.
- *  2. Nothing but an announced jump moves the words backwards.
- *  3. Readings steer, they don't set: the words close the gap to the newest
- *     reading carried forward at the learned rate, at most 25 % faster or
- *     50 % slower.
- *
- * All times are milliseconds on the `performance.now()` clock.
- */
+/** The lyric playhead: a clock that runs on its own frames and is *steered* by the. */
 export class LyricClock {
   /** Where the lyrics are drawn, in song milliseconds. */
   displayedMs: number;
@@ -19,7 +6,7 @@ export class LyricClock {
   private lastNowMs = Number.NaN;
   private lastReportMs = Number.MIN_SAFE_INTEGER;
   private lastSampledAtMs = Number.NaN;
-  /** When playback was last seen stopped; a reading taken before then was taken standing still. */
+  /** When playback was last seen stopped; a reading taken before then was taken standing. */
   private heldAtMs = Number.NEGATIVE_INFINITY;
   private lastDiscontinuity: number | null = null;
   private jumpPending = false;
@@ -55,11 +42,7 @@ export class LyricClock {
     this.heldAtMs = nowMs;
   }
 
-  /**
-   * Advance to the frame at [nowMs] and return where the lyrics should be drawn.
-   * [sampledAtMs] is when [reportedMs] was taken (NaN when unknown);
-   * [discontinuity] changes whenever the playhead jumps on purpose.
-   */
+  /** Advance to the frame at [nowMs] and return where the lyrics should be drawn. */
   frame(nowMs: number, reportedMs: number, sampledAtMs: number, discontinuity: number): number {
     const firstOfRun = Number.isNaN(this.lastNowMs);
     if (discontinuity !== this.lastDiscontinuity) {

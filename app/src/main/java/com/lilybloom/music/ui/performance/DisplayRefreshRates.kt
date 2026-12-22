@@ -21,6 +21,6 @@ fun Display?.supportedPerformanceRefreshRates(): List<Int> {
         ?: listOf(fallback)
 }
 
-/** Maps a saved preference to a real mode, including preferences restored on another device. */
+/** Maps a saved preference to a real mode, including preferences restored on another. */
 fun Display?.resolvePerformanceRefreshRate(preferred: Int): Int =
     supportedPerformanceRefreshRates().minBy { abs(it - preferred) }
