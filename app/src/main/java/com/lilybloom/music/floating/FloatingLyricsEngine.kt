@@ -2205,6 +2205,12 @@ internal class FloatingLyricsEngine(appContext: Context) {
         updateWindow(popupRoot, params, popupAdded)
     }
 
+    private data class FloatingPalette(
+        val background: Int,
+        val onBackground: Int,
+        val muted: Int,
+    )
+
     private fun isDark(): Boolean = when (AppSettings.themeMode.value) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
