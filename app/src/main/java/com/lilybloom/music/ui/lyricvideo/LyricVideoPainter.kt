@@ -34,6 +34,7 @@ import com.lilybloom.music.data.lyrics.rustTokens
 import com.lilybloom.music.data.lyrics.sampleLyricMotion
 import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.builtInTypeface
@@ -70,7 +71,7 @@ internal class LyricVideoPainter(
     private val context: Context,
     private val request: LyricsShareRequest,
     /** The sung lines only, in the order they play. Gap markers never reach here. */
-    private val lines: List<LyricsShareLine>,
+    unshiftedLines: List<LyricsShareLine>,
     private val options: LyricVideoOptions,
     /** Follows the app's theme, so a light-mode video is not a dark card. */
     private val darkTheme: Boolean,
@@ -88,7 +89,18 @@ internal class LyricVideoPainter(
      * offline, never felt it and keeps the full treatment.
      */
     private val preview: Boolean = false,
+    /** The player's lyric offset: positive delays, negative advances. */
+    lyricsOffsetMs: Int = 0,
 ) : ShareFramePainter {
+
+    /**
+     * The sung lines on the offset timeline. Only the lyric stamps
+     * move; the audio segments, progress and timer keep the song's
+     * own clock, so preview and export carry the player's correction
+     * without shifting the sound.
+     */
+    private val lines: List<LyricsShareLine> =
+        shiftedLyricsShareLines(unshiftedLines, lyricsOffsetMs)
 
     /**
      * The code preview renders at four fifths of its 720p frame: the
@@ -3964,7 +3976,10 @@ internal suspend fun lyricVideoPainter(
     val sleeve = if (coverLoaded) cover else request.artworkUrl?.let {
         loadLyricVideoCover(context, it)
     }
-    LyricVideoPainter(context, request, lines, options, darkTheme, sleeve, segments, preview)
+    LyricVideoPainter(
+        context, request, lines, options, darkTheme, sleeve, segments, preview,
+        lyricsOffsetMs = AppSettings.lyricsOffsetMs.value,
+    )
 }
 
 /**

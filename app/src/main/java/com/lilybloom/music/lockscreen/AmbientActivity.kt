@@ -48,6 +48,7 @@ import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.ArtworkSharpen
+import com.lilybloom.music.data.lyrics.adjustedLyricsPositionMs
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -1170,7 +1171,9 @@ class AmbientActivity : Activity() {
             setSubLyric(null, sweep = false, revealed = -1f)
             return
         }
-        val positionMs = displayed.positionAt(now) + AppSettings.lyricsOffsetMs.value
+        val positionMs = adjustedLyricsPositionMs(
+            displayed.positionAt(now), AppSettings.lyricsOffsetMs.value,
+        )
         var current = lines.indexOfLast { it.value.timeMs <= positionMs }
         if (current < 0) current = 0
         val sung = lines[current].value

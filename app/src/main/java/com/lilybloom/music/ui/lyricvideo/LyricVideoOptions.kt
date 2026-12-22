@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.lyricvideo
 
+import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -1389,6 +1390,52 @@ internal fun timedWords(line: LyricsShareLine): List<TimedWord> {
             (end - start) * weights[index] / total
         }.coerceAtLeast(1L)
         TimedWord(word, cursor, cursor + span).also { cursor += span }
+    }
+}
+
+/**
+ * [lines] on the player's lyric-offset timeline.
+ *
+ * The offset's sign matches the player: positive delays the lyrics,
+ * so every lyric stamp moves later by the offset while the audio
+ * segment, progress and timer stay exactly where they were. The
+ * preview and the export painter both draw these shifted lines, so
+ * the correction the listener set in the player is the correction
+ * baked into the video. Word, syllable, background-vocal and
+ * timing-source stamps move with their line; nothing is clamped, so
+ * a negative offset can legitimately start a line before the picked
+ * segment, exactly as the player's advanced lyric clock does.
+ */
+internal fun shiftedLyricsShareLines(
+    lines: List<LyricsShareLine>,
+    offsetMs: Int,
+): List<LyricsShareLine> {
+    if (offsetMs == 0) return lines
+    val shift = offsetMs.toLong()
+    fun LyricLine.shifted(): LyricLine = copy(
+        timeMs = timeMs + shift,
+        words = words.map { word ->
+            word.copy(
+                startMs = word.startMs + shift,
+                endMs = word.endMs + shift,
+                syllables = word.syllables.map { syllable ->
+                    syllable.copy(
+                        startMs = syllable.startMs + shift,
+                        endMs = syllable.endMs + shift,
+                    )
+                },
+            )
+        },
+        sungUntilMs = sungUntilMs?.plus(shift),
+        background = background?.shifted(),
+        timingSource = timingSource?.shifted(),
+    )
+    return lines.map { line ->
+        line.copy(
+            startMs = line.startMs?.plus(shift),
+            endMs = line.endMs?.plus(shift),
+            timing = line.timing?.shifted(),
+        )
     }
 }
 

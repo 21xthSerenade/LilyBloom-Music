@@ -62,6 +62,7 @@ import coil3.toBitmap
 import com.lilybloom.music.AppIcon
 import com.lilybloom.music.AppLocale
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.adjustedLyricsPositionMs
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
@@ -4037,7 +4038,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
             paintedCentre = Int.MIN_VALUE
             return
         }
-        val sungAtMs = positionMs + AppSettings.lyricsOffsetMs.value
+        val sungAtMs = adjustedLyricsPositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
         var current = currentLineIndex(lines, sungAtMs)
         if (current < 0) current = 0
         val sung = lines[current].value
@@ -4403,8 +4404,10 @@ internal class FloatingLyricsEngine(appContext: Context) {
         // boundary land on the timestamp instead of near it.
         val ageMs = nowUptimeMs - lyricAnchorUptimeMs
         if (ageMs < 0L) return sungAtMs
-        return lyricAnchorPositionMs + AppSettings.lyricsOffsetMs.value +
-            (ageMs * speed).roundToLong()
+        return adjustedLyricsPositionMs(
+            lyricAnchorPositionMs + (ageMs * speed).roundToLong(),
+            AppSettings.lyricsOffsetMs.value,
+        )
     }
 
     private fun cancelLyricBoundary() {
