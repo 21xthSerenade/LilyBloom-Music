@@ -18,6 +18,13 @@ interface Backdrop {
 
     val isCoordinatesDependent: Boolean
 
+    /**
+     * Bumped whenever the recorded content changes, so a sampling surface can
+     * tell a still source from a moving one and skip re-recording its blur.
+     * -1 means unknown: treat the content as always changing.
+     */
+    val contentVersion: Long get() = -1L
+
     fun DrawScope.drawBackdrop(
         density: Density,
         coordinates: LayoutCoordinates?,

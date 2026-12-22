@@ -82,6 +82,8 @@ fun TopFadeBlur(
     pageColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    // Weak tier samples less; the progressive blur hides the upscale either way.
+    val samplingScale = if (rememberWeakGlassTier()) WEAK_HAZE_INPUT_SCALE else HAZE_INPUT_SCALE
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -100,7 +102,7 @@ fun TopFadeBlur(
                 tints = emptyList()
                 blurRadius = BLUR_MAX
                 noiseFactor = 0f
-                inputScale = HazeInputScale.Fixed(0.22f)
+                inputScale = HazeInputScale.Fixed(samplingScale)
                 progressive = HazeProgressive.verticalGradient(
                     easing = EaseInOut,
                     startIntensity = 1f,
@@ -129,6 +131,7 @@ fun TopBarBlur(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val samplingScale = if (rememberWeakGlassTier()) WEAK_HAZE_INPUT_SCALE else HAZE_INPUT_SCALE
     // FrostedTopBar supplies the solid surface when dynamic blur is reduced.
     if (reduceDynamicBlur) return
 
@@ -139,6 +142,7 @@ fun TopBarBlur(
             .optimizedHazeEffect(
                 state = hazeState,
                 style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                inputScale = samplingScale,
             ),
     )
 }

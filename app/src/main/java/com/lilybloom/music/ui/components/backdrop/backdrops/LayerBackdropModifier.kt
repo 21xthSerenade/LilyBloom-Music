@@ -84,6 +84,7 @@ private class LayerBackdropNode(
             return
         }
         recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
+        backdrop.bumpVersion()
         drawLayer(backdrop.graphicsLayer)
     }
 

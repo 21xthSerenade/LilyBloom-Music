@@ -11,6 +11,12 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
+/** Default sampling fraction: already under a quarter, so 1/20th the pixels. */
+const val HAZE_INPUT_SCALE = 0.22f
+
+/** The weak-phone tier's fraction; same frost, fewer pixels through it. */
+const val WEAK_HAZE_INPUT_SCALE = 0.15f
+
 /**
  * Keeps Haze's visual style while allowing it to reduce its sampling resolution.
  * Haze 1.x otherwise processes every effect at full resolution, even when a
@@ -28,9 +34,10 @@ import dev.chrisbanes.haze.hazeEffect
 fun Modifier.optimizedHazeEffect(
     state: HazeState,
     style: HazeStyle = HazeStyle.Unspecified,
+    inputScale: Float = HAZE_INPUT_SCALE,
     block: (HazeEffectScope.() -> Unit)? = null,
 ): Modifier = hazeEffect(state, style) {
-    inputScale = HazeInputScale.Fixed(0.22f)
+    this.inputScale = HazeInputScale.Fixed(inputScale)
     block?.invoke(this)
 }
 

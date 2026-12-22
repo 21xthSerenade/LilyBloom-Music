@@ -45,6 +45,7 @@ import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
+import com.lilybloom.music.ui.components.rememberWeakGlassTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -539,24 +540,26 @@ internal fun GlassSelectionPill(
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
         }
     }
-    // Remembered lambdas, and the backdrop sampled at half
-    // resolution with the lens geometry scaled to match: the pill
-    // was the one glass surface recording at full resolution, with
-    // fresh lambdas each recomposition re-capturing it through its
-    // whole travel. The lens still bends the same picture; the
-    // capture underneath it is a quarter of the pixels.
+    // Remembered lambdas, and the backdrop sampled at quarter
+    // resolution (less on the weak tier) with the lens geometry
+    // scaled to match: the pill re-captures through its whole
+    // travel, and at half resolution that capture was still four
+    // times the pixels the lens can show. The lens bends the same
+    // picture; the capture underneath it is a sixteenth.
+    val weakTier = rememberWeakGlassTier()
+    val backdropScale = if (weakTier) WEAK_PILL_BACKDROP_SCALE else PILL_BACKDROP_SCALE
     val shapeLambda = remember(shape) { { shape } }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(glassPerformance) {
+        remember(glassPerformance, backdropScale) {
             {
                 if (!glassPerformance &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ) {
                     lens(
                         refractionHeight = LENS_HEIGHT.toPx() *
-                            motion.glassPresence * PILL_BACKDROP_SCALE,
+                            motion.glassPresence * backdropScale,
                         refractionAmount = LENS_AMOUNT.toPx() *
-                            motion.material * PILL_BACKDROP_SCALE,
+                            motion.material * backdropScale,
                         chromaticAberration = true,
                     )
                 }
@@ -581,7 +584,7 @@ internal fun GlassSelectionPill(
             effects = effects,
             highlight = highlight,
             shadow = shadow,
-            backdropScale = PILL_BACKDROP_SCALE,
+            backdropScale = backdropScale,
         ),
     )
 }
@@ -589,7 +592,8 @@ internal fun GlassSelectionPill(
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-private const val PILL_BACKDROP_SCALE = 0.5f
+private const val PILL_BACKDROP_SCALE = 0.25f
+private const val WEAK_PILL_BACKDROP_SCALE = 0.18f
 
 private val LENS_HEIGHT = 12.dp
 private val LENS_AMOUNT = 14.dp

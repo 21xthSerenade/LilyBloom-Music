@@ -9,6 +9,8 @@
  */
 package com.lilybloom.music.ui.components
 
+import android.app.ActivityManager
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,11 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
+import com.lilybloom.music.ui.components.backdrop.SharedBlurSpec
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
@@ -89,6 +93,60 @@ private const val GLASS_RESOLUTION_SCALE = 0.12f
  */
 private const val FROST_BLUR_RADIUS_DP = 16f
 private const val FROST_RESOLUTION_SCALE = 0.10f
+
+/**
+ * The weak-phone tier: same glass, same choices, only a smaller blur radius
+ * sampled from fewer pixels and refreshed less often. It is an internal
+ * performance tier, never a gate — the Appearance switch and the
+ * better-performance option mean exactly what they mean on any phone, and
+ * the lens stays unless that option (or an old Android) already took it.
+ */
+private const val WEAK_BLUR_RADIUS_DP = 6f
+private const val WEAK_RESOLUTION_SCALE = 0.08f
+private const val WEAK_FROST_BLUR_RADIUS_DP = 12f
+private const val WEAK_FROST_RESOLUTION_SCALE = 0.07f
+
+/** Shortest gap between shared-blur re-records while the page keeps moving. */
+private const val GLASS_CADENCE_MS = 64L
+private const val WEAK_GLASS_CADENCE_MS = 128L
+private const val FROST_CADENCE_MS = 160L
+private const val WEAK_FROST_CADENCE_MS = 200L
+
+private var weakGlassTierCache: Boolean? = null
+
+/** Whether this phone gets the weak tier above; decided once per process. */
+internal fun isWeakGlassTier(context: Context): Boolean {
+    weakGlassTierCache?.let { return it }
+    val weak = runCatching {
+        val activityManager =
+            context.getSystemService(ActivityManager::class.java) ?: return@runCatching false
+        if (activityManager.isLowRamDevice) return@runCatching true
+        val totalMem = ActivityManager.MemoryInfo()
+            .also { activityManager.getMemoryInfo(it) }.totalMem
+        val gib = 1024L * 1024 * 1024
+        // 6 GB class: weak unless the platform vouches for it with a media
+        // performance class on a current Android.
+        val performanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Build.VERSION.MEDIA_PERFORMANCE_CLASS
+        } else {
+            0
+        }
+        when {
+            totalMem <= 4.5 * gib -> true
+            totalMem > 6.5 * gib -> false
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> true
+            else -> performanceClass == 0
+        }
+    }.getOrDefault(false)
+    weakGlassTierCache = weak
+    return weak
+}
+
+@Composable
+internal fun rememberWeakGlassTier(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { isWeakGlassTier(context) }
+}
 
 /**
  * The hairline along a bar's edge, and what stands in for the glass rim
@@ -242,14 +300,27 @@ fun Modifier.liquidGlass(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
-    val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
-    val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
-    val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
+    val resolutionScale = when {
+        glassPerformance && weakTier -> WEAK_FROST_RESOLUTION_SCALE
+        glassPerformance -> FROST_RESOLUTION_SCALE
+        weakTier -> WEAK_RESOLUTION_SCALE
+        else -> GLASS_RESOLUTION_SCALE
+    }
+    val blurRadiusDp = when {
+        glassPerformance && weakTier -> WEAK_FROST_BLUR_RADIUS_DP
+        glassPerformance -> FROST_BLUR_RADIUS_DP
+        weakTier -> WEAK_BLUR_RADIUS_DP
+        else -> BLUR_RADIUS_DP
+    }
+    val blurRadiusPx = with(density) { blurRadiusDp.dp.toPx() }
+    val blurPx = blurRadiusPx * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
+    val hasLens = !glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
@@ -262,12 +333,22 @@ fun Modifier.liquidGlass(
     // the draw cache and rebuilt the whole RenderEffect chain (colour matrix,
     // blur, lens shader) for a surface whose inputs had not changed.
     val shapeLambda = remember(shape) { { shape } }
-    val effects: BackdropEffectScope.() -> Unit =
-        remember(blurPx, lensHeightPx, lensAmountPx, glassPerformance) {
+    // One blurred copy per backdrop, shared by every glass surface on it:
+    // they all ask for the same radius at the same scale, so each used to
+    // record and blur its own crop of the same page. The colour and blur
+    // move into the shared stage; only the lens, whose geometry is the
+    // surface's own, stays per surface. With no lens the crop is drawn
+    // directly and the surface keeps no layer of its own.
+    val sharedEffects: BackdropEffectScope.() -> Unit = remember(blurPx) {
         {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
             blur(blurPx)
-            if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        }
+    }
+    val effects: BackdropEffectScope.() -> Unit =
+        remember(lensHeightPx, lensAmountPx, hasLens) {
+        {
+            if (hasLens) {
                 lens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
@@ -279,6 +360,27 @@ fun Modifier.liquidGlass(
             }
         }
         }
+    val sharedBlur = remember(
+        blurPx, blurRadiusPx, resolutionScale, hasLens,
+        glassPerformance, weakTier, sharedEffects, effects,
+    ) {
+        SharedBlurSpec(
+            key = listOf(blurPx, resolutionScale, hasLens),
+            marginPx = blurRadiusPx,
+            cadenceMs = when {
+                glassPerformance && weakTier -> WEAK_FROST_CADENCE_MS
+                glassPerformance -> FROST_CADENCE_MS
+                weakTier -> WEAK_GLASS_CADENCE_MS
+                else -> GLASS_CADENCE_MS
+            },
+            directDraw = !hasLens,
+            effects = sharedEffects,
+            // The whole chain, for a frame the shared copy cannot place
+            // this surface yet: blurred from the first frame, never sharp
+            // glass that frosts a frame later.
+            fallbackEffects = { sharedEffects(this); effects(this) },
+        )
+    }
     val highlight = remember { { Highlight.Default } }
     val shadow = remember { { Shadow.Default } }
     val onDrawSurface: DrawScope.() -> Unit = remember(surfaceTintColor) {
@@ -294,5 +396,6 @@ fun Modifier.liquidGlass(
         onDrawSurface = onDrawSurface,
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
+        sharedBlur = sharedBlur,
     )
 }

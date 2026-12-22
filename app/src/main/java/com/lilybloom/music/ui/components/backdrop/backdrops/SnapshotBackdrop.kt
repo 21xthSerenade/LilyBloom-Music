@@ -55,6 +55,11 @@ class SnapshotBackdrop internal constructor() : Backdrop {
     /** Bumped by [release], so a still that lands after it is dropped. */
     internal var generation = 0
 
+    /** A still only changes when one lands or is let go; see [Backdrop.contentVersion]. */
+    internal var version: Long = 0L
+
+    override val contentVersion: Long get() = version
+
     private var inverseLayerScope: InverseLayerScope? = null
 
     /** Takes a still of the source on its next frame. */
@@ -69,6 +74,7 @@ class SnapshotBackdrop internal constructor() : Backdrop {
     fun release() {
         image = null
         generation++
+        version++
     }
 
     override val isCoordinatesDependent: Boolean = true
@@ -147,7 +153,10 @@ fun Modifier.snapshotBackdropSource(backdrop: SnapshotBackdrop, floor: Color = C
                 try {
                     // Only if nothing asked again, or let go, in the meantime.
                     val still = layer.toImageBitmap()
-                    if (backdrop.handled == request && backdrop.generation == generation) backdrop.image = still
+                    if (backdrop.handled == request && backdrop.generation == generation) {
+                        backdrop.image = still
+                        backdrop.version++
+                    }
                 } finally {
                     graphicsContext.releaseGraphicsLayer(layer)
                 }
