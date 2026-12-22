@@ -484,12 +484,14 @@ private fun ColumnScope.ConnectPage(
 /** Iconic lily icon, app name and slogan, centered at the top of both pages. */
 @Composable
 private fun WelcomeHeader(iconSize: androidx.compose.ui.unit.Dp = 96.dp) {
+    // The iconic transparent line lily, not the launcher icon. The
+    // welcome is always drawn dark over the mesh, whatever the app
+    // theme, so the white mark is the one that sits on it; the black
+    // mark belongs to light surfaces like About and Settings.
     Image(
-        painter = androidPainterResource(R.drawable.ic_lilybloom_icon),
+        painter = androidPainterResource(R.drawable.ic_lily_white),
         contentDescription = null,
-        modifier = Modifier
-            .size(iconSize)
-            .clip(RoundedCornerShape(24.dp)),
+        modifier = Modifier.size(iconSize),
     )
     Spacer(Modifier.height(16.dp))
     Text(
