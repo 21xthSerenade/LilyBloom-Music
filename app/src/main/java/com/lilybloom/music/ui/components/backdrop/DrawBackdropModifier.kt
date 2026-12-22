@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -603,12 +604,13 @@ private class DrawBackdropNode(
             it.backdrop === layerBackdrop && it.specKey == spec.key
         } ?: obtainSharedEntry(layerBackdrop, spec).also { sharedEntry = it }
         val now = System.nanoTime()
-        entry.participants[this] = SharedParticipant(rect, now)
+        entry.participants[this@DrawBackdropNode] = SharedParticipant(rect, now)
         // Surfaces that stopped drawing (covered, behind a sheet) stop
         // holding the union open; they rejoin with a synchronous record
         // before their next draw, so nothing shows an uncovered edge.
         entry.participants.entries.removeAll {
-            it.key !== this && now - it.value.lastSeenNanos > PARTICIPANT_STALE_NS
+            it.key !== this@DrawBackdropNode &&
+                now - it.value.lastSeenNanos > PARTICIPANT_STALE_NS
         }
         var needed = rect
         entry.participants.values.forEach { needed = needed.unionWith(it.rect) }
@@ -895,7 +897,13 @@ private class SharedBlurEntry(
 ) {
     var layer: GraphicsLayer? = null
     var layerContext: GraphicsContext? = null
-    val effectScope = BackdropEffectScopeImpl()
+    // The shared copy is a rectangular union crop and its stage is only
+    // colour controls and blur, neither of which reads the shape; the
+    // shape-reading lens stays per surface, on that surface's own scope.
+    val effectScope = object : BackdropEffectScopeImpl() {
+
+        override val shape: Shape get() = RectangleShape
+    }
     var appliedEffects: (BackdropEffectScope.() -> Unit)? = null
     var recordedUnion: Rect? = null
     var recordedVersion: Long = Long.MIN_VALUE
