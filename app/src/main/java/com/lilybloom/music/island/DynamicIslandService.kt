@@ -28,11 +28,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.Layout
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.util.TypedValue
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
@@ -465,6 +469,12 @@ internal class DynamicIslandEngine(
     private var morphZeta = 1f
     private var lastMorphFrameNanos = 0L
 
+    /** When the running morph was asked for, on the frame clock. */
+    private var morphStartNanos = 0L
+
+    /** True while the content boxes ride hardware layers; see [setMorphLayers]. */
+    private var morphLayersActive = false
+
     /** Cached morph endpoints; see [morphGeometry]. */
     private var morphGeometryCache: MorphGeometry? = null
 
@@ -645,6 +655,12 @@ internal class DynamicIslandEngine(
             // the capsule only needs to notice track and state changes.
             val interval = when {
                 shadeHidden -> POLL_MS
+                // Mid-morph the frame clock owns the main thread: a
+                // karaoke repaint on every frame competed with the
+                // window resize and chopped the spring, so the word
+                // light and seek bar step a few times during the
+                // morph and return to frame rate at the settle.
+                morphRunning -> MORPH_POLL_MS
                 // Frame-rate while the karaoke line is on screen, so the
                 // word light travels smoothly instead of jumping.
                 expanded && lastPlaying == true -> KARAOKE_POLL_MS
@@ -861,9 +877,9 @@ internal class DynamicIslandEngine(
     }
 
     /** The system animator duration scale, cached briefly. */
-    private fun animatorScale(force: Boolean = false): Float {
+    private fun animatorScale(): Float {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (force || now - cachedAnimatorScaleAtMs >= 500L) {
+        if (now - cachedAnimatorScaleAtMs >= 500L) {
             cachedAnimatorScaleAtMs = now
             cachedAnimatorScale = runCatching {
                 Settings.Global.getFloat(
@@ -1534,19 +1550,35 @@ internal class DynamicIslandEngine(
         box.addView(header)
 
         if (style.showLyric) {
-            // Exactly one lyric line, reserved whether the sung line needs
-            // it or not, so the card is never taller than its content and
-            // its height never jumps as lines change under the karaoke.
+            // One synced lyric, wrapped over two rows, top and bottom,
+            // instead of ending in an ellipsis at the card's edge. The
+            // two-row slot is reserved at the configured size whether
+            // the sung line needs both rows or not, so the card height
+            // the morph measures already includes it and never jumps as
+            // lines change under the karaoke; a short line centres in
+            // the slot. A line too long for two rows at the configured
+            // size is shrunk to fit both rows whole by
+            // [fitExpandedLyric], toward five eighths of the configured
+            // size, the floating lyrics rule, rather than truncating:
+            // the whole line stays visible and the sweep still walks
+            // it character by character across both rows.
             lyricView = TextView(context).apply {
                 setTextColor(palette.onBackground)
                 textSize = style.lyricFontSizeSp * scale
                 typeface = lyricTypeface(style, bold = true)
-                minLines = 1
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
+                minLines = 2
+                maxLines = 2
+                ellipsize = null
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                // Exactly two rows at the configured size: the first
+                // row's full font box plus one line pitch, which is
+                // what the layout measures for two wrapped rows.
+                val metrics = paint.fontMetricsInt
+                val twoRowsPx = (metrics.bottom - metrics.top) +
+                    (metrics.descent - metrics.ascent + metrics.leading)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    twoRowsPx,
                 ).apply { topMargin = dp(12f * scale) }
             }
             box.addView(lyricView)
@@ -2052,11 +2084,11 @@ internal class DynamicIslandEngine(
         // Each box is anchored to its resting screen position, so
         // neither slides sideways while it fades; scale rides the
         // same eased fraction as its alpha.
-        val capsuleFade = smoothstep(q / 0.22f)
+        val capsuleFade = smoothstep(q / 0.26f)
         capsuleBox?.apply {
             alpha = 1f - capsuleFade
             visibility = if (alpha > 0.001f) View.VISIBLE else View.GONE
-            val scale = 1f - 0.04f * capsuleFade
+            val scale = 1f - 0.05f * capsuleFade
             scaleX = scale
             scaleY = scale
             pivotX = geometry.capsuleWidthPx / 2f
@@ -2066,11 +2098,11 @@ internal class DynamicIslandEngine(
                     (widthPx - geometry.capsuleWidthPx) / 2).toFloat()
             translationY = (geometry.capsuleTop - top).toFloat()
         }
-        val expandedFade = smoothstep((q - 0.18f) / 0.44f)
+        val expandedFade = smoothstep((q - 0.14f) / 0.54f)
         expandedBox?.apply {
             alpha = expandedFade
             visibility = if (alpha > 0.001f) View.VISIBLE else View.GONE
-            val scale = 0.96f + 0.04f * expandedFade
+            val scale = 0.95f + 0.05f * expandedFade
             scaleX = scale
             scaleY = scale
             pivotX = geometry.expandedWidthPx / 2f
@@ -2184,10 +2216,14 @@ internal class DynamicIslandEngine(
      * pinned at full size (or pinned as the pill, folding) for the
      * remaining 59 percent: a lurch, then a dead plateau, then a
      * settle snap. The spring starts from rest with finite
-     * acceleration, overshoots by under one percent of the travel at
-     * the default elasticity, and the geometry extrapolates with that
-     * overshoot instead of clamping, so bounds, radii and alphas move
-     * continuously from the first frame to the settle.
+     * acceleration, overshoots by under half a percent of the travel
+     * at the default elasticity, and the geometry extrapolates with
+     * that overshoot instead of clamping, so bounds, radii and alphas
+     * move continuously from the first frame to the settle. Its
+     * response is tuned the way a built-in island's is: the main
+     * travel spreads across the configured duration instead of
+     * finishing in its first three fifths and leaving a dead tail,
+     * which read as a snap however smooth each frame was.
      *
      * Velocity is state, not a by-product of the curve: reversing
      * mid-morph (a tap outside while it is still opening, the close
@@ -2195,13 +2231,20 @@ internal class DynamicIslandEngine(
      * already had, and a drag release hands the spring the finger's
      * velocity, so no reversal ever restarts from rest or jumps.
      *
+     * Nothing heavy runs between the tap and the first frame: no
+     * refresh repainting the card and prefetching its neighbours, no
+     * forced system-settings read, and no re-measure of the card,
+     * whose height only a rebuild can change. That work used to land
+     * synchronously in this call, twice on a tap, delaying the first
+     * frame and then competing with every frame after it; the
+     * content is already painted by the poll, the poll steps down
+     * while the morph runs, and the settle refreshes in full.
+     *
      * The settle is deterministic: once the spring is within a
      * sub-pixel of the target and nearly still it snaps to the exact
      * target, and a watchdog does the same if frame callbacks are
      * lost. Both are generation-guarded, so a superseded or grabbed
-     * morph can never snap the island back. Folding also drops the
-     * cached expanded height, so the next opening measures the card
-     * as it then is.
+     * morph can never snap the island back.
      */
     private fun animateTo(target: Float, initialVelocity: Float? = null) {
         val generation = ++animationGeneration
@@ -2211,12 +2254,15 @@ internal class DynamicIslandEngine(
         dragApplyPending = false
         expanded = target > 0.5f
         val settings = DynamicIslandPreferences.settings.value
-        val systemScale = animatorScale(force = true)
+        // Cached for half a second, so this is a field read on the
+        // tap path; forcing it re-queried the system settings
+        // provider synchronously before the first frame.
+        val systemScale = animatorScale()
         if (settings.reduceAnimation || systemScale == 0f) {
             morphRunning = false
             progress = target
             progressVelocity = 0f
-            if (target <= 0f) cachedExpandedHeightPx = null
+            setMorphLayers(false)
             applyProgress()
             refresh()
             return
@@ -2224,10 +2270,10 @@ internal class DynamicIslandEngine(
         // The spring belongs to the state being entered: opening uses
         // the expanded card's duration and elasticity, folding the
         // pill's. Duration sets the spring's natural frequency (the
-        // main travel takes roughly three quarters of it, the small
-        // overshoot peaks near it, the settle tail follows);
-        // elasticity sets the damping ratio, from critically damped
-        // at zero to a gentle overshoot at full.
+        // main travel spreads across it, the small overshoot peaks
+        // just after it, the settle tail follows); elasticity sets
+        // the damping ratio, from critically damped at zero to a
+        // gentle overshoot at full.
         val targetStyle = if (target > 0.5f) settings.expanded else settings.mini
         if (initialVelocity != null) {
             progressVelocity = initialVelocity.coerceIn(
@@ -2237,7 +2283,7 @@ internal class DynamicIslandEngine(
         val durationSec = (targetStyle.animationDurationMs * systemScale / 1000f)
             .coerceAtLeast(0.05f)
         morphOmega = (MORPH_OMEGA_FACTOR / durationSec).coerceAtMost(160f)
-        morphZeta = 1f - 0.30f * targetStyle.animationElasticity.coerceIn(0f, 1f)
+        morphZeta = 1f - 0.24f * targetStyle.animationElasticity.coerceIn(0f, 1f)
         morphTarget = target
         if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
             abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
@@ -2245,13 +2291,15 @@ internal class DynamicIslandEngine(
             morphRunning = false
             progress = target
             progressVelocity = 0f
-            if (target <= 0f) cachedExpandedHeightPx = null
+            setMorphLayers(false)
             applyProgress()
             refresh()
             return
         }
         morphRunning = true
         lastMorphFrameNanos = 0L
+        morphStartNanos = System.nanoTime()
+        setMorphLayers(true)
         Choreographer.getInstance().postFrameCallback(morphFrameCallback)
         handler.postAtTime(
             { if (morphRunning) settleMorph(generation) },
@@ -2260,7 +2308,10 @@ internal class DynamicIslandEngine(
                 (durationSec * 2200f).toLong().coerceAtLeast(400L) +
                 SETTLE_WATCHDOG_MS,
         )
-        refresh()
+        // No refresh here: the card is already painted, and the
+        // settle refreshes once the spring lands. Refreshing now
+        // repainted the karaoke, re-ran the neighbour prefetch and
+        // delayed the first frame the tap was waiting for.
     }
 
     /** Snaps a finished spring to its exact target, once. */
@@ -2271,8 +2322,35 @@ internal class DynamicIslandEngine(
         handler.removeCallbacksAndMessages(settleToken)
         progress = morphTarget
         progressVelocity = 0f
-        if (morphTarget <= 0f) cachedExpandedHeightPx = null
+        setMorphLayers(false)
         applyProgress()
+        // The refresh the morph deferred: karaoke, seek bar and
+        // neighbour prefetch catch up in the settle frame, and the
+        // poll returns to frame rate from here.
+        refresh()
+    }
+
+    /**
+     * Borrows hardware layers for the two content boxes while the
+     * morph or a drag moves them. Their alpha, scale and translation
+     * change every frame inside a window that resizes every frame;
+     * without layers that re-recorded the cover, lyric and controls
+     * into the display list per frame, which is where the chop
+     * lived on a weaker phone. With them the compositor moves two
+     * cached rasters the way a built-in island's layers move, and
+     * the layers go back at the settle so the resting card paints
+     * sharp, karaoke included, into plain render nodes.
+     */
+    private fun setMorphLayers(active: Boolean) {
+        if (active == morphLayersActive) return
+        morphLayersActive = active
+        val type = if (active) {
+            View.LAYER_TYPE_HARDWARE
+        } else {
+            View.LAYER_TYPE_NONE
+        }
+        capsuleBox?.setLayerType(type, null)
+        expandedBox?.setLayerType(type, null)
     }
 
     /**
@@ -2281,13 +2359,17 @@ internal class DynamicIslandEngine(
      * long frame cannot destabilise it. The frame gap is capped, so
      * a hitch elsewhere on the main thread slows the morph briefly
      * instead of teleporting it to where wall-clock time says it
-     * should be.
+     * should be. The first step is measured from the tap itself,
+     * not assumed to be a whole frame: a tap landing just before a
+     * vsync used to draw a full frame of travel in its first drawn
+     * frame, which was the opening snap.
      */
     private fun onMorphFrame(frameTimeNanos: Long) {
         if (!morphRunning || destroyed) return
         val generation = animationGeneration
         val dtSec = if (lastMorphFrameNanos == 0L) {
-            1f / displayRefreshHz()
+            ((frameTimeNanos - morphStartNanos) / 1_000_000_000f)
+                .coerceIn(0.001f, 0.034f)
         } else {
             ((frameTimeNanos - lastMorphFrameNanos) / 1_000_000_000f)
                 .coerceIn(0.001f, 0.034f)
@@ -2326,15 +2408,6 @@ internal class DynamicIslandEngine(
         if (morphRunning && generation == animationGeneration && !destroyed) {
             Choreographer.getInstance().postFrameCallback(morphFrameCallback)
         }
-    }
-
-    /** Display refresh rate for the morph's first frame step. */
-    private fun displayRefreshHz(): Float {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val rate = runCatching { context.display?.refreshRate }.getOrNull()
-            if (rate != null && rate in 30f..240f) return rate
-        }
-        return 60f
     }
 
     // ---- Windows ----------------------------------------------------------
@@ -2450,8 +2523,8 @@ internal class DynamicIslandEngine(
             runCatching { cancelAnimation() }
             progress = if (expanded) 1f else 0f
             progressVelocity = 0f
-            if (!expanded) cachedExpandedHeightPx = null
         }
+        setMorphLayers(false)
         Choreographer.getInstance().removeFrameCallback(dragApplyCallback)
         dragApplyPending = false
         // The next add must re-apply in full (aurora restart included),
@@ -2729,6 +2802,7 @@ internal class DynamicIslandEngine(
                         IslandDragAction.EXPAND_COLLAPSE
                     ) {
                         dragging = true
+                        setMorphLayers(true)
                         // Anchor at the threshold crossing, so the
                         // touch slop is not added to the morph in one
                         // step: the island follows finger movement
@@ -2863,7 +2937,9 @@ internal class DynamicIslandEngine(
             IslandTapAction.OPEN_APP -> openApp()
             IslandTapAction.NONE -> Unit
         }
-        refresh()
+        // A morph this tap started refreshes at its settle; painting
+        // synchronously here only delayed its first frame.
+        if (!morphRunning) refresh()
     }
 
     /** Forwards a tap on the open card to the control drawn under it. */
@@ -2894,7 +2970,7 @@ internal class DynamicIslandEngine(
                 IslandTapAction.EXPAND_COLLAPSE -> animateTo(0f)
             else -> performTapAction()
         }
-        refresh()
+        if (!morphRunning) refresh()
     }
 
     private fun openApp() {
@@ -2927,6 +3003,11 @@ internal class DynamicIslandEngine(
     }
 
     private fun refresh() {
+        // Layers are borrowed for motion only; a morph interrupted
+        // into a resting state hands them back here.
+        if (!morphRunning && (progress <= 0f || progress >= 1f)) {
+            setMorphLayers(false)
+        }
         val settings = DynamicIslandPreferences.settings.value
         if (!settings.enabled) {
             expanded = false
@@ -2988,7 +3069,11 @@ internal class DynamicIslandEngine(
                 if (coverBitmap != null) setCoverTransitionBlur(true)
                 applyProgress()
             }
-            cachedExpandedHeightPx = null
+            // The card's height is not dropped here: every row in it
+            // is fixed-height, so a track cannot change it, and
+            // dropping it made the next morph frame re-measure the
+            // whole card. Only a rebuild, which can restyle it,
+            // drops the cached height.
             lastPrefetchKey = null
             lastLyricKey = ""
             lastNextLyric = ""
@@ -3197,6 +3282,10 @@ internal class DynamicIslandEngine(
                 ""
             }
         if (lyric != null && lyric.isNotBlank()) retainedLyricText = lyric
+        // Fit the size once per sung line, never per karaoke repaint:
+        // the sweep below then walks a line whose size and wrapping
+        // hold still from its first character to its last.
+        if (lyricText != lastLyric) fitExpandedLyric(lyricText, settings)
         val nextLyricText = nextLyricLine?.text?.takeIf { it.isNotBlank() } ?: ""
         // The karaoke repaint is keyed on how much of the line has been
         // sung, so a paused song costs no redraws and a playing one
@@ -3261,6 +3350,50 @@ internal class DynamicIslandEngine(
                 remainingView?.text = remainingText
             }
         }
+    }
+
+    /**
+     * Sizes the expanded card's lyric so the whole sung line fits its
+     * two reserved rows: the configured size when it wraps into both
+     * rows there, otherwise a step at a time down toward five eighths
+     * of it, never below the smallest lyric size Settings offers. The
+     * wrap is measured with the card's own width and padding, the
+     * lyric's own typeface, and the same break rules the view lays
+     * out with, so the row count judged here is the one drawn. Only
+     * a line still too long at the floor is clipped by the second
+     * row; nothing is ever ellipsized.
+     */
+    private fun fitExpandedLyric(text: String, settings: DynamicIslandSettings) {
+        val view = lyricView ?: return
+        val configuredSp = settings.expanded.lyricFontSizeSp * settings.sizeScale
+        val availablePx = dp(expandedWidthDp(settings)) -
+            2 * dp(18f * settings.sizeScale)
+        if (text.isBlank() || availablePx <= 0) {
+            view.textSize = configuredSp
+            return
+        }
+        val floorSp = maxOf(10f * settings.sizeScale, configuredSp * 0.625f)
+            .coerceAtMost(configuredSp)
+        val paint = TextPaint(view.paint)
+        var sizeSp = configuredSp
+        while (sizeSp > floorSp) {
+            paint.textSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, sizeSp,
+                context.resources.displayMetrics,
+            )
+            val rows = StaticLayout.Builder
+                .obtain(text, 0, text.length, paint, availablePx)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(view.lineSpacingExtra, view.lineSpacingMultiplier)
+                .setIncludePad(view.includeFontPadding)
+                .setBreakStrategy(view.breakStrategy)
+                .setHyphenationFrequency(view.hyphenationFrequency)
+                .build()
+                .lineCount
+            if (rows <= 2) break
+            sizeSp = maxOf(floorSp, sizeSp - 1f)
+        }
+        view.textSize = sizeSp
     }
 
     private fun paintTimes(fraction: Float) {
@@ -3617,6 +3750,9 @@ internal class DynamicIslandEngine(
         const val POLL_MS = 400L
         const val EXPANDED_POLL_MS = 200L
         const val KARAOKE_POLL_MS = 16L
+
+        /** Poll step while a morph runs; see the poll's interval. */
+        const val MORPH_POLL_MS = 64L
         const val CAPSULE_LYRIC_POLL_MS = 100L
         /** Status bar room kept clear on each side of the capsule, in dp. */
         const val SIDE_RESERVE_DP = 84f
@@ -3633,11 +3769,15 @@ internal class DynamicIslandEngine(
 
         /**
          * Spring natural frequency per second of configured duration:
-         * at the 420ms default the main travel finishes in about
-         * 250ms, the small overshoot peaks near the duration, and
-         * the settle tail follows without a plateau.
+         * at the 420ms default the travel is about a third done at
+         * 100ms, five sixths at 250ms and whole near the duration,
+         * with the small overshoot peaking just after it and the
+         * settle tail following without a plateau. The previous
+         * factor finished the travel in the duration's first three
+         * fifths, which read as a snap at the default however clean
+         * each frame was.
          */
-        const val MORPH_OMEGA_FACTOR = 5.7f
+        const val MORPH_OMEGA_FACTOR = 4.9f
 
         /** Fastest velocity a drag release may hand the spring. */
         const val MORPH_MAX_VELOCITY = 7f
@@ -3958,7 +4098,12 @@ private class IslandBackgroundDrawable : Drawable() {
     /** Corner radii in px, eight values as GradientDrawable takes. */
     var cornerRadii: FloatArray = FloatArray(8)
         set(value) {
-            field = value
+            // The morph reuses one array and rewrites it in place, so
+            // identity says nothing; compare values, or the settle
+            // tail invalidated the whole island every frame for
+            // radii that had stopped moving.
+            if (field.contentEquals(value)) return
+            field = value.copyOf()
             invalidateSelf()
         }
 

@@ -991,15 +991,24 @@ private fun ExpandedPreview(style: IslandStateStyle) {
             }
             if (style.showLyric) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.dynamic_island_preview_lyric),
-                    color = onBackground,
-                    fontFamily = previewFontFamily(style.lyricFont),
-                    fontSize = style.lyricFontSizeSp.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // The card wraps the sung line over two reserved rows
+                // and shrinks it to fit rather than ellipsizing, so
+                // the preview reserves the same two rows, centred the
+                // way a short line centres in the card's slot.
+                Box(
+                    modifier = Modifier.height((style.lyricFontSizeSp * 2.8f).dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = stringResource(R.string.dynamic_island_preview_lyric),
+                        color = onBackground,
+                        fontFamily = previewFontFamily(style.lyricFont),
+                        fontSize = style.lyricFontSizeSp.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Clip,
+                    )
+                }
             }
             if (style.showProgress) {
                 Spacer(Modifier.height(12.dp))
