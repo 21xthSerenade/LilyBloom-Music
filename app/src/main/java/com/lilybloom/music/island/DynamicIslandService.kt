@@ -343,14 +343,13 @@ internal class DynamicIslandEngine(
     /** 0 is the capsule, 1 is the open card. */
     private var progress = 0f
 
-    /** Spring velocity in progress per second; carried across reversals. */
-    private var progressVelocity = 0f
     private var expanded = false
     private var morphRunning = false
+
+    /** Tween endpoints and length; a reversal restarts from [morphFrom]. */
+    private var morphFrom = 0f
     private var morphTarget = 0f
-    private var morphOmega = 0f
-    private var morphZeta = 1f
-    private var lastMorphFrameNanos = 0L
+    private var morphDurationMs = 0f
 
     /** When the running morph was asked for, on the frame clock. */
     private var morphStartNanos = 0L
@@ -391,7 +390,7 @@ internal class DynamicIslandEngine(
         if (!destroyed) applyProgress()
     }
 
-    /** One spring step per display frame; see [animateTo]. */
+    /** One tween step per display frame; see [animateTo]. */
     private val morphFrameCallback = Choreographer.FrameCallback { frameTimeNanos ->
         onMorphFrame(frameTimeNanos)
     }
@@ -657,12 +656,11 @@ internal class DynamicIslandEngine(
     }
 
     /** Cancels any running morph without snapping. */
-    private fun cancelAnimation(zeroVelocity: Boolean = true) {
+    private fun cancelAnimation() {
         animationGeneration++
         handler.removeCallbacksAndMessages(settleToken)
         Choreographer.getInstance().removeFrameCallback(morphFrameCallback)
         morphRunning = false
-        if (zeroVelocity) progressVelocity = 0f
     }
 
     /** The system animator duration scale, cached briefly. */
@@ -1586,31 +1584,35 @@ internal class DynamicIslandEngine(
             }
         }
 
-        val p = progress.coerceIn(-0.08f, 1.08f)
+        // Centre-anchored: both edges round from the same centre, so the
+        // width grows symmetrically and never overshoots either state.
         val q = progress.coerceIn(0f, 1f)
-        val widthPx = lerp(
-            geometry.capsuleWidthPx.toFloat(), geometry.expandedWidthPx.toFloat(), p,
-        ).roundToInt().coerceAtLeast(1)
-        val heightPx = lerp(
-            geometry.capsuleHeightPx.toFloat(), geometry.expandedHeightPx.toFloat(), p,
-        ).roundToInt().coerceAtLeast(1)
+        val widthFloat = lerp(
+            geometry.capsuleWidthPx.toFloat(), geometry.expandedWidthPx.toFloat(), q,
+        )
         val centreX = lerp(
             geometry.capsuleLeft + geometry.capsuleWidthPx / 2f,
             geometry.expandedLeft + geometry.expandedWidthPx / 2f,
-            p,
+            q,
         )
-        val left = (centreX - widthPx / 2f).roundToInt()
-        val top = if (geometry.bottom) {
-            val bottomEdge = lerp(
+        val left = (centreX - widthFloat / 2f).roundToInt()
+        val widthPx = ((centreX + widthFloat / 2f).roundToInt() - left)
+            .coerceAtLeast(1)
+        val heightFloat = lerp(
+            geometry.capsuleHeightPx.toFloat(), geometry.expandedHeightPx.toFloat(), q,
+        )
+        val topFloat = if (geometry.bottom) {
+            lerp(
                 (geometry.capsuleTop + geometry.capsuleHeightPx).toFloat(),
                 (geometry.expandedTop + geometry.expandedHeightPx).toFloat(),
-                p,
-            )
-            (bottomEdge - heightPx).roundToInt()
+                q,
+            ) - heightFloat
         } else {
-            lerp(geometry.capsuleTop.toFloat(), geometry.expandedTop.toFloat(), p)
-                .roundToInt()
-        }.coerceAtLeast(0)
+            lerp(geometry.capsuleTop.toFloat(), geometry.expandedTop.toFloat(), q)
+        }
+        val top = topFloat.roundToInt().coerceAtLeast(0)
+        val heightPx = ((topFloat + heightFloat).roundToInt() - top)
+            .coerceAtLeast(1)
 
         islandLeft = left
         islandTop = top
@@ -1752,8 +1754,8 @@ internal class DynamicIslandEngine(
     private fun lerp(from: Float, to: Float, fraction: Float): Float =
         from + (to - from) * fraction
 
-    /** Springs the island open or shut, honouring the animation settings. */
-    private fun animateTo(target: Float, initialVelocity: Float? = null) {
+    /** Tweens the island open or shut from wherever it currently sits. */
+    private fun animateTo(target: Float) {
         val generation = ++animationGeneration
         handler.removeCallbacksAndMessages(settleToken)
         Choreographer.getInstance().removeFrameCallback(morphFrameCallback)
@@ -1762,39 +1764,21 @@ internal class DynamicIslandEngine(
         expanded = target > 0.5f
         val settings = DynamicIslandPreferences.settings.value
         val systemScale = animatorScale()
-        if (settings.reduceAnimation || systemScale == 0f) {
-            morphRunning = false
-            progress = target
-            progressVelocity = 0f
-            setMorphLayers(false)
-            applyProgress()
-            refresh()
-            return
-        }
-        val targetStyle = if (target > 0.5f) settings.expanded else settings.mini
-        if (initialVelocity != null) {
-            progressVelocity = initialVelocity.coerceIn(
-                -MORPH_MAX_VELOCITY, MORPH_MAX_VELOCITY,
-            )
-        }
-        val durationSec = (targetStyle.animationDurationMs * systemScale / 1000f)
-            .coerceAtLeast(0.05f)
-        morphOmega = (MORPH_OMEGA_FACTOR / durationSec).coerceAtMost(160f)
-        morphZeta = 1f - 0.30f * targetStyle.animationElasticity.coerceIn(0f, 1f)
-        morphTarget = target
-        if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
-            abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
+        val from = progress.coerceIn(0f, 1f)
+        if (settings.reduceAnimation || systemScale == 0f ||
+            abs(from - target) <= MORPH_SETTLE_EPSILON
         ) {
             morphRunning = false
             progress = target
-            progressVelocity = 0f
             setMorphLayers(false)
             applyProgress()
             refresh()
             return
         }
+        morphFrom = from
+        morphTarget = target
+        morphDurationMs = islandMorphDurationMs(from, target, systemScale)
         morphRunning = true
-        lastMorphFrameNanos = 0L
         morphStartNanos = System.nanoTime()
         setMorphLayers(true)
         Choreographer.getInstance().postFrameCallback(morphFrameCallback)
@@ -1802,19 +1786,17 @@ internal class DynamicIslandEngine(
             { if (morphRunning) settleMorph(generation) },
             settleToken,
             android.os.SystemClock.uptimeMillis() +
-                (durationSec * 2200f).toLong().coerceAtLeast(400L) +
-                SETTLE_WATCHDOG_MS,
+                morphDurationMs.toLong() + SETTLE_WATCHDOG_MS,
         )
     }
 
-    /** Snaps a finished spring to its exact target, once. */
+    /** Snaps a finished tween to its exact target, once. */
     private fun settleMorph(generation: Int) {
         if (generation != animationGeneration) return
         morphRunning = false
         Choreographer.getInstance().removeFrameCallback(morphFrameCallback)
         handler.removeCallbacksAndMessages(settleToken)
         progress = morphTarget
-        progressVelocity = 0f
         setMorphLayers(false)
         applyProgress()
         refresh()
@@ -1833,47 +1815,17 @@ internal class DynamicIslandEngine(
         expandedBox?.setLayerType(type, null)
     }
 
-    /** One spring step per display frame, integrated with RK4 in substeps so the curve is the. */
+    /** One tween step per display frame, eased on elapsed time only. */
     private fun onMorphFrame(frameTimeNanos: Long) {
         if (!morphRunning || destroyed) return
         val generation = animationGeneration
-        val dtSec = if (lastMorphFrameNanos == 0L) {
-            ((frameTimeNanos - morphStartNanos) / 1_000_000_000f)
-                .coerceIn(0.001f, 0.034f)
-        } else {
-            ((frameTimeNanos - lastMorphFrameNanos) / 1_000_000_000f)
-                .coerceIn(0.001f, 0.034f)
-        }
-        lastMorphFrameNanos = frameTimeNanos
-        val omega = morphOmega
-        val zeta = morphZeta
-        val target = morphTarget
-        fun acceleration(x: Float, v: Float): Float =
-            omega * omega * (target - x) - 2f * zeta * omega * v
-        var x = progress
-        var v = progressVelocity
-        val steps = (dtSec / 0.008f).toInt().coerceIn(1, 8) + 1
-        val h = dtSec / steps
-        repeat(steps) {
-            val k1x = v
-            val k1v = acceleration(x, v)
-            val k2x = v + h / 2f * k1v
-            val k2v = acceleration(x + h / 2f * k1x, v + h / 2f * k1v)
-            val k3x = v + h / 2f * k2v
-            val k3v = acceleration(x + h / 2f * k2x, v + h / 2f * k2v)
-            val k4x = v + h * k3v
-            val k4v = acceleration(x + h * k3x, v + h * k3v)
-            x += h / 6f * (k1x + 2f * k2x + 2f * k3x + k4x)
-            v += h / 6f * (k1v + 2f * k2v + 2f * k3v + k4v)
-        }
-        progress = x
-        progressVelocity = v.coerceIn(-12f, 12f)
-        if (abs(progress - target) <= MORPH_SETTLE_EPSILON &&
-            abs(progressVelocity) <= MORPH_SETTLE_VELOCITY
-        ) {
+        val elapsedMs = (frameTimeNanos - morphStartNanos) / 1_000_000f
+        if (elapsedMs >= morphDurationMs) {
             settleMorph(generation)
             return
         }
+        val fraction = islandMorphEasing(elapsedMs / morphDurationMs)
+        progress = lerp(morphFrom, morphTarget, fraction).coerceIn(0f, 1f)
         applyProgress()
         if (morphRunning && generation == animationGeneration && !destroyed) {
             Choreographer.getInstance().postFrameCallback(morphFrameCallback)
@@ -1963,7 +1915,6 @@ internal class DynamicIslandEngine(
         if (morphRunning) {
             runCatching { cancelAnimation() }
             progress = if (expanded) 1f else 0f
-            progressVelocity = 0f
         }
         setMorphLayers(false)
         Choreographer.getInstance().removeFrameCallback(dragApplyCallback)
@@ -2093,8 +2044,6 @@ internal class DynamicIslandEngine(
         var flicked = false
         var shadePulled = false
         var velocityTracker: VelocityTracker? = null
-        var lastDragProgress = 0f
-        var lastDragTimeMs = 0L
         var dragStartDy = 0f
         var dragStartProgress = 0f
 
@@ -2108,13 +2057,11 @@ internal class DynamicIslandEngine(
                     if (idleSinceMs != null) {
                         idleSinceMs = android.os.SystemClock.elapsedRealtime()
                     }
-                    cancelAnimation(zeroVelocity = false)
+                    cancelAnimation()
                     downRawX = event.rawX
                     downRawY = event.rawY
                     downTime = event.eventTime
                     startProgress = progress
-                    lastDragProgress = progress
-                    lastDragTimeMs = event.eventTime
                     dragging = false
                     flicked = false
                     shadePulled = false
@@ -2161,17 +2108,7 @@ internal class DynamicIslandEngine(
                                 prepareIfIdle()
                             }
                             IslandFlickAction.EXPAND_COLLAPSE -> {
-                                val target = if (expanded) 0f else 1f
-                                velocityTracker?.computeCurrentVelocity(1000)
-                                val flickSpeed = abs(
-                                    velocityTracker?.xVelocity ?: 0f,
-                                ) / dp(140f)
-                                animateTo(
-                                    target,
-                                    initialVelocity =
-                                        if (target > progress) flickSpeed
-                                        else -flickSpeed,
-                                )
+                                animateTo(if (expanded) 0f else 1f)
                             }
                             IslandFlickAction.PLAY_PAUSE -> togglePlayPause()
                             IslandFlickAction.NONE -> Unit
@@ -2204,23 +2141,10 @@ internal class DynamicIslandEngine(
                         setMorphLayers(true)
                         dragStartDy = dy
                         dragStartProgress = progress
-                        lastDragProgress = progress
-                        lastDragTimeMs = event.eventTime
                     }
                     if (dragging) {
-                        val next = (dragStartProgress +
+                        progress = (dragStartProgress +
                             (dy - dragStartDy) / dp(140f)).coerceIn(0f, 1f)
-                        val dtMs = event.eventTime - lastDragTimeMs
-                        if (dtMs > 0L) {
-                            val fingerVelocity =
-                                (next - lastDragProgress) / dtMs * 1000f
-                            progressVelocity = (progressVelocity * 0.5f +
-                                fingerVelocity * 0.5f)
-                                .coerceIn(-MORPH_MAX_VELOCITY, MORPH_MAX_VELOCITY)
-                        }
-                        lastDragProgress = next
-                        lastDragTimeMs = event.eventTime
-                        progress = next
                         expanded = progress > 0.5f
                         if (!dragApplyPending) {
                             dragApplyPending = true
@@ -2248,9 +2172,6 @@ internal class DynamicIslandEngine(
                         dragApplyPending = false
                         applyProgress()
                     }
-                    if (!dragging && event.eventTime - downTime > 180L) {
-                        progressVelocity = 0f
-                    }
                     when {
                         shadePulled -> Unit
                         scrubbing -> {
@@ -2260,7 +2181,7 @@ internal class DynamicIslandEngine(
                                     (scrubFraction * lastDurationMs).toLong(),
                                 )
                             }
-                            animateTo(1f, initialVelocity = 0f)
+                            animateTo(1f)
                         }
                         flicked -> {
                             if (DynamicIslandPreferences.settings.value.flickAction !=
@@ -2276,10 +2197,7 @@ internal class DynamicIslandEngine(
                                 progress > 0.45f -> 1f
                                 else -> 0f
                             }
-                            animateTo(
-                                target,
-                                initialVelocity = velocityY / dp(140f),
-                            )
+                            animateTo(target)
                         }
                         isTap && !expanded && progress <= 0.5f -> performTapAction()
                         isTap -> handleCardTap(event.x, event.y)
@@ -2291,10 +2209,7 @@ internal class DynamicIslandEngine(
                     velocityTracker?.recycle()
                     velocityTracker = null
                     scrubbing = false
-                    animateTo(
-                        if (startProgress > 0.5f) 1f else 0f,
-                        initialVelocity = 0f,
-                    )
+                    animateTo(if (startProgress > 0.5f) 1f else 0f)
                     true
                 }
                 else -> true
@@ -2992,17 +2907,8 @@ internal class DynamicIslandEngine(
         /** Grace past the morph duration before the settle watchdog fires. */
         const val SETTLE_WATCHDOG_MS = 180L
 
-        /** Spring natural frequency per second of configured duration. */
-        const val MORPH_OMEGA_FACTOR = 5.7f
-
-        /** Fastest velocity a drag release may hand the spring. */
-        const val MORPH_MAX_VELOCITY = 7f
-
-        /** Settle when this close to the target (sub-pixel) ... */
+        /** Settle at once when this close to the target (sub-pixel). */
         const val MORPH_SETTLE_EPSILON = 0.0015f
-
-        /** ... and this still, in progress per second. */
-        const val MORPH_SETTLE_VELOCITY = 0.08f
         /** Minimum gap between cover fetch attempts for one track. */
         const val COVER_RETRY_MS = 8_000L
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
@@ -3677,4 +3583,31 @@ internal fun expandedCardTopPx(
 ): Int {
     val statusBarBottomPx = maxOf(statusBarPx, shadeTouchBottomPx, cutoutBottomPx)
     return maxOf(statusBarBottomPx + gapPx + offsetPx, statusBarBottomPx + minGapPx)
+}
+
+/** Morph length: 350ms open, 300ms close, scaled by travel and system scale. */
+internal fun islandMorphDurationMs(
+    from: Float,
+    target: Float,
+    systemScale: Float,
+): Float {
+    val baseMs = if (target > from) 350f else 300f
+    return baseMs * abs(target - from).coerceIn(0f, 1f) *
+        systemScale.coerceAtLeast(0f)
+}
+
+/** Cubic-bezier (0.32, 0.72, 0, 1): monotonic, no overshoot. */
+internal fun islandMorphEasing(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    if (x == 0f || x == 1f) return x
+    var low = 0f
+    var high = 1f
+    repeat(24) {
+        val mid = (low + high) / 2f
+        val curveX = 3f * (1f - mid) * (1f - mid) * mid * 0.32f + mid * mid * mid
+        if (curveX < x) low = mid else high = mid
+    }
+    val u = (low + high) / 2f
+    return 3f * (1f - u) * (1f - u) * u * 0.72f +
+        3f * (1f - u) * u * u + u * u * u
 }
