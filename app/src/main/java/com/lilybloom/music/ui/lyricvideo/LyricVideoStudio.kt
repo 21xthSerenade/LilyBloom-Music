@@ -290,6 +290,15 @@ internal fun LyricVideoStudio(
     val codeTiltNow by rememberUpdatedState(options.codeTiltPercent)
     val codeDepthNow by rememberUpdatedState(options.codeDepthPercent)
     var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
+    // The Code staging's still painter: the same preview frame with the
+    // export's full treatment (render scale 1.0, full neighbours layer,
+    // baked blur, reflection), built beside the lite playing painter.
+    // Playing keeps the lite painter's 0.8 frame and 0.35 neighbours at
+    // 30fps; pause, scrub and rest swap to this one, so the frame being
+    // judged is sharp instead of a permanently softened preview. Only
+    // Code pays for a second painter; the other stagings already render
+    // their preview frame full size.
+    var sharpPainter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
     var firstFrameReported by remember(request) { mutableStateOf(false) }
@@ -303,7 +312,7 @@ internal fun LyricVideoStudio(
             return@LaunchedEffect
         }
         try {
-            painter = lyricVideoPainter(
+            val built = lyricVideoPainter(
                 context = context,
                 request = request,
                 lines = chosenLines,
@@ -318,6 +327,32 @@ internal fun LyricVideoStudio(
                 it.codeTiltPercent = codeTiltNow
                 it.codeDepthPercent = codeDepthNow
             }
+            val builtSharp = if (
+                previewOptions.style == LyricVideoStyle.CODE_EDITOR
+            ) {
+                lyricVideoPainter(
+                    context = context,
+                    request = request,
+                    lines = chosenLines,
+                    options = previewOptions,
+                    darkTheme = videoDark,
+                    segments = timeline?.segments.orEmpty(),
+                    cover = cover,
+                    coverLoaded = true,
+                    // Not a preview painter: full render scale, full
+                    // neighbours, baked blur and reflection, exactly
+                    // the export's treatment at the preview's 720p.
+                    preview = false,
+                ).also {
+                    it.effectIntensity = effectIntensityNow
+                    it.codeTiltPercent = codeTiltNow
+                    it.codeDepthPercent = codeDepthNow
+                }
+            } else {
+                null
+            }
+            painter = built
+            sharpPainter = builtSharp
             painterFailed = false
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -332,11 +367,12 @@ internal fun LyricVideoStudio(
 
     // A duration change re-cuts the timeline; the painter's progress
     // follows it in place rather than through a rebuild.
-    LaunchedEffect(timeline, painter) {
+    LaunchedEffect(timeline, painter, sharpPainter) {
         painter?.let {
             it.segments = timeline?.segments.orEmpty()
             previewTick.intValue++
         }
+        sharpPainter?.segments = timeline?.segments.orEmpty()
     }
 
     var exporting by remember(request) { mutableStateOf(false) }
@@ -472,6 +508,7 @@ internal fun LyricVideoStudio(
                 }
                 else -> LyricVideoPreview(
                     painter = currentPainter,
+                    sharpPainter = sharpPainter,
                     song = request.song,
                     timeline = timeline,
                     autoPlayAudio = autoPlayAudio,
@@ -647,6 +684,7 @@ internal fun LyricVideoStudio(
                             value = options.codeTiltPercent,
                             onPreview = {
                                 painter?.codeTiltPercent = it
+                                sharpPainter?.codeTiltPercent = it
                                 previewTick.intValue++
                             },
                             onCommit = {
@@ -659,6 +697,7 @@ internal fun LyricVideoStudio(
                             value = options.codeDepthPercent,
                             onPreview = {
                                 painter?.codeDepthPercent = it
+                                sharpPainter?.codeDepthPercent = it
                                 previewTick.intValue++
                             },
                             onCommit = {
@@ -881,6 +920,7 @@ internal fun LyricVideoStudio(
                             // or rebuild anything per tick.
                             onValueChange = {
                                 painter?.effectIntensity = it
+                                sharpPainter?.effectIntensity = it
                                 previewTick.intValue++
                             },
                             onValueChangeFinished = {
@@ -1286,6 +1326,7 @@ private fun StickyPreviewFrame(
 @Composable
 private fun LyricVideoPreview(
     painter: LyricVideoPainter,
+    sharpPainter: LyricVideoPainter? = null,
     song: com.lilybloom.music.data.model.Song,
     timeline: com.lilybloom.music.ui.player.ShareTimeline?,
     autoPlayAudio: Boolean,
@@ -1294,13 +1335,14 @@ private fun LyricVideoPreview(
 ) {
     val context = LocalContext.current
     if (timeline == null) {
-        val still = remember(painter) { painter.render(null, null) }
+        val stillPainter = sharpPainter ?: painter
+        val still = remember(stillPainter) { stillPainter.render(null, null) }
         val stillImage = remember(still) { still.asImageBitmap() }
         Canvas(frameModifier) {
             previewTick.value
             // Repaint in place: an effect-slider drag on the still frame
             // answers at once instead of waiting for a rebuild.
-            painter.render(null, still)
+            stillPainter.render(null, still)
             drawImage(
                 image = stillImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
@@ -1528,6 +1570,12 @@ private fun LyricVideoPreview(
         Bitmap.createBitmap(painter.width, painter.height, Bitmap.Config.ARGB_8888)
     }
     val previewImage = remember(previewBitmap) { previewBitmap.asImageBitmap() }
+    val sharpBitmap = remember(sharpPainter) {
+        sharpPainter?.let {
+            Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888)
+        }
+    }
+    val sharpImage = remember(sharpBitmap) { sharpBitmap?.asImageBitmap() }
     val onTogglePlay = remember(audio, timeline) {
         {
             if (playingState.value) {
@@ -1565,13 +1613,29 @@ private fun LyricVideoPreview(
             previewTick.value
             val shownMs = (dragState.value?.toFloat() ?: displayedState.floatValue)
                 .coerceIn(0f, lengthMs.toFloat())
-            painter.previewLite = playingState.value && dragState.value == null
-            painter.renderPrecise(
+            // Playing runs the lite painter; pause, scrub and the rest
+            // at the end swap to the sharp painter where one stands
+            // (Code), so the still frame is full sharp, neighbours and
+            // all, while motion keeps its light 30fps frame.
+            val lite = playingState.value && dragState.value == null && !resting
+            val activePainter = if (lite) painter else sharpPainter ?: painter
+            val activeBitmap = if (activePainter === painter) {
+                previewBitmap
+            } else {
+                sharpBitmap ?: previewBitmap
+            }
+            val activeImage = if (activePainter === painter) {
+                previewImage
+            } else {
+                sharpImage ?: previewImage
+            }
+            painter.previewLite = lite
+            activePainter.renderPrecise(
                 timeline.trackMsAtFloat((shownMs * 1000f).roundToLong()),
-                previewBitmap,
+                activeBitmap,
             )
             drawImage(
-                image = previewImage,
+                image = activeImage,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 // Bilinear with mipmaps, as the poster preview
                 // draws: Low alone aliases the downscale to the

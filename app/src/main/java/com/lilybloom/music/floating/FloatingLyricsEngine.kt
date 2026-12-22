@@ -63,6 +63,7 @@ import com.lilybloom.music.AppIcon
 import com.lilybloom.music.AppLocale
 import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
@@ -3478,14 +3479,22 @@ internal class FloatingLyricsEngine(appContext: Context) {
         lines: List<IndexedValue<LyricLine>>,
         sungAtMs: Long,
     ): Int {
+        // Activation, not the stamp: a line takes over its lead early,
+        // capped where dense lines would demote the outgoing line
+        // before it is sung. Activations rise with the stamps, so the
+        // binary search still holds on sorted lines.
+        fun activation(index: Int): Long = lyricLineActivationMs(
+            lines.getOrNull(index - 1)?.value?.timeMs,
+            lines[index].value.timeMs,
+        )
         if (!filteredLinesSorted) {
-            return lines.indexOfLast { it.value.timeMs <= sungAtMs }
+            return lines.indices.lastOrNull { activation(it) <= sungAtMs } ?: -1
         }
         var low = 0
         var high = lines.size
         while (low < high) {
             val mid = (low + high) / 2
-            if (lines[mid].value.timeMs <= sungAtMs) {
+            if (activation(mid) <= sungAtMs) {
                 low = mid + 1
             } else {
                 high = mid
@@ -4041,14 +4050,14 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         val sungAtMs = lyricWordPositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
         val lineAtMs = sungAtMs + LYRIC_LINE_LEAD_BEYOND_WORD_MS
-        var current = currentLineIndex(lines, lineAtMs)
+        var current = currentLineIndex(lines, sungAtMs)
         if (current < 0) current = 0
         val sung = lines[current].value
         scheduleLyricBoundary(
             askKey,
             lines,
             current,
-            lineAtMs,
+            sungAtMs,
             eligible = lyricScrollOffsetLines == 0f && !lyricTouchDown,
         )
         val subLines = when (lyricMode) {
@@ -4279,7 +4288,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
         sungAtMs: Long,
         eligible: Boolean,
     ) {
-        val nextIndex = if (sungAtMs < lines.first().value.timeMs) {
+        val nextIndex = if (
+            sungAtMs < lyricLineActivationMs(null, lines.first().value.timeMs)
+        ) {
             0
         } else {
             current + 1
@@ -4295,11 +4306,13 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         val speed = playbackSpeed()
         val now = SystemClock.uptimeMillis()
-        // The boundary runs on the line clock, which leads the
-        // word clock the extrapolation returns.
-        val sungAtNow = extrapolatedSungAtMs(sungAtMs, now, speed) +
-            LYRIC_LINE_LEAD_BEYOND_WORD_MS
-        val remainingMs = ((next.timeMs - sungAtNow) / speed).roundToLong()
+        // The boundary is the next line's activation on the word
+        // clock the extrapolation returns, dense cap included.
+        val sungAtNow = extrapolatedSungAtMs(sungAtMs, now, speed)
+        val activationMs = lyricLineActivationMs(
+            lines.getOrNull(nextIndex - 1)?.value?.timeMs, next.timeMs,
+        )
+        val remainingMs = ((activationMs - sungAtNow) / speed).roundToLong()
         if (remainingMs <= 0L) {
             // At or past the boundary in extrapolated time while
             // the painted line has not stepped yet, a rounding

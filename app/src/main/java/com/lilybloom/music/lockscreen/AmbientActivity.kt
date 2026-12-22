@@ -49,6 +49,8 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.ArtworkSharpen
 import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
+import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
@@ -1176,10 +1178,10 @@ class AmbientActivity : Activity() {
             displayed.positionAt(now), AppSettings.lyricsOffsetMs.value,
         )
         val lineAtMs = positionMs + LYRIC_LINE_LEAD_BEYOND_WORD_MS
-        var current = lines.indexOfLast { it.value.timeMs <= lineAtMs }
+        var current = lyricActiveLineIndex(lines, positionMs, { it.value.timeMs })
         if (current < 0) current = 0
         val sung = lines[current].value
-        scheduleLyricBoundary(lines, current, lineAtMs)
+        scheduleLyricBoundary(lines, current, positionMs)
         // A converted line the service handed back unchanged gets
         // no second copy of itself in small type, the player's own
         // rule for its sub-lines.
@@ -1250,7 +1252,9 @@ class AmbientActivity : Activity() {
         current: Int,
         positionMs: Long,
     ) {
-        val nextIndex = if (positionMs < lines.first().value.timeMs) {
+        val nextIndex = if (
+            positionMs < lyricLineActivationMs(null, lines.first().value.timeMs)
+        ) {
             0
         } else {
             current + 1
@@ -1262,7 +1266,11 @@ class AmbientActivity : Activity() {
         }
         val key = "$displayedMediaId|$nextIndex|${next.timeMs}"
         if (key == lyricBoundaryKey) return
-        val delayMs = next.timeMs - positionMs
+        // The wake is the next line's activation on the word clock,
+        // dense cap included, not its stamp.
+        val delayMs = lyricLineActivationMs(
+            lines.getOrNull(nextIndex - 1)?.value?.timeMs, next.timeMs,
+        ) - positionMs
         if (delayMs <= 0L) {
             cancelLyricBoundary()
             return

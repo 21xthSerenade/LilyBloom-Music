@@ -62,7 +62,7 @@ import coil3.toBitmap
 import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
 import com.lilybloom.music.data.ArtworkPrefetch
-import com.lilybloom.music.data.lyrics.lyricLinePositionMs
+import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
@@ -3454,15 +3454,10 @@ internal class DynamicIslandEngine(
     private fun currentLyricLines(positionMs: Long): Pair<LyricLine?, LyricLine?> {
         val lines = lyrics ?: return null to null
         if (lines.none { it.timeMs > 0L }) return null to null
-        val at = lyricLinePositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
-        var currentIndex = -1
-        for ((index, line) in lines.withIndex()) {
-            if (line.timeMs <= at) {
-                if (line.text.isNotBlank()) currentIndex = index
-            } else {
-                break
-            }
-        }
+        val at = lyricWordPositionMs(positionMs, AppSettings.lyricsOffsetMs.value)
+        val currentIndex = lyricActiveLineIndex(
+            lines, at, { it.timeMs }, { it.text.isNotBlank() },
+        )
         if (currentIndex < 0) {
             // The vocal has not reached the first line yet; it is the next.
             return null to lines.firstOrNull { it.text.isNotBlank() }

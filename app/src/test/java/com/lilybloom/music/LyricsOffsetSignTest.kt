@@ -78,10 +78,10 @@ class LyricsOffsetSignTest {
             5_800L,
             shifted[0].timing?.words?.first()?.syllables?.first()?.endMs,
         )
-        // At 10s of audio the delayed second line has not started;
-        // without the offset it already had.
-        assertEquals(0, activeLineIndex(shifted, 10_000L))
-        assertEquals(1, activeLineIndex(passage(), 10_000L))
+        // The second line activates its 600ms lead before its delayed
+        // stamp: at 9.8s of audio it has not taken over, at 10s it has.
+        assertEquals(0, activeLineIndex(shifted, 9_800L))
+        assertEquals(1, activeLineIndex(shifted, 10_000L))
     }
 
     @Test fun negativeOffsetAdvancesLyricVideoStamps() {
@@ -89,7 +89,26 @@ class LyricsOffsetSignTest {
         assertEquals(2_300L, shifted[0].startMs)
         assertEquals(7_300L, shifted[1].startMs)
         assertEquals(1, activeLineIndex(shifted, 8_000L))
-        assertEquals(0, activeLineIndex(passage(), 8_000L))
+        assertEquals(0, activeLineIndex(shiftedLyricsShareLines(passage(), 0), 8_000L))
+    }
+
+    @Test fun denseLinesCapTheLead() {
+        // Lines 400ms apart: the successor's lead caps at 200ms, so it
+        // takes over halfway through its predecessor instead of 200ms
+        // before that predecessor is sung.
+        val dense = shiftedLyricsShareLines(
+            listOf(
+                LyricsShareLine(text = "one", subText = null, startMs = 4_000L, endMs = 4_400L),
+                LyricsShareLine(text = "two", subText = null, startMs = 4_400L, endMs = 6_000L),
+            ),
+            offsetMs = 0,
+        )
+        assertEquals(0, activeLineIndex(dense, 4_199L))
+        assertEquals(1, activeLineIndex(dense, 4_200L))
+        // A line with room keeps the full 600ms lead.
+        val roomy = shiftedLyricsShareLines(passage(), offsetMs = 0)
+        assertEquals(0, activeLineIndex(roomy, 8_399L))
+        assertEquals(1, activeLineIndex(roomy, 8_400L))
     }
 
     @Test fun zeroOffsetStillCarriesTheWordLead() {

@@ -25,7 +25,6 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
-import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.LyricMotionSample
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
@@ -1003,7 +1002,7 @@ internal class LyricVideoPainter(
     override fun renderPrecise(positionMs: Float?, into: Bitmap?): Bitmap {
         val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs + LYRIC_LINE_LEAD_BEYOND_WORD_MS)
+        val active = if (positionMs == null) 0 else activeLineIndex(lines, positionMs)
         val still = positionMs == null
         if (options.style == LyricVideoStyle.CODE_EDITOR) {
             // The editor's ground — the picked background under its

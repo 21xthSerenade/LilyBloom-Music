@@ -4630,6 +4630,14 @@ fun NowPlayingScreen(
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    // The lyric style disc overlays the gap
+                                    // above repeat, at this row's right
+                                    // end: the credits keep 64dp clear of
+                                    // it, so a long title or artist line
+                                    // marquees before it can run under
+                                    // the disc. No height is reserved, so
+                                    // the title block stays anchored.
+                                    .padding(end = 64.dp)
                                     // Scaling the already measured type is a draw-only
                                     // operation. Animating fontSize forced both marquee
                                     // texts through shaping and measurement every frame.

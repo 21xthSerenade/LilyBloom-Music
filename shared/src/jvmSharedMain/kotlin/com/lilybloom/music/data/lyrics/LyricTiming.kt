@@ -24,3 +24,51 @@ fun lyricWordPositionMs(positionMs: Long, offsetMs: Int): Long =
 /** Position line selection reads: the whole line, early. */
 fun lyricLinePositionMs(positionMs: Long, offsetMs: Int): Long =
     (positionMs - offsetMs.toLong() + LYRIC_LINE_LEAD_MS).coerceAtLeast(0L)
+
+/**
+ * How early [startMs] may take over from the line before it. The full
+ * [LYRIC_LINE_LEAD_MS] stands whenever the previous line has room for
+ * it; dense lines cap the lead so the outgoing line keeps at least
+ * [LYRIC_WORD_LEAD_MS] as the active line before its successor demotes
+ * it. Without the cap a line 400ms after its predecessor took over
+ * 200ms before that predecessor was even sung.
+ */
+fun lyricLineLeadMs(previousStartMs: Long?, startMs: Long): Long {
+    if (previousStartMs == null) return LYRIC_LINE_LEAD_MS
+    val room = startMs - previousStartMs - LYRIC_WORD_LEAD_MS
+    return room.coerceIn(0L, LYRIC_LINE_LEAD_MS)
+}
+
+/**
+ * The word-clock position at which the line starting at [startMs]
+ * becomes the active line: its stamp less the lead beyond the word
+ * sweep. The same arithmetic serves the lyric video, whose stamps
+ * already carry the word lead and the user offset, read against the
+ * track position.
+ */
+fun lyricLineActivationMs(previousStartMs: Long?, startMs: Long): Long =
+    startMs - (lyricLineLeadMs(previousStartMs, startMs) - LYRIC_WORD_LEAD_MS)
+
+/**
+ * The last eligible line whose activation [positionMs] has reached, on
+ * the word clock, or -1 before the first. Ineligible lines neither
+ * activate nor count as the predecessor a lead is measured from.
+ */
+inline fun <T> lyricActiveLineIndex(
+    lines: List<T>,
+    positionMs: Long,
+    startMs: (T) -> Long,
+    eligible: (T) -> Boolean = { true },
+): Int {
+    var active = -1
+    var previousStartMs: Long? = null
+    lines.forEachIndexed { index, line ->
+        if (!eligible(line)) return@forEachIndexed
+        val start = startMs(line)
+        if (positionMs >= lyricLineActivationMs(previousStartMs, start)) {
+            active = index
+        }
+        previousStartMs = start
+    }
+    return active
+}

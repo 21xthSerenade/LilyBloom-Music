@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.lyricvideo
 
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.ui.player.LineWindow
 import com.lilybloom.music.ui.player.LyricsShareLine
@@ -1442,24 +1443,32 @@ internal fun shiftedLyricsShareLines(
 }
 
 /**
- * Which of [lines] is being sung at [positionMs]: the last one that has
- * started, or the first when the vocal has not reached any of them yet.
- * Gap markers are not in [lines] here; the studio works on sung lines only.
+ * Which of [lines] is active at track [positionMs]: the last one whose
+ * lead has landed, or the first when the vocal has not reached any of
+ * them yet. The stamps already carry the word lead and the user
+ * offset, so a line activates its lead beyond the sweep before its
+ * stamp, capped on dense lines so the outgoing line is not demoted
+ * before it is sung. Gap markers are not in [lines] here; the studio
+ * works on sung lines only.
  */
 internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Long): Int =
     activeLineIndex(lines, positionMs.toFloat())
 
 /**
  * The same, at sub-millisecond precision: a line becomes active on the
- * first frame whose timestamp reaches its start, not up to a whole
- * millisecond of frame time later.
+ * first frame whose timestamp reaches its activation, not up to a
+ * whole millisecond of frame time later.
  */
 internal fun activeLineIndex(lines: List<LyricsShareLine>, positionMs: Float): Int {
     if (lines.isEmpty()) return -1
     var active = 0
+    var previousStartMs: Long? = null
     lines.forEachIndexed { index, line ->
         val start = line.startMs ?: line.timing?.timeMs ?: return@forEachIndexed
-        if (positionMs >= start) active = index
+        if (positionMs >= lyricLineActivationMs(previousStartMs, start)) {
+            active = index
+        }
+        previousStartMs = start
     }
     return active
 }
